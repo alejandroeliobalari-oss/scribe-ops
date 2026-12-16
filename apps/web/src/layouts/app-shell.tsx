@@ -9,7 +9,7 @@ import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useMe } from "@/lib/auth";
 import { post } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { ADMIN_NAV_GROUPS, ADMIN_SETTINGS, SCRIBE_NAV_GROUPS, type NavGroup, type NavItem } from "@/routes/nav";
+import { ADMIN_NAV_GROUPS, ADMIN_SETTINGS, type NavGroup, type NavItem } from "@/routes/nav";
 import { ReviewBadge, ReviewDot } from "@/components/assistant/review-badge";
 
 const initials = (name: string) =>
@@ -81,9 +81,10 @@ function NavGroups({ groups, isAdmin, onNavigate }: { groups: NavGroup[]; isAdmi
 /** Sidebar on desktop, a tab bar with a "More" sheet on phones. */
 export function AppShell() {
   const me = useMe();
-  const isAdmin = me.role === "admin";
-  const groups = isAdmin ? ADMIN_NAV_GROUPS : SCRIBE_NAV_GROUPS;
-  const all = groups.flatMap((g) => g.items).concat(isAdmin ? [ADMIN_SETTINGS] : []);
+  // Roster is admin-only for now, so every signed-in user gets the Admin navigation.
+  const isAdmin = true;
+  const groups = ADMIN_NAV_GROUPS;
+  const all = [...groups.flatMap((g) => g.items), ADMIN_SETTINGS];
   const primary = all.filter((i) => i.primary);
   const signOut = useSignOut();
   const [sheet, setSheet] = useState(false);

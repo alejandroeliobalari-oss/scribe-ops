@@ -3,7 +3,7 @@
  * Directories are admin-only; scribes only get /my-providers (providers they have shifts with).
  */
 import { Hono } from "hono";
-import { and, asc, count, eq, gte, inArray, ne } from "drizzle-orm";
+import { and, asc, count, eq, inArray } from "drizzle-orm";
 import {
   ProviderInput,
   ProviderUpdate,
@@ -12,13 +12,12 @@ import {
   SiteTrainingsInput,
   type DirectoryProvider,
   type DirectoryScribe,
-  type MyProvider,
 } from "@scribe-ops/shared";
-import { requireAdmin, requireUser } from "../auth/session";
+import { requireAdmin } from "../auth/session";
 import { db, newId, nowIso, schema, type DB } from "../db/client";
 import { emitLive } from "../live/hub";
 import type { AppEnv } from "../env";
-import { listDocuments, myProviderIds } from "./documents";
+
 
 const { scribes, providers, providerSites, siteTrainings, sites, shifts, preferenceDocuments } = schema;
 
@@ -164,30 +163,4 @@ export const directoryRoutes = new Hono<AppEnv>()
     if (docs.length) c.executionCtx.waitUntil(c.env.DOCS.delete(docs.map((x) => x.r2Key)));
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "provider", id, op: "delete" }));
     return c.body(null, 204);
-  })
-
-  // ---------- Scribe view: providers I work with, with their Preference Documents ----------
-  .get("/my-providers", requireUser("scribe"), async (c) => {
-    const { orgId, scribeId } = c.var.user;
-    if (!scribeId) return c.json([] satisfies MyProvider[]);
-    const d = db(c.env.DB);
-    const ids = await myProviderIds(d, orgId, scribeId);
-    if (ids.length === 0) return c.json([] satisfies MyProvider[]);
-    const rows = await d
-      .select({ id: providers.id, name: providers.name, specialty: providers.specialty })
-      .from(providers)
-      .where(and(eq(providers.orgId, orgId), inArray(providers.id, ids)))
-      .orderBy(asc(providers.name));
-    const upcoming = await d
-      .select({ providerId: shifts.providerId, startsAt: shifts.startsAt })
-      .from(shifts)
-      .where(and(eq(shifts.orgId, orgId), eq(shifts.scribeId, scribeId), ne(shifts.status, "cancelled"), gte(shifts.startsAt, nowIso())))
-      .orderBy(asc(shifts.startsAt));
-    const docs = await listDocuments(d, orgId, ids);
-    const out: MyProvider[] = rows.map((p) => ({
-      ...p,
-      nextShiftAt: upcoming.find((s) => s.providerId === p.id)?.startsAt ?? null,
-      documents: docs.filter((x) => x.providerId === p.id),
-    }));
-    return c.json(out);
   });

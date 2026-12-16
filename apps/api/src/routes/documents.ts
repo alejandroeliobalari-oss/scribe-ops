@@ -1,40 +1,20 @@
 /**
  * Owned by workstream: Directories, documents and metrics. Preference Document upload/download via the DOCS R2 bucket.
- * Admins manage documents for any provider; a Scribe can list and download them only for
- * providers they have shifts with (recent or upcoming). No patient information (docs/adr/0004).
+ * Admin only (Roster is admin-only for now; Scribes no longer sign in). No patient information (docs/adr/0004).
  */
 import { Hono } from "hono";
-import { and, desc, eq, gte, inArray, ne } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import {
   PREFERENCE_DOCUMENT_MAX_BYTES,
   PREFERENCE_DOCUMENT_TYPES,
   type PreferenceDocument,
 } from "@scribe-ops/shared";
-import { requireAdmin, requireUser } from "../auth/session";
+import { requireAdmin } from "../auth/session";
 import { db, newId, schema, type DB } from "../db/client";
 import { emitLive } from "../live/hub";
-import type { AppEnv, SessionUser } from "../env";
+import type { AppEnv } from "../env";
 
-const { preferenceDocuments: docs, providers, shifts } = schema;
-
-/** How far back a past shift still lets a Scribe see that provider's documents. */
-const SCRIBE_LOOKBACK_DAYS = 60;
-
-/** Providers a Scribe has a non-cancelled shift with, from SCRIBE_LOOKBACK_DAYS ago onward. */
-export async function myProviderIds(d: DB, orgId: string, scribeId: string): Promise<string[]> {
-  const since = new Date(Date.now() - SCRIBE_LOOKBACK_DAYS * 86_400_000).toISOString();
-  const rows = await d
-    .selectDistinct({ providerId: shifts.providerId })
-    .from(shifts)
-    .where(and(eq(shifts.orgId, orgId), eq(shifts.scribeId, scribeId), ne(shifts.status, "cancelled"), gte(shifts.startsAt, since)));
-  return rows.map((r) => r.providerId);
-}
-
-async function canSeeProvider(d: DB, user: SessionUser, providerId: string): Promise<boolean> {
-  if (user.role === "admin") return true;
-  if (!user.scribeId) return false;
-  return (await myProviderIds(d, user.orgId, user.scribeId)).includes(providerId);
-}
+const { preferenceDocuments: docs, providers } = schema;
 
 export async function listDocuments(d: DB, orgId: string, providerIds: string[]): Promise<PreferenceDocument[]> {
   if (providerIds.length === 0) return [];
@@ -61,11 +41,8 @@ export function cleanFileName(name: string): string {
 }
 
 export const documentRoutes = new Hono<AppEnv>()
-  .get("/providers/:providerId", requireUser(), async (c) => {
-    const providerId = c.req.param("providerId");
-    const d = db(c.env.DB);
-    if (!(await canSeeProvider(d, c.var.user, providerId))) return c.json({ error: "forbidden" }, 403);
-    return c.json(await listDocuments(d, c.var.user.orgId, [providerId]));
+  .get("/providers/:providerId", requireAdmin(), async (c) => {
+    return c.json(await listDocuments(db(c.env.DB), c.var.user.orgId, [c.req.param("providerId")]));
   })
   .post("/providers/:providerId", requireAdmin(), async (c) => {
     const providerId = c.req.param("providerId");
@@ -103,11 +80,11 @@ export const documentRoutes = new Hono<AppEnv>()
     const { r2Key: _k, orgId: _o, ...out } = row;
     return c.json({ ...out, createdAt: new Date().toISOString() } satisfies PreferenceDocument, 201);
   })
-  .get("/:id/download", requireUser(), async (c) => {
+  .get("/:id/download", requireAdmin(), async (c) => {
     const id = c.req.param("id");
     const d = db(c.env.DB);
     const doc = await d.select().from(docs).where(and(eq(docs.id, id), eq(docs.orgId, c.var.user.orgId))).get();
-    if (!doc || !(await canSeeProvider(d, c.var.user, doc.providerId))) return c.json({ error: "not_found" }, 404);
+    if (!doc) return c.json({ error: "not_found" }, 404);
     const obj = await c.env.DOCS.get(doc.r2Key);
     if (!obj) return c.json({ error: "not_found" }, 404);
     const inline = c.req.query("inline") === "1";

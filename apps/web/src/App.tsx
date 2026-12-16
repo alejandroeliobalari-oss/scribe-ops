@@ -22,9 +22,6 @@ const SettingsPage = lazy(() => import("@/routes/admin/settings").then((m) => ({
 const ReviewPage = lazy(() => import("@/routes/admin/review").then((m) => ({ default: m.ReviewPage })));
 const TasksPage = lazy(() => import("@/routes/admin/tasks").then((m) => ({ default: m.TasksPage })));
 const SheetsPage = lazy(() => import("@/routes/admin/sheets").then((m) => ({ default: m.SheetsPage })));
-const MyShiftsPage = lazy(() => import("@/routes/scribe/my-shifts").then((m) => ({ default: m.MyShiftsPage })));
-const ScribeOpenShiftsPage = lazy(() => import("@/routes/scribe/open-shifts").then((m) => ({ default: m.ScribeOpenShiftsPage })));
-const ProviderDocsPage = lazy(() => import("@/routes/scribe/provider-docs").then((m) => ({ default: m.ProviderDocsPage })));
 
 export function App() {
   const me = useMeQuery();
@@ -67,28 +64,19 @@ export function App() {
         <MeProvider me={me.data}>
           <Routes>
             <Route element={<AppShell />}>
-              {me.data.role === "admin" ? (
-                <>
-                  <Route index element={<CalendarPage />} />
-                  <Route path="open-shifts" element={<AdminOpenShiftsPage />} />
-                  <Route path="review" element={<ReviewPage />} />
-                  <Route path="tasks" element={<TasksPage />} />
-                  <Route path="scribes" element={<ScribesPage />} />
-                  <Route path="providers" element={<ProvidersPage />} />
-                  <Route path="sheets" element={<SheetsPage />} />
-                  <Route path="sites" element={<SitesPage />} />
-                  <Route path="meetings" element={<MeetingsPage />} />
-                  <Route path="templates" element={<TemplatesPage />} />
-                  <Route path="metrics" element={<MetricsPage />} />
-                  <Route path="settings" element={<SettingsPage />} />
-                </>
-              ) : (
-                <>
-                  <Route index element={<MyShiftsPage />} />
-                  <Route path="open-shifts" element={<ScribeOpenShiftsPage />} />
-                  <Route path="provider-docs" element={<ProviderDocsPage />} />
-                </>
-              )}
+              {/* Roster is admin-only for now; the API never signs a Scribe in. */}
+              <Route index element={<CalendarPage />} />
+              <Route path="open-shifts" element={<AdminOpenShiftsPage />} />
+              <Route path="review" element={<ReviewPage />} />
+              <Route path="tasks" element={<TasksPage />} />
+              <Route path="scribes" element={<ScribesPage />} />
+              <Route path="providers" element={<ProvidersPage />} />
+              <Route path="sheets" element={<SheetsPage />} />
+              <Route path="sites" element={<SitesPage />} />
+              <Route path="meetings" element={<MeetingsPage />} />
+              <Route path="templates" element={<TemplatesPage />} />
+              <Route path="metrics" element={<MetricsPage />} />
+              <Route path="settings" element={<SettingsPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>

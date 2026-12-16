@@ -217,7 +217,6 @@ function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (cre
           {scribe && (
             <div className="flex items-center gap-2">
               <LdaBadge lastDayAvailable={scribe.lastDayAvailable} />
-              {!scribe.userId && <span className="text-muted-foreground text-xs">Hasn't signed in yet</span>}
             </div>
           )}
         </div>
@@ -236,7 +235,7 @@ function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (cre
           <Field label="Name" htmlFor="s-name">
             <Input id="s-name" required autoFocus={!scribe} autoComplete="off" value={form.name} onChange={(e) => set("name", e.target.value)} />
           </Field>
-          <Field label="Work email (sign-in)" htmlFor="s-work">
+          <Field label="Work email" htmlFor="s-work">
             <Input id="s-work" type="email" required placeholder="name@scribeamerica.com" value={form.workEmail} onChange={(e) => set("workEmail", e.target.value)} />
           </Field>
           <Field label="Personal email" htmlFor="s-personal">
@@ -293,7 +292,7 @@ function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (cre
             <Separator className="my-4" />
             <div className="grid gap-2">
               <div className="text-sm font-medium">Site Training</div>
-              <p className="text-muted-foreground text-xs">Scribes can only request or claim Open Shifts at sites they're trained for. Changes save as you tick.</p>
+              <p className="text-muted-foreground text-xs">Trained scribes are listed first when you assign a shift at that site. Changes save as you tick.</p>
               <SiteChecklist
                 sites={sites.data ?? []}
                 value={trainings}

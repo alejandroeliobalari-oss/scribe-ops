@@ -3,14 +3,14 @@
  * Publishes shift.scribe_changed / shift.opened / shift.filled via events/bus when a Shift's Scribe changes.
  */
 import { Hono } from "hono";
-import { and, asc, eq, gte } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { ShiftInput, ShiftPatch, ShiftQuery, type CalendarLookups } from "@scribe-ops/shared";
-import { requireAdmin, requireUser } from "../auth/session";
+import { requireAdmin } from "../auth/session";
 import { db, newId, nowIso, schema } from "../db/client";
 import { emitLive } from "../live/hub";
 import { publish } from "../events/bus";
 import type { AppEnv } from "../env";
-import { assertRefs, badRequest, getShiftView, listShifts, scribeChangeEvents, shiftViewQuery, toUtcIso, updateShift } from "../shifts/service";
+import { assertRefs, badRequest, getShiftView, listShifts, scribeChangeEvents, toUtcIso, updateShift } from "../shifts/service";
 
 const t = schema.shifts;
 const DAY_MS = 86_400_000;
@@ -49,18 +49,6 @@ export const shiftRoutes = new Hono<AppEnv>()
       scribes: scribes.map((s) => ({ ...s, siteIds: st.get(s.id) ?? [] })),
     };
     return c.json(body);
-  })
-  /** My Shifts: the signed-in Scribe's Shifts from `from` (default: start of today, UTC) onward. */
-  .get("/mine", requireUser(), async (c) => {
-    const scribeId = c.var.user.scribeId;
-    if (!scribeId) return c.json([]);
-    const from = toUtcIso(c.req.query("from") ?? new Date(Date.now() - DAY_MS).toISOString());
-    const rows = await shiftViewQuery(
-      db(c.env.DB),
-      and(eq(t.orgId, c.var.user.orgId), eq(t.scribeId, scribeId), gte(t.endsAt, from)),
-    );
-    // Scribes don't see Admin notes.
-    return c.json(rows.slice(0, 200).map((r) => ({ ...r, notes: null })));
   })
   .get("/:id", requireAdmin(), async (c) => {
     const row = await getShiftView(db(c.env.DB), c.var.user.orgId, c.req.param("id"));

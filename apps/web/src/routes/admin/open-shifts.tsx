@@ -1,11 +1,12 @@
 /**
  * Owned by workstream: Open shifts, requests and WhatsApp.
- * Admin Open Shifts board: Drop Requests to decide, Open Shifts with Fill Mode and Shift Requests,
- * and the WhatsApp Announcement composer.
+ * Admin Open Shifts board: the Admin assigns every Open Shift (Roster is admin-only; scribes
+ * don't claim or request in the app). Shift and Drop Requests appear only when an approved
+ * assistant Suggestion created one. Also the WhatsApp Announcement composer.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Megaphone, PhoneOff } from "lucide-react";
-import { FILL_MODE_LABEL, FILL_MODES, formatShiftWhen, type FillMode, type OpenShiftView, type ShiftRequestView } from "@scribe-ops/shared";
+import { formatShiftWhen, type CalendarLookups, type OpenShiftView, type ShiftRequestView } from "@scribe-ops/shared";
 import { PageHeader, SectionHeader } from "@/components/placeholder-page";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { useToast } from "@/components/toast";
@@ -15,7 +16,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { NativeSelect } from "@/components/ui/native-select";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { useLookups } from "@/features/calendar/lib";
+import { ScribeOptions } from "@/features/calendar/parts";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { AnnouncementComposer } from "@/features/open-shifts/announcement-composer";
@@ -26,6 +29,7 @@ export function AdminOpenShiftsPage() {
   const requests = useShiftRequests();
   const drops = useDropRequests();
   const actions = useOpenShiftActions();
+  const lookups = useLookups();
   const toast = useToast();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [composing, setComposing] = useState(false);
@@ -57,13 +61,13 @@ export function AdminOpenShiftsPage() {
     errorMessage(actions.approveDrop.error) ??
     errorMessage(actions.denyRequest.error) ??
     errorMessage(actions.denyDrop.error) ??
-    errorMessage(actions.setFillMode.error);
+    errorMessage(actions.assign.error);
 
   return (
     <div className="space-y-4">
       <PageHeader
         title="Open Shifts"
-        description="Shifts with no scribe. Pick who gets each one, or let the first trained scribe claim it."
+        description="Shifts with no scribe. Pick who gets each one, or announce them on WhatsApp first."
         actions={
           <>
             {shifts.length > 0 && chosen.length === 0 && (
@@ -160,6 +164,7 @@ export function AdminOpenShiftsPage() {
                 key={s.id}
                 shift={s}
                 requests={byShift.get(s.id) ?? []}
+                scribes={lookups.data?.scribes ?? []}
                 selected={selected.has(s.id)}
                 onToggle={() => toggle(s.id)}
                 actions={actions}
@@ -176,6 +181,7 @@ export function AdminOpenShiftsPage() {
 function OpenShiftRow({
   shift: s,
   requests,
+  scribes,
   selected,
   onToggle,
   actions,
@@ -183,6 +189,7 @@ function OpenShiftRow({
 }: {
   shift: OpenShiftView;
   requests: ShiftRequestView[];
+  scribes: CalendarLookups["scribes"];
   selected: boolean;
   onToggle: () => void;
   actions: ReturnType<typeof useOpenShiftActions>;
@@ -198,26 +205,23 @@ function OpenShiftRow({
             {s.providerName} · {s.siteName}
           </div>
         </div>
-        {s.fillMode === "request" &&
-          (requests.length ? (
-            <Badge variant="info">
-              {requests.length} {requests.length === 1 ? "request" : "requests"}
-            </Badge>
-          ) : (
-            <span className="text-muted-foreground text-xs">No requests yet</span>
-          ))}
+        {requests.length > 0 && (
+          <Badge variant="info">
+            {requests.length} {requests.length === 1 ? "request" : "requests"}
+          </Badge>
+        )}
         <NativeSelect
-          aria-label={`Fill Mode for ${formatShiftWhen(s)}`}
-          title="Fill Mode"
-          value={s.fillMode}
-          disabled={actions.setFillMode.isPending}
-          onChange={(e) => actions.setFillMode.mutate({ id: s.id, fillMode: e.target.value as FillMode })}
+          aria-label={`Assign a scribe to ${formatShiftWhen(s)}`}
+          value=""
+          disabled={actions.assign.isPending || scribes.length === 0}
+          onChange={(e) => {
+            const scribeId = e.target.value;
+            const name = scribes.find((x) => x.id === scribeId)?.name ?? "the scribe";
+            if (scribeId) actions.assign.mutate({ shiftId: s.id, scribeId }, { onSuccess: () => toast(`Assigned to ${name}`) });
+          }}
         >
-          {FILL_MODES.map((m) => (
-            <option key={m} value={m}>
-              {FILL_MODE_LABEL[m]}
-            </option>
-          ))}
+          <NativeSelectOption value="">Assign scribe…</NativeSelectOption>
+          <ScribeOptions scribes={scribes} siteId={s.siteId} />
         </NativeSelect>
       </div>
       {requests.length > 0 && (
@@ -250,9 +254,6 @@ function OpenShiftRow({
             </li>
           ))}
         </ul>
-      )}
-      {s.fillMode === "first_claim" && (
-        <p className="text-muted-foreground mt-1 text-xs sm:ml-7">The first scribe trained for {s.siteName} to claim it gets it.</p>
       )}
     </div>
   );

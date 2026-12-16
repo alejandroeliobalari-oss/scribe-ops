@@ -172,14 +172,6 @@ export function ShiftDialog({ state, lookups, onClose }: { state: ShiftDialogSta
         </div>
         {form.end <= form.start && <p className="text-muted-foreground -mt-1 text-xs">Ends the next day (overnight shift).</p>}
 
-        {!form.scribeId && (
-          <Field label="Fill mode" id="sf-fill">
-            <NativeSelect className="w-full" id="sf-fill" value={form.fillMode} onChange={(e) => set({ fillMode: e.target.value as Form["fillMode"] })}>
-              <NativeSelectOption value="request">Request: scribes ask, you pick</NativeSelectOption>
-              <NativeSelectOption value="first_claim">First Claim: first trained scribe gets it</NativeSelectOption>
-            </NativeSelect>
-          </Field>
-        )}
 
         <Field label="Notes" id="sf-notes">
           <NoPatientInfo />

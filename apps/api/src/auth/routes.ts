@@ -1,7 +1,7 @@
 import { Hono, type Context } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { Google, generateState, generateCodeVerifier, decodeIdToken } from "arctic";
-import { and, eq, isNull } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, newId, schema } from "../db/client";
 import type { AppEnv } from "../env";
@@ -28,46 +28,24 @@ async function admit(c: Context<AppEnv>, who: Identity) {
   const email = who.email.toLowerCase();
   const existing = await d.select().from(schema.users).where(eq(schema.users.email, email)).get();
   const anyAdmin = await d.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.role, "admin")).get();
-  const scribe = await d
-    .select()
-    .from(schema.scribes)
-    .where(and(eq(schema.scribes.workEmail, email), isNull(schema.scribes.userId)))
-    .get();
 
   const decision = decideAdmission({
     email,
     emailVerified: who.emailVerified,
     firstAdminEmail: c.env.FIRST_ADMIN_EMAIL,
-    existingUser: !!existing,
+    existingRole: existing?.role ?? null,
     anyAdminExists: !!anyAdmin,
-    invitedScribe: !!scribe && scribe.active,
   });
   if (!decision.ok) return decision;
 
   if (decision.action === "existing" && existing) return { ok: true as const, userId: existing.id };
 
-  if (decision.action === "bootstrap_admin") {
-    const orgId = newId("org");
-    const userId = newId("usr");
-    await d.batch([
-      d.insert(schema.orgs).values({ id: orgId, name: "My scribe team" }),
-      d.insert(schema.users).values({ id: userId, orgId, email, name: who.name, role: "admin", googleSub: who.googleSub }),
-    ]);
-    return { ok: true as const, userId };
-  }
-
-  // link_scribe
+  // bootstrap_admin
+  const orgId = newId("org");
   const userId = newId("usr");
   await d.batch([
-    d.insert(schema.users).values({
-      id: userId,
-      orgId: scribe!.orgId,
-      email,
-      name: scribe!.name,
-      role: "scribe",
-      googleSub: who.googleSub,
-    }),
-    d.update(schema.scribes).set({ userId }).where(eq(schema.scribes.id, scribe!.id)),
+    d.insert(schema.orgs).values({ id: orgId, name: "My scribe team" }),
+    d.insert(schema.users).values({ id: userId, orgId, email, name: who.name, role: "admin", googleSub: who.googleSub }),
   ]);
   return { ok: true as const, userId };
 }

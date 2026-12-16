@@ -10,7 +10,8 @@ import { API_URL, ApiError, post } from "@/lib/api";
 import { useDocumentTitle } from "@/lib/use-document-title";
 
 const ERRORS: Record<string, string> = {
-  not_invited: "This Google account hasn't been invited to Roster. Ask your admin to add you, then sign in again.",
+  not_invited: "This Google account doesn't have access to Roster. Sign in with the admin account.",
+  admin_only: "Roster is for the admin only right now, so scribe accounts can't sign in.",
   unverified: "Google says this account's email isn't verified. Verify it with Google, then try again.",
   state: "The sign-in took too long and expired. Sign in again.",
 };
@@ -70,7 +71,7 @@ export function LoginPage() {
               <GoogleMark /> {leaving ? "Opening Google…" : "Continue with Google"}
             </a>
           </Button>
-          <p className="text-muted-foreground text-xs">Use the Google account your admin invited. Roster never sees your password.</p>
+          <p className="text-muted-foreground text-xs">Sign in with your admin Google account. Roster never sees your password.</p>
 
           {import.meta.env.DEV && (
             <form onSubmit={devLogin} className="space-y-2 border-t border-dashed pt-4">
