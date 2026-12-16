@@ -1,0 +1,31 @@
+# Contributing
+
+Each workstream owns specific routes and API modules (see the header comment of each stub file).
+Stay inside your files; shared edits go only in `packages/shared` and, if unavoidable, `apps/api/src/db/schema.ts`.
+
+## Add an API endpoint
+
+1. Put it in your module's file under `apps/api/src/routes/` (already mounted under `/api/...` in `src/index.ts`).
+2. Copy the shape of `routes/sites.ts`: parse input with a Zod schema from `@scribe-ops/shared`,
+   guard with `requireUser()` / `requireAdmin()`, filter every query by `c.var.user.orgId`.
+3. After every write, broadcast: `c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity, id, op }))`.
+4. When a Shift's Scribe changes or a Shift opens/fills, also publish a domain event:
+   `publish(c.executionCtx, { env: c.env, orgId }, { type: "shift.opened", shiftId })` (`src/events/bus.ts`).
+   Subscribers register in `src/events/subscribers.ts`.
+
+## Add a table or column
+
+Edit `apps/api/src/db/schema.ts`, then `pnpm --filter @scribe-ops/api db:generate` and commit the new migration.
+Never add a field meant for patient information.
+
+## Add a page
+
+Replace the placeholder in `apps/web/src/routes/admin/<page>.tsx` (or `routes/scribe/`).
+Fetch with `useQuery({ queryKey: liveKey("<entity>", ...), queryFn })`; live events invalidate that key on every device.
+Copy `routes/admin/sites.tsx`. Use the shadcn components in `src/components/ui`; add more from
+https://ui.shadcn.com (`pnpm dlx shadcn@latest add <name>` in `apps/web`) and keep the Kumo theme tokens in `src/index.css`:
+compact type, hairline borders over shadows, blue `primary` for actions, orange `brand` only for brand marks.
+
+## Checks
+
+`pnpm typecheck && pnpm test` must pass. Open a draft PR per workstream into `main`.

@@ -1,0 +1,22 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "scribe-ops-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [
+    { "binding": "DB", "database_name": "scribe-ops", "database_id": "REPLACE_WITH_D1_ID", "migrations_dir": "migrations" }
+  ],
+  "ai": { "binding": "AI" },
+  "r2_buckets": [{ "binding": "DOCS", "bucket_name": "scribe-ops-docs" }],
+  "durable_objects": { "bindings": [{ "name": "LIVE", "class_name": "LiveHub" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LiveHub"] }],
+  "vars": {
+    "APP_URL": "http://localhost:5173",
+    "API_URL": "http://localhost:8787",
+    "ALLOWED_EMAIL_DOMAIN": "scribeamerica.com",
+    "FIRST_ADMIN_EMAIL": "",
+    "GOOGLE_CLIENT_ID": ""
+  }
+  // Secrets (wrangler secret put / .dev.vars): GOOGLE_CLIENT_SECRET
+}

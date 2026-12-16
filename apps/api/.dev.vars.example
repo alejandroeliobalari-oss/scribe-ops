@@ -1,0 +1,3 @@
+GOOGLE_CLIENT_SECRET=
+# For local testing without Google, set DEV_LOGIN=1 to enable POST /auth/dev-login
+DEV_LOGIN=1

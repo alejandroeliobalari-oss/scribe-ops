@@ -1,0 +1,5 @@
+/**
+ * Register domain event subscribers here, one import per module.
+ * Email automation (Provider Notices) subscribes to shift.scribe_changed and shift.opened.
+ */
+export {};

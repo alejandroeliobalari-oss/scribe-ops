@@ -1,0 +1,116 @@
+/*
+ * Theme: shadcn/ui CSS variables mapped to Cloudflare Kumo tokens
+ * (values taken from @cloudflare/kumo 2.21 dist/styles/theme-kumo.css).
+ * Kumo conventions kept here: compact type (14px base), system sans,
+ * 6px radius, hairline borders over shadows, blue action color,
+ * Cloudflare orange (#f6821f) reserved for brand marks only.
+ */
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --radius: 0.375rem;
+  --background: oklch(98.75% 0 0);        /* kumo-canvas */
+  --foreground: oklch(21% 0.006 285.885); /* kumo-default */
+  --card: oklch(100% 0 0);                /* kumo-base */
+  --card-foreground: oklch(21% 0.006 285.885);
+  --popover: oklch(100% 0 0);
+  --popover-foreground: oklch(21% 0.006 285.885);
+  --primary: oklch(0.5772 0.2324 260);    /* kumo-brand (action blue) */
+  --primary-foreground: oklch(98.5% 0 0);
+  --secondary: oklch(97% 0 0);            /* kumo-tint */
+  --secondary-foreground: oklch(21% 0.006 285.885);
+  --muted: oklch(96% 0 0);                /* kumo-recessed */
+  --muted-foreground: oklch(55.6% 0 0);   /* kumo-subtle */
+  --accent: oklch(96.5% 0 0);             /* kumo-fill-hover */
+  --accent-foreground: oklch(21% 0.006 285.885);
+  --destructive: oklch(50.5% 0.213 27.518);
+  --success: oklch(43.2% 0.095 166.913);
+  --warning: oklch(59.7% 0.144 57.5);
+  --warning-foreground: oklch(47% 0.157 37.304);
+  --info: oklch(42.4% 0.199 265.638);
+  --border: oklch(93.5% 0 0);             /* kumo-hairline */
+  --input: oklch(14.5% 0 0 / 0.1);        /* kumo-line */
+  --ring: oklch(15% 0 0);                 /* kumo-focus */
+  --brand: #f6821f;                       /* Cloudflare orange, marks only */
+  --sidebar: oklch(98% 0 0);              /* kumo-elevated */
+  --sidebar-foreground: oklch(21% 0.006 285.885);
+  --sidebar-accent: oklch(92.2% 0 0);     /* kumo-fill */
+  --sidebar-border: oklch(93.5% 0 0);
+}
+
+.dark {
+  --background: oklch(10% 0 0);
+  --foreground: oklch(97% 0 0);
+  --card: oklch(17% 0 0);
+  --card-foreground: oklch(97% 0 0);
+  --popover: oklch(17% 0 0);
+  --popover-foreground: oklch(97% 0 0);
+  --primary: color-mix(in oklch, oklch(0.5772 0.2324 260), black 10%);
+  --primary-foreground: oklch(98.5% 0 0);
+  --secondary: oklch(26.9% 0 0);
+  --secondary-foreground: oklch(97% 0 0);
+  --muted: oklch(15% 0 0);
+  --muted-foreground: oklch(70.8% 0 0);
+  --accent: oklch(37.1% 0 0);
+  --accent-foreground: oklch(97% 0 0);
+  --destructive: oklch(70.4% 0.191 22.216);
+  --success: oklch(90.5% 0.093 164.15);
+  --warning: oklch(75% 0.183 55.934);
+  --warning-foreground: oklch(90.1% 0.076 70.697);
+  --info: oklch(70.7% 0.165 254.624);
+  --border: oklch(26.9% 0 0);
+  --input: oklch(32% 0 0);
+  --ring: oklch(93.5% 0 0);
+  --sidebar: oklch(12% 0 0);
+  --sidebar-foreground: oklch(97% 0 0);
+  --sidebar-accent: oklch(26.9% 0 0);
+  --sidebar-border: oklch(26.9% 0 0);
+}
+
+@theme inline {
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-lg: 16px;
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
+  --radius-xl: calc(var(--radius) + 6px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-brand: var(--brand);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-border: var(--sidebar-border);
+}
+
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  body { @apply bg-background text-foreground font-sans text-base antialiased; }
+}

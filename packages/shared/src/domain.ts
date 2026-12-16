@@ -1,0 +1,220 @@
+/**
+ * Domain vocabulary. Names follow GLOSSARY.md at the repo root:
+ * use these terms in code and UI, and avoid the synonyms the glossary lists.
+ */
+import { z } from "zod";
+
+export const ROLES = ["admin", "scribe"] as const;
+export const Role = z.enum(ROLES);
+export type Role = z.infer<typeof Role>;
+
+export const SHIFT_STATUSES = ["assigned", "open", "cancelled"] as const;
+export const ShiftStatus = z.enum(SHIFT_STATUSES);
+export type ShiftStatus = z.infer<typeof ShiftStatus>;
+
+/** How an Open Shift gets filled. `request` is the default. */
+export const FILL_MODES = ["request", "first_claim"] as const;
+export const FillMode = z.enum(FILL_MODES);
+export type FillMode = z.infer<typeof FillMode>;
+
+export const REQUEST_STATUSES = ["pending", "approved", "denied", "withdrawn"] as const;
+export const RequestStatus = z.enum(REQUEST_STATUSES);
+export type RequestStatus = z.infer<typeof RequestStatus>;
+
+/** Kinds of automated work, counted by the metrics dashboard as hours saved. */
+export const AUTOMATION_KINDS = [
+  "provider_notice",
+  "shift_reminder",
+  "announcement",
+  "booking_invite",
+  "lda_request",
+  "suggestion_approved",
+  "task_from_email",
+] as const;
+export const AutomationKind = z.enum(AUTOMATION_KINDS);
+export type AutomationKind = z.infer<typeof AutomationKind>;
+
+/** Weekday numbers: 0 = Sunday ... 6 = Saturday. */
+export const Weekday = z.number().int().min(0).max(6);
+
+const id = z.string().min(1);
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD");
+const hhmm = z.string().regex(/^\d{2}:\d{2}$/, "HH:MM");
+const isoDateTime = z.string().datetime({ offset: true });
+
+export const SiteInput = z.object({
+  name: z.string().min(1),
+  address: z.string().optional(),
+  timezone: z.string().default("America/New_York"),
+});
+export const Site = SiteInput.extend({ id, orgId: id });
+export type Site = z.infer<typeof Site>;
+
+export const ProviderInput = z.object({
+  name: z.string().min(1),
+  email: z.string().email().optional(),
+  phone: z.string().optional(),
+  specialty: z.string().optional(),
+  siteIds: z.array(id).default([]),
+});
+export const Provider = ProviderInput.extend({ id, orgId: id });
+export type Provider = z.infer<typeof Provider>;
+
+export const ScribeInput = z.object({
+  name: z.string().min(1),
+  /** @scribeamerica.com login; used only for sign-in. */
+  workEmail: z.string().email(),
+  /** Where emails, reminders and booking links actually go. */
+  personalEmail: z.string().email().optional(),
+  phone: z.string().optional(),
+  startDate: isoDate.optional(),
+  /** Last Day Available (LDA): last day before the scribe leaves. */
+  lastDayAvailable: isoDate.nullable().optional(),
+  active: z.boolean().default(true),
+});
+export const Scribe = ScribeInput.extend({ id, orgId: id, userId: id.nullable(), ldaConfirmedAt: isoDateTime.nullable() });
+export type Scribe = z.infer<typeof Scribe>;
+
+export const SiteTraining = z.object({ scribeId: id, siteId: id, trainedOn: isoDate.optional() });
+export type SiteTraining = z.infer<typeof SiteTraining>;
+
+export const WeeklyPatternInput = z.object({
+  providerId: id,
+  siteId: id,
+  weekdays: z.array(Weekday).min(1),
+  startTime: hhmm,
+  endTime: hhmm,
+  /** The regular Scribe; null generates Open Shifts. */
+  scribeId: id.nullable(),
+  validFrom: isoDate,
+  validUntil: isoDate.nullable(),
+});
+export const WeeklyPattern = WeeklyPatternInput.extend({ id, orgId: id });
+export type WeeklyPattern = z.infer<typeof WeeklyPattern>;
+
+export const ShiftInput = z.object({
+  providerId: id,
+  siteId: id,
+  scribeId: id.nullable(),
+  startsAt: isoDateTime,
+  endsAt: isoDateTime,
+  fillMode: FillMode.default("request"),
+  notes: z.string().optional(),
+});
+export const Shift = ShiftInput.extend({
+  id,
+  orgId: id,
+  status: ShiftStatus,
+  patternId: id.nullable(),
+  /** True when an Admin edited a generated Shift; the generator must not overwrite it. */
+  isException: z.boolean(),
+  openedAt: isoDateTime.nullable(),
+  filledAt: isoDateTime.nullable(),
+});
+export type Shift = z.infer<typeof Shift>;
+
+export const ShiftRequest = z.object({
+  id,
+  shiftId: id,
+  scribeId: id,
+  status: RequestStatus,
+  createdAt: isoDateTime,
+});
+export type ShiftRequest = z.infer<typeof ShiftRequest>;
+
+export const DropRequest = z.object({
+  id,
+  shiftId: id,
+  scribeId: id,
+  reason: z.string().optional(),
+  /** Same-day call-out rather than a planned drop. */
+  isCallOut: z.boolean(),
+  status: RequestStatus,
+  createdAt: isoDateTime,
+});
+export type DropRequest = z.infer<typeof DropRequest>;
+
+export const Me = z.object({
+  userId: id,
+  orgId: id,
+  email: z.string().email(),
+  name: z.string(),
+  role: Role,
+  scribeId: id.nullable(),
+});
+export type Me = z.infer<typeof Me>;
+
+export const EMAIL_TEMPLATE_SYSTEM_KEYS = ["provider_notice", "shift_reminder", "booking_invite", "lda_request"] as const;
+export const EmailTemplateSystemKey = z.enum(EMAIL_TEMPLATE_SYSTEM_KEYS);
+
+export const EmailTemplateInput = z.object({
+  name: z.string().min(1),
+  subject: z.string().min(1),
+  /** Body with {{placeholders}} such as {{provider.name}} or {{shift.date}}. */
+  body: z.string().min(1),
+});
+export const EmailTemplate = EmailTemplateInput.extend({
+  id,
+  orgId: id,
+  /** Set for templates the app sends automatically; these can be edited but not deleted. */
+  systemKey: EmailTemplateSystemKey.nullable(),
+  updatedAt: isoDateTime,
+});
+export type EmailTemplate = z.infer<typeof EmailTemplate>;
+
+export const TaskInput = z.object({
+  title: z.string().min(1),
+  details: z.string().optional(),
+  dueDate: isoDate.nullable().optional(),
+  providerId: id.nullable().optional(),
+  scribeId: id.nullable().optional(),
+  shiftId: id.nullable().optional(),
+});
+export const Task = TaskInput.extend({
+  id,
+  orgId: id,
+  status: z.enum(["open", "done", "dismissed"]),
+  source: z.enum(["manual", "email"]),
+  gmailMessageId: z.string().nullable(),
+  completedAt: isoDateTime.nullable(),
+  createdAt: isoDateTime,
+});
+export type Task = z.infer<typeof Task>;
+
+/**
+ * AI Suggestions: changes proposed from an email, applied only on Admin approval.
+ * Each kind has its own payload shape.
+ */
+export const SuggestionPayload = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("lda_update"), scribeId: id, lastDayAvailable: isoDate.nullable() }),
+  z.object({ kind: z.literal("create_task"), task: TaskInput }),
+  z.object({ kind: z.literal("drop_request"), shiftId: id, scribeId: id, reason: z.string().optional(), isCallOut: z.boolean() }),
+  z.object({ kind: z.literal("shift_request"), shiftId: id, scribeId: id }),
+  z.object({
+    kind: z.literal("provider_contact_update"),
+    providerId: id,
+    email: z.string().email().optional(),
+    phone: z.string().optional(),
+  }),
+  z.object({ kind: z.literal("preference_note"), providerId: id, note: z.string().min(1) }),
+  z.object({
+    kind: z.literal("new_scribe"),
+    scribe: ScribeInput.pick({ name: true, workEmail: true, personalEmail: true, phone: true, startDate: true }),
+  }),
+]);
+export type SuggestionPayload = z.infer<typeof SuggestionPayload>;
+export const SUGGESTION_KINDS = SuggestionPayload.options.map((o) => o.shape.kind.value);
+
+export const Suggestion = z.object({
+  id,
+  orgId: id,
+  kind: z.enum(["lda_update", "create_task", "drop_request", "shift_request", "provider_contact_update", "preference_note", "new_scribe"]),
+  status: z.enum(["pending", "approved", "rejected", "expired"]),
+  summary: z.string(),
+  rationale: z.string().nullable(),
+  payload: SuggestionPayload,
+  confidence: z.number().int().min(0).max(100).nullable(),
+  gmailMessageId: z.string().nullable(),
+  createdAt: isoDateTime,
+});
+export type Suggestion = z.infer<typeof Suggestion>;

@@ -1,0 +1,134 @@
+import { Hono, type Context } from "hono";
+import { getCookie, setCookie, deleteCookie } from "hono/cookie";
+import { Google, generateState, generateCodeVerifier, decodeIdToken } from "arctic";
+import { and, eq, isNull } from "drizzle-orm";
+import { z } from "zod";
+import { db, newId, schema } from "../db/client";
+import type { AppEnv } from "../env";
+import { decideAdmission } from "./admission";
+import { createSession, destroySession, requireUser } from "./session";
+
+const STATE_COOKIE = "so_oauth_state";
+const VERIFIER_COOKIE = "so_oauth_verifier";
+
+function google(c: Context<AppEnv>) {
+  return new Google(c.env.GOOGLE_CLIENT_ID, c.env.GOOGLE_CLIENT_SECRET, `${c.env.API_URL}/auth/google/callback`);
+}
+
+interface Identity {
+  email: string;
+  name: string;
+  emailVerified: boolean;
+  hostedDomain: string | undefined;
+  googleSub: string | null;
+}
+
+/** Applies the admission rules and returns the user id to start a session for. */
+async function admit(c: Context<AppEnv>, who: Identity) {
+  const d = db(c.env.DB);
+  const email = who.email.toLowerCase();
+  const existing = await d.select().from(schema.users).where(eq(schema.users.email, email)).get();
+  const anyAdmin = await d.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.role, "admin")).get();
+  const scribe = await d
+    .select()
+    .from(schema.scribes)
+    .where(and(eq(schema.scribes.workEmail, email), isNull(schema.scribes.userId)))
+    .get();
+
+  const decision = decideAdmission({
+    email,
+    emailVerified: who.emailVerified,
+    hostedDomain: who.hostedDomain,
+    allowedDomain: c.env.ALLOWED_EMAIL_DOMAIN,
+    firstAdminEmail: c.env.FIRST_ADMIN_EMAIL,
+    existingUser: !!existing,
+    anyAdminExists: !!anyAdmin,
+    invitedScribe: !!scribe && scribe.active,
+  });
+  if (!decision.ok) return decision;
+
+  if (decision.action === "existing" && existing) return { ok: true as const, userId: existing.id };
+
+  if (decision.action === "bootstrap_admin") {
+    const orgId = newId("org");
+    const userId = newId("usr");
+    await d.batch([
+      d.insert(schema.orgs).values({ id: orgId, name: "My scribe team" }),
+      d.insert(schema.users).values({ id: userId, orgId, email, name: who.name, role: "admin", googleSub: who.googleSub }),
+    ]);
+    return { ok: true as const, userId };
+  }
+
+  // link_scribe
+  const userId = newId("usr");
+  await d.batch([
+    d.insert(schema.users).values({
+      id: userId,
+      orgId: scribe!.orgId,
+      email,
+      name: scribe!.name,
+      role: "scribe",
+      googleSub: who.googleSub,
+    }),
+    d.update(schema.scribes).set({ userId }).where(eq(schema.scribes.id, scribe!.id)),
+  ]);
+  return { ok: true as const, userId };
+}
+
+export const authRoutes = new Hono<AppEnv>()
+  .get("/google/login", (c) => {
+    const state = generateState();
+    const verifier = generateCodeVerifier();
+    const url = google(c).createAuthorizationURL(state, verifier, ["openid", "profile", "email"]);
+    url.searchParams.set("hd", c.env.ALLOWED_EMAIL_DOMAIN);
+    url.searchParams.set("prompt", "select_account");
+    const opts = { httpOnly: true, secure: c.env.API_URL.startsWith("https"), sameSite: "Lax" as const, path: "/", maxAge: 600 };
+    setCookie(c, STATE_COOKIE, state, opts);
+    setCookie(c, VERIFIER_COOKIE, verifier, opts);
+    return c.redirect(url.toString());
+  })
+  .get("/google/callback", async (c) => {
+    const { code, state } = c.req.query();
+    const expected = getCookie(c, STATE_COOKIE);
+    const verifier = getCookie(c, VERIFIER_COOKIE);
+    deleteCookie(c, STATE_COOKIE, { path: "/" });
+    deleteCookie(c, VERIFIER_COOKIE, { path: "/" });
+    if (!code || !state || !verifier || state !== expected) return c.redirect(`${c.env.APP_URL}/login?error=state`);
+
+    const tokens = await google(c).validateAuthorizationCode(code, verifier);
+    const claims = decodeIdToken(tokens.idToken()) as Record<string, unknown>;
+    const result = await admit(c, {
+      email: String(claims.email ?? ""),
+      name: String(claims.name ?? claims.email ?? ""),
+      emailVerified: claims.email_verified === true,
+      hostedDomain: typeof claims.hd === "string" ? claims.hd : undefined,
+      googleSub: typeof claims.sub === "string" ? claims.sub : null,
+    });
+    if (!result.ok) return c.redirect(`${c.env.APP_URL}/login?error=${result.reason}`);
+    await createSession(c, result.userId);
+    return c.redirect(c.env.APP_URL);
+  })
+  /** Local development only: sign in as an email without Google. Disabled unless DEV_LOGIN=1. */
+  .post("/dev-login", async (c) => {
+    if (c.env.DEV_LOGIN !== "1") return c.json({ error: "not_found" }, 404);
+    const { email } = z.object({ email: z.string().email() }).parse(await c.req.json());
+    const result = await admit(c, {
+      email,
+      name: email.split("@")[0] ?? email,
+      emailVerified: true,
+      hostedDomain: email.split("@")[1],
+      googleSub: null,
+    });
+    if (!result.ok) return c.json({ error: result.reason }, 403);
+    const token = await createSession(c, result.userId);
+    return c.json({ ok: true, token });
+  })
+  /** Issues a bearer token for native clients (Android widget) from an existing cookie session. */
+  .post("/token", requireUser(), async (c) => {
+    const token = await createSession(c, c.var.user.userId);
+    return c.json({ token });
+  })
+  .post("/logout", async (c) => {
+    await destroySession(c);
+    return c.json({ ok: true });
+  });
