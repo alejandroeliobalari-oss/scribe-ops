@@ -19,7 +19,7 @@ import { get, patch, post, api } from "@/lib/api";
 import { liveKey } from "@/lib/live";
 import { LdaBadge, LdaConfirmation } from "@/features/directory/lda";
 import { Field, SiteChecklist, errorMessage, siteNames, useSites } from "@/features/directory/shared";
-import { NotInSheetBadge, SheetButton, useSheetFlags } from "@/features/sheets/shared";
+import { NotInSheetBadge, SheetButton, SheetProvenance, useSheetFlags } from "@/features/sheets/shared";
 
 type Selection = { mode: "new" } | { mode: "edit"; id: string } | null;
 
@@ -49,7 +49,7 @@ export function ScribesPage() {
         description="Contact details, Last Day Available and Site Training. Only Admins can see this page."
         actions={
           <div className="flex gap-2">
-            <SheetButton target="scribes" />
+            <SheetButton />
             <Button onClick={() => setSelection({ mode: "new" })}>
               <Plus /> Add scribe
             </Button>
@@ -262,6 +262,7 @@ function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (cre
           </div>
         </form>
 
+        {scribe && <SheetProvenance kind="scribes" id={scribe.id} />}
         {scribe && (
           <>
             <Separator className="my-4" />

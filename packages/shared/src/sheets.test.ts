@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { guessMapping, mappingProblems, parseSpreadsheetLink } from "./sheets";
+import { PATIENT_HEADER_RE, columnIndex, columnLetter, parseSpreadsheetLink, spreadsheetUrl } from "./sheets";
 
 describe("parseSpreadsheetLink", () => {
   it("reads the spreadsheet id and tab gid", () => {
@@ -12,25 +12,16 @@ describe("parseSpreadsheetLink", () => {
   });
 });
 
-describe("guessMapping", () => {
-  it("maps common roster headers", () => {
-    expect(guessMapping("scribes", ["First Name", "Last Name", "SA Email", "Personal Email", "Cell", "LDA", "Trained Sites"])).toEqual({
-      firstName: "First Name",
-      lastName: "Last Name",
-      workEmail: "SA Email",
-      personalEmail: "Personal Email",
-      phone: "Cell",
-      lastDayAvailable: "LDA",
-      sites: "Trained Sites",
-    });
-    expect(guessMapping("providers", ["Provider", "Email", "Specialty"])).toEqual({ name: "Provider", email: "Email", specialty: "Specialty" });
+describe("columns and cell links", () => {
+  it("converts column letters both ways", () => {
+    expect([0, 25, 26, 701].map(columnLetter)).toEqual(["A", "Z", "AA", "ZZ"]);
+    expect(["A", "z", "AA", "ZZ", "1"].map(columnIndex)).toEqual([0, 25, 26, 701, -1]);
   });
-});
-
-describe("mappingProblems", () => {
-  it("needs a name and, for scribes, a work email", () => {
-    expect(mappingProblems("providers", { name: "Name" })).toEqual([]);
-    expect(mappingProblems("providers", { firstName: "F" })).toHaveLength(1);
-    expect(mappingProblems("scribes", { name: "Name" })).toEqual(["Map Work email: it identifies each scribe."]);
+  it("links to one cell", () => {
+    expect(spreadsheetUrl("abc", 7, "C4")).toBe("https://docs.google.com/spreadsheets/d/abc/edit#gid=7&range=C4");
+  });
+  it("spots patient headers", () => {
+    expect(["Patient name", "MRN", "DOB", "Date of Birth"].every((h) => PATIENT_HEADER_RE.test(h))).toBe(true);
+    expect(["Name", "Work email", "Trained Sites", "Start date"].some((h) => PATIENT_HEADER_RE.test(h))).toBe(false);
   });
 });

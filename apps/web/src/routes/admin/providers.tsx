@@ -18,7 +18,7 @@ import { del, get, patch, post } from "@/lib/api";
 import { liveKey } from "@/lib/live";
 import { DocumentList, DocumentUpload } from "@/features/directory/documents";
 import { Field, SiteChecklist, errorMessage, siteNames, useSites } from "@/features/directory/shared";
-import { NotInSheetBadge, SheetButton, useSheetFlags } from "@/features/sheets/shared";
+import { NotInSheetBadge, SheetButton, SheetProvenance, useSheetFlags } from "@/features/sheets/shared";
 
 type Selection = { mode: "new" } | { mode: "edit"; id: string } | null;
 
@@ -47,7 +47,7 @@ export function ProvidersPage() {
         description="Clinicians your scribes work for, and their Preference Documents."
         actions={
           <div className="flex gap-2">
-            <SheetButton target="providers" />
+            <SheetButton />
             <Button onClick={() => setSelection({ mode: "new" })}>
               <Plus /> Add provider
             </Button>
@@ -240,6 +240,7 @@ function ProviderForm({ provider, onDone }: { provider?: DirectoryProvider; onDo
           </div>
         </form>
 
+        {provider && <SheetProvenance kind="providers" id={provider.id} />}
         {provider && (
           <>
             <Separator className="my-4" />

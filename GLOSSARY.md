@@ -107,15 +107,22 @@ A file uploaded to a Provider's record describing how they like to work. Never c
 _Avoid_: Provider preferences, preference sheet
 
 **Sheet Source**:
-One tab of a Google Sheet that feeds the Provider directory or the Scribe roster, with its columns mapped to fields. Read-only: the app never edits the Sheet.
+A connected Google spreadsheet that lists Sites, Providers or Scribes. Read-only: the app never edits it.
 _Avoid_: Sheet integration, import file
 
+**Tab Reading**:
+What one tab of a Sheet Source lists (Sites, Providers, Scribes or nothing usable) and which column holds which field. The AI proposes it; the app checks it against the cells. Values always come from cells, never from the AI.
+_Avoid_: Mapping, AI extraction
+
+**Provenance**:
+The tab and cell a value came from, e.g. "Active Scribes!G3". Every value in a Sheet Preview and every applied field keeps it.
+
 **Sheet Preview**:
-The new and changed rows a Sheet Source would bring in. Nothing changes until the Admin applies it, because the app is the master record.
+The new and changed Sites, Providers and Scribes the Sheet Sources would bring in, each value with its Provenance. Nothing changes until the Admin applies it.
 _Avoid_: Sync, auto-import
 
 **Not in Sheet**:
-Flag on a Provider or Scribe who was matched to their directory's Sheet Source before and is missing from it now. They are never deactivated automatically.
+Flag on a Site, Provider or Scribe that was matched to a Sheet Source before and is missing from it now. Never deactivated automatically.
 
 ## Relationships
 

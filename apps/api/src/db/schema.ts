@@ -376,47 +376,78 @@ export const emailOutbox = sqliteTable(
 );
 
 /**
- * A Google Sheet tab feeding the Provider directory or the Scribe roster (one per directory per org).
- * Only the column mapping is stored; Sheet rows are read at preview time and never kept (docs/adr/0004).
+ * A connected Google spreadsheet. Its tabs are read by the AI (Tab Readings) when Ale presses Check.
+ * Sheet rows are never stored; only readings, links and per-field provenance are (docs/adr/0004).
  */
 export const sheetSources = sqliteTable(
   "sheet_sources",
   {
     id: id(),
     orgId: orgId(),
-    target: text("target", { enum: ["providers", "scribes"] }).notNull(),
     spreadsheetId: text("spreadsheet_id").notNull(),
-    spreadsheetTitle: text("spreadsheet_title").notNull(),
-    /** The tab's gid: stays the same when the tab is renamed. */
-    sheetId: integer("sheet_id").notNull(),
-    sheetTitle: text("sheet_title").notNull(),
-    headerRow: integer("header_row").notNull().default(1),
-    /** { field: column header } */
-    mapping: text("mapping", { mode: "json" }).$type<Record<string, string>>().notNull(),
+    title: text("title").notNull(),
+    /** Tab gids Ale switched off. */
+    excludedSheetIds: text("excluded_sheet_ids", { mode: "json" }).$type<number[]>().notNull().default(sql`'[]'`),
+    lastCheckedAt: text("last_checked_at"),
     lastAppliedAt: text("last_applied_at"),
-    lastAppliedBy: text("last_applied_by").references(() => users.id),
-    /** SheetApplyResult of the last apply. */
-    lastResult: text("last_result", { mode: "json" }).$type<Record<string, unknown>>(),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("sheet_sources_org_target_uq").on(t.orgId, t.target)],
+  (t) => [uniqueIndex("sheet_sources_org_spreadsheet_uq").on(t.orgId, t.spreadsheetId)],
+);
+
+/** Latest Tab Reading per tab, reused while the tab's title and header rows stay the same. */
+export const sheetTabReadings = sqliteTable(
+  "sheet_tab_readings",
+  {
+    sourceId: text("source_id").notNull().references(() => sheetSources.id, { onDelete: "cascade" }),
+    sheetId: integer("sheet_id").notNull(),
+    orgId: orgId(),
+    /** readingSignature() of the tab when it was read. */
+    signature: text("signature").notNull(),
+    /** TabReading without the excluded flag. */
+    reading: text("reading", { mode: "json" }).$type<Record<string, unknown>>().notNull(),
+    readAt: text("read_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.sourceId, t.sheetId] })],
 );
 
 /**
- * Which Provider/Scribe a Sheet row was matched to at the last apply. inSheet=false means the person
- * was in the Sheet before and is missing now ("Not in Sheet" flag); they are never deactivated.
+ * Which Provider, Scribe or Site a tab's row was matched to at the last apply. inSheet=false is the
+ * "Not in Sheet" flag; records are never deactivated for it.
  */
 export const sheetLinks = sqliteTable(
   "sheet_links",
   {
     sourceId: text("source_id").notNull().references(() => sheetSources.id, { onDelete: "cascade" }),
+    sheetId: integer("sheet_id").notNull(),
     orgId: orgId(),
-    /** providers.id or scribes.id, per the source's target. */
+    target: text("target", { enum: ["sites", "providers", "scribes"] }).notNull(),
+    /** sites.id, providers.id or scribes.id, per target. */
     entityId: text("entity_id").notNull(),
-    /** Lowercased email, or normalised name when the row has no email. */
+    /** "email:<lowercased>" or "name:<normalised>". */
     matchKey: text("match_key").notNull(),
     inSheet: integer("in_sheet", { mode: "boolean" }).notNull().default(true),
     lastSeenAt: text("last_seen_at").notNull(),
   },
-  (t) => [primaryKey({ columns: [t.sourceId, t.entityId] }), index("sheet_links_org_idx").on(t.orgId)],
+  (t) => [primaryKey({ columns: [t.sourceId, t.sheetId, t.target, t.entityId] }), index("sheet_links_org_idx").on(t.orgId, t.target)],
+);
+
+/** The cell each field of a Provider, Scribe or Site was last applied from. */
+export const sheetProvenance = sqliteTable(
+  "sheet_provenance",
+  {
+    orgId: orgId(),
+    target: text("target", { enum: ["sites", "providers", "scribes"] }).notNull(),
+    entityId: text("entity_id").notNull(),
+    field: text("field").notNull(),
+    value: text("value").notNull(),
+    sourceId: text("source_id").notNull().references(() => sheetSources.id, { onDelete: "cascade" }),
+    spreadsheetId: text("spreadsheet_id").notNull(),
+    spreadsheetTitle: text("spreadsheet_title").notNull(),
+    sheetId: integer("sheet_id").notNull(),
+    sheetTitle: text("sheet_title").notNull(),
+    cell: text("cell").notNull(),
+    appliedAt: text("applied_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.target, t.entityId, t.field] }), index("sheet_provenance_org_idx").on(t.orgId)],
 );

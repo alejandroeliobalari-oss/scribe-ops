@@ -1,5 +1,5 @@
 import {
-  BarChart3, Building2, CalendarDays, CalendarClock, Mail, Settings, Stethoscope, Users, Megaphone, ListChecks, Inbox, CheckSquare, FileText,
+  BarChart3, Building2, CalendarDays, CalendarClock, Mail, Settings, Stethoscope, Users, Megaphone, ListChecks, Inbox, CheckSquare, FileText, FileSpreadsheet,
   type LucideIcon,
 } from "lucide-react";
 
@@ -18,6 +18,7 @@ export const ADMIN_NAV: NavItem[] = [
   { to: "/scribes", label: "Scribes", icon: Users },
   { to: "/providers", label: "Providers", icon: Stethoscope },
   { to: "/sites", label: "Sites", icon: Building2 },
+  { to: "/sheets", label: "Sheets", icon: FileSpreadsheet },
   { to: "/meetings", label: "Meetings", icon: CalendarClock },
   { to: "/templates", label: "Templates", icon: Mail },
   { to: "/metrics", label: "Metrics", icon: BarChart3 },
