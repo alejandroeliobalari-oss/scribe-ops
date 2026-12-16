@@ -33,7 +33,8 @@ export async function listSources(d: DB, orgId: string): Promise<SheetSource[]> 
       excludedSheetIds: r.excludedSheetIds,
       tabs: readings
         .filter((x) => x.sourceId === r.id)
-        .map((x) => ({ ...(x.reading as unknown as StoredReading), excluded: r.excludedSheetIds.includes(x.sheetId) })),
+        .map((x) => ({ ...(x.reading as unknown as StoredReading), excluded: r.excludedSheetIds.includes(x.sheetId) }))
+        .sort((a, b) => (a.position ?? 0) - (b.position ?? 0)),
       lastCheckedAt: r.lastCheckedAt,
       lastAppliedAt: r.lastAppliedAt,
     }));
@@ -79,20 +80,20 @@ async function readSource(env: Bindings, d: DB, source: SourceRow, ai: AiRunner 
   const cached = await d.select().from(sheetTabReadings).where(eq(sheetTabReadings.sourceId, source.id));
   const out: TabInput[] = [];
 
-  for (const tab of tabs) {
+  for (const [position, tab] of tabs.entries()) {
     const prior = cached.find((c) => c.sheetId === tab.sheetId);
     const priorReading = prior?.reading as unknown as StoredReading | undefined;
     if (source.excludedSheetIds.includes(tab.sheetId)) {
       const reading: TabReading = priorReading
-        ? { ...priorReading, title: tab.title, excluded: true }
-        : { sourceId: source.id, spreadsheetTitle: meta.title, sheetId: tab.sheetId, title: tab.title, kind: "other", headerRow: 1, columns: [], by: "rules", note: "Switched off", excluded: true, warnings: [] };
+        ? { ...priorReading, title: tab.title, position, excluded: true }
+        : { sourceId: source.id, spreadsheetTitle: meta.title, sheetId: tab.sheetId, title: tab.title, position, kind: "other", headerRow: 1, columns: [], by: "rules", note: "Switched off", excluded: true, warnings: [] };
       out.push({ reading, spreadsheetId: source.spreadsheetId, values: [] });
       continue;
     }
     const tabValues = values[wanted.indexOf(tab)] ?? [];
     let stored: StoredReading | null = null;
     if (prior && priorReading && prior.signature === readingSignature(tab.title, tabValues, priorReading.headerRow)) {
-      stored = { ...priorReading, spreadsheetTitle: meta.title };
+      stored = { ...priorReading, spreadsheetTitle: meta.title, title: tab.title, position };
     } else {
       let draft;
       let by: "ai" | "rules" = "ai";
@@ -105,7 +106,7 @@ async function readSource(env: Bindings, d: DB, source: SourceRow, ai: AiRunner 
         by = "rules";
       }
       const v = verifyReading(draft, tabValues);
-      stored = { sourceId: source.id, spreadsheetTitle: meta.title, sheetId: tab.sheetId, title: tab.title, by, ...v };
+      stored = { sourceId: source.id, spreadsheetTitle: meta.title, sheetId: tab.sheetId, title: tab.title, position, by, ...v };
       const row = {
         sourceId: source.id,
         sheetId: tab.sheetId,

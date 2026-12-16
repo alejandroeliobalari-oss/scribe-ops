@@ -29,7 +29,7 @@ pnpm dev                     # api on :8787 (local mode), web on :5173
 
 Open http://localhost:5173 and use the dev login box (local only):
 `admin@scribeamerica.com` signs in as the Admin, `sam.rivera@scribeamerica.com` as a Scribe.
-Local mode has no Workers AI; features that need it must degrade gracefully when `env.AI` calls fail.
+Local mode has no Workers AI; features that need it must degrade gracefully when `env.AI` calls fail (Sheets then reads tabs by header names). To use the real AI locally: `npx wrangler login` once, then start the API without `--local` (`cd apps/api && npx wrangler dev --port 8787`, web with `pnpm --filter @scribe-ops/web dev`). Workers AI runs on your Cloudflare account and counts against its usage.
 
 ## Install on Mac and Android
 

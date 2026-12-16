@@ -16,7 +16,7 @@ import { MetricsPage } from "@/routes/admin/metrics";
 import { SettingsPage } from "@/routes/admin/settings";
 import { ReviewPage } from "@/routes/admin/review";
 import { TasksPage } from "@/routes/admin/tasks";
-import { SheetSyncPage } from "@/routes/admin/sheet-sync";
+import { SheetsPage } from "@/routes/admin/sheets";
 import { MyShiftsPage } from "@/routes/scribe/my-shifts";
 import { ScribeOpenShiftsPage } from "@/routes/scribe/open-shifts";
 import { ProviderDocsPage } from "@/routes/scribe/provider-docs";
@@ -49,9 +49,8 @@ export function App() {
                   <Route path="review" element={<ReviewPage />} />
                   <Route path="tasks" element={<TasksPage />} />
                   <Route path="scribes" element={<ScribesPage />} />
-                  <Route path="scribes/sheet" element={<SheetSyncPage target="scribes" />} />
                   <Route path="providers" element={<ProvidersPage />} />
-                  <Route path="providers/sheet" element={<SheetSyncPage target="providers" />} />
+                  <Route path="sheets" element={<SheetsPage />} />
                   <Route path="sites" element={<SitesPage />} />
                   <Route path="meetings" element={<MeetingsPage />} />
                   <Route path="templates" element={<TemplatesPage />} />

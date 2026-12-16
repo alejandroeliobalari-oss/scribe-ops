@@ -18,7 +18,7 @@ const PROVIDERS = [
 ];
 
 function reading(over: Partial<TabReading>): TabReading {
-  return { sourceId: "src1", spreadsheetTitle: "Roster", sheetId: 1, title: "Scribes", kind: "scribes", headerRow: 1, columns: [], by: "rules", note: "", excluded: false, warnings: [], ...over };
+  return { sourceId: "src1", spreadsheetTitle: "Roster", sheetId: 1, title: "Scribes", position: 0, kind: "scribes", headerRow: 1, columns: [], by: "rules", note: "", excluded: false, warnings: [], ...over };
 }
 
 describe("parseSheetDate", () => {

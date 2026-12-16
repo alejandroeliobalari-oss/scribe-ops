@@ -139,7 +139,7 @@ const NAME_HINTS: Record<SheetKind, string[]> = {
 
 /** Header-name rules: the best kind and header row by how many fields the headers match. */
 export function rulesReading(title: string, values: string[][]): ReadingDraft {
-  let best: ReadingDraft & { score: number } = { kind: "other", headerRow: 1, columns: [], note: "No recognisable columns", score: 0 };
+  let best: ReadingDraft & { score: number } = { kind: "other", headerRow: 1, columns: [], note: "", score: 0 };
   const blocked = patientColumns(values);
   for (let r = 0; r < Math.min(10, values.length); r++) {
     const headers = (values[r] ?? []).map((h, i) => (blocked.has(i) ? "" : normaliseHeader(String(h ?? ""))));
@@ -163,7 +163,7 @@ export function rulesReading(title: string, values: string[][]): ReadingDraft {
       if (TITLE_HINTS[kind].test(title)) score += 2;
       if (headers.some((h) => NAME_HINTS[kind].includes(h))) score += 2;
       if (kind === "sites" && cleaned.length < 2) score -= 1;
-      if (score > best.score) best = { kind, headerRow: r + 1, columns: cleaned, note: `Read by header names as ${kind}`, score };
+      if (score > best.score) best = { kind, headerRow: r + 1, columns: cleaned, note: "", score };
     }
   }
   const { score: _s, ...draft } = best;

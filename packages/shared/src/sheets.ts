@@ -134,6 +134,8 @@ export interface TabReading {
   spreadsheetTitle: string;
   sheetId: number;
   title: string;
+  /** Tab order in the spreadsheet. */
+  position: number;
   kind: SheetKind | "other";
   /** 1-based row holding the column headers. */
   headerRow: number;
