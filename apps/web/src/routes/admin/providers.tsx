@@ -18,12 +18,14 @@ import { del, get, patch, post } from "@/lib/api";
 import { liveKey } from "@/lib/live";
 import { DocumentList, DocumentUpload } from "@/features/directory/documents";
 import { Field, SiteChecklist, errorMessage, siteNames, useSites } from "@/features/directory/shared";
+import { NotInSheetBadge, SheetButton, useSheetFlags } from "@/features/sheets/shared";
 
 type Selection = { mode: "new" } | { mode: "edit"; id: string } | null;
 
 export function ProvidersPage() {
   const providers = useQuery({ queryKey: liveKey("provider"), queryFn: () => get<DirectoryProvider[]>("/api/directory/providers") });
   const sites = useSites();
+  const notInSheet = useSheetFlags("providers");
   const [q, setQ] = useState("");
   const [siteFilter, setSiteFilter] = useState("");
   const [selection, setSelection] = useState<Selection>(null);
@@ -44,9 +46,12 @@ export function ProvidersPage() {
         title="Providers"
         description="Clinicians your scribes work for, and their Preference Documents."
         actions={
-          <Button onClick={() => setSelection({ mode: "new" })}>
-            <Plus /> Add provider
-          </Button>
+          <div className="flex gap-2">
+            <SheetButton target="providers" />
+            <Button onClick={() => setSelection({ mode: "new" })}>
+              <Plus /> Add provider
+            </Button>
+          </div>
         }
       />
       <div className="flex flex-wrap items-center gap-3">
@@ -98,7 +103,10 @@ export function ProvidersPage() {
                       onClick={() => setSelection({ mode: "edit", id: p.id })}
                     >
                       <TableCell>
-                        <div className="font-medium">{p.name}</div>
+                        <div className="flex items-center gap-2 font-medium">
+                          {p.name}
+                          {notInSheet.data?.has(p.id) && <NotInSheetBadge />}
+                        </div>
                         <div className="text-muted-foreground text-xs">{p.specialty}</div>
                       </TableCell>
                       <TableCell>{p.email}</TableCell>

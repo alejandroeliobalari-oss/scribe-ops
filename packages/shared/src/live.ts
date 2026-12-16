@@ -20,6 +20,8 @@ export const LIVE_ENTITIES = [
   "email",
   "task",
   "suggestion",
+  /** Google Sheet sources for the directories (Sheet sync). */
+  "sheet_source",
 ] as const;
 export const LiveEntity = z.enum(LIVE_ENTITIES);
 export type LiveEntity = z.infer<typeof LiveEntity>;

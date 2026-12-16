@@ -106,6 +106,17 @@ _Avoid_: Approval inbox, AI inbox
 A file uploaded to a Provider's record describing how they like to work. Never contains patient information.
 _Avoid_: Provider preferences, preference sheet
 
+**Sheet Source**:
+One tab of a Google Sheet that feeds the Provider directory or the Scribe roster, with its columns mapped to fields. Read-only: the app never edits the Sheet.
+_Avoid_: Sheet integration, import file
+
+**Sheet Preview**:
+The new and changed rows a Sheet Source would bring in. Nothing changes until the Admin applies it, because the app is the master record.
+_Avoid_: Sync, auto-import
+
+**Not in Sheet**:
+Flag on a Provider or Scribe who was matched to their directory's Sheet Source before and is missing from it now. They are never deactivated automatically.
+
 ## Relationships
 
 - A **Site** has many **Providers**; a **Provider** may work at several **Sites**

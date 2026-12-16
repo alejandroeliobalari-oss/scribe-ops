@@ -19,6 +19,7 @@ import { get, patch, post, api } from "@/lib/api";
 import { liveKey } from "@/lib/live";
 import { LdaBadge, LdaConfirmation } from "@/features/directory/lda";
 import { Field, SiteChecklist, errorMessage, siteNames, useSites } from "@/features/directory/shared";
+import { NotInSheetBadge, SheetButton, useSheetFlags } from "@/features/sheets/shared";
 
 type Selection = { mode: "new" } | { mode: "edit"; id: string } | null;
 
@@ -26,6 +27,7 @@ export function ScribesPage() {
   // Trainings are part of each row; the API emits a "scribe" event when they change too.
   const scribes = useQuery({ queryKey: liveKey("scribe"), queryFn: () => get<DirectoryScribe[]>("/api/directory/scribes") });
   const sites = useSites();
+  const notInSheet = useSheetFlags("scribes");
   const [q, setQ] = useState("");
   const [showInactive, setShowInactive] = useState(false);
   const [selection, setSelection] = useState<Selection>(null);
@@ -46,9 +48,12 @@ export function ScribesPage() {
         title="Scribes"
         description="Contact details, Last Day Available and Site Training. Only Admins can see this page."
         actions={
-          <Button onClick={() => setSelection({ mode: "new" })}>
-            <Plus /> Add scribe
-          </Button>
+          <div className="flex gap-2">
+            <SheetButton target="scribes" />
+            <Button onClick={() => setSelection({ mode: "new" })}>
+              <Plus /> Add scribe
+            </Button>
+          </div>
         }
       />
       <div className="flex flex-wrap items-center gap-3">
@@ -94,6 +99,7 @@ export function ScribesPage() {
                         <div className="flex items-center gap-2 font-medium">
                           {s.name}
                           {!s.active && <Badge variant="secondary">Inactive</Badge>}
+                          {notInSheet.data?.has(s.id) && <NotInSheetBadge />}
                         </div>
                         <div className="text-muted-foreground text-xs">{s.workEmail}</div>
                       </TableCell>
