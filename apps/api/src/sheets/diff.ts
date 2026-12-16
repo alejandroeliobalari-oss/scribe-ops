@@ -1,287 +1,367 @@
 /**
- * Turns the rows of a Sheet tab into a Sheet Preview against the current directory. Pure: no I/O.
+ * From verified Tab Readings and cell values to a Sheet Preview and an apply plan. Pure: no I/O.
  *
- * Rules:
- * - Only mapped columns are read. An empty cell means "leave as is", never "clear".
- * - A row is matched to a person by, in order: the link from an earlier apply, email
- *   (providers: email; scribes: work email), then a unique name.
- * - A person linked at an earlier apply whose row is gone is reported as Not in Sheet.
+ * - Every value is read from its cell and carries that cell as provenance; nothing comes from the AI.
+ * - An empty cell means "leave as is", never "clear".
+ * - The same person or Site on several tabs is merged; disagreeing values block the record.
+ * - Matching to existing records: link from an earlier apply, then email (providers: email,
+ *   scribes: work email), then a unique name. Sites match by link, then name.
+ * - Site names in providers' and scribes' site columns that aren't Sites yet become new Sites.
+ * - Records linked at an earlier apply but missing now are reported as Not in Sheet.
  */
 import {
   SHEET_FIELDS,
-  normaliseHeader,
+  SHEET_KINDS,
+  columnIndex,
+  columnLetter,
+  spreadsheetUrl,
+  type Provenance,
   type SheetChange,
   type SheetFieldChange,
   type SheetFieldKey,
-  type SheetMapping,
+  type SheetKind,
   type SheetPreview,
-  type SheetTarget,
+  type TabReading,
 } from "@scribe-ops/shared";
+import { EMAIL_RE, hash, normaliseName, parseSheetDate } from "./values";
 
-export interface ExistingPerson {
+export interface TabInput {
+  reading: TabReading;
+  spreadsheetId: string;
+  values: string[][];
+}
+
+interface Valued {
+  value: string;
+  source: Provenance;
+}
+
+export interface SheetRecord {
+  kind: SheetKind;
+  row: Provenance;
+  name: Valued;
+  fields: Partial<Record<SheetFieldKey, Valued>>;
+  sites: Valued[];
+  problems: string[];
+}
+
+export interface ExistingRecord {
   id: string;
   name: string;
-  /** providers.email or scribes.workEmail */
+  /** providers.email or scribes.workEmail; null for Sites. */
   email: string | null;
   fields: Partial<Record<SheetFieldKey, string | null>>;
   siteIds: string[];
 }
 
 export interface ExistingLink {
+  sourceId: string;
+  sheetId: number;
+  target: SheetKind;
   entityId: string;
   matchKey: string;
 }
 
-export interface DiffInput {
-  target: SheetTarget;
-  sheetTitle: string;
-  headerRow: number;
-  /** All values of the tab, row-major, starting at row 1. */
-  values: string[][];
-  mapping: SheetMapping;
-  people: ExistingPerson[];
-  links: ExistingLink[];
-  sites: { id: string; name: string }[];
-}
+/** A reference to a Site in a plan: an existing id, or one created by the same apply. */
+export type SiteRef = { id: string } | { newKey: string };
 
-/** Values to write for one applied row, keyed like the directory tables. */
-export interface RowValues {
-  name: string;
-  email?: string;
-  workEmail?: string;
-  personalEmail?: string;
-  phone?: string;
-  specialty?: string;
-  startDate?: string;
-  lastDayAvailable?: string;
-  /** Replaces the person's sites / Site Trainings when present. */
-  siteIds?: string[];
-}
-
-export interface DiffRow {
+export interface PlanItem {
+  target: SheetKind;
+  /** Null for a change that isn't applicable (no change, or blocked). */
   change: SheetChange | null;
-  /** Matched person, or null for a new one. */
   entityId: string | null;
   matchKey: string;
-  values: RowValues;
+  /** Values to write (only fields the Sheet has a value for). */
+  values: Partial<Record<SheetFieldKey, string>> & { name: string };
+  siteRefs?: SiteRef[];
+  /** Site names as the record lists them, for provenance. */
+  sitesLabel?: string;
+  /** Provenance of every value the Sheet gave for this record, for the provenance store. */
+  provenance: Partial<Record<SheetFieldKey, Provenance>>;
+  /** Tabs the record was read from, for links. */
+  tabs: { sourceId: string; sheetId: number }[];
 }
 
-export interface DiffResult {
+export interface PreviewInput {
+  tabs: TabInput[];
+  existing: Record<SheetKind, ExistingRecord[]>;
+  links: ExistingLink[];
+  checkedAt: string;
+}
+
+export interface PreviewResult {
   preview: SheetPreview;
-  rows: DiffRow[];
+  plan: PlanItem[];
 }
 
-export class MappingError extends Error {
-  constructor(public missingColumns: string[]) {
-    super(`Columns not found in the Sheet: ${missingColumns.join(", ")}`);
-    this.name = "MappingError";
-  }
-}
-
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
-
-export function normaliseName(name: string): string {
-  return name.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
-}
-
-/** YYYY-MM-DD from the date formats Sheets shows by default (US first), or null if unreadable. */
-export function parseSheetDate(raw: string): string | null {
-  const s = raw.trim();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const valid = (y: number, m: number, d: number) => {
-    const dt = new Date(Date.UTC(y, m - 1, d));
-    return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d ? `${y}-${pad(m)}-${pad(d)}` : null;
+function prov(t: TabInput, col: number, row: number): Provenance {
+  const cell = `${columnLetter(col)}${row}`;
+  return {
+    sourceId: t.reading.sourceId,
+    spreadsheetTitle: t.reading.spreadsheetTitle,
+    sheetId: t.reading.sheetId,
+    sheetTitle: t.reading.title,
+    cell,
+    url: spreadsheetUrl(t.spreadsheetId, t.reading.sheetId, cell),
   };
-  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-  if (m) return valid(+m[1]!, +m[2]!, +m[3]!);
-  m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2}|\d{4})$/);
-  if (m) {
-    const y = m[3]!.length === 2 ? 2000 + +m[3]! : +m[3]!;
-    return valid(y, +m[1]!, +m[2]!);
-  }
-  m = s.match(/^(?:[a-z]+,?\s+)?([a-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})$/i);
-  if (m) {
-    const mi = MONTHS.indexOf(m[1]!.toLowerCase());
-    return mi < 0 ? null : valid(+m[3]!, mi + 1, +m[2]!);
-  }
-  m = s.match(/^(\d{1,2})\s+([a-z]{3})[a-z]*\.?,?\s+(\d{4})$/i);
-  if (m) {
-    const mi = MONTHS.indexOf(m[2]!.toLowerCase());
-    return mi < 0 ? null : valid(+m[3]!, mi + 1, +m[1]!);
-  }
-  return null;
 }
 
-/** Small stable hash (FNV-1a, 2 rounds) for change keys. */
-function hash(text: string): string {
-  let h1 = 0x811c9dc5;
-  let h2 = 0x01000193 ^ text.length;
-  for (let i = 0; i < text.length; i++) {
-    const c = text.charCodeAt(i);
-    h1 = Math.imul(h1 ^ c, 0x01000193);
-    h2 = Math.imul(h2 ^ c, 0x5bd1e995);
-  }
-  return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36);
-}
+/** Reads the records of one tab. Only the reading's columns are touched. */
+export function extractRecords(t: TabInput): { records: SheetRecord[]; skippedNoName: number } {
+  const r = t.reading;
+  if (r.kind === "other" || r.excluded) return { records: [], skippedNoName: 0 };
+  const kind = r.kind;
+  const defs = new Map(SHEET_FIELDS[kind].map((f) => [f.key, f]));
+  const cols = r.columns.map((c) => ({ ...c, idx: columnIndex(c.column) })).filter((c) => c.idx >= 0);
+  const colOf = (f: SheetFieldKey) => cols.find((c) => c.field === f);
+  const records: SheetRecord[] = [];
+  let skippedNoName = 0;
 
-export function diffSheet(input: DiffInput): DiffResult {
-  const { target, mapping, values, headerRow } = input;
-  const defs = SHEET_FIELDS[target];
-  const header = (values[headerRow - 1] ?? []).map((h) => String(h ?? "").trim());
-  const col = new Map<SheetFieldKey, number>();
-  const missingCols: string[] = [];
-  for (const def of defs) {
-    const name = mapping[def.key];
-    if (!name) continue;
-    let i = header.indexOf(name);
-    if (i < 0) i = header.findIndex((h) => normaliseHeader(h) === normaliseHeader(name));
-    if (i < 0) missingCols.push(name);
-    else col.set(def.key, i);
-  }
-  if (missingCols.length) throw new MappingError(missingCols);
+  for (let i = r.headerRow; i < t.values.length; i++) {
+    const rowNum = i + 1;
+    const cells = t.values[i] ?? [];
+    const get = (f: SheetFieldKey): Valued | null => {
+      const c = colOf(f);
+      if (!c) return null;
+      const v = String(cells[c.idx] ?? "").replace(/\s+/g, " ").trim();
+      return v ? { value: v, source: prov(t, c.idx, rowNum) } : null;
+    };
+    if (cols.every((c) => !String(cells[c.idx] ?? "").trim())) continue;
 
-  const emailField: SheetFieldKey = target === "providers" ? "email" : "workEmail";
-  const siteByName = new Map(input.sites.map((s) => [normaliseName(s.name), s.id]));
-  const unknownSites = new Set<string>();
-  const byLink = new Map(input.links.map((l) => [l.matchKey, l.entityId]));
-  const byEmail = new Map(input.people.filter((p) => p.email).map((p) => [p.email!.toLowerCase(), p]));
-  const byName = new Map<string, ExistingPerson[]>();
-  for (const p of input.people) {
-    const k = normaliseName(p.name);
-    byName.set(k, [...(byName.get(k) ?? []), p]);
-  }
-  const peopleById = new Map(input.people.map((p) => [p.id, p]));
-  const seenKeys = new Map<string, number>();
-  const seenEntities = new Map<string, number>();
-
-  const rows: DiffRow[] = [];
-  let rowsRead = 0;
-  let unchanged = 0;
-
-  for (let r = headerRow; r < values.length; r++) {
-    const rowNum = r + 1;
-    const cells = values[r] ?? [];
-    const cell = (k: SheetFieldKey) => (col.has(k) ? String(cells[col.get(k)!] ?? "").trim() : "");
-    if ([...col.keys()].every((k) => !cell(k))) continue; // blank row
-    rowsRead++;
-
-    const problems: string[] = [];
-    const name = (col.has("name") ? cell("name") : [cell("firstName"), cell("lastName")].filter(Boolean).join(" ")).replace(/\s+/g, " ");
-    const vals: RowValues = { name };
-    if (!name) problems.push("No name.");
-
-    for (const def of defs) {
-      if (!col.has(def.key) || ["name", "firstName", "lastName"].includes(def.key)) continue;
-      const raw = cell(def.key);
-      if (!raw) continue;
-      if (def.kind === "email") {
-        const v = raw.toLowerCase();
-        if (EMAIL_RE.test(v)) (vals as unknown as Record<string, string>)[def.key] = v;
-        else problems.push(`${def.label} "${raw}" is not an email address.`);
-      } else if (def.kind === "date") {
-        const v = parseSheetDate(raw);
-        if (v) (vals as unknown as Record<string, string>)[def.key] = v;
-        else problems.push(`${def.label} "${raw}" is not a date the app can read.`);
-      } else if (def.kind === "sites") {
-        const ids: string[] = [];
-        for (const part of raw.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean)) {
-          const id = siteByName.get(normaliseName(part));
-          if (id) ids.includes(id) || ids.push(id);
-          else unknownSites.add(part);
-        }
-        if (ids.length) vals.siteIds = ids.sort();
-      } else {
-        (vals as unknown as Record<string, string>)[def.key] = raw.replace(/\s+/g, " ");
-      }
+    let name: Valued | null = get("name");
+    if (!name) {
+      const first = get("firstName");
+      const last = get("lastName");
+      if (first || last) name = { value: [first?.value, last?.value].filter(Boolean).join(" "), source: (first ?? last)!.source };
     }
-
-    const email = vals[emailField as "email" | "workEmail"];
-    const matchKey = email ? `email:${email}` : `name:${normaliseName(name)}`;
-
-    // Match to an existing person.
-    let person: ExistingPerson | undefined;
-    const linked = byLink.get(matchKey);
-    if (linked) person = peopleById.get(linked);
-    if (!person && email) person = byEmail.get(email);
-    if (!person && name) {
-      const same = (byName.get(normaliseName(name)) ?? []).filter((p) => !email || !p.email || p.email.toLowerCase() === email);
-      if (same.length === 1) person = same[0];
-      else if (same.length > 1) problems.push(`More than one person in the app is named "${name}". Add an email column to tell them apart.`);
-    }
-
-    const dupRow = seenKeys.get(matchKey);
-    if (dupRow) problems.push(`Same person as row ${dupRow}.`);
-    else seenKeys.set(matchKey, rowNum);
-    if (person) {
-      const dupEntity = seenEntities.get(person.id);
-      if (dupEntity && dupEntity !== dupRow) problems.push(`Matches the same person as row ${dupEntity}.`);
-      else if (!dupEntity) seenEntities.set(person.id, rowNum);
-    }
-
-    // Field-by-field changes.
-    const changes: SheetFieldChange[] = [];
-    const labelOf = (k: SheetFieldKey) => defs.find((d) => d.key === k)?.label ?? k;
-    if (name && (!person || person.name !== name)) changes.push({ field: "name", label: "Name", from: person?.name ?? null, to: name });
-    for (const def of defs) {
-      const k = def.key;
-      if (["name", "firstName", "lastName", "sites"].includes(k)) continue;
-      const v = (vals as unknown as Record<string, string | undefined>)[k];
-      if (v === undefined) continue;
-      const current = person?.fields[k] ?? null;
-      if ((current ?? "") !== v) changes.push({ field: k, label: labelOf(k), from: current, to: v });
-    }
-    if (vals.siteIds) {
-      const cur = [...(person?.siteIds ?? [])].sort();
-      if (cur.join(",") !== vals.siteIds.join(",")) {
-        const names = (ids: string[]) => ids.map((id) => input.sites.find((s) => s.id === id)?.name ?? id).join(", ");
-        changes.push({ field: "sites", label: labelOf("sites"), from: cur.length ? names(cur) : null, to: names(vals.siteIds) });
-      }
-    }
-
-    if (!person && target === "scribes" && !vals.workEmail && !problems.some((p) => p.startsWith("Work email"))) {
-      problems.push("New scribes need a work email.");
-    }
-
-    if (person && changes.length === 0 && problems.length === 0) {
-      unchanged++;
-      rows.push({ change: null, entityId: person.id, matchKey, values: vals });
+    if (!name) {
+      skippedNoName++;
       continue;
     }
-    const kind = person ? "update" : "create";
-    const change: SheetChange = {
-      key: hash(JSON.stringify([kind, person?.id ?? null, matchKey, rowNum, changes])),
-      kind,
-      entityId: person?.id ?? null,
-      name: name || `Row ${rowNum}`,
-      row: rowNum,
-      changes,
-      problems,
-    };
-    rows.push({ change, entityId: person?.id ?? null, matchKey, values: vals });
+    const rec: SheetRecord = { kind, row: { ...name.source, cell: `A${rowNum}`, url: spreadsheetUrl(t.spreadsheetId, r.sheetId, `A${rowNum}:${rowNum}`) }, name, fields: {}, sites: [], problems: [] };
+    for (const c of cols) {
+      const def = defs.get(c.field)!;
+      if (["name", "firstName", "lastName"].includes(c.field)) continue;
+      const v = get(c.field);
+      if (!v) continue;
+      if (def.kind === "email") {
+        const e = v.value.toLowerCase();
+        if (EMAIL_RE.test(e)) rec.fields[c.field] = { ...v, value: e };
+        else rec.problems.push(`${def.label} "${v.value}" (${v.source.sheetTitle}!${v.source.cell}) is not an email address.`);
+      } else if (def.kind === "date") {
+        const d = parseSheetDate(v.value);
+        if (d) rec.fields[c.field] = { ...v, value: d };
+        else rec.problems.push(`${def.label} "${v.value}" (${v.source.sheetTitle}!${v.source.cell}) is not a date the app can read.`);
+      } else if (def.kind === "sites") {
+        for (const part of v.value.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean)) rec.sites.push({ value: part, source: v.source });
+      } else {
+        rec.fields[c.field] = v;
+      }
+    }
+    records.push(rec);
   }
+  return { records, skippedNoName };
+}
 
-  const present = new Set(rows.map((r) => r.entityId).filter(Boolean));
-  const notInSheet = input.links
-    .filter((l) => !present.has(l.entityId) && peopleById.has(l.entityId))
-    .map((l) => ({ entityId: l.entityId, name: peopleById.get(l.entityId)!.name }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+const ref = (p: Provenance) => `${p.sheetTitle}!${p.cell}`;
 
+interface Merged {
+  kind: SheetKind;
+  key: string;
+  name: Valued;
+  fields: Partial<Record<SheetFieldKey, Valued>>;
+  sites: Valued[];
+  rows: Provenance[];
+  problems: string[];
+}
+
+function matchKeyOf(kind: SheetKind, r: SheetRecord): string {
+  if (kind === "sites") return `name:${normaliseName(r.name.value)}`;
+  const email = r.fields[kind === "providers" ? "email" : "workEmail"]?.value;
+  return email ? `email:${email}` : `name:${normaliseName(r.name.value)}`;
+}
+
+function merge(records: SheetRecord[]): Merged[] {
+  const out = new Map<string, Merged>();
+  for (const r of records) {
+    const key = `${r.kind}|${matchKeyOf(r.kind, r)}`;
+    const m = out.get(key);
+    if (!m) {
+      out.set(key, { kind: r.kind, key: matchKeyOf(r.kind, r), name: r.name, fields: { ...r.fields }, sites: [...r.sites], rows: [r.row], problems: [...r.problems] });
+      continue;
+    }
+    m.rows.push(r.row);
+    m.problems.push(...r.problems);
+    for (const [k, v] of Object.entries(r.fields) as [SheetFieldKey, Valued][]) {
+      const cur = m.fields[k];
+      if (!cur) m.fields[k] = v;
+      else if (cur.value !== v.value) {
+        const label = SHEET_FIELDS[r.kind].find((f) => f.key === k)?.label ?? k;
+        m.problems.push(`${label} differs: "${cur.value}" in ${ref(cur.source)} and "${v.value}" in ${ref(v.source)}.`);
+      }
+    }
+    for (const s of r.sites) if (!m.sites.some((x) => normaliseName(x.value) === normaliseName(s.value))) m.sites.push(s);
+  }
+  return [...out.values()];
+}
+
+export function buildPreview(input: PreviewInput): PreviewResult {
   const warnings: string[] = [];
-  if (unknownSites.size) {
-    warnings.push(`These site names aren't Sites in the app and were ignored: ${[...unknownSites].sort().join(", ")}. Add them on the Sites page or fix the spelling in the Sheet.`);
+  const all: SheetRecord[] = [];
+  for (const t of input.tabs) {
+    const { records, skippedNoName } = extractRecords(t);
+    all.push(...records);
+    if (skippedNoName) warnings.push(`${skippedNoName} row${skippedNoName === 1 ? "" : "s"} on "${t.reading.title}" had values but no name and were skipped.`);
   }
+  const merged = merge(all);
+  const recordsRead = { sites: 0, providers: 0, scribes: 0 } as Record<SheetKind, number>;
+  const unchanged = { sites: 0, providers: 0, scribes: 0 } as Record<SheetKind, number>;
+  for (const m of merged) recordsRead[m.kind]++;
+
+  // Sites named in providers'/scribes' site columns that no Sites record covers become Site records.
+  const siteKeys = new Set(merged.filter((m) => m.kind === "sites").map((m) => m.key));
+  for (const m of merged) {
+    for (const s of m.sites) {
+      const key = `name:${normaliseName(s.value)}`;
+      if (siteKeys.has(key)) continue;
+      siteKeys.add(key);
+      merged.push({ kind: "sites", key, name: s, fields: {}, sites: [], rows: [s.source], problems: [] });
+    }
+  }
+
+  const plan: PlanItem[] = [];
+  const changes: SheetChange[] = [];
+  const present: Record<SheetKind, Set<string>> = { sites: new Set(), providers: new Set(), scribes: new Set() };
+  const siteRefByKey = new Map<string, SiteRef>();
+  const siteNameById = new Map(input.existing.sites.map((s) => [s.id, s.name]));
+
+  for (const kind of SHEET_KINDS) {
+    const people = input.existing[kind];
+    const byId = new Map(people.map((p) => [p.id, p]));
+    const byLink = new Map(input.links.filter((l) => l.target === kind).map((l) => [l.matchKey, l.entityId]));
+    const byEmail = new Map(people.filter((p) => p.email).map((p) => [p.email!.toLowerCase(), p]));
+    const byName = new Map<string, ExistingRecord[]>();
+    for (const p of people) byName.set(normaliseName(p.name), [...(byName.get(normaliseName(p.name)) ?? []), p]);
+    const defs = SHEET_FIELDS[kind];
+    const matched = new Map<string, string>();
+
+    for (const m of merged.filter((x) => x.kind === kind)) {
+      const problems = [...m.problems];
+      const email = kind === "sites" ? undefined : m.fields[kind === "providers" ? "email" : "workEmail"]?.value;
+      let person: ExistingRecord | undefined;
+      const linked = byLink.get(m.key);
+      if (linked) person = byId.get(linked);
+      if (!person && email) person = byEmail.get(email);
+      if (!person) {
+        const same = (byName.get(normaliseName(m.name.value)) ?? []).filter((p) => !email || !p.email || p.email.toLowerCase() === email);
+        if (same.length === 1) person = same[0];
+        else if (same.length > 1) problems.push(`More than one record in the app is named "${m.name.value}". Add an email column to tell them apart.`);
+      }
+      if (person) {
+        const other = matched.get(person.id);
+        if (other) problems.push(`Matches the same ${kind === "sites" ? "Site" : "person"} as ${other}.`);
+        else matched.set(person.id, ref(m.rows[0]!));
+        present[kind].add(person.id);
+      }
+
+      const fieldChanges: SheetFieldChange[] = [];
+      const values: PlanItem["values"] = { name: m.name.value };
+      const provenance: PlanItem["provenance"] = { name: m.name.source };
+      if (!person || person.name !== m.name.value) fieldChanges.push({ field: "name", label: "Name", from: person?.name ?? null, to: m.name.value, source: m.name.source });
+      for (const def of defs) {
+        if (["name", "firstName", "lastName", "sites"].includes(def.key)) continue;
+        const v = m.fields[def.key];
+        if (!v) continue;
+        values[def.key] = v.value;
+        provenance[def.key] = v.source;
+        const cur = person?.fields[def.key] ?? null;
+        if ((cur ?? "") !== v.value) fieldChanges.push({ field: def.key, label: def.label, from: cur, to: v.value, source: v.source });
+      }
+
+      let siteRefs: SiteRef[] | undefined;
+      let sitesLabel: string | undefined;
+      if (kind !== "sites" && m.sites.length) {
+        siteRefs = [];
+        const names: string[] = [];
+        for (const s of m.sites) {
+          const r = siteRefByKey.get(`name:${normaliseName(s.value)}`);
+          if (!r) continue;
+          if (!siteRefs.some((x) => JSON.stringify(x) === JSON.stringify(r))) {
+            siteRefs.push(r);
+            names.push("id" in r ? (siteNameById.get(r.id) ?? s.value) : `${s.value} (new)`);
+          }
+        }
+        sitesLabel = names.join(", ");
+        const curIds = [...(person?.siteIds ?? [])].sort();
+        const nextIds = siteRefs.map((r) => ("id" in r ? r.id : `new:${r.newKey}`)).sort();
+        if (curIds.join(",") !== nextIds.join(",")) {
+          const label = defs.find((d) => d.key === "sites")!.label;
+          fieldChanges.push({
+            field: "sites",
+            label,
+            from: curIds.length ? curIds.map((id) => siteNameById.get(id) ?? id).join(", ") : null,
+            to: names.join(", "),
+            source: m.sites[0]!.source,
+          });
+        }
+        provenance.sites = m.sites[0]!.source;
+      }
+
+      if (!person && kind === "scribes" && !email) problems.push("New scribes need a work email.");
+
+      const tabs = m.rows.map((r) => ({ sourceId: r.sourceId, sheetId: r.sheetId }));
+      if (kind === "sites") {
+        siteRefByKey.set(m.key, person ? { id: person.id } : { newKey: m.key });
+        if (person) siteNameById.set(person.id, person.name);
+      }
+
+      if (person && fieldChanges.length === 0 && problems.length === 0) {
+        unchanged[kind]++;
+        plan.push({ target: kind, change: null, entityId: person.id, matchKey: m.key, values, siteRefs, sitesLabel, provenance, tabs });
+        continue;
+      }
+      const change: SheetChange = {
+        key: hash(JSON.stringify([kind, person?.id ?? null, m.key, fieldChanges.map((f) => [f.field, f.to, ref(f.source)]), problems])),
+        target: kind,
+        kind: person ? "update" : "create",
+        entityId: person?.id ?? null,
+        name: m.name.value,
+        sources: m.rows,
+        changes: fieldChanges,
+        problems,
+      };
+      changes.push(change);
+      plan.push({ target: kind, change, entityId: person?.id ?? null, matchKey: m.key, values, siteRefs, sitesLabel, provenance, tabs });
+    }
+  }
+
+  // Links whose tab was read this time but whose record is gone.
+  const readTabs = new Set(input.tabs.filter((t) => t.reading.kind !== "other" && !t.reading.excluded).map((t) => `${t.reading.sourceId}:${t.reading.sheetId}`));
+  const nameOf = (k: SheetKind, id: string) => input.existing[k].find((p) => p.id === id)?.name;
+  const seen = new Set<string>();
+  const notInSheet: SheetPreview["notInSheet"] = [];
+  for (const l of input.links) {
+    const k = `${l.target}:${l.entityId}`;
+    if (seen.has(k) || present[l.target].has(l.entityId) || !readTabs.has(`${l.sourceId}:${l.sheetId}`)) continue;
+    // Still in a tab that wasn't read (excluded or unreadable)? Then don't flag.
+    if (input.links.some((o) => o.target === l.target && o.entityId === l.entityId && !readTabs.has(`${o.sourceId}:${o.sheetId}`))) continue;
+    const name = nameOf(l.target, l.entityId);
+    if (!name) continue;
+    seen.add(k);
+    notInSheet.push({ target: l.target, entityId: l.entityId, name });
+  }
+  notInSheet.sort((a, b) => a.target.localeCompare(b.target) || a.name.localeCompare(b.name));
 
   return {
     preview: {
-      target,
-      sheetTitle: input.sheetTitle,
-      rowsRead,
+      checkedAt: input.checkedAt,
+      tabs: input.tabs.map((t) => t.reading),
+      recordsRead,
       unchanged,
-      changes: rows.flatMap((r) => (r.change ? [r.change] : [])),
+      changes,
       notInSheet,
       warnings,
     },
-    rows,
+    plan,
   };
 }

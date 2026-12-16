@@ -36,6 +36,20 @@
       "when": 1797461198828,
       "tag": "0004_sheet_sources",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797463701684,
+      "tag": "0005_sheet_sources_v1_drop",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797463702393,
+      "tag": "0006_sheet_sources_ai",
+      "breakpoints": true
     }
   ]
 }
