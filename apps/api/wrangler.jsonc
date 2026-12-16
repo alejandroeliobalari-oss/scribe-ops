@@ -9,6 +9,8 @@
   ],
   "ai": { "binding": "AI" },
   "r2_buckets": [{ "binding": "DOCS", "bucket_name": "scribe-ops-docs" }],
+  // Cron Triggers: "0 * * * *" = hourly Shift Reminders (src/email/cron.ts).
+  "triggers": { "crons": ["0 * * * *"] },
   "durable_objects": { "bindings": [{ "name": "LIVE", "class_name": "LiveHub" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LiveHub"] }],
   "vars": {
@@ -18,5 +20,5 @@
     "FIRST_ADMIN_EMAIL": "",
     "GOOGLE_CLIENT_ID": ""
   }
-  // Secrets (wrangler secret put / .dev.vars): GOOGLE_CLIENT_SECRET
+  // Secrets (wrangler secret put / .dev.vars): GOOGLE_CLIENT_SECRET, TOKEN_ENCRYPTION_KEY
 }

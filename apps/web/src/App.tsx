@@ -4,6 +4,7 @@ import { AppShell } from "@/layouts/app-shell";
 import { MeProvider, useMeQuery } from "@/lib/auth";
 import { useLiveSync } from "@/lib/live";
 import { LoginPage } from "@/routes/login";
+import { BookingPage } from "@/routes/public/book";
 import { CalendarPage } from "@/routes/admin/calendar";
 import { AdminOpenShiftsPage } from "@/routes/admin/open-shifts";
 import { ScribesPage } from "@/routes/admin/scribes";
@@ -21,6 +22,10 @@ import { ScribeOpenShiftsPage } from "@/routes/scribe/open-shifts";
 export function App() {
   const me = useMeQuery();
   useLiveSync(!!me.data);
+
+  // Public Booking Link: works signed in or not (email workstream).
+  const booking = window.location.pathname.match(/^\/book\/([^/]+)\/?$/);
+  if (booking) return <BookingPage token={decodeURIComponent(booking[1]!)} />;
 
   if (me.isPending) return <Skeleton className="m-8 h-8 w-48" />;
 

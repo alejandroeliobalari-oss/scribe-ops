@@ -144,8 +144,13 @@ export const Me = z.object({
 });
 export type Me = z.infer<typeof Me>;
 
-export const EMAIL_TEMPLATE_SYSTEM_KEYS = ["provider_notice", "shift_reminder", "booking_invite", "lda_request"] as const;
+/**
+ * Email Templates the app sends automatically. provider_notice and provider_unfilled are both
+ * Provider Notices (scribe changed / shift unfilled).
+ */
+export const EMAIL_TEMPLATE_SYSTEM_KEYS = ["provider_notice", "provider_unfilled", "shift_reminder", "booking_invite", "lda_request"] as const;
 export const EmailTemplateSystemKey = z.enum(EMAIL_TEMPLATE_SYSTEM_KEYS);
+export type EmailTemplateSystemKey = z.infer<typeof EmailTemplateSystemKey>;
 
 export const EmailTemplateInput = z.object({
   name: z.string().min(1),

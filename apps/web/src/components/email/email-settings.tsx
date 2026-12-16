@@ -1,0 +1,322 @@
+/** Settings › Email: Google connection, automatic emails, Booking Link availability, recent emails. */
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { CheckCircle2, ExternalLink, RefreshCw, TriangleAlert, Unplug } from "lucide-react";
+import type { EmailSettingsInput, OutboxEmail } from "@scribe-ops/shared";
+import { useEmailStatus } from "@/components/email/google-status";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
+import { API_URL, del, get, post, api } from "@/lib/api";
+import { liveKey } from "@/lib/live";
+import { cn } from "@/lib/utils";
+
+const CONNECT_MESSAGES: Record<string, { ok: boolean; text: string }> = {
+  connected: { ok: true, text: "Google connected. Emails now send from your Gmail." },
+  denied: { ok: false, text: "Google access wasn't granted." },
+  domain: { ok: false, text: "Use your @scribeamerica.com work account." },
+  scopes: { ok: false, text: "Gmail permission wasn't granted. Connect again and allow every permission." },
+  no_refresh_token: { ok: false, text: "Google didn't grant offline access. Connect again." },
+  state: { ok: false, text: "The sign-in expired. Try again." },
+  error: { ok: false, text: "Google returned an error. If your company's Google admin hasn't approved the app yet, ask them to." },
+};
+
+export function EmailSettingsSection() {
+  return (
+    <section className="space-y-4">
+      <h2 className="text-base font-semibold">Email</h2>
+      <GoogleConnectionCard />
+      <EmailPreferencesCard />
+      <OutboxCard />
+    </section>
+  );
+}
+
+function GoogleConnectionCard() {
+  const status = useEmailStatus();
+  const [params, setParams] = useSearchParams();
+  const result = params.get("google");
+  const msg = result ? CONNECT_MESSAGES[result] : undefined;
+  const disconnect = useMutation({ mutationFn: () => del("/api/email/google") });
+  const google = status.data?.google;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Google account</CardTitle>
+        <CardDescription>
+          The app sends email from your work Gmail and reads your work calendar for Booking Links. Your company's Google Workspace admin may need to
+          approve the app first.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {msg && (
+          <Alert variant={msg.ok ? "default" : "warning"}>
+            {msg.ok ? <CheckCircle2 /> : <TriangleAlert />}
+            <AlertDescription>
+              <span>
+                {msg.text}{" "}
+                <button type="button" className="text-muted-foreground underline" onClick={() => setParams({})}>
+                  Dismiss
+                </button>
+              </span>
+            </AlertDescription>
+          </Alert>
+        )}
+        {status.isPending && <Skeleton className="h-6 w-64" />}
+        {status.data &&
+          (google ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="text-sm">
+                <div className="flex items-center gap-2">
+                  <span className="font-medium">{google.email}</span>
+                  {google.missingScopes.length ? <Badge variant="warning">Missing permissions</Badge> : <Badge variant="success">Connected</Badge>}
+                </div>
+                {google.missingScopes.length > 0 && (
+                  <div className="text-muted-foreground text-xs">Reconnect and allow: {google.missingScopes.map((s) => s.split("/").pop()).join(", ")}</div>
+                )}
+              </div>
+              <div className="flex gap-2">
+                <Button variant="outline" asChild>
+                  <a href={`${API_URL}/api/email/google/connect`}>
+                    <RefreshCw /> Reconnect
+                  </a>
+                </Button>
+                <Button
+                  variant="ghost"
+                  onClick={() => window.confirm("Disconnect Google? Emails will open as Gmail drafts instead of sending.") && disconnect.mutate()}
+                >
+                  <Unplug /> Disconnect
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-muted-foreground text-sm">Not connected. Emails open as prefilled Gmail drafts, and automatic emails wait below.</p>
+              <Button asChild>
+                <a href={`${API_URL}/api/email/google/connect`}>Connect Google</a>
+              </Button>
+            </div>
+          ))}
+      </CardContent>
+    </Card>
+  );
+}
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const hourLabel = (h: number) => new Intl.DateTimeFormat(undefined, { hour: "numeric" }).format(new Date(2027, 0, 1, h));
+
+function EmailPreferencesCard() {
+  const status = useEmailStatus();
+  const [form, setForm] = useState<EmailSettingsInput | null>(null);
+  const saved = status.data?.settings;
+  useEffect(() => {
+    if (saved) setForm(saved);
+  }, [saved]);
+  const save = useMutation({ mutationFn: (s: EmailSettingsInput) => api<EmailSettingsInput>("/api/email/settings", { method: "PUT", body: JSON.stringify(s) }) });
+
+  if (!form) return <Skeleton className="h-40" />;
+  const set = <K extends keyof EmailSettingsInput>(k: K, v: EmailSettingsInput[K]) => setForm({ ...form, [k]: v });
+  const dirty = JSON.stringify(form) !== JSON.stringify(saved);
+  const hoursInvalid = form.bookingStartTime >= form.bookingEndTime;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Automatic emails and Booking Links</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-5">
+        <div className="space-y-3">
+          <ToggleRow
+            label="Provider Notices"
+            hint="Email a Provider when the Scribe on their Shift changes, or when a Shift in the next 14 days has no Scribe."
+            checked={form.providerNoticesOn}
+            onChange={(v) => set("providerNoticesOn", v)}
+          />
+          <ToggleRow
+            label="Shift Reminders"
+            hint="Email each Scribe's personal address the day before their Shift."
+            checked={form.shiftRemindersOn}
+            onChange={(v) => set("shiftRemindersOn", v)}
+          />
+          {form.shiftRemindersOn && (
+            <div className="flex items-center gap-2 pl-1 text-sm">
+              <Label htmlFor="reminder-hour">Send reminders from</Label>
+              <select
+                id="reminder-hour"
+                className="border-input h-8 rounded-md border bg-transparent px-2 text-sm"
+                value={form.reminderHour}
+                onChange={(e) => set("reminderHour", Number(e.target.value))}
+              >
+                {Array.from({ length: 24 }, (_, h) => (
+                  <option key={h} value={h}>
+                    {hourLabel(h)}
+                  </option>
+                ))}
+              </select>
+              <span className="text-muted-foreground">the day before, site time</span>
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-3 border-t pt-4">
+          <div className="text-sm font-medium">Booking Link availability</div>
+          <div className="flex flex-wrap gap-1.5">
+            {WEEKDAYS.map((d, i) => {
+              const on = form.bookingWeekdays.includes(i);
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() =>
+                    set("bookingWeekdays", on ? form.bookingWeekdays.filter((x) => x !== i) : [...form.bookingWeekdays, i].sort())
+                  }
+                  className={cn("h-8 w-11 rounded-md border text-sm", on ? "bg-primary text-primary-foreground border-primary" : "hover:bg-accent")}
+                >
+                  {d}
+                </button>
+              );
+            })}
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Field label="From" id="bk-start">
+              <Input id="bk-start" type="time" value={form.bookingStartTime} onChange={(e) => set("bookingStartTime", e.target.value)} aria-invalid={hoursInvalid} />
+            </Field>
+            <Field label="Until" id="bk-end">
+              <Input id="bk-end" type="time" value={form.bookingEndTime} onChange={(e) => set("bookingEndTime", e.target.value)} aria-invalid={hoursInvalid} />
+            </Field>
+            <Field label="Time zone" id="bk-tz">
+              <Input id="bk-tz" value={form.bookingTimezone} onChange={(e) => set("bookingTimezone", e.target.value)} placeholder="America/New_York" />
+            </Field>
+            <Field label="Meeting length (minutes)" id="bk-len">
+              <Input id="bk-len" type="number" min={10} max={180} step={5} value={form.meetingMinutes} onChange={(e) => set("meetingMinutes", Number(e.target.value))} />
+            </Field>
+            <Field label="Days ahead to offer" id="bk-horizon">
+              <Input id="bk-horizon" type="number" min={1} max={60} value={form.bookingHorizonDays} onChange={(e) => set("bookingHorizonDays", Number(e.target.value))} />
+            </Field>
+            <Field label="Minimum notice (hours)" id="bk-notice">
+              <Input
+                id="bk-notice"
+                type="number"
+                min={0}
+                max={168}
+                value={form.bookingMinNoticeHours}
+                onChange={(e) => set("bookingMinNoticeHours", Number(e.target.value))}
+              />
+            </Field>
+          </div>
+          {hoursInvalid && <p className="text-destructive text-sm">“Until” must be after “From”.</p>}
+        </div>
+
+        <div className="flex items-center gap-3">
+          <Button onClick={() => save.mutate(form)} disabled={!dirty || hoursInvalid || form.bookingWeekdays.length === 0 || save.isPending}>
+            {save.isPending ? "Saving…" : "Save"}
+          </Button>
+          {dirty && (
+            <Button variant="ghost" onClick={() => saved && setForm(saved)}>
+              Discard changes
+            </Button>
+          )}
+          {save.isError && <span className="text-destructive text-sm">Couldn't save. Check the time zone (e.g. America/New_York).</span>}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function ToggleRow({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <div className="flex items-start justify-between gap-4">
+      <div>
+        <div className="text-sm font-medium">{label}</div>
+        <div className="text-muted-foreground text-sm">{hint}</div>
+      </div>
+      <Switch checked={checked} onCheckedChange={onChange} aria-label={label} />
+    </div>
+  );
+}
+
+function Field({ label, id, children }: { label: string; id: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      {children}
+    </div>
+  );
+}
+
+const KIND_LABEL: Record<OutboxEmail["kind"], string> = {
+  manual: "Manual",
+  provider_notice: "Provider Notice",
+  shift_reminder: "Shift Reminder",
+  booking_invite: "Booking Link",
+};
+const STATUS_BADGE: Record<OutboxEmail["status"], { label: string; variant: "success" | "warning" | "destructive" | "secondary" | "outline" }> = {
+  sent: { label: "Sent", variant: "success" },
+  needs_manual: { label: "Waiting for you", variant: "warning" },
+  opened_manually: { label: "Opened in Gmail", variant: "secondary" },
+  failed: { label: "Failed", variant: "destructive" },
+  dismissed: { label: "Dismissed", variant: "outline" },
+};
+
+function OutboxCard() {
+  const outbox = useQuery({ queryKey: liveKey("email", "outbox"), queryFn: () => get<OutboxEmail[]>("/api/email/outbox") });
+  const opened = useMutation({ mutationFn: (id: string) => post(`/api/email/outbox/${id}/opened`) });
+  const dismiss = useMutation({ mutationFn: (id: string) => post(`/api/email/outbox/${id}/dismiss`) });
+  const retry = useMutation({ mutationFn: (id: string) => post(`/api/email/outbox/${id}/retry`) });
+  const waiting = outbox.data?.filter((e) => e.status === "needs_manual" || e.status === "failed") ?? [];
+
+  return (
+    <Card className="pb-0">
+      <CardHeader>
+        <CardTitle>Recent emails</CardTitle>
+        <CardDescription>
+          {waiting.length > 0 ? `${waiting.length} waiting for you. Open each in Gmail and press Send, or retry once Google is connected.` : "The last 100 emails the app sent or prepared."}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="divide-y border-t px-0">
+        {outbox.isPending && <Skeleton className="m-4 h-6" />}
+        {outbox.data?.length === 0 && <p className="text-muted-foreground p-4 text-sm">No emails yet.</p>}
+        {outbox.data?.map((e) => {
+          const s = STATUS_BADGE[e.status];
+          return (
+            <div key={e.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-2.5">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <span className="truncate font-medium">{e.subject}</span>
+                  <Badge variant={s.variant}>{s.label}</Badge>
+                </div>
+                <div className="text-muted-foreground truncate text-xs">
+                  {KIND_LABEL[e.kind]} · to {e.toName ? `${e.toName} <${e.toEmail}>` : e.toEmail} · {new Date(e.sentAt ?? e.createdAt).toLocaleString()}
+                  {e.status === "failed" && e.error ? ` · ${e.error}` : ""}
+                </div>
+              </div>
+              {(e.status === "needs_manual" || e.status === "failed") && (
+                <div className="flex gap-1">
+                  <Button size="sm" variant="outline" asChild>
+                    <a href={e.composeUrl} target="_blank" rel="noreferrer" onClick={() => opened.mutate(e.id)}>
+                      <ExternalLink /> Open in Gmail
+                    </a>
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => retry.mutate(e.id)} disabled={retry.isPending}>
+                    Retry
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => dismiss.mutate(e.id)}>
+                    Dismiss
+                  </Button>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </CardContent>
+    </Card>
+  );
+}

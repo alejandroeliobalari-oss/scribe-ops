@@ -16,6 +16,8 @@ export const LIVE_ENTITIES = [
   "preference_document",
   "intro_meeting",
   "email_template",
+  /** Sent/pending emails, the Google connection and Settings > Email. */
+  "email",
   "task",
   "suggestion",
 ] as const;

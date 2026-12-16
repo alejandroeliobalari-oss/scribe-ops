@@ -19,6 +19,7 @@ import { metricsRoutes } from "./routes/metrics";
 import { widgetRoutes } from "./routes/widget";
 import { assistantRoutes } from "./routes/assistant";
 import { taskRoutes } from "./routes/tasks";
+import { EMAIL_CRON, runEmailCron } from "./email/cron";
 import "./events/subscribers";
 
 export { LiveHub } from "./live/hub";
@@ -63,6 +64,8 @@ export type Api = typeof api;
 
 export default {
   fetch: app.fetch,
-  /** Cron Triggers (e.g. day-before Shift Reminders) are added by the email workstream. */
-  async scheduled(_event: ScheduledController, _env: AppEnv["Bindings"], _ctx: ExecutionContext) {},
+  /** Cron Triggers, dispatched by schedule. Each module adds its own line (keep the list in wrangler.jsonc in step). */
+  async scheduled(event: ScheduledController, env: AppEnv["Bindings"], ctx: ExecutionContext) {
+    if (event.cron === EMAIL_CRON) ctx.waitUntil(runEmailCron(env));
+  },
 } satisfies ExportedHandler<AppEnv["Bindings"]>;
