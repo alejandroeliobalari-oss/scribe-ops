@@ -8,6 +8,8 @@
     { "binding": "DB", "database_name": "scribe-ops", "database_id": "REPLACE_WITH_D1_ID", "migrations_dir": "migrations" }
   ],
   "ai": { "binding": "AI" },
+  // AI assistant: inbox reader, LDA Requests, Suggestion expiry (src/assistant/cron.ts).
+  "triggers": { "crons": ["*/5 * * * *"] },
   "r2_buckets": [{ "binding": "DOCS", "bucket_name": "scribe-ops-docs" }],
   "durable_objects": { "bindings": [{ "name": "LIVE", "class_name": "LiveHub" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LiveHub"] }],

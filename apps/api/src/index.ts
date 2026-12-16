@@ -20,6 +20,7 @@ import { widgetRoutes } from "./routes/widget";
 import { assistantRoutes } from "./routes/assistant";
 import { taskRoutes } from "./routes/tasks";
 import "./events/subscribers";
+import { ASSISTANT_CRON, runAssistantCron } from "./assistant/cron";
 
 export { LiveHub } from "./live/hub";
 
@@ -64,5 +65,7 @@ export type Api = typeof api;
 export default {
   fetch: app.fetch,
   /** Cron Triggers (e.g. day-before Shift Reminders) are added by the email workstream. */
-  async scheduled(_event: ScheduledController, _env: AppEnv["Bindings"], _ctx: ExecutionContext) {},
+  async scheduled(event: ScheduledController, env: AppEnv["Bindings"], ctx: ExecutionContext) {
+    if (event.cron === ASSISTANT_CRON) ctx.waitUntil(runAssistantCron(env, new Date(event.scheduledTime)));
+  },
 } satisfies ExportedHandler<AppEnv["Bindings"]>;
