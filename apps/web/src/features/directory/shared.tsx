@@ -5,9 +5,12 @@
 import { useQuery } from "@tanstack/react-query";
 import type { Site } from "@scribe-ops/shared";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ApiError, get } from "@/lib/api";
 import { liveKey } from "@/lib/live";
 import { cn } from "@/lib/utils";
+import { Input } from "@/components/ui/input";
+import { Search as SearchIcon } from "lucide-react";
 
 export function useSites() {
   return useQuery({ queryKey: liveKey("site"), queryFn: () => get<Site[]>("/api/sites") });
@@ -45,13 +48,13 @@ export function errorMessage(e: unknown): string {
     const known: Record<string, string> = {
       duplicate_work_email: "A scribe with that work email already exists.",
       provider_has_shifts: "This provider has shifts, so it can't be deleted.",
-      invalid_input: "Some fields are not valid. Check the emails and dates.",
+      invalid_input: "Some fields aren't valid. Check the emails and dates.",
       file_too_large: "That file is over 10 MB.",
       unsupported_type: "Upload a PDF, Word document, text file, PNG or JPEG.",
       no_patient_info_not_confirmed: "Confirm the file contains no patient information.",
       forbidden: "You don't have access to that.",
     };
-    return (code && known[code]) || `Something went wrong (${e.status}).`;
+    return (code && known[code]) || `That didn't work (error ${e.status}). Try again.`;
   }
   return "Something went wrong. Check your connection and try again.";
 }
@@ -62,6 +65,47 @@ export function Field({ label, htmlFor, children, className }: { label: string; 
     <div className={cn("grid gap-1.5", className)}>
       <Label htmlFor={htmlFor}>{label}</Label>
       {children}
+    </div>
+  );
+}
+
+/** Makes a clickable table row reachable and usable from the keyboard (Enter or Space opens it). */
+export function rowProps(selected: boolean, onOpen: () => void, label: string) {
+  return {
+    tabIndex: 0,
+    "aria-selected": selected,
+    "aria-label": label,
+    onClick: onOpen,
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        onOpen();
+      }
+    },
+    className: "cursor-pointer outline-none focus-visible:bg-muted/60 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50",
+  };
+}
+
+/** Scroll the editor into view when it opens below the table (phones and tablets). */
+export function revealEditor() {
+  if (window.matchMedia("(min-width: 1024px)").matches) return;
+  requestAnimationFrame(() => document.getElementById("directory-editor")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+}
+
+/** Search box for the directory pages. */
+export function SearchInput({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
+  return (
+    <div className="relative w-full sm:max-w-xs">
+      <SearchIcon className="text-muted-foreground pointer-events-none absolute top-2.5 left-2.5 size-4" aria-hidden />
+      <Input
+        type="search"
+        aria-label={placeholder}
+        placeholder={placeholder}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => e.key === "Escape" && onChange("")}
+        className="pl-8 [&::-webkit-search-cancel-button]:cursor-pointer"
+      />
     </div>
   );
 }
@@ -78,16 +122,20 @@ export function SiteChecklist({
   onChange: (next: string[]) => void;
   disabled?: boolean;
 }) {
-  if (sites.length === 0) return <p className="text-muted-foreground text-sm">Add a site first.</p>;
+  if (sites.length === 0) return <p className="text-muted-foreground text-sm">Add a site on the Sites page first.</p>;
   return (
     <div className="grid gap-1.5 sm:grid-cols-2">
       {sites.map((s) => {
         const checked = value.includes(s.id);
         return (
-          <label key={s.id} className="hover:bg-accent flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm">
-            <input
-              type="checkbox"
-              className="accent-primary size-4"
+          <label
+            key={s.id}
+            className={cn(
+              "hover:bg-accent flex min-h-9 cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm transition-colors has-[:disabled]:cursor-progress has-[:disabled]:opacity-60",
+              checked && "border-primary/40 bg-primary/5",
+            )}
+          >
+            <Checkbox
               checked={checked}
               disabled={disabled}
               onChange={() => onChange(checked ? value.filter((id) => id !== s.id) : [...value, s.id])}

@@ -2,6 +2,9 @@
  * Preference Document list, upload and download. Used by the admin Providers page and the
  * scribe Provider docs page. Owned by workstream: Directories, documents and metrics.
  */
+import { Checkbox } from "@/components/ui/checkbox";
+import { useToast } from "@/components/toast";
+import { useConfirm } from "@/components/confirm";
 import { useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Download, FileText, Trash2, Upload } from "lucide-react";
@@ -21,7 +24,7 @@ async function uploadDocument(providerId: string, file: File): Promise<Preferenc
   return res.json();
 }
 
-/** Fetch with credentials (works across origins in the Mac/Android wrappers), then save. */
+/** Fetch with credentials (works when the API is on another origin), then save. */
 export async function downloadDocument(doc: PreferenceDocument) {
   const res = await fetch(`${API_URL}/api/documents/${doc.id}/download`, { credentials: "include" });
   if (!res.ok) throw new ApiError(res.status, null);
@@ -35,13 +38,19 @@ export async function downloadDocument(doc: PreferenceDocument) {
 
 export function DocumentList({ documents, canDelete }: { documents: PreferenceDocument[]; canDelete?: boolean }) {
   const [error, setError] = useState<string | null>(null);
-  const remove = useMutation({ mutationFn: (id: string) => del(`/api/documents/${id}`), onError: (e) => setError(errorMessage(e)) });
+  const confirm = useConfirm();
+  const toast = useToast();
+  const remove = useMutation({
+    mutationFn: (id: string) => del(`/api/documents/${id}`),
+    onSuccess: () => toast("Document deleted"),
+    onError: (e) => setError(errorMessage(e)),
+  });
   if (documents.length === 0) return <p className="text-muted-foreground text-sm">No Preference Documents yet.</p>;
   return (
     <div className="grid gap-1.5">
       {documents.map((d) => (
         <div key={d.id} className="flex items-center gap-2 rounded-md border px-2.5 py-1.5">
-          <FileText className="text-muted-foreground size-4 shrink-0" />
+          <FileText className="text-muted-foreground size-4 shrink-0" aria-hidden />
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-medium">{d.fileName}</div>
             <div className="text-muted-foreground text-xs">
@@ -50,7 +59,8 @@ export function DocumentList({ documents, canDelete }: { documents: PreferenceDo
           </div>
           <Button
             variant="ghost"
-            size="icon"
+            size="icon-sm"
+            title="Download"
             aria-label={`Download ${d.fileName}`}
             onClick={() => downloadDocument(d).catch((e) => setError(errorMessage(e)))}
           >
@@ -59,11 +69,13 @@ export function DocumentList({ documents, canDelete }: { documents: PreferenceDo
           {canDelete && (
             <Button
               variant="ghost"
-              size="icon"
+              size="icon-sm"
+              title="Delete"
               aria-label={`Delete ${d.fileName}`}
-              disabled={remove.isPending}
-              onClick={() => {
-                if (window.confirm(`Delete ${d.fileName}?`)) remove.mutate(d.id);
+              loading={remove.isPending && remove.variables === d.id}
+              onClick={async () => {
+                const ok = await confirm({ title: `Delete ${d.fileName}?`, description: "Scribes can no longer open it.", confirmLabel: "Delete document", destructive: true });
+                if (ok) remove.mutate(d.id);
               }}
             >
               <Trash2 />
@@ -71,7 +83,7 @@ export function DocumentList({ documents, canDelete }: { documents: PreferenceDo
           )}
         </div>
       ))}
-      {error && <p className="text-destructive text-xs">{error}</p>}
+      {error && <p role="alert" className="text-destructive text-xs">{error}</p>}
     </div>
   );
 }
@@ -80,7 +92,8 @@ export function DocumentUpload({ providerId }: { providerId: string }) {
   const input = useRef<HTMLInputElement>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
-  const upload = useMutation({ mutationFn: (file: File) => uploadDocument(providerId, file) });
+  const toast = useToast();
+  const upload = useMutation({ mutationFn: (file: File) => uploadDocument(providerId, file), onSuccess: () => toast("Document uploaded") });
 
   const onFile = (file: File | undefined) => {
     setLocalError(null);
@@ -96,10 +109,10 @@ export function DocumentUpload({ providerId }: { providerId: string }) {
     <div className="grid gap-2">
       <NoPatientInfo />
       <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="accent-primary mt-0.5 size-4" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
+        <Checkbox className="mt-0.5" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
         This file describes how the provider likes to work and contains no patient information.
       </label>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <input
           ref={input}
           type="file"
@@ -107,12 +120,19 @@ export function DocumentUpload({ providerId }: { providerId: string }) {
           accept={PREFERENCE_DOCUMENT_TYPES.join(",")}
           onChange={(e) => onFile(e.target.files?.[0])}
         />
-        <Button type="button" variant="outline" disabled={!confirmed || upload.isPending} onClick={() => input.current?.click()}>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={!confirmed}
+          loading={upload.isPending}
+          title={confirmed ? undefined : "Tick the box above first"}
+          onClick={() => input.current?.click()}
+        >
           <Upload /> {upload.isPending ? "Uploading…" : "Upload document"}
         </Button>
         <span className="text-muted-foreground text-xs">PDF, Word, text, PNG or JPEG, up to 10 MB</span>
       </div>
-      {(localError || upload.isError) && <p className="text-destructive text-xs">{localError ?? errorMessage(upload.error)}</p>}
+      {(localError || upload.isError) && <p role="alert" className="text-destructive text-xs">{localError ?? errorMessage(upload.error)}</p>}
     </div>
   );
 }

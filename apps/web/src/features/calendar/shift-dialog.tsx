@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/components/toast";
 import { del, patch, post } from "@/lib/api";
 import { errorMessage, formatDay, fromLocalFields, toLocalFields } from "./lib";
 import { ScribeOptions, StatusBadge } from "./parts";
@@ -68,15 +69,20 @@ export function ShiftDialog({ state, lookups, onClose }: { state: ShiftDialogSta
     [lookups, form?.siteId, form?.providerId],
   );
 
-  const onDone = () => onClose();
+  const toast = useToast();
+  const onDone = (message: string) => () => {
+    toast(message);
+    onClose();
+  };
   const onError = (e: unknown) => setError(errorMessage(e));
   const save = useMutation({
     mutationFn: async (body: ShiftPatch) =>
       shift ? patch(`/api/shifts/${shift.id}`, body) : post("/api/shifts", body),
-    onSuccess: onDone,
+    onSuccess: (_r, body) =>
+      onDone(!shift ? "Shift added" : body.state === "cancelled" ? "Shift cancelled" : body.state === "active" ? "Shift restored" : "Shift saved")(),
     onError,
   });
-  const remove = useMutation({ mutationFn: () => del(`/api/shifts/${shift!.id}`), onSuccess: onDone, onError });
+  const remove = useMutation({ mutationFn: () => del(`/api/shifts/${shift!.id}`), onSuccess: onDone("Shift deleted"), onError });
   const busy = save.isPending || remove.isPending;
 
   if (!form) return <Dialog open={false} onOpenChange={onClose} />;
@@ -153,8 +159,8 @@ export function ShiftDialog({ state, lookups, onClose }: { state: ShiftDialogSta
           )}
         </Field>
 
-        <div className="grid grid-cols-3 gap-3">
-          <Field label="Date" id="sf-date">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <Field label="Date" id="sf-date" className="col-span-2 sm:col-span-1">
             <Input id="sf-date" type="date" required value={form.date} onChange={(e) => set({ date: e.target.value })} />
           </Field>
           <Field label="Start" id="sf-start">
@@ -164,7 +170,7 @@ export function ShiftDialog({ state, lookups, onClose }: { state: ShiftDialogSta
             <Input id="sf-end" type="time" required value={form.end} onChange={(e) => set({ end: e.target.value })} />
           </Field>
         </div>
-        {form.end <= form.start && <p className="text-muted-foreground -mt-1 text-xs">Ends the next day (overnight).</p>}
+        {form.end <= form.start && <p className="text-muted-foreground -mt-1 text-xs">Ends the next day (overnight shift).</p>}
 
         {!form.scribeId && (
           <Field label="Fill mode" id="sf-fill">
@@ -177,12 +183,12 @@ export function ShiftDialog({ state, lookups, onClose }: { state: ShiftDialogSta
 
         <Field label="Notes" id="sf-notes">
           <NoPatientInfo />
-          <Textarea id="sf-notes" value={form.notes} onChange={(e) => set({ notes: e.target.value })} placeholder="Only for admins. Never patient details." />
+          <Textarea id="sf-notes" value={form.notes} onChange={(e) => set({ notes: e.target.value })} placeholder="Only admins see these notes." />
         </Field>
 
         {error && <p className="text-destructive text-sm" role="alert">{error}</p>}
 
-        <DialogFooter className="items-center sm:justify-between">
+        <DialogFooter className="sm:items-center sm:justify-between">
           <div className="flex flex-wrap gap-2">
             {shift && !cancelled && shift.scribeId && (
               <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => submit({ scribeId: null })}>
@@ -204,23 +210,26 @@ export function ShiftDialog({ state, lookups, onClose }: { state: ShiftDialogSta
                 type="button"
                 variant={confirmDelete ? "destructive" : "ghost"}
                 size="sm"
-                disabled={busy}
+                disabled={busy && !remove.isPending}
+                loading={remove.isPending}
+                onBlur={() => setConfirmDelete(false)}
                 onClick={() => (confirmDelete ? remove.mutate() : setConfirmDelete(true))}
+                className={confirmDelete ? undefined : "text-destructive hover:text-destructive"}
               >
-                {confirmDelete ? "Confirm delete" : "Delete"}
+                {confirmDelete ? "Delete this shift" : "Delete"}
               </Button>
             )}
           </div>
-          <Button type="submit" disabled={busy}>{shift ? "Save" : "Add shift"}</Button>
+          <Button type="submit" disabled={busy && !save.isPending} loading={save.isPending}>{shift ? "Save changes" : "Add shift"}</Button>
         </DialogFooter>
       </form>
     </Dialog>
   );
 }
 
-export function Field({ label, id, children }: { label: string; id: string; children: React.ReactNode }) {
+export function Field({ label, id, children, className }: { label: string; id: string; children: React.ReactNode; className?: string }) {
   return (
-    <div className="grid gap-1.5">
+    <div className={className ? `grid gap-1.5 ${className}` : "grid gap-1.5"}>
       <Label htmlFor={id}>{label}</Label>
       {children}
     </div>

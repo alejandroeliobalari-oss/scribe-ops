@@ -1,4 +1,5 @@
 /** Owned by workstream: AI assistant. Edit-then-approve form, one layout per Suggestion kind. */
+import { Checkbox } from "@/components/ui/checkbox";
 import { useState } from "react";
 import type { SuggestionPayload } from "@scribe-ops/shared";
 import { NoPatientInfo } from "@/components/no-patient-info";
@@ -52,9 +53,7 @@ export function SuggestionEditor({
             />
           </Field>
           <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              className="accent-primary"
+            <Checkbox
               checked={p.lastDayAvailable === null}
               onChange={(e) => setP({ ...p, lastDayAvailable: e.target.checked ? null : initial.kind === "lda_update" ? initial.lastDayAvailable ?? "" : "" })}
             />
@@ -96,7 +95,7 @@ export function SuggestionEditor({
             <Input id={f("reason")} value={p.reason ?? ""} onChange={(e) => setP({ ...p, reason: e.target.value || undefined })} />
           </Field>
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" className="accent-primary" checked={p.isCallOut} onChange={(e) => setP({ ...p, isCallOut: e.target.checked })} />
+            <Checkbox checked={p.isCallOut} onChange={(e) => setP({ ...p, isCallOut: e.target.checked })} />
             Same-day call-out
           </label>
         </>

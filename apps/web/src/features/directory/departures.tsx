@@ -2,6 +2,7 @@
  * "Leaving soon" card: scribes with a Last Day Available in the next 30/60/90 days.
  * Data comes from the assistant workstream (GET /api/assistant/departures); hidden until that endpoint exists.
  */
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Departures } from "@scribe-ops/shared";
@@ -36,22 +37,22 @@ export function LeavingSoonCard() {
 
   return (
     <Card>
-      <CardHeader className="grid-cols-[1fr_auto]">
+      <CardHeader className="gap-3 sm:grid-cols-[1fr_auto]">
         <div className="grid gap-1">
           <CardTitle>Leaving soon</CardTitle>
           <CardDescription>
-            {totals
+            {totals && totals.scribes > 0
               ? `${totals.scribes} scribe${totals.scribes === 1 ? "" : "s"} leaving in the next ${days} days, about ${Math.round(totals.weeklyHours)} hours a week to cover.`
               : "Scribes with a Last Day Available coming up."}
           </CardDescription>
         </div>
-        <div className="flex gap-1" role="group" aria-label="Window">
+        <ToggleGroup aria-label="Look ahead">
           {WINDOWS.map((w) => (
-            <Button key={w} size="sm" variant={w === days ? "secondary" : "ghost"} aria-pressed={w === days} onClick={() => setDays(w)}>
+            <ToggleGroupItem key={w} pressed={w === days} onClick={() => setDays(w)}>
               {w} days
-            </Button>
+            </ToggleGroupItem>
           ))}
-        </div>
+        </ToggleGroup>
       </CardHeader>
       <CardContent className="px-0">
         {q.isPending ? (

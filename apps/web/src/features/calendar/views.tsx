@@ -1,7 +1,9 @@
 /** Week and day views of the Shift calendar. Owned by workstream: Shift calendar and weekly patterns. */
-import { Plus, Repeat } from "lucide-react";
+import { CalendarPlus, Plus, Repeat } from "lucide-react";
 import type { ShiftView } from "@scribe-ops/shared";
 import { addDays } from "@scribe-ops/shared";
+import { EmptyState } from "@/components/empty-state";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { formatDay, formatRange, shiftDate, todayLocal } from "./lib";
 import { StatusBadge } from "./parts";
@@ -15,6 +17,12 @@ function byDay(shifts: ShiftView[]) {
   return m;
 }
 
+/** What a screen reader hears for one shift, since the chip's lines are visual. */
+function shiftLabel(s: ShiftView) {
+  const who = s.status === "open" ? "open, no scribe" : s.status === "cancelled" ? "cancelled" : `scribe ${s.scribeName}`;
+  return `${formatRange(s)}, ${s.providerName}, ${s.siteName}, ${who}`;
+}
+
 function ShiftChip({ shift, onOpen }: { shift: ShiftView; onOpen: (s: ShiftView) => void }) {
   const open = shift.status === "open";
   const cancelled = shift.status === "cancelled";
@@ -22,15 +30,17 @@ function ShiftChip({ shift, onOpen }: { shift: ShiftView; onOpen: (s: ShiftView)
     <button
       type="button"
       onClick={() => onOpen(shift)}
+      aria-label={shiftLabel(shift)}
       className={cn(
-        "bg-card hover:border-ring/40 focus-visible:ring-ring/50 w-full rounded-md border px-2 py-1.5 text-left text-xs outline-none focus-visible:ring-[3px]",
-        open && "border-warning/50 bg-warning/5",
-        cancelled && "opacity-60",
+        "bg-card hover:border-foreground/25 focus-visible:ring-ring/50 w-full rounded-md border border-l-[3px] px-2 py-1.5 text-left text-xs outline-none transition-colors focus-visible:ring-[3px]",
+        "border-l-success/70",
+        open && "border-warning/50 border-l-warning bg-warning/5",
+        cancelled && "bg-muted/60 border-l-muted-foreground/40 border-dashed text-muted-foreground",
       )}
     >
-      <div className={cn("flex items-center gap-1 font-medium", cancelled && "line-through")}>
+      <div className={cn("flex items-center gap-1 font-medium tabular-nums", cancelled && "line-through")}>
         <span className="truncate">{formatRange(shift)}</span>
-        {shift.patternId && <Repeat className="text-muted-foreground size-3 shrink-0" aria-label="From a weekly pattern" />}
+        {shift.patternId && <Repeat className="text-muted-foreground size-3 shrink-0" aria-hidden />}
       </div>
       <div className="truncate">{shift.providerName}</div>
       <div className="text-muted-foreground truncate">{shift.siteName}</div>
@@ -47,35 +57,48 @@ export function WeekView({
   onOpen,
   onAdd,
   onPickDay,
+  busy,
 }: {
   weekStart: string;
   shifts: ShiftView[];
   onOpen: (s: ShiftView) => void;
   onAdd: (date: string) => void;
   onPickDay: (date: string) => void;
+  busy?: boolean;
 }) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const grouped = byDay(shifts);
   const today = todayLocal();
   return (
-    <div className="grid gap-px overflow-hidden rounded-lg border bg-[var(--border)] md:grid-cols-7">
+    <div
+      aria-busy={busy || undefined}
+      className={cn("grid gap-px overflow-hidden rounded-lg border bg-[var(--border)] transition-opacity md:grid-cols-7", busy && "opacity-60")}
+    >
       {days.map((d) => {
         const list = grouped.get(d) ?? [];
         const open = list.filter((s) => s.status === "open").length;
+        const isToday = d === today;
+        const longDay = formatDay(d, { weekday: "long", month: "long", day: "numeric" });
         return (
-          <section key={d} className="bg-background group flex min-h-24 flex-col md:min-h-80" aria-label={formatDay(d, { weekday: "long", month: "long", day: "numeric" })}>
+          <section key={d} className="bg-background group flex flex-col md:min-h-80" aria-label={longDay}>
             <header className="flex items-center justify-between border-b px-2 py-1.5">
-              <button type="button" onClick={() => onPickDay(d)} className="flex items-baseline gap-1.5 text-sm hover:underline">
-                <span className="text-muted-foreground text-xs uppercase">{formatDay(d, { weekday: "short" })}</span>
-                <span className={cn("font-semibold", d === today && "bg-primary text-primary-foreground rounded px-1")}>{Number(d.slice(8))}</span>
+              <button
+                type="button"
+                onClick={() => onPickDay(d)}
+                aria-current={isToday ? "date" : undefined}
+                aria-label={`Open ${longDay} in day view`}
+                className="focus-visible:ring-ring/50 -mx-1 flex items-baseline gap-1.5 rounded px-1 text-sm outline-none hover:underline focus-visible:ring-[3px]"
+              >
+                <span className="text-muted-foreground text-xs">{formatDay(d, { weekday: "short" })}</span>
+                <span className={cn("font-semibold tabular-nums", isToday && "bg-primary text-primary-foreground rounded px-1")}>{Number(d.slice(8))}</span>
               </button>
               <div className="flex items-center gap-1">
                 {open > 0 && <span className="text-warning-foreground text-xs font-medium">{open} open</span>}
                 <button
                   type="button"
                   onClick={() => onAdd(d)}
-                  className="text-muted-foreground hover:text-foreground rounded p-0.5 opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100"
-                  aria-label={`Add shift on ${formatDay(d)}`}
+                  className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring/50 inline-flex size-7 items-center justify-center rounded-md opacity-100 outline-none focus-visible:opacity-100 focus-visible:ring-[3px] md:size-6 md:opacity-0 md:group-hover:opacity-100"
+                  aria-label={`Add shift on ${longDay}`}
                 >
                   <Plus className="size-3.5" />
                 </button>
@@ -83,6 +106,7 @@ export function WeekView({
             </header>
             <div className="flex flex-col gap-1.5 p-1.5">
               {list.map((s) => <ShiftChip key={s.id} shift={s} onOpen={onOpen} />)}
+              {list.length === 0 && <p className="text-muted-foreground px-1 py-0.5 text-xs md:sr-only">No shifts</p>}
             </div>
           </section>
         );
@@ -91,27 +115,50 @@ export function WeekView({
   );
 }
 
-export function DayView({ shifts, onOpen }: { shifts: ShiftView[]; onOpen: (s: ShiftView) => void }) {
-  if (!shifts.length) return <p className="text-muted-foreground rounded-lg border p-6 text-center text-sm">No shifts this day.</p>;
+export function DayView({ shifts, onOpen, onAdd, busy }: { shifts: ShiftView[]; onOpen: (s: ShiftView) => void; onAdd: () => void; busy?: boolean }) {
+  if (!shifts.length) {
+    return (
+      <div className="bg-card rounded-lg border">
+        <EmptyState
+          icon={CalendarPlus}
+          title="No shifts this day"
+          action={
+            <Button variant="outline" onClick={onAdd}>
+              <Plus /> Add shift
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
   const bySite = new Map<string, ShiftView[]>();
   for (const s of shifts) bySite.set(s.siteName, [...(bySite.get(s.siteName) ?? []), s]);
   return (
-    <div className="space-y-4">
+    <div className={cn("space-y-4 transition-opacity", busy && "opacity-60")} aria-busy={busy || undefined}>
       {[...bySite.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([site, list]) => (
         <section key={site} className="bg-card overflow-hidden rounded-lg border">
-          <h2 className="bg-muted/50 border-b px-4 py-2 text-sm font-semibold">{site}</h2>
+          <h3 className="bg-muted/50 flex items-center justify-between border-b px-4 py-2 text-sm font-semibold">
+            {site}
+            <span className="text-muted-foreground text-xs font-normal tabular-nums">
+              {list.length} {list.length === 1 ? "shift" : "shifts"}
+            </span>
+          </h3>
           <ul className="divide-y">
             {list.map((s) => (
               <li key={s.id}>
                 <button
                   type="button"
                   onClick={() => onOpen(s)}
-                  className="hover:bg-muted/50 focus-visible:bg-muted/50 grid w-full grid-cols-[8rem_1fr_auto] items-center gap-3 px-4 py-2.5 text-left text-sm outline-none sm:grid-cols-[10rem_1fr_1fr_auto]"
+                  aria-label={shiftLabel(s)}
+                  className="hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:ring-ring/50 grid w-full grid-cols-[1fr_auto] items-center gap-x-3 gap-y-0.5 px-4 py-2.5 text-left text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-inset sm:grid-cols-[10rem_1fr_1fr_auto]"
                 >
-                  <span className={cn("font-medium whitespace-nowrap", s.status === "cancelled" && "line-through")}>{formatRange(s)}</span>
-                  <span className="truncate">{s.providerName}</span>
-                  <span className="text-muted-foreground hidden truncate sm:block">{s.scribeName ?? "No scribe"}</span>
-                  <StatusBadge status={s.status} />
+                  <span className={cn("font-medium whitespace-nowrap tabular-nums", s.status === "cancelled" && "text-muted-foreground line-through")}>{formatRange(s)}</span>
+                  <span className="col-start-2 row-start-1 sm:hidden"><StatusBadge status={s.status} /></span>
+                  <span className="col-span-2 truncate sm:col-span-1">{s.providerName}</span>
+                  <span className={cn("col-span-2 truncate sm:col-span-1", s.scribeName ? "text-foreground sm:text-muted-foreground" : "text-warning-foreground")}>
+                    {s.scribeName ?? "No scribe"}
+                  </span>
+                  <span className="hidden sm:block"><StatusBadge status={s.status} /></span>
                 </button>
               </li>
             ))}

@@ -2,6 +2,7 @@
  * Google Sheet source for the Provider directory or the Scribe roster: connect a tab, map its
  * columns, then preview and apply changes. Owned by the Sheet sync thread.
  */
+import { useConfirm } from "@/components/confirm";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -96,6 +97,7 @@ function GoogleAccess() {
 // ---- setup: link -> tab -> header row -> mapping ---------------------------
 
 function SheetSetup({ target, source, onDone }: { target: SheetTarget; source?: SheetSource; onDone: () => void }) {
+  const confirm = useConfirm();
   const [link, setLink] = useState(source?.url ?? "");
   const [sheet, setSheet] = useState<SheetInspectResult | null>(null);
   const [sheetId, setSheetId] = useState<number | null>(source?.sheetId ?? null);
@@ -262,9 +264,15 @@ function SheetSetup({ target, source, onDone }: { target: SheetTarget; source?: 
           <Button
             variant="ghost"
             className="text-destructive"
-            disabled={disconnect.isPending}
-            onClick={() => {
-              if (window.confirm("Disconnect this Sheet? People already imported stay in the app.")) disconnect.mutate();
+            loading={disconnect.isPending}
+            onClick={async () => {
+              const ok = await confirm({
+                title: "Disconnect this Sheet?",
+                description: "People already imported stay in the app. New rows in the Sheet won't come in anymore.",
+                confirmLabel: "Disconnect Sheet",
+                destructive: true,
+              });
+              if (ok) disconnect.mutate();
             }}
           >
             Disconnect

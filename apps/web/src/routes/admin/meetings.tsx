@@ -2,16 +2,19 @@
  * Owned by workstream: Email automation and intro meetings.
  * Intro Meetings: send a Booking Link to a new Scribe and follow the booking.
  */
+import { EmptyState, QueryError } from "@/components/empty-state";
+import { useToast } from "@/components/toast";
+import { useConfirm } from "@/components/confirm";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Check, Copy, ExternalLink, Link2, Video, X } from "lucide-react";
+import { CalendarClock, Check, Copy, ExternalLink, Link2, Video, X } from "lucide-react";
 import type { CreateBookingLinkResult, EmailRecipient, IntroMeeting } from "@scribe-ops/shared";
 import { PageHeader } from "@/components/placeholder-page";
 import { GoogleStatusBanner } from "@/components/email/google-status";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -34,9 +37,11 @@ export function MeetingsPage() {
   const people = useQuery({ queryKey: liveKey("scribe", "booking-recipients"), queryFn: () => get<EmailRecipient[]>("/api/email/recipients") });
   const scribes = people.data?.filter((p) => p.type === "scribe") ?? [];
   const [scribeId, setScribeId] = useState("");
+  const confirm = useConfirm();
+  const toast = useToast();
   const create = useMutation({ mutationFn: (id: string) => post<CreateBookingLinkResult>("/api/booking", { scribeId: id }) });
-  const cancel = useMutation({ mutationFn: (id: string) => post(`/api/booking/${id}/cancel`) });
-  const done = useMutation({ mutationFn: (id: string) => post(`/api/booking/${id}/done`) });
+  const cancel = useMutation({ mutationFn: (id: string) => post(`/api/booking/${id}/cancel`), onSuccess: () => toast("Meeting cancelled") });
+  const done = useMutation({ mutationFn: (id: string) => post(`/api/booking/${id}/done`), onSuccess: () => toast("Marked as done") });
 
   const upcoming = meetings.data?.filter((m) => m.status === "link_sent" || m.status === "booked") ?? [];
   const past = meetings.data?.filter((m) => m.status === "done" || m.status === "cancelled") ?? [];
@@ -49,7 +54,7 @@ export function MeetingsPage() {
       <Card>
         <CardHeader>
           <CardTitle>Send a Booking Link</CardTitle>
-          <p className="text-muted-foreground text-sm">The Scribe gets an email at their personal address and picks a time from your free calendar slots.</p>
+          <CardDescription>The Scribe gets an email at their personal address and picks a time from your free calendar slots.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           <form
@@ -71,23 +76,39 @@ export function MeetingsPage() {
                 ))}
               </NativeSelect>
             </div>
-            <Button type="submit" disabled={!scribeId || create.isPending}>
-              <Link2 /> {create.isPending ? "Creating…" : "Send Booking Link"}
+            <Button type="submit" disabled={!scribeId} loading={create.isPending}>
+              <Link2 /> {create.isPending ? "Sending…" : "Send Booking Link"}
             </Button>
           </form>
           {create.data && <CreatedLink result={create.data} />}
-          {create.isError && <p className="text-destructive text-sm">Couldn't create the link. Try again.</p>}
+          {create.isError && <p role="alert" className="text-destructive text-sm">Couldn't create the Booking Link. Try again.</p>}
         </CardContent>
       </Card>
 
       <section className="space-y-2">
-        <h2 className="text-sm font-semibold">Upcoming</h2>
+        <h2 className="text-base font-semibold">Upcoming</h2>
         <Card className="py-0">
           <CardContent className="divide-y px-0">
             {meetings.isPending && <Skeleton className="m-4 h-6" />}
-            {meetings.data && upcoming.length === 0 && <p className="text-muted-foreground p-4 text-sm">No open Booking Links or booked meetings.</p>}
+            {meetings.isError && <QueryError message="Couldn't load meetings." onRetry={() => meetings.refetch()} />}
+            {meetings.data && upcoming.length === 0 && (
+              <EmptyState icon={CalendarClock} title="No meetings coming up">Send a Booking Link above when a new Scribe joins.</EmptyState>
+            )}
             {upcoming.map((m) => (
-              <MeetingRow key={m.id} m={m} onCancel={() => window.confirm(`Cancel the intro meeting with ${m.scribeName}?`) && cancel.mutate(m.id)} onDone={() => done.mutate(m.id)} />
+              <MeetingRow
+                key={m.id}
+                m={m}
+                onCancel={async () =>
+                  (await confirm({
+                    title: `Cancel the intro meeting with ${m.scribeName}?`,
+                    description: "Their Booking Link stops working.",
+                    confirmLabel: "Cancel meeting",
+                    cancelLabel: "Keep meeting",
+                    destructive: true,
+                  })) && cancel.mutate(m.id)
+                }
+                onDone={() => done.mutate(m.id)}
+              />
             ))}
           </CardContent>
         </Card>
@@ -95,7 +116,7 @@ export function MeetingsPage() {
 
       {past.length > 0 && (
         <section className="space-y-2">
-          <h2 className="text-sm font-semibold">Past</h2>
+          <h2 className="text-base font-semibold">Past</h2>
           <Card className="py-0">
             <CardContent className="divide-y px-0">
               {past.map((m) => (
@@ -158,6 +179,7 @@ function CreatedLink({ result }: { result: CreateBookingLinkResult }) {
           onClick={async () => {
             await navigator.clipboard.writeText(result.bookingUrl);
             setCopied(true);
+            setTimeout(() => setCopied(false), 2000);
           }}
         >
           <Copy /> {copied ? "Copied" : "Copy"}

@@ -28,7 +28,7 @@ function Switch({
     >
       <span
         data-slot="switch-thumb"
-        className={cn("bg-background pointer-events-none block size-4 rounded-full ring-0 transition-transform", checked ? "translate-x-4" : "translate-x-0.5")}
+        className={cn("bg-background pointer-events-none block size-4 rounded-full shadow-sm ring-0 transition-transform", checked ? "translate-x-4" : "translate-x-0.5")}
       />
     </button>
   );

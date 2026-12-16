@@ -28,7 +28,7 @@ export function LdaRequestsCard({ className }: { className?: string }) {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-2 text-sm">
-        {list.length === 0 && <p className="text-muted-foreground">Nobody is due today.</p>}
+        {due.isSuccess && list.length === 0 && <p className="text-muted-foreground">Nobody is due an LDA Request today.</p>}
         <ul className="divide-y">
           {list.map((s) => (
             <li key={s.scribeId} className="flex items-center justify-between gap-2 py-1.5">
@@ -36,13 +36,13 @@ export function LdaRequestsCard({ className }: { className?: string }) {
                 <div className="truncate font-medium">{s.name}</div>
                 <div className="text-muted-foreground text-xs">
                   {s.reason === "before_lda" ? `LDA ${formatDate(s.lastDayAvailable)} is close` : s.lastSentAt ? `Last asked ${formatDate(s.lastSentAt)}` : "Never asked"}
-                  {!s.personalEmail && " · no personal email"}
+                  {!s.personalEmail && <span className="text-warning-foreground"> · no personal email</span>}
                 </div>
               </div>
               {!connected && s.composeUrl && (
                 <Button asChild size="sm" variant="outline">
                   <a href={s.composeUrl} target="_blank" rel="noreferrer" onClick={() => markSent.mutate(s.scribeId)}>
-                    <Mail /> Compose
+                    <Mail /> Write in Gmail
                   </a>
                 </Button>
               )}
@@ -50,8 +50,8 @@ export function LdaRequestsCard({ className }: { className?: string }) {
           ))}
         </ul>
         {connected && list.some((s) => s.personalEmail) && (
-          <Button size="sm" onClick={() => sendAll.mutate()} disabled={sendAll.isPending}>
-            <Send /> Send now
+          <Button size="sm" onClick={() => sendAll.mutate()} loading={sendAll.isPending}>
+            <Send /> Send all now
           </Button>
         )}
         {sendAll.data && (

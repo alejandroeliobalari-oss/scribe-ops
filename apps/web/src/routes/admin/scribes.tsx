@@ -4,7 +4,7 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Plus, Search, X } from "lucide-react";
+import { Plus, Users, X } from "lucide-react";
 import type { DirectoryScribe, ScribeUpdate } from "@scribe-ops/shared";
 import { PageHeader } from "@/components/placeholder-page";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -18,7 +18,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { get, patch, post, api } from "@/lib/api";
 import { liveKey } from "@/lib/live";
 import { LdaBadge, LdaConfirmation } from "@/features/directory/lda";
-import { Field, SiteChecklist, errorMessage, siteNames, useSites } from "@/features/directory/shared";
+import { Field, SearchInput, SiteChecklist, errorMessage, revealEditor, rowProps, siteNames, useSites } from "@/features/directory/shared";
+import { EmptyState, QueryError } from "@/components/empty-state";
+import { useConfirm } from "@/components/confirm";
+import { useToast } from "@/components/toast";
+import { Checkbox } from "@/components/ui/checkbox";
+import { NativeSelect } from "@/components/ui/native-select";
 import { NotInSheetBadge, SheetButton, useSheetFlags } from "@/features/sheets/shared";
 
 type Selection = { mode: "new" } | { mode: "edit"; id: string } | null;
@@ -46,45 +51,51 @@ export function ScribesPage() {
     <div className="space-y-4">
       <PageHeader
         title="Scribes"
-        description="Contact details, Last Day Available and Site Training. Only Admins can see this page."
+        description="Contact details, Last Day Available and Site Training. Only admins see this page."
         actions={
           <div className="flex gap-2">
             <SheetButton target="scribes" />
-            <Button onClick={() => setSelection({ mode: "new" })}>
+            <Button onClick={() => (setSelection({ mode: "new" }), revealEditor())}>
               <Plus /> Add scribe
             </Button>
           </div>
         }
       />
       <div className="flex flex-wrap items-center gap-3">
-        <div className="relative w-full max-w-xs">
-          <Search className="text-muted-foreground absolute top-2.5 left-2.5 size-4" />
-          <Input placeholder="Search name, email or phone" value={q} onChange={(e) => setQ(e.target.value)} className="pl-8" />
-        </div>
+        <SearchInput value={q} onChange={setQ} placeholder="Search name, email or phone" />
         <label className="text-muted-foreground flex items-center gap-2 text-sm">
-          <input type="checkbox" className="accent-primary size-4" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />
+          <Checkbox checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />
           Show inactive
         </label>
+        {scribes.data && (
+          <span className="text-muted-foreground ml-auto text-xs tabular-nums" aria-live="polite">
+            {rows.length} of {scribes.data.length} scribes
+          </span>
+        )}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
         <Card className="py-0">
           <CardContent className="px-0">
             {scribes.isPending ? (
               <Skeleton className="m-4 h-6" />
             ) : scribes.isError ? (
-              <p className="text-destructive p-4 text-sm">{errorMessage(scribes.error)}</p>
+              <QueryError message={errorMessage(scribes.error)} onRetry={() => scribes.refetch()} />
             ) : rows.length === 0 ? (
-              <p className="text-muted-foreground p-4 text-sm">{q ? "No scribes match." : "No scribes yet."}</p>
+              q ? (
+                <EmptyState title={`No scribes match “${q.trim()}”`} action={<Button variant="outline" onClick={() => setQ("")}>Clear search</Button>} />
+              ) : (
+                <EmptyState icon={Users} title="No scribes yet">Add your first scribe, or connect a Google Sheet that lists them.</EmptyState>
+              )
             ) : (
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Name</TableHead>
-                    <TableHead>Personal email</TableHead>
-                    <TableHead className="hidden xl:table-cell">Phone</TableHead>
+                    <TableHead className="hidden md:table-cell">Personal email</TableHead>
+                    <TableHead className="hidden 2xl:table-cell">Phone</TableHead>
                     <TableHead>Site Training</TableHead>
-                    <TableHead>LDA</TableHead>
+                    <TableHead><abbr title="Last Day Available" className="no-underline">LDA</abbr></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -92,8 +103,7 @@ export function ScribesPage() {
                     <TableRow
                       key={s.id}
                       data-state={selected?.id === s.id ? "selected" : undefined}
-                      className="cursor-pointer"
-                      onClick={() => setSelection({ mode: "edit", id: s.id })}
+                      {...rowProps(selected?.id === s.id, () => (setSelection({ mode: "edit", id: s.id }), revealEditor()), `Edit ${s.name}`)}
                     >
                       <TableCell>
                         <div className="flex items-center gap-2 font-medium">
@@ -103,11 +113,13 @@ export function ScribesPage() {
                         </div>
                         <div className="text-muted-foreground text-xs">{s.workEmail}</div>
                       </TableCell>
-                      <TableCell className="max-w-48 truncate">{s.personalEmail ?? <span className="text-muted-foreground">Missing</span>}</TableCell>
-                      <TableCell className="hidden xl:table-cell">{s.phone}</TableCell>
-                      <TableCell className="max-w-40 truncate">{siteNames(sites.data, s.siteIds) || <span className="text-muted-foreground">None</span>}</TableCell>
+                      <TableCell className="hidden max-w-48 truncate md:table-cell" title={s.personalEmail ?? undefined}>
+                        {s.personalEmail ?? <span className="text-warning-foreground">Missing</span>}
+                      </TableCell>
+                      <TableCell className="hidden 2xl:table-cell">{s.phone}</TableCell>
+                      <TableCell className="max-w-40 truncate" title={siteNames(sites.data, s.siteIds)}>{siteNames(sites.data, s.siteIds) || <span className="text-muted-foreground">None</span>}</TableCell>
                       <TableCell>
-                        <LdaBadge lastDayAvailable={s.lastDayAvailable} />
+                        {s.lastDayAvailable ? <LdaBadge lastDayAvailable={s.lastDayAvailable} /> : <span className="text-muted-foreground">None set</span>}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -120,9 +132,9 @@ export function ScribesPage() {
         {selection?.mode === "new" && <ScribeForm key="new" onDone={(id) => setSelection(id ? { mode: "edit", id } : null)} />}
         {selected && <ScribeForm key={selected.id} scribe={selected} onDone={() => setSelection(null)} />}
         {!selection && (
-          <Card className="hidden lg:flex">
+          <Card className="hidden h-fit border-dashed shadow-none lg:flex">
             <CardHeader>
-              <CardDescription>Select a scribe to edit their details and Site Training.</CardDescription>
+              <CardDescription>Pick a scribe to edit their details and Site Training.</CardDescription>
             </CardHeader>
           </Card>
         )}
@@ -157,6 +169,7 @@ function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (cre
   const [trainings, setTrainings] = useState<string[]>(scribe?.siteIds ?? []);
   useEffect(() => setTrainings(scribe?.siteIds ?? []), [scribe?.siteIds]);
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setForm((f) => ({ ...f, [k]: v }));
+  const toast = useToast();
 
   const save = useMutation({
     mutationFn: async () => {
@@ -180,16 +193,24 @@ function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (cre
       return created;
     },
     onSuccess: (row) => {
+      toast(scribe ? `${row.name} saved` : `${row.name} added`);
       if (!scribe) onDone(row.id);
     },
   });
   const saveTrainings = useMutation({
     mutationFn: (siteIds: string[]) =>
       api<DirectoryScribe>(`/api/directory/scribes/${scribe!.id}/trainings`, { method: "PUT", body: JSON.stringify({ siteIds }) }),
+    onSuccess: () => toast("Site Training saved"),
+    // Put the checkboxes back the way the server has them.
+    onError: () => setTrainings(scribe?.siteIds ?? []),
   });
 
   return (
-    <Card className="h-fit">
+    <Card
+      id="directory-editor"
+      className="h-fit scroll-mt-20 lg:sticky lg:top-6"
+      onKeyDown={(e) => e.key === "Escape" && !(e.target as HTMLElement).closest("input, textarea, select") && onDone()}
+    >
       <CardHeader className="grid-cols-[1fr_auto]">
         <div className="grid gap-1">
           <CardTitle>{scribe ? scribe.name : "New scribe"}</CardTitle>
@@ -200,7 +221,7 @@ function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (cre
             </div>
           )}
         </div>
-        <Button variant="ghost" size="icon" aria-label="Close" onClick={() => onDone()}>
+        <Button variant="ghost" size="icon-sm" aria-label="Close editor" onClick={() => onDone()}>
           <X />
         </Button>
       </CardHeader>
@@ -213,13 +234,14 @@ function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (cre
           }}
         >
           <Field label="Name" htmlFor="s-name">
-            <Input id="s-name" required value={form.name} onChange={(e) => set("name", e.target.value)} />
+            <Input id="s-name" required autoFocus={!scribe} autoComplete="off" value={form.name} onChange={(e) => set("name", e.target.value)} />
           </Field>
           <Field label="Work email (sign-in)" htmlFor="s-work">
             <Input id="s-work" type="email" required placeholder="name@scribeamerica.com" value={form.workEmail} onChange={(e) => set("workEmail", e.target.value)} />
           </Field>
-          <Field label="Personal email (reminders and invites go here)" htmlFor="s-personal">
-            <Input id="s-personal" type="email" value={form.personalEmail} onChange={(e) => set("personalEmail", e.target.value)} />
+          <Field label="Personal email" htmlFor="s-personal">
+            <Input id="s-personal" type="email" aria-describedby="s-personal-hint" value={form.personalEmail} onChange={(e) => set("personalEmail", e.target.value)} />
+            <p id="s-personal-hint" className="text-muted-foreground text-xs">Shift Reminders and Booking Links go here.</p>
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Phone" htmlFor="s-phone">
@@ -240,9 +262,12 @@ function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (cre
             </div>
             {scribe && <LdaConfirmation lastDayAvailable={scribe.lastDayAvailable} ldaConfirmedAt={scribe.ldaConfirmedAt} />}
           </Field>
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" className="accent-primary size-4" checked={form.active} onChange={(e) => set("active", e.target.checked)} />
-            Active (inactive scribes are hidden from scheduling lists)
+          <label className="flex items-start gap-2 text-sm">
+            <Checkbox className="mt-0.5" checked={form.active} onChange={(e) => set("active", e.target.checked)} />
+            <span>
+              Active
+              <span className="text-muted-foreground block text-xs">Inactive scribes are hidden from scheduling lists.</span>
+            </span>
           </label>
           {!scribe && (
             <Field label="Site Training">
@@ -255,10 +280,10 @@ function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (cre
             </Alert>
           )}
           <div className="flex items-center gap-2">
-            <Button type="submit" disabled={save.isPending}>
+            <Button type="submit" loading={save.isPending}>
               {scribe ? "Save changes" : "Add scribe"}
             </Button>
-            {save.isSuccess && scribe && <span className="text-success text-xs">Saved</span>}
+            <Button type="button" variant="ghost" onClick={() => onDone()}>Cancel</Button>
           </div>
         </form>
 
@@ -267,7 +292,7 @@ function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (cre
             <Separator className="my-4" />
             <div className="grid gap-2">
               <div className="text-sm font-medium">Site Training</div>
-              <p className="text-muted-foreground text-xs">Scribes can only request or claim Open Shifts at sites they're trained for. Changes save right away.</p>
+              <p className="text-muted-foreground text-xs">Scribes can only request or claim Open Shifts at sites they're trained for. Changes save as you tick.</p>
               <SiteChecklist
                 sites={sites.data ?? []}
                 value={trainings}

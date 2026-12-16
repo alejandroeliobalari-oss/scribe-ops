@@ -124,7 +124,7 @@ export function PatternDialog({
         </div>
         <div className="grid gap-1.5">
           <span className="text-sm font-medium">Days</span>
-          <ToggleGroup aria-label="Days">
+          <ToggleGroup aria-label="Days" className="w-full sm:w-fit [&>button]:flex-1">
             {WEEK_ORDER.map((d) => (
               <ToggleGroupItem key={d} pressed={form.weekdays.includes(d)} onClick={() => toggleDay(d)}>
                 {WEEKDAY_SHORT[d]}
@@ -140,7 +140,7 @@ export function PatternDialog({
             <Input id="pf-end" type="time" required value={form.endTime} onChange={(e) => set({ endTime: e.target.value })} />
           </Field>
         </div>
-        {form.endTime < form.startTime && <p className="text-muted-foreground -mt-1 text-xs">Ends the next day (overnight).</p>}
+        {form.endTime <= form.startTime && <p className="text-muted-foreground -mt-1 text-xs">Ends the next day (overnight shift).</p>}
         <Field label="Regular scribe" id="pf-scribe">
           <NativeSelect className="w-full" id="pf-scribe" value={form.scribeId} onChange={(e) => set({ scribeId: e.target.value })}>
             <NativeSelectOption value="">None: shifts start open</NativeSelectOption>
@@ -158,7 +158,7 @@ export function PatternDialog({
         {error && <p className="text-destructive text-sm" role="alert">{error}</p>}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-          <Button type="submit" disabled={save.isPending}>{editing ? "Save pattern" : "Create pattern"}</Button>
+          <Button type="submit" loading={save.isPending}>{editing ? "Save pattern" : "Create pattern"}</Button>
         </DialogFooter>
       </form>
     </Dialog>

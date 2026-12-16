@@ -4,7 +4,7 @@
  */
 import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Paperclip, Plus, Search, Trash2, X } from "lucide-react";
+import { Paperclip, Plus, Stethoscope, Trash2, X } from "lucide-react";
 import type { DirectoryProvider, PreferenceDocument, ProviderUpdate } from "@scribe-ops/shared";
 import { PageHeader } from "@/components/placeholder-page";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -17,7 +17,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { del, get, patch, post } from "@/lib/api";
 import { liveKey } from "@/lib/live";
 import { DocumentList, DocumentUpload } from "@/features/directory/documents";
-import { Field, SiteChecklist, errorMessage, siteNames, useSites } from "@/features/directory/shared";
+import { Field, SearchInput, SiteChecklist, errorMessage, revealEditor, rowProps, siteNames, useSites } from "@/features/directory/shared";
+import { EmptyState, QueryError } from "@/components/empty-state";
+import { useConfirm } from "@/components/confirm";
+import { useToast } from "@/components/toast";
+import { Checkbox } from "@/components/ui/checkbox";
+import { NativeSelect } from "@/components/ui/native-select";
 import { NotInSheetBadge, SheetButton, useSheetFlags } from "@/features/sheets/shared";
 
 type Selection = { mode: "new" } | { mode: "edit"; id: string } | null;
@@ -48,48 +53,52 @@ export function ProvidersPage() {
         actions={
           <div className="flex gap-2">
             <SheetButton target="providers" />
-            <Button onClick={() => setSelection({ mode: "new" })}>
+            <Button onClick={() => (setSelection({ mode: "new" }), revealEditor())}>
               <Plus /> Add provider
             </Button>
           </div>
         }
       />
       <div className="flex flex-wrap items-center gap-3">
-        <div className="relative w-full max-w-xs">
-          <Search className="text-muted-foreground absolute top-2.5 left-2.5 size-4" />
-          <Input placeholder="Search name, email or specialty" value={q} onChange={(e) => setQ(e.target.value)} className="pl-8" />
-        </div>
-        <select
-          aria-label="Filter by site"
-          className="border-input h-9 rounded-md border bg-transparent px-2 text-sm"
-          value={siteFilter}
-          onChange={(e) => setSiteFilter(e.target.value)}
-        >
+        <SearchInput value={q} onChange={setQ} placeholder="Search name, email or specialty" />
+        <NativeSelect aria-label="Filter by site" className="w-full sm:w-48" value={siteFilter} onChange={(e) => setSiteFilter(e.target.value)}>
           <option value="">All sites</option>
           {sites.data?.map((s) => (
             <option key={s.id} value={s.id}>
               {s.name}
             </option>
           ))}
-        </select>
+        </NativeSelect>
+        {providers.data && (
+          <span className="text-muted-foreground ml-auto text-xs tabular-nums" aria-live="polite">
+            {rows.length} of {providers.data.length} providers
+          </span>
+        )}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_400px]">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_400px]">
         <Card className="py-0">
           <CardContent className="px-0">
             {providers.isPending ? (
               <Skeleton className="m-4 h-6" />
             ) : providers.isError ? (
-              <p className="text-destructive p-4 text-sm">{errorMessage(providers.error)}</p>
+              <QueryError message={errorMessage(providers.error)} onRetry={() => providers.refetch()} />
             ) : rows.length === 0 ? (
-              <p className="text-muted-foreground p-4 text-sm">{q || siteFilter ? "No providers match." : "No providers yet."}</p>
+              q || siteFilter ? (
+                <EmptyState
+                  title="No providers match"
+                  action={<Button variant="outline" onClick={() => (setQ(""), setSiteFilter(""))}>Clear search and filter</Button>}
+                />
+              ) : (
+                <EmptyState icon={Stethoscope} title="No providers yet">Add your first provider, or connect a Google Sheet that lists them.</EmptyState>
+              )
             ) : (
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Name</TableHead>
-                    <TableHead>Email</TableHead>
-                    <TableHead>Phone</TableHead>
+                    <TableHead className="hidden md:table-cell">Email</TableHead>
+                    <TableHead className="hidden 2xl:table-cell">Phone</TableHead>
                     <TableHead>Sites</TableHead>
                     <TableHead className="text-right">Docs</TableHead>
                   </TableRow>
@@ -99,8 +108,7 @@ export function ProvidersPage() {
                     <TableRow
                       key={p.id}
                       data-state={selected?.id === p.id ? "selected" : undefined}
-                      className="cursor-pointer"
-                      onClick={() => setSelection({ mode: "edit", id: p.id })}
+                      {...rowProps(selected?.id === p.id, () => (setSelection({ mode: "edit", id: p.id }), revealEditor()), `Edit ${p.name}`)}
                     >
                       <TableCell>
                         <div className="flex items-center gap-2 font-medium">
@@ -109,13 +117,15 @@ export function ProvidersPage() {
                         </div>
                         <div className="text-muted-foreground text-xs">{p.specialty}</div>
                       </TableCell>
-                      <TableCell>{p.email}</TableCell>
-                      <TableCell>{p.phone}</TableCell>
-                      <TableCell className="max-w-48 truncate">{siteNames(sites.data, p.siteIds)}</TableCell>
+                      <TableCell className="hidden max-w-56 truncate md:table-cell" title={p.email ?? undefined}>
+                        {p.email ?? <span className="text-warning-foreground">Missing</span>}
+                      </TableCell>
+                      <TableCell className="hidden 2xl:table-cell">{p.phone}</TableCell>
+                      <TableCell className="max-w-48 truncate" title={siteNames(sites.data, p.siteIds)}>{siteNames(sites.data, p.siteIds)}</TableCell>
                       <TableCell className="text-right">
                         {p.documentCount > 0 && (
-                          <span className="text-muted-foreground inline-flex items-center gap-1 text-xs">
-                            <Paperclip className="size-3" />
+                          <span className="text-muted-foreground inline-flex items-center gap-1 text-xs" aria-label={`${p.documentCount} documents`}>
+                            <Paperclip className="size-3" aria-hidden />
                             {p.documentCount}
                           </span>
                         )}
@@ -131,9 +141,9 @@ export function ProvidersPage() {
         {selection?.mode === "new" && <ProviderForm key="new" onDone={(id) => setSelection(id ? { mode: "edit", id } : null)} />}
         {selected && <ProviderForm key={selected.id} provider={selected} onDone={() => setSelection(null)} />}
         {!selection && (
-          <Card className="hidden lg:flex">
+          <Card className="hidden h-fit border-dashed shadow-none lg:flex">
             <CardHeader>
-              <CardDescription>Select a provider to edit their details and Preference Documents.</CardDescription>
+              <CardDescription>Pick a provider to edit their details and Preference Documents.</CardDescription>
             </CardHeader>
           </Card>
         )}
@@ -152,6 +162,8 @@ function ProviderForm({ provider, onDone }: { provider?: DirectoryProvider; onDo
     siteIds: provider?.siteIds ?? [],
   });
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
+  const toast = useToast();
+  const confirm = useConfirm();
   const docs = useQuery({
     queryKey: liveKey("preference_document", provider?.id),
     queryFn: () => get<PreferenceDocument[]>(`/api/documents/providers/${provider!.id}`),
@@ -176,16 +188,27 @@ function ProviderForm({ provider, onDone }: { provider?: DirectoryProvider; onDo
       });
     },
     onSuccess: (row) => {
+      toast(provider ? `${row.name} saved` : `${row.name} added`);
       if (!provider) onDone(row.id);
     },
   });
-  const remove = useMutation({ mutationFn: () => del(`/api/directory/providers/${provider!.id}`), onSuccess: () => onDone() });
+  const remove = useMutation({
+    mutationFn: () => del(`/api/directory/providers/${provider!.id}`),
+    onSuccess: () => {
+      toast(`${provider!.name} deleted`);
+      onDone();
+    },
+  });
 
   return (
-    <Card className="h-fit">
+    <Card
+      id="directory-editor"
+      className="h-fit scroll-mt-20"
+      onKeyDown={(e) => e.key === "Escape" && !(e.target as HTMLElement).closest("input, textarea, select") && onDone()}
+    >
       <CardHeader className="grid-cols-[1fr_auto]">
         <CardTitle>{provider ? provider.name : "New provider"}</CardTitle>
-        <Button variant="ghost" size="icon" aria-label="Close" onClick={() => onDone()}>
+        <Button variant="ghost" size="icon-sm" aria-label="Close editor" onClick={() => onDone()}>
           <X />
         </Button>
       </CardHeader>
@@ -198,14 +221,15 @@ function ProviderForm({ provider, onDone }: { provider?: DirectoryProvider; onDo
           }}
         >
           <Field label="Name" htmlFor="p-name">
-            <Input id="p-name" required placeholder="Dr. Avery Lin" value={form.name} onChange={(e) => set("name", e.target.value)} />
+            <Input id="p-name" required autoFocus={!provider} autoComplete="off" placeholder="Dr. Avery Lin" value={form.name} onChange={(e) => set("name", e.target.value)} />
           </Field>
           <Field label="Specialty" htmlFor="p-spec">
-            <Input id="p-spec" value={form.specialty} onChange={(e) => set("specialty", e.target.value)} />
+            <Input id="p-spec" placeholder="Emergency medicine" value={form.specialty} onChange={(e) => set("specialty", e.target.value)} />
           </Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Email (Provider Notices go here)" htmlFor="p-email" className="col-span-2">
-              <Input id="p-email" type="email" value={form.email} onChange={(e) => set("email", e.target.value)} />
+            <Field label="Email" htmlFor="p-email" className="col-span-2">
+              <Input id="p-email" type="email" aria-describedby="p-email-hint" value={form.email} onChange={(e) => set("email", e.target.value)} />
+              <p id="p-email-hint" className="text-muted-foreground text-xs">Provider Notices go here.</p>
             </Field>
             <Field label="Phone" htmlFor="p-phone">
               <Input id="p-phone" type="tel" value={form.phone} onChange={(e) => set("phone", e.target.value)} />
@@ -220,18 +244,24 @@ function ProviderForm({ provider, onDone }: { provider?: DirectoryProvider; onDo
             </Alert>
           )}
           <div className="flex items-center gap-2">
-            <Button type="submit" disabled={save.isPending}>
+            <Button type="submit" loading={save.isPending}>
               {provider ? "Save changes" : "Add provider"}
             </Button>
-            {save.isSuccess && provider && <span className="text-success text-xs">Saved</span>}
+            <Button type="button" variant="ghost" onClick={() => onDone()}>Cancel</Button>
             {provider && (
               <Button
                 type="button"
                 variant="ghost"
-                className="text-destructive ml-auto"
-                disabled={remove.isPending}
-                onClick={() => {
-                  if (window.confirm(`Delete ${provider.name} and their documents?`)) remove.mutate();
+                className="text-destructive hover:text-destructive ml-auto"
+                loading={remove.isPending}
+                onClick={async () => {
+                  const ok = await confirm({
+                    title: `Delete ${provider.name}?`,
+                    description: "Their Preference Documents are deleted too. Providers with shifts can't be deleted.",
+                    confirmLabel: "Delete provider",
+                    destructive: true,
+                  });
+                  if (ok) remove.mutate();
                 }}
               >
                 <Trash2 /> Delete

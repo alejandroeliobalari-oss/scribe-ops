@@ -1,5 +1,10 @@
 /** Settings › Email: Google connection, automatic emails, Booking Link availability, recent emails. */
-import { useEffect, useState } from "react";
+import { NativeSelect } from "@/components/ui/native-select";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { tzLabel, tzOptions } from "@/lib/timezones";
+import { useToast } from "@/components/toast";
+import { useConfirm } from "@/components/confirm";
+import { useEffect, useId, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { CheckCircle2, ExternalLink, RefreshCw, TriangleAlert, Unplug } from "lucide-react";
@@ -42,6 +47,7 @@ function GoogleConnectionCard() {
   const [params, setParams] = useSearchParams();
   const result = params.get("google");
   const msg = result ? CONNECT_MESSAGES[result] : undefined;
+  const confirm = useConfirm();
   const disconnect = useMutation({ mutationFn: () => del("/api/email/google") });
   const google = status.data?.google;
 
@@ -89,7 +95,15 @@ function GoogleConnectionCard() {
                 </Button>
                 <Button
                   variant="ghost"
-                  onClick={() => window.confirm("Disconnect Google? Emails will open as Gmail drafts instead of sending.") && disconnect.mutate()}
+                  loading={disconnect.isPending}
+                  onClick={async () =>
+                    (await confirm({
+                      title: "Disconnect Google?",
+                      description: "Emails will open as Gmail drafts for you to send, and Booking Links stop showing your free times.",
+                      confirmLabel: "Disconnect Google",
+                      destructive: true,
+                    })) && disconnect.mutate()
+                  }
                 >
                   <Unplug /> Disconnect
                 </Button>
@@ -145,20 +159,15 @@ function EmailPreferencesCard() {
             onChange={(v) => set("shiftRemindersOn", v)}
           />
           {form.shiftRemindersOn && (
-            <div className="flex items-center gap-2 pl-1 text-sm">
+            <div className="flex flex-wrap items-center gap-2 pl-1 text-sm">
               <Label htmlFor="reminder-hour">Send reminders from</Label>
-              <select
-                id="reminder-hour"
-                className="border-input h-8 rounded-md border bg-transparent px-2 text-sm"
-                value={form.reminderHour}
-                onChange={(e) => set("reminderHour", Number(e.target.value))}
-              >
+              <NativeSelect id="reminder-hour" value={form.reminderHour} onChange={(e) => set("reminderHour", Number(e.target.value))}>
                 {Array.from({ length: 24 }, (_, h) => (
                   <option key={h} value={h}>
                     {hourLabel(h)}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
               <span className="text-muted-foreground">the day before, site time</span>
             </div>
           )}
@@ -166,24 +175,24 @@ function EmailPreferencesCard() {
 
         <div className="space-y-3 border-t pt-4">
           <div className="text-sm font-medium">Booking Link availability</div>
-          <div className="flex flex-wrap gap-1.5">
+          <ToggleGroup aria-label="Days you take intro meetings" className="w-full sm:w-fit [&>button]:flex-1 sm:[&>button]:w-12">
             {WEEKDAYS.map((d, i) => {
               const on = form.bookingWeekdays.includes(i);
               return (
-                <button
+                <ToggleGroupItem
                   key={d}
-                  type="button"
-                  aria-pressed={on}
+                  pressed={on}
                   onClick={() =>
                     set("bookingWeekdays", on ? form.bookingWeekdays.filter((x) => x !== i) : [...form.bookingWeekdays, i].sort())
                   }
-                  className={cn("h-8 w-11 rounded-md border text-sm", on ? "bg-primary text-primary-foreground border-primary" : "hover:bg-accent")}
                 >
                   {d}
-                </button>
+                </ToggleGroupItem>
               );
             })}
-          </div>
+          </ToggleGroup>
+          {form.bookingWeekdays.length === 0 && <p className="text-warning-foreground text-xs">Pick at least one day.</p>}
+          {hoursInvalid && <p className="text-warning-foreground text-xs">“Until” has to be later than “From”.</p>}
           <div className="grid gap-3 sm:grid-cols-3">
             <Field label="From" id="bk-start">
               <Input id="bk-start" type="time" value={form.bookingStartTime} onChange={(e) => set("bookingStartTime", e.target.value)} aria-invalid={hoursInvalid} />
@@ -192,7 +201,11 @@ function EmailPreferencesCard() {
               <Input id="bk-end" type="time" value={form.bookingEndTime} onChange={(e) => set("bookingEndTime", e.target.value)} aria-invalid={hoursInvalid} />
             </Field>
             <Field label="Time zone" id="bk-tz">
-              <Input id="bk-tz" value={form.bookingTimezone} onChange={(e) => set("bookingTimezone", e.target.value)} placeholder="America/New_York" />
+              <NativeSelect id="bk-tz" className="w-full" value={form.bookingTimezone} onChange={(e) => set("bookingTimezone", e.target.value)}>
+                {tzOptions(form.bookingTimezone).map((tz) => (
+                  <option key={tz} value={tz}>{tzLabel(tz)}</option>
+                ))}
+              </NativeSelect>
             </Field>
             <Field label="Meeting length (minutes)" id="bk-len">
               <Input id="bk-len" type="number" min={10} max={180} step={5} value={form.meetingMinutes} onChange={(e) => set("meetingMinutes", Number(e.target.value))} />
@@ -215,15 +228,15 @@ function EmailPreferencesCard() {
         </div>
 
         <div className="flex items-center gap-3">
-          <Button onClick={() => save.mutate(form)} disabled={!dirty || hoursInvalid || form.bookingWeekdays.length === 0 || save.isPending}>
-            {save.isPending ? "Saving…" : "Save"}
+          <Button onClick={() => save.mutate(form)} disabled={!dirty || hoursInvalid || form.bookingWeekdays.length === 0} loading={save.isPending}>
+            {dirty ? "Save changes" : "Saved"}
           </Button>
           {dirty && (
             <Button variant="ghost" onClick={() => saved && setForm(saved)}>
               Discard changes
             </Button>
           )}
-          {save.isError && <span className="text-destructive text-sm">Couldn't save. Check the time zone (e.g. America/New_York).</span>}
+          {save.isError && <span role="alert" className="text-destructive text-sm">Couldn't save. Check the numbers and try again.</span>}
         </div>
       </CardContent>
     </Card>
@@ -231,13 +244,14 @@ function EmailPreferencesCard() {
 }
 
 function ToggleRow({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (v: boolean) => void }) {
+  const id = useId();
   return (
     <div className="flex items-start justify-between gap-4">
       <div>
-        <div className="text-sm font-medium">{label}</div>
-        <div className="text-muted-foreground text-sm">{hint}</div>
+        <div className="text-sm font-medium" id={`${id}-label`}>{label}</div>
+        <div className="text-muted-foreground text-sm" id={`${id}-hint`}>{hint}</div>
       </div>
-      <Switch checked={checked} onCheckedChange={onChange} aria-label={label} />
+      <Switch checked={checked} onCheckedChange={onChange} aria-labelledby={`${id}-label`} aria-describedby={`${id}-hint`} />
     </div>
   );
 }
@@ -282,7 +296,7 @@ function OutboxCard() {
       </CardHeader>
       <CardContent className="divide-y border-t px-0">
         {outbox.isPending && <Skeleton className="m-4 h-6" />}
-        {outbox.data?.length === 0 && <p className="text-muted-foreground p-4 text-sm">No emails yet.</p>}
+        {outbox.data?.length === 0 && <p className="text-muted-foreground px-5 py-4 text-sm">No emails yet. Provider Notices, Shift Reminders and Booking Links show up here once they go out.</p>}
         {outbox.data?.map((e) => {
           const s = STATUS_BADGE[e.status];
           return (
@@ -293,7 +307,7 @@ function OutboxCard() {
                   <Badge variant={s.variant}>{s.label}</Badge>
                 </div>
                 <div className="text-muted-foreground truncate text-xs">
-                  {KIND_LABEL[e.kind]} · to {e.toName ? `${e.toName} <${e.toEmail}>` : e.toEmail} · {new Date(e.sentAt ?? e.createdAt).toLocaleString()}
+                  {KIND_LABEL[e.kind]} · to {e.toName ? `${e.toName} <${e.toEmail}>` : e.toEmail} · {new Date(e.sentAt ?? e.createdAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
                   {e.status === "failed" && e.error ? ` · ${e.error}` : ""}
                 </div>
               </div>
@@ -304,7 +318,7 @@ function OutboxCard() {
                       <ExternalLink /> Open in Gmail
                     </a>
                   </Button>
-                  <Button size="sm" variant="ghost" onClick={() => retry.mutate(e.id)} disabled={retry.isPending}>
+                  <Button size="sm" variant="ghost" onClick={() => retry.mutate(e.id)} loading={retry.isPending && retry.variables === e.id}>
                     Retry
                   </Button>
                   <Button size="sm" variant="ghost" onClick={() => dismiss.mutate(e.id)}>

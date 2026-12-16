@@ -1,25 +1,30 @@
+import { lazy } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
-import { Skeleton } from "@/components/ui/skeleton";
+import { BrandMark } from "@/components/brand";
+import { ConfirmProvider } from "@/components/confirm";
+import { ToastProvider } from "@/components/toast";
 import { AppShell } from "@/layouts/app-shell";
 import { MeProvider, useMeQuery } from "@/lib/auth";
 import { useLiveSync } from "@/lib/live";
 import { LoginPage } from "@/routes/login";
 import { BookingPage } from "@/routes/public/book";
-import { CalendarPage } from "@/routes/admin/calendar";
-import { AdminOpenShiftsPage } from "@/routes/admin/open-shifts";
-import { ScribesPage } from "@/routes/admin/scribes";
-import { ProvidersPage } from "@/routes/admin/providers";
-import { SitesPage } from "@/routes/admin/sites";
-import { MeetingsPage } from "@/routes/admin/meetings";
-import { TemplatesPage } from "@/routes/admin/templates";
-import { MetricsPage } from "@/routes/admin/metrics";
-import { SettingsPage } from "@/routes/admin/settings";
-import { ReviewPage } from "@/routes/admin/review";
-import { TasksPage } from "@/routes/admin/tasks";
-import { SheetSyncPage } from "@/routes/admin/sheet-sync";
-import { MyShiftsPage } from "@/routes/scribe/my-shifts";
-import { ScribeOpenShiftsPage } from "@/routes/scribe/open-shifts";
-import { ProviderDocsPage } from "@/routes/scribe/provider-docs";
+
+// Each page loads on first visit, so the first screen appears sooner.
+const CalendarPage = lazy(() => import("@/routes/admin/calendar").then((m) => ({ default: m.CalendarPage })));
+const AdminOpenShiftsPage = lazy(() => import("@/routes/admin/open-shifts").then((m) => ({ default: m.AdminOpenShiftsPage })));
+const ScribesPage = lazy(() => import("@/routes/admin/scribes").then((m) => ({ default: m.ScribesPage })));
+const ProvidersPage = lazy(() => import("@/routes/admin/providers").then((m) => ({ default: m.ProvidersPage })));
+const SitesPage = lazy(() => import("@/routes/admin/sites").then((m) => ({ default: m.SitesPage })));
+const MeetingsPage = lazy(() => import("@/routes/admin/meetings").then((m) => ({ default: m.MeetingsPage })));
+const TemplatesPage = lazy(() => import("@/routes/admin/templates").then((m) => ({ default: m.TemplatesPage })));
+const MetricsPage = lazy(() => import("@/routes/admin/metrics").then((m) => ({ default: m.MetricsPage })));
+const SettingsPage = lazy(() => import("@/routes/admin/settings").then((m) => ({ default: m.SettingsPage })));
+const ReviewPage = lazy(() => import("@/routes/admin/review").then((m) => ({ default: m.ReviewPage })));
+const TasksPage = lazy(() => import("@/routes/admin/tasks").then((m) => ({ default: m.TasksPage })));
+const SheetSyncPage = lazy(() => import("@/routes/admin/sheet-sync").then((m) => ({ default: m.SheetSyncPage })));
+const MyShiftsPage = lazy(() => import("@/routes/scribe/my-shifts").then((m) => ({ default: m.MyShiftsPage })));
+const ScribeOpenShiftsPage = lazy(() => import("@/routes/scribe/open-shifts").then((m) => ({ default: m.ScribeOpenShiftsPage })));
+const ProviderDocsPage = lazy(() => import("@/routes/scribe/provider-docs").then((m) => ({ default: m.ProviderDocsPage })));
 
 export function App() {
   const me = useMeQuery();
@@ -29,9 +34,29 @@ export function App() {
   const booking = window.location.pathname.match(/^\/book\/([^/]+)\/?$/);
   if (booking) return <BookingPage token={decodeURIComponent(booking[1]!)} />;
 
-  if (me.isPending) return <Skeleton className="m-8 h-8 w-48" />;
+  if (me.isPending) {
+    return (
+      <div className="flex min-h-svh items-center justify-center" role="status" aria-label="Loading Roster">
+        <BrandMark className="text-muted-foreground/60 animate-pulse text-4xl" />
+      </div>
+    );
+  }
+
+  if (me.isError) {
+    return (
+      <div className="flex min-h-svh flex-col items-center justify-center gap-3 p-6 text-center">
+        <BrandMark className="text-4xl" />
+        <p className="text-muted-foreground max-w-xs text-sm">Can't reach Roster right now. Check your connection, then try again.</p>
+        <button type="button" onClick={() => me.refetch()} className="text-primary text-sm font-medium underline-offset-4 hover:underline">
+          Try again
+        </button>
+      </div>
+    );
+  }
 
   return (
+    <ToastProvider>
+    <ConfirmProvider>
     <BrowserRouter>
       {!me.data ? (
         <Routes>
@@ -71,5 +96,7 @@ export function App() {
         </MeProvider>
       )}
     </BrowserRouter>
+    </ConfirmProvider>
+    </ToastProvider>
   );
 }

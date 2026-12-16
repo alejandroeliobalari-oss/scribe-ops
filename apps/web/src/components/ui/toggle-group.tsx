@@ -23,7 +23,7 @@ function ToggleGroupItem({
       className={cn(
         "hover:bg-muted hover:text-foreground text-muted-foreground inline-flex h-8 min-w-8 items-center justify-center gap-1.5 px-2.5 text-sm font-medium whitespace-nowrap outline-none transition-colors",
         "border-l first:rounded-l-md first:border-l-0 last:rounded-r-md focus-visible:ring-ring/50 focus-visible:z-10 focus-visible:ring-[3px]",
-        "data-[state=on]:bg-primary/10 data-[state=on]:text-primary [&_svg]:size-4",
+        "data-[state=on]:bg-primary/10 data-[state=on]:text-primary data-[state=on]:hover:bg-primary/15 disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4",
         className,
       )}
       {...props}

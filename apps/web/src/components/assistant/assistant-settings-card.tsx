@@ -1,7 +1,9 @@
 /**
  * Owned by workstream: AI assistant. LDA Request cadence and inbox reader switches.
- * Rendered on the Review page and, once merged, in Settings.
+ * Rendered in Settings; the Review page links here.
  */
+import { useToast } from "@/components/toast";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { AssistantSettingsInput } from "@scribe-ops/shared";
@@ -22,9 +24,13 @@ export function AssistantSettingsCard({ className }: { className?: string }) {
       setForm({ ldaRequestEveryWeeks, ldaRequestDaysBefore, ldaRequestsEnabled, inboxEnabled });
     }
   }, [status.data, form]);
+  const toast = useToast();
   const save = useMutation({
     mutationFn: (body: AssistantSettingsInput) => api("/api/assistant/settings", { method: "PUT", body: JSON.stringify(body) }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["assistant-status"] }),
+    onSuccess: () => {
+      toast("Assistant settings saved");
+      return qc.invalidateQueries({ queryKey: ["assistant-status"] });
+    },
   });
   if (!form) return null;
   const set = <K extends keyof AssistantSettingsInput>(k: K, v: AssistantSettingsInput[K]) => setForm({ ...form, [k]: v });
@@ -43,22 +49,24 @@ export function AssistantSettingsCard({ className }: { className?: string }) {
             save.mutate(form);
           }}
         >
-          <label className="flex items-center gap-2">
-            <input type="checkbox" className="accent-primary" checked={form.inboxEnabled} onChange={(e) => set("inboxEnabled", e.target.checked)} />
-            Read email from known providers and scribes
+          <label className="flex items-start gap-2">
+            <Checkbox className="mt-0.5" checked={form.inboxEnabled} onChange={(e) => set("inboxEnabled", e.target.checked)} />
+            <span>
+              Read email from known providers and scribes
+              <span className="text-muted-foreground block text-xs">Turns what they write into suggestions in Review.</span>
+            </span>
           </label>
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              className="accent-primary"
-              checked={form.ldaRequestsEnabled}
-              onChange={(e) => set("ldaRequestsEnabled", e.target.checked)}
-            />
-            Send LDA Requests automatically
+          <label className="flex items-start gap-2">
+            <Checkbox className="mt-0.5" checked={form.ldaRequestsEnabled} onChange={(e) => set("ldaRequestsEnabled", e.target.checked)} />
+            <span>
+              Send LDA Requests automatically
+              <span className="text-muted-foreground block text-xs">Asks each scribe to confirm their Last Day Available on the schedule below.</span>
+            </span>
           </label>
-          <div className="grid grid-cols-2 gap-2">
+          <fieldset disabled={!form.ldaRequestsEnabled} className="grid gap-3 disabled:opacity-60 sm:grid-cols-2">
+            <legend className="sr-only">LDA Request schedule</legend>
             <div className="space-y-1">
-              <Label htmlFor="lda-every">Every (weeks)</Label>
+              <Label htmlFor="lda-every">Ask every (weeks)</Label>
               <Input
                 id="lda-every"
                 type="number"
@@ -69,7 +77,7 @@ export function AssistantSettingsCard({ className }: { className?: string }) {
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="lda-before">And days before LDA</Label>
+              <Label htmlFor="lda-before">And this many days before the LDA</Label>
               <Input
                 id="lda-before"
                 type="number"
@@ -79,11 +87,10 @@ export function AssistantSettingsCard({ className }: { className?: string }) {
                 onChange={(e) => set("ldaRequestDaysBefore", Number(e.target.value))}
               />
             </div>
-          </div>
+          </fieldset>
           <div className="flex items-center gap-2">
-            <Button type="submit" size="sm" disabled={save.isPending}>Save</Button>
-            {save.isSuccess && <span className="text-muted-foreground text-xs">Saved</span>}
-            {save.isError && <span className="text-destructive text-xs">Couldn't save</span>}
+            <Button type="submit" loading={save.isPending}>Save assistant settings</Button>
+            {save.isError && <span role="alert" className="text-destructive text-xs">Couldn't save. Every is 1 to 26 weeks, days before is 1 to 60.</span>}
           </div>
         </form>
       </CardContent>

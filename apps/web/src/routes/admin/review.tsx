@@ -2,12 +2,16 @@
  * Review Queue (owned by workstream: AI assistant). Every change the AI proposes from email
  * waits here; nothing happens until the Admin approves it (docs/adr/0006).
  */
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useToast } from "@/components/toast";
+import { EmptyState, QueryError } from "@/components/empty-state";
+import { Inbox } from "lucide-react";
+import { Link } from "react-router";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ExternalLink, Pencil, RefreshCw, X } from "lucide-react";
 import type { SuggestionPayload, SuggestionView } from "@scribe-ops/shared";
 import { PageHeader } from "@/components/placeholder-page";
-import { AssistantSettingsCard } from "@/components/assistant/assistant-settings-card";
 import { formatDate, timeAgo, useAssistantStatus } from "@/components/assistant/api";
 import { LdaRequestsCard } from "@/components/assistant/lda-requests-card";
 import { LeavingSoonCard } from "@/components/assistant/leaving-soon-card";
@@ -54,27 +58,39 @@ function describe(p: SuggestionPayload): string {
   }
 }
 
+const ERRORS: Record<string, string> = {
+  not_pending: "Already decided, maybe on another device.",
+  not_found: "This suggestion no longer exists.",
+  invalid_input: "Some of the edited fields aren't valid.",
+};
+
 function errorMessage(e: unknown): string {
   if (e instanceof ApiError) {
     const b = e.body as { message?: string; error?: string } | null;
-    return b?.message ?? b?.error ?? "Something went wrong";
+    return b?.message ?? (b?.error && ERRORS[b.error]) ?? "That didn't work. Try again.";
   }
-  return "Something went wrong";
+  return "Couldn't reach Roster. Check your connection.";
 }
+
+const TAB_LABEL: Record<Tab, string> = { pending: "Pending", approved: "Approved", rejected: "Rejected", expired: "Expired" };
 
 function SuggestionCard({ s }: { s: SuggestionView }) {
   const [editing, setEditing] = useState(false);
+  const toast = useToast();
   const approve = useMutation({
     mutationFn: (payload?: SuggestionPayload) => post(`/api/assistant/suggestions/${s.id}/approve`, payload ? { payload } : {}),
-    onSuccess: () => setEditing(false),
+    onSuccess: () => {
+      setEditing(false);
+      toast(`Approved: ${KIND_LABEL[s.kind]}`);
+    },
   });
-  const reject = useMutation({ mutationFn: () => post(`/api/assistant/suggestions/${s.id}/reject`) });
+  const reject = useMutation({ mutationFn: () => post(`/api/assistant/suggestions/${s.id}/reject`), onSuccess: () => toast("Rejected. Nothing changed.") });
   const busy = approve.isPending || reject.isPending;
   const who = s.scribeName ?? s.providerName;
   const low = s.confidence !== null && s.confidence < 50;
 
   return (
-    <Card className="gap-3 py-4">
+    <Card className={cn("gap-3 py-4", low && s.status === "pending" && "border-warning/50")}>
       <CardContent className="space-y-2 px-4">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="secondary">{KIND_LABEL[s.kind]}</Badge>
@@ -84,10 +100,15 @@ function SuggestionCard({ s }: { s: SuggestionView }) {
               {low ? "Low confidence" : `${s.confidence}% sure`}
             </Badge>
           )}
-          <span className="text-muted-foreground ml-auto text-xs">{timeAgo(s.createdAt)}</span>
+          <time className="text-muted-foreground ml-auto text-xs" dateTime={s.createdAt} title={new Date(s.createdAt).toLocaleString()}>
+            {timeAgo(s.createdAt)}
+          </time>
         </div>
         <p className="text-sm font-medium">{s.summary}</p>
-        <p className="text-muted-foreground text-sm">{describe(s.payload)}</p>
+        <p className="text-sm">
+          <span className="text-muted-foreground">If you approve: </span>
+          {describe(s.payload)}
+        </p>
         {s.shiftLabel && <p className="text-muted-foreground text-xs">Shift: {s.shiftLabel}</p>}
         {s.rationale && <p className="text-muted-foreground text-xs italic">“{s.rationale.replace(/^["“”']+|["“”']+$/g, "")}”</p>}
         {(approve.error || reject.error) && (
@@ -107,7 +128,7 @@ function SuggestionCard({ s }: { s: SuggestionView }) {
           <div className="flex flex-wrap items-center gap-2 pt-1">
             {s.status === "pending" && (
               <>
-                <Button size="sm" disabled={busy} onClick={() => approve.mutate(undefined)}>
+                <Button size="sm" disabled={busy && !approve.isPending} loading={approve.isPending} onClick={() => approve.mutate(undefined)}>
                   <Check /> Approve
                 </Button>
                 {isEditable(s.kind) && (
@@ -115,14 +136,14 @@ function SuggestionCard({ s }: { s: SuggestionView }) {
                     <Pencil /> Edit
                   </Button>
                 )}
-                <Button size="sm" variant="ghost" disabled={busy} onClick={() => reject.mutate()}>
+                <Button size="sm" variant="ghost" disabled={busy && !reject.isPending} loading={reject.isPending} onClick={() => reject.mutate()}>
                   <X /> Reject
                 </Button>
               </>
             )}
             {s.status !== "pending" && (
-              <span className="text-muted-foreground text-xs capitalize">
-                {s.status} {s.decidedAt ? timeAgo(s.decidedAt) : ""}
+              <span className="text-muted-foreground text-xs">
+                {TAB_LABEL[s.status as Tab] ?? s.status} {s.decidedAt ? timeAgo(s.decidedAt) : ""}
               </span>
             )}
             {s.gmailMessageId && (
@@ -147,8 +168,11 @@ export function ReviewPage() {
   });
   const status = useAssistantStatus();
   const qc = useQueryClient();
+  const toast = useToast();
   const runInbox = useMutation({
     mutationFn: () => post<{ status: string; suggestions: number }>("/api/assistant/inbox/run"),
+    onSuccess: (r) => toast(r.suggestions ? `Found ${r.suggestions} new ${r.suggestions === 1 ? "suggestion" : "suggestions"}` : "Inbox checked. Nothing new."),
+    onError: () => toast("Couldn't check the inbox. Try again in a minute.", "error"),
     onSettled: () => qc.invalidateQueries({ queryKey: ["assistant-status"] }),
   });
 
@@ -158,47 +182,58 @@ export function ReviewPage() {
         title="Review"
         description="Changes the assistant proposes from email. Nothing changes until you approve."
         actions={
-          <Button variant="outline" size="sm" onClick={() => runInbox.mutate()} disabled={runInbox.isPending || !status.data?.googleConnected}>
-            <RefreshCw className={cn(runInbox.isPending && "animate-spin")} /> Check inbox now
+          <Button
+            variant="outline"
+            onClick={() => runInbox.mutate()}
+            loading={runInbox.isPending}
+            disabled={!status.data?.googleConnected}
+            title={status.data?.googleConnected ? undefined : "Connect Google in Settings first"}
+          >
+            <RefreshCw /> Check inbox now
           </Button>
         }
       />
       {status.data && !status.data.googleConnected && (
         <Alert variant="warning">
           <AlertDescription>
-            Gmail isn't connected, so the assistant can't read email or send LDA Requests. Connect it in Settings.
+            <span>
+              Gmail isn't connected, so the assistant can't read email or send LDA Requests.{" "}
+              <Link to="/settings" className="font-medium underline underline-offset-4">Connect Google in Settings</Link>
+            </span>
           </AlertDescription>
         </Alert>
       )}
       {status.data?.googleConnected && (
         <p className="text-muted-foreground text-xs">
-          Inbox last checked {timeAgo(status.data.lastInboxRunAt)}
-          {status.data.lastInboxError ? ` · ${status.data.lastInboxError}` : ""}
-          {runInbox.data ? ` · found ${runInbox.data.suggestions} new` : ""}
+          Inbox last checked {timeAgo(status.data.lastInboxRunAt)}.
+          {status.data.lastInboxError && <span className="text-destructive"> Last check failed: {status.data.lastInboxError}</span>}{" "}
+          <Link to="/settings" className="hover:text-foreground underline underline-offset-4">Assistant settings</Link>
         </p>
       )}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="space-y-3">
-          <div className="flex gap-1" role="tablist">
-            {TABS.map((t) => (
-              <Button key={t} role="tab" aria-selected={tab === t} size="sm" variant={tab === t ? "secondary" : "ghost"} className="capitalize" onClick={() => setTab(t)}>
-                {t}
-              </Button>
-            ))}
-          </div>
+          <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
+            <TabsList aria-label="Suggestion status">
+              {TABS.map((t) => (
+                <TabsTrigger key={t} value={t}>{TAB_LABEL[t]}</TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
           {list.isPending && <Skeleton className="h-24" />}
+          {list.isError && <Card className="py-0"><QueryError message="Couldn't load suggestions." onRetry={() => list.refetch()} /></Card>}
           {list.data?.length === 0 && (
-            <p className="text-muted-foreground rounded-md border border-dashed p-6 text-center text-sm">
-              {tab === "pending" ? "All caught up. New suggestions appear here as email arrives." : `No ${tab} suggestions.`}
-            </p>
+            <div className="rounded-lg border border-dashed">
+              <EmptyState icon={Inbox} title={tab === "pending" ? "All caught up" : `No ${TAB_LABEL[tab].toLowerCase()} suggestions`}>
+                {tab === "pending" ? "New suggestions appear here as email arrives." : undefined}
+              </EmptyState>
+            </div>
           )}
           {list.data?.map((s) => <SuggestionCard key={s.id} s={s} />)}
         </div>
         <div className="space-y-4">
           <LeavingSoonCard />
           <LdaRequestsCard />
-          <AssistantSettingsCard />
         </div>
       </div>
     </div>
