@@ -132,7 +132,7 @@ export function formatAnnouncement(shifts: AnnouncementShift[], opts: { appUrl?:
     }
   }
   if (opts.note?.trim()) lines.push("", opts.note.trim());
-  lines.push("", opts.appUrl ? `Request in Scribe Ops: ${opts.appUrl.replace(/\/$/, "")}/open-shifts` : "Request in Scribe Ops.");
+  lines.push("", opts.appUrl ? `Request in Roster: ${opts.appUrl.replace(/\/$/, "")}/open-shifts` : "Request in Roster.");
   return lines.join("\n");
 }
 
