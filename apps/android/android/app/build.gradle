@@ -45,6 +45,8 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
+    // MainActivity uses EdgeToEdge directly; Capacitor only has it as an internal dependency.
+    implementation "androidx.activity:activity:${rootProject.ext.androidxActivityVersion}"
     implementation "androidx.browser:browser:${rootProject.ext.androidxBrowserVersion}"
     implementation "androidx.work:work-runtime:${rootProject.ext.androidxWorkVersion}"
     testImplementation "junit:junit:$junitVersion"
