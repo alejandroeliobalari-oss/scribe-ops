@@ -23,7 +23,7 @@
   --secondary: oklch(97% 0 0);            /* kumo-tint */
   --secondary-foreground: oklch(21% 0.006 285.885);
   --muted: oklch(96% 0 0);                /* kumo-recessed */
-  --muted-foreground: oklch(55.6% 0 0);   /* kumo-subtle */
+  --muted-foreground: oklch(50% 0 0);     /* kumo-subtle, darkened to pass WCAG AA (4.5:1) at 12-13px */
   --accent: oklch(96.5% 0 0);             /* kumo-fill-hover */
   --accent-foreground: oklch(21% 0.006 285.885);
   --destructive: oklch(50.5% 0.213 27.518);
@@ -31,14 +31,16 @@
   --warning: oklch(59.7% 0.144 57.5);
   --warning-foreground: oklch(47% 0.157 37.304);
   --info: oklch(42.4% 0.199 265.638);
-  --border: oklch(93.5% 0 0);             /* kumo-hairline */
+  --border: oklch(91.5% 0 0);             /* kumo-hairline, one step darker so cards hold their edge on canvas */
   --input: oklch(14.5% 0 0 / 0.1);        /* kumo-line */
   --ring: oklch(15% 0 0);                 /* kumo-focus */
   --brand: #f6821f;                       /* Cloudflare orange, marks only */
   --sidebar: oklch(98% 0 0);              /* kumo-elevated */
   --sidebar-foreground: oklch(21% 0.006 285.885);
   --sidebar-accent: oklch(92.2% 0 0);     /* kumo-fill */
-  --sidebar-border: oklch(93.5% 0 0);
+  --sidebar-border: oklch(91.5% 0 0);
+  --info-foreground: oklch(42.4% 0.199 265.638);
+  color-scheme: light;
 }
 
 .dark {
@@ -68,6 +70,8 @@
   --sidebar-foreground: oklch(97% 0 0);
   --sidebar-accent: oklch(26.9% 0 0);
   --sidebar-border: oklch(26.9% 0 0);
+  --info-foreground: oklch(80.9% 0.105 251.813);
+  color-scheme: dark;
 }
 
 @theme inline {
@@ -101,6 +105,7 @@
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
   --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -113,5 +118,32 @@
 
 @layer base {
   * { @apply border-border outline-ring/50; }
+  html {
+    scrollbar-gutter: stable;
+    -webkit-tap-highlight-color: transparent;
+    text-size-adjust: 100%;
+  }
   body { @apply bg-background text-foreground font-sans text-base antialiased; }
+  /* Tailwind v4 dropped the pointer cursor on buttons; bring it back for everything clickable. */
+  button:not(:disabled), [role="button"]:not([aria-disabled="true"]), summary, label:has(> input:not(:disabled)) { cursor: pointer; }
+  button, a, input, select, textarea, label { touch-action: manipulation; }
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+  ::selection { background: color-mix(in oklch, var(--primary) 22%, transparent); }
+  /* Native <dialog> does not lock page scroll. */
+  html:has(dialog[open]) { overflow: hidden; }
+  dialog::backdrop { animation: backdrop-in 150ms ease-out; }
+  input[type="date"], input[type="time"] { font-variant-numeric: tabular-nums; }
+  :focus-visible { outline-offset: 2px; }
+}
+
+@keyframes backdrop-in { from { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after, dialog::backdrop {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

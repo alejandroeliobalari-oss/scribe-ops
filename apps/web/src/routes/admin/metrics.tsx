@@ -10,6 +10,9 @@ import { PageHeader } from "@/components/placeholder-page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { QueryError } from "@/components/empty-state";
+import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { get } from "@/lib/api";
@@ -54,25 +57,28 @@ export function MetricsPage() {
       <PageHeader title="Metrics" description="How well shifts are covered and how much admin time automation saves." />
 
       <div className="flex flex-wrap items-center gap-2">
-        {PRESETS.map((p) => {
-          const r = p.range();
-          const active = r.from === range.from && r.to === range.to;
-          return (
-            <Button key={p.label} size="sm" variant={active ? "secondary" : "ghost"} aria-pressed={active} onClick={() => setRange(r)}>
-              {p.label}
-            </Button>
-          );
-        })}
+        <ToggleGroup aria-label="Date range">
+          {PRESETS.map((p) => {
+            const r = p.range();
+            const active = r.from === range.from && r.to === range.to;
+            return (
+              <ToggleGroupItem key={p.label} pressed={active} onClick={() => setRange(r)} className="h-9">
+                {p.label}
+              </ToggleGroupItem>
+            );
+          })}
+        </ToggleGroup>
         <div className="flex items-center gap-1.5">
-          <Input type="date" aria-label="From" className="h-8 w-36" value={range.from} max={range.to} onChange={(e) => e.target.value && setRange({ ...range, from: e.target.value })} />
+          <Input type="date" aria-label="From" className="w-38" value={range.from} max={range.to} onChange={(e) => e.target.value && setRange({ ...range, from: e.target.value })} />
           <span className="text-muted-foreground text-sm">to</span>
-          <Input type="date" aria-label="To" className="h-8 w-36" value={range.to} min={range.from} onChange={(e) => e.target.value && setRange({ ...range, to: e.target.value })} />
+          <Input type="date" aria-label="To" className="w-38" value={range.to} min={range.from} onChange={(e) => e.target.value && setRange({ ...range, to: e.target.value })} />
         </div>
+        {metrics.isFetching && m && <span className="text-muted-foreground text-xs" role="status">Updating…</span>}
       </div>
 
-      {metrics.isError && <p className="text-destructive text-sm">{errorMessage(metrics.error)}</p>}
+      {metrics.isError && <QueryError className="rounded-lg border" message={errorMessage(metrics.error)} onRetry={() => metrics.refetch()} />}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className={cn("grid gap-3 transition-opacity sm:grid-cols-2 xl:grid-cols-4", metrics.isFetching && metrics.isPlaceholderData && "opacity-60")}>
         <StatTile
           label="Fill rate"
           value={m ? (m.shifts.fillRate === null ? "—" : `${Math.round(m.shifts.fillRate * 100)}%`) : null}
@@ -87,6 +93,7 @@ export function MetricsPage() {
         <StatTile
           label="Admin time saved"
           value={m ? `${m.automation.estimatedHoursSaved} h` : null}
+          hint="Estimated from the minutes each automated email would take by hand"
           detail={m && `${m.automation.total} automated emails and announcements (estimate)`}
         />
       </div>
@@ -101,12 +108,12 @@ export function MetricsPage() {
         <CardContent>{m ? <WeeklyFill weeks={m.weekly} /> : <Skeleton className="h-32" />}</CardContent>
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         <HoursCard title="Hours per scribe" rows={m?.hoursByScribe} empty="No assigned shifts in this range." />
         <HoursCard title="Hours per site" rows={m?.hoursBySite} empty="No assigned shifts in this range." />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card className="pb-0">
           <CardHeader>
             <CardTitle>Unfilled shifts</CardTitle>
@@ -137,7 +144,11 @@ export function MetricsPage() {
                 </TableBody>
               </Table>
             )}
-            {m && m.unfilled.length > 20 && <p className="text-muted-foreground px-5 py-2 text-xs">And {m.unfilled.length - 20} more.</p>}
+            {m && m.unfilled.length > 20 && (
+              <p className="text-muted-foreground border-t px-5 py-2 text-xs">
+                And {m.unfilled.length - 20} more. See them all on <a href="/open-shifts" className="underline underline-offset-4">Open Shifts</a>.
+              </p>
+            )}
           </CardContent>
         </Card>
 
@@ -159,7 +170,7 @@ export function MetricsPage() {
                 {AUTOMATION_KINDS.map((k) => {
                   const n = m?.automation.byKind[k] ?? 0;
                   return (
-                    <TableRow key={k}>
+                    <TableRow key={k} className={cn(m && n === 0 && "text-muted-foreground")}>
                       <TableCell className="pl-5">
                         {AUTOMATION_LABELS[k]}
                         <span className="text-muted-foreground ml-1 text-xs">({MINUTES_SAVED_PER_AUTOMATION[k]} min each)</span>
@@ -185,12 +196,12 @@ function formatHours(h: number | null): string {
   return `${Math.round(h / 24)} days`;
 }
 
-function StatTile({ label, value, detail }: { label: string; value: string | null; detail?: string | null | false }) {
+function StatTile({ label, value, detail, hint }: { label: string; value: string | null; detail?: string | null | false; hint?: string }) {
   return (
-    <Card className="gap-1 py-4">
+    <Card className="gap-1 py-4" title={hint}>
       <CardContent className="grid gap-1">
-        <div className="text-muted-foreground text-xs font-medium">{label}</div>
-        {value === null ? <Skeleton className="h-7 w-20" /> : <div className="text-2xl font-semibold tabular-nums">{value}</div>}
+        <div className="text-muted-foreground text-sm">{label}</div>
+        {value === null ? <Skeleton className="h-8 w-20" /> : <div className="text-[1.75rem] leading-tight font-semibold tracking-tight tabular-nums">{value}</div>}
         {detail && <div className="text-muted-foreground text-xs">{detail}</div>}
       </CardContent>
     </Card>
@@ -202,12 +213,27 @@ function WeeklyFill({ weeks }: { weeks: MetricsSummary["weekly"] }) {
   if (weeks.length === 0) return <p className="text-muted-foreground text-sm">No shifts in this range.</p>;
   return (
     <div>
-      <div className="flex h-36 items-end justify-center gap-1.5 border-b" role="img" aria-label="Weekly fill rate">
+      <div
+        className="relative flex h-40 items-end justify-center gap-1.5 border-b pt-5"
+        aria-hidden
+      >
+        <div className="pointer-events-none absolute inset-x-0 top-5 bottom-0">
+          <div className="absolute inset-x-0 top-0 border-t border-dashed" />
+          <div className="absolute inset-x-0 top-1/2 border-t border-dashed" />
+          <span className="text-muted-foreground bg-card absolute top-0 left-0 -translate-y-1/2 pr-1 text-[0.625rem] tabular-nums">100%</span>
+          <span className="text-muted-foreground bg-card absolute top-1/2 left-0 -translate-y-1/2 pr-1 text-[0.625rem] tabular-nums">50%</span>
+        </div>
         {weeks.map((w) => {
           const rate = w.total ? w.assigned / w.total : 0;
           return (
             <div key={w.weekStart} className="group relative flex h-full max-w-16 flex-1 items-end" title={`Week of ${formatDate(w.weekStart)}: ${Math.round(rate * 100)}% (${w.assigned} of ${w.total})`}>
-              <div className="bg-primary w-full rounded-t-[4px] transition-opacity group-hover:opacity-80" style={{ height: `${Math.max(rate * 100, 1)}%` }} />
+              <div className="bg-primary relative w-full rounded-t-[4px] transition-opacity group-hover:opacity-80" style={{ height: `${Math.max(rate * 100, 1)}%` }}>
+                {weeks.length <= 12 && (
+                  <span className="text-muted-foreground absolute -top-4.5 left-1/2 -translate-x-1/2 text-[0.6875rem] tabular-nums group-hover:invisible">
+                    {Math.round(rate * 100)}%
+                  </span>
+                )}
+              </div>
               <div className="bg-popover pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 rounded-md border px-2 py-1 text-xs whitespace-nowrap shadow-sm group-hover:block">
                 <div className="font-medium">{Math.round(rate * 100)}%</div>
                 <div className="text-muted-foreground">
@@ -224,11 +250,19 @@ function WeeklyFill({ weeks }: { weeks: MetricsSummary["weekly"] }) {
       </div>
       <table className="sr-only">
         <caption>Fill rate by week</caption>
+        <thead>
+          <tr>
+            <th scope="col">Week of</th>
+            <th scope="col">Fill rate</th>
+            <th scope="col">Shifts covered</th>
+          </tr>
+        </thead>
         <tbody>
           {weeks.map((w) => (
             <tr key={w.weekStart}>
-              <th>{w.weekStart}</th>
+              <th scope="row">{formatDate(w.weekStart)}</th>
               <td>{w.total ? Math.round((w.assigned / w.total) * 100) : 0}%</td>
+              <td>{w.assigned} of {w.total}</td>
             </tr>
           ))}
         </tbody>
@@ -253,10 +287,12 @@ function HoursCard({ title, rows, empty }: { title: string; rows: HoursRow[] | u
           rows.slice(0, 15).map((r) => (
             <div key={r.id} className="grid grid-cols-[minmax(0,10rem)_1fr_auto] items-center gap-3 text-sm" title={`${r.name}: ${r.hours} h over ${r.shifts} shifts`}>
               <span className="truncate">{r.name}</span>
-              <div className="bg-muted h-2 rounded-full">
+              <div className="bg-muted h-2 rounded-full" aria-hidden>
                 <div className="bg-primary h-2 rounded-full" style={{ width: `${(r.hours / max) * 100}%` }} />
               </div>
-              <span className="text-muted-foreground w-16 text-right tabular-nums">{r.hours} h</span>
+              <span className="text-muted-foreground w-16 text-right tabular-nums">
+                {r.hours} h<span className="sr-only">, {r.shifts} shifts</span>
+              </span>
             </div>
           ))
         )}

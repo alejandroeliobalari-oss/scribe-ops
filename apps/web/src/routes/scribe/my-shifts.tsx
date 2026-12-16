@@ -1,6 +1,9 @@
 /** My Shifts: the signed-in Scribe's upcoming Shifts. Owned by workstream: Shift calendar and weekly patterns. */
 import { useQuery } from "@tanstack/react-query";
-import { CalendarCheck } from "lucide-react";
+import { Link } from "react-router";
+import { CalendarCheck, Megaphone } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { EmptyState, QueryError } from "@/components/empty-state";
 import type { ShiftView } from "@scribe-ops/shared";
 import { PageHeader } from "@/components/placeholder-page";
 import { Badge } from "@/components/ui/badge";
@@ -30,25 +33,45 @@ export function MyShiftsPage() {
     <div className="space-y-4">
       <PageHeader
         title="My Shifts"
-        description={me.scribeId ? `${Math.round(thisWeekHours)} hours in the next 7 days.` : undefined}
+        description={
+          me.scribeId && shifts.data
+            ? thisWeekHours > 0
+              ? `${Math.round(thisWeekHours)} ${Math.round(thisWeekHours) === 1 ? "hour" : "hours"} in the next 7 days.`
+              : "Nothing in the next 7 days."
+            : undefined
+        }
       />
       {!me.scribeId ? (
-        <p className="text-muted-foreground text-sm">Your account isn't linked to a scribe profile yet. Ask your admin to add you.</p>
+        <Card>
+          <EmptyState icon={CalendarCheck} title="Your account isn't linked to a scribe profile yet">
+            Ask your admin to add you to the scribe list with this email: {me.email}
+          </EmptyState>
+        </Card>
       ) : shifts.isPending ? (
         <Skeleton className="h-32" />
       ) : shifts.isError ? (
-        <p className="text-destructive text-sm">Couldn't load your shifts. Check your connection and try again.</p>
+        <Card className="py-0"><QueryError message="Couldn't load your shifts." onRetry={() => shifts.refetch()} /></Card>
       ) : upcoming.length === 0 ? (
         <Card>
-          <CardContent className="text-muted-foreground flex items-center gap-2 text-sm">
-            <CalendarCheck className="size-4" /> No upcoming shifts. Check Open Shifts to pick some up.
-          </CardContent>
+          <EmptyState
+            icon={CalendarCheck}
+            title="No upcoming shifts"
+            action={
+              <Button asChild variant="outline">
+                <Link to="/open-shifts">
+                  <Megaphone /> See Open Shifts
+                </Link>
+              </Button>
+            }
+          >
+            Pick up an Open Shift at one of your sites and it appears here.
+          </EmptyState>
         </Card>
       ) : (
         <div className="space-y-3">
           {[...groups.entries()].map(([day, list]) => (
             <section key={day}>
-              <h2 className="text-muted-foreground mb-1.5 text-xs font-medium uppercase">
+              <h2 className="mb-1.5 text-sm font-semibold">
                 {day === today ? "Today" : day === addDays(today, 1) ? "Tomorrow" : formatDay(day, { weekday: "long", month: "short", day: "numeric" })}
               </h2>
               <Card className="py-0">
@@ -56,7 +79,7 @@ export function MyShiftsPage() {
                   {list.map((s) => (
                     <div key={s.id} className="flex items-center justify-between gap-3 px-4 py-3">
                       <div className="min-w-0">
-                        <div className={s.status === "cancelled" ? "font-medium line-through" : "font-medium"}>{formatRange(s)}</div>
+                        <div className={s.status === "cancelled" ? "text-muted-foreground font-medium tabular-nums line-through" : "font-medium tabular-nums"}>{formatRange(s)}</div>
                         <div className="truncate text-sm">{s.providerName}</div>
                         <div className="text-muted-foreground truncate text-xs">{s.siteName}</div>
                       </div>

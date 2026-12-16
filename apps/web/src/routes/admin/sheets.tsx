@@ -30,6 +30,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api, del, post } from "@/lib/api";
+import { useConfirm } from "@/components/confirm";
 import { formatDateTime } from "@/features/directory/shared";
 import { CellLink, SHEETS_SCOPE, sheetErrorMessage, useSheetSources } from "@/features/sheets/shared";
 
@@ -118,6 +119,7 @@ function SourceBlock({ source }: { source: SheetSource }) {
     mutationFn: (ids: number[]) => api<SheetSource>(`/api/sheets/sources/${source.id}`, { method: "PATCH", body: JSON.stringify({ excludedSheetIds: ids }) }),
   });
   const remove = useMutation({ mutationFn: () => del(`/api/sheets/sources/${source.id}`) });
+  const confirm = useConfirm();
   const toggle = (sheetId: number, on: boolean) =>
     setExcluded.mutate(on ? source.excludedSheetIds.filter((x) => x !== sheetId) : [...source.excludedSheetIds, sheetId]);
 
@@ -142,8 +144,14 @@ function SourceBlock({ source }: { source: SheetSource }) {
             size="sm"
             className="text-destructive"
             disabled={remove.isPending}
-            onClick={() => {
-              if (window.confirm(`Disconnect “${source.title}”? Records already applied stay in the app.`)) remove.mutate();
+            onClick={async () => {
+              const ok = await confirm({
+                title: `Disconnect “${source.title}”?`,
+                description: "Records already applied stay in the app.",
+                confirmLabel: "Disconnect",
+                destructive: true,
+              });
+              if (ok) remove.mutate();
             }}
           >
             <Trash2 /> Disconnect

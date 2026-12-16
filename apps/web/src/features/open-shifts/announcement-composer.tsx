@@ -47,14 +47,16 @@ export function AnnouncementComposer({ shifts, onClose }: { shifts: OpenShiftVie
           aria-label="Announcement text"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          className="min-h-48 font-mono text-xs"
+          className="min-h-48 text-sm leading-relaxed"
         />
+        <p className="text-muted-foreground text-xs tabular-nums">{text.length} characters</p>
         <div className="flex flex-wrap gap-2">
           <Button onClick={send} disabled={!text.trim()}>
             <MessageCircle /> Open WhatsApp
           </Button>
           <Button variant="outline" onClick={copy} disabled={!text.trim()}>
             {copied ? <Check /> : <Copy />} {copied ? "Copied" : "Copy text"}
+            <span className="sr-only" aria-live="polite">{copied ? "Announcement copied" : ""}</span>
           </Button>
         </div>
       </CardContent>

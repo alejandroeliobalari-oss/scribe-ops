@@ -5,7 +5,11 @@
  */
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Pencil, Trash2 } from "lucide-react";
+import { Building2, Pencil, Plus, Trash2 } from "lucide-react";
+import { EmptyState, QueryError } from "@/components/empty-state";
+import { useConfirm } from "@/components/confirm";
+import { useToast } from "@/components/toast";
+import { NativeSelect } from "@/components/ui/native-select";
 import type { DirectoryProvider, DirectoryScribe, Site } from "@scribe-ops/shared";
 import { PageHeader } from "@/components/placeholder-page";
 import { Button } from "@/components/ui/button";
@@ -15,9 +19,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { del, get, patch, post } from "@/lib/api";
 import { liveKey } from "@/lib/live";
 import { errorMessage } from "@/features/directory/shared";
+import { tzLabel, tzOptions } from "@/lib/timezones";
 import { NotInSheetBadge, useSheetFlags } from "@/features/sheets/shared";
 
-const TIMEZONES = ["America/New_York", "America/Chicago", "America/Denver", "America/Phoenix", "America/Los_Angeles", "America/Anchorage", "Pacific/Honolulu"];
 
 export function SitesPage() {
   const sites = useQuery({ queryKey: liveKey("site"), queryFn: () => get<Site[]>("/api/sites") });
@@ -27,8 +31,16 @@ export function SitesPage() {
   const [name, setName] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   // No onSuccess refetch needed: the live event from the API invalidates liveKey("site").
-  const create = useMutation({ mutationFn: (n: string) => post<Site>("/api/sites", { name: n }), onSuccess: () => setName("") });
-  const remove = useMutation({ mutationFn: (id: string) => del(`/api/sites/${id}`) });
+  const toast = useToast();
+  const confirm = useConfirm();
+  const create = useMutation({
+    mutationFn: (n: string) => post<Site>("/api/sites", { name: n }),
+    onSuccess: (s) => {
+      setName("");
+      toast(`${s.name} added. Set its address and time zone with the pencil.`);
+    },
+  });
+  const remove = useMutation({ mutationFn: (id: string) => del(`/api/sites/${id}`), onSuccess: () => toast("Site deleted") });
 
   const counts = (siteId: string) => ({
     providers: providers.data?.filter((p) => p.siteIds.includes(siteId)).length ?? 0,
@@ -37,22 +49,28 @@ export function SitesPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Sites" description="Clinics and hospitals where shifts happen." />
+      <PageHeader title="Sites" description="Clinics and hospitals where shifts happen. Each site's time zone sets its shift times." />
       <form
-        className="flex gap-2"
+        className="flex flex-wrap gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           if (name.trim()) create.mutate(name.trim());
         }}
       >
-        <Input placeholder="New site name" value={name} onChange={(e) => setName(e.target.value)} className="max-w-xs" />
-        <Button type="submit" disabled={create.isPending}>Add site</Button>
+        <Input aria-label="New site name" placeholder="New site name, e.g. North Clinic" value={name} onChange={(e) => setName(e.target.value)} className="min-w-0 flex-1 basis-56 sm:max-w-xs" />
+        <Button type="submit" disabled={!name.trim()} loading={create.isPending}>
+          <Plus /> Add site
+        </Button>
       </form>
-      {remove.isError && <p className="text-destructive text-sm">That site is still used by shifts or patterns, so it can't be deleted.</p>}
+      {create.isError && <p role="alert" className="text-destructive text-sm">{errorMessage(create.error)}</p>}
+      {remove.isError && <p role="alert" className="text-destructive text-sm">That site still has shifts or weekly patterns, so it can't be deleted. Move or delete those first.</p>}
       <Card className="py-0">
         <CardContent className="divide-y px-0">
           {sites.isPending && <Skeleton className="m-4 h-6" />}
-          {sites.data?.length === 0 && <p className="text-muted-foreground p-4 text-sm">No sites yet.</p>}
+          {sites.isError && <QueryError message="Couldn't load sites." onRetry={() => sites.refetch()} />}
+          {sites.data?.length === 0 && (
+            <EmptyState icon={Building2} title="No sites yet">Add the first clinic or hospital above. Shifts, providers and Site Training all hang off a site.</EmptyState>
+          )}
           {sites.data?.map((s) =>
             editing === s.id ? (
               <SiteEditor key={s.id} site={s} onDone={() => setEditing(null)} />
@@ -64,12 +82,13 @@ export function SitesPage() {
                     {notInSheet.data?.has(s.id) && <NotInSheetBadge />}
                   </div>
                   <div className="text-muted-foreground truncate text-xs">
-                    {[s.address, s.timezone].filter(Boolean).join(" · ")}
+                    {[s.address, tzLabel(s.timezone)].filter(Boolean).join(" · ")}
                   </div>
                 </div>
                 <div className="flex items-center gap-4">
-                  <div className="text-muted-foreground hidden text-xs sm:block">
-                    {counts(s.id).providers} providers · {counts(s.id).trained} trained scribes
+                  <div className="text-muted-foreground hidden text-xs tabular-nums sm:block">
+                    {counts(s.id).providers} {counts(s.id).providers === 1 ? "provider" : "providers"}, {counts(s.id).trained} trained{" "}
+                    {counts(s.id).trained === 1 ? "scribe" : "scribes"}
                   </div>
                   <div className="flex">
                     <Button variant="ghost" size="icon" aria-label={`Edit ${s.name}`} onClick={() => setEditing(s.id)}>
@@ -79,7 +98,14 @@ export function SitesPage() {
                       variant="ghost"
                       size="icon"
                       aria-label={`Delete ${s.name}`}
-                      onClick={() => window.confirm(`Delete ${s.name}?`) && remove.mutate(s.id)}
+                      onClick={async () =>
+                        (await confirm({
+                          title: `Delete ${s.name}?`,
+                          description: "This can't be undone. Sites that still have shifts or weekly patterns can't be deleted.",
+                          confirmLabel: "Delete site",
+                          destructive: true,
+                        })) && remove.mutate(s.id)
+                      }
                     >
                       <Trash2 />
                     </Button>
@@ -96,9 +122,13 @@ export function SitesPage() {
 
 function SiteEditor({ site, onDone }: { site: Site; onDone: () => void }) {
   const [form, setForm] = useState({ name: site.name, address: site.address ?? "", timezone: site.timezone });
+  const toast = useToast();
   const save = useMutation({
     mutationFn: () => patch<Site>(`/api/sites/${site.id}`, { name: form.name.trim(), address: form.address.trim() || undefined, timezone: form.timezone }),
-    onSuccess: onDone,
+    onSuccess: () => {
+      toast("Site saved");
+      onDone();
+    },
   });
   return (
     <form
@@ -108,23 +138,18 @@ function SiteEditor({ site, onDone }: { site: Site; onDone: () => void }) {
         save.mutate();
       }}
     >
-      <Input aria-label="Site name" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+      <Input aria-label="Site name" autoFocus required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
       <Input aria-label="Address" placeholder="Address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
-      <select
-        aria-label="Time zone"
-        className="border-input h-9 rounded-md border bg-transparent px-2 text-sm"
-        value={form.timezone}
-        onChange={(e) => setForm({ ...form, timezone: e.target.value })}
-      >
-        {[...new Set([form.timezone, ...TIMEZONES])].map((tz) => (
+      <NativeSelect aria-label="Time zone" className="w-full" value={form.timezone} onChange={(e) => setForm({ ...form, timezone: e.target.value })}>
+        {tzOptions(form.timezone).map((tz) => (
           <option key={tz} value={tz}>
-            {tz}
+            {tzLabel(tz)}
           </option>
         ))}
-      </select>
+      </NativeSelect>
       <div className="flex gap-1">
-        <Button type="submit" size="sm" disabled={save.isPending}>Save</Button>
-        <Button type="button" size="sm" variant="ghost" onClick={onDone}>Cancel</Button>
+        <Button type="submit" loading={save.isPending}>Save</Button>
+        <Button type="button" variant="ghost" onClick={onDone}>Cancel</Button>
       </div>
       {save.isError && <p className="text-destructive text-xs sm:col-span-4">{errorMessage(save.error)}</p>}
     </form>

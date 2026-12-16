@@ -213,15 +213,15 @@ export function ComposePanel({ templates, initialTemplateId }: { templates: Emai
         </CardHeader>
         <CardContent className="space-y-2">
           <div className="relative">
-            <Search className="text-muted-foreground absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
-            <Input placeholder="Search people" className="pl-8" value={filter} onChange={(e) => setFilter(e.target.value)} />
+            <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" aria-hidden />
+            <Input type="search" aria-label="Search people" placeholder="Search people" className="pl-8" value={filter} onChange={(e) => setFilter(e.target.value)} />
           </div>
           {(["provider", "scribe"] as const).map((type) => {
             const list = visible.filter((r) => r.type === type);
             if (!list.length) return null;
             return (
               <div key={type} className="space-y-1">
-                <div className="text-muted-foreground pt-1 text-xs font-medium tracking-wide uppercase">{type === "provider" ? "Providers" : "Scribes"}</div>
+                <div className="text-muted-foreground pt-1 text-xs font-medium">{type === "provider" ? "Providers" : "Scribes"}</div>
                 <div className="max-h-64 space-y-0.5 overflow-y-auto">
                   {list.map((r) => {
                     const k = refKey(r);

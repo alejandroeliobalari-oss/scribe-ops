@@ -9,7 +9,8 @@ const alertVariants = cva(
       variant: {
         default: "bg-card text-card-foreground",
         warning: "border-warning/40 bg-warning/10 text-warning-foreground",
-        destructive: "text-destructive bg-card [&>svg]:text-current",
+        info: "border-info/30 bg-info/8 text-info-foreground",
+        destructive: "border-destructive/40 text-destructive bg-destructive/5 [&>svg]:text-current",
       },
     },
     defaultVariants: { variant: "default" },
@@ -17,7 +18,8 @@ const alertVariants = cva(
 );
 
 function Alert({ className, variant, ...props }: React.ComponentProps<"div"> & VariantProps<typeof alertVariants>) {
-  return <div data-slot="alert" role="alert" className={cn(alertVariants({ variant }), className)} {...props} />;
+  // Only errors interrupt a screen reader; static warnings (like the no-patient-info notice) are read in place.
+  return <div data-slot="alert" role={variant === "destructive" ? "alert" : undefined} className={cn(alertVariants({ variant }), className)} {...props} />;
 }
 function AlertTitle({ className, ...props }: React.ComponentProps<"div">) {
   return <div data-slot="alert-title" className={cn("col-start-2 line-clamp-1 min-h-4 font-medium tracking-tight", className)} {...props} />;

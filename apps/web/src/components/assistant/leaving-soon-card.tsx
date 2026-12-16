@@ -2,6 +2,7 @@
  * Owned by workstream: AI assistant. "Leaving soon": Scribes with a Last Day Available in
  * the next 30/60/90 days, their weekly hours and who is affected. Embeddable (Metrics page).
  */
+import { QueryError } from "@/components/empty-state";
 import { useState } from "react";
 import { UserMinus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -21,7 +22,7 @@ export function LeavingSoonCard({ className }: { className?: string }) {
     <Card className={className}>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <UserMinus className="size-4" /> Leaving soon
+          <UserMinus className="size-4" aria-hidden /> Leaving soon
         </CardTitle>
         <CardDescription>Scribes with a last day available coming up.</CardDescription>
       </CardHeader>
@@ -35,12 +36,13 @@ export function LeavingSoonCard({ className }: { className?: string }) {
                 type="button"
                 onClick={() => setWin(w)}
                 aria-pressed={win === w}
+                aria-label={`Next ${w} days`}
                 className={cn(
-                  "rounded-md border px-2 py-1.5 text-left transition-colors",
+                  "focus-visible:ring-ring/50 rounded-md border px-2 py-1.5 text-left transition-colors outline-none focus-visible:ring-[3px]",
                   win === w ? "border-primary bg-primary/5" : "hover:bg-accent",
                 )}
               >
-                <div className="text-muted-foreground text-xs">Next {w} days</div>
+                <div className="text-muted-foreground text-xs whitespace-nowrap">{w} days</div>
                 <div className="text-base font-semibold tabular-nums">{b ? b.scribes : "–"}</div>
                 <div className="text-muted-foreground text-xs tabular-nums">{b ? `${b.weeklyHours} h/week` : ""}</div>
               </button>
@@ -48,7 +50,7 @@ export function LeavingSoonCard({ className }: { className?: string }) {
           })}
         </div>
         {q.isPending && <Skeleton className="h-10" />}
-        {q.isError && <p className="text-muted-foreground text-sm">Couldn't load departures.</p>}
+        {q.isError && <QueryError className="px-0" message="Couldn't load who's leaving." onRetry={() => q.refetch()} />}
         {q.data && list.length === 0 && <p className="text-muted-foreground text-sm">Nobody is leaving in the next {win} days.</p>}
         <ul className="divide-y">
           {list.map((s) => (

@@ -1,8 +1,9 @@
 /** Weekly Patterns list. Owned by workstream: Shift calendar and weekly patterns. */
 import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
-import { describeWeekdays, type CalendarLookups, type GenerateResult, type WeeklyPatternView } from "@scribe-ops/shared";
+import { Pencil, Plus, RefreshCw, Repeat, Trash2 } from "lucide-react";
+import { EmptyState, QueryError } from "@/components/empty-state";
+import { GENERATION_WEEKS, describeWeekdays, type CalendarLookups, type GenerateResult, type WeeklyPatternView } from "@scribe-ops/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -50,40 +51,43 @@ export function PatternsPanel({ lookups }: { lookups: CalendarLookups }) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-muted-foreground text-sm">
-          Each pattern repeats every week and creates shifts for the next 8 weeks. Edit single shifts on the calendar.
+        <p className="text-muted-foreground max-w-prose text-sm">
+          Each pattern repeats every week and creates shifts {GENERATION_WEEKS} weeks ahead. Edit single shifts on the calendar.
         </p>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => generate.mutate()} disabled={generate.isPending}>
-            <RefreshCw className={generate.isPending ? "animate-spin" : undefined} /> Generate now
+          <Button variant="outline" onClick={() => generate.mutate()} loading={generate.isPending} title="Create any missing shifts from every pattern">
+            <RefreshCw /> Generate shifts now
           </Button>
-          <Button size="sm" onClick={() => setDialog({ mode: "create" })} disabled={!lookups.sites.length}>
+          <Button onClick={() => setDialog({ mode: "create" })} disabled={!lookups.sites.length} title={lookups.sites.length ? undefined : "Add a site first"}>
             <Plus /> New pattern
           </Button>
         </div>
       </div>
       {notice && (
-        <p className="bg-secondary rounded-md px-3 py-2 text-sm" role="status">{notice}</p>
+        <p className="bg-success/10 text-success rounded-md px-3 py-2 text-sm" role="status">{notice}</p>
       )}
 
       <Card className="py-0">
         <CardContent className="px-0">
           {patterns.isPending && <Skeleton className="m-4 h-6" />}
+          {patterns.isError && <QueryError message="Couldn't load weekly patterns." onRetry={() => patterns.refetch()} />}
           {patterns.data?.length === 0 && (
-            <p className="text-muted-foreground p-4 text-sm">No weekly patterns yet. Add one for each provider's regular schedule.</p>
+            <EmptyState icon={Repeat} title="No weekly patterns yet">
+              Add one for each provider's regular schedule, and Roster creates their shifts every week.
+            </EmptyState>
           )}
           {!!patterns.data?.length && (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="text-muted-foreground border-b text-left text-xs">
                   <tr>
-                    <th className="px-4 py-2 font-medium">Provider</th>
-                    <th className="px-4 py-2 font-medium">Site</th>
-                    <th className="px-4 py-2 font-medium">Days</th>
-                    <th className="px-4 py-2 font-medium">Time</th>
-                    <th className="px-4 py-2 font-medium">Regular scribe</th>
-                    <th className="px-4 py-2 font-medium">Runs</th>
-                    <th className="px-4 py-2" />
+                    <th scope="col" className="px-4 py-2 font-medium">Provider</th>
+                    <th scope="col" className="px-4 py-2 font-medium">Site</th>
+                    <th scope="col" className="px-4 py-2 font-medium">Days</th>
+                    <th scope="col" className="px-4 py-2 font-medium">Time</th>
+                    <th scope="col" className="px-4 py-2 font-medium">Regular scribe</th>
+                    <th scope="col" className="px-4 py-2 font-medium">Runs</th>
+                    <th scope="col" className="px-4 py-2"><span className="sr-only">Actions</span></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -103,8 +107,8 @@ export function PatternsPanel({ lookups }: { lookups: CalendarLookups }) {
                           <Pencil />
                         </Button>
                         {confirmId === p.id ? (
-                          <Button variant="destructive" size="sm" onClick={() => remove.mutate(p.id)} onBlur={() => setConfirmId(null)} autoFocus>
-                            Delete?
+                          <Button variant="destructive" size="sm" loading={remove.isPending} onClick={() => remove.mutate(p.id)} onBlur={() => setConfirmId(null)} autoFocus>
+                            Delete pattern
                           </Button>
                         ) : (
                           <Button variant="ghost" size="icon" aria-label={`Delete pattern for ${p.providerName}`} onClick={() => setConfirmId(p.id)}>

@@ -13,6 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError, get, post } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { useDocumentTitle } from "@/lib/use-document-title";
 
 export function BookingPage({ token }: { token: string }) {
   const booking = useQuery({
@@ -21,6 +22,7 @@ export function BookingPage({ token }: { token: string }) {
     retry: false,
   });
   const [picked, setPicked] = useState<string | null>(null);
+  useDocumentTitle("Book your intro meeting");
   const book = useMutation({
     mutationFn: (startsAt: string) => post<{ ok: true; startsAt: string; meetLink: string | null }>(`/api/booking/public/${encodeURIComponent(token)}`, { startsAt }),
     onSettled: () => booking.refetch(),
@@ -52,22 +54,24 @@ export function BookingPage({ token }: { token: string }) {
   return (
     <div className="bg-background min-h-svh">
       <header className="bg-card flex h-16 items-center justify-center border-b px-4">
-        <BrandMark />
+        <BrandMark className="text-[1.75rem]" />
       </header>
       <main className="mx-auto w-full max-w-xl p-4 md:p-8">
         {booking.isPending && <Skeleton className="h-40" />}
         {booking.isError && (
           <Card>
             <CardHeader>
-              <CardTitle>This link isn't valid</CardTitle>
-              <CardDescription>It may have been replaced by a newer link. Ask your manager to send you a new one.</CardDescription>
+              <CardTitle><h1>This link doesn't work anymore</h1></CardTitle>
+              <CardDescription>A newer link may have replaced it. Reply to the email you got and ask for a new one.</CardDescription>
             </CardHeader>
           </Card>
         )}
         {booking.data && fullFmt && timeFmt && (
           <Card>
             <CardHeader>
-              <CardTitle>Hi {booking.data.firstName}, pick a time for your intro meeting</CardTitle>
+              <CardTitle className="text-lg leading-snug">
+                <h1>Hi {booking.data.firstName}, pick a time for your intro meeting</h1>
+              </CardTitle>
               <CardDescription>
                 {booking.data.meetingMinutes} minutes on Google Meet. Times are shown in {booking.data.timezone.replace(/_/g, " ")}.
               </CardDescription>
@@ -90,7 +94,7 @@ export function BookingPage({ token }: { token: string }) {
                 </div>
               )}
               {(booking.data.status === "done" || booking.data.status === "cancelled") && (
-                <p className="text-muted-foreground text-sm">This meeting is no longer open for booking. Ask your manager for a new link if you need one.</p>
+                <p className="text-muted-foreground text-sm">This meeting can't be booked anymore. If you still need one, reply to the email you got and ask for a new link.</p>
               )}
               {booking.data.status === "link_sent" && !booking.data.calendarConnected && (
                 <p className="text-muted-foreground text-sm">Booking isn't available just yet. Please check back later or reply to the email you received.</p>
@@ -99,9 +103,9 @@ export function BookingPage({ token }: { token: string }) {
                 <>
                   {days.size === 0 && <p className="text-muted-foreground text-sm">No free times right now. Please check back tomorrow.</p>}
                   {[...days.entries()].map(([day, slots]) => (
-                    <div key={day} className="space-y-1.5">
-                      <div className="text-sm font-medium">{day}</div>
-                      <div className="flex flex-wrap gap-1.5">
+                    <fieldset key={day} className="space-y-1.5">
+                      <legend className="mb-1.5 text-sm font-medium">{day}</legend>
+                      <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4">
                         {slots.map((s) => (
                           <button
                             key={s}
@@ -109,20 +113,20 @@ export function BookingPage({ token }: { token: string }) {
                             onClick={() => setPicked(s)}
                             aria-pressed={picked === s}
                             className={cn(
-                              "h-8 rounded-md border px-3 text-sm",
-                              picked === s ? "bg-primary text-primary-foreground border-primary" : "hover:bg-accent",
+                              "focus-visible:ring-ring/50 h-10 rounded-md border px-3 text-sm tabular-nums outline-none transition-colors focus-visible:ring-[3px]",
+                              picked === s ? "bg-primary text-primary-foreground border-primary" : "bg-card hover:bg-accent",
                             )}
                           >
                             {timeFmt.format(new Date(s))}
                           </button>
                         ))}
                       </div>
-                    </div>
+                    </fieldset>
                   ))}
-                  {bookError && <p className="text-destructive text-sm">{bookError}</p>}
-                  <div className="bg-card sticky bottom-0 flex items-center justify-between gap-3 border-t pt-3">
-                    <span className="text-sm">{picked ? fullFmt.format(new Date(picked)) : "Pick a time above"}</span>
-                    <Button disabled={!picked || book.isPending} onClick={() => picked && book.mutate(picked)}>
+                  {bookError && <p role="alert" className="text-destructive text-sm">{bookError}</p>}
+                  <div className="bg-card sticky bottom-0 -mx-5 flex flex-wrap items-center justify-between gap-3 border-t px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                    <span className="text-sm" aria-live="polite">{picked ? fullFmt.format(new Date(picked)) : "Pick a time above"}</span>
+                    <Button disabled={!picked} loading={book.isPending} onClick={() => picked && book.mutate(picked)}>
                       {book.isPending ? "Booking…" : "Book this time"}
                     </Button>
                   </div>

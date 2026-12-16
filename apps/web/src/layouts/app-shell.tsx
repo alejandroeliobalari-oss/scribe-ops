@@ -1,84 +1,228 @@
-import { NavLink, Outlet } from "react-router";
-import { LogOut } from "lucide-react";
+import { Suspense, useEffect, useState } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { NavLink, Outlet, useLocation } from "react-router";
+import { LogOut, Menu } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { BrandMark } from "@/components/brand";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useMe } from "@/lib/auth";
 import { post } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { ADMIN_NAV, SCRIBE_NAV } from "@/routes/nav";
-import { ReviewBadge } from "@/components/assistant/review-badge";
+import { ADMIN_NAV_GROUPS, ADMIN_SETTINGS, SCRIBE_NAV_GROUPS, type NavGroup, type NavItem } from "@/routes/nav";
+import { ReviewBadge, ReviewDot } from "@/components/assistant/review-badge";
 
-/** Sidebar on desktop, bottom tab bar on phones. */
-export function AppShell() {
-  const me = useMe();
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join("");
+
+function Avatar({ name, className }: { name: string; className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn("bg-primary/10 text-primary inline-flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold", className)}
+    >
+      {initials(name)}
+    </span>
+  );
+}
+
+function useSignOut() {
   const qc = useQueryClient();
-  const nav = me.role === "admin" ? ADMIN_NAV : SCRIBE_NAV;
-  const logout = async () => {
-    await post("/auth/logout");
+  return async () => {
+    await post("/auth/logout").catch(() => undefined);
+    // Drop every cached list so the next person on this device sees nothing of the last one's data.
+    qc.clear();
     qc.setQueryData(["me"], null);
   };
+}
+
+function SidebarLink({ item, isAdmin, onNavigate }: { item: NavItem; isAdmin: boolean; onNavigate?: () => void }) {
+  return (
+    <NavLink
+      to={item.to}
+      end={item.to === "/"}
+      onClick={onNavigate}
+      className={({ isActive }) =>
+        cn(
+          "text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring/50 flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm outline-none focus-visible:ring-[3px] md:h-8",
+          isActive && "bg-sidebar-accent text-foreground font-medium hover:bg-sidebar-accent",
+        )
+      }
+    >
+      <item.icon className="size-4 shrink-0" aria-hidden />
+      <span className="truncate">{item.label}</span>
+      {item.to === "/review" && isAdmin && <ReviewBadge />}
+    </NavLink>
+  );
+}
+
+function NavGroups({ groups, isAdmin, onNavigate }: { groups: NavGroup[]; isAdmin: boolean; onNavigate?: () => void }) {
+  return (
+    <>
+      {groups.map((g, i) => (
+        <div key={g.label ?? i} role="group" aria-label={g.label} className={cn(i > 0 && "mt-4")}>
+          {g.label && <div className="text-muted-foreground mb-1 px-2.5 text-xs">{g.label}</div>}
+          <div className="space-y-0.5">
+            {g.items.map((item) => (
+              <SidebarLink key={item.to} item={item} isAdmin={isAdmin} onNavigate={onNavigate} />
+            ))}
+          </div>
+        </div>
+      ))}
+    </>
+  );
+}
+
+/** Sidebar on desktop, a tab bar with a "More" sheet on phones. */
+export function AppShell() {
+  const me = useMe();
+  const isAdmin = me.role === "admin";
+  const groups = isAdmin ? ADMIN_NAV_GROUPS : SCRIBE_NAV_GROUPS;
+  const all = groups.flatMap((g) => g.items).concat(isAdmin ? [ADMIN_SETTINGS] : []);
+  const primary = all.filter((i) => i.primary);
+  const signOut = useSignOut();
+  const [sheet, setSheet] = useState(false);
+  const location = useLocation();
+  // The current page is under "More" when it isn't in the tab bar.
+  const inMore = !primary.some((i) => (i.to === "/" ? location.pathname === "/" : location.pathname.startsWith(i.to)));
+
+  // Move focus to the page on navigation so keyboard and screen reader users start at the new content.
+  useEffect(() => {
+    document.getElementById("main")?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0 });
+  }, [location.pathname]);
 
   return (
     <div className="flex min-h-svh">
-      <aside className="bg-sidebar border-sidebar-border hidden w-56 shrink-0 flex-col border-r md:flex">
-        <div className="flex h-16 items-center justify-center border-b px-4">
-          <BrandMark />
+      <a
+        href="#main"
+        className="bg-primary text-primary-foreground sr-only z-50 rounded-md px-3 py-2 text-sm font-medium focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+      >
+        Skip to content
+      </a>
+
+      <aside className="bg-sidebar border-sidebar-border sticky top-0 hidden h-svh w-56 shrink-0 flex-col border-r md:flex">
+        <div className="flex h-16 shrink-0 items-center px-5">
+          <BrandMark className="text-[1.75rem]" />
         </div>
-        <nav className="flex-1 space-y-0.5 p-2">
-          {nav.map((item) => (
+        <nav aria-label="Main" className="flex-1 overflow-y-auto px-2 pb-2">
+          <NavGroups groups={groups} isAdmin={isAdmin} />
+        </nav>
+        {isAdmin && (
+          <div className="px-2 pb-2">
+            <SidebarLink item={ADMIN_SETTINGS} isAdmin />
+          </div>
+        )}
+        <div className="border-sidebar-border flex items-center gap-2.5 border-t p-3">
+          <Avatar name={me.name} />
+          <div className="min-w-0 flex-1 text-sm">
+            <div className="truncate font-medium">{me.name}</div>
+            <div className="text-muted-foreground truncate text-xs" title={me.email}>{me.email}</div>
+          </div>
+          <Button variant="ghost" size="icon-sm" onClick={signOut} aria-label="Sign out" title="Sign out">
+            <LogOut />
+          </Button>
+        </div>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="bg-card/95 supports-[backdrop-filter]:bg-card/80 sticky top-0 z-30 flex h-14 items-center justify-between border-b px-4 pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
+          <BrandMark className="text-2xl" />
+          <button
+            type="button"
+            onClick={() => setSheet(true)}
+            className="focus-visible:ring-ring/50 rounded-full outline-none focus-visible:ring-[3px]"
+            aria-label="Account and sign out"
+          >
+            <Avatar name={me.name} />
+          </button>
+        </header>
+        <main
+          id="main"
+          tabIndex={-1}
+          className="mx-auto w-full max-w-6xl flex-1 p-4 pb-[calc(5rem+env(safe-area-inset-bottom))] outline-none md:p-8 md:pb-10"
+        >
+          <Suspense
+            fallback={
+              <div className="space-y-4">
+                <Skeleton className="h-7 w-40" />
+                <Skeleton className="h-4 w-72" />
+                <Skeleton className="h-64" />
+              </div>
+            }
+          >
+            <Outlet />
+          </Suspense>
+        </main>
+        <nav
+          aria-label="Main"
+          className="bg-card/95 supports-[backdrop-filter]:bg-card/85 fixed inset-x-0 bottom-0 z-30 flex border-t pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+        >
+          {primary.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
               end={item.to === "/"}
               className={({ isActive }) =>
                 cn(
-                  "text-muted-foreground hover:bg-accent hover:text-foreground flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm",
-                  isActive && "bg-sidebar-accent text-foreground font-medium",
+                  "text-muted-foreground relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[0.6875rem] font-medium",
+                  isActive && "text-primary",
                 )
               }
             >
-              <item.icon className="size-4" />
-              {item.label}
-              {item.to === "/review" && me.role === "admin" && <ReviewBadge />}
+              <span className="relative">
+                <item.icon className="size-5" aria-hidden />
+                {item.to === "/review" && isAdmin && <ReviewDot />}
+              </span>
+              <span className="max-w-full truncate px-1">{item.short ?? item.label}</span>
             </NavLink>
           ))}
-        </nav>
-        <div className="border-t p-3 text-sm">
-          <div className="truncate font-medium">{me.name}</div>
-          <div className="text-muted-foreground truncate text-xs">{me.email}</div>
-          <Button variant="ghost" size="sm" className="mt-2 w-full justify-start" onClick={logout}>
-            <LogOut /> Sign out
-          </Button>
-        </div>
-      </aside>
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="bg-card flex h-12 items-center justify-between border-b px-4 md:hidden">
-          <BrandMark />
-          <Button variant="ghost" size="icon" onClick={logout} aria-label="Sign out">
-            <LogOut />
-          </Button>
-        </header>
-        <main className="mx-auto w-full max-w-6xl flex-1 p-4 pb-20 md:p-6">
-          <Outlet />
-        </main>
-        <nav className="bg-card fixed inset-x-0 bottom-0 flex overflow-x-auto border-t pb-[env(safe-area-inset-bottom)] md:hidden">
-          {nav.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.to === "/"}
-              className={({ isActive }) =>
-                cn("text-muted-foreground flex min-w-16 flex-1 flex-col items-center gap-0.5 py-2 text-xs", isActive && "text-primary")
-              }
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => setSheet(true)}
+              aria-haspopup="dialog"
+              className={cn(
+                "text-muted-foreground flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[0.6875rem] font-medium",
+                inMore && "text-primary",
+              )}
             >
-              <item.icon className="size-5" />
-              {item.label}
-            </NavLink>
-          ))}
+              <Menu className="size-5" aria-hidden />
+              More
+            </button>
+          )}
         </nav>
       </div>
+
+      <Dialog open={sheet} onOpenChange={setSheet} aria-labelledby="more-title" className="md:hidden">
+        <DialogHeader>
+          <DialogTitle id="more-title" className="sr-only">Menu</DialogTitle>
+          <div className="flex items-center gap-3">
+            <Avatar name={me.name} className="size-10 text-sm" />
+            <div className="min-w-0">
+              <div className="truncate font-medium">{me.name}</div>
+              <div className="text-muted-foreground truncate text-sm">{me.email}</div>
+            </div>
+          </div>
+        </DialogHeader>
+        {isAdmin && (
+          <nav aria-label="More pages" className="-mx-2">
+            <NavGroups
+              groups={[...groups.slice(1), { label: "Account", items: [ADMIN_SETTINGS] }]}
+              isAdmin
+              onNavigate={() => setSheet(false)}
+            />
+          </nav>
+        )}
+        <Button variant="outline" onClick={signOut}>
+          <LogOut /> Sign out
+        </Button>
+      </Dialog>
     </div>
   );
 }

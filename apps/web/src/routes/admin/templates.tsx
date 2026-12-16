@@ -3,6 +3,7 @@
  * Email Templates: list, create, edit, duplicate, delete; live preview with sample data;
  * placeholder picker. The Compose tab sends a template to Providers and Scribes.
  */
+import { useConfirm } from "@/components/confirm";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Copy, Mail, Plus, RotateCcw, Send, Trash2 } from "lucide-react";
@@ -136,6 +137,7 @@ function TemplateForm({
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const lastFocused = useRef<"subject" | "body">("body");
   const dirty = name !== template.name || subject !== template.subject || body !== template.body;
+  const confirm = useConfirm();
 
   const save = useMutation({ mutationFn: () => patch<EmailTemplate>(`/api/email/templates/${template.id}`, { name, subject, body }) });
   const duplicate = useMutation({
@@ -255,8 +257,10 @@ function TemplateForm({
               <Button
                 variant="ghost"
                 className="text-destructive"
-                onClick={() => window.confirm(`Delete “${template.name}”?`) && remove.mutate()}
-                disabled={remove.isPending}
+                onClick={async () =>
+                  (await confirm({ title: `Delete “${template.name}”?`, confirmLabel: "Delete template", destructive: true })) && remove.mutate()
+                }
+                loading={remove.isPending}
               >
                 <Trash2 /> Delete
               </Button>

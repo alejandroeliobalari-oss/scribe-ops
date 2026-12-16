@@ -2,14 +2,16 @@
  * Calendar: week/day views of every Shift, filters, single-Shift edits, and the Weekly Patterns tab.
  * Owned by workstream: Shift calendar and weekly patterns.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
-import { CalendarDays, ChevronLeft, ChevronRight, Plus, Repeat } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Plus, Repeat, X } from "lucide-react";
 import { addDays, startOfWeek, type ShiftView } from "@scribe-ops/shared";
 import { PageHeader } from "@/components/placeholder-page";
 import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { QueryError } from "@/components/empty-state";
+import { cn } from "@/lib/utils";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { formatDay, hours, todayLocal, useLookups, useShifts } from "@/features/calendar/lib";
 import { PatternsPanel } from "@/features/calendar/patterns";
@@ -39,6 +41,21 @@ export function CalendarPage() {
   const lookups = useLookups();
   const shifts = useShifts(from, to, filters);
   const [dialog, setDialog] = useState<ShiftDialogState>(null);
+  const filtered = !!(filters.siteId || filters.providerId || filters.scribeId);
+
+  // Keyboard: T for today, arrow keys for previous/next. Ignored while typing or in a dialog.
+  useEffect(() => {
+    if (tab !== "calendar") return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (e.metaKey || e.ctrlKey || e.altKey || dialog || t.closest("input, textarea, select, [contenteditable], dialog")) return;
+      if (e.key === "t" || e.key === "T") update({ date: undefined });
+      else if (e.key === "ArrowLeft") update({ date: addDays(date, -step) });
+      else if (e.key === "ArrowRight") update({ date: addDays(date, step) });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   const list = shifts.data ?? [];
   const active = list.filter((s) => s.status !== "cancelled");
@@ -54,9 +71,9 @@ export function CalendarPage() {
     <div className="space-y-4">
       <PageHeader
         title="Calendar"
-        description="Every shift across your sites. Click a shift to change its scribe, times or notes."
+        description="Every shift across your sites. Open a shift to change its scribe, times or notes."
         actions={
-          <ToggleGroup aria-label="Section">
+          <ToggleGroup aria-label="Show">
             <ToggleGroupItem pressed={tab === "calendar"} onClick={() => update({ tab: undefined })}>
               <CalendarDays /> Shifts
             </ToggleGroupItem>
@@ -75,25 +92,25 @@ export function CalendarPage() {
         <>
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-1">
-              <Button variant="outline" size="icon" aria-label="Previous" onClick={() => update({ date: addDays(date, -step) })}>
+              <Button variant="outline" size="icon" aria-label={`Previous ${view}`} title="Previous (←)" onClick={() => update({ date: addDays(date, -step) })}>
                 <ChevronLeft />
               </Button>
-              <Button variant="outline" size="sm" className="h-9" onClick={() => update({ date: undefined })}>Today</Button>
-              <Button variant="outline" size="icon" aria-label="Next" onClick={() => update({ date: addDays(date, step) })}>
+              <Button variant="outline" title="Go to today (T)" onClick={() => update({ date: undefined })}>Today</Button>
+              <Button variant="outline" size="icon" aria-label={`Next ${view}`} title="Next (→)" onClick={() => update({ date: addDays(date, step) })}>
                 <ChevronRight />
               </Button>
             </div>
-            <h2 className="min-w-48 text-base font-semibold">{title}</h2>
-            <ToggleGroup aria-label="View" className="ml-auto">
+            <h2 className="min-w-0 text-base font-semibold tabular-nums sm:min-w-52" aria-live="polite">{title}</h2>
+            <ToggleGroup aria-label="View" className="sm:ml-auto">
               <ToggleGroupItem pressed={view === "week"} onClick={() => update({ view: undefined })}>Week</ToggleGroupItem>
               <ToggleGroupItem pressed={view === "day"} onClick={() => update({ view: "day" })}>Day</ToggleGroupItem>
             </ToggleGroup>
-            <Button size="sm" className="h-9" onClick={() => setDialog({ mode: "create", date })}>
+            <Button className="ml-auto sm:ml-0" onClick={() => setDialog({ mode: "create", date })}>
               <Plus /> Add shift
             </Button>
           </div>
 
-          <div className="grid gap-2 sm:grid-cols-3">
+          <div className="grid gap-2 sm:grid-cols-[repeat(3,minmax(0,1fr))_auto]">
             <NativeSelect className="w-full" aria-label="Filter by site" value={filters.siteId ?? ""} onChange={(e) => update({ site: e.target.value || undefined })}>
               <NativeSelectOption value="">All sites</NativeSelectOption>
               {lookups.data.sites.map((s) => <NativeSelectOption key={s.id} value={s.id}>{s.name}</NativeSelectOption>)}
@@ -107,16 +124,32 @@ export function CalendarPage() {
             <NativeSelect className="w-full" aria-label="Filter by scribe" value={filters.scribeId ?? ""} onChange={(e) => update({ scribe: e.target.value || undefined })}>
               <NativeSelectOption value="">All scribes</NativeSelectOption>
               <NativeSelectOption value="open">Open shifts only</NativeSelectOption>
-              {lookups.data.scribes.map((s) => <NativeSelectOption key={s.id} value={s.id}>{s.name}</NativeSelectOption>)}
+              {lookups.data.scribes.filter((s) => s.active || s.id === filters.scribeId).map((s) => <NativeSelectOption key={s.id} value={s.id}>{s.name}</NativeSelectOption>)}
             </NativeSelect>
+            {filtered && (
+              <Button variant="ghost" onClick={() => update({ site: undefined, provider: undefined, scribe: undefined })}>
+                <X /> Clear filters
+              </Button>
+            )}
           </div>
 
-          <p className="text-muted-foreground text-sm" aria-live="polite">
-            {shifts.isPending ? "Loading shifts…" : `${active.length} shifts · ${open} open · ${Math.round(totalHours)} scribe hours`}
+          <p className="text-muted-foreground text-sm tabular-nums" aria-live="polite">
+            {shifts.isPending ? (
+              "Loading shifts…"
+            ) : (
+              <>
+                {active.length} {active.length === 1 ? "shift" : "shifts"}
+                {", "}
+                <span className={cn(open > 0 && "text-warning-foreground font-medium")}>{open} open</span>
+                {", "}
+                {Math.round(totalHours)} scribe hours
+                {filtered && " (filtered)"}
+              </>
+            )}
           </p>
 
           {shifts.isError ? (
-            <p className="text-destructive text-sm">Couldn't load shifts. Check your connection and try again.</p>
+            <QueryError message="Couldn't load shifts." onRetry={() => shifts.refetch()} className="rounded-lg border" />
           ) : view === "week" ? (
             <WeekView
               weekStart={from}
@@ -124,9 +157,15 @@ export function CalendarPage() {
               onOpen={(s: ShiftView) => setDialog({ mode: "edit", shift: s })}
               onAdd={(d) => setDialog({ mode: "create", date: d })}
               onPickDay={(d) => update({ view: "day", date: d })}
+              busy={shifts.isFetching && shifts.isPlaceholderData}
             />
           ) : (
-            <DayView shifts={list} onOpen={(s) => setDialog({ mode: "edit", shift: s })} />
+            <DayView
+              shifts={list}
+              onOpen={(s) => setDialog({ mode: "edit", shift: s })}
+              onAdd={() => setDialog({ mode: "create", date })}
+              busy={shifts.isFetching && shifts.isPlaceholderData}
+            />
           )}
 
           <ShiftDialog state={dialog} lookups={lookups.data} onClose={() => setDialog(null)} />

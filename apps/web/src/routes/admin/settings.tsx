@@ -9,10 +9,10 @@ import { AssistantSettingsCard } from "@/components/assistant/assistant-settings
 export function SettingsPage() {
   return (
     <div className="space-y-6">
-      <PageHeader title="Settings" />
+      <PageHeader title="Settings" description="Your Google connection, which emails go out on their own, Booking Link hours, and the assistant." />
       <EmailSettingsSection />
       <section className="space-y-4">
-        <h2 className="text-base font-semibold">Assistant</h2>
+        <h2 id="assistant" className="scroll-mt-6 text-base font-semibold">Assistant</h2>
         <AssistantSettingsCard />
       </section>
     </div>
