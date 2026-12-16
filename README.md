@@ -2,8 +2,8 @@
 
 An app for managing medical scribes across several sites: shifts, open shifts, provider updates,
 WhatsApp announcements, intro meetings, directories, metrics, and an AI assistant that proposes
-changes from email for approval. One web app (shadcn/ui, themed after Cloudflare Kumo), wrapped
-for Mac and Android, with live sync everywhere.
+changes from email for approval. One web app (shadcn/ui, themed after Cloudflare Kumo), installable
+from the browser on Mac and Android, with live sync everywhere.
 
 - Vocabulary: [GLOSSARY.md](GLOSSARY.md). Use these terms in code and UI.
 - Why things are the way they are: [docs/adr](docs/adr).
@@ -16,7 +16,6 @@ for Mac and Android, with live sync everywhere.
 | `apps/web` | React + Vite + Tailwind v4 + shadcn/ui |
 | `apps/api` | Cloudflare Worker (Hono), D1 via Drizzle, R2 for documents, Durable Object for live sync, Workers AI |
 | `packages/shared` | Zod schemas, domain types and live/domain event contracts used by both |
-| `apps/android`, `apps/mac` | Wrappers (added by the wrappers workstream) |
 
 ## Run locally
 
@@ -31,6 +30,12 @@ pnpm dev                     # api on :8787 (local mode), web on :5173
 Open http://localhost:5173 and use the dev login box (local only):
 `admin@scribeamerica.com` signs in as the Admin, `sam.rivera@scribeamerica.com` as a Scribe.
 Local mode has no Workers AI; features that need it must degrade gracefully when `env.AI` calls fail.
+
+## Install on Mac and Android
+
+There are no separate Mac or Android apps (docs/adr/0001). Open the web app and install it from the browser:
+Chrome or Edge on Mac: the install icon in the address bar. Safari on Mac: File > Add to Dock.
+Android (Chrome): menu > Add to Home screen > Install. It then opens in its own window with the Scribe Ops icon.
 
 ## Rules that never bend
 
