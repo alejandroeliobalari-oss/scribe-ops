@@ -10,7 +10,7 @@ import { db, newId, nowIso, schema } from "../db/client";
 import { emitLive } from "../live/hub";
 import { publish } from "../events/bus";
 import type { AppEnv } from "../env";
-import { assertRefs, badRequest, getShiftView, listShifts, scribeChangeEvents, shiftViewQuery, updateShift } from "../shifts/service";
+import { assertRefs, badRequest, getShiftView, listShifts, scribeChangeEvents, shiftViewQuery, toUtcIso, updateShift } from "../shifts/service";
 
 const t = schema.shifts;
 const DAY_MS = 86_400_000;
@@ -18,7 +18,8 @@ const DAY_MS = 86_400_000;
 export const shiftRoutes = new Hono<AppEnv>()
   /** Admin calendar: Shifts overlapping [from, to), filtered by site/provider/scribe ("open" = no Scribe). */
   .get("/", requireAdmin(), async (c) => {
-    const q = ShiftQuery.parse(c.req.query());
+    const raw = ShiftQuery.parse(c.req.query());
+    const q = { ...raw, from: toUtcIso(raw.from), to: toUtcIso(raw.to) };
     if (Date.parse(q.to) - Date.parse(q.from) > 62 * DAY_MS) badRequest("Range too long (max 62 days).");
     return c.json(await listShifts(db(c.env.DB), c.var.user.orgId, q));
   })
@@ -53,7 +54,7 @@ export const shiftRoutes = new Hono<AppEnv>()
   .get("/mine", requireUser(), async (c) => {
     const scribeId = c.var.user.scribeId;
     if (!scribeId) return c.json([]);
-    const from = c.req.query("from") ?? new Date(Date.now() - DAY_MS).toISOString();
+    const from = toUtcIso(c.req.query("from") ?? new Date(Date.now() - DAY_MS).toISOString());
     const rows = await shiftViewQuery(
       db(c.env.DB),
       and(eq(t.orgId, c.var.user.orgId), eq(t.scribeId, scribeId), gte(t.endsAt, from)),
@@ -67,7 +68,8 @@ export const shiftRoutes = new Hono<AppEnv>()
   })
   /** A one-off Shift, not from a Weekly Pattern. */
   .post("/", requireAdmin(), async (c) => {
-    const input = ShiftInput.parse(await c.req.json());
+    const parsed = ShiftInput.parse(await c.req.json());
+    const input = { ...parsed, startsAt: toUtcIso(parsed.startsAt), endsAt: toUtcIso(parsed.endsAt) };
     const d = db(c.env.DB);
     const orgId = c.var.user.orgId;
     await assertRefs(d, orgId, input);

@@ -66,6 +66,9 @@ export async function assertRefs(
   if (refs.scribeId) await check(schema.scribes, refs.scribeId, "scribe");
 }
 
+/** Shifts are stored as UTC "…Z" ISO strings so they sort and compare as text. */
+export const toUtcIso = (iso: string) => new Date(iso).toISOString();
+
 export function badRequest(message: string): never {
   throw new HTTPException(400, { res: Response.json({ error: "invalid_input", message }, { status: 400 }) });
 }
@@ -94,8 +97,8 @@ export async function updateShift(
   if (!before) return null;
   await assertRefs(d, orgId, patch);
 
-  const startsAt = patch.startsAt ?? before.startsAt;
-  const endsAt = patch.endsAt ?? before.endsAt;
+  const startsAt = patch.startsAt ? toUtcIso(patch.startsAt) : before.startsAt;
+  const endsAt = patch.endsAt ? toUtcIso(patch.endsAt) : before.endsAt;
   if (endsAt <= startsAt) badRequest("A shift must end after it starts.");
 
   const now = nowIso();
