@@ -12,7 +12,8 @@
   "durable_objects": { "bindings": [{ "name": "LIVE", "class_name": "LiveHub" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LiveHub"] }],
   // 0 7 * * *: daily Shift generator (shifts/generate.ts GENERATOR_CRON).
-  "triggers": { "crons": ["0 7 * * *"] },
+  // */5 * * * *: AI assistant inbox reader, LDA Requests, Suggestion expiry (assistant/cron.ts).
+  "triggers": { "crons": ["0 7 * * *", "*/5 * * * *"] },
   "vars": {
     "APP_URL": "http://localhost:5173",
     "API_URL": "http://localhost:8787",
