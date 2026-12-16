@@ -21,6 +21,8 @@ import { assistantRoutes } from "./routes/assistant";
 import { taskRoutes } from "./routes/tasks";
 import "./events/subscribers";
 import { ASSISTANT_CRON, runAssistantCron } from "./assistant/cron";
+import { db } from "./db/client";
+import { GENERATOR_CRON, generateAll } from "./shifts/generate";
 
 export { LiveHub } from "./live/hub";
 
@@ -67,5 +69,7 @@ export default {
   /** Cron Triggers (e.g. day-before Shift Reminders) are added by the email workstream. */
   async scheduled(event: ScheduledController, env: AppEnv["Bindings"], ctx: ExecutionContext) {
     if (event.cron === ASSISTANT_CRON) ctx.waitUntil(runAssistantCron(env, new Date(event.scheduledTime)));
+    // Shift generator: keeps Weekly Patterns materialised GENERATION_WEEKS ahead.
+    if (event.cron === GENERATOR_CRON) ctx.waitUntil(generateAll(db(env.DB)));
   },
 } satisfies ExportedHandler<AppEnv["Bindings"]>;

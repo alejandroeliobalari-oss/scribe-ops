@@ -1,101 +1,9 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "6532fec0-3776-4924-b120-894fafa84fdf",
+  "id": "fc39ed0b-0bd7-4961-a32b-eea440499164",
   "prevId": "5606f7ea-de57-4e59-9cc7-13a3a9e9df81",
   "tables": {
-    "assistant_settings": {
-      "name": "assistant_settings",
-      "columns": {
-        "org_id": {
-          "name": "org_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "lda_request_every_weeks": {
-          "name": "lda_request_every_weeks",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 4
-        },
-        "lda_request_days_before": {
-          "name": "lda_request_days_before",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 14
-        },
-        "lda_requests_enabled": {
-          "name": "lda_requests_enabled",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": true
-        },
-        "inbox_enabled": {
-          "name": "inbox_enabled",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": true
-        },
-        "inbox_cursor": {
-          "name": "inbox_cursor",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "last_inbox_run_at": {
-          "name": "last_inbox_run_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "last_inbox_error": {
-          "name": "last_inbox_error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ','now'))"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "assistant_settings_org_id_orgs_id_fk": {
-          "name": "assistant_settings_org_id_orgs_id_fk",
-          "tableFrom": "assistant_settings",
-          "tableTo": "orgs",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
     "automation_log": {
       "name": "automation_log",
       "columns": {
@@ -1135,6 +1043,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "pattern_starts_at": {
+          "name": "pattern_starts_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "is_exception": {
           "name": "is_exception",
           "type": "integer",
@@ -1187,6 +1102,14 @@
           "columns": [
             "pattern_id",
             "starts_at"
+          ],
+          "isUnique": true
+        },
+        "shifts_pattern_slot_uq": {
+          "name": "shifts_pattern_slot_uq",
+          "columns": [
+            "pattern_id",
+            "pattern_starts_at"
           ],
           "isUnique": true
         }

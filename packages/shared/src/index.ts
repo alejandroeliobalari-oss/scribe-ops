@@ -6,3 +6,4 @@ export * from "./assistant";
 export * from "./metrics";
 export * from "./directory";
 export * from "./open-shifts";
+export * from "./schedule";
