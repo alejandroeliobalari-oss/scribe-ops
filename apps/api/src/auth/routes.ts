@@ -19,7 +19,6 @@ interface Identity {
   email: string;
   name: string;
   emailVerified: boolean;
-  hostedDomain: string | undefined;
   googleSub: string | null;
 }
 
@@ -38,8 +37,6 @@ async function admit(c: Context<AppEnv>, who: Identity) {
   const decision = decideAdmission({
     email,
     emailVerified: who.emailVerified,
-    hostedDomain: who.hostedDomain,
-    allowedDomain: c.env.ALLOWED_EMAIL_DOMAIN,
     firstAdminEmail: c.env.FIRST_ADMIN_EMAIL,
     existingUser: !!existing,
     anyAdminExists: !!anyAdmin,
@@ -80,7 +77,7 @@ export const authRoutes = new Hono<AppEnv>()
     const state = generateState();
     const verifier = generateCodeVerifier();
     const url = google(c).createAuthorizationURL(state, verifier, ["openid", "profile", "email"]);
-    url.searchParams.set("hd", c.env.ALLOWED_EMAIL_DOMAIN);
+    // Always show the account chooser: browsers are often signed in to several Google accounts.
     url.searchParams.set("prompt", "select_account");
     const opts = { httpOnly: true, secure: c.env.API_URL.startsWith("https"), sameSite: "Lax" as const, path: "/", maxAge: 600 };
     setCookie(c, STATE_COOKIE, state, opts);
@@ -101,7 +98,6 @@ export const authRoutes = new Hono<AppEnv>()
       email: String(claims.email ?? ""),
       name: String(claims.name ?? claims.email ?? ""),
       emailVerified: claims.email_verified === true,
-      hostedDomain: typeof claims.hd === "string" ? claims.hd : undefined,
       googleSub: typeof claims.sub === "string" ? claims.sub : null,
     });
     if (!result.ok) return c.redirect(`${c.env.APP_URL}/login?error=${result.reason}`);
@@ -116,7 +112,6 @@ export const authRoutes = new Hono<AppEnv>()
       email,
       name: email.split("@")[0] ?? email,
       emailVerified: true,
-      hostedDomain: email.split("@")[1],
       googleSub: null,
     });
     if (!result.ok) return c.json({ error: result.reason }, 403);

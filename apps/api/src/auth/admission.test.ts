@@ -4,8 +4,6 @@ import { decideAdmission, type AdmissionInput } from "./admission";
 const base: AdmissionInput = {
   email: "ale@scribeamerica.com",
   emailVerified: true,
-  hostedDomain: "scribeamerica.com",
-  allowedDomain: "scribeamerica.com",
   firstAdminEmail: "ale@scribeamerica.com",
   existingUser: false,
   anyAdminExists: false,
@@ -19,9 +17,9 @@ describe("decideAdmission", () => {
   it("does not bootstrap a second admin", () => {
     expect(decideAdmission({ ...base, anyAdminExists: true })).toEqual({ ok: false, reason: "not_invited" });
   });
-  it("rejects personal Gmail even with a matching-looking email", () => {
-    expect(decideAdmission({ ...base, hostedDomain: undefined })).toEqual({ ok: false, reason: "wrong_domain" });
-    expect(decideAdmission({ ...base, email: "ale@gmail.com" })).toEqual({ ok: false, reason: "wrong_domain" });
+  it("accepts any Google account but only lets known people in", () => {
+    expect(decideAdmission({ ...base, email: "ale@gmail.com", firstAdminEmail: "ale@gmail.com" })).toEqual({ ok: true, action: "bootstrap_admin" });
+    expect(decideAdmission({ ...base, email: "stranger@gmail.com", anyAdminExists: true })).toEqual({ ok: false, reason: "not_invited" });
   });
   it("links an invited scribe", () => {
     expect(
