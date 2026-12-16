@@ -38,7 +38,7 @@ describe("formatAnnouncement", () => {
         "*Central Hospital ED*",
         "• Tue, Jan 5 · 7:00 AM – 7:00 PM · Dr. Jordan Patel — first to claim gets it",
         "",
-        "Request in Scribe Ops: https://app.example.com/open-shifts",
+        "Request in Roster: https://app.example.com/open-shifts",
       ].join("\n"),
     );
   });

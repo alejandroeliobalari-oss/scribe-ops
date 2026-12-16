@@ -1,6 +1,6 @@
 {
-  "name": "Scribe Ops",
-  "short_name": "Scribe Ops",
+  "name": "Roster",
+  "short_name": "Roster",
   "description": "Shifts, open shifts and scribe admin in one place.",
   "id": "/",
   "start_url": "/",

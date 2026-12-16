@@ -1,4 +1,4 @@
-# Scribe Ops
+# Roster
 
 An app for managing medical scribes across several sites: shifts, open shifts, provider updates,
 WhatsApp announcements, intro meetings, directories, metrics, and an AI assistant that proposes
@@ -35,7 +35,7 @@ Local mode has no Workers AI; features that need it must degrade gracefully when
 
 There are no separate Mac or Android apps (docs/adr/0001). Open the web app and install it from the browser:
 Chrome or Edge on Mac: the install icon in the address bar. Safari on Mac: File > Add to Dock.
-Android (Chrome): menu > Add to Home screen > Install. It then opens in its own window with the Scribe Ops icon.
+Android (Chrome): menu > Add to Home screen > Install. It then opens in its own window with the Roster icon.
 
 ## Rules that never bend
 
