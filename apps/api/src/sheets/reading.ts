@@ -69,15 +69,18 @@ function fieldList(): string {
 const JSON_SCHEMA = {
   type: "object",
   properties: {
+    // Order matters: the model writes the note first, which makes it pick the right kind.
+    note: { type: "string" },
     kind: { type: "string", enum: [...SHEET_KINDS, "other"] },
     headerRow: { type: "integer" },
-    note: { type: "string" },
     columns: {
       type: "array",
+      // Without this the model returns an empty list even for tabs it understood.
+      minItems: 1,
       items: { type: "object", properties: { field: { type: "string" }, column: { type: "string" } }, required: ["field", "column"] },
     },
   },
-  required: ["kind", "headerRow", "columns", "note"],
+  required: ["note", "kind", "headerRow", "columns"],
 } as const;
 
 const RawDraft = z.object({
