@@ -5,3 +5,4 @@ export const NO_PATIENT_INFO_WARNING =
 export * from "./metrics";
 export * from "./directory";
 export * from "./open-shifts";
+export * from "./schedule";
