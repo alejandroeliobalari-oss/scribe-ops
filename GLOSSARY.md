@@ -1,0 +1,116 @@
+# Scribe Operations
+
+The admin side of running a team of medical scribes across several sites: who works which shift, for which provider, and how gaps get filled and communicated.
+
+## People
+
+**Admin**:
+A person who manages scribes, shifts and providers in the app (today: the scribe manager).
+_Avoid_: Manager, lead, user
+
+**Scribe**:
+A ScribeAmerica employee who documents for a Provider during a Shift. Signs in with their @scribeamerica.com Google account but is reached at a personal email.
+_Avoid_: Employee, staff, user
+
+**Provider**:
+A clinician a Scribe works for. Never signs in to the app.
+_Avoid_: Doctor, physician, client
+
+**Last Day Available (LDA)**:
+The last day a departing Scribe can work. Unknown until the Scribe confirms it.
+_Avoid_: End date, termination date, last day
+
+**LDA Request**:
+An automatic email asking a Scribe to confirm or update their LDA.
+_Avoid_: LDA check-in, survey
+
+## Places and time
+
+**Site**:
+A clinic or hospital location where Shifts happen.
+_Avoid_: Location, facility, clinic
+
+**Site Training**:
+The record that a Scribe is trained to work at a given Site.
+_Avoid_: Certification, credential
+
+**Shift**:
+One block of time at a Site, for a Provider, normally covered by one Scribe.
+_Avoid_: Slot, booking, assignment
+
+**Weekly Pattern**:
+A repeating definition (Provider, Site, weekdays, times, regular Scribe) that generates Shifts.
+_Avoid_: Template, recurring shift, rotation
+
+## Filling gaps
+
+**Open Shift**:
+A Shift with no Scribe assigned that the Admin has offered to Scribes.
+_Avoid_: Unfilled shift, vacancy, gap
+
+**Fill Mode**:
+How an Open Shift gets filled: **Request** (Scribes ask, the Admin picks) or **First Claim** (first trained Scribe to claim gets it). Request is the default.
+_Avoid_: Claim type
+
+**Shift Request**:
+A Scribe's ask to be assigned an Open Shift in Request mode.
+_Avoid_: Bid, application
+
+**Drop Request**:
+A Scribe's ask to be removed from their Shift, including a same-day call-out. Needs Admin approval; on approval the Shift becomes an Open Shift.
+_Avoid_: Call-out, cancellation, swap
+
+## Communication
+
+**Announcement**:
+A drafted WhatsApp message listing Open Shifts, which the Admin sends to the scribe group with one tap.
+_Avoid_: Broadcast, post
+
+**Provider Notice**:
+An automatic email telling a Provider that their Scribe changed or their Shift is unfilled.
+_Avoid_: Provider update, alert
+
+**Shift Reminder**:
+An automatic email to a Scribe's personal email the day before their Shift.
+_Avoid_: Notification
+
+**Intro Meeting**:
+A first meeting between the Admin and a newly hired Scribe, booked by the Scribe through a Booking Link.
+_Avoid_: Onboarding call, orientation
+
+**Booking Link**:
+A page where a Scribe picks an Intro Meeting time from the Admin's free calendar slots.
+_Avoid_: Scheduling link, calendly
+
+**Email Template**:
+Reusable subject and body text, with placeholders, that the Admin manages and edits. Provider Notices, Shift Reminders and booking invites each use a fixed Email Template; the rest are for emails the Admin sends by hand.
+_Avoid_: Canned response, snippet, macro
+
+## Assistant
+
+**Task**:
+A to-do for the Admin, made by hand or from an approved Suggestion.
+_Avoid_: Ticket, action item, reminder
+
+**Suggestion**:
+A change the AI proposes after reading an email from a known Provider or Scribe (for example an LDA update or a new Task). Nothing changes until the Admin approves it.
+_Avoid_: Recommendation, AI action, draft change
+
+**Review Queue**:
+The list of pending Suggestions waiting for the Admin's approval.
+_Avoid_: Approval inbox, AI inbox
+
+## Records
+
+**Preference Document**:
+A file uploaded to a Provider's record describing how they like to work. Never contains patient information.
+_Avoid_: Provider preferences, preference sheet
+
+## Relationships
+
+- A **Site** has many **Providers**; a **Provider** may work at several **Sites**
+- A **Weekly Pattern** generates many **Shifts**; the **Admin** edits individual **Shifts** as exceptions
+- A **Shift** becomes an **Open Shift** when it has no **Scribe**, including after an approved **Drop Request**
+- Only a **Scribe** with **Site Training** for the **Shift**'s **Site** can request or claim it
+- A **Suggestion** becomes a real change (an LDA, a **Task**, a **Drop Request**...) only when the **Admin** approves it in the **Review Queue**
+- An **Open Shift** feeds an **Announcement** and may trigger a **Provider Notice**
