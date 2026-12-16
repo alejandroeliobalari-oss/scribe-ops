@@ -12,6 +12,8 @@ export interface Bindings {
   FIRST_ADMIN_EMAIL: string;
   GOOGLE_CLIENT_ID: string;
   GOOGLE_CLIENT_SECRET: string;
+  /** Base64 32-byte key that encrypts stored Google refresh tokens (secret). */
+  TOKEN_ENCRYPTION_KEY?: string;
   DEV_LOGIN?: string;
 }
 

@@ -184,6 +184,10 @@ export const introMeetings = sqliteTable("intro_meetings", {
   bookingTokenHash: text("booking_token_hash"),
   startsAt: text("starts_at"),
   calendarEventId: text("calendar_event_id"),
+  /** End of the booked Intro Meeting. */
+  endsAt: text("ends_at"),
+  /** Google Meet link of the booked Intro Meeting. */
+  meetLink: text("meet_link"),
   createdAt: createdAt(),
 });
 
@@ -194,7 +198,7 @@ export const emailTemplates = sqliteTable(
     id: id(),
     orgId: orgId(),
     /** Fixed key for templates the app sends automatically; null for custom ones. */
-    systemKey: text("system_key", { enum: ["provider_notice", "shift_reminder", "booking_invite", "lda_request"] }),
+    systemKey: text("system_key", { enum: ["provider_notice", "provider_unfilled", "shift_reminder", "booking_invite", "lda_request"] }),
     name: text("name").notNull(),
     subject: text("subject").notNull(),
     /** Body with {{placeholders}}, e.g. {{provider.name}}, {{shift.date}}. */
@@ -300,3 +304,73 @@ export const assistantSettings = sqliteTable("assistant_settings", {
   lastInboxError: text("last_inbox_error"),
   updatedAt: text("updated_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
 });
+
+/**
+ * The Admin Google account the app sends email and reads the calendar as (docs/adr/0005).
+ * One per org. The refresh token is AES-GCM encrypted with TOKEN_ENCRYPTION_KEY.
+ * Read only through src/google/token.ts.
+ */
+export const googleConnections = sqliteTable("google_connections", {
+  orgId: text("org_id").primaryKey().references(() => orgs.id),
+  email: text("email").notNull(),
+  refreshTokenEnc: text("refresh_token_enc").notNull(),
+  accessToken: text("access_token"),
+  accessTokenExpiresAt: integer("access_token_expires_at"),
+  /** Space-separated scopes Google granted. */
+  scopes: text("scopes").notNull(),
+  connectedBy: text("connected_by").notNull().references(() => users.id),
+  updatedAt: text("updated_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+});
+
+/** Per-org settings for automatic emails and Booking Link availability (Settings > Email). */
+export const emailSettings = sqliteTable("email_settings", {
+  orgId: text("org_id").primaryKey().references(() => orgs.id),
+  providerNoticesOn: integer("provider_notices_on", { mode: "boolean" }).notNull().default(true),
+  shiftRemindersOn: integer("shift_reminders_on", { mode: "boolean" }).notNull().default(true),
+  /** Local hour (site time zone) on the day before a Shift when its Shift Reminder goes out. */
+  reminderHour: integer("reminder_hour").notNull().default(17),
+  /** Booking Link availability, in bookingTimezone. JSON weekday numbers, 0 = Sunday. */
+  bookingWeekdays: text("booking_weekdays", { mode: "json" }).$type<number[]>().notNull().default(sql`'[1,2,3,4,5]'`),
+  bookingStartTime: text("booking_start_time").notNull().default("09:00"),
+  bookingEndTime: text("booking_end_time").notNull().default("17:00"),
+  bookingTimezone: text("booking_timezone").notNull().default("America/New_York"),
+  meetingMinutes: integer("meeting_minutes").notNull().default(30),
+  /** How many days ahead the Booking Link offers slots. */
+  bookingHorizonDays: integer("booking_horizon_days").notNull().default(14),
+  /** Minimum hours between now and the first bookable slot. */
+  bookingMinNoticeHours: integer("booking_min_notice_hours").notNull().default(12),
+  updatedAt: text("updated_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+});
+
+/**
+ * Every email the app sends or prepares, manual or automatic. When Google is not connected,
+ * automatic emails wait here as needs_manual and the Admin opens them as Gmail drafts.
+ * Holds staff/provider/shift details only, never patient information.
+ */
+export const emailOutbox = sqliteTable(
+  "email_outbox",
+  {
+    id: id(),
+    orgId: orgId(),
+    kind: text("kind", { enum: ["manual", "provider_notice", "shift_reminder", "booking_invite"] }).notNull(),
+    toEmail: text("to_email").notNull(),
+    toName: text("to_name"),
+    subject: text("subject").notNull(),
+    body: text("body").notNull(),
+    status: text("status", { enum: ["sent", "needs_manual", "opened_manually", "failed", "dismissed"] }).notNull(),
+    error: text("error"),
+    templateId: text("template_id"),
+    /** Shift, scribe or meeting the email was about. */
+    subjectId: text("subject_id"),
+    /** Stops the same automatic email from going out twice (e.g. two events for one change). */
+    dedupeKey: text("dedupe_key"),
+    gmailMessageId: text("gmail_message_id"),
+    sentBy: text("sent_by").references(() => users.id),
+    sentAt: text("sent_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("email_outbox_org_created_idx").on(t.orgId, t.createdAt),
+    uniqueIndex("email_outbox_dedupe_uq").on(t.orgId, t.dedupeKey),
+  ],
+);
