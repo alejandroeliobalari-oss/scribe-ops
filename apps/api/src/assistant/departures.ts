@@ -1,30 +1,15 @@
 /**
  * Owned by workstream: AI assistant. "Leaving soon": Scribes whose LDA falls in the next
  * 30/60/90 days, their weekly hours and the Providers and Sites their departure affects.
- * Shape mirrors `Departures` in packages/shared/src/metrics.ts (owned by the metrics
- * workstream); switch to importing it once both PRs are merged.
+ * Response shape: `Departures` in packages/shared/src/metrics.ts (metrics workstream).
  */
 import { and, eq, gte, inArray, isNotNull, lt, lte } from "drizzle-orm";
+import type { DepartingScribe, Departures } from "@scribe-ops/shared";
 import { db, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { addDays, dateIn, daysBetween } from "./util";
 
-export interface DepartingScribe {
-  scribeId: string;
-  name: string;
-  lastDayAvailable: string;
-  daysLeft: number;
-  ldaConfirmedAt: string | null;
-  /** Average weekly hours of assigned Shifts over the next 4 weeks. */
-  weeklyHours: number;
-  providers: { id: string; name: string }[];
-  sites: { id: string; name: string }[];
-}
-export interface Departures {
-  asOf: string;
-  scribes: DepartingScribe[];
-  within: Record<"d30" | "d60" | "d90", { scribes: number; weeklyHours: number }>;
-}
+export type { DepartingScribe, Departures };
 
 export interface ShiftForDepartures {
   scribeId: string;

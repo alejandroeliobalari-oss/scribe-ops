@@ -17,6 +17,7 @@ import { ReviewPage } from "@/routes/admin/review";
 import { TasksPage } from "@/routes/admin/tasks";
 import { MyShiftsPage } from "@/routes/scribe/my-shifts";
 import { ScribeOpenShiftsPage } from "@/routes/scribe/open-shifts";
+import { ProviderDocsPage } from "@/routes/scribe/provider-docs";
 
 export function App() {
   const me = useMeQuery();
@@ -53,6 +54,7 @@ export function App() {
                 <>
                   <Route index element={<MyShiftsPage />} />
                   <Route path="open-shifts" element={<ScribeOpenShiftsPage />} />
+                  <Route path="provider-docs" element={<ProviderDocsPage />} />
                 </>
               )}
               <Route path="*" element={<Navigate to="/" replace />} />

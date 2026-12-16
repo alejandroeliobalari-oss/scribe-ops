@@ -1,24 +1,8 @@
 /** Owned by workstream: AI assistant. Query hooks shared by the Review, Tasks and Settings screens. */
 import { useQuery } from "@tanstack/react-query";
-import type { AssistantStatus, LdaRequestDue } from "@scribe-ops/shared";
+import type { AssistantStatus, Departures, LdaRequestDue } from "@scribe-ops/shared";
 import { get } from "@/lib/api";
 import { liveKey } from "@/lib/live";
-
-/** Mirrors `Departures` in packages/shared/src/metrics.ts (metrics workstream). */
-export interface Departures {
-  asOf: string;
-  scribes: {
-    scribeId: string;
-    name: string;
-    lastDayAvailable: string;
-    daysLeft: number;
-    ldaConfirmedAt: string | null;
-    weeklyHours: number;
-    providers: { id: string; name: string }[];
-    sites: { id: string; name: string }[];
-  }[];
-  within: Record<"d30" | "d60" | "d90", { scribes: number; weeklyHours: number }>;
-}
 
 export const usePendingCount = () =>
   useQuery({
