@@ -18,6 +18,7 @@ import { documentRoutes } from "./routes/documents";
 import { metricsRoutes } from "./routes/metrics";
 import { assistantRoutes } from "./routes/assistant";
 import { taskRoutes } from "./routes/tasks";
+import { sheetRoutes } from "./routes/sheets";
 import { EMAIL_CRON, runEmailCron } from "./email/cron";
 import "./events/subscribers";
 import { ASSISTANT_CRON, runAssistantCron } from "./assistant/cron";
@@ -58,7 +59,8 @@ const api = new Hono<AppEnv>()
   .route("/documents", documentRoutes)
   .route("/metrics", metricsRoutes)
   .route("/assistant", assistantRoutes)
-  .route("/tasks", taskRoutes);
+  .route("/tasks", taskRoutes)
+  .route("/sheets", sheetRoutes);
 app.route("/api", api);
 
 export type Api = typeof api;

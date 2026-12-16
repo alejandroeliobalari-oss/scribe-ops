@@ -374,3 +374,49 @@ export const emailOutbox = sqliteTable(
     uniqueIndex("email_outbox_dedupe_uq").on(t.orgId, t.dedupeKey),
   ],
 );
+
+/**
+ * A Google Sheet tab feeding the Provider directory or the Scribe roster (one per directory per org).
+ * Only the column mapping is stored; Sheet rows are read at preview time and never kept (docs/adr/0004).
+ */
+export const sheetSources = sqliteTable(
+  "sheet_sources",
+  {
+    id: id(),
+    orgId: orgId(),
+    target: text("target", { enum: ["providers", "scribes"] }).notNull(),
+    spreadsheetId: text("spreadsheet_id").notNull(),
+    spreadsheetTitle: text("spreadsheet_title").notNull(),
+    /** The tab's gid: stays the same when the tab is renamed. */
+    sheetId: integer("sheet_id").notNull(),
+    sheetTitle: text("sheet_title").notNull(),
+    headerRow: integer("header_row").notNull().default(1),
+    /** { field: column header } */
+    mapping: text("mapping", { mode: "json" }).$type<Record<string, string>>().notNull(),
+    lastAppliedAt: text("last_applied_at"),
+    lastAppliedBy: text("last_applied_by").references(() => users.id),
+    /** SheetApplyResult of the last apply. */
+    lastResult: text("last_result", { mode: "json" }).$type<Record<string, unknown>>(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("sheet_sources_org_target_uq").on(t.orgId, t.target)],
+);
+
+/**
+ * Which Provider/Scribe a Sheet row was matched to at the last apply. inSheet=false means the person
+ * was in the Sheet before and is missing now ("Not in Sheet" flag); they are never deactivated.
+ */
+export const sheetLinks = sqliteTable(
+  "sheet_links",
+  {
+    sourceId: text("source_id").notNull().references(() => sheetSources.id, { onDelete: "cascade" }),
+    orgId: orgId(),
+    /** providers.id or scribes.id, per the source's target. */
+    entityId: text("entity_id").notNull(),
+    /** Lowercased email, or normalised name when the row has no email. */
+    matchKey: text("match_key").notNull(),
+    inSheet: integer("in_sheet", { mode: "boolean" }).notNull().default(true),
+    lastSeenAt: text("last_seen_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.sourceId, t.entityId] }), index("sheet_links_org_idx").on(t.orgId)],
+);

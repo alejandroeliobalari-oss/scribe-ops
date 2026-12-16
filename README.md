@@ -47,4 +47,5 @@ Android (Chrome): menu > Add to Home screen > Install. It then opens in its own 
 
 1. `wrangler d1 create scribe-ops` and put the id in `apps/api/wrangler.jsonc`; `wrangler r2 bucket create scribe-ops-docs`.
 2. Create a Google OAuth client (Web), redirect URI `https://<api>/auth/google/callback`. Set `GOOGLE_CLIENT_ID`, `FIRST_ADMIN_EMAIL`, `APP_URL`, `API_URL` vars and `wrangler secret put GOOGLE_CLIENT_SECRET`.
+   In the same Google Cloud project, enable the Gmail, Calendar and Google Sheets APIs (Sheets is read-only, for directory Sheet Sources).
 3. `wrangler d1 migrations apply scribe-ops --remote`, `pnpm --filter @scribe-ops/api deploy`, deploy `apps/web/dist` to Cloudflare Pages with `VITE_API_URL` set.

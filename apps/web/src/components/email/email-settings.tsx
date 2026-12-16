@@ -20,7 +20,6 @@ import { cn } from "@/lib/utils";
 const CONNECT_MESSAGES: Record<string, { ok: boolean; text: string }> = {
   connected: { ok: true, text: "Google connected. Emails now send from your Gmail." },
   denied: { ok: false, text: "Google access wasn't granted." },
-  domain: { ok: false, text: "Use your @scribeamerica.com work account." },
   scopes: { ok: false, text: "Gmail permission wasn't granted. Connect again and allow every permission." },
   no_refresh_token: { ok: false, text: "Google didn't grant offline access. Connect again." },
   state: { ok: false, text: "The sign-in expired. Try again." },

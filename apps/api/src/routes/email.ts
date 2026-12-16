@@ -140,9 +140,9 @@ export const emailRoutes = new Hono<AppEnv>()
     const verifier = generateCodeVerifier();
     const url = googleClient(c.env).createAuthorizationURL(state, verifier, [...GOOGLE_SCOPES]);
     url.searchParams.set("access_type", "offline");
-    url.searchParams.set("prompt", "consent");
+    // Account chooser + consent: browsers are often signed in to several Google accounts.
+    url.searchParams.set("prompt", "consent select_account");
     url.searchParams.set("include_granted_scopes", "true");
-    url.searchParams.set("hd", c.env.ALLOWED_EMAIL_DOMAIN);
     url.searchParams.set("login_hint", c.var.user.email);
     const opts = { httpOnly: true, secure: c.env.API_URL.startsWith("https"), sameSite: "Lax" as const, path: "/", maxAge: 600 };
     setCookie(c, STATE_COOKIE, state, opts);
@@ -162,7 +162,7 @@ export const emailRoutes = new Hono<AppEnv>()
     const tokens = await googleClient(c.env).validateAuthorizationCode(code, verifier);
     const claims = decodeIdToken(tokens.idToken()) as Record<string, unknown>;
     const email = String(claims.email ?? "").toLowerCase();
-    if (claims.hd !== c.env.ALLOWED_EMAIL_DOMAIN || !email.endsWith(`@${c.env.ALLOWED_EMAIL_DOMAIN}`)) return back("domain");
+    if (!email || claims.email_verified !== true) return back("error");
     if (!tokens.hasRefreshToken()) return back("no_refresh_token");
     const scopes = tokens.hasScopes() ? tokens.scopes() : [];
     if (!scopes.includes("https://www.googleapis.com/auth/gmail.send")) return back("scopes");

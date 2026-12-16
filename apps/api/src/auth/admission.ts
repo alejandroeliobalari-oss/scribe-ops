@@ -1,12 +1,11 @@
 /**
  * Who may sign in. Pure rules, kept apart from I/O so they are easy to test.
+ * Any Google account may try (Ale asked to drop the @scribeamerica.com-only rule, 2026-12-16);
+ * only existing users, the first Admin and invited Scribes get in.
  */
 export interface AdmissionInput {
   email: string;
   emailVerified: boolean;
-  /** Google Workspace hosted domain claim ("hd"). */
-  hostedDomain: string | undefined;
-  allowedDomain: string;
   firstAdminEmail: string;
   existingUser: boolean;
   anyAdminExists: boolean;
@@ -15,13 +14,10 @@ export interface AdmissionInput {
 
 export type Admission =
   | { ok: true; action: "existing" | "bootstrap_admin" | "link_scribe" }
-  | { ok: false; reason: "wrong_domain" | "unverified" | "not_invited" };
+  | { ok: false; reason: "unverified" | "not_invited" };
 
 export function decideAdmission(i: AdmissionInput): Admission {
   const email = i.email.toLowerCase();
-  const domain = i.allowedDomain.toLowerCase();
-  if (!email.endsWith(`@${domain}`) || i.hostedDomain?.toLowerCase() !== domain)
-    return { ok: false, reason: "wrong_domain" };
   if (!i.emailVerified) return { ok: false, reason: "unverified" };
   if (i.existingUser) return { ok: true, action: "existing" };
   if (!i.anyAdminExists && i.firstAdminEmail && email === i.firstAdminEmail.toLowerCase())

@@ -9,7 +9,6 @@ import { Label } from "@/components/ui/label";
 import { API_URL, ApiError, post } from "@/lib/api";
 
 const ERRORS: Record<string, string> = {
-  wrong_domain: "Sign in with your @scribeamerica.com Google account.",
   not_invited: "Your account isn't set up yet. Ask your manager to add you.",
   unverified: "Your Google account email isn't verified.",
   state: "Sign-in expired. Please try again.",
