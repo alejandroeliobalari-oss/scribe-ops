@@ -1,6 +1,6 @@
 /** Loads the people, Shift and Site behind an email and turns them into placeholder values. */
 import { and, asc, eq } from "drizzle-orm";
-import { formatShiftDate, formatShiftTime, type PlaceholderValues } from "@scribe-ops/shared";
+import { formatShiftDate, formatShiftTimeRange, type PlaceholderValues } from "@scribe-ops/shared";
 import { db, schema } from "../db/client";
 import type { Bindings } from "../env";
 
@@ -36,7 +36,7 @@ export function shiftValues(ctx: ShiftContext): PlaceholderValues {
     "provider.name": ctx.provider.name,
     "site.name": ctx.site.name,
     "shift.date": formatShiftDate(ctx.shift.startsAt, tz),
-    "shift.time": formatShiftTime(ctx.shift.startsAt, ctx.shift.endsAt, tz),
+    "shift.time": formatShiftTimeRange(ctx.shift.startsAt, ctx.shift.endsAt, tz),
     ...(ctx.scribe ? scribeValues(ctx.scribe) : {}),
   };
 }

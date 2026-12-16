@@ -163,7 +163,7 @@ export function ComposePanel({ templates, initialTemplateId }: { templates: Emai
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="compose-template">Template</Label>
-              <NativeSelect id="compose-template" value={templateId} onChange={(e) => applyTemplate(e.target.value)}>
+              <NativeSelect className="w-full" id="compose-template" value={templateId} onChange={(e) => applyTemplate(e.target.value)}>
                 <option value="">Blank email</option>
                 {templates.map((t) => (
                   <option key={t.id} value={t.id}>
@@ -174,7 +174,7 @@ export function ComposePanel({ templates, initialTemplateId }: { templates: Emai
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="compose-shift">About a Shift (optional)</Label>
-              <NativeSelect id="compose-shift" value={shiftId} onChange={(e) => setShiftId(e.target.value)}>
+              <NativeSelect className="w-full" id="compose-shift" value={shiftId} onChange={(e) => setShiftId(e.target.value)}>
                 <option value="">No Shift</option>
                 {shifts.data?.map((s) => (
                   <option key={s.id} value={s.id}>

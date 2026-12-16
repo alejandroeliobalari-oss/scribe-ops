@@ -61,7 +61,7 @@ export function MeetingsPage() {
           >
             <div className="flex-1 space-y-1.5">
               <Label htmlFor="booking-scribe">Scribe</Label>
-              <NativeSelect id="booking-scribe" value={scribeId} onChange={(e) => setScribeId(e.target.value)}>
+              <NativeSelect className="w-full" id="booking-scribe" value={scribeId} onChange={(e) => setScribeId(e.target.value)}>
                 <option value="">Pick a Scribe…</option>
                 {scribes.map((s) => (
                   <option key={s.id} value={s.id}>

@@ -75,7 +75,7 @@ export function formatShiftDate(iso: string, timeZone: string): string {
 }
 
 /** "8:00 AM – 5:00 PM" in the given time zone. */
-export function formatShiftTime(startIso: string, endIso: string, timeZone: string): string {
+export function formatShiftTimeRange(startIso: string, endIso: string, timeZone: string): string {
   const f = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone });
   const a = parseIso(startIso);
   const b = parseIso(endIso);

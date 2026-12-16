@@ -12,8 +12,15 @@
     {
       "idx": 1,
       "version": "6",
-      "when": 1797459694633,
-      "tag": "0001_fuzzy_edwin_jarvis",
+      "when": 1797459673385,
+      "tag": "0001_shift_pattern_slot",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797460873416,
+      "tag": "0002_petite_human_robot",
       "breakpoints": true
     }
   ]
