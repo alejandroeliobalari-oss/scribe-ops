@@ -57,7 +57,7 @@ out.push(insert("weekly_patterns", {
 // A few concrete Shifts so screens have something to show before the generator exists.
 const day = (offset: number, hh: string) => {
   const d = new Date(Date.now() + offset * 86400000);
-  return `${d.toISOString().slice(0, 10)}T${hh}:00.000Z`;
+  return `${d.toISOString().slice(0, 10)}T${hh}:00:00.000Z`;
 };
 [
   ["shf_1", "prv_1", "site_north", "scr_1", 0, "assigned"],
