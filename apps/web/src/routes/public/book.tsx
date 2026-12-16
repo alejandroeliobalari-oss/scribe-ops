@@ -51,7 +51,7 @@ export function BookingPage({ token }: { token: string }) {
 
   return (
     <div className="bg-background min-h-svh">
-      <header className="bg-card flex h-12 items-center border-b px-4">
+      <header className="bg-card flex h-16 items-center justify-center border-b px-4">
         <BrandMark />
       </header>
       <main className="mx-auto w-full max-w-xl p-4 md:p-8">

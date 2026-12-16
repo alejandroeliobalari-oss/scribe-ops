@@ -1,3 +1,5 @@
-export function BrandMark() {
-  return <span className="font-brand text-2xl leading-none font-bold tracking-tight">Roster</span>;
+import { cn } from "@/lib/utils";
+
+export function BrandMark({ className }: { className?: string }) {
+  return <span className={cn("font-brand text-3xl leading-none font-bold tracking-tight", className)}>Roster</span>;
 }
