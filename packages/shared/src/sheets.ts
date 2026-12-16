@@ -1,22 +1,21 @@
 /**
- * Google Sheet sources for the Provider directory and the Scribe roster.
+ * Google Sheets as sources for the Provider directory, the Scribe roster and Sites.
  * Owned by the "Sheet sync" thread.
  *
- * One tab of one spreadsheet can feed each directory. Ale maps the tab's columns to fields; a sync
- * builds a Sheet Preview (new and changed rows) and nothing changes until Ale applies it, because the
- * app is the master record (docs/adr/0003). Rows that later disappear from the Sheet are flagged
- * "Not in Sheet", never deactivated. Only mapped columns are read into the app (docs/adr/0004).
+ * Ale connects spreadsheets. When Ale presses Check, the AI reads each tab and says what it lists
+ * (providers, scribes, sites or something else) and which column holds which field: a Tab Reading.
+ * The app then reads every value straight from its cell, validates it, and keeps the cell as its
+ * provenance, so nothing the AI invents can reach the app. A Sheet Preview lists the new and changed
+ * records; nothing changes until Ale applies it (app is the master record, docs/adr/0003, 0006).
+ * People and Sites that disappear from a Sheet are flagged "Not in Sheet", never deactivated.
  */
 import { z } from "zod";
 
-export const SHEET_TARGETS = ["providers", "scribes"] as const;
-export const SheetTarget = z.enum(SHEET_TARGETS);
-export type SheetTarget = z.infer<typeof SheetTarget>;
+export const SHEET_KINDS = ["sites", "providers", "scribes"] as const;
+export const SheetKind = z.enum(SHEET_KINDS);
+export type SheetKind = z.infer<typeof SheetKind>;
 
-export const SHEET_TARGET_LABEL: Record<SheetTarget, string> = {
-  providers: "Provider directory",
-  scribes: "Scribe roster",
-};
+export const SHEET_KIND_LABEL: Record<SheetKind, string> = { sites: "Sites", providers: "Providers", scribes: "Scribes" };
 
 export type SheetFieldKey =
   | "name"
@@ -29,99 +28,79 @@ export type SheetFieldKey =
   | "specialty"
   | "startDate"
   | "lastDayAvailable"
-  | "sites";
+  | "sites"
+  | "address";
 
-export type SheetFieldKind = "text" | "email" | "date" | "sites";
+export type SheetFieldKind = "text" | "email" | "date" | "phone" | "sites";
 
 export interface SheetFieldDef {
   key: SheetFieldKey;
   label: string;
   kind: SheetFieldKind;
-  /** Header names (normalised: lowercase letters and digits) that suggest this field. */
+  /** What the AI is told the field means. */
+  description: string;
+  /** Header names (normalised: lowercase letters and digits) that suggest this field, for the rules fallback. */
   synonyms: string[];
-  hint?: string;
 }
 
-const NAME_FIELDS: SheetFieldDef[] = [
-  { key: "name", label: "Full name", kind: "text", synonyms: ["name", "fullname"], hint: "Or map First and Last name instead." },
-  { key: "firstName", label: "First name", kind: "text", synonyms: ["firstname", "first", "givenname"] },
-  { key: "lastName", label: "Last name", kind: "text", synonyms: ["lastname", "last", "surname", "familyname"] },
+const NAME: SheetFieldDef[] = [
+  { key: "name", label: "Name", kind: "text", description: "full name in one column", synonyms: ["name", "fullname"] },
+  { key: "firstName", label: "First name", kind: "text", description: "first/given name, when names are split", synonyms: ["firstname", "first", "givenname"] },
+  { key: "lastName", label: "Last name", kind: "text", description: "last/family name, when names are split", synonyms: ["lastname", "last", "surname", "familyname"] },
 ];
-const SITES_HINT = "Site names separated by commas; names must match Sites in the app.";
+const PHONE: SheetFieldDef = { key: "phone", label: "Phone", kind: "phone", description: "phone number", synonyms: ["phone", "phonenumber", "cell", "mobile", "cellphone"] };
 
-export const SHEET_FIELDS: Record<SheetTarget, SheetFieldDef[]> = {
+export const SHEET_FIELDS: Record<SheetKind, SheetFieldDef[]> = {
+  sites: [
+    { key: "name", label: "Name", kind: "text", description: "clinic or hospital name", synonyms: ["site", "sitename", "name", "location", "clinic", "facility", "hospital"] },
+    { key: "address", label: "Address", kind: "text", description: "street address", synonyms: ["address", "streetaddress", "location address"] },
+  ],
   providers: [
-    { ...NAME_FIELDS[0]!, synonyms: ["name", "fullname", "provider", "providername", "physician", "doctor"] },
-    NAME_FIELDS[1]!,
-    NAME_FIELDS[2]!,
-    { key: "email", label: "Email", kind: "email", synonyms: ["email", "emailaddress", "provideremail", "workemail"] },
-    { key: "phone", label: "Phone", kind: "text", synonyms: ["phone", "phonenumber", "cell", "mobile", "cellphone"] },
-    { key: "specialty", label: "Specialty", kind: "text", synonyms: ["specialty", "speciality", "department", "dept", "service"] },
-    { key: "sites", label: "Sites", kind: "sites", synonyms: ["sites", "site", "location", "locations", "clinic", "clinics", "facility"], hint: SITES_HINT },
+    { ...NAME[0]!, description: "provider's full name (e.g. Dr. Ana Lopez)", synonyms: ["name", "fullname", "provider", "providername", "physician", "doctor"] },
+    NAME[1]!,
+    NAME[2]!,
+    { key: "email", label: "Email", kind: "email", description: "provider's email", synonyms: ["email", "emailaddress", "provideremail", "workemail"] },
+    PHONE,
+    { key: "specialty", label: "Specialty", kind: "text", description: "medical specialty or department", synonyms: ["specialty", "speciality", "department", "dept", "service"] },
+    { key: "sites", label: "Sites", kind: "sites", description: "site(s) the provider works at, by name", synonyms: ["sites", "site", "location", "locations", "clinic", "clinics", "facility"] },
   ],
   scribes: [
-    { ...NAME_FIELDS[0]!, synonyms: ["name", "fullname", "scribe", "scribename", "employee", "employeename"] },
-    NAME_FIELDS[1]!,
-    NAME_FIELDS[2]!,
-    {
-      key: "workEmail",
-      label: "Work email",
-      kind: "email",
-      synonyms: ["workemail", "scribeamericaemail", "saemail", "companyemail", "email", "emailaddress"],
-      hint: "The @scribeamerica.com address. Needed to add new scribes.",
-    },
-    { key: "personalEmail", label: "Personal email", kind: "email", synonyms: ["personalemail", "personal", "homeemail", "gmail"] },
-    { key: "phone", label: "Phone", kind: "text", synonyms: ["phone", "phonenumber", "cell", "mobile", "cellphone"] },
-    { key: "startDate", label: "Start date", kind: "date", synonyms: ["startdate", "start", "hiredate", "datehired", "hired"] },
-    { key: "lastDayAvailable", label: "Last Day Available", kind: "date", synonyms: ["lda", "lastdayavailable", "lastday", "lastdate"] },
-    { key: "sites", label: "Trained sites", kind: "sites", synonyms: ["sites", "site", "trainedsites", "training", "location", "locations", "clinic"], hint: SITES_HINT },
+    { ...NAME[0]!, description: "scribe's full name", synonyms: ["name", "fullname", "scribe", "scribename", "employee", "employeename"] },
+    NAME[1]!,
+    NAME[2]!,
+    { key: "workEmail", label: "Work email", kind: "email", description: "company work email (usually @scribeamerica.com)", synonyms: ["workemail", "scribeamericaemail", "saemail", "companyemail", "email", "emailaddress"] },
+    { key: "personalEmail", label: "Personal email", kind: "email", description: "personal email (gmail etc.)", synonyms: ["personalemail", "personal", "homeemail", "gmail"] },
+    PHONE,
+    { key: "startDate", label: "Start date", kind: "date", description: "date the scribe started / was hired", synonyms: ["startdate", "start", "hiredate", "datehired", "hired"] },
+    { key: "lastDayAvailable", label: "Last Day Available", kind: "date", description: "last day before leaving (LDA)", synonyms: ["lda", "lastdayavailable", "lastday", "lastdate"] },
+    { key: "sites", label: "Trained sites", kind: "sites", description: "site(s) the scribe is trained for, by name", synonyms: ["sites", "site", "trainedsites", "training", "location", "locations", "clinic"] },
   ],
 };
 
-/** Column header text per field. A field left out is not read from the Sheet. */
-export const SheetMapping = z.record(z.string(), z.string().min(1));
-export type SheetMapping = Partial<Record<SheetFieldKey, string>>;
+/** Headers that may hold patient information. Never read, whatever the AI says (docs/adr/0004). */
+export const PATIENT_HEADER_RE = /patient|\bpt\b|mrn|medical record|dob|date of birth|birth ?date|diagnos|ssn|social security|insurance|chart/i;
 
-/** Lowercase letters and digits only, for comparing headers and names. */
+/** Lowercase letters and digits only, for comparing headers. */
 export function normaliseHeader(h: string): string {
   return h.toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
-/** Problems that stop a mapping being saved; empty when it is usable. */
-export function mappingProblems(target: SheetTarget, mapping: SheetMapping): string[] {
-  const out: string[] = [];
-  const allowed = new Set(SHEET_FIELDS[target].map((f) => f.key));
-  for (const k of Object.keys(mapping)) if (!allowed.has(k as SheetFieldKey)) out.push(`Unknown field "${k}".`);
-  if (!mapping.name && !(mapping.firstName && mapping.lastName)) out.push("Map Full name, or both First name and Last name.");
-  if (mapping.name && (mapping.firstName || mapping.lastName)) out.push("Map Full name or First/Last name, not both.");
-  if (target === "scribes" && !mapping.workEmail) out.push("Map Work email: it identifies each scribe.");
-  return out;
+/** 0 -> A, 25 -> Z, 26 -> AA. */
+export function columnLetter(index: number): string {
+  let n = index + 1;
+  let s = "";
+  while (n > 0) {
+    const r = (n - 1) % 26;
+    s = String.fromCharCode(65 + r) + s;
+    n = Math.floor((n - 1) / 26);
+  }
+  return s;
 }
 
-/** Suggests a column for each field from the header names. Each header is used at most once. */
-export function guessMapping(target: SheetTarget, headers: string[]): SheetMapping {
-  const used = new Set<string>();
-  const out: SheetMapping = {};
-  const norm = headers.map((h) => ({ raw: h, n: normaliseHeader(h) })).filter((h) => h.n);
-  for (const field of SHEET_FIELDS[target]) {
-    for (const syn of field.synonyms) {
-      const hit = norm.find((h) => h.n === syn && !used.has(h.raw));
-      if (hit) {
-        out[field.key] = hit.raw;
-        used.add(hit.raw);
-        break;
-      }
-    }
-  }
-  // A full-name column wins over first/last when both exist.
-  if (out.name && (out.firstName || out.lastName)) {
-    if (out.firstName && out.lastName) delete out.name;
-    else {
-      delete out.firstName;
-      delete out.lastName;
-    }
-  }
-  return out;
+/** A -> 0, AA -> 26; -1 when not a column. */
+export function columnIndex(letter: string): number {
+  if (!/^[A-Z]{1,3}$/i.test(letter)) return -1;
+  return letter.toUpperCase().split("").reduce((n, ch) => n * 26 + (ch.charCodeAt(0) - 64), 0) - 1;
 }
 
 /** Spreadsheet id and tab id (gid) from a Google Sheets link, or a bare spreadsheet id. */
@@ -134,105 +113,129 @@ export function parseSpreadsheetLink(input: string): { spreadsheetId: string; sh
   return { spreadsheetId, sheetId: gid ? Number(gid[1]) : null };
 }
 
-export function spreadsheetUrl(spreadsheetId: string, sheetId?: number | null): string {
-  return `https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit${sheetId != null ? `#gid=${sheetId}` : ""}`;
+/** Link to a spreadsheet, a tab, or one cell of a tab. */
+export function spreadsheetUrl(spreadsheetId: string, sheetId?: number | null, cell?: string): string {
+  const hash = sheetId != null ? `#gid=${sheetId}${cell ? `&range=${cell}` : ""}` : "";
+  return `https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit${hash}`;
 }
 
-// ---- API bodies -----------------------------------------------------------
+// ---- Tab Readings ------------------------------------------------------------
 
-export const SheetInspectInput = z.object({ link: z.string().min(1) });
+export interface TabColumn {
+  field: SheetFieldKey;
+  /** Column letter, e.g. "C". */
+  column: string;
+  header: string;
+}
 
-export interface SheetTab {
+/** How a tab was read: by the AI, or by header-name rules when the AI isn't available. */
+export interface TabReading {
+  sourceId: string;
+  spreadsheetTitle: string;
   sheetId: number;
   title: string;
-  rowCount: number;
+  /** Tab order in the spreadsheet. */
+  position: number;
+  kind: SheetKind | "other";
+  /** 1-based row holding the column headers. */
+  headerRow: number;
+  columns: TabColumn[];
+  by: "ai" | "rules";
+  /** One line from the reader, e.g. "Scribe roster with names, emails and trained sites". */
+  note: string;
+  /** Ale switched this tab off. */
+  excluded: boolean;
+  /** Problems with the reading itself, e.g. a column the app rejected. */
+  warnings: string[];
 }
 
-export interface SheetInspectResult {
-  spreadsheetId: string;
-  title: string;
-  tabs: SheetTab[];
-  /** The tab named in the link (gid), if any. */
-  linkedSheetId: number | null;
-}
-
-export const SheetHeadersInput = z.object({
-  spreadsheetId: z.string().min(1),
-  sheetId: z.number().int().nonnegative(),
-  headerRow: z.number().int().min(1).max(50),
-});
-
-export interface SheetHeadersResult {
-  headers: string[];
-  /** One example value per header (first data row with a value), shown to help mapping; never stored. */
-  examples: Record<string, string>;
-  dataRows: number;
-}
-
-export const SheetSourceInput = SheetHeadersInput.extend({ mapping: SheetMapping });
-export type SheetSourceInput = z.infer<typeof SheetSourceInput>;
-
-export interface SheetSource {
-  id: string;
-  target: SheetTarget;
-  spreadsheetId: string;
+/** Where a value came from. */
+export interface Provenance {
+  sourceId: string;
   spreadsheetTitle: string;
   sheetId: number;
   sheetTitle: string;
-  headerRow: number;
-  mapping: SheetMapping;
+  /** A1 cell, e.g. "C4". */
+  cell: string;
   url: string;
-  lastAppliedAt: string | null;
-  lastResult: SheetApplyResult | null;
-  /** People linked to this Sheet who were missing from it at the last apply. */
-  notInSheetCount: number;
 }
 
+// ---- Sources -------------------------------------------------------------------
+
+export const SheetConnectInput = z.object({ link: z.string().min(1) });
+export const SheetTabsInput = z.object({ excludedSheetIds: z.array(z.number().int().nonnegative()).max(200) });
+
+export interface SheetSource {
+  id: string;
+  spreadsheetId: string;
+  title: string;
+  url: string;
+  excludedSheetIds: number[];
+  /** Latest Tab Readings, from the last Check (empty before the first). */
+  tabs: TabReading[];
+  lastCheckedAt: string | null;
+  lastAppliedAt: string | null;
+}
+
+// ---- Preview / apply --------------------------------------------------------------
+
 export interface SheetFieldChange {
-  field: SheetFieldKey | "name";
+  field: SheetFieldKey;
   label: string;
   from: string | null;
   to: string;
+  source: Provenance;
 }
 
 export interface SheetChange {
-  /** Stable for the same row and values; apply only takes changes whose key still matches. */
+  /** Stable for the same record and values; apply only takes changes whose key still matches. */
   key: string;
+  target: SheetKind;
   kind: "create" | "update";
   entityId: string | null;
   name: string;
-  /** 1-based row number in the Sheet. */
-  row: number;
+  /** Rows the record was read from (one person can appear on several tabs). */
+  sources: Provenance[];
   changes: SheetFieldChange[];
-  /** Why this row can't be applied (e.g. invalid email). Empty when it can. */
+  /** Why this record can't be applied (e.g. invalid email, conflicting values). Empty when it can. */
   problems: string[];
 }
 
 export interface SheetPreview {
-  target: SheetTarget;
-  sheetTitle: string;
-  rowsRead: number;
-  unchanged: number;
+  checkedAt: string;
+  tabs: TabReading[];
+  recordsRead: Record<SheetKind, number>;
+  unchanged: Record<SheetKind, number>;
+  /** Sites first, then providers, then scribes. */
   changes: SheetChange[];
-  /** People linked to this Sheet at an earlier apply who are no longer in it. */
-  notInSheet: { entityId: string; name: string }[];
-  /** Notes about the whole Sheet, e.g. site names the app doesn't know. */
+  /** Linked at an earlier apply, missing from the Sheets now. */
+  notInSheet: { target: SheetKind; entityId: string; name: string }[];
   warnings: string[];
 }
 
-export const SheetApplyInput = z.object({ keys: z.array(z.string()).max(5000) });
+export const SheetApplyInput = z.object({ keys: z.array(z.string()).max(10000) });
 
 export interface SheetApplyResult {
   created: number;
   updated: number;
-  /** Selected changes no longer in the Sheet as previewed (the Sheet changed since). */
+  /** Selected changes no longer in the Sheets as previewed (they changed since the Check). */
   skipped: number;
   notInSheet: number;
   at: string;
 }
 
-/** Ids of people flagged "Not in Sheet", per directory. */
+/** Ids flagged "Not in Sheet", per directory. */
 export interface SheetFlags {
+  sites: string[];
   providers: string[];
   scribes: string[];
+}
+
+/** One field of a Provider, Scribe or Site and the cell it was last applied from. */
+export interface FieldProvenance {
+  field: SheetFieldKey;
+  label: string;
+  value: string;
+  source: Provenance;
+  appliedAt: string;
 }

@@ -23,7 +23,7 @@ import { useConfirm } from "@/components/confirm";
 import { useToast } from "@/components/toast";
 import { Checkbox } from "@/components/ui/checkbox";
 import { NativeSelect } from "@/components/ui/native-select";
-import { NotInSheetBadge, SheetButton, useSheetFlags } from "@/features/sheets/shared";
+import { NotInSheetBadge, SheetButton, SheetProvenance, useSheetFlags } from "@/features/sheets/shared";
 
 type Selection = { mode: "new" } | { mode: "edit"; id: string } | null;
 
@@ -52,7 +52,7 @@ export function ProvidersPage() {
         description="Clinicians your scribes work for, and their Preference Documents."
         actions={
           <div className="flex gap-2">
-            <SheetButton target="providers" />
+            <SheetButton />
             <Button onClick={() => (setSelection({ mode: "new" }), revealEditor())}>
               <Plus /> Add provider
             </Button>
@@ -270,6 +270,7 @@ function ProviderForm({ provider, onDone }: { provider?: DirectoryProvider; onDo
           </div>
         </form>
 
+        {provider && <SheetProvenance kind="providers" id={provider.id} />}
         {provider && (
           <>
             <Separator className="my-4" />

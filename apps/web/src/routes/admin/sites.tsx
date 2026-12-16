@@ -20,12 +20,14 @@ import { del, get, patch, post } from "@/lib/api";
 import { liveKey } from "@/lib/live";
 import { errorMessage } from "@/features/directory/shared";
 import { tzLabel, tzOptions } from "@/lib/timezones";
+import { NotInSheetBadge, useSheetFlags } from "@/features/sheets/shared";
 
 
 export function SitesPage() {
   const sites = useQuery({ queryKey: liveKey("site"), queryFn: () => get<Site[]>("/api/sites") });
   const providers = useQuery({ queryKey: liveKey("provider"), queryFn: () => get<DirectoryProvider[]>("/api/directory/providers") });
   const scribes = useQuery({ queryKey: liveKey("scribe"), queryFn: () => get<DirectoryScribe[]>("/api/directory/scribes") });
+  const notInSheet = useSheetFlags("sites");
   const [name, setName] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   // No onSuccess refetch needed: the live event from the API invalidates liveKey("site").
@@ -75,7 +77,10 @@ export function SitesPage() {
             ) : (
               <div key={s.id} className="flex items-center justify-between gap-4 px-4 py-2.5">
                 <div className="min-w-0">
-                  <div className="font-medium">{s.name}</div>
+                  <div className="flex items-center gap-2 font-medium">
+                    {s.name}
+                    {notInSheet.data?.has(s.id) && <NotInSheetBadge />}
+                  </div>
                   <div className="text-muted-foreground truncate text-xs">
                     {[s.address, tzLabel(s.timezone)].filter(Boolean).join(" · ")}
                   </div>

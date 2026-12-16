@@ -198,5 +198,5 @@ An audit of every screen in `apps/web` (admin and scribe views, login, public bo
 ## Not changed, worth a look later
 
 - The main JavaScript bundle is still about 480 KB before gzip (React, React Query, Zod, shared schemas).
-- Templates and Sheet Sync got the shared fixes (confirm dialogs, buttons, selects) but no layout changes.
+- Templates and the Sheets page (from main) got the shared fixes (confirm dialogs, buttons, selects) but no layout changes.
 - A visual identity beyond Kumo was offered as a separate decision.

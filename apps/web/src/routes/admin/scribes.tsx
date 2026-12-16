@@ -24,7 +24,7 @@ import { useConfirm } from "@/components/confirm";
 import { useToast } from "@/components/toast";
 import { Checkbox } from "@/components/ui/checkbox";
 import { NativeSelect } from "@/components/ui/native-select";
-import { NotInSheetBadge, SheetButton, useSheetFlags } from "@/features/sheets/shared";
+import { NotInSheetBadge, SheetButton, SheetProvenance, useSheetFlags } from "@/features/sheets/shared";
 
 type Selection = { mode: "new" } | { mode: "edit"; id: string } | null;
 
@@ -54,7 +54,7 @@ export function ScribesPage() {
         description="Contact details, Last Day Available and Site Training. Only admins see this page."
         actions={
           <div className="flex gap-2">
-            <SheetButton target="scribes" />
+            <SheetButton />
             <Button onClick={() => (setSelection({ mode: "new" }), revealEditor())}>
               <Plus /> Add scribe
             </Button>
@@ -287,6 +287,7 @@ function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (cre
           </div>
         </form>
 
+        {scribe && <SheetProvenance kind="scribes" id={scribe.id} />}
         {scribe && (
           <>
             <Separator className="my-4" />

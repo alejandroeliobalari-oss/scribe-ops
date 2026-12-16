@@ -21,7 +21,7 @@ const MetricsPage = lazy(() => import("@/routes/admin/metrics").then((m) => ({ d
 const SettingsPage = lazy(() => import("@/routes/admin/settings").then((m) => ({ default: m.SettingsPage })));
 const ReviewPage = lazy(() => import("@/routes/admin/review").then((m) => ({ default: m.ReviewPage })));
 const TasksPage = lazy(() => import("@/routes/admin/tasks").then((m) => ({ default: m.TasksPage })));
-const SheetSyncPage = lazy(() => import("@/routes/admin/sheet-sync").then((m) => ({ default: m.SheetSyncPage })));
+const SheetsPage = lazy(() => import("@/routes/admin/sheets").then((m) => ({ default: m.SheetsPage })));
 const MyShiftsPage = lazy(() => import("@/routes/scribe/my-shifts").then((m) => ({ default: m.MyShiftsPage })));
 const ScribeOpenShiftsPage = lazy(() => import("@/routes/scribe/open-shifts").then((m) => ({ default: m.ScribeOpenShiftsPage })));
 const ProviderDocsPage = lazy(() => import("@/routes/scribe/provider-docs").then((m) => ({ default: m.ProviderDocsPage })));
@@ -74,9 +74,8 @@ export function App() {
                   <Route path="review" element={<ReviewPage />} />
                   <Route path="tasks" element={<TasksPage />} />
                   <Route path="scribes" element={<ScribesPage />} />
-                  <Route path="scribes/sheet" element={<SheetSyncPage target="scribes" />} />
                   <Route path="providers" element={<ProvidersPage />} />
-                  <Route path="providers/sheet" element={<SheetSyncPage target="providers" />} />
+                  <Route path="sheets" element={<SheetsPage />} />
                   <Route path="sites" element={<SitesPage />} />
                   <Route path="meetings" element={<MeetingsPage />} />
                   <Route path="templates" element={<TemplatesPage />} />
