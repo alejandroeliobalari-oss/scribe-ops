@@ -1,0 +1,128 @@
+/**
+ * Shift reads and single-Shift edits. Owned by workstream: Shift calendar and weekly patterns.
+ * Other modules may call updateShift() to change a Shift and get the right domain events.
+ */
+import { and, asc, eq, gte, isNull, lt, type SQL } from "drizzle-orm";
+import { HTTPException } from "hono/http-exception";
+import type { DomainEvent, ShiftPatch, ShiftQuery, ShiftView } from "@scribe-ops/shared";
+import { nowIso, schema, type DB } from "../db/client";
+
+const t = schema.shifts;
+
+export function shiftViewQuery(d: DB, where: SQL | undefined) {
+  return d
+    .select({
+      id: t.id,
+      providerId: t.providerId,
+      providerName: schema.providers.name,
+      siteId: t.siteId,
+      siteName: schema.sites.name,
+      siteTimezone: schema.sites.timezone,
+      scribeId: t.scribeId,
+      scribeName: schema.scribes.name,
+      startsAt: t.startsAt,
+      endsAt: t.endsAt,
+      status: t.status,
+      fillMode: t.fillMode,
+      patternId: t.patternId,
+      isException: t.isException,
+      notes: t.notes,
+    })
+    .from(t)
+    .innerJoin(schema.providers, eq(schema.providers.id, t.providerId))
+    .innerJoin(schema.sites, eq(schema.sites.id, t.siteId))
+    .leftJoin(schema.scribes, eq(schema.scribes.id, t.scribeId))
+    .where(where)
+    .orderBy(asc(t.startsAt), asc(schema.sites.name));
+}
+
+/** Shifts overlapping [from, to) for the calendar. */
+export async function listShifts(d: DB, orgId: string, q: ShiftQuery): Promise<ShiftView[]> {
+  const conds = [eq(t.orgId, orgId), lt(t.startsAt, q.to), gte(t.endsAt, q.from)];
+  if (q.siteId) conds.push(eq(t.siteId, q.siteId));
+  if (q.providerId) conds.push(eq(t.providerId, q.providerId));
+  if (q.scribeId === "open") conds.push(isNull(t.scribeId));
+  else if (q.scribeId) conds.push(eq(t.scribeId, q.scribeId));
+  return shiftViewQuery(d, and(...conds));
+}
+
+export async function getShiftView(d: DB, orgId: string, id: string): Promise<ShiftView | undefined> {
+  const rows = await shiftViewQuery(d, and(eq(t.orgId, orgId), eq(t.id, id)));
+  return rows[0];
+}
+
+/** Checks that referenced provider/site/scribe belong to the org. */
+export async function assertRefs(
+  d: DB,
+  orgId: string,
+  refs: { providerId?: string; siteId?: string; scribeId?: string | null },
+): Promise<void> {
+  const check = async (table: typeof schema.providers | typeof schema.sites | typeof schema.scribes, id: string, what: string) => {
+    const row = await d.select({ id: table.id }).from(table).where(and(eq(table.id, id), eq(table.orgId, orgId))).get();
+    if (!row) throw new HTTPException(400, { res: Response.json({ error: "invalid_input", message: `Unknown ${what}` }, { status: 400 }) });
+  };
+  if (refs.providerId) await check(schema.providers, refs.providerId, "provider");
+  if (refs.siteId) await check(schema.sites, refs.siteId, "site");
+  if (refs.scribeId) await check(schema.scribes, refs.scribeId, "scribe");
+}
+
+export function badRequest(message: string): never {
+  throw new HTTPException(400, { res: Response.json({ error: "invalid_input", message }, { status: 400 }) });
+}
+
+/** The domain events a Scribe change on a Shift produces. */
+export function scribeChangeEvents(shiftId: string, from: string | null, to: string | null): DomainEvent[] {
+  if (from === to) return [];
+  const events: DomainEvent[] = [{ type: "shift.scribe_changed", shiftId, fromScribeId: from, toScribeId: to }];
+  if (!to) events.push({ type: "shift.opened", shiftId });
+  else if (!from) events.push({ type: "shift.filled", shiftId, scribeId: to });
+  return events;
+}
+
+/**
+ * Applies an Admin edit to one Shift. A generated Shift becomes an exception, so the
+ * generator never overwrites it. Returns the domain events to publish (none for a
+ * cancelled Shift, which no longer needs a Scribe).
+ */
+export async function updateShift(
+  d: DB,
+  orgId: string,
+  id: string,
+  patch: ShiftPatch,
+): Promise<{ row: typeof t.$inferSelect; events: DomainEvent[] } | null> {
+  const before = await d.select().from(t).where(and(eq(t.id, id), eq(t.orgId, orgId))).get();
+  if (!before) return null;
+  await assertRefs(d, orgId, patch);
+
+  const startsAt = patch.startsAt ?? before.startsAt;
+  const endsAt = patch.endsAt ?? before.endsAt;
+  if (endsAt <= startsAt) badRequest("A shift must end after it starts.");
+
+  const now = nowIso();
+  const scribeId = patch.scribeId === undefined ? before.scribeId : patch.scribeId;
+  const cancelled = patch.state ? patch.state === "cancelled" : before.status === "cancelled";
+  const status = cancelled ? "cancelled" : scribeId ? "assigned" : "open";
+
+  const set: Partial<typeof t.$inferInsert> = {
+    providerId: patch.providerId ?? before.providerId,
+    siteId: patch.siteId ?? before.siteId,
+    scribeId,
+    startsAt,
+    endsAt,
+    status,
+    fillMode: patch.fillMode ?? before.fillMode,
+    notes: patch.notes === undefined ? before.notes : patch.notes,
+    isException: before.patternId ? true : before.isException,
+    patternStartsAt: before.patternId ? (before.patternStartsAt ?? before.startsAt) : before.patternStartsAt,
+  };
+  if (status === "open" && before.status !== "open") set.openedAt = now;
+  if (status === "assigned" && before.status !== "assigned") set.filledAt = now;
+
+  const [row] = await d.update(t).set(set).where(and(eq(t.id, id), eq(t.orgId, orgId))).returning();
+  const events: DomainEvent[] = [];
+  if (status !== "cancelled") {
+    if (before.status === "cancelled" && !scribeId) events.push({ type: "shift.opened", shiftId: id });
+    else events.push(...scribeChangeEvents(id, before.status === "cancelled" ? null : before.scribeId, scribeId));
+  }
+  return { row: row!, events };
+}

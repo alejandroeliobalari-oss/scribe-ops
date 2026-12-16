@@ -124,6 +124,8 @@ export const shifts = sqliteTable(
     status: text("status", { enum: ["assigned", "open", "cancelled"] }).notNull(),
     fillMode: text("fill_mode", { enum: ["request", "first_claim"] }).notNull().default("request"),
     patternId: text("pattern_id").references(() => weeklyPatterns.id),
+    /** The slot a Weekly Pattern generated this Shift for (its original starts_at); kept when the Admin moves the Shift, so the generator never recreates it. */
+    patternStartsAt: text("pattern_starts_at"),
     isException: integer("is_exception", { mode: "boolean" }).notNull().default(false),
     openedAt: text("opened_at"),
     filledAt: text("filled_at"),
@@ -133,6 +135,7 @@ export const shifts = sqliteTable(
   (t) => [
     index("shifts_org_starts_idx").on(t.orgId, t.startsAt),
     uniqueIndex("shifts_pattern_start_uq").on(t.patternId, t.startsAt),
+    uniqueIndex("shifts_pattern_slot_uq").on(t.patternId, t.patternStartsAt),
   ],
 );
 

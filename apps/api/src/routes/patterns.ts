@@ -1,5 +1,105 @@
 /** Owned by workstream: Shift calendar and weekly patterns. Weekly Pattern CRUD and Shift generation. */
 import { Hono } from "hono";
+import { and, asc, eq } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
+import { WeeklyPatternInput, type WeeklyPatternView } from "@scribe-ops/shared";
+import { requireAdmin } from "../auth/session";
+import { db, newId, schema, type DB } from "../db/client";
+import { emitLive } from "../live/hub";
+import { publish } from "../events/bus";
 import type { AppEnv } from "../env";
+import { assertRefs, badRequest } from "../shifts/service";
+import { generateAll, removePattern, syncPattern, type SyncOutcome } from "../shifts/generate";
+import type { Context } from "hono";
 
-export const patternRoutes = new Hono<AppEnv>();
+const t = schema.weeklyPatterns;
+
+function validate(p: { startTime: string; endTime: string; validFrom: string; validUntil: string | null }) {
+  if (p.startTime === p.endTime) badRequest("Start and end time can't be the same.");
+  if (p.validUntil && p.validUntil < p.validFrom) badRequest("“Until” must be on or after “From”.");
+}
+
+/** Live events + domain events for a generator run. */
+function announce(c: Context<AppEnv>, orgId: string, r: SyncOutcome) {
+  if (r.touchedIds.length) {
+    // One live event is enough: clients invalidate every "shift" query on any shift event.
+    c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "shift", id: r.touchedIds[0]!, op: "update" }));
+  }
+  for (const e of r.events) publish(c.executionCtx, { env: c.env, orgId }, e);
+}
+
+const summary = (r: SyncOutcome) => ({ created: r.created, updated: r.updated, removed: r.removed });
+
+async function listViews(d: DB, orgId: string): Promise<WeeklyPatternView[]> {
+  const scribe = alias(schema.scribes, "scribe");
+  const rows = await d
+    .select({
+      id: t.id,
+      providerId: t.providerId,
+      providerName: schema.providers.name,
+      siteId: t.siteId,
+      siteName: schema.sites.name,
+      scribeId: t.scribeId,
+      scribeName: scribe.name,
+      weekdays: t.weekdays,
+      startTime: t.startTime,
+      endTime: t.endTime,
+      validFrom: t.validFrom,
+      validUntil: t.validUntil,
+    })
+    .from(t)
+    .innerJoin(schema.providers, eq(schema.providers.id, t.providerId))
+    .innerJoin(schema.sites, eq(schema.sites.id, t.siteId))
+    .leftJoin(scribe, eq(scribe.id, t.scribeId))
+    .where(eq(t.orgId, orgId))
+    .orderBy(asc(schema.sites.name), asc(schema.providers.name), asc(t.startTime));
+  return rows;
+}
+
+export const patternRoutes = new Hono<AppEnv>()
+  .get("/", requireAdmin(), async (c) => c.json(await listViews(db(c.env.DB), c.var.user.orgId)))
+  .post("/", requireAdmin(), async (c) => {
+    const input = WeeklyPatternInput.parse(await c.req.json());
+    validate(input);
+    const d = db(c.env.DB);
+    const orgId = c.var.user.orgId;
+    await assertRefs(d, orgId, input);
+    const [row] = await d.insert(t).values({ id: newId("pat"), orgId, ...input }).returning();
+    const r = await syncPattern(d, row!);
+    c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "weekly_pattern", id: row!.id, op: "create" }));
+    announce(c, orgId, r);
+    return c.json({ pattern: row, generated: summary(r) }, 201);
+  })
+  .patch("/:id", requireAdmin(), async (c) => {
+    const input = WeeklyPatternInput.partial().parse(await c.req.json());
+    const d = db(c.env.DB);
+    const orgId = c.var.user.orgId;
+    const id = c.req.param("id");
+    const before = await d.select().from(t).where(and(eq(t.id, id), eq(t.orgId, orgId))).get();
+    if (!before) return c.json({ error: "not_found" }, 404);
+    validate({ ...before, ...input });
+    await assertRefs(d, orgId, input);
+    const [row] = await d.update(t).set(input).where(and(eq(t.id, id), eq(t.orgId, orgId))).returning();
+    const r = await syncPattern(d, row!, { previous: before });
+    c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "weekly_pattern", id, op: "update" }));
+    announce(c, orgId, r);
+    return c.json({ pattern: row, generated: summary(r) });
+  })
+  .delete("/:id", requireAdmin(), async (c) => {
+    const d = db(c.env.DB);
+    const orgId = c.var.user.orgId;
+    const id = c.req.param("id");
+    const row = await d.select().from(t).where(and(eq(t.id, id), eq(t.orgId, orgId))).get();
+    if (!row) return c.json({ error: "not_found" }, 404);
+    const gone = await removePattern(d, row);
+    c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "weekly_pattern", id, op: "delete" }));
+    c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "shift", id: gone[0] ?? id, op: "delete" }));
+    return c.body(null, 204);
+  })
+  /** Runs the generator for the whole org now (it also runs daily on the cron). */
+  .post("/generate", requireAdmin(), async (c) => {
+    const orgId = c.var.user.orgId;
+    const r = await generateAll(db(c.env.DB), orgId);
+    announce(c, orgId, r);
+    return c.json(summary(r));
+  });

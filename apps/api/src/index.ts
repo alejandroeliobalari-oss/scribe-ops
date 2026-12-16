@@ -20,6 +20,8 @@ import { widgetRoutes } from "./routes/widget";
 import { assistantRoutes } from "./routes/assistant";
 import { taskRoutes } from "./routes/tasks";
 import "./events/subscribers";
+import { db } from "./db/client";
+import { GENERATOR_CRON, generateAll } from "./shifts/generate";
 
 export { LiveHub } from "./live/hub";
 
@@ -64,5 +66,8 @@ export type Api = typeof api;
 export default {
   fetch: app.fetch,
   /** Cron Triggers (e.g. day-before Shift Reminders) are added by the email workstream. */
-  async scheduled(_event: ScheduledController, _env: AppEnv["Bindings"], _ctx: ExecutionContext) {},
+  async scheduled(event: ScheduledController, env: AppEnv["Bindings"], ctx: ExecutionContext) {
+    // Shift generator: keeps Weekly Patterns materialised GENERATION_WEEKS ahead.
+    if (event.cron === GENERATOR_CRON) ctx.waitUntil(generateAll(db(env.DB)));
+  },
 } satisfies ExportedHandler<AppEnv["Bindings"]>;
