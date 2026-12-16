@@ -1,0 +1,29 @@
+{
+  "name": "@scribe-ops/api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --local --port 8787",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc -p .",
+    "test": "vitest run",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate:local": "wrangler d1 migrations apply scribe-ops --local",
+    "db:seed:local": "tsx scripts/seed.ts > .wrangler/seed.sql && wrangler d1 execute scribe-ops --local --file .wrangler/seed.sql"
+  },
+  "dependencies": {
+    "@scribe-ops/shared": "workspace:*",
+    "arctic": "^3.7.0",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^5.0.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261214.1",
+    "drizzle-kit": "^0.31.11",
+    "tsx": "^4.20.0",
+    "typescript": "5.9.3",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.175.0"
+  }
+}

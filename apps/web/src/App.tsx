@@ -1,0 +1,65 @@
+import { BrowserRouter, Navigate, Route, Routes } from "react-router";
+import { Skeleton } from "@/components/ui/skeleton";
+import { AppShell } from "@/layouts/app-shell";
+import { MeProvider, useMeQuery } from "@/lib/auth";
+import { useLiveSync } from "@/lib/live";
+import { LoginPage } from "@/routes/login";
+import { CalendarPage } from "@/routes/admin/calendar";
+import { AdminOpenShiftsPage } from "@/routes/admin/open-shifts";
+import { ScribesPage } from "@/routes/admin/scribes";
+import { ProvidersPage } from "@/routes/admin/providers";
+import { SitesPage } from "@/routes/admin/sites";
+import { MeetingsPage } from "@/routes/admin/meetings";
+import { TemplatesPage } from "@/routes/admin/templates";
+import { MetricsPage } from "@/routes/admin/metrics";
+import { SettingsPage } from "@/routes/admin/settings";
+import { ReviewPage } from "@/routes/admin/review";
+import { TasksPage } from "@/routes/admin/tasks";
+import { MyShiftsPage } from "@/routes/scribe/my-shifts";
+import { ScribeOpenShiftsPage } from "@/routes/scribe/open-shifts";
+
+export function App() {
+  const me = useMeQuery();
+  useLiveSync(!!me.data);
+
+  if (me.isPending) return <Skeleton className="m-8 h-8 w-48" />;
+
+  return (
+    <BrowserRouter>
+      {!me.data ? (
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="*" element={<Navigate to="/login" replace />} />
+        </Routes>
+      ) : (
+        <MeProvider me={me.data}>
+          <Routes>
+            <Route element={<AppShell />}>
+              {me.data.role === "admin" ? (
+                <>
+                  <Route index element={<CalendarPage />} />
+                  <Route path="open-shifts" element={<AdminOpenShiftsPage />} />
+                  <Route path="review" element={<ReviewPage />} />
+                  <Route path="tasks" element={<TasksPage />} />
+                  <Route path="scribes" element={<ScribesPage />} />
+                  <Route path="providers" element={<ProvidersPage />} />
+                  <Route path="sites" element={<SitesPage />} />
+                  <Route path="meetings" element={<MeetingsPage />} />
+                  <Route path="templates" element={<TemplatesPage />} />
+                  <Route path="metrics" element={<MetricsPage />} />
+                  <Route path="settings" element={<SettingsPage />} />
+                </>
+              ) : (
+                <>
+                  <Route index element={<MyShiftsPage />} />
+                  <Route path="open-shifts" element={<ScribeOpenShiftsPage />} />
+                </>
+              )}
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Route>
+          </Routes>
+        </MeProvider>
+      )}
+    </BrowserRouter>
+  );
+}

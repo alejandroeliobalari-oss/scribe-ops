@@ -1,0 +1,76 @@
+/**
+ * Prints SQL that fills a local database with fake data (no real people, no patient info).
+ * Usage: pnpm db:seed:local. Sign in locally as admin@scribeamerica.com via /auth/dev-login.
+ */
+const q = (v: string | number | boolean | null) =>
+  v === null ? "NULL" : typeof v === "number" ? String(v) : typeof v === "boolean" ? (v ? "1" : "0") : `'${String(v).replace(/'/g, "''")}'`;
+const insert = (table: string, row: Record<string, string | number | boolean | null>) =>
+  `INSERT OR IGNORE INTO ${table} (${Object.keys(row).join(", ")}) VALUES (${Object.values(row).map(q).join(", ")});`;
+
+const org = "org_demo";
+const out: string[] = [];
+out.push(insert("orgs", { id: org, name: "Demo scribe team" }));
+out.push(insert("users", { id: "usr_admin", org_id: org, email: "admin@scribeamerica.com", name: "Demo Admin", role: "admin" }));
+
+const sites = [
+  ["site_north", "North Clinic"],
+  ["site_central", "Central Hospital ED"],
+  ["site_east", "East Urgent Care"],
+] as const;
+for (const [id, name] of sites) out.push(insert("sites", { id, org_id: org, name, timezone: "America/New_York" }));
+
+const providers = [
+  ["prv_1", "Dr. Avery Lin", "Family Medicine", "site_north"],
+  ["prv_2", "Dr. Jordan Patel", "Emergency Medicine", "site_central"],
+  ["prv_3", "Dr. Casey Moreno", "Emergency Medicine", "site_central"],
+  ["prv_4", "Dr. Riley Okafor", "Urgent Care", "site_east"],
+  ["prv_5", "Dr. Morgan Reyes", "Internal Medicine", "site_north"],
+] as const;
+for (const [id, name, specialty, site] of providers) {
+  out.push(insert("providers", { id, org_id: org, name, specialty, email: `${id}@example.com` }));
+  out.push(insert("provider_sites", { provider_id: id, site_id: site }));
+}
+
+const scribes = ["Sam Rivera", "Taylor Kim", "Jamie Brooks", "Alex Chen", "Drew Nguyen", "Quinn Foster"];
+scribes.forEach((name, i) => {
+  const id = `scr_${i + 1}`;
+  const handle = name.toLowerCase().replace(" ", ".");
+  out.push(
+    insert("scribes", {
+      id, org_id: org, name, work_email: `${handle}@scribeamerica.com`,
+      personal_email: `${handle}@example.com`, phone: `555-010${i}`, active: true,
+    }),
+  );
+  out.push(insert("site_trainings", { scribe_id: id, site_id: sites[i % 3]![0] }));
+  if (i % 2 === 0) out.push(insert("site_trainings", { scribe_id: id, site_id: sites[(i + 1) % 3]![0] }));
+});
+
+out.push(insert("weekly_patterns", {
+  id: "pat_1", org_id: org, provider_id: "prv_1", site_id: "site_north", weekdays: "[1,3,5]",
+  start_time: "08:00", end_time: "17:00", scribe_id: "scr_1", valid_from: "2027-01-01", valid_until: null,
+}));
+out.push(insert("weekly_patterns", {
+  id: "pat_2", org_id: org, provider_id: "prv_2", site_id: "site_central", weekdays: "[2,4]",
+  start_time: "07:00", end_time: "19:00", scribe_id: null, valid_from: "2027-01-01", valid_until: null,
+}));
+
+// A few concrete Shifts so screens have something to show before the generator exists.
+const day = (offset: number, hh: string) => {
+  const d = new Date(Date.now() + offset * 86400000);
+  return `${d.toISOString().slice(0, 10)}T${hh}:00.000Z`;
+};
+[
+  ["shf_1", "prv_1", "site_north", "scr_1", 0, "assigned"],
+  ["shf_2", "prv_2", "site_central", null, 0, "open"],
+  ["shf_3", "prv_3", "site_central", "scr_3", 1, "assigned"],
+  ["shf_4", "prv_4", "site_east", null, 2, "open"],
+  ["shf_5", "prv_5", "site_north", "scr_5", 3, "assigned"],
+].forEach(([id, prv, site, scr, off, status]) =>
+  out.push(insert("shifts", {
+    id: id as string, org_id: org, provider_id: prv as string, site_id: site as string, scribe_id: scr as string | null,
+    starts_at: day(off as number, "13"), ends_at: day(off as number, "22"), status: status as string,
+    fill_mode: "request", opened_at: status === "open" ? new Date().toISOString() : null,
+  })),
+);
+
+console.log(out.join("\n"));

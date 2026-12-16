@@ -1,0 +1,16 @@
+{
+  "name": "scribe-ops",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "dev": "pnpm -r --parallel dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "db:migrate:local": "pnpm --filter @scribe-ops/api db:migrate:local",
+    "db:seed:local": "pnpm --filter @scribe-ops/api db:seed:local"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

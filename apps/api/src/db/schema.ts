@@ -1,0 +1,279 @@
+/**
+ * Database schema. Entity names follow GLOSSARY.md. Every org-owned table
+ * carries org_id, and every query must filter on it (see routes/_scoped.ts).
+ * Never add a column for patient information (docs/adr/0004).
+ */
+import { sql } from "drizzle-orm";
+import { integer, primaryKey, sqliteTable, text, index, uniqueIndex } from "drizzle-orm/sqlite-core";
+
+const id = () => text("id").primaryKey();
+const orgId = () => text("org_id").notNull().references(() => orgs.id);
+const createdAt = () => text("created_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`);
+
+export const orgs = sqliteTable("orgs", {
+  id: id(),
+  name: text("name").notNull(),
+  createdAt: createdAt(),
+});
+
+export const users = sqliteTable(
+  "users",
+  {
+    id: id(),
+    orgId: orgId(),
+    email: text("email").notNull(),
+    name: text("name").notNull(),
+    role: text("role", { enum: ["admin", "scribe"] }).notNull(),
+    googleSub: text("google_sub"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("users_email_uq").on(t.email)],
+);
+
+export const sessions = sqliteTable("sessions", {
+  /** SHA-256 of the session token; the raw token is only in the cookie/bearer header. */
+  id: id(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  expiresAt: integer("expires_at").notNull(),
+});
+
+export const sites = sqliteTable("sites", {
+  id: id(),
+  orgId: orgId(),
+  name: text("name").notNull(),
+  address: text("address"),
+  timezone: text("timezone").notNull().default("America/New_York"),
+  createdAt: createdAt(),
+});
+
+export const providers = sqliteTable("providers", {
+  id: id(),
+  orgId: orgId(),
+  name: text("name").notNull(),
+  email: text("email"),
+  phone: text("phone"),
+  specialty: text("specialty"),
+  createdAt: createdAt(),
+});
+
+export const providerSites = sqliteTable(
+  "provider_sites",
+  {
+    providerId: text("provider_id").notNull().references(() => providers.id, { onDelete: "cascade" }),
+    siteId: text("site_id").notNull().references(() => sites.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.providerId, t.siteId] })],
+);
+
+export const scribes = sqliteTable(
+  "scribes",
+  {
+    id: id(),
+    orgId: orgId(),
+    userId: text("user_id").references(() => users.id),
+    name: text("name").notNull(),
+    workEmail: text("work_email").notNull(),
+    personalEmail: text("personal_email"),
+    phone: text("phone"),
+    startDate: text("start_date"),
+    /** Last Day Available: the scribe's last day before leaving. Null when unknown/not leaving. */
+    lastDayAvailable: text("last_day_available"),
+    /** When the scribe last confirmed their LDA (directly or via an approved Suggestion). */
+    ldaConfirmedAt: text("lda_confirmed_at"),
+    active: integer("active", { mode: "boolean" }).notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("scribes_work_email_uq").on(t.workEmail)],
+);
+
+export const siteTrainings = sqliteTable(
+  "site_trainings",
+  {
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    siteId: text("site_id").notNull().references(() => sites.id, { onDelete: "cascade" }),
+    trainedOn: text("trained_on"),
+  },
+  (t) => [primaryKey({ columns: [t.scribeId, t.siteId] })],
+);
+
+export const weeklyPatterns = sqliteTable("weekly_patterns", {
+  id: id(),
+  orgId: orgId(),
+  providerId: text("provider_id").notNull().references(() => providers.id),
+  siteId: text("site_id").notNull().references(() => sites.id),
+  /** JSON array of weekday numbers, 0 = Sunday. */
+  weekdays: text("weekdays", { mode: "json" }).$type<number[]>().notNull(),
+  startTime: text("start_time").notNull(),
+  endTime: text("end_time").notNull(),
+  scribeId: text("scribe_id").references(() => scribes.id),
+  validFrom: text("valid_from").notNull(),
+  validUntil: text("valid_until"),
+  createdAt: createdAt(),
+});
+
+export const shifts = sqliteTable(
+  "shifts",
+  {
+    id: id(),
+    orgId: orgId(),
+    providerId: text("provider_id").notNull().references(() => providers.id),
+    siteId: text("site_id").notNull().references(() => sites.id),
+    scribeId: text("scribe_id").references(() => scribes.id),
+    startsAt: text("starts_at").notNull(),
+    endsAt: text("ends_at").notNull(),
+    status: text("status", { enum: ["assigned", "open", "cancelled"] }).notNull(),
+    fillMode: text("fill_mode", { enum: ["request", "first_claim"] }).notNull().default("request"),
+    patternId: text("pattern_id").references(() => weeklyPatterns.id),
+    isException: integer("is_exception", { mode: "boolean" }).notNull().default(false),
+    openedAt: text("opened_at"),
+    filledAt: text("filled_at"),
+    notes: text("notes"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("shifts_org_starts_idx").on(t.orgId, t.startsAt),
+    uniqueIndex("shifts_pattern_start_uq").on(t.patternId, t.startsAt),
+  ],
+);
+
+const requestStatus = () =>
+  text("status", { enum: ["pending", "approved", "denied", "withdrawn"] }).notNull().default("pending");
+
+export const shiftRequests = sqliteTable("shift_requests", {
+  id: id(),
+  orgId: orgId(),
+  shiftId: text("shift_id").notNull().references(() => shifts.id, { onDelete: "cascade" }),
+  scribeId: text("scribe_id").notNull().references(() => scribes.id),
+  status: requestStatus(),
+  createdAt: createdAt(),
+});
+
+export const dropRequests = sqliteTable("drop_requests", {
+  id: id(),
+  orgId: orgId(),
+  shiftId: text("shift_id").notNull().references(() => shifts.id, { onDelete: "cascade" }),
+  scribeId: text("scribe_id").notNull().references(() => scribes.id),
+  reason: text("reason"),
+  isCallOut: integer("is_call_out", { mode: "boolean" }).notNull().default(false),
+  status: requestStatus(),
+  createdAt: createdAt(),
+});
+
+export const preferenceDocuments = sqliteTable("preference_documents", {
+  id: id(),
+  orgId: orgId(),
+  providerId: text("provider_id").notNull().references(() => providers.id, { onDelete: "cascade" }),
+  fileName: text("file_name").notNull(),
+  contentType: text("content_type").notNull(),
+  sizeBytes: integer("size_bytes").notNull(),
+  /** Key of the object in the DOCS R2 bucket. */
+  r2Key: text("r2_key").notNull(),
+  uploadedBy: text("uploaded_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+});
+
+export const introMeetings = sqliteTable("intro_meetings", {
+  id: id(),
+  orgId: orgId(),
+  scribeId: text("scribe_id").notNull().references(() => scribes.id),
+  status: text("status", { enum: ["link_sent", "booked", "done", "cancelled"] }).notNull(),
+  /** Hash of the Booking Link token. */
+  bookingTokenHash: text("booking_token_hash"),
+  startsAt: text("starts_at"),
+  calendarEventId: text("calendar_event_id"),
+  createdAt: createdAt(),
+});
+
+/** Reusable email text. System templates (key set) drive automatic emails; others are for manual sends. */
+export const emailTemplates = sqliteTable(
+  "email_templates",
+  {
+    id: id(),
+    orgId: orgId(),
+    /** Fixed key for templates the app sends automatically; null for custom ones. */
+    systemKey: text("system_key", { enum: ["provider_notice", "shift_reminder", "booking_invite", "lda_request"] }),
+    name: text("name").notNull(),
+    subject: text("subject").notNull(),
+    /** Body with {{placeholders}}, e.g. {{provider.name}}, {{shift.date}}. */
+    body: text("body").notNull(),
+    updatedAt: text("updated_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("email_templates_org_system_uq").on(t.orgId, t.systemKey)],
+);
+
+/** A to-do for the Admin, created by hand or from an approved Suggestion. */
+export const tasks = sqliteTable(
+  "tasks",
+  {
+    id: id(),
+    orgId: orgId(),
+    title: text("title").notNull(),
+    /** Summary only; never raw email text or patient information. */
+    details: text("details"),
+    status: text("status", { enum: ["open", "done", "dismissed"] }).notNull().default("open"),
+    dueDate: text("due_date"),
+    source: text("source", { enum: ["manual", "email"] }).notNull().default("manual"),
+    providerId: text("provider_id").references(() => providers.id),
+    scribeId: text("scribe_id").references(() => scribes.id),
+    shiftId: text("shift_id").references(() => shifts.id),
+    /** Gmail message id the task came from, for "open in Gmail". */
+    gmailMessageId: text("gmail_message_id"),
+    completedAt: text("completed_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("tasks_org_status_idx").on(t.orgId, t.status)],
+);
+
+/**
+ * A change the AI proposes after reading an email. Nothing changes until the
+ * Admin approves it (docs/adr/0006). payload holds the proposed change, typed by kind.
+ */
+export const suggestions = sqliteTable(
+  "suggestions",
+  {
+    id: id(),
+    orgId: orgId(),
+    kind: text("kind", {
+      enum: ["lda_update", "create_task", "drop_request", "shift_request", "provider_contact_update", "preference_note", "new_scribe"],
+    }).notNull(),
+    status: text("status", { enum: ["pending", "approved", "rejected", "expired"] }).notNull().default("pending"),
+    /** One-line, human-readable description shown in the review queue. */
+    summary: text("summary").notNull(),
+    /** AI's short reason, quoting at most a phrase of the source (no patient information). */
+    rationale: text("rationale"),
+    payload: text("payload", { mode: "json" }).$type<Record<string, unknown>>().notNull(),
+    confidence: integer("confidence"),
+    gmailMessageId: text("gmail_message_id"),
+    scribeId: text("scribe_id").references(() => scribes.id),
+    providerId: text("provider_id").references(() => providers.id),
+    decidedBy: text("decided_by").references(() => users.id),
+    decidedAt: text("decided_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("suggestions_org_status_idx").on(t.orgId, t.status),
+    uniqueIndex("suggestions_message_kind_uq").on(t.gmailMessageId, t.kind),
+  ],
+);
+
+/** Gmail messages already processed, so the AI never reads one twice. Stores ids only. */
+export const processedEmails = sqliteTable("processed_emails", {
+  gmailMessageId: text("gmail_message_id").primaryKey(),
+  orgId: orgId(),
+  outcome: text("outcome", { enum: ["suggestions", "ignored", "error"] }).notNull(),
+  processedAt: createdAt(),
+});
+
+export const automationLog = sqliteTable(
+  "automation_log",
+  {
+    id: id(),
+    orgId: orgId(),
+    kind: text("kind", { enum: ["provider_notice", "shift_reminder", "announcement", "booking_invite", "lda_request", "suggestion_approved", "task_from_email"] }).notNull(),
+    /** Shift, scribe or meeting the automation was about. */
+    subjectId: text("subject_id"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("automation_org_created_idx").on(t.orgId, t.createdAt)],
+);
