@@ -22,7 +22,7 @@ export function newToken(): string {
   return base64url(crypto.getRandomValues(new Uint8Array(32)));
 }
 
-/** Creates a session and returns the raw token (cookie for web, bearer for the Android widget). */
+/** Creates a session and returns the raw token (sent as a cookie; also accepted as a bearer token). */
 export async function createSession(c: Context<AppEnv>, userId: string): Promise<string> {
   const token = newToken();
   await db(c.env.DB)

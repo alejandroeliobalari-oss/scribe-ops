@@ -1,6 +1,6 @@
 /**
  * Fetch wrapper for the Worker API. Same-origin in dev (Vite proxy);
- * set VITE_API_URL when the API is on another origin (Mac/Android wrappers).
+ * set VITE_API_URL when the API is on another origin.
  */
 export const API_URL: string = import.meta.env.VITE_API_URL ?? "";
 

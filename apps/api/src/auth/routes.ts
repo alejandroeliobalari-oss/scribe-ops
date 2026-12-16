@@ -6,7 +6,7 @@ import { z } from "zod";
 import { db, newId, schema } from "../db/client";
 import type { AppEnv } from "../env";
 import { decideAdmission } from "./admission";
-import { createSession, destroySession, requireUser } from "./session";
+import { createSession, destroySession } from "./session";
 
 const STATE_COOKIE = "so_oauth_state";
 const VERIFIER_COOKIE = "so_oauth_verifier";
@@ -122,11 +122,6 @@ export const authRoutes = new Hono<AppEnv>()
     if (!result.ok) return c.json({ error: result.reason }, 403);
     const token = await createSession(c, result.userId);
     return c.json({ ok: true, token });
-  })
-  /** Issues a bearer token for native clients (Android widget) from an existing cookie session. */
-  .post("/token", requireUser(), async (c) => {
-    const token = await createSession(c, c.var.user.userId);
-    return c.json({ token });
   })
   .post("/logout", async (c) => {
     await destroySession(c);

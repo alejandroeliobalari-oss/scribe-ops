@@ -8,7 +8,7 @@ import { post } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { ADMIN_NAV, SCRIBE_NAV } from "@/routes/nav";
 
-/** Sidebar on desktop, bottom tab bar on phones (Android wrapper). */
+/** Sidebar on desktop, bottom tab bar on phones. */
 export function AppShell() {
   const me = useMe();
   const qc = useQueryClient();

@@ -16,7 +16,6 @@ import { bookingRoutes } from "./routes/booking";
 import { directoryRoutes } from "./routes/directory";
 import { documentRoutes } from "./routes/documents";
 import { metricsRoutes } from "./routes/metrics";
-import { widgetRoutes } from "./routes/widget";
 import { assistantRoutes } from "./routes/assistant";
 import { taskRoutes } from "./routes/tasks";
 import "./events/subscribers";
@@ -26,7 +25,7 @@ export { LiveHub } from "./live/hub";
 const app = new Hono<AppEnv>();
 
 app.use("*", async (c, next) => {
-  const allowed = [c.env.APP_URL, "capacitor://localhost", "https://localhost", "tauri://localhost", "http://tauri.localhost"];
+  const allowed = [c.env.APP_URL];
   return cors({ origin: (o) => (allowed.includes(o) ? o : null), credentials: true })(c, next);
 });
 
@@ -54,7 +53,6 @@ const api = new Hono<AppEnv>()
   .route("/directory", directoryRoutes)
   .route("/documents", documentRoutes)
   .route("/metrics", metricsRoutes)
-  .route("/widget", widgetRoutes)
   .route("/assistant", assistantRoutes)
   .route("/tasks", taskRoutes);
 app.route("/api", api);
