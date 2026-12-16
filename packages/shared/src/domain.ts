@@ -179,7 +179,7 @@ export const Task = TaskInput.extend({
   id,
   orgId: id,
   status: z.enum(["open", "done", "dismissed"]),
-  source: z.enum(["manual", "email"]),
+  source: z.enum(["manual", "email", "whatsapp"]),
   gmailMessageId: z.string().nullable(),
   completedAt: isoDateTime.nullable(),
   createdAt: isoDateTime,

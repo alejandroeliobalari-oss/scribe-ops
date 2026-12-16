@@ -1,7 +1,7 @@
 /** Tasks (owned by workstream: AI assistant): the Admin's to-dos, by hand or from approved Suggestions. */
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Check, CheckSquare, ExternalLink, Mail, RotateCcw, Trash2, X } from "lucide-react";
+import { Check, CheckSquare, ExternalLink, Mail, MessageCircle, RotateCcw, Trash2, X } from "lucide-react";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { useConfirm } from "@/components/confirm";
 import { useToast } from "@/components/toast";
@@ -19,6 +19,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { del, get, patch, post } from "@/lib/api";
 import { liveKey } from "@/lib/live";
+import { WhatsAppImport } from "@/features/whatsapp/whatsapp-import";
 
 const TABS = ["open", "done", "dismissed"] as const;
 type Tab = (typeof TABS)[number];
@@ -112,6 +113,11 @@ function TaskRow({ t }: { t: TaskView }) {
               <Mail /> From email
             </Badge>
           )}
+          {t.source === "whatsapp" && (
+            <Badge variant="outline">
+              <MessageCircle /> From WhatsApp
+            </Badge>
+          )}
           {t.dueDate && <Badge variant={overdue ? "warning" : "secondary"}>{overdue ? "Overdue since" : "Due"} {formatDate(t.dueDate)}</Badge>}
         </div>
         {t.details && <p className="text-muted-foreground mt-0.5 text-sm whitespace-pre-line">{t.details}</p>}
@@ -139,11 +145,21 @@ function TaskRow({ t }: { t: TaskView }) {
 
 export function TasksPage() {
   const [tab, setTab] = useState<Tab>("open");
+  const [whatsapp, setWhatsapp] = useState(false);
   const tasks = useQuery({ queryKey: liveKey("task", tab), queryFn: () => get<TaskView[]>(`/api/tasks?status=${tab}`) });
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Tasks" description="Your to-dos. Tasks the assistant finds in email land here once you approve them in Review." />
+      <PageHeader
+        title="Tasks"
+        description="Your to-dos. Tasks the assistant finds in email land here once you approve them in Review, and shift requests you share from WhatsApp land here directly."
+        actions={
+          <Button variant={whatsapp ? "secondary" : "outline"} aria-expanded={whatsapp} onClick={() => setWhatsapp((v) => !v)}>
+            <MessageCircle /> Add from WhatsApp
+          </Button>
+        }
+      />
+      {whatsapp && <WhatsAppImport />}
       <NewTaskForm />
       <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
         <TabsList aria-label="Task status">

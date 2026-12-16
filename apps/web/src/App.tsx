@@ -21,6 +21,7 @@ const MetricsPage = lazy(() => import("@/routes/admin/metrics").then((m) => ({ d
 const SettingsPage = lazy(() => import("@/routes/admin/settings").then((m) => ({ default: m.SettingsPage })));
 const ReviewPage = lazy(() => import("@/routes/admin/review").then((m) => ({ default: m.ReviewPage })));
 const TasksPage = lazy(() => import("@/routes/admin/tasks").then((m) => ({ default: m.TasksPage })));
+const SharePage = lazy(() => import("@/routes/admin/share").then((m) => ({ default: m.SharePage })));
 const SheetsPage = lazy(() => import("@/routes/admin/sheets").then((m) => ({ default: m.SheetsPage })));
 
 export function App() {
@@ -77,6 +78,7 @@ export function App() {
               <Route path="templates" element={<TemplatesPage />} />
               <Route path="metrics" element={<MetricsPage />} />
               <Route path="settings" element={<SettingsPage />} />
+              <Route path="share" element={<SharePage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>

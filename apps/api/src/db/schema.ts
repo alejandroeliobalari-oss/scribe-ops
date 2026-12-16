@@ -220,7 +220,7 @@ export const tasks = sqliteTable(
     details: text("details"),
     status: text("status", { enum: ["open", "done", "dismissed"] }).notNull().default("open"),
     dueDate: text("due_date"),
-    source: text("source", { enum: ["manual", "email"] }).notNull().default("manual"),
+    source: text("source", { enum: ["manual", "email", "whatsapp"] }).notNull().default("manual"),
     providerId: text("provider_id").references(() => providers.id),
     scribeId: text("scribe_id").references(() => scribes.id),
     shiftId: text("shift_id").references(() => shifts.id),
@@ -277,7 +277,7 @@ export const automationLog = sqliteTable(
   {
     id: id(),
     orgId: orgId(),
-    kind: text("kind", { enum: ["provider_notice", "shift_reminder", "announcement", "booking_invite", "lda_request", "suggestion_approved", "task_from_email"] }).notNull(),
+    kind: text("kind", { enum: ["provider_notice", "shift_reminder", "announcement", "booking_invite", "lda_request", "suggestion_approved", "task_from_email", "task_from_whatsapp"] }).notNull(),
     /** Shift, scribe or meeting the automation was about. */
     subjectId: text("subject_id"),
     createdAt: createdAt(),

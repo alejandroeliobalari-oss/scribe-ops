@@ -9,7 +9,7 @@ A person who manages scribes, shifts and providers in the app (today: the scribe
 _Avoid_: Manager, lead, user
 
 **Scribe**:
-A ScribeAmerica employee who documents for a Provider during a Shift. Signs in with their @scribeamerica.com Google account but is reached at a personal email.
+A ScribeAmerica employee who documents for a Provider during a Shift. Doesn't sign in to the app for now (Roster is admin-only, docs/adr/0009); reached at a personal email and on WhatsApp.
 _Avoid_: Employee, staff, user
 
 **Provider**:
@@ -45,19 +45,19 @@ _Avoid_: Template, recurring shift, rotation
 ## Filling gaps
 
 **Open Shift**:
-A Shift with no Scribe assigned that the Admin has offered to Scribes.
+A Shift with no Scribe assigned. The Admin assigns every one, often after announcing it on WhatsApp.
 _Avoid_: Unfilled shift, vacancy, gap
 
 **Fill Mode**:
-How an Open Shift gets filled: **Request** (Scribes ask, the Admin picks) or **First Claim** (first trained Scribe to claim gets it). Request is the default.
+How an Open Shift gets filled: **Request** (Scribes ask, the Admin picks) or **First Claim** (first trained Scribe to claim gets it). Not used while Roster is admin-only; kept in the data for when Scribes sign in again.
 _Avoid_: Claim type
 
 **Shift Request**:
-A Scribe's ask to be assigned an Open Shift in Request mode.
+A Scribe's ask to be assigned an Open Shift. Arrives by email (as a Suggestion) or on WhatsApp (as a Task, via a Shared Message); the Admin decides and assigns.
 _Avoid_: Bid, application
 
 **Drop Request**:
-A Scribe's ask to be removed from their Shift, including a same-day call-out. Needs Admin approval; on approval the Shift becomes an Open Shift.
+A Scribe's ask to be removed from their Shift, including a same-day call-out. Arrives by email or WhatsApp, never in the app; on Admin approval the Shift becomes an Open Shift.
 _Avoid_: Call-out, cancellation, swap
 
 ## Communication
@@ -89,7 +89,7 @@ _Avoid_: Canned response, snippet, macro
 ## Assistant
 
 **Task**:
-A to-do for the Admin, made by hand or from an approved Suggestion.
+A to-do for the Admin, made by hand, from an approved Suggestion, or from a Shared Message.
 _Avoid_: Ticket, action item, reminder
 
 **Suggestion**:
@@ -99,6 +99,10 @@ _Avoid_: Recommendation, AI action, draft change
 **Review Queue**:
 The list of pending Suggestions waiting for the Admin's approval.
 _Avoid_: Approval inbox, AI inbox
+
+**Shared Message**:
+WhatsApp messages the Admin shares or pastes into Roster. The AI turns each shift request in them into a Task linked to the Scribe and Shift; the text itself isn't kept (docs/adr/0008).
+_Avoid_: WhatsApp import, forwarded message
 
 ## Records
 
@@ -129,6 +133,6 @@ Flag on a Site, Provider or Scribe that was matched to a Sheet Source before and
 - A **Site** has many **Providers**; a **Provider** may work at several **Sites**
 - A **Weekly Pattern** generates many **Shifts**; the **Admin** edits individual **Shifts** as exceptions
 - A **Shift** becomes an **Open Shift** when it has no **Scribe**, including after an approved **Drop Request**
-- Only a **Scribe** with **Site Training** for the **Shift**'s **Site** can request or claim it
+- When the **Admin** assigns a **Shift**, **Scribes** with **Site Training** for its **Site** are listed first
 - A **Suggestion** becomes a real change (an LDA, a **Task**, a **Drop Request**...) only when the **Admin** approves it in the **Review Queue**
 - An **Open Shift** feeds an **Announcement** and may trigger a **Provider Notice**
