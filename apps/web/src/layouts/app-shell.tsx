@@ -22,7 +22,7 @@ export function AppShell() {
   return (
     <div className="flex min-h-svh">
       <aside className="bg-sidebar border-sidebar-border hidden w-56 shrink-0 flex-col border-r md:flex">
-        <div className="flex h-12 items-center border-b px-4">
+        <div className="flex h-16 items-center justify-center border-b px-4">
           <BrandMark />
         </div>
         <nav className="flex-1 space-y-0.5 p-2">

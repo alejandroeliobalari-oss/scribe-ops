@@ -36,7 +36,7 @@ export function LoginPage() {
     <div className="flex min-h-svh items-center justify-center p-4">
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <BrandMark />
+          <BrandMark className="block py-2 text-center text-4xl" />
           <CardTitle className="pt-4">Sign in</CardTitle>
           <CardDescription>Use your ScribeAmerica Google account.</CardDescription>
         </CardHeader>

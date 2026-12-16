@@ -10,6 +10,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@fontsource/space-grotesk": "^5.3.1",
     "@radix-ui/react-slot": "^1.5.3",
     "@scribe-ops/shared": "workspace:*",
     "@tanstack/react-query": "^5.108.7",
