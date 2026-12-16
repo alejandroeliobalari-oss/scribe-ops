@@ -127,14 +127,14 @@ export function ShiftDialog({ state, lookups, onClose }: { state: ShiftDialogSta
       >
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Site" id="sf-site">
-            <NativeSelect id="sf-site" value={form.siteId} onChange={(e) => set({ siteId: e.target.value })}>
+            <NativeSelect className="w-full" id="sf-site" value={form.siteId} onChange={(e) => set({ siteId: e.target.value })}>
               {lookups.sites.map((s) => (
                 <NativeSelectOption key={s.id} value={s.id}>{s.name}</NativeSelectOption>
               ))}
             </NativeSelect>
           </Field>
           <Field label="Provider" id="sf-provider">
-            <NativeSelect id="sf-provider" value={form.providerId} onChange={(e) => set({ providerId: e.target.value })}>
+            <NativeSelect className="w-full" id="sf-provider" value={form.providerId} onChange={(e) => set({ providerId: e.target.value })}>
               <NativeSelectOption value="">Pick a provider</NativeSelectOption>
               {siteProviders.map((p) => (
                 <NativeSelectOption key={p.id} value={p.id}>{p.name}</NativeSelectOption>
@@ -144,7 +144,7 @@ export function ShiftDialog({ state, lookups, onClose }: { state: ShiftDialogSta
         </div>
 
         <Field label="Scribe" id="sf-scribe">
-          <NativeSelect id="sf-scribe" value={form.scribeId} onChange={(e) => set({ scribeId: e.target.value })}>
+          <NativeSelect className="w-full" id="sf-scribe" value={form.scribeId} onChange={(e) => set({ scribeId: e.target.value })}>
             <NativeSelectOption value="">No scribe (open shift)</NativeSelectOption>
             <ScribeOptions scribes={lookups.scribes} siteId={form.siteId} currentId={shift?.scribeId ?? undefined} />
           </NativeSelect>
@@ -168,7 +168,7 @@ export function ShiftDialog({ state, lookups, onClose }: { state: ShiftDialogSta
 
         {!form.scribeId && (
           <Field label="Fill mode" id="sf-fill">
-            <NativeSelect id="sf-fill" value={form.fillMode} onChange={(e) => set({ fillMode: e.target.value as Form["fillMode"] })}>
+            <NativeSelect className="w-full" id="sf-fill" value={form.fillMode} onChange={(e) => set({ fillMode: e.target.value as Form["fillMode"] })}>
               <NativeSelectOption value="request">Request: scribes ask, you pick</NativeSelectOption>
               <NativeSelectOption value="first_claim">First Claim: first trained scribe gets it</NativeSelectOption>
             </NativeSelect>

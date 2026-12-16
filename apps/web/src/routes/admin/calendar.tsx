@@ -94,17 +94,17 @@ export function CalendarPage() {
           </div>
 
           <div className="grid gap-2 sm:grid-cols-3">
-            <NativeSelect aria-label="Filter by site" value={filters.siteId ?? ""} onChange={(e) => update({ site: e.target.value || undefined })}>
+            <NativeSelect className="w-full" aria-label="Filter by site" value={filters.siteId ?? ""} onChange={(e) => update({ site: e.target.value || undefined })}>
               <NativeSelectOption value="">All sites</NativeSelectOption>
               {lookups.data.sites.map((s) => <NativeSelectOption key={s.id} value={s.id}>{s.name}</NativeSelectOption>)}
             </NativeSelect>
-            <NativeSelect aria-label="Filter by provider" value={filters.providerId ?? ""} onChange={(e) => update({ provider: e.target.value || undefined })}>
+            <NativeSelect className="w-full" aria-label="Filter by provider" value={filters.providerId ?? ""} onChange={(e) => update({ provider: e.target.value || undefined })}>
               <NativeSelectOption value="">All providers</NativeSelectOption>
               {lookups.data.providers
                 .filter((p) => !filters.siteId || p.siteIds.includes(filters.siteId))
                 .map((p) => <NativeSelectOption key={p.id} value={p.id}>{p.name}</NativeSelectOption>)}
             </NativeSelect>
-            <NativeSelect aria-label="Filter by scribe" value={filters.scribeId ?? ""} onChange={(e) => update({ scribe: e.target.value || undefined })}>
+            <NativeSelect className="w-full" aria-label="Filter by scribe" value={filters.scribeId ?? ""} onChange={(e) => update({ scribe: e.target.value || undefined })}>
               <NativeSelectOption value="">All scribes</NativeSelectOption>
               <NativeSelectOption value="open">Open shifts only</NativeSelectOption>
               {lookups.data.scribes.map((s) => <NativeSelectOption key={s.id} value={s.id}>{s.name}</NativeSelectOption>)}

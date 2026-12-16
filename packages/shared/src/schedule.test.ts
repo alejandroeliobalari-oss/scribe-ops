@@ -3,12 +3,12 @@ import {
   addDays,
   describeWeekdays,
   expandPattern,
-  localDate,
   localTime,
   startOfWeek,
   weekdayOf,
   zonedTimeToUtc,
 } from "./schedule";
+import { localDate } from "./open-shifts";
 
 const NY = "America/New_York";
 

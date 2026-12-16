@@ -111,12 +111,12 @@ export function PatternDialog({
       >
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Site" id="pf-site">
-            <NativeSelect id="pf-site" value={form.siteId} onChange={(e) => set({ siteId: e.target.value })}>
+            <NativeSelect className="w-full" id="pf-site" value={form.siteId} onChange={(e) => set({ siteId: e.target.value })}>
               {lookups.sites.map((s) => <NativeSelectOption key={s.id} value={s.id}>{s.name}</NativeSelectOption>)}
             </NativeSelect>
           </Field>
           <Field label="Provider" id="pf-provider">
-            <NativeSelect id="pf-provider" value={form.providerId} onChange={(e) => set({ providerId: e.target.value })}>
+            <NativeSelect className="w-full" id="pf-provider" value={form.providerId} onChange={(e) => set({ providerId: e.target.value })}>
               <NativeSelectOption value="">Pick a provider</NativeSelectOption>
               {providers.map((p) => <NativeSelectOption key={p.id} value={p.id}>{p.name}</NativeSelectOption>)}
             </NativeSelect>
@@ -142,7 +142,7 @@ export function PatternDialog({
         </div>
         {form.endTime < form.startTime && <p className="text-muted-foreground -mt-1 text-xs">Ends the next day (overnight).</p>}
         <Field label="Regular scribe" id="pf-scribe">
-          <NativeSelect id="pf-scribe" value={form.scribeId} onChange={(e) => set({ scribeId: e.target.value })}>
+          <NativeSelect className="w-full" id="pf-scribe" value={form.scribeId} onChange={(e) => set({ scribeId: e.target.value })}>
             <NativeSelectOption value="">None: shifts start open</NativeSelectOption>
             <ScribeOptions scribes={lookups.scribes} siteId={form.siteId} currentId={editing?.scribeId ?? undefined} />
           </NativeSelect>

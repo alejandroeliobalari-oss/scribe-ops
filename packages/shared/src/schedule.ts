@@ -138,11 +138,6 @@ export function zonedParts(instant: Date | string, timeZone: string) {
   };
 }
 
-/** Local date ("YYYY-MM-DD") of an instant in a timezone. */
-export function localDate(instant: Date | string, timeZone: string): string {
-  return zonedParts(instant, timeZone).date;
-}
-
 /** Local time ("HH:MM") of an instant in a timezone. */
 export function localTime(instant: Date | string, timeZone: string): string {
   return zonedParts(instant, timeZone).time;
