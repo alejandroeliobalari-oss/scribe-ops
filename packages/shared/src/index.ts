@@ -3,6 +3,7 @@ export * from "./live";
 export * from "./email";
 export const NO_PATIENT_INFO_WARNING =
   "Do not enter or upload patient information. This app must never hold patient data.";
+export * from "./assistant";
 export * from "./metrics";
 export * from "./directory";
 export * from "./open-shifts";

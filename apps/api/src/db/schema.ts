@@ -286,6 +286,26 @@ export const automationLog = sqliteTable(
 );
 
 /**
+ * Per-org settings for the AI assistant (workstream: AI assistant). One row per org,
+ * created on first read with the defaults below.
+ */
+export const assistantSettings = sqliteTable("assistant_settings", {
+  orgId: text("org_id").primaryKey().references(() => orgs.id),
+  /** Send an LDA Request to every active Scribe this often. */
+  ldaRequestEveryWeeks: integer("lda_request_every_weeks").notNull().default(4),
+  /** Also send one this many days before a known LDA. */
+  ldaRequestDaysBefore: integer("lda_request_days_before").notNull().default(14),
+  ldaRequestsEnabled: integer("lda_requests_enabled", { mode: "boolean" }).notNull().default(true),
+  inboxEnabled: integer("inbox_enabled", { mode: "boolean" }).notNull().default(true),
+  /** Unix seconds: the inbox reader asks Gmail for messages after this time. */
+  inboxCursor: integer("inbox_cursor"),
+  lastInboxRunAt: text("last_inbox_run_at"),
+  /** Short reason the last inbox run failed (e.g. Gmail not connected); never email content. */
+  lastInboxError: text("last_inbox_error"),
+  updatedAt: text("updated_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+});
+
+/**
  * The Admin Google account the app sends email and reads the calendar as (docs/adr/0005).
  * One per org. The refresh token is AES-GCM encrypted with TOKEN_ENCRYPTION_KEY.
  * Read only through src/google/token.ts.

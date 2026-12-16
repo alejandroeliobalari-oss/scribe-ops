@@ -13,8 +13,9 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LiveHub"] }],
   // Cron Triggers, one list (a second "triggers" key silently replaces the first):
   // 0 7 * * *: daily Shift generator (shifts/generate.ts GENERATOR_CRON).
+  // */5 * * * *: AI assistant inbox reader, LDA Requests, Suggestion expiry (assistant/cron.ts).
   // 0 * * * *: hourly Shift Reminders (email/cron.ts EMAIL_CRON).
-  "triggers": { "crons": ["0 7 * * *", "0 * * * *"] },
+  "triggers": { "crons": ["0 7 * * *", "*/5 * * * *", "0 * * * *"] },
   "vars": {
     "APP_URL": "http://localhost:5173",
     "API_URL": "http://localhost:8787",

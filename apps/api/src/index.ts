@@ -21,6 +21,7 @@ import { assistantRoutes } from "./routes/assistant";
 import { taskRoutes } from "./routes/tasks";
 import { EMAIL_CRON, runEmailCron } from "./email/cron";
 import "./events/subscribers";
+import { ASSISTANT_CRON, runAssistantCron } from "./assistant/cron";
 import { db } from "./db/client";
 import { GENERATOR_CRON, generateAll } from "./shifts/generate";
 
@@ -68,6 +69,7 @@ export default {
   fetch: app.fetch,
   /** Cron Triggers, dispatched by schedule. Each module adds its own line (keep the list in wrangler.jsonc in step). */
   async scheduled(event: ScheduledController, env: AppEnv["Bindings"], ctx: ExecutionContext) {
+    if (event.cron === ASSISTANT_CRON) ctx.waitUntil(runAssistantCron(env, new Date(event.scheduledTime)));
     // Shift generator: keeps Weekly Patterns materialised GENERATION_WEEKS ahead.
     if (event.cron === GENERATOR_CRON) ctx.waitUntil(generateAll(db(env.DB)));
     // Hourly Shift Reminders (email/cron.ts).

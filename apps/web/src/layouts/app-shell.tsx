@@ -7,6 +7,7 @@ import { useMe } from "@/lib/auth";
 import { post } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { ADMIN_NAV, SCRIBE_NAV } from "@/routes/nav";
+import { ReviewBadge } from "@/components/assistant/review-badge";
 
 /** Sidebar on desktop, bottom tab bar on phones (Android wrapper). */
 export function AppShell() {
@@ -39,6 +40,7 @@ export function AppShell() {
             >
               <item.icon className="size-4" />
               {item.label}
+              {item.to === "/review" && me.role === "admin" && <ReviewBadge />}
             </NavLink>
           ))}
         </nav>

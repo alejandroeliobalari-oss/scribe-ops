@@ -19,8 +19,15 @@
     {
       "idx": 2,
       "version": "6",
-      "when": 1797460873416,
-      "tag": "0002_petite_human_robot",
+      "when": 1797460792185,
+      "tag": "0002_assistant_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797460984429,
+      "tag": "0003_past_iron_monger",
       "breakpoints": true
     }
   ]
