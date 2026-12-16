@@ -1,0 +1,69 @@
+# Owned by workstream: Android and Mac wrappers + widget.
+# Builds the Android APK (with widget unit tests) and the Mac app on every change to them.
+name: Android and Mac apps
+on:
+  pull_request:
+    paths: ["apps/android/**", "apps/mac/**", "packages/shared/src/widget.ts", ".github/workflows/wrappers.yml"]
+  push:
+    branches: [main]
+    paths: ["apps/android/**", "apps/mac/**", "packages/shared/src/widget.ts", ".github/workflows/wrappers.yml"]
+  workflow_dispatch:
+    inputs:
+      app_url:
+        description: Deployed web app URL baked into the apps
+        required: false
+      api_url:
+        description: Deployed API URL baked into the apps
+        required: false
+
+env:
+  SCRIBE_APP_URL: ${{ inputs.app_url || vars.SCRIBE_APP_URL || 'http://10.0.2.2:5173' }}
+  SCRIBE_API_URL: ${{ inputs.api_url || vars.SCRIBE_API_URL || 'http://10.0.2.2:8787' }}
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24 # Capacitor CLI 9 needs Node 24+
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @scribe-ops/android exec cap sync android
+      - name: Unit tests and debug APK
+        working-directory: apps/android/android
+        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scribe-ops-android-debug
+          path: apps/android/android/app/build/outputs/apk/debug/*.apk
+
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/mac/src-tauri
+      - run: pnpm install --frozen-lockfile
+      - name: Rust tests
+        working-directory: apps/mac/src-tauri
+        run: cargo test --lib
+      - name: Build Scribe Ops.app (unsigned)
+        run: pnpm --filter @scribe-ops/mac exec tauri build --bundles app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scribe-ops-mac
+          path: apps/mac/src-tauri/target/release/bundle/macos/*.app

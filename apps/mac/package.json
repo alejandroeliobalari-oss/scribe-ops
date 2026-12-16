@@ -1,0 +1,13 @@
+{
+  "name": "@scribe-ops/mac",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "tauri": "tauri",
+    "mac:dev": "tauri dev",
+    "mac:build": "tauri build --bundles app,dmg"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1"
+  }
+}

@@ -16,7 +16,8 @@ for Mac and Android, with live sync everywhere.
 | `apps/web` | React + Vite + Tailwind v4 + shadcn/ui |
 | `apps/api` | Cloudflare Worker (Hono), D1 via Drizzle, R2 for documents, Durable Object for live sync, Workers AI |
 | `packages/shared` | Zod schemas, domain types and live/domain event contracts used by both |
-| `apps/android`, `apps/mac` | Wrappers (added by the wrappers workstream) |
+| `apps/android` | Capacitor wrapper + home-screen widget ([README](apps/android/README.md)) |
+| `apps/mac` | Tauri wrapper ([README](apps/mac/README.md)) |
 
 ## Run locally
 
