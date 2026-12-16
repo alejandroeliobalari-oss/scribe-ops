@@ -7,18 +7,16 @@ import type { Bindings } from "../env";
 export async function loadShiftContext(env: Bindings, orgId: string, shiftId: string) {
   const d = db(env.DB);
   const s = schema;
-  const row = await d
-    .select({ shift: s.shifts, provider: s.providers, site: s.sites })
-    .from(s.shifts)
-    .innerJoin(s.providers, eq(s.shifts.providerId, s.providers.id))
-    .innerJoin(s.sites, eq(s.shifts.siteId, s.sites.id))
-    .where(and(eq(s.shifts.id, shiftId), eq(s.shifts.orgId, orgId)))
-    .get();
-  if (!row) return null;
-  const scribe = row.shift.scribeId
-    ? await d.select().from(s.scribes).where(and(eq(s.scribes.id, row.shift.scribeId), eq(s.scribes.orgId, orgId))).get()
-    : undefined;
-  return { ...row, scribe: scribe ?? null };
+  // Separate queries: D1 joins that select whole tables clobber same-named columns (id, org_id, name).
+  const shift = await d.select().from(s.shifts).where(and(eq(s.shifts.id, shiftId), eq(s.shifts.orgId, orgId))).get();
+  if (!shift) return null;
+  const [provider, site, scribe] = await Promise.all([
+    d.select().from(s.providers).where(and(eq(s.providers.id, shift.providerId), eq(s.providers.orgId, orgId))).get(),
+    d.select().from(s.sites).where(and(eq(s.sites.id, shift.siteId), eq(s.sites.orgId, orgId))).get(),
+    shift.scribeId ? d.select().from(s.scribes).where(and(eq(s.scribes.id, shift.scribeId), eq(s.scribes.orgId, orgId))).get() : undefined,
+  ]);
+  if (!provider || !site) return null;
+  return { shift, provider, site, scribe: scribe ?? null };
 }
 export type ShiftContext = NonNullable<Awaited<ReturnType<typeof loadShiftContext>>>;
 

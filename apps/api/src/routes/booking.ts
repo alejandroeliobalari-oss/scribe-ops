@@ -26,7 +26,18 @@ const m = schema.introMeetings;
 
 async function listMeetings(env: Bindings, orgId: string, id?: string): Promise<IntroMeeting[]> {
   const rows = await db(env.DB)
-    .select({ meeting: m, scribe: { name: schema.scribes.name, personalEmail: schema.scribes.personalEmail } })
+    .select({
+      meeting: {
+        id: m.id,
+        scribeId: m.scribeId,
+        status: m.status,
+        startsAt: m.startsAt,
+        endsAt: m.endsAt,
+        meetLink: m.meetLink,
+        createdAt: m.createdAt,
+      },
+      scribe: { name: schema.scribes.name, personalEmail: schema.scribes.personalEmail },
+    })
     .from(m)
     .innerJoin(schema.scribes, eq(m.scribeId, schema.scribes.id))
     .where(id ? and(eq(m.orgId, orgId), eq(m.id, id)) : eq(m.orgId, orgId))
@@ -47,14 +58,11 @@ async function listMeetings(env: Bindings, orgId: string, id?: string): Promise<
 
 async function meetingByToken(env: Bindings, token: string) {
   if (!token || token.length < 20) return null;
-  return (
-    (await db(env.DB)
-      .select({ meeting: m, scribe: schema.scribes })
-      .from(m)
-      .innerJoin(schema.scribes, eq(m.scribeId, schema.scribes.id))
-      .where(eq(m.bookingTokenHash, await sha256Hex(token)))
-      .get()) ?? null
-  );
+  const d = db(env.DB);
+  const meeting = await d.select().from(m).where(eq(m.bookingTokenHash, await sha256Hex(token))).get();
+  if (!meeting) return null;
+  const scribe = await d.select().from(schema.scribes).where(and(eq(schema.scribes.id, meeting.scribeId), eq(schema.scribes.orgId, meeting.orgId))).get();
+  return scribe ? { meeting, scribe } : null;
 }
 
 /** Free slots right now, or [] with calendarConnected=false when Google isn't connected. */

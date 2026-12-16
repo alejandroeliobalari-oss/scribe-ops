@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SYSTEM_TEMPLATES, EMAIL_TEMPLATE_SYSTEM_KEYS, SAMPLE_VALUES, findPlaceholders, formatShiftTime, gmailComposeUrl, renderTemplate } from "./index";
+import { DEFAULT_SYSTEM_TEMPLATES, EMAIL_TEMPLATE_SYSTEM_KEYS, SAMPLE_VALUES, findPlaceholders, formatShiftDate, formatShiftTime, gmailComposeUrl, renderTemplate } from "./index";
 
 describe("renderTemplate", () => {
   it("fills known placeholders and tolerates spaces", () => {
@@ -33,6 +33,10 @@ describe("renderTemplate", () => {
 describe("formatting", () => {
   it("formats shift times in the site's time zone", () => {
     expect(formatShiftTime("2027-01-05T13:00:00Z", "2027-01-05T22:00:00Z", "America/New_York")).toBe("8:00 AM – 5:00 PM");
+  });
+  it("tolerates times without seconds and never throws on bad input", () => {
+    expect(formatShiftTime("2027-01-05T13:00.000Z", "2027-01-05T22:00.000Z", "America/New_York")).toBe("8:00 AM – 5:00 PM");
+    expect(formatShiftDate("not a date", "UTC")).toBe("not a date");
   });
   it("builds a Gmail compose link", () => {
     const url = new URL(gmailComposeUrl("a@example.com", "Hi & bye", "Line 1\nLine 2"));

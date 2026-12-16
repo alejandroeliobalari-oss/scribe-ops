@@ -61,15 +61,25 @@ export function renderTemplate(text: string, values: PlaceholderValues): RenderR
   return { text: out, missing: [...missing], unknown: [...unknown] };
 }
 
-/** "Tuesday, Jan 5" in the given time zone. */
+/** Parses an ISO date-time; tolerates a missing seconds part ("2027-01-05T13:00Z"). */
+function parseIso(iso: string): Date | null {
+  let d = new Date(iso);
+  if (Number.isNaN(d.getTime())) d = new Date(iso.replace(/T(\d{2}:\d{2})(\.\d+)?(Z|[+-]\d{2}:\d{2})$/, "T$1:00$3"));
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+/** "Tuesday, Jan 5" in the given time zone. Returns the input unchanged if it isn't a date. */
 export function formatShiftDate(iso: string, timeZone: string): string {
-  return new Intl.DateTimeFormat("en-US", { weekday: "long", month: "short", day: "numeric", timeZone }).format(new Date(iso));
+  const d = parseIso(iso);
+  return d ? new Intl.DateTimeFormat("en-US", { weekday: "long", month: "short", day: "numeric", timeZone }).format(d) : iso;
 }
 
 /** "8:00 AM – 5:00 PM" in the given time zone. */
 export function formatShiftTime(startIso: string, endIso: string, timeZone: string): string {
   const f = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone });
-  return `${f.format(new Date(startIso))} – ${f.format(new Date(endIso))}`;
+  const a = parseIso(startIso);
+  const b = parseIso(endIso);
+  return a && b ? `${f.format(a)} – ${f.format(b)}` : `${startIso} – ${endIso}`;
 }
 
 /** Default text for the system templates. Seeded per org; the Admin can edit or reset them. */
