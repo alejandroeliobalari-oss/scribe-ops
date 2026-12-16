@@ -93,10 +93,12 @@ const JSON_SCHEMA = {
   properties: {
     suggestions: {
       type: "array",
+      // Without this the model returns an empty list for every email; "none" is its way to say nothing is needed.
+      minItems: 1,
       items: {
         type: "object",
         properties: {
-          kind: { type: "string", enum: [...new Set([...KINDS_FOR.scribe, ...KINDS_FOR.provider])] },
+          kind: { type: "string", enum: [...new Set([...KINDS_FOR.scribe, ...KINDS_FOR.provider]), "none"] },
           summary: str,
           rationale: str,
           confidence: { type: "integer" },
@@ -131,7 +133,7 @@ export function buildPrompt(sender: Sender, email: EmailInput): { system: string
   const kinds = KINDS_FOR[sender.type];
   const common = `You help the Admin of a team of medical scribes triage email. Read one email and propose changes as JSON.
 Rules:
-- Only propose these kinds: ${kinds.join(", ")}. Return {"suggestions": []} when the email needs nothing (thanks, FYI, newsletters, scheduling chatter already handled).
+- Only propose these kinds: ${kinds.join(", ")}. When the email needs nothing (thanks, FYI, newsletters, scheduling chatter already handled), return exactly one suggestion with kind "none".
 - NEVER include patient information: no patient names, dates of birth, record numbers, diagnoses, rooms or anything that identifies a patient. Refer to "a patient" if needed.
 - summary: one short line (max 120 chars) in plain English, e.g. "Sam Rivera confirms LDA of 2027-03-14".
 - rationale: max 160 chars on why, quoting at most a short phrase of the email.

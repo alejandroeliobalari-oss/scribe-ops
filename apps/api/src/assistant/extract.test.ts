@@ -87,6 +87,12 @@ describe("extractSuggestions", () => {
     expect(await extractSuggestions(ai, provider, email, "scribeamerica.com")).toEqual([]);
   });
 
+  it('asks for at least one suggestion and treats "none" as nothing to propose', async () => {
+    const ai = fakeAi({ suggestions: [{ kind: "none", summary: "email needs no action", confidence: 100 }] });
+    expect(await extractSuggestions(ai, scribe, email, "scribeamerica.com")).toEqual([]);
+    expect(ai.calls[0]!.response_format).toMatchObject({ json_schema: { properties: { suggestions: { minItems: 1 } } } });
+  });
+
   it("throws on a malformed response so the caller can fall back", async () => {
     await expect(extractSuggestions(fakeAi("not json"), scribe, email, "scribeamerica.com")).rejects.toThrow();
   });

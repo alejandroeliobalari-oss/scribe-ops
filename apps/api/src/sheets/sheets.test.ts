@@ -75,6 +75,19 @@ describe("Tab Readings", () => {
     const fake = { run: async () => ({ response: { kind: "providers", headerRow: 1, note: "Provider list", columns: [{ field: "name", column: "a" }] } }) };
     expect(await aiReading(fake, "Providers", PROVIDERS)).toEqual({ kind: "providers", headerRow: 1, note: "Provider list", columns: [{ field: "name", column: "A" }] });
   });
+
+  it("asks for at least one column, note first (the live model returns none otherwise)", async () => {
+    let schema: { properties: Record<string, { minItems?: number }> } | undefined;
+    const spy = {
+      run: async (_m: string, input: Record<string, unknown>) => {
+        schema = (input.response_format as { json_schema: typeof schema }).json_schema;
+        return { response: { note: "", kind: "other", headerRow: 1, columns: [] } };
+      },
+    };
+    await aiReading(spy, "Providers", PROVIDERS);
+    expect(schema?.properties.columns?.minItems).toBe(1);
+    expect(Object.keys(schema!.properties)[0]).toBe("note");
+  });
 });
 
 describe("buildPreview", () => {
