@@ -4,6 +4,7 @@ import { HTTPException } from "hono/http-exception";
 import { ZodError } from "zod";
 import type { AppEnv } from "./env";
 import { authRoutes } from "./auth/routes";
+import { nativeAuthRoutes } from "./auth/native";
 import { requireUser } from "./auth/session";
 import { hubFor } from "./live/hub";
 import { meRoutes } from "./routes/me";
@@ -38,6 +39,7 @@ app.onError((err, c) => {
 });
 
 app.get("/health", (c) => c.json({ ok: true }));
+app.route("/auth/native", nativeAuthRoutes);
 app.route("/auth", authRoutes);
 
 /** Live sync: one WebSocket per client, fanned out by the org's LiveHub. */

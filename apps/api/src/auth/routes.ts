@@ -7,6 +7,7 @@ import { db, newId, schema } from "../db/client";
 import type { AppEnv } from "../env";
 import { decideAdmission } from "./admission";
 import { createSession, destroySession, requireUser } from "./session";
+import { afterLoginRedirect } from "./native";
 
 const STATE_COOKIE = "so_oauth_state";
 const VERIFIER_COOKIE = "so_oauth_verifier";
@@ -93,7 +94,7 @@ export const authRoutes = new Hono<AppEnv>()
     const verifier = getCookie(c, VERIFIER_COOKIE);
     deleteCookie(c, STATE_COOKIE, { path: "/" });
     deleteCookie(c, VERIFIER_COOKIE, { path: "/" });
-    if (!code || !state || !verifier || state !== expected) return c.redirect(`${c.env.APP_URL}/login?error=state`);
+    if (!code || !state || !verifier || state !== expected) return c.redirect(afterLoginRedirect(c, "state"));
 
     const tokens = await google(c).validateAuthorizationCode(code, verifier);
     const claims = decodeIdToken(tokens.idToken()) as Record<string, unknown>;
@@ -104,9 +105,10 @@ export const authRoutes = new Hono<AppEnv>()
       hostedDomain: typeof claims.hd === "string" ? claims.hd : undefined,
       googleSub: typeof claims.sub === "string" ? claims.sub : null,
     });
-    if (!result.ok) return c.redirect(`${c.env.APP_URL}/login?error=${result.reason}`);
+    if (!result.ok) return c.redirect(afterLoginRedirect(c, result.reason));
     await createSession(c, result.userId);
-    return c.redirect(c.env.APP_URL);
+    // Android/Mac sign-ins (auth/native.ts) continue to /auth/native/finish.
+    return c.redirect(afterLoginRedirect(c));
   })
   /** Local development only: sign in as an email without Google. Disabled unless DEV_LOGIN=1. */
   .post("/dev-login", async (c) => {
