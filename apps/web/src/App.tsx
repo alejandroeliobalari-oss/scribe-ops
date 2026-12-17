@@ -48,6 +48,8 @@ const AttendancePage = lazy(() => import("@/routes/admin/attendance").then((m) =
 const PeoplePage = lazy(() => import("@/routes/admin/people").then((m) => ({ default: m.PeoplePage })));
 const TrainingPage = lazy(() => import("@/routes/admin/training").then((m) => ({ default: m.TrainingPage })));
 const ProviderSchedulePage = lazy(() => import("@/routes/public/provider").then((m) => ({ default: m.ProviderSchedulePage })));
+const ReportsPage = lazy(() => import("@/routes/admin/reports").then((m) => ({ default: m.ReportsPage })));
+const BusinessReviewPage = lazy(() => import("@/routes/admin/business-review").then((m) => ({ default: m.BusinessReviewPage })));
 const PulsePage = lazy(() => import("@/routes/public/provider").then((m) => ({ default: m.PulsePage })));
 const EmergencyPage = lazy(() => import("@/routes/public/provider").then((m) => ({ default: m.EmergencyPage })));
 
@@ -122,6 +124,15 @@ export function App() {
             </Suspense>
           ) : (
             <Routes>
+              {/* Printable business review pack (round two WS6): outside the shell so it prints clean. */}
+              <Route
+                path="business-review/:clientId"
+                element={
+                  <Suspense fallback={null}>
+                    <BusinessReviewPage />
+                  </Suspense>
+                }
+              />
               <Route element={<AppShell />}>
                 <Route index element={<CalendarPage />} />
                 <Route path="open-shifts" element={<AdminOpenShiftsPage />} />
@@ -140,6 +151,7 @@ export function App() {
                 <Route path="chat" element={<ChatPage variant="admin" />} />
                 <Route path="chat/:channelId" element={<ChatPage variant="admin" />} />
                 <Route path="metrics" element={<MetricsPage />} />
+                <Route path="reports" element={<ReportsPage />} />
                 <Route path="activity" element={<ActivityPage />} />
                 <Route path="time-off" element={<TimeOffPage />} />
                 <Route path="time-cards" element={<TimeCardsPage />} />

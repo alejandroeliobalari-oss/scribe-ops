@@ -78,6 +78,8 @@ export const sites = sqliteTable("sites", {
   /** Where the Site is, for clock-in location checks (docs/adr/0019); null = not set. */
   latitude: real("latitude"),
   longitude: real("longitude"),
+  /** New site checklist (PRO6, docs/adr/0030): item key to the date it was ticked. */
+  checklist: text("checklist", { mode: "json" }).$type<Record<string, string>>().notNull().default({}),
   createdAt: createdAt(),
 });
 
@@ -251,6 +253,8 @@ export const shifts = sqliteTable(
     /** Why it's open (OPE7, docs/adr/0026): stamped when it opens, or set by a manager. Null = work it out. */
     openReason: text("open_reason", { enum: ["time_off", "call_out", "departure", "new_provider", "other"] }),
     openReasonSource: text("open_reason_source", { enum: ["auto", "manager"] }),
+    /** When a draft Shift was published (MET6, docs/adr/0030); null = visible since it was created. */
+    publishedAt: text("published_at"),
     createdAt: createdAt(),
   },
   (t) => [
@@ -483,7 +487,7 @@ export const emailOutbox = sqliteTable(
     id: id(),
     orgId: orgId(),
     kind: text("kind", {
-      enum: ["manual", "provider_notice", "shift_reminder", "booking_invite", "pickup_email", "open_shift_digest", "segment_message", "provider_preview", "clinic_notice", "notification", "briefing", "leadership_report", "provider_pulse"],
+      enum: ["manual", "provider_notice", "shift_reminder", "booking_invite", "pickup_email", "open_shift_digest", "segment_message", "provider_preview", "clinic_notice", "notification", "briefing", "leadership_report", "provider_pulse", "scribe_intro"],
     }).notNull(),
     toEmail: text("to_email").notNull(),
     toName: text("to_name"),
@@ -1259,6 +1263,8 @@ export const reportSettings = sqliteTable("report_settings", {
     .default("account_managers_and_senior_chiefs"),
   /** Monthly one-question rating email to every Provider on the 1st (was the "Provider pulse" feature). */
   providerPulseOn: integer("provider_pulse_on", { mode: "boolean" }).notNull().default(false),
+  /** Automatic scribe intro emails to Providers (PRO8); they email people, so they start off. */
+  scribeIntrosOn: integer("scribe_intros_on", { mode: "boolean" }).notNull().default(false),
   updatedAt: text("updated_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
 });
 
@@ -2004,3 +2010,93 @@ export const departedCleanups = sqliteTable("departed_cleanups", {
   fields: text("fields", { mode: "json" }).$type<string[]>().notNull(),
   removedAt: text("removed_at").notNull(),
 });
+
+// ---------------------------------------------------------------------------
+// Round two, workstream 6: providers, clients and reports (docs/adr/0030).
+
+/** A light Client grouping (PRO3): a name and a set of Sites, for the business review pack and commitments. */
+export const clients = sqliteTable("clients", {
+  id: id(),
+  orgId: orgId(),
+  name: text("name").notNull(),
+  createdAt: createdAt(),
+});
+
+/** Which Client a Site belongs to: at most one. */
+export const clientSites = sqliteTable(
+  "client_sites",
+  {
+    siteId: text("site_id").primaryKey().references(() => sites.id, { onDelete: "cascade" }),
+    clientId: text("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+    orgId: orgId(),
+  },
+  (t) => [index("client_sites_client_idx").on(t.clientId)],
+);
+
+/** Coverage commitment (PRO4): a target coverage % for a Provider, Site or Client. */
+export const coverageCommitments = sqliteTable(
+  "coverage_commitments",
+  {
+    id: id(),
+    orgId: orgId(),
+    kind: text("kind", { enum: ["provider", "site", "client"] }).notNull(),
+    targetId: text("target_id").notNull(),
+    targetPct: integer("target_pct").notNull(),
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+    updatedAt: text("updated_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("coverage_commitment_target_uq").on(t.orgId, t.kind, t.targetId)],
+);
+
+/** Scribe intro emails (PRO8): one per Provider and new regular Scribe. */
+export const scribeIntros = sqliteTable(
+  "scribe_intros",
+  {
+    id: id(),
+    orgId: orgId(),
+    providerId: text("provider_id").notNull().references(() => providers.id, { onDelete: "cascade" }),
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    firstShift: text("first_shift").notNull(),
+    outboxId: text("outbox_id"),
+    status: text("status", { enum: ["sent", "needs_manual", "failed"] }).notNull(),
+    sentAt: text("sent_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("scribe_intro_uq").on(t.providerId, t.scribeId)],
+);
+
+/** Report builder (MET3): a saved dataset, grouping, filters and measures, shared with every manager. */
+export const savedReports = sqliteTable(
+  "saved_reports",
+  {
+    id: id(),
+    orgId: orgId(),
+    name: text("name").notNull(),
+    /** ReportSpec JSON (packages/shared/src/client-reports.ts). */
+    spec: text("spec", { mode: "json" }).$type<unknown>().notNull(),
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdByName: text("created_by_name"),
+    updatedAt: text("updated_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+    createdAt: createdAt(),
+  },
+  (t) => [index("saved_reports_org_idx").on(t.orgId)],
+);
+
+/** Live Google Sheet report (MET2): a saved report rewritten into its own spreadsheet every night. */
+export const liveSheetReports = sqliteTable(
+  "live_sheet_reports",
+  {
+    id: id(),
+    orgId: orgId(),
+    savedReportId: text("saved_report_id").notNull().references(() => savedReports.id, { onDelete: "cascade" }),
+    spreadsheetId: text("spreadsheet_id").notNull(),
+    url: text("url").notNull(),
+    /** Whose Division scope the nightly refresh uses (the manager who turned it on). */
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+    lastRefreshedAt: text("last_refreshed_at"),
+    lastError: text("last_error"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("live_sheet_report_uq").on(t.savedReportId)],
+);

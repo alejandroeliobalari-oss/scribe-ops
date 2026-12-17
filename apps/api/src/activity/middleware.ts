@@ -14,6 +14,19 @@ type Action = [action: string, entity: ActivityEntity, summary: string];
 
 /** "METHOD /api/route-pattern" → what it means. Unknown routes are still logged, as "other". */
 export const ACTIONS: Record<string, Action> = {
+  // Round two, workstream 6: providers, clients and reports (docs/adr/0030)
+  "POST /api/client-reports/clients": ["client.create", "site", "Added a client"],
+  "PATCH /api/client-reports/clients/:id": ["client.update", "site", "Edited a client"],
+  "DELETE /api/client-reports/clients/:id": ["client.delete", "site", "Deleted a client"],
+  "PUT /api/client-reports/commitments": ["commitment.set", "settings", "Set a coverage commitment"],
+  "DELETE /api/client-reports/commitments/:id": ["commitment.delete", "settings", "Removed a coverage commitment"],
+  "PUT /api/client-reports/site-checklists/:siteId": ["site.checklist", "site", "Updated a new site checklist"],
+  "POST /api/client-reports/intros/:providerId/:scribeId": ["provider.intro", "provider", "Sent a scribe intro to a provider"],
+  "POST /api/client-reports/reports/saved": ["report.save", "other", "Saved a report"],
+  "PUT /api/client-reports/reports/saved/:id": ["report.update", "other", "Edited a saved report"],
+  "DELETE /api/client-reports/reports/saved/:id": ["report.delete", "other", "Deleted a saved report"],
+  "POST /api/client-reports/reports/saved/:id/live-sheet": ["report.live_sheet", "other", "Kept a report in a live Google Sheet"],
+  "DELETE /api/client-reports/reports/saved/:id/live-sheet": ["report.live_sheet_off", "other", "Stopped a live Google Sheet report"],
   "POST /api/shifts": ["shift.create", "shift", "Added a shift"],
   "PATCH /api/shifts/:id": ["shift.update", "shift", "Edited a shift"],
   "DELETE /api/shifts/:id": ["shift.delete", "shift", "Deleted a shift"],
@@ -202,6 +215,10 @@ export const ACTIONS: Record<string, Action> = {
 
 /** Writes that are bookkeeping, not changes worth logging. */
 const SKIP = new Set([
+  // Running a report only reads (round two, workstream 6).
+  "POST /api/client-reports/reports/run",
+  "POST /api/client-reports/reports/saved/:id/run",
+  "POST /api/client-reports/reports/saved/:id/live-sheet/refresh",
   "POST /api/notifications/read",
   "POST /api/notifications/:id/read",
   "POST /api/email/preview",
