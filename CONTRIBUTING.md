@@ -39,6 +39,16 @@ above the field. Uploads call `assertUploadHasNoPatientInfo(file)` (`apps/api/sr
 read without a schema calls `assertNoPatientInfo({ field: text })`. Show the API's 422 with `patientInfoMessage(error)`
 (`apps/web/src/lib/patient-info.ts`).
 
+## Browser tests and accessibility
+
+`pnpm e2e` starts a fresh seeded API and web app and runs `e2e/tests/*.spec.ts` in Chromium (first time:
+`pnpm --filter @scribe-ops/e2e exec playwright install chromium`). Add a spec for your workstream's key flow, sign in with
+`signIn(page, ADMIN | CHIEF | SCRIBE)` and call `expectAccessible(page)` on each new page: it fails on serious WCAG 2.2 AA
+problems. Tag a test `@phone` to also run it on a phone-sized screen. CI runs the suite on every pull request.
+
+Tenant isolation (`apps/api/src/test/tenant-isolation.test.ts`) calls every API route as org A with org B's ids, so a
+new route is covered automatically; keep it green by filtering every query on `org_id`.
+
 ## Checks
 
 `pnpm typecheck && pnpm test` must pass. Open a draft PR per workstream into `main`.

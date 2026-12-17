@@ -24,6 +24,10 @@ function shiftLabel(s: ShiftView) {
   return `${formatRange(s)}, ${s.providerName}, ${s.siteName}, ${who}${perks ? `, ${perks}` : ""}`;
 }
 
+function shiftPerks(s: ShiftView): string {
+  return [s.incentiveCents ? describeIncentive(s) : null, s.precharted ? "precharted" : null].filter(Boolean).join(", ");
+}
+
 function ShiftChip({ shift, onOpen }: { shift: ShiftView; onOpen: (s: ShiftView) => void }) {
   const open = shift.status === "open";
   const cancelled = shift.status === "cancelled";
@@ -31,7 +35,6 @@ function ShiftChip({ shift, onOpen }: { shift: ShiftView; onOpen: (s: ShiftView)
     <button
       type="button"
       onClick={() => onOpen(shift)}
-      aria-label={shiftLabel(shift)}
       className={cn(
         "bg-card hover:border-foreground/25 focus-visible:ring-ring/50 w-full rounded-md border border-l-[3px] px-2 py-1.5 text-left text-xs outline-none transition-colors focus-visible:ring-[3px]",
         "border-l-success/70",
@@ -41,14 +44,18 @@ function ShiftChip({ shift, onOpen }: { shift: ShiftView; onOpen: (s: ShiftView)
     >
       <div className={cn("flex items-center gap-1 font-medium tabular-nums", cancelled && "line-through")}>
         <span className="truncate">{formatRange(shift)}</span>
+        <span className="sr-only">, </span>
         {shift.patternId && <Repeat className="text-muted-foreground size-3 shrink-0" aria-hidden />}
         {shift.incentiveCents ? <BadgeDollarSign className="text-success size-3.5 shrink-0" aria-hidden /> : null}
         {shift.precharted && <FileCheck2 className="text-info size-3.5 shrink-0" aria-hidden />}
       </div>
-      <div className="truncate">{shift.providerName}</div>
-      <div className="text-muted-foreground truncate">{shift.siteName}</div>
+      {/* The chip's own text is its accessible name, with hidden commas, so voice control matches what's on screen (WCAG 2.5.3). */}
+      <div className="truncate">{shift.providerName}<span className="sr-only">, </span></div>
+      <div className="text-muted-foreground truncate">{shift.siteName}<span className="sr-only">, </span></div>
       <div className="mt-0.5 truncate">
         {open ? <span className="text-warning-foreground font-medium">Open</span> : cancelled ? "Cancelled" : shift.scribeName}
+        {open && <span className="sr-only">, no scribe</span>}
+        {shiftPerks(shift) && <span className="sr-only">, {shiftPerks(shift)}</span>}
       </div>
     </button>
   );
@@ -89,10 +96,11 @@ export function WeekView({
                 type="button"
                 onClick={() => onPickDay(d)}
                 aria-current={isToday ? "date" : undefined}
-                aria-label={`Open ${longDay} in day view`}
+                // Starts with the visible text ("Mon 14") so voice control users can say what they see (WCAG 2.5.3).
+                aria-label={`${formatDay(d, { weekday: "short" })} ${Number(d.slice(8))}: open ${longDay} in day view`}
                 className="focus-visible:ring-ring/50 -mx-1 flex items-baseline gap-1.5 rounded px-1 text-sm outline-none hover:underline focus-visible:ring-[3px]"
               >
-                <span className="text-muted-foreground text-xs">{formatDay(d, { weekday: "short" })}</span>
+                <span className="text-muted-foreground text-xs">{formatDay(d, { weekday: "short" })}</span>{" "}
                 <span className={cn("font-semibold tabular-nums", isToday && "bg-primary text-primary-foreground rounded px-1")}>{Number(d.slice(8))}</span>
               </button>
               <div className="flex items-center gap-1">

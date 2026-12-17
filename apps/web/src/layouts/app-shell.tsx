@@ -38,7 +38,8 @@ export function useSignOut() {
   return async () => {
     await post("/auth/logout").catch(() => undefined);
     // Drop every cached list so the next person on this device sees nothing of the last one's data.
-    qc.clear();
+    // (Keep the ["me"] query itself: clearing it detaches the App's observer, which then never sees the sign-out.)
+    qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" });
     qc.setQueryData(["me"], null);
   };
 }

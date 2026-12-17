@@ -17,3 +17,24 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm --filter @scribe-ops/web build
+  # Key flows in a real browser, with an accessibility check on each page (docs/adr/0014).
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @scribe-ops/e2e exec playwright install --with-deps chromium
+      - run: pnpm --filter @scribe-ops/e2e exec playwright test --trace off
+        env:
+          CI: "1"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-report
+          path: e2e/playwright-report
+          retention-days: 7

@@ -1,0 +1,15 @@
+{
+  "name": "@scribe-ops/e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "e2e": "playwright test",
+    "typecheck": "tsc -p ."
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.63.0",
+    "@types/node": "^22.0.0",
+    "typescript": "5.9.3"
+  }
+}
