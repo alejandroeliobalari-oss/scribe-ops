@@ -3,6 +3,7 @@
  * Pattern: useQuery with liveKey(entity) so live events refetch it; mutate via api helpers.
  * Owned by workstream: Directories, documents and metrics.
  */
+import { ExportButton } from "@/features/export/export-button";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Building2, Pencil, Plus, Trash2 } from "lucide-react";
@@ -61,7 +62,12 @@ export function SitesPage() {
             ? "Clinics and hospitals where shifts happen, shared by every division. Each site's time zone sets its shift times."
             : "Clinics and hospitals where shifts happen, shared by every division. To change one, suggest a change and the Senior Chief Scribe gets a task."
         }
-        actions={canEdit ? undefined : <SuggestChangeButton target={{ about: "other" }} />}
+        actions={
+          <div className="flex gap-2">
+            <ExportButton dataset="sites" />
+            {!canEdit && <SuggestChangeButton target={{ about: "other" }} />}
+          </div>
+        }
       />
       {canEdit && <form
         className="flex flex-wrap gap-2"

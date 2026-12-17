@@ -1,5 +1,5 @@
 import {
-  BarChart3, Building2, CalendarX, History, CalendarDays, CalendarClock, Mail, Settings, Stethoscope, Users, Megaphone, Inbox, CheckSquare, FileSpreadsheet,
+  ArrowLeftRight, BarChart3, Building2, CalendarX, History, CalendarDays, CalendarClock, Mail, Settings, Stethoscope, Users, Megaphone, Inbox, CheckSquare, FileSpreadsheet,
   type LucideIcon,
 } from "lucide-react";
 import type { Permission } from "@scribe-ops/shared";
@@ -54,6 +54,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
     items: [
       { to: "/metrics", label: "Metrics", icon: BarChart3 },
       { to: "/activity", label: "Activity", icon: History, permission: "team" },
+      { to: "/import", label: "Import and export", short: "Data", icon: ArrowLeftRight, permission: "edit_directory" },
     ],
   },
 ];

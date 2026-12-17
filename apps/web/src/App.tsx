@@ -30,6 +30,7 @@ const PortalSchedulePage = lazy(() => import("@/portal/schedule").then((m) => ({
 const PortalMePage = lazy(() => import("@/portal/me").then((m) => ({ default: m.MePage })));
 const PortalInstallPage = lazy(() => import("@/portal/install").then((m) => ({ default: m.InstallPage })));
 const PortalPickupPage = lazy(() => import("@/portal/pickup").then((m) => ({ default: m.PickupPage })));
+const ImportPage = lazy(() => import("@/routes/admin/import").then((m) => ({ default: m.ImportPage })));
 const SheetsPage = lazy(() => import("@/routes/admin/sheets").then((m) => ({ default: m.SheetsPage })));
 
 export function App() {
@@ -103,6 +104,7 @@ export function App() {
                 <Route path="time-off" element={<TimeOffPage />} />
                 <Route path="settings" element={<SettingsPage />} />
                 <Route path="share" element={<SharePage />} />
+                <Route path="import" element={<ImportPage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Route>
             </Routes>
