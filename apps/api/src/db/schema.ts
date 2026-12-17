@@ -101,6 +101,9 @@ export const providers = sqliteTable("providers", {
   /** SHA-256 of the read-only schedule link's token (PRO5); null = no link. */
   shareTokenHash: text("share_token_hash"),
   shareTokenCreatedAt: text("share_token_created_at"),
+  /** Provider start and end dates (PRO5, docs/adr/0025): no Shifts are generated outside them; null = open-ended. */
+  startDate: text("start_date"),
+  endDate: text("end_date"),
   createdAt: createdAt(),
 });
 
@@ -180,6 +183,8 @@ export const weeklyPatterns = sqliteTable("weekly_patterns", {
   scribeId: text("scribe_id").references(() => scribes.id),
   validFrom: text("valid_from").notNull(),
   validUntil: text("valid_until"),
+  /** Virtual (remote) Shifts (SCH6, docs/adr/0025): every Shift it makes is remote. */
+  remote: integer("remote", { mode: "boolean" }).notNull().default(false),
   createdAt: createdAt(),
 });
 
@@ -230,6 +235,8 @@ export const shifts = sqliteTable(
     draft: integer("draft", { mode: "boolean" }).notNull().default(false),
     /** The Closure that cancelled this Shift; deleting the Closure restores it. */
     closureId: text("closure_id"),
+    /** Virtual (remote) Shift (SCH6, docs/adr/0025): worked from home; no travel time or clock-in location check. */
+    remote: integer("remote", { mode: "boolean" }).notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [
@@ -1485,4 +1492,57 @@ export const providerPulses = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("provider_pulse_period_uq").on(t.providerId, t.period), uniqueIndex("provider_pulse_token_uq").on(t.tokenHash)],
+);
+
+// ---- Workstream round 2, WS1: scheduling and calendar (docs/adr/0025) ------------------------
+
+/**
+ * Day Notes (SCH9) and the Daily Ops Log (COM4): one model, two kinds. A "note" is one editable
+ * note per day for everyone (division_id "") or one Division; a "log" is an entry in a Division's
+ * ops log for that day (many per day). Managers only; never patient information (docs/adr/0004).
+ */
+export const dayNotes = sqliteTable(
+  "day_notes",
+  {
+    id: id(),
+    orgId: orgId(),
+    /** "YYYY-MM-DD", the org's calendar day. */
+    date: text("date").notNull(),
+    /** "" = every Division (notes only). */
+    divisionId: text("division_id").notNull().default(""),
+    kind: text("kind", { enum: ["note", "log"] }).notNull(),
+    body: text("body").notNull(),
+    authorUserId: text("author_user_id").references(() => users.id, { onDelete: "set null" }),
+    authorName: text("author_name").notNull(),
+    updatedAt: text("updated_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("day_notes_org_date_idx").on(t.orgId, t.date)],
+);
+
+/**
+ * What each Scribe was last told at a publish (SCH2): their Shifts from the publish day through
+ * `through`, as JSON, so the next publish can tell them only what changed.
+ */
+export const scheduleSnapshots = sqliteTable(
+  "schedule_snapshots",
+  {
+    orgId: orgId(),
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    through: text("through").notNull(),
+    shifts: text("shifts", { mode: "json" }).$type<{ id: string; startsAt: string; endsAt: string; siteId: string; providerId: string; tz: string }[]>().notNull(),
+    publishedAt: text("published_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.scribeId] })],
+);
+
+/** Suggested regular schedules (SCH8) a manager dismissed, by suggestion key, so they stay hidden. */
+export const patternSuggestionDismissals = sqliteTable(
+  "pattern_suggestion_dismissals",
+  {
+    orgId: orgId(),
+    key: text("key").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.key] })],
 );

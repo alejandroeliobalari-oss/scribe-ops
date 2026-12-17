@@ -10,6 +10,7 @@ import {
   type CalendarLookups, type GenerateResult, type PatternPreview, type WeeklyPatternView } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -32,6 +33,8 @@ interface Form {
   endTime: string;
   validFrom: string;
   validUntil: string;
+  /** Virtual (remote) Shifts (SCH6). */
+  remote: boolean;
 }
 
 /** Monday-first order for the weekday picker. */
@@ -93,6 +96,7 @@ export function PatternDialog({
         endTime: "17:00",
         validFrom: todayLocal(),
         validUntil: "",
+        remote: false,
       });
     }
   }, [state, lookups]);
@@ -154,6 +158,7 @@ export function PatternDialog({
             endTime: form.endTime,
             validFrom: form.validFrom,
             validUntil: form.validUntil || null,
+            remote: form.remote,
           };
           // Pattern change preview (SCH11): show what saving does to future shifts, then save.
           if (!preview) check.mutate(body);
@@ -234,6 +239,13 @@ export function PatternDialog({
             <Input id="pf-until" type="date" value={form.validUntil} min={form.validFrom} onChange={(e) => set({ validUntil: e.target.value })} />
           </Field>
         </div>
+        <label className="flex items-start gap-2 text-sm">
+          <Checkbox className="mt-0.5" checked={form.remote} onChange={(e) => { set({ remote: e.target.checked }); setPreview(null); }} />
+          <span>
+            Virtual (remote) shifts
+            <span className="text-muted-foreground block text-xs">Worked from home. No travel time and no clock-in location check.</span>
+          </span>
+        </label>
         {preview && <PreviewList preview={preview} />}
         {error && <p className="text-destructive text-sm" role="alert">{error}</p>}
         <DialogFooter>

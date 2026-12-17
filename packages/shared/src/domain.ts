@@ -133,6 +133,8 @@ export const WeeklyPatternInput = z.object({
   scribeId: id.nullable(),
   validFrom: isoDate,
   validUntil: isoDate.nullable(),
+  /** Virtual (remote) Shifts (SCH6, docs/adr/0025). Omitted: false. */
+  remote: z.boolean().optional(),
 });
 export const WeeklyPattern = WeeklyPatternInput.extend({ id, orgId: id });
 export type WeeklyPattern = z.infer<typeof WeeklyPattern>;
@@ -163,6 +165,8 @@ export const ShiftInput = z.object({
   incentiveCents: IncentiveCents.nullable().optional(),
   incentiveNote: IncentiveNote.nullable().optional(),
   precharted: z.boolean().optional(),
+  /** Virtual (remote) Shift (SCH6, docs/adr/0025). */
+  remote: z.boolean().optional(),
   /** Overrides of the Provider's language and gender preference (information only, docs/adr/0012). */
   language: z.string().trim().max(40).nullable().optional(),
   genderPreference: z.enum(["female", "male"]).nullable().optional(),

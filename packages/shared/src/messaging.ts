@@ -104,6 +104,8 @@ export const NOTIFICATION_KIND_LABELS: Partial<Record<NotificationKind, string>>
   time_card_correction: "Time card corrections to approve",
   time_card_decided: "Time card correction decisions",
   time_card_reminder: "Time card deadline reminders",
+  schedule_changed: "Changes to my schedule",
+  provider_ending: "A provider I work with is leaving",
 };
 
 export const MANAGER_KINDS: NotificationKind[] = [
@@ -148,6 +150,8 @@ export const SCRIBE_KINDS: NotificationKind[] = [
   "requirement_expiring",
   "time_card_decided",
   "time_card_reminder",
+  "schedule_changed",
+  "provider_ending",
 ];
 
 // ---------------------------------------------------------------------------

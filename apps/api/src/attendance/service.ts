@@ -92,6 +92,7 @@ async function clockShift(d: DB, orgId: string, scribeId: string, shiftId: strin
       endsAt: shifts.endsAt,
       status: shifts.status,
       precharted: shifts.precharted,
+      remote: shifts.remote,
       draft: shifts.draft,
       siteLat: sites.latitude,
       siteLng: sites.longitude,
@@ -107,15 +108,16 @@ async function clockShift(d: DB, orgId: string, scribeId: string, shiftId: strin
 
 /**
  * How far the phone is from the Site, per the setting. Precharting Shifts are worked from
- * anywhere (Ale, 2026-12-17): no location is asked for and nothing is flagged.
+ * anywhere (Ale, 2026-12-17): no location is asked for and nothing is flagged. So are
+ * Virtual (remote) Shifts (SCH6, docs/adr/0025).
  */
 function locate(
   settings: AttendanceSettings,
-  shift: { precharted: boolean; siteLat: number | null; siteLng: number | null },
+  shift: { precharted: boolean; remote?: boolean; siteLat: number | null; siteLng: number | null },
   input: ClockInput,
   code?: TimeCode | null,
 ): { distance: number | null; far: boolean } {
-  if (settings.clockInMode === "tap" || shift.precharted || code?.checkLocation === false || shift.siteLat == null || shift.siteLng == null) return { distance: null, far: false };
+  if (settings.clockInMode === "tap" || shift.precharted || shift.remote || code?.checkLocation === false || shift.siteLat == null || shift.siteLng == null) return { distance: null, far: false };
   if (input.latitude == null || input.longitude == null) {
     if (settings.clockInMode === "require_location") throw new ClockError("location_needed", "Turn on location so Roster can see you're at the site.");
     return { distance: null, far: true };

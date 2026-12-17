@@ -33,7 +33,7 @@ A ScribeAmerica employee who documents for a Provider during a Shift. Signs in w
 _Avoid_: Employee, staff, user
 
 **Provider**:
-A clinician a Scribe works for. Never signs in to the app.
+A clinician a Scribe works for. Never signs in to the app. May have a first and last day (Provider Dates): no Shifts are made for them outside those days (docs/adr/0025).
 _Avoid_: Doctor, physician, client
 
 **Scribe Portal**:
@@ -84,6 +84,22 @@ _Avoid_: Blackout (that is a Blackout Date, when time off can't be planned), exc
 **Draft Shift**:
 A Shift on a date after the schedule's "published through" date. Only managers see it until they Publish the schedule, which tells Scribes once (docs/adr/0013).
 _Avoid_: Tentative shift, hidden shift
+
+**Virtual Shift**:
+A Shift (or every Shift of a Weekly Pattern) the Scribe works remotely, from home. It still has a Provider, Site and Division, but no travel time between Sites, no Site Training check and no clock-in location check. Shown in the app as "Virtual (remote) shift" (docs/adr/0025).
+_Avoid_: Online shift, home shift, telehealth shift
+
+**Day Note**:
+A manager-only note on one calendar day, for everyone or for one Division ("Dr. Lee in surgery AM"). Never patient information (docs/adr/0025).
+_Avoid_: Calendar comment (that is a Shift Comment), memo
+
+**Ops Log**:
+A Division's running log for one day, for its managers: who called, what was covered, what's pending. Entries keep their author and time (docs/adr/0025).
+_Avoid_: Daily report, journal
+
+**Pre-publish Check**:
+One report across the Draft Shifts before Publish: double bookings, time off, untrained Sites, overtime, do-not-pair and closed days. Publishing is never blocked by it (docs/adr/0025).
+_Avoid_: Validation, audit
 
 **Shift Preset**:
 A saved one-off Shift shape (name, times, optionally Site and Provider), such as "Half day AM", to add in one tap.

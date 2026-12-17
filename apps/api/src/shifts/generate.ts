@@ -18,6 +18,7 @@ import {
   closureCovers,
   expandPattern,
   localDate,
+  providerWorksOn,
   type ClosureLike,
   type DomainEvent,
   type GenerateResult,
@@ -110,10 +111,17 @@ export async function planPattern(
   const closures = opts.closures ?? (await loadClosures(d, pattern.orgId, from, to));
   const publishedThrough = opts.publishedThrough !== undefined ? opts.publishedThrough : await publishedThroughOf(d, pattern.orgId);
   const closedDays: string[] = [];
+  // Provider start and end dates (PRO5, docs/adr/0025): no Shifts before the first day or after the last.
+  const provider = await d
+    .select({ startDate: schema.providers.startDate, endDate: schema.providers.endDate })
+    .from(schema.providers)
+    .where(eq(schema.providers.id, pattern.providerId))
+    .get();
   // A pattern makes at most one Shift per Site-local day, so Shifts are keyed by that day.
   const desired = new Map(
     expandPattern(pattern, tz, from, to)
       .filter((o) => o.startsAt > nowIso)
+      .filter((o) => providerWorksOn(provider, o.date))
       .filter((o) => {
         const closed = closures.some((c) => closureCovers(c, { date: o.date, siteId: pattern.siteId, providerId: pattern.providerId }));
         if (closed) closedDays.push(o.date);
@@ -162,6 +170,7 @@ export async function planPattern(
     if (row.endsAt !== want.endsAt) set.endsAt = want.endsAt;
     if (row.providerId !== pattern.providerId) set.providerId = pattern.providerId;
     if (row.siteId !== pattern.siteId) set.siteId = pattern.siteId;
+    if (row.remote !== pattern.remote) set.remote = pattern.remote;
     if (row.scribeId !== pattern.scribeId) {
       set.scribeId = pattern.scribeId;
       set.status = pattern.scribeId ? "assigned" : "open";
@@ -194,6 +203,7 @@ export async function planPattern(
       isException: false,
       openedAt: pattern.scribeId ? null : nowIso,
       draft: startsAsDraft(o.date, publishedThrough),
+      remote: pattern.remote,
     }));
   return plan;
 }

@@ -38,6 +38,8 @@ interface Form {
   bonus: string;
   bonusNote: string;
   precharted: boolean;
+  /** Virtual (remote) Shift (SCH6). */
+  remote: boolean;
   /** Overrides of the Provider's; blank = the Provider's. */
   language: string;
   genderPreference: "" | "female" | "male";
@@ -81,6 +83,7 @@ export function ShiftDialog({
         bonus: centsToDollars(s.incentiveCents),
         bonusNote: s.incentiveNote ?? "",
         precharted: s.precharted,
+        remote: s.remote,
         language: s.language ?? "",
         genderPreference: s.genderPreference ?? "",
       });
@@ -98,6 +101,7 @@ export function ShiftDialog({
         bonus: "",
         bonusNote: "",
         precharted: false,
+        remote: false,
         language: "",
         genderPreference: "",
       });
@@ -153,6 +157,7 @@ export function ShiftDialog({
       incentiveCents: dollarsToCents(form.bonus),
       incentiveNote: dollarsToCents(form.bonus) ? form.bonusNote.trim() || null : null,
       precharted: form.precharted,
+      remote: form.remote,
       language: form.language.trim() || null,
       genderPreference: form.genderPreference || null,
       ...extra,
@@ -264,6 +269,13 @@ export function ShiftDialog({
           <span>
             Precharted
             <span className="text-muted-foreground block text-xs">Charts are prepared ahead. Scribes see this when picking up.</span>
+          </span>
+        </label>
+        <label className="flex items-start gap-2 text-sm">
+          <Checkbox className="mt-0.5" checked={form.remote} onChange={(e) => set({ remote: e.target.checked })} />
+          <span>
+            Virtual (remote) shift
+            <span className="text-muted-foreground block text-xs">Worked from home for this provider. No travel time between sites and no clock-in location check.</span>
           </span>
         </label>
 
@@ -380,12 +392,13 @@ function WarningsFor({ form, tz, shiftId }: { form: Form; tz: string; shiftId?: 
   const ready = !!(form.scribeId && form.siteId && form.date && form.start && form.end);
   const times = ready ? fromLocalFields(form, tz) : null;
   const q = useQuery({
-    queryKey: liveKey("shift", "warnings", form.scribeId, form.siteId, form.providerId, times?.startsAt, times?.endsAt, shiftId),
+    queryKey: liveKey("shift", "warnings", form.scribeId, form.siteId, form.providerId, times?.startsAt, times?.endsAt, shiftId, form.remote),
     enabled: !!times,
     queryFn: () => {
       const p = new URLSearchParams({ scribeId: form.scribeId, siteId: form.siteId, startsAt: times!.startsAt, endsAt: times!.endsAt });
       if (shiftId) p.set("shiftId", shiftId);
       if (form.providerId) p.set("providerId", form.providerId);
+      if (form.remote) p.set("remote", "1");
       return get<ShiftWarning[]>(`/api/shifts/warnings?${p}`);
     },
     staleTime: 15_000,
