@@ -99,7 +99,15 @@ async function mayEdit(c: C, scribeId: string): Promise<boolean> {
 }
 const forbidden = (c: C, message = "Only the scribe's Chief Scribe or a senior manager can change this.") => c.json({ error: "forbidden", message }, 403);
 
-const reviewScope = (c: Context<AppEnv>): DivisionScope => (seesAllDivisions(c.var.user.role) ? "all" : (c.var.user.divisionIds ?? []));
+/** Divisions a manager reviews: Chief Scribes their own; a Senior Chief limited to some Clients (docs/adr/0035) those Clients' Divisions and Divisions with no Client; else all. */
+async function reviewScope(c: Context<AppEnv>): Promise<DivisionScope> {
+  const u = c.var.user;
+  if (u.clientIds?.length) {
+    const rows = await db(c.env.DB).select({ id: schema.divisions.id, clientId: schema.divisions.clientId }).from(schema.divisions).where(eq(schema.divisions.orgId, u.orgId));
+    return rows.filter((r) => !r.clientId || u.clientIds!.includes(r.clientId)).map((r) => r.id);
+  }
+  return seesAllDivisions(u.role) ? "all" : (u.divisionIds ?? []);
+}
 
 export const talentRoutes = new Hono<AppEnv>()
   .use("*", requireManager("schedule"))
@@ -112,12 +120,12 @@ export const talentRoutes = new Hono<AppEnv>()
   .get("/review/weekly", async (c) => {
     const week = c.req.query("week");
     const start = week && /^\d{4}-\d{2}-\d{2}$/.test(week) ? week : today();
-    return c.json(await weeklyReviewFor(db(c.env.DB), c.var.user.orgId, start, today(), reviewScope(c)));
+    return c.json(await weeklyReviewFor(db(c.env.DB), c.var.user.orgId, start, today(), await reviewScope(c)));
   })
   .get("/review/monthly", async (c) => {
     const month = c.req.query("month");
     const m = month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : today().slice(0, 7);
-    return c.json(await monthlyReviewFor(db(c.env.DB), c.var.user.orgId, m, today(), reviewScope(c)));
+    return c.json(await monthlyReviewFor(db(c.env.DB), c.var.user.orgId, m, today(), await reviewScope(c)));
   })
   // PEO2, PEO9
   .get("/hiring", async (c) => {
