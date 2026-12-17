@@ -202,9 +202,9 @@ function RequestForm({ schedule }: { schedule: PortalShift[] }) {
           ) : kind === "call_out" ? (
             <Alert variant="warning">
               <Siren />
-              <AlertTitle>{t("Call-out: your chief scribe is told right away")}</AlertTitle>
+              <AlertTitle>{t("Call-out")}</AlertTitle>
               <AlertDescription>
-                {t("Your shifts are posted for pickup now and your chief scribe helps find coverage. Share them in the group chat too. It's approved once every shift is covered.")}
+                {t("Your chief scribe is told right away. Your shifts are posted for pickup now and your chief scribe helps find coverage. Share them in the group chat too. It's approved once every shift is covered.")}
               </AlertDescription>
             </Alert>
           ) : kind === "short" ? (
