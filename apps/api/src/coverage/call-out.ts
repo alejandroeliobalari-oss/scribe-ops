@@ -14,7 +14,8 @@ import { db, newId, nowIso, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { ORG_TIMEZONE, addDays, dateIn } from "../assistant/util";
 import { shiftLabel } from "../activity/record";
-import { createTimeOff } from "../time-off/service";
+import { createTimeOff, shiftsInRange } from "../time-off/service";
+import { getTimeOffRules } from "../portal/rules";
 import { notify } from "../notifications/notify";
 import { notifyOpenShift } from "../notifications/subscribers";
 import { logCoverage } from "./board";
@@ -49,7 +50,8 @@ export async function requestCallOut(
   if (!s || s.scribeId !== scribeId || s.status !== "assigned" || Date.parse(s.endsAt) <= Date.now()) return { ok: false, error: "not_your_shift" };
   const tz = s.tz || ORG_TIMEZONE;
   const date = zonedParts(s.startsAt, tz).date;
-  if (date > addDays(dateIn(new Date(), tz), 1)) return { ok: false, error: "too_far_ahead" };
+  const { callOutDays } = await getTimeOffRules(d, orgId);
+  if (date > addDays(dateIn(new Date(), tz), callOutDays)) return { ok: false, error: "too_far_ahead" };
   const open = await d
     .select({ id: callOuts.id })
     .from(callOuts)
@@ -76,6 +78,37 @@ export async function requestCallOut(
     })().catch((e) => console.error("call-out notice failed", e)),
   );
   return { ok: true, id };
+}
+
+/**
+ * A Time Off Request that is a Call-out (today or tomorrow, Settings > Time off rules) goes through
+ * the Chief Scribe instead of posting at once (Ale, 2026-12-17): one call-out per day with Shifts.
+ * Returns null when it isn't one, so the usual time-off path runs (e.g. no Shifts on those days).
+ */
+export async function callOutsFromTimeOff(
+  env: Bindings,
+  waitUntil: WaitUntil,
+  actor: { orgId: string; userId: string; name: string },
+  scribeId: string,
+  input: { startDate: string; endDate: string; reason?: string },
+): Promise<{ ok: true; ids: string[]; shiftIds: string[] } | { ok: false; error: CallOutError } | null> {
+  const d = db(env.DB);
+  if (!(await getCoverageSettings(d, actor.orgId)).callOutsOn) return null;
+  const held = await shiftsInRange(d, actor.orgId, scribeId, input.startDate, input.endDate);
+  if (!held.length) return null;
+  const firstPerDay = new Map<string, string>();
+  for (const s of held) {
+    const day = dateIn(new Date(s.startsAt), s.tz || ORG_TIMEZONE);
+    if (!firstPerDay.has(day)) firstPerDay.set(day, s.id);
+  }
+  const ids: string[] = [];
+  for (const shiftId of firstPerDay.values()) {
+    const res = await requestCallOut(env, waitUntil, actor, scribeId, shiftId, input.reason);
+    if (res.ok) ids.push(res.id);
+    else if (res.error !== "already_called_out") return ids.length ? { ok: true, ids, shiftIds: held.map((h) => h.id) } : res;
+  }
+  if (!ids.length) return { ok: false, error: "already_called_out" };
+  return { ok: true, ids, shiftIds: held.map((h) => h.id) };
 }
 
 /** Step 3: post the day's Shifts as Short Notice Time Off and tell everyone who could cover. */

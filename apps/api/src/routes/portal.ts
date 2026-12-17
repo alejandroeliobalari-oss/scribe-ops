@@ -46,6 +46,9 @@ import { emitLive } from "../live/hub";
 import { publish } from "../events/bus";
 import { setActivity } from "../activity/middleware";
 import { pickupProblem, recordClaim } from "../coverage/pickup-rules";
+import { callOutsFromTimeOff } from "../coverage/call-out";
+import { getTimeOffRules } from "../portal/rules";
+import { timeOffKind } from "@scribe-ops/shared";
 import { portalExtraRoutes } from "../portal/extras";
 import type { AppEnv } from "../env";
 import { published } from "../shifts/published";
@@ -343,6 +346,15 @@ export const portalRoutes = new Hono<AppEnv>()
     if (!scribeId) return err(c, 403, "not_a_scribe");
     const input = TimeOffInput.parse(await c.req.json());
     const { orgId, userId, name } = c.var.user;
+    // A Call-out goes to the Chief Scribe first (Settings > Coverage, docs/adr/0015).
+    if (timeOffKind(input.startDate, dateIn(new Date()), await getTimeOffRules(db(c.env.DB), orgId)) === "call_out") {
+      const co = await callOutsFromTimeOff(c.env, (p) => c.executionCtx.waitUntil(p), { orgId, userId, name }, scribeId, input);
+      if (co && !co.ok) return err(c, 409, co.error);
+      if (co) {
+        setActivity(c, { entityId: co.ids[0] });
+        return c.json({ id: co.ids[0], notice: "call_out" as const, status: "awaiting_chief" as const, shiftIds: co.shiftIds }, 202);
+      }
+    }
     const res = await createTimeOff(c.env, (p) => c.executionCtx.waitUntil(p), { orgId, userId, name }, scribeId, input);
     if (!res.ok) {
       if (res.error === "loa_required") return err(c, 400, res.error, LOA_MESSAGE);
