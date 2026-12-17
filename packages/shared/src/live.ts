@@ -48,6 +48,8 @@ export const LIVE_ENTITIES = [
   "messaging",
   /** Coverage: Shift Swaps, the Standby list, pairing preferences, auto-drafts and Settings > Coverage (docs/adr/0015). */
   "coverage",
+  /** Admin and reliability (round two, workstream 8): data health, settings history, access review, handovers, jobs and usage. */
+  "admin_health",
 ] as const;
 export const LiveEntity = z.enum(LIVE_ENTITIES);
 export type LiveEntity = z.infer<typeof LiveEntity>;
