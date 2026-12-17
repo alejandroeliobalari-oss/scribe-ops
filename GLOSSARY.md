@@ -202,6 +202,34 @@ _Avoid_: Calendar sync, export
 A drafted WhatsApp message listing Open Shifts, which the Admin sends to the scribe group with one tap.
 _Avoid_: Broadcast, post
 
+**Chat**:
+Roster's live messaging for scribes and managers (docs/adr/0024): channels, direct messages and Shift Cards.
+_Avoid_: WhatsApp, group, chat board
+
+**Main chat**:
+The chat channel everyone is in, kept for Open Shifts, pickups and last-minute call-outs.
+_Avoid_: Everyone channel, general
+
+**Announcements channel**:
+The chat channel everyone reads and only managers post in. Not the same as an Announcement (the WhatsApp message).
+_Avoid_: Announcement, news
+
+**Division channel**:
+A chat channel for one Division: its Chief Scribes, the senior roles, and the Scribes whose Divisions include it.
+_Avoid_: Team chat
+
+**Topic channel**:
+A chat channel a manager makes for one subject, such as Tech support or Group events; it can be set so only managers post.
+_Avoid_: Custom channel, room
+
+**Direct message**:
+A chat between exactly two people. Managers can't read other people's direct messages.
+_Avoid_: DM, private chat
+
+**Shift Card**:
+An Open Shift or Posted Shift shown in chat, with the portal's own Pick up button.
+_Avoid_: Shift post, shift message
+
 **Provider Notice**:
 An automatic email telling a Provider that their Scribe changed or their Shift is unfilled.
 _Avoid_: Provider update, alert
