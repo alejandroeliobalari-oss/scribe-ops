@@ -111,6 +111,8 @@ export const NOTIFICATION_KINDS = [
   "change_requested",
   "meeting_booked",
   "overtime_warning",
+  /** Something failed in Roster (error monitoring, docs/adr/0016); to senior roles. */
+  "system_alert",
   /** A regular schedule ends soon (workstream 3). */
   "pattern_ending",
   // Coverage, workstream 4 (docs/adr/0015)

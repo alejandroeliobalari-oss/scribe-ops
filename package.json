@@ -6,10 +6,12 @@
     "dev": "pnpm -r --parallel dev",
     "build": "pnpm -r build",
     "deploy:live": "pnpm --filter @scribe-ops/web build && pnpm --filter @scribe-ops/api deploy:live",
+    "deploy:staging": "pnpm --filter @scribe-ops/web build && pnpm --filter @scribe-ops/api deploy:staging",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "db:migrate:local": "pnpm --filter @scribe-ops/api db:migrate:local",
-    "db:seed:local": "pnpm --filter @scribe-ops/api db:seed:local"
+    "db:seed:local": "pnpm --filter @scribe-ops/api db:seed:local",
+    "e2e": "pnpm --filter @scribe-ops/e2e e2e"
   },
   "devDependencies": {
     "typescript": "5.9.3"

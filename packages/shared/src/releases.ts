@@ -1,0 +1,37 @@
+/**
+ * What's new (PLA6, docs/adr/0016): release notes shown once to each person after a release.
+ * Add an entry at the TOP when you ship something people will notice; each line names who it
+ * is for. Keep lines short and in plain words, like the rest of Roster.
+ */
+export type ReleaseAudience = "managers" | "scribes" | "everyone";
+
+export interface Release {
+  /** YYYY-MM-DD, or YYYY-MM-DD.n for a second release that day. Newest first. */
+  id: string;
+  title: string;
+  items: { text: string; for: ReleaseAudience }[];
+}
+
+export const RELEASES: Release[] = [
+  {
+    id: "2026-12-17",
+    title: "Safer by default",
+    items: [
+      { for: "everyone", text: "Notes and messages now warn you as you type if something looks like patient information, and refuse record numbers and birth dates." },
+      { for: "everyone", text: "See where you're signed in and sign out a shared computer from another device." },
+      { for: "managers", text: "Settings > Features lets you try new features with one Division before everyone." },
+      { for: "managers", text: "Settings > Security: how long records are kept, error alerts, a download of your data, and an Activity Log export for audits." },
+    ],
+  },
+];
+
+/** The notes a person should see: releases after `seenId` (or only the newest one, for someone new), for their audience. */
+export function unseenReleases(audience: "managers" | "scribes", seenId: string | null, releases: readonly Release[] = RELEASES): Release[] {
+  const fit = releases
+    .map((r) => ({ ...r, items: r.items.filter((i) => i.for === "everyone" || i.for === audience) }))
+    .filter((r) => r.items.length > 0);
+  if (seenId === null) return fit.slice(0, 1);
+  return fit.filter((r) => r.id > seenId);
+}
+
+export const latestReleaseId = (releases: readonly Release[] = RELEASES): string | null => releases[0]?.id ?? null;

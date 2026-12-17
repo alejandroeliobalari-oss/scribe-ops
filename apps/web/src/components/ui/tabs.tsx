@@ -5,7 +5,14 @@ import { cn } from "@/lib/utils";
  * shadcn-style Tabs without Radix. Controlled: pass value and onValueChange.
  * Keyboard: arrow keys move between tabs, Home/End jump to the ends (WAI-ARIA tabs pattern).
  */
-const TabsContext = React.createContext<{ value: string; onValueChange: (v: string) => void; id: string } | null>(null);
+const TabsContext = React.createContext<{
+  value: string;
+  onValueChange: (v: string) => void;
+  id: string;
+  /** Values whose <TabsContent> is on screen: a tab only points at a panel that exists (aria-controls must reference a real id). */
+  panels: ReadonlySet<string>;
+  setPanel: (value: string, shown: boolean) => void;
+} | null>(null);
 
 function useTabs() {
   const ctx = React.useContext(TabsContext);
@@ -20,8 +27,18 @@ function Tabs({
   ...props
 }: React.ComponentProps<"div"> & { value: string; onValueChange: (v: string) => void }) {
   const id = React.useId();
+  const [panels, setPanels] = React.useState<ReadonlySet<string>>(new Set());
+  const setPanel = React.useCallback((v: string, shown: boolean) => {
+    setPanels((prev) => {
+      if (prev.has(v) === shown) return prev;
+      const next = new Set(prev);
+      if (shown) next.add(v);
+      else next.delete(v);
+      return next;
+    });
+  }, []);
   return (
-    <TabsContext.Provider value={{ value, onValueChange, id }}>
+    <TabsContext.Provider value={{ value, onValueChange, id, panels, setPanel }}>
       <div data-slot="tabs" className={cn("flex flex-col gap-3", className)} {...props} />
     </TabsContext.Provider>
   );
@@ -63,7 +80,7 @@ function TabsTrigger({ value, className, ...props }: React.ComponentProps<"butto
       type="button"
       role="tab"
       id={`${tabs.id}-tab-${value}`}
-      aria-controls={`${tabs.id}-panel-${value}`}
+      aria-controls={tabs.panels.has(value) ? `${tabs.id}-panel-${value}` : undefined}
       aria-selected={active}
       tabIndex={active ? 0 : -1}
       data-state={active ? "active" : "inactive"}
@@ -81,7 +98,13 @@ function TabsTrigger({ value, className, ...props }: React.ComponentProps<"butto
 
 function TabsContent({ value, className, ...props }: React.ComponentProps<"div"> & { value: string }) {
   const tabs = useTabs();
-  if (tabs.value !== value) return null;
+  const shown = tabs.value === value;
+  const { setPanel } = tabs;
+  React.useEffect(() => {
+    setPanel(value, shown);
+    return () => setPanel(value, false);
+  }, [setPanel, value, shown]);
+  if (!shown) return null;
   return (
     <div
       role="tabpanel"

@@ -33,7 +33,10 @@ export function useLiveSync(enabled: boolean) {
       ws.onmessage = (msg) => {
         if (msg.data === "pong") return;
         const parsed = LiveEvent.safeParse(JSON.parse(String(msg.data)));
-        if (parsed.success) void qc.invalidateQueries({ queryKey: [parsed.data.entity] });
+        if (!parsed.success) return;
+        void qc.invalidateQueries({ queryKey: [parsed.data.entity] });
+        // Feature flags are resolved into /api/me.
+        if (parsed.data.entity === "feature_flag") void qc.invalidateQueries({ queryKey: ["me"] });
       };
       ws.onclose = () => {
         clearInterval(ping);

@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
 import { ZodError } from "zod";
+import { routePath } from "hono/route";
 import type { AppEnv } from "./env";
 import { authRoutes } from "./auth/routes";
 import { requireUser } from "./auth/session";
@@ -26,6 +27,12 @@ import { activityRoutes } from "./routes/activity";
 import { notificationRoutes } from "./routes/notifications";
 import { scheduleRoutes } from "./routes/schedule";
 import { timeOffRoutes } from "./routes/time-off";
+import { flagRoutes } from "./routes/flags";
+import { patientInfoFromZod } from "./ops/patient-info";
+import { securityRoutes } from "./routes/security";
+import { guarded, reportError } from "./ops/errors";
+import { BOOKING_READ, BOOKING_WRITE, SIGN_IN, rateLimit } from "./ops/rate-limit";
+import { runNightlyOps } from "./ops/cron";
 import { kudosRoutes } from "./routes/kudos";
 import { feedRoutes } from "./portal/feed";
 import { calendarRoutes } from "./routes/calendar";
@@ -51,13 +58,24 @@ app.use("*", async (c, next) => {
 });
 
 app.onError((err, c) => {
-  if (err instanceof ZodError) return c.json({ error: "invalid_input", issues: err.issues }, 400);
+  if (err instanceof ZodError) {
+    // Text refused by the patient-info guard (docs/adr/0015) gets its own answer the web app can show.
+    const phi = patientInfoFromZod(err);
+    if (phi) return c.json(phi, 422);
+    return c.json({ error: "invalid_input", issues: err.issues }, 400);
+  }
   if (err instanceof HTTPException) return err.getResponse();
-  console.error(err);
+  // Error monitoring (docs/adr/0016): logged, counted and alerted. Route pattern only, never the body.
+  const user = c.get("user") as AppEnv["Variables"]["user"] | undefined;
+  c.executionCtx.waitUntil(reportError(c.env, { orgId: user?.orgId ?? null, where: `api ${c.req.method} ${routePath(c, -1) || c.req.path}`, error: err }));
   return c.json({ error: "internal" }, 500);
 });
 
 app.get("/health", (c) => c.json({ ok: true }));
+// Rate limits on pages anyone can reach without signing in (docs/adr/0016).
+app.get("/api/booking/public/*", rateLimit(BOOKING_READ));
+app.post("/api/booking/public/*", rateLimit(BOOKING_WRITE));
+app.get("/auth/google/login", rateLimit(SIGN_IN));
 app.route("/auth", authRoutes);
 
 /** Live sync: one WebSocket per client, fanned out by the org's LiveHub. */
@@ -91,6 +109,8 @@ const api = new Hono<AppEnv>()
   // Private calendar feeds (POR1): no sign-in, the token in the URL is the secret.
   .route("/feeds", feedRoutes)
   .route("/schedule", scheduleRoutes)
+  .route("/flags", flagRoutes)
+  .route("/security", securityRoutes)
   .route("/calendar", calendarRoutes)
   .route("/coverage", coverageRoutes)
   .route("/import", importRoutes)
@@ -98,18 +118,22 @@ const api = new Hono<AppEnv>()
 app.route("/api", api);
 
 export type Api = typeof api;
+/** The Hono app, for tests that call routes directly (test/tenant-isolation.test.ts). */
+export { app };
 
 export default {
   fetch: app.fetch,
   /** Cron Triggers, dispatched by schedule. Each module adds its own line (keep the list in wrangler.jsonc in step). */
   async scheduled(event: ScheduledController, env: AppEnv["Bindings"], ctx: ExecutionContext) {
-    if (event.cron === ASSISTANT_CRON) ctx.waitUntil(runAssistantCron(env, new Date(event.scheduledTime)));
-    // Shift generator: keeps Weekly Patterns materialised GENERATION_WEEKS ahead.
-    // Then reminds managers about regular schedules that end soon (shifts/cron.ts).
-    if (event.cron === GENERATOR_CRON) ctx.waitUntil(runGeneratorCron(env));
+    // Every job is guarded: a failure is reported (ops/errors.ts) instead of vanishing.
+    if (event.cron === ASSISTANT_CRON) ctx.waitUntil(guarded(env, "cron assistant", () => runAssistantCron(env, new Date(event.scheduledTime))));
+    // Nightly backup and data retention (ops/cron.ts); the free plan allows 5 Cron Triggers per account, so this shares the daily one.
+    if (event.cron === GENERATOR_CRON) ctx.waitUntil(runNightlyOps(env, new Date(event.scheduledTime)));
+    // Shift generator, then reminders about regular schedules that end soon (shifts/cron.ts).
+    if (event.cron === GENERATOR_CRON) ctx.waitUntil(guarded(env, "cron shift generator", () => runGeneratorCron(env)));
     // Hourly Shift Reminders (email/cron.ts).
-    if (event.cron === EMAIL_CRON) ctx.waitUntil(runEmailCron(env));
+    if (event.cron === EMAIL_CRON) ctx.waitUntil(guarded(env, "cron shift reminders", () => runEmailCron(env)));
     // Coverage: escalation ladder every 5 minutes, morning Open Shift Digest (coverage/cron.ts).
-    if (event.cron === COVERAGE_CRON) ctx.waitUntil(runCoverageCron(env, new Date(event.scheduledTime)));
+    if (event.cron === COVERAGE_CRON) ctx.waitUntil(guarded(env, "cron coverage", () => runCoverageCron(env, new Date(event.scheduledTime))));
   },
 } satisfies ExportedHandler<AppEnv["Bindings"]>;

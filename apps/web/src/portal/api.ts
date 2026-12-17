@@ -1,4 +1,5 @@
 /** Scribe portal: queries and mutations for /api/portal (docs/adr/0009). */
+import { patientInfoMessage } from "@/lib/patient-info";
 import { useMutation as useMutationBase, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   Blackout,
@@ -126,6 +127,8 @@ const MESSAGES: Record<string, string> = {
 /** The message for a failed portal call, in English; pass it through t() to show it. */
 export function portalError(e: unknown): string | null {
   if (!e) return null;
+  const phi = patientInfoMessage(e);
+  if (phi) return phi;
   const code = e instanceof ApiError ? (e.body as { error?: string } | null)?.error : undefined;
   return (code && MESSAGES[code]) ?? "Something went wrong. Try again.";
 }

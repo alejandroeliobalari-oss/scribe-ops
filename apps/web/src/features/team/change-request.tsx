@@ -73,7 +73,7 @@ export function SuggestChangeButton({ target, size = "default", variant = "outli
             <Label htmlFor="cr-details">What changed?</Label>
             <Textarea id="cr-details" autoFocus rows={4} placeholder={PLACEHOLDER[target.about]} value={details} onChange={(e) => setDetails(e.target.value)} />
           </div>
-          <NoPatientInfo />
+          <NoPatientInfo value={details} />
           {send.isError && <p role="alert" className="text-destructive text-sm">{errorMessage(send.error)}</p>}
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
