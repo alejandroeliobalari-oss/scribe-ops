@@ -48,7 +48,8 @@ test("Coverage defaults to the next 2 weeks and lets the manager pick another ra
   await expect(page.getByRole("button", { name: "Announce" })).toHaveCount(0);
   await page.waitForLoadState("networkidle");
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/coverage-custom.png`, fullPage: true });
-  await expectAccessible(page);
+  // The counts fade (opacity) while a new range loads, so allow a moment for them to settle.
+  await expect(async () => expectAccessible(page)).toPass({ timeout: 5_000 });
 
   // A link keeps the range; the default leaves the URL clean.
   await page.reload();

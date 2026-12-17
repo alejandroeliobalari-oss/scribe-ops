@@ -350,7 +350,7 @@ export function SkillsMatrixCard() {
                   ))}
               </ul>
             </div>
-            <div className="hidden max-h-[28rem] overflow-auto rounded-md border md:block">
+            <div className="hidden max-h-[28rem] overflow-auto rounded-md border md:block" tabIndex={0} role="region" aria-label="Skills matrix table">
               <table className="w-full border-collapse text-xs">
                 <caption className="sr-only">Scribes against {kind}</caption>
                 <thead className="bg-card sticky top-0 z-10">
