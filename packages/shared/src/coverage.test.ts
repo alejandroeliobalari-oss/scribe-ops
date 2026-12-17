@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  COVERAGE_RANGE,
+  COVERAGE_RANGE_PRESETS,
+  coverageDays,
+  coverageRangeWords,
+  coverageWindow,
   DEFAULT_COVERAGE_SETTINGS as SET,
   escalationDue,
   homeDivision,
@@ -122,5 +127,49 @@ describe("Fair First Claim", () => {
   it("weeks start on Sunday", () => {
     expect(weekOf("2026-12-17")).toBe("2026-12-13");
     expect(weekOf("2026-12-13")).toBe("2026-12-13");
+  });
+});
+
+describe("coverage range", () => {
+  it("defaults to two weeks when missing or invalid", () => {
+    expect(coverageDays(undefined)).toBe(14);
+    expect(coverageDays(null)).toBe(14);
+    expect(coverageDays("")).toBe(14);
+    expect(coverageDays("abc")).toBe(14);
+  });
+  it("clamps to 1..90 days and rounds", () => {
+    expect(coverageDays("0")).toBe(1);
+    expect(coverageDays("-5")).toBe(1);
+    expect(coverageDays("365")).toBe(90);
+    expect(coverageDays("28")).toBe(28);
+    expect(coverageDays(10.4)).toBe(10);
+  });
+  it("describes the range in plain words", () => {
+    expect(coverageRangeWords(1)).toBe("the next day");
+    expect(coverageRangeWords(7)).toBe("the next week");
+    expect(coverageRangeWords(14)).toBe("the next 2 weeks");
+    expect(coverageRangeWords(10)).toBe("the next 10 days");
+    expect(coverageRangeWords(90)).toBe("the next 3 months");
+  });
+  it("offers two weeks among the presets", () => {
+    expect(COVERAGE_RANGE_PRESETS.map((p) => p.days)).toContain(COVERAGE_RANGE.defaultDays);
+  });
+});
+
+describe("coverage window", () => {
+  const today = "2026-12-17";
+  it("looks ahead `days` from today by default", () => {
+    expect(coverageWindow({}, today)).toEqual({ from: today, to: "2026-12-31", days: 14 });
+    expect(coverageWindow({ days: "7" }, today)).toEqual({ from: today, to: "2026-12-24", days: 7 });
+  });
+  it("takes a custom range in the past", () => {
+    expect(coverageWindow({ from: "2026-11-01", to: "2026-11-30" }, today)).toEqual({ from: "2026-11-01", to: "2026-11-30", days: null });
+  });
+  it("swaps a backwards range and caps it at 90 days", () => {
+    expect(coverageWindow({ from: "2026-11-30", to: "2026-11-01" }, today).from).toBe("2026-11-01");
+    expect(coverageWindow({ from: "2026-01-01", to: "2026-12-01" }, today).to).toBe("2026-04-01");
+  });
+  it("ignores bad dates and falls back to days", () => {
+    expect(coverageWindow({ from: "nope", to: "2026-11-30", days: "28" }, today)).toEqual({ from: today, to: "2027-01-14", days: 28 });
   });
 });
