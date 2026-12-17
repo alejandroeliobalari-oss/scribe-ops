@@ -135,7 +135,8 @@ export const PrepCard = z.object({
   siteName: z.string(),
   siteTimezone: z.string(),
   site: SiteInfo,
-  documents: z.array(z.object({ id, fileName: z.string(), sizeBytes: z.number() })),
+  /** updated: changed since my last shift with this Provider (PRO3, provider_tools flag). */
+  documents: z.array(z.object({ id, fileName: z.string(), sizeBytes: z.number(), updated: z.boolean().optional() })),
 });
 export type PrepCard = z.infer<typeof PrepCard>;
 

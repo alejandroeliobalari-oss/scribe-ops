@@ -15,6 +15,7 @@ import { MessagingSettingsCard } from "@/features/notifications/messaging-settin
 import { useCan } from "@/lib/auth";
 import { FeatureFlagsCard } from "@/features/platform/flags-card";
 import { SecuritySettingsSection } from "@/features/platform/security-settings";
+import { AttendanceSettingsSection } from "@/features/attendance/settings-card";
 
 export function SettingsPage() {
   const settings = useCan("settings");
@@ -35,6 +36,7 @@ export function SettingsPage() {
           <CalendarSettingsCard />
         </section>
       )}
+      {settings && <AttendanceSettingsSection />}
       {settings && <EmailSettingsSection />}
       {settings && (
         <section className="space-y-4">

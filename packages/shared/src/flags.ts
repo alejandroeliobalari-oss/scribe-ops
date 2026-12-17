@@ -29,6 +29,12 @@ export const FEATURE_FLAGS = [
   { key: "nightly_backups", label: "Nightly backups", description: "Copies the whole database to Cloudflare R2 every night and keeps 30 days. Needs R2 turned on in Cloudflare.", defaultOn: false, audience: "managers", orgOnly: true },
   { key: "session_controls", label: "Idle sign-out", description: "Signs people out after the idle time set in Settings > Security, for shared clinic computers.", defaultOn: false, audience: "everyone" },
   // Other workstreams: add your flags below this line.
+  // Workstream 7: attendance, people and providers (docs/adr/0019)
+  { key: "attendance", label: "Clock in and attendance", description: "Scribes clock in and out from the portal; managers see lateness, no-shows, the payroll timesheet and hours reconciliation.", defaultOn: false, audience: "everyone" },
+  { key: "overtime_approval", label: "Overtime approval", description: "A shift assignment that goes over the overtime limit waits for a Senior Chief Scribe or Account Manager to approve it.", defaultOn: false, audience: "managers" },
+  { key: "people_tools", label: "People tools", description: "Training schedule, onboarding board, requirement expiry, offboarding checklist, manager notes, skills, retention risk and probation reviews.", defaultOn: false, audience: "managers" },
+  { key: "provider_tools", label: "Provider tools", description: "Provider onboarding checklist, needed skills, read-only schedule links, and an Updated badge on preference sheets for scribes.", defaultOn: false, audience: "everyone" },
+  { key: "provider_pulse", label: "Provider pulse", description: "Emails each provider a one-question monthly rating link on the 1st.", defaultOn: false, audience: "managers", orgOnly: true },
 ] as const satisfies readonly FeatureFlagDef[];
 
 export type FeatureFlagKey = (typeof FEATURE_FLAGS)[number]["key"];

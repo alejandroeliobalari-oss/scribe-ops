@@ -23,6 +23,7 @@ import { useDocumentTitle } from "@/lib/use-document-title";
 import { portalError, useMySchedule, usePortalActions } from "./api";
 import { PortalCoverageCards, ShiftCoverageActions } from "@/features/open-shifts/portal-coverage";
 import { HoursCard, PrepCardView, TrainingCard } from "./schedule-cards";
+import { ClockCard } from "./clock";
 
 export function SchedulePage() {
   const t = useT();
@@ -47,6 +48,7 @@ export function SchedulePage() {
         </Card>
       ) : (
         <>
+          <ClockCard />
           <TrainingCard />
           <HoursCard />
           <PrepCardView />

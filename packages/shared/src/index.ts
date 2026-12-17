@@ -22,4 +22,6 @@ export * from "./export";
 export * from "./messaging";
 export * from "./table-import";
 export * from "./releases";
+export * from "./attendance";
+export * from "./people";
 export * from "./time-cards";

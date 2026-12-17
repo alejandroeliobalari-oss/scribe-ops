@@ -25,6 +25,7 @@ import { useToast } from "@/components/toast";
 import { Checkbox } from "@/components/ui/checkbox";
 import { NativeSelect } from "@/components/ui/native-select";
 import { NotInSheetBadge, SheetButton, SheetProvenance, useSheetFlags } from "@/features/sheets/shared";
+import { ProviderToolsPanel } from "@/features/people/provider-panel";
 import { useCan } from "@/lib/auth";
 import { SuggestChangeButton } from "@/features/team/change-request";
 import { useDivisions } from "@/features/team/team-settings";
@@ -160,7 +161,13 @@ export function ProvidersPage() {
         </Card>
 
         {selection?.mode === "new" && <ProviderForm key="new" onDone={(id) => setSelection(id ? { mode: "edit", id } : null)} />}
-        {selected && <ProviderForm key={selected.id} provider={selected} onDone={() => setSelection(null)} />}
+        {selected && (
+          <div className="space-y-4">
+            <ProviderForm key={selected.id} provider={selected} onDone={() => setSelection(null)} />
+            {/* Onboarding checklist, needed skills, read-only link and pulse (workstream 7, provider_tools flag). */}
+            <ProviderToolsPanel key={`tools-${selected.id}`} providerId={selected.id} />
+          </div>
+        )}
         {!selection && (
           <Card className="hidden h-fit border-dashed shadow-none lg:flex">
             <CardHeader>
