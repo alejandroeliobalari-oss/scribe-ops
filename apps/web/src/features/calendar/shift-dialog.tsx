@@ -13,6 +13,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
+import { centsToDollars, dollarsToCents } from "@/features/shifts/perks";
 import { useToast } from "@/components/toast";
 import { del, patch, post } from "@/lib/api";
 import { errorMessage, formatDay, fromLocalFields, toLocalFields } from "./lib";
@@ -29,6 +31,10 @@ interface Form {
   end: string;
   fillMode: "request" | "first_claim";
   notes: string;
+  /** Shift Incentive in dollars, as typed. */
+  bonus: string;
+  bonusNote: string;
+  precharted: boolean;
 }
 
 export function ShiftDialog({ state, lookups, onClose }: { state: ShiftDialogState; lookups: CalendarLookups; onClose: () => void }) {
@@ -50,6 +56,9 @@ export function ShiftDialog({ state, lookups, onClose }: { state: ShiftDialogSta
         ...toLocalFields(s, s.siteTimezone),
         fillMode: s.fillMode,
         notes: s.notes ?? "",
+        bonus: centsToDollars(s.incentiveCents),
+        bonusNote: s.incentiveNote ?? "",
+        precharted: s.precharted,
       });
     } else {
       const site = lookups.sites[0];
@@ -62,6 +71,9 @@ export function ShiftDialog({ state, lookups, onClose }: { state: ShiftDialogSta
         end: "17:00",
         fillMode: "request",
         notes: "",
+        bonus: "",
+        bonusNote: "",
+        precharted: false,
       });
     }
   }, [state, lookups]);
@@ -101,6 +113,9 @@ export function ShiftDialog({ state, lookups, onClose }: { state: ShiftDialogSta
       ...fromLocalFields(form, tz),
       fillMode: form.fillMode,
       notes: form.notes.trim() || null,
+      incentiveCents: dollarsToCents(form.bonus),
+      incentiveNote: dollarsToCents(form.bonus) ? form.bonusNote.trim() || null : null,
+      precharted: form.precharted,
       ...extra,
     });
   };
@@ -180,10 +195,33 @@ export function ShiftDialog({ state, lookups, onClose }: { state: ShiftDialogSta
           <Field label="Fill mode" id="sf-fill">
             <NativeSelect className="w-full" id="sf-fill" value={form.fillMode} onChange={(e) => set({ fillMode: e.target.value as Form["fillMode"] })}>
               <NativeSelectOption value="request">Request: scribes ask, you pick</NativeSelectOption>
-              <NativeSelectOption value="first_claim">First Claim: first trained scribe gets it</NativeSelectOption>
+              <NativeSelectOption value="first_claim">First Claim: first scribe to claim gets it</NativeSelectOption>
             </NativeSelect>
           </Field>
         )}
+
+        <div className="grid gap-3 sm:grid-cols-[8rem_1fr]">
+          <Field label="Bonus ($)" id="sf-bonus">
+            <Input id="sf-bonus" inputMode="decimal" placeholder="None" value={form.bonus} onChange={(e) => set({ bonus: e.target.value })} />
+          </Field>
+          <Field label="Bonus note (optional)" id="sf-bonus-note">
+            <Input
+              id="sf-bonus-note"
+              maxLength={120}
+              disabled={!dollarsToCents(form.bonus)}
+              placeholder="e.g. per hour, or if picked up by Friday"
+              value={form.bonusNote}
+              onChange={(e) => set({ bonusNote: e.target.value })}
+            />
+          </Field>
+        </div>
+        <label className="flex items-start gap-2 text-sm">
+          <Checkbox className="mt-0.5" checked={form.precharted} onChange={(e) => set({ precharted: e.target.checked })} />
+          <span>
+            Precharted
+            <span className="text-muted-foreground block text-xs">Charts are prepared ahead. Scribes see this when picking up.</span>
+          </span>
+        </label>
 
         <Field label="Notes" id="sf-notes">
           <NoPatientInfo />

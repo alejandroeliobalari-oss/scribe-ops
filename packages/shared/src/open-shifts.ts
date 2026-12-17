@@ -3,7 +3,7 @@
  * Owned by workstream: Open shifts, requests and WhatsApp. Pure code shared by web, api and wrappers.
  */
 import { z } from "zod";
-import { FillMode, RequestStatus } from "./domain";
+import { describeIncentive, FillMode, RequestStatus } from "./domain";
 import { ShiftWarning } from "./activity";
 
 const id = z.string().min(1);
@@ -20,6 +20,10 @@ export const OpenShiftView = z.object({
   endsAt: z.string(),
   fillMode: FillMode,
   openedAt: z.string().nullable(),
+  /** Shift Incentive in cents, and its note. */
+  incentiveCents: z.number().nullable(),
+  incentiveNote: z.string().nullable(),
+  precharted: z.boolean(),
   /** Set for a Posted Shift: still assigned to this Scribe until someone takes it. */
   postedBy: z.object({ scribeId: id, name: z.string() }).nullable(),
 });
@@ -66,6 +70,9 @@ export const PortalShift = z.object({
   status: z.enum(["assigned", "open", "cancelled"]),
   /** Set while the Scribe has Posted this Shift for others to take. */
   postedAt: z.string().nullable(),
+  incentiveCents: z.number().nullable(),
+  incentiveNote: z.string().nullable(),
+  precharted: z.boolean(),
   /** Pending Time-Off Request (a Drop Request) on this Shift, if any. */
   timeOff: z.object({ id, isCallOut: z.boolean() }).nullable(),
 });
@@ -142,7 +149,14 @@ export function formatShiftWhen(s: { startsAt: string; endsAt: string; siteTimez
 export type AnnouncementShift = Pick<
   OpenShiftView,
   "startsAt" | "endsAt" | "siteTimezone" | "siteName" | "providerName" | "fillMode"
->;
+> &
+  Partial<Pick<OpenShiftView, "incentiveCents" | "incentiveNote" | "precharted">>;
+
+/** " · 💵 +$50 bonus · precharted" for a one-line shift description. */
+export function shiftPerks(s: { incentiveCents?: number | null; incentiveNote?: string | null; precharted?: boolean }): string {
+  const bonus = describeIncentive({ incentiveCents: s.incentiveCents ?? null, incentiveNote: s.incentiveNote });
+  return [bonus ? `💵 ${bonus}` : null, s.precharted ? "precharted" : null].filter(Boolean).map((x) => ` · ${x}`).join("");
+}
 
 /**
  * The Announcement text the Admin sends to the scribe WhatsApp group (docs/adr/0002).
@@ -158,7 +172,7 @@ export function formatAnnouncement(shifts: AnnouncementShift[], opts: { appUrl?:
     lines.push("", `*${site}*`);
     for (const s of list) {
       const mode = s.fillMode === "first_claim" ? " — first to claim gets it" : "";
-      lines.push(`• ${formatShiftWhen(s)} · ${s.providerName}${mode}`);
+      lines.push(`• ${formatShiftWhen(s)} · ${s.providerName}${shiftPerks(s)}${mode}`);
     }
   }
   if (opts.note?.trim()) lines.push("", opts.note.trim());

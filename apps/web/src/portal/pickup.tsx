@@ -5,6 +5,7 @@ import { formatDay } from "@/features/calendar/lib";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { PageHeader } from "@/components/placeholder-page";
 import { ShiftWarnings } from "@/features/shifts/warnings";
+import { ShiftPerks } from "@/features/shifts/perks";
 import { useToast } from "@/components/toast";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -73,6 +74,11 @@ function Row({ shift: s, actions }: { shift: PortalPickup; actions: ReturnType<t
         <div className="text-muted-foreground text-xs">
           {s.providerName} · {s.siteName}
         </div>
+        {(s.incentiveCents || s.precharted) && (
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            <ShiftPerks s={s} />
+          </div>
+        )}
         <ShiftWarnings warnings={s.warnings} className="mt-1.5" />
       </div>
       {!s.postedBy && s.fillMode === "first_claim" ? (

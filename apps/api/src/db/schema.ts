@@ -160,6 +160,12 @@ export const shifts = sqliteTable(
     filledAt: text("filled_at"),
     /** Set while the assigned Scribe has Posted the Shift for another Scribe to take (scribe portal). */
     postedAt: text("posted_at"),
+    /** Shift Incentive: extra pay for working this Shift, in cents; null = none. */
+    incentiveCents: integer("incentive_cents"),
+    /** Optional detail for the Shift Incentive, e.g. "per hour" or "if picked up by Friday". */
+    incentiveNote: text("incentive_note"),
+    /** Precharted: the provider's charts for this Shift are prepared ahead. */
+    precharted: integer("precharted", { mode: "boolean" }).notNull().default(false),
     notes: text("notes"),
     createdAt: createdAt(),
   },

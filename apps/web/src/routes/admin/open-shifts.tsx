@@ -5,12 +5,16 @@
  * picker, and the WhatsApp Announcement composer. Scribes act in the scribe portal.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CheckCircle2, Megaphone, PhoneOff } from "lucide-react";
+import { BadgeDollarSign, CheckCircle2, Megaphone, PhoneOff } from "lucide-react";
+import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { FILL_MODE_LABEL, FILL_MODES, formatShiftWhen, type CalendarLookups, type FillMode, type OpenShiftView, type ShiftRequestView } from "@scribe-ops/shared";
 import { PageHeader, SectionHeader } from "@/components/placeholder-page";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { useToast } from "@/components/toast";
 import { ShiftWarnings } from "@/features/shifts/warnings";
+import { centsToDollars, dollarsToCents, ShiftPerks } from "@/features/shifts/perks";
 import { timeAgo } from "@/components/assistant/api";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -206,7 +210,13 @@ function OpenShiftRow({
           <div className="text-muted-foreground text-xs">
             {s.providerName} · {s.siteName}
           </div>
+          {(s.incentiveCents || s.precharted) && (
+            <div className="mt-1 flex flex-wrap gap-1.5">
+              <ShiftPerks s={s} />
+            </div>
+          )}
         </div>
+        <PerksButton shift={s} actions={actions} toast={toast} />
         {s.postedBy && <Badge variant="warning">Posted by {s.postedBy.name}</Badge>}
         {(s.postedBy || s.fillMode === "request") &&
           (requests.length ? (
@@ -284,5 +294,79 @@ function OpenShiftRow({
         </ul>
       )}
     </div>
+  );
+}
+
+/** Set a Shift Incentive and the Precharted flag from the board. */
+function PerksButton({
+  shift: s,
+  actions,
+  toast,
+}: {
+  shift: OpenShiftView;
+  actions: ReturnType<typeof useOpenShiftActions>;
+  toast: ReturnType<typeof useToast>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [bonus, setBonus] = useState("");
+  const [note, setNote] = useState("");
+  const [precharted, setPrecharted] = useState(false);
+  const start = () => {
+    setBonus(centsToDollars(s.incentiveCents));
+    setNote(s.incentiveNote ?? "");
+    setPrecharted(s.precharted);
+    setOpen(true);
+  };
+  return (
+    <>
+      <Button variant="outline" size="sm" onClick={start} aria-label={`Bonus and precharting for ${formatShiftWhen(s)}`}>
+        <BadgeDollarSign /> Bonus
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen} className="sm:max-w-sm">
+        <form
+          className="space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const cents = dollarsToCents(bonus);
+            actions.setPerks.mutate(
+              { shiftId: s.id, incentiveCents: cents, incentiveNote: cents ? note.trim() || null : null, precharted },
+              {
+                onSuccess: () => {
+                  toast("Saved");
+                  setOpen(false);
+                },
+              },
+            );
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>Bonus and precharting</DialogTitle>
+            <DialogDescription>{formatShiftWhen(s)} · {s.providerName}. Scribes see both when picking up.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1">
+            <Label htmlFor={`bonus-${s.id}`}>Bonus ($)</Label>
+            <Input id={`bonus-${s.id}`} inputMode="decimal" placeholder="None" value={bonus} onChange={(e) => setBonus(e.target.value)} />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor={`bonus-note-${s.id}`}>Bonus note (optional)</Label>
+            <Input
+              id={`bonus-note-${s.id}`}
+              maxLength={120}
+              disabled={!dollarsToCents(bonus)}
+              placeholder="e.g. per hour, or if picked up by Friday"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </div>
+          <label className="flex items-center gap-2 text-sm">
+            <Checkbox checked={precharted} onChange={(e) => setPrecharted(e.target.checked)} /> Precharted
+          </label>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button type="submit" loading={actions.setPerks.isPending}>Save</Button>
+          </DialogFooter>
+        </form>
+      </Dialog>
+    </>
   );
 }

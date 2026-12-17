@@ -5,7 +5,7 @@
  * that route instead.
  */
 import { and, eq, isNotNull } from "drizzle-orm";
-import { pickupBlock } from "@scribe-ops/shared";
+import { pickupBlock, shiftPerks } from "@scribe-ops/shared";
 import { subscribe } from "../events/bus";
 import { db, schema } from "../db/client";
 import { dateIn } from "../assistant/util";
@@ -57,7 +57,13 @@ subscribe("shift.opened", async (e, { env, orgId }) => {
 export async function notifyOpenShift(env: Bindings, orgId: string, shiftId: string, postedByScribeId: string | null): Promise<void> {
   const d = db(env.DB);
   const shift = await d
-    .select({ startsAt: schema.shifts.startsAt, status: schema.shifts.status })
+    .select({
+      startsAt: schema.shifts.startsAt,
+      status: schema.shifts.status,
+      incentiveCents: schema.shifts.incentiveCents,
+      incentiveNote: schema.shifts.incentiveNote,
+      precharted: schema.shifts.precharted,
+    })
     .from(schema.shifts)
     .where(and(eq(schema.shifts.id, shiftId), eq(schema.shifts.orgId, orgId)))
     .get();
@@ -77,7 +83,7 @@ export async function notifyOpenShift(env: Bindings, orgId: string, shiftId: str
     to: { scribeIds: eligible },
     kind: "open_shift",
     title: postedByScribeId ? "A shift was posted for pickup" : "New open shift",
-    body: label,
+    body: `${label}${shiftPerks(shift)}`,
     link: "/open-shifts",
     dedupeKey: `open:${shiftId}:${today}`,
   });
