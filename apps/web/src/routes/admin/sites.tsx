@@ -23,7 +23,6 @@ import { tzLabel, tzOptions } from "@/lib/timezones";
 import { NotInSheetBadge, useSheetFlags } from "@/features/sheets/shared";
 import { useCan } from "@/lib/auth";
 import { SuggestChangeButton } from "@/features/team/change-request";
-import { useDivisions } from "@/features/team/team-settings";
 
 
 export function SitesPage() {
@@ -32,13 +31,7 @@ export function SitesPage() {
   const scribes = useQuery({ queryKey: liveKey("scribe"), queryFn: () => get<DirectoryScribe[]>("/api/directory/scribes") });
   const notInSheet = useSheetFlags("sites");
   const canEdit = useCan("edit_directory");
-  const divisions = useDivisions();
-  const divisionName = new Map((divisions.data ?? []).map((d) => [d.id, d.name]));
-  // Sites grouped by Division (docs/adr/0011), Divisions in name order, then Sites with none.
-  const grouped = [
-    ...(divisions.data ?? []).map((d) => ({ key: d.id, label: d.name, sites: (sites.data ?? []).filter((s) => s.divisionId === d.id) })),
-    { key: "none", label: "Not in a division", sites: (sites.data ?? []).filter((s) => !s.divisionId || !divisionName.has(s.divisionId)) },
-  ].filter((g) => g.sites.length);
+
   const [name, setName] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   // No onSuccess refetch needed: the live event from the API invalidates liveKey("site").
@@ -64,8 +57,8 @@ export function SitesPage() {
         title="Sites"
         description={
           canEdit
-            ? "Clinics and hospitals where shifts happen, by division. Each site's time zone sets its shift times."
-            : "The clinics and hospitals in your divisions. To change one, suggest a change and the Senior Chief Scribe gets a task."
+            ? "Clinics and hospitals where shifts happen, shared by every division. Each site's time zone sets its shift times."
+            : "Clinics and hospitals where shifts happen, shared by every division. To change one, suggest a change and the Senior Chief Scribe gets a task."
         }
         actions={canEdit ? undefined : <SuggestChangeButton target={{ about: "other" }} />}
       />
@@ -90,11 +83,7 @@ export function SitesPage() {
           {sites.data?.length === 0 && (
             <EmptyState icon={Building2} title="No sites yet">Add the first clinic or hospital above. Shifts, providers and Site Training all hang off a site.</EmptyState>
           )}
-          {grouped.map((g) => [
-            divisions.data?.length ? (
-              <div key={`h-${g.key}`} className="bg-muted/40 text-muted-foreground px-4 py-1.5 text-xs font-medium">{g.label}</div>
-            ) : null,
-            ...g.sites.map((s) =>
+          {sites.data?.map((s) =>
             editing === s.id ? (
               <SiteEditor key={s.id} site={s} onDone={() => setEditing(null)} />
             ) : (
@@ -137,8 +126,7 @@ export function SitesPage() {
                 </div>
               </div>
             ),
-            ),
-          ])}
+          )}
         </CardContent>
       </Card>
     </div>
@@ -146,15 +134,13 @@ export function SitesPage() {
 }
 
 function SiteEditor({ site, onDone }: { site: Site; onDone: () => void }) {
-  const [form, setForm] = useState({ name: site.name, address: site.address ?? "", timezone: site.timezone, divisionId: site.divisionId ?? "" });
-  const divisions = useDivisions();
+  const [form, setForm] = useState({ name: site.name, address: site.address ?? "", timezone: site.timezone });
   const toast = useToast();
   const save = useMutation({
     mutationFn: () => patch<Site>(`/api/sites/${site.id}`, {
         name: form.name.trim(),
         address: form.address.trim() || undefined,
         timezone: form.timezone,
-        divisionId: form.divisionId || null,
       }),
     onSuccess: () => {
       toast("Site saved");
@@ -163,7 +149,7 @@ function SiteEditor({ site, onDone }: { site: Site; onDone: () => void }) {
   });
   return (
     <form
-      className="grid gap-2 px-4 py-3 sm:grid-cols-[1fr_1.5fr_auto_auto_auto]"
+      className="grid gap-2 px-4 py-3 sm:grid-cols-[1fr_1.5fr_auto_auto]"
       onSubmit={(e) => {
         e.preventDefault();
         save.mutate();
@@ -178,17 +164,11 @@ function SiteEditor({ site, onDone }: { site: Site; onDone: () => void }) {
           </option>
         ))}
       </NativeSelect>
-      <NativeSelect aria-label="Division" className="w-full" value={form.divisionId} onChange={(e) => setForm({ ...form, divisionId: e.target.value })}>
-        <option value="">No division</option>
-        {divisions.data?.map((d) => (
-          <option key={d.id} value={d.id}>{d.name}</option>
-        ))}
-      </NativeSelect>
       <div className="flex gap-1">
         <Button type="submit" loading={save.isPending}>Save</Button>
         <Button type="button" variant="ghost" onClick={onDone}>Cancel</Button>
       </div>
-      {save.isError && <p className="text-destructive text-xs sm:col-span-5">{errorMessage(save.error)}</p>}
+      {save.isError && <p className="text-destructive text-xs sm:col-span-4">{errorMessage(save.error)}</p>}
     </form>
   );
 }

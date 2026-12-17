@@ -1,6 +1,6 @@
 /**
  * Owned by workstream: Directories, documents and metrics. Scribe and Provider directories, Site Training.
- * Every manager can read them (Chief Scribes see only Providers at their Sites); changing them
+ * Every manager can read them (Chief Scribes see only their Divisions' Providers); changing them
  * needs edit_directory (senior roles, docs/adr/0011). Chief Scribes send Change Requests instead.
  */
 import { Hono } from "hono";
@@ -61,6 +61,13 @@ async function providerRows(d: DB, orgId: string, id?: string, scope?: SQL): Pro
     siteIds: links.filter((l) => l.providerId === r.id).map((l) => l.siteId),
     documentCount: docs.find((x) => x.providerId === r.id)?.n ?? 0,
   }));
+}
+
+/** A Provider's Division must belong to the org (null/absent is fine). */
+async function ownDivision(d: DB, orgId: string, divisionId: string | null | undefined): Promise<boolean> {
+  if (!divisionId) return true;
+  const row = await d.select({ id: schema.divisions.id }).from(schema.divisions).where(and(eq(schema.divisions.id, divisionId), eq(schema.divisions.orgId, orgId))).get();
+  return !!row;
 }
 
 async function replaceProviderSites(d: DB, orgId: string, providerId: string, siteIds: string[]) {
@@ -135,6 +142,7 @@ export const directoryRoutes = new Hono<AppEnv>()
     const { siteIds, ...input } = ProviderInput.parse(await c.req.json());
     const orgId = c.var.user.orgId;
     const d = db(c.env.DB);
+    if (!(await ownDivision(d, orgId, input.divisionId))) return c.json({ error: "invalid_input", message: "Unknown division" }, 400);
     const id = newId("prv");
     await d.insert(providers).values({ id, orgId, ...input });
     await replaceProviderSites(d, orgId, id, siteIds);
@@ -148,6 +156,7 @@ export const directoryRoutes = new Hono<AppEnv>()
     const d = db(c.env.DB);
     const current = await d.select({ id: providers.id }).from(providers).where(and(eq(providers.id, id), eq(providers.orgId, orgId))).get();
     if (!current) return c.json({ error: "not_found" }, 404);
+    if (!(await ownDivision(d, orgId, input.divisionId))) return c.json({ error: "invalid_input", message: "Unknown division" }, 400);
     if (Object.keys(input).length) await d.update(providers).set(input).where(and(eq(providers.id, id), eq(providers.orgId, orgId)));
     if (siteIds) await replaceProviderSites(d, orgId, id, siteIds);
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "provider", id, op: "update" }));

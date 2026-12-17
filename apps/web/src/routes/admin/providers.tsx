@@ -26,11 +26,14 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { NotInSheetBadge, SheetButton, SheetProvenance, useSheetFlags } from "@/features/sheets/shared";
 import { useCan } from "@/lib/auth";
 import { SuggestChangeButton } from "@/features/team/change-request";
+import { useDivisions } from "@/features/team/team-settings";
 
 type Selection = { mode: "new" } | { mode: "edit"; id: string } | null;
 
 export function ProvidersPage() {
   const canEdit = useCan("edit_directory");
+  const divisions = useDivisions();
+  const divisionName = new Map((divisions.data ?? []).map((d) => [d.id, d.name]));
   const providers = useQuery({ queryKey: liveKey("provider"), queryFn: () => get<DirectoryProvider[]>("/api/directory/providers") });
   const sites = useSites();
   const notInSheet = useSheetFlags("providers");
@@ -126,7 +129,9 @@ export function ProvidersPage() {
                           {p.name}
                           {notInSheet.data?.has(p.id) && <NotInSheetBadge />}
                         </div>
-                        <div className="text-muted-foreground text-xs">{p.specialty}</div>
+                        <div className="text-muted-foreground text-xs">
+                          {[p.specialty, p.divisionId ? divisionName.get(p.divisionId) : divisions.data?.length ? "No division" : null].filter(Boolean).join(" · ")}
+                        </div>
                       </TableCell>
                       <TableCell className="hidden max-w-56 truncate md:table-cell" title={p.email ?? undefined}>
                         {p.email ?? <span className="text-warning-foreground">Missing</span>}
@@ -173,7 +178,9 @@ function ProviderForm({ provider, onDone }: { provider?: DirectoryProvider; onDo
     phone: provider?.phone ?? "",
     specialty: provider?.specialty ?? "",
     siteIds: provider?.siteIds ?? [],
+    divisionId: provider?.divisionId ?? "",
   });
+  const divisions = useDivisions();
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
   const toast = useToast();
   const confirm = useConfirm();
@@ -191,6 +198,7 @@ function ProviderForm({ provider, onDone }: { provider?: DirectoryProvider; onDo
         phone: form.phone.trim() || null,
         specialty: form.specialty.trim() || null,
         siteIds: form.siteIds,
+        divisionId: form.divisionId || null,
       };
       if (provider) return patch<DirectoryProvider>(`/api/directory/providers/${provider.id}`, body);
       return post<DirectoryProvider>("/api/directory/providers", {
@@ -249,7 +257,16 @@ function ProviderForm({ provider, onDone }: { provider?: DirectoryProvider; onDo
               <Input id="p-phone" type="tel" value={form.phone} onChange={(e) => set("phone", e.target.value)} />
             </Field>
           </div>
-          <Field label="Sites">
+          <Field label="Division" htmlFor="p-division">
+            <NativeSelect id="p-division" className="w-full" aria-describedby="p-division-hint" value={form.divisionId} onChange={(e) => set("divisionId", e.target.value)}>
+              <option value="">No division</option>
+              {divisions.data?.map((d) => (
+                <option key={d.id} value={d.id}>{d.name}</option>
+              ))}
+            </NativeSelect>
+            <p id="p-division-hint" className="text-muted-foreground text-xs">That division's Chief Scribes run this provider's shifts at every location.</p>
+          </Field>
+          <Field label="Locations they work at">
             <SiteChecklist sites={sites.data ?? []} value={form.siteIds} onChange={(v) => set("siteIds", v)} disabled={!canEdit} />
           </Field>
           </fieldset>

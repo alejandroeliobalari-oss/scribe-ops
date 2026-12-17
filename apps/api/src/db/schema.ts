@@ -42,7 +42,7 @@ export const sessions = sqliteTable("sessions", {
   expiresAt: integer("expires_at").notNull(),
 });
 
-/** A group of Sites run by one or more Chief Scribes (docs/adr/0011). */
+/** A group of Providers run by one or more Chief Scribes; Sites are shared by all (docs/adr/0011). */
 export const divisions = sqliteTable("divisions", {
   id: id(),
   orgId: orgId(),
@@ -64,8 +64,6 @@ export const sites = sqliteTable("sites", {
   id: id(),
   orgId: orgId(),
   name: text("name").notNull(),
-  /** Null = not in a Division yet; only senior roles see such a Site. */
-  divisionId: text("division_id").references(() => divisions.id, { onDelete: "set null" }),
   address: text("address"),
   timezone: text("timezone").notNull().default("America/New_York"),
   createdAt: createdAt(),
@@ -75,6 +73,8 @@ export const providers = sqliteTable("providers", {
   id: id(),
   orgId: orgId(),
   name: text("name").notNull(),
+  /** The Division whose Chief Scribes run this Provider's Shifts at any Site. Null = senior roles only. */
+  divisionId: text("division_id").references(() => divisions.id, { onDelete: "set null" }),
   email: text("email"),
   phone: text("phone"),
   specialty: text("specialty"),

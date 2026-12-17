@@ -6,7 +6,8 @@
  * - Senior Chief Scribe: manages the Chief Scribes, Sites, the Scribe roster, Site Training,
  *   Provider assignments, settings and the team; sees every Division.
  * - Chief Scribe: runs scheduling (Shifts, Weekly Patterns, Open Shifts, approvals, time off,
- *   Tasks, emails) for the Divisions they manage; sees directories read-only.
+ *   Tasks, emails) for the Providers in the Divisions they manage, at any Site; sees
+ *   directories read-only. Sites (locations) and Scribes are shared by every Division.
  * - Scribe: scribe portal only.
  */
 import { z } from "zod";
@@ -58,18 +59,18 @@ export function seesAllDivisions(role: Role): boolean {
 }
 
 /**
- * The Sites a user may see and act on: "all", or the Sites in their Divisions.
- * A Site with no Division is only visible to senior roles.
+ * The Providers a user may see and act on (with their Shifts at any Site): "all", or the
+ * Providers in their Divisions. A Provider with no Division is only visible to senior roles.
  */
-export function sitesInScope(
+export function providersInScope(
   role: Role,
   divisionIds: readonly string[],
-  sites: readonly { id: string; divisionId: string | null }[],
+  providers: readonly { id: string; divisionId: string | null }[],
 ): "all" | string[] {
   if (seesAllDivisions(role)) return "all";
   if (!isManager(role)) return [];
   const mine = new Set(divisionIds);
-  return sites.filter((s) => s.divisionId !== null && mine.has(s.divisionId)).map((s) => s.id);
+  return providers.filter((p) => p.divisionId !== null && mine.has(p.divisionId)).map((p) => p.id);
 }
 
 /**
@@ -94,8 +95,8 @@ export type DivisionInput = z.infer<typeof DivisionInput>;
 export interface DivisionView {
   id: string;
   name: string;
-  /** Sites in this Division. */
-  siteIds: string[];
+  /** Providers in this Division. */
+  providerIds: string[];
   /** Chief Scribes who manage it. */
   chiefs: { userId: string; name: string }[];
 }

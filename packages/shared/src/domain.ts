@@ -50,8 +50,6 @@ const isoDateTime = z.string().datetime({ offset: true });
 
 export const SiteInput = z.object({
   name: z.string().min(1),
-  /** The Division this Site belongs to; null until one is chosen (then only senior roles see it). */
-  divisionId: z.string().min(1).nullable().optional(),
   address: z.string().optional(),
   timezone: z.string().default("America/New_York"),
 });
@@ -64,6 +62,8 @@ export const ProviderInput = z.object({
   phone: z.string().optional(),
   specialty: z.string().optional(),
   siteIds: z.array(id).default([]),
+  /** The Division whose Chief Scribes run this Provider's Shifts; null = senior roles only (docs/adr/0011). */
+  divisionId: id.nullable().optional(),
 });
 export const Provider = ProviderInput.extend({ id, orgId: id });
 export type Provider = z.infer<typeof Provider>;

@@ -1,7 +1,7 @@
 /**
  * Settings > Team: Divisions and the managers who run them (docs/adr/0011).
- * Senior roles add Divisions, invite Chief Scribes and pick their Divisions. Sites are put in
- * a Division on the Sites page.
+ * Senior roles add Divisions, invite Chief Scribes and pick their Divisions. Providers are put
+ * in a Division on the Providers page; Sites are shared by every Division.
  */
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -29,7 +29,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError, del, get, patch, post } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { liveKey } from "@/lib/live";
-import { errorMessage, Field, useSites } from "@/features/directory/shared";
+import type { DirectoryProvider } from "@scribe-ops/shared";
+import { errorMessage, Field } from "@/features/directory/shared";
 
 export function useDivisions() {
   return useQuery({ queryKey: liveKey("division"), queryFn: () => get<DivisionView[]>("/api/team/divisions") });
@@ -55,7 +56,7 @@ export function TeamSettings() {
 
 function DivisionsCard() {
   const divisions = useDivisions();
-  const sites = useSites();
+  const providers = useQuery({ queryKey: liveKey("provider"), queryFn: () => get<DirectoryProvider[]>("/api/directory/providers") });
   const toast = useToast();
   const confirm = useConfirm();
   const [name, setName] = useState("");
@@ -63,16 +64,16 @@ function DivisionsCard() {
   const create = useMutation({ mutationFn: () => post("/api/team/divisions", { name: name.trim() }), onSuccess: () => (setName(""), toast("Division added")) });
   const rename = useMutation({ mutationFn: (v: { id: string; name: string }) => patch(`/api/team/divisions/${v.id}`, { name: v.name.trim() }), onSuccess: () => setEditing(null) });
   const remove = useMutation({ mutationFn: (id: string) => del(`/api/team/divisions/${id}`), onSuccess: () => toast("Division deleted") });
-  const siteName = new Map((sites.data ?? []).map((s) => [s.id, s.name]));
-  const unassigned = (sites.data ?? []).filter((s) => !s.divisionId).length;
+  const unassigned = (providers.data ?? []).filter((p) => !p.divisionId).length;
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>Divisions</CardTitle>
         <CardDescription>
-          Each Chief Scribe sees only the sites in their divisions. Put a site in a division on the Sites page.
-          {unassigned > 0 && ` ${unassigned} ${unassigned === 1 ? "site isn't" : "sites aren't"} in a division yet, so only senior roles see ${unassigned === 1 ? "it" : "them"}.`}
+          A division is a group of providers. Each Chief Scribe sees only their divisions' providers and those providers' shifts, at any location.
+          Set a provider's division on the Providers page.
+          {unassigned > 0 && ` ${unassigned} ${unassigned === 1 ? "provider isn't" : "providers aren't"} in a division yet, so only senior roles see them.`}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -113,7 +114,7 @@ function DivisionsCard() {
                     <div className="font-medium">{d.name}</div>
                     <div className="text-muted-foreground truncate text-xs">
                       {d.chiefs.length ? d.chiefs.map((c) => c.name).join(", ") : "No Chief Scribe"} ·{" "}
-                      {d.siteIds.length ? d.siteIds.map((id) => siteName.get(id) ?? "").filter(Boolean).join(", ") : "No sites"}
+                      {d.providerIds.length ? `${d.providerIds.length} ${d.providerIds.length === 1 ? "provider" : "providers"}` : "No providers"}
                     </div>
                   </div>
                   <Button variant="ghost" size="icon-sm" aria-label={`Rename ${d.name}`} onClick={() => setEditing({ id: d.id, name: d.name })}>
@@ -126,7 +127,7 @@ function DivisionsCard() {
                     onClick={async () =>
                       (await confirm({
                         title: `Delete ${d.name}?`,
-                        description: "Its sites stay, but leave the division, so only senior roles see them until you move them. Its Chief Scribes lose access to them.",
+                        description: "Its providers stay, but leave the division, so only senior roles see them until you move them. Its Chief Scribes lose access to them.",
                         confirmLabel: "Delete division",
                         destructive: true,
                       })) && remove.mutate(d.id)

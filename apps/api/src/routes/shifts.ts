@@ -11,7 +11,7 @@ import { shiftLabel } from "../activity/record";
 import { warningsForCandidates } from "../shifts/warnings";
 import { ORG_TIMEZONE } from "../assistant/util";
 import { requireAdmin } from "../auth/session";
-import { assertShift, assertSite, providerFilter, siteFilter } from "../auth/scope";
+import { assertProvider, assertShift, providerFilter } from "../auth/scope";
 import { db, newId, nowIso, schema } from "../db/client";
 import { emitLive } from "../live/hub";
 import { publish } from "../events/bus";
@@ -27,16 +27,16 @@ export const shiftRoutes = new Hono<AppEnv>()
     const raw = ShiftQuery.parse(c.req.query());
     const q = { ...raw, from: toUtcIso(raw.from), to: toUtcIso(raw.to) };
     if (Date.parse(q.to) - Date.parse(q.from) > 62 * DAY_MS) badRequest("Range too long (max 62 days).");
-    return c.json(await listShifts(db(c.env.DB), c.var.user.orgId, q, await siteFilter(c, t.siteId)));
+    return c.json(await listShifts(db(c.env.DB), c.var.user.orgId, q, await providerFilter(c, t.providerId)));
   })
   /** Sites, providers and scribes for the calendar filters and edit forms. */
   .get("/lookups", requireAdmin(), async (c) => {
     const d = db(c.env.DB);
     const orgId = c.var.user.orgId;
-    // Chief Scribes get their Divisions' Sites and the Providers there; every Scribe stays listed.
-    const [siteScope, providerScope] = await Promise.all([siteFilter(c, schema.sites.id), providerFilter(c, schema.providers.id)]);
+    // Chief Scribes get their Divisions' Providers; every Site (location) and Scribe stays listed.
+    const providerScope = await providerFilter(c, schema.providers.id);
     const [sites, providers, providerSites, scribes, trainings] = await Promise.all([
-      d.select({ id: schema.sites.id, name: schema.sites.name, timezone: schema.sites.timezone }).from(schema.sites).where(and(eq(schema.sites.orgId, orgId), siteScope)).orderBy(asc(schema.sites.name)),
+      d.select({ id: schema.sites.id, name: schema.sites.name, timezone: schema.sites.timezone }).from(schema.sites).where(eq(schema.sites.orgId, orgId)).orderBy(asc(schema.sites.name)),
       d.select({ id: schema.providers.id, name: schema.providers.name }).from(schema.providers).where(and(eq(schema.providers.orgId, orgId), providerScope)).orderBy(asc(schema.providers.name)),
       d.select({ providerId: schema.providerSites.providerId, siteId: schema.providerSites.siteId }).from(schema.providerSites)
         .innerJoin(schema.providers, eq(schema.providers.id, schema.providerSites.providerId)).where(eq(schema.providers.orgId, orgId)),
@@ -90,7 +90,7 @@ export const shiftRoutes = new Hono<AppEnv>()
     const d = db(c.env.DB);
     const orgId = c.var.user.orgId;
     await assertRefs(d, orgId, input);
-    await assertSite(c, input.siteId);
+    await assertProvider(c, input.providerId);
     if (input.endsAt <= input.startsAt) badRequest("A shift must end after it starts.");
     const now = nowIso();
     const row = {
@@ -115,7 +115,7 @@ export const shiftRoutes = new Hono<AppEnv>()
     const patch = ShiftPatch.parse(await c.req.json());
     const orgId = c.var.user.orgId;
     await assertShift(c, c.req.param("id"));
-    if (patch.siteId) await assertSite(c, patch.siteId);
+    if (patch.providerId) await assertProvider(c, patch.providerId);
     const res = await updateShift(db(c.env.DB), orgId, c.req.param("id"), patch);
     if (!res) return c.json({ error: "not_found" }, 404);
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "shift", id: res.row.id, op: "update" }));

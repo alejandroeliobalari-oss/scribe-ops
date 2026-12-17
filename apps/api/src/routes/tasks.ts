@@ -5,7 +5,7 @@ import { z } from "zod";
 import { ChangeRequestInput, TaskInput, TaskUpdate, type TaskView } from "@scribe-ops/shared";
 import type { Context } from "hono";
 import { requireAdmin } from "../auth/session";
-import { assertShift, siteScope } from "../auth/scope";
+import { assertShift, providerScope } from "../auth/scope";
 import { db, nowIso, schema } from "../db/client";
 import { emitLive } from "../live/hub";
 import type { AppEnv, Bindings } from "../env";
@@ -34,36 +34,25 @@ type TaskRow = typeof t.$inferSelect;
 
 /**
  * Which Tasks a manager sees (docs/adr/0011). Senior roles see all. A Chief Scribe sees the
- * Tasks they created, and Tasks linked to a Shift at one of their Sites or (with no Shift)
- * to a Provider who works at one of their Sites.
+ * Tasks they created, and Tasks linked to a Shift (or, with no Shift, a Provider) in their Divisions.
  */
 async function visibleTo(c: Context<AppEnv>, rows: TaskRow[]): Promise<TaskRow[]> {
-  const scope = await siteScope(c);
+  const scope = await providerScope(c);
   if (scope === "all") return rows;
-  const sites = new Set(scope);
+  const mine = new Set(scope);
   const d = db(c.env.DB);
   const shiftIds = [...new Set(rows.flatMap((r) => (r.shiftId ? [r.shiftId] : [])))];
-  const providerIds = [...new Set(rows.flatMap((r) => (!r.shiftId && r.providerId ? [r.providerId] : [])))];
-  const shiftSite = new Map(
-    (shiftIds.length ? await d.select({ id: schema.shifts.id, siteId: schema.shifts.siteId }).from(schema.shifts).where(inArray(schema.shifts.id, shiftIds)) : []).map(
-      (r) => [r.id, r.siteId],
-    ),
-  );
-  const providersHere = new Set(
-    providerIds.length && scope.length
-      ? (
-          await d
-            .select({ id: schema.providerSites.providerId })
-            .from(schema.providerSites)
-            .where(and(inArray(schema.providerSites.providerId, providerIds), inArray(schema.providerSites.siteId, scope)))
-        ).map((r) => r.id)
-      : [],
+  const shiftProvider = new Map(
+    (shiftIds.length
+      ? await d.select({ id: schema.shifts.id, providerId: schema.shifts.providerId }).from(schema.shifts).where(inArray(schema.shifts.id, shiftIds))
+      : []
+    ).map((r) => [r.id, r.providerId]),
   );
   const me = c.var.user.userId;
   return rows.filter((r) => {
     if (r.createdBy === me) return true;
-    if (r.shiftId) return sites.has(shiftSite.get(r.shiftId) ?? "");
-    if (r.providerId) return providersHere.has(r.providerId);
+    if (r.shiftId) return mine.has(shiftProvider.get(r.shiftId) ?? "");
+    if (r.providerId) return mine.has(r.providerId);
     return false;
   });
 }

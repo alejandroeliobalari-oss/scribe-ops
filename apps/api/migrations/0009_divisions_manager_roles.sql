@@ -14,7 +14,7 @@ CREATE TABLE `manager_divisions` (
 	FOREIGN KEY (`division_id`) REFERENCES `divisions`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
-ALTER TABLE `sites` ADD `division_id` text REFERENCES divisions(id);--> statement-breakpoint
+ALTER TABLE `providers` ADD `division_id` text REFERENCES divisions(id);--> statement-breakpoint
 ALTER TABLE `tasks` ADD `created_by` text REFERENCES users(id);--> statement-breakpoint
 ALTER TABLE `users` ADD `removed_at` text;--> statement-breakpoint
 -- Roles split by docs/adr/0011: the existing Admin (Ale) becomes the Senior Chief Scribe.

@@ -4,7 +4,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { WeeklyPatternInput, type WeeklyPatternView } from "@scribe-ops/shared";
 import { requireAdmin } from "../auth/session";
-import { assertSite, siteFilter } from "../auth/scope";
+import { assertProvider, providerFilter } from "../auth/scope";
 import type { SQL } from "drizzle-orm";
 import { db, newId, schema, type DB } from "../db/client";
 import { emitLive } from "../live/hub";
@@ -59,14 +59,14 @@ async function listViews(d: DB, orgId: string, scope?: SQL): Promise<WeeklyPatte
 }
 
 export const patternRoutes = new Hono<AppEnv>()
-  .get("/", requireAdmin(), async (c) => c.json(await listViews(db(c.env.DB), c.var.user.orgId, await siteFilter(c, t.siteId))))
+  .get("/", requireAdmin(), async (c) => c.json(await listViews(db(c.env.DB), c.var.user.orgId, await providerFilter(c, t.providerId))))
   .post("/", requireAdmin(), async (c) => {
     const input = WeeklyPatternInput.parse(await c.req.json());
     validate(input);
     const d = db(c.env.DB);
     const orgId = c.var.user.orgId;
     await assertRefs(d, orgId, input);
-    await assertSite(c, input.siteId);
+    await assertProvider(c, input.providerId);
     const [row] = await d.insert(t).values({ id: newId("pat"), orgId, ...input }).returning();
     const r = await syncPattern(d, row!);
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "weekly_pattern", id: row!.id, op: "create" }));
@@ -80,8 +80,8 @@ export const patternRoutes = new Hono<AppEnv>()
     const id = c.req.param("id");
     const before = await d.select().from(t).where(and(eq(t.id, id), eq(t.orgId, orgId))).get();
     if (!before) return c.json({ error: "not_found" }, 404);
-    await assertSite(c, before.siteId);
-    if (input.siteId) await assertSite(c, input.siteId);
+    await assertProvider(c, before.providerId);
+    if (input.providerId) await assertProvider(c, input.providerId);
     validate({ ...before, ...input });
     await assertRefs(d, orgId, input);
     const [row] = await d.update(t).set(input).where(and(eq(t.id, id), eq(t.orgId, orgId))).returning();
@@ -96,7 +96,7 @@ export const patternRoutes = new Hono<AppEnv>()
     const id = c.req.param("id");
     const row = await d.select().from(t).where(and(eq(t.id, id), eq(t.orgId, orgId))).get();
     if (!row) return c.json({ error: "not_found" }, 404);
-    await assertSite(c, row.siteId);
+    await assertProvider(c, row.providerId);
     const gone = await removePattern(d, row);
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "weekly_pattern", id, op: "delete" }));
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "shift", id: gone[0] ?? id, op: "delete" }));

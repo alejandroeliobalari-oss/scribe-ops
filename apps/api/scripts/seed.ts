@@ -1,7 +1,7 @@
 /**
  * Prints SQL that fills a local database with fake data (no real people, no patient info).
  * Usage: pnpm db:seed:local. Sign in locally via /auth/dev-login as admin@scribeamerica.com
- * (Senior Chief Scribe) or chief@scribeamerica.com (Chief Scribe for the North division only).
+ * (Senior Chief Scribe) or chief@scribeamerica.com (Chief Scribe for the North division's providers only).
  */
 const q = (v: string | number | boolean | null) =>
   v === null ? "NULL" : typeof v === "number" ? String(v) : typeof v === "boolean" ? (v ? "1" : "0") : `'${String(v).replace(/'/g, "''")}'`;
@@ -18,11 +18,13 @@ out.push(insert("divisions", { id: "div_south", org_id: org, name: "South" }));
 out.push(insert("manager_divisions", { user_id: "usr_chief", division_id: "div_north" }));
 
 const sites = [
-  ["site_north", "North Clinic", "div_north"],
-  ["site_central", "Central Hospital ED", "div_south"],
-  ["site_east", "East Urgent Care", "div_north"],
+  ["site_north", "North Clinic"],
+  ["site_central", "Central Hospital ED"],
+  ["site_east", "East Urgent Care"],
 ] as const;
-for (const [id, name, division] of sites) out.push(insert("sites", { id, org_id: org, name, timezone: "America/New_York", division_id: division }));
+for (const [id, name] of sites) out.push(insert("sites", { id, org_id: org, name, timezone: "America/New_York" }));
+/** Divisions group Providers; Sites are shared (docs/adr/0011). */
+const providerDivision: Record<string, string> = { prv_1: "div_north", prv_2: "div_south", prv_3: "div_south", prv_4: "div_north", prv_5: "div_north" };
 
 const providers = [
   ["prv_1", "Dr. Avery Lin", "Family Medicine", "site_north"],
@@ -32,7 +34,7 @@ const providers = [
   ["prv_5", "Dr. Morgan Reyes", "Internal Medicine", "site_north"],
 ] as const;
 for (const [id, name, specialty, site] of providers) {
-  out.push(insert("providers", { id, org_id: org, name, specialty, email: `${id}@example.com` }));
+  out.push(insert("providers", { id, org_id: org, name, specialty, email: `${id}@example.com`, division_id: providerDivision[id] ?? null }));
   out.push(insert("provider_sites", { provider_id: id, site_id: site }));
 }
 

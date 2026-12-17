@@ -17,11 +17,11 @@ Manages the Chief Scribes, Sites, the Scribe roster, Site Training and Provider 
 _Avoid_: Head scribe, lead chief
 
 **Chief Scribe**:
-Runs scheduling for the Divisions they manage (one person may manage several). Sees directories read-only and sends Change Requests.
+Runs scheduling for the Providers in the Divisions they manage (one person may manage several). Sees directories read-only and sends Change Requests.
 _Avoid_: Division lead, supervisor
 
 **Division**:
-A group of Sites run by one or more Chief Scribes. ScribeAmerica has six.
+A group of Providers run by one or more Chief Scribes. A Provider's Shifts belong to their Division at whatever Site they happen; Sites are shared. ScribeAmerica has six.
 _Avoid_: Region, area, group
 
 **Change Request**:

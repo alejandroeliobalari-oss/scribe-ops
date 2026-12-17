@@ -25,7 +25,7 @@ import {
   type SendEmailResult,
 } from "@scribe-ops/shared";
 import { requireAdmin, requireManager } from "../auth/session";
-import { siteFilter } from "../auth/scope";
+import { providerFilter } from "../auth/scope";
 import { db, newId, nowIso, schema } from "../db/client";
 import type { AppEnv, Bindings } from "../env";
 import { emitLive } from "../live/hub";
@@ -293,7 +293,7 @@ export const emailRoutes = new Hono<AppEnv>()
           eq(s.shifts.orgId, orgId),
           gt(s.shifts.startsAt, new Date(now - 86_400_000).toISOString()),
           lt(s.shifts.startsAt, new Date(now + 45 * 86_400_000).toISOString()),
-          await siteFilter(c, s.shifts.siteId),
+          await providerFilter(c, s.shifts.providerId),
         ),
       )
       .orderBy(asc(s.shifts.startsAt))

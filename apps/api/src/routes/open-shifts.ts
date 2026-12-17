@@ -3,7 +3,7 @@
  * Posted Shifts, Shift Requests, Drop Requests (incl. Time-Off Requests), Fill Modes and
  * Announcement drafts. Scribes act through the scribe portal (routes/portal.ts).
  *
- * Mounted at /api/open-shifts (all managers; Chief Scribes only see their Divisions' Shifts):
+ * Mounted at /api/open-shifts (all managers; Chief Scribes only see Shifts for their Divisions' Providers):
  *   GET    /                         upcoming Open Shifts and Posted Shifts (postedBy set)
  *   GET    /requests                 pending Shift Requests on those
  *   PATCH  /:id/fill-mode            set Fill Mode
@@ -24,7 +24,7 @@ import {
   type ShiftRequestView,
 } from "@scribe-ops/shared";
 import { requireAdmin } from "../auth/session";
-import { assertShift, siteFilter } from "../auth/scope";
+import { assertShift, providerFilter } from "../auth/scope";
 import { db, newId, nowIso, schema } from "../db/client";
 import { emitLive } from "../live/hub";
 import { publish } from "../events/bus";
@@ -62,7 +62,7 @@ export const openShiftRoutes = new Hono<AppEnv>()
   // ---- Open Shifts --------------------------------------------------------
   .get("/", requireAdmin(), async (c) => {
     const d = db(c.env.DB);
-    const conds = [eq(shifts.orgId, c.var.user.orgId), openOrPosted, notOver, await siteFilter(c, shifts.siteId)];
+    const conds = [eq(shifts.orgId, c.var.user.orgId), openOrPosted, notOver, await providerFilter(c, shifts.providerId)];
 
     const rows = await d
       .select({
@@ -107,7 +107,7 @@ export const openShiftRoutes = new Hono<AppEnv>()
       .from(reqs)
       .innerJoin(scribes, eq(scribes.id, reqs.scribeId))
       .innerJoin(shifts, eq(shifts.id, reqs.shiftId))
-      .where(and(eq(reqs.orgId, c.var.user.orgId), eq(reqs.status, "pending"), openOrPosted, notOver, await siteFilter(c, shifts.siteId)))
+      .where(and(eq(reqs.orgId, c.var.user.orgId), eq(reqs.status, "pending"), openOrPosted, notOver, await providerFilter(c, shifts.providerId)))
       .orderBy(asc(reqs.createdAt));
     // Shift Warnings per request, loading each Scribe's schedule once.
     const byScribe = new Map<string, string[]>();
@@ -203,7 +203,7 @@ export const openShiftRoutes = new Hono<AppEnv>()
 
   // ---- Drop Requests ------------------------------------------------------
   .get("/drops", requireAdmin(), async (c) => {
-    const conds = [eq(drops.orgId, c.var.user.orgId), eq(drops.status, "pending"), await siteFilter(c, shifts.siteId)];
+    const conds = [eq(drops.orgId, c.var.user.orgId), eq(drops.status, "pending"), await providerFilter(c, shifts.providerId)];
     const rows: DropRequestView[] = await db(c.env.DB)
       .select({
         id: drops.id,
@@ -284,7 +284,7 @@ export const openShiftRoutes = new Hono<AppEnv>()
     const valid = await d
       .select({ id: shifts.id })
       .from(shifts)
-      .where(and(eq(shifts.orgId, orgId), inArray(shifts.id, shiftIds), await siteFilter(c, shifts.siteId)));
+      .where(and(eq(shifts.orgId, orgId), inArray(shifts.id, shiftIds), await providerFilter(c, shifts.providerId)));
     if (!valid.length) return err(c, 404, "not_found");
     // One row per Announcement; the metrics dashboard counts these as automated work.
     await d.insert(automationLog).values({ id: newId("aut"), orgId, kind: "announcement", subjectId: valid.map((v) => v.id).join(",") });

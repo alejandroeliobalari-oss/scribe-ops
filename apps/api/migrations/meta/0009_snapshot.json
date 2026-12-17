@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "07427cb0-ec22-406c-9703-bfdf1a30dfd1",
+  "id": "195f043a-bc50-42ba-982d-aff22147c12f",
   "prevId": "6fec774f-e84a-4016-9e06-81b0a159673d",
   "tables": {
     "activity_log": {
@@ -1521,6 +1521,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "division_id": {
+          "name": "division_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "email": {
           "name": "email",
           "type": "text",
@@ -1564,6 +1571,19 @@
             "id"
           ],
           "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "providers_division_id_divisions_id_fk": {
+          "name": "providers_division_id_divisions_id_fk",
+          "tableFrom": "providers",
+          "tableTo": "divisions",
+          "columnsFrom": [
+            "division_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -2644,13 +2664,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "division_id": {
-          "name": "division_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "address": {
           "name": "address",
           "type": "text",
@@ -2688,19 +2701,6 @@
             "id"
           ],
           "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "sites_division_id_divisions_id_fk": {
-          "name": "sites_division_id_divisions_id_fk",
-          "tableFrom": "sites",
-          "tableTo": "divisions",
-          "columnsFrom": [
-            "division_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },

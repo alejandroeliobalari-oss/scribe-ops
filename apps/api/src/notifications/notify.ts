@@ -12,7 +12,7 @@ import { emitLive } from "../live/hub";
 export type Recipients =
   /** Everyone in the org with one of these roles (managers). */
   | { roles: SessionUser["role"][] }
-  /** The managers responsible for a Shift: senior roles, plus Chief Scribes of its Site's Division (docs/adr/0011). */
+  /** The managers responsible for a Shift: senior roles, plus Chief Scribes of its Provider's Division (docs/adr/0011). */
   | { managersOfShift: string }
   /** The signed-in accounts linked to these Scribes. */
   | { scribeIds: string[] }
@@ -46,8 +46,8 @@ export async function recipients(env: Bindings, orgId: string, to: Recipients): 
     const chiefs = await d
       .select({ id: schema.users.id })
       .from(schema.shifts)
-      .innerJoin(schema.sites, eq(schema.sites.id, schema.shifts.siteId))
-      .innerJoin(schema.managerDivisions, eq(schema.managerDivisions.divisionId, schema.sites.divisionId))
+      .innerJoin(schema.providers, eq(schema.providers.id, schema.shifts.providerId))
+      .innerJoin(schema.managerDivisions, eq(schema.managerDivisions.divisionId, schema.providers.divisionId))
       .innerJoin(schema.users, eq(schema.users.id, schema.managerDivisions.userId))
       .where(
         and(

@@ -1,9 +1,9 @@
 /**
  * Divisions and the management team (docs/adr/0011). Mounted at /api/team:
- *   GET    /divisions             every manager: Divisions with their Sites and Chief Scribes
+ *   GET    /divisions             every manager: Divisions with their Providers and Chief Scribes
  *   POST   /divisions             team: { name }
  *   PATCH  /divisions/:id         team: { name }
- *   DELETE /divisions/:id         team: its Sites become unassigned
+ *   DELETE /divisions/:id         team: its Providers become unassigned (senior roles only)
  *   GET    /members               team: managers (not Scribes)
  *   POST   /members               team: invite a manager by email; they sign in with Google
  *   PATCH  /members/:id           team: role, name, Divisions
@@ -30,9 +30,9 @@ import { emitLive } from "../live/hub";
 import type { AppEnv } from "../env";
 
 type C = Context<AppEnv>;
-const { divisions, managerDivisions: md, users, sites, sessions } = schema;
+const { divisions, managerDivisions: md, users, providers, sessions } = schema;
 
-const live = (c: C, entity: "division" | "team" | "site", id: string, op: "create" | "update" | "delete" = "update") =>
+const live = (c: C, entity: "division" | "team" | "provider", id: string, op: "create" | "update" | "delete" = "update") =>
   c.executionCtx.waitUntil(emitLive(c.env, c.var.user.orgId, { entity, id, op }));
 
 /** Division ids that exist in the org, in the order given. */
@@ -73,9 +73,9 @@ export const teamRoutes = new Hono<AppEnv>()
   .get("/divisions", requireAdmin(), async (c) => {
     const d = db(c.env.DB);
     const orgId = c.var.user.orgId;
-    const [divs, siteRows, chiefRows] = await Promise.all([
+    const [divs, providerRows, chiefRows] = await Promise.all([
       d.select({ id: divisions.id, name: divisions.name }).from(divisions).where(eq(divisions.orgId, orgId)).orderBy(asc(divisions.name)),
-      d.select({ id: sites.id, divisionId: sites.divisionId }).from(sites).where(eq(sites.orgId, orgId)),
+      d.select({ id: providers.id, divisionId: providers.divisionId }).from(providers).where(eq(providers.orgId, orgId)),
       d
         .select({ userId: users.id, name: users.name, divisionId: md.divisionId })
         .from(md)
@@ -85,7 +85,7 @@ export const teamRoutes = new Hono<AppEnv>()
     ]);
     const body: DivisionView[] = divs.map((v) => ({
       ...v,
-      siteIds: siteRows.filter((s) => s.divisionId === v.id).map((s) => s.id),
+      providerIds: providerRows.filter((p) => p.divisionId === v.id).map((p) => p.id),
       chiefs: chiefRows.filter((r) => r.divisionId === v.id).map(({ userId, name }) => ({ userId, name })),
     }));
     return c.json(body);
@@ -117,12 +117,12 @@ export const teamRoutes = new Hono<AppEnv>()
     if (!row) return c.json({ error: "not_found" }, 404);
     // D1 doesn't enforce ON DELETE actions unless foreign keys are on, so clear links explicitly.
     await d.batch([
-      d.update(sites).set({ divisionId: null }).where(and(eq(sites.divisionId, id), eq(sites.orgId, orgId))),
+      d.update(providers).set({ divisionId: null }).where(and(eq(providers.divisionId, id), eq(providers.orgId, orgId))),
       d.delete(md).where(eq(md.divisionId, id)),
       d.delete(divisions).where(eq(divisions.id, id)),
     ]);
     live(c, "division", id, "delete");
-    live(c, "site", id);
+    live(c, "provider", id);
     return c.body(null, 204);
   })
 

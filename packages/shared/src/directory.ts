@@ -48,6 +48,7 @@ export interface DirectoryProvider {
   phone: string | null;
   specialty: string | null;
   siteIds: string[];
+  divisionId: string | null;
   documentCount: number;
 }
 

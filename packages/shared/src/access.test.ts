@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { can, canAssignRole, isManager, permissionsOf, seesAllDivisions, sitesInScope } from "./access";
+import { can, canAssignRole, isManager, permissionsOf, seesAllDivisions, providersInScope } from "./access";
 
-const sites = [
-  { id: "s1", divisionId: "north" },
-  { id: "s2", divisionId: "south" },
-  { id: "s3", divisionId: "north" },
-  { id: "s4", divisionId: null },
+const providers = [
+  { id: "p1", divisionId: "north" },
+  { id: "p2", divisionId: "south" },
+  { id: "p3", divisionId: "north" },
+  { id: "p4", divisionId: null },
 ];
 
 describe("permissions", () => {
@@ -26,21 +26,21 @@ describe("permissions", () => {
   });
 });
 
-describe("sitesInScope", () => {
-  it("gives senior roles every Site", () => {
-    expect(sitesInScope("senior_chief", [], sites)).toBe("all");
-    expect(sitesInScope("account_manager", [], sites)).toBe("all");
+describe("providersInScope", () => {
+  it("gives senior roles every Provider", () => {
+    expect(providersInScope("senior_chief", [], providers)).toBe("all");
+    expect(providersInScope("account_manager", [], providers)).toBe("all");
   });
 
-  it("limits a Chief Scribe to their Divisions' Sites, across several Divisions", () => {
-    expect(sitesInScope("chief_scribe", ["north"], sites)).toEqual(["s1", "s3"]);
-    expect(sitesInScope("chief_scribe", ["north", "south"], sites)).toEqual(["s1", "s2", "s3"]);
+  it("limits a Chief Scribe to their Divisions' Providers, across several Divisions", () => {
+    expect(providersInScope("chief_scribe", ["north"], providers)).toEqual(["p1", "p3"]);
+    expect(providersInScope("chief_scribe", ["north", "south"], providers)).toEqual(["p1", "p2", "p3"]);
   });
 
-  it("hides Sites with no Division from Chief Scribes, and everything from a Chief with no Divisions or a Scribe", () => {
-    expect(sitesInScope("chief_scribe", ["north"], sites)).not.toContain("s4");
-    expect(sitesInScope("chief_scribe", [], sites)).toEqual([]);
-    expect(sitesInScope("scribe", ["north"], sites)).toEqual([]);
+  it("hides Providers with no Division from Chief Scribes, and everything from a Chief with no Divisions or a Scribe", () => {
+    expect(providersInScope("chief_scribe", ["north"], providers)).not.toContain("p4");
+    expect(providersInScope("chief_scribe", [], providers)).toEqual([]);
+    expect(providersInScope("scribe", ["north"], providers)).toEqual([]);
   });
 });
 
