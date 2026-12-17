@@ -12,7 +12,10 @@ import { and, asc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import {
   blackoutFor,
   checkTimeOff,
+  DEFAULT_LEAVE_STEPS,
+  partialOverlap,
   timeOffKind,
+  zonedTimeToUtc,
   type ShiftDetails,
   type TimeOffImpact,
   type TimeOffKind,
@@ -22,13 +25,14 @@ import {
 } from "@scribe-ops/shared";
 import { db, newId, nowIso, schema, type DB } from "../db/client";
 import { addDays, dateIn, ORG_TIMEZONE } from "../assistant/util";
-import { notify } from "../notifications/notify";
+import { notify, SENIOR_MANAGERS } from "../notifications/notify";
 import { shiftLabel } from "../activity/record";
 import { emitLive } from "../live/hub";
 import type { Bindings } from "../env";
 import { getTimeOffRules } from "../portal/rules";
 import { coverageFor } from "./impact";
 import { published } from "../shifts/published";
+import { splitShift } from "../shifts/split";
 
 const { shifts, providers, sites, scribes, users, timeOffRequests: tor } = schema;
 
@@ -91,6 +95,46 @@ export async function shiftsInRange(d: DB, orgId: string, scribeId: string, star
   });
 }
 
+type Held = Awaited<ReturnType<typeof shiftsInRange>>[number];
+
+/** The Site-local window of a partial-day request (OFF2) on a Shift's day. */
+function windowFor(h: Held, opts: { startTime?: string | null; endTime?: string | null }) {
+  const tz = h.tz || ORG_TIMEZONE;
+  const day = dateIn(new Date(h.startsAt), tz);
+  return { startsAt: zonedTimeToUtc(day, opts.startTime!, tz), endsAt: zonedTimeToUtc(day, opts.endTime!, tz) };
+}
+
+/** For a partial day (OFF2): only the Shifts that overlap the hours asked for. */
+export function partialHeld<T extends Held>(held: T[], opts: { startTime?: string | null; endTime?: string | null }): T[] {
+  if (!opts.startTime || !opts.endTime) return held;
+  return held.filter((h) => partialOverlap(h, windowFor(h, opts)));
+}
+
+/**
+ * Partial day (OFF2): splits each Shift that only partly overlaps the hours asked for, so the
+ * request takes just the overlapping piece (the shared split helper, shifts/split.ts). Returns
+ * the ids the request takes, keyed by the original Shift id.
+ */
+async function takeParts(d: DB, orgId: string, held: Held[], opts: { startTime?: string | null; endTime?: string | null }): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  for (const h of held) {
+    if (!opts.startTime || !opts.endTime) {
+      out.set(h.id, h.id);
+      continue;
+    }
+    const part = partialOverlap(h, windowFor(h, opts));
+    if (!part) continue;
+    if (part.whole) {
+      out.set(h.id, h.id);
+      continue;
+    }
+    const res = await splitShift(d, orgId, h.id, part);
+    // A sliver too short to split: the request takes the whole Shift rather than leave 10 minutes.
+    out.set(h.id, res.ok ? res.part : h.id);
+  }
+  return out;
+}
+
 /** The Chief Scribe of the Provider's Division; null means the senior roles cover it. */
 async function chiefFor(d: DB, orgId: string, providerId: string): Promise<string | null> {
   const row = await d
@@ -127,14 +171,25 @@ async function blackoutHit(d: DB, orgId: string, startDate: string, endDate: str
  * What a request for these days would do (OFF1), before the Scribe sends it: its kind, any
  * problem (e.g. a blackout), the Shifts it takes and who could cover each.
  */
-export async function previewTimeOff(env: Bindings, orgId: string, scribeId: string, startDate: string, endDate: string): Promise<TimeOffImpact> {
+export async function previewTimeOff(
+  env: Bindings,
+  orgId: string,
+  scribeId: string,
+  startDate: string,
+  endDate: string,
+  opts: { startTime?: string | null; endTime?: string | null; leave?: boolean } = {},
+): Promise<TimeOffImpact> {
   const d = db(env.DB);
   const today = dateIn(new Date());
   const rules = await getTimeOffRules(d, orgId);
-  const kind = timeOffKind(startDate, today, rules);
-  const problem = checkTimeOff({ startDate, endDate }, today);
+  const kind = opts.leave ? "leave" : timeOffKind(startDate, today, rules);
+  const problem = checkTimeOff({ startDate, endDate, ...opts }, today);
   if (problem) return { kind, problem, blackout: null, shifts: [], uncoverable: 0 };
-  const held = await shiftsInRange(d, orgId, scribeId, startDate, endDate);
+  const held = partialHeld(await shiftsInRange(d, orgId, scribeId, startDate, endDate), opts);
+  if (opts.leave) {
+    const shifts = await coverageFor(d, orgId, held.slice(0, 60).map((h) => h.id), scribeId);
+    return { kind, problem: null, blackout: null, shifts, uncoverable: 0 };
+  }
   const blackout = kind === "call_out" ? null : await blackoutHit(d, orgId, startDate, endDate, [...new Set(held.map((h) => h.providerId))]);
   const shifts = await coverageFor(d, orgId, held.map((h) => h.id), scribeId);
   return { kind, problem: blackout ? "blackout" : null, blackout, shifts, uncoverable: shifts.filter((s) => !s.coveredBy && !s.candidates).length };
@@ -174,9 +229,11 @@ export async function createTimeOff(
     .get();
   if (overlap) return { ok: false, error: "overlaps_time_off" };
 
-  const held = await shiftsInRange(d, orgId, scribeId, input.startDate, input.endDate);
+  if (input.leave) return { ok: false, error: "not_a_leave" };
+  const allHeld = await shiftsInRange(d, orgId, scribeId, input.startDate, input.endDate);
+  const held = partialHeld(allHeld, input);
   const details = new Map(input.shifts.map((s) => [s.shiftId, s]));
-  if ([...details.keys()].some((id) => !held.some((h) => h.id === id))) return { ok: false, error: "unknown_shift" };
+  if ([...details.keys()].some((id) => !allHeld.some((h) => h.id === id))) return { ok: false, error: "unknown_shift" };
 
   const rules = await getTimeOffRules(d, orgId);
   const notice = timeOffKind(input.startDate, today, rules);
@@ -198,11 +255,19 @@ export async function createTimeOff(
     notice,
     status,
     reason: input.reason || null,
+    startTime: input.startTime ?? null,
+    endTime: input.endTime ?? null,
+    reasonCategory: input.reasonCategory ?? null,
     decidedAt: status === "approved" ? now : null,
   });
 
+  // Partial day (OFF2): only the overlapping piece of each Shift is taken.
+  const parts = await takeParts(d, orgId, held, input);
   const taken: string[] = [];
-  for (const s of held) {
+  for (const orig of held) {
+    const partId = parts.get(orig.id);
+    if (!partId) continue;
+    const s = { ...orig, id: partId };
     if (notice === "advance") {
       const owner = await chiefFor(d, orgId, s.providerId);
       const res = await d
@@ -212,7 +277,7 @@ export async function createTimeOff(
         .returning({ id: shifts.id });
       if (res[0]) taken.push(s.id);
     } else {
-      const det = details.get(s.id);
+      const det = details.get(orig.id);
       // A Call-out: the Chief Scribe helps cover from the start (OFF2).
       const owner = notice === "call_out" ? await chiefFor(d, orgId, s.providerId) : null;
       const res = await d
@@ -235,7 +300,8 @@ export async function createTimeOff(
   for (const shiftId of taken) waitUntil(emitLive(env, orgId, { entity: "shift", id: shiftId, op: "update" }));
 
   // Every request goes to the Chief Scribe of each affected Provider (and the senior roles).
-  const range = input.startDate === input.endDate ? input.startDate : `${input.startDate} to ${input.endDate}`;
+  const hours = input.startTime && input.endTime ? ` ${input.startTime}-${input.endTime}` : "";
+  const range = (input.startDate === input.endDate ? input.startDate : `${input.startDate} to ${input.endDate}`) + hours;
   const title =
     notice === "advance"
       ? `${actor.name} has time off ${range}: find coverage`
@@ -292,7 +358,7 @@ export async function closeTimeOff(
   const res = await d
     .update(tor)
     .set({ status: outcome, decidedAt: nowIso() })
-    .where(and(eq(tor.id, id), eq(tor.orgId, orgId), eq(tor.status, "finding_coverage"), onlyScribeId ? eq(tor.scribeId, onlyScribeId) : undefined))
+    .where(and(eq(tor.id, id), eq(tor.orgId, orgId), inArray(tor.status, ["finding_coverage", "pending_leave"]), onlyScribeId ? eq(tor.scribeId, onlyScribeId) : undefined))
     .returning({ scribeId: tor.scribeId });
   if (!res[0]) return null;
   const released = await release(d, orgId, id, res[0].scribeId);
@@ -364,7 +430,7 @@ export async function listTimeOff(
   const where = [eq(tor.orgId, orgId)];
   if (opts.scribeId) where.push(eq(tor.scribeId, opts.scribeId));
   if (opts.ids) where.push(opts.ids.length ? inArray(tor.id, opts.ids) : sql`0`);
-  if (opts.since) where.push(or(gte(tor.endDate, opts.since), eq(tor.status, "finding_coverage"))!);
+  if (opts.since) where.push(or(gte(tor.endDate, opts.since), inArray(tor.status, ["finding_coverage", "pending_leave"]))!);
   const rows = await d
     .select({
       id: tor.id,
@@ -375,6 +441,9 @@ export async function listTimeOff(
       notice: tor.notice,
       status: tor.status,
       reason: tor.reason,
+      startTime: tor.startTime,
+      endTime: tor.endTime,
+      reasonCategory: tor.reasonCategory,
       createdAt: tor.createdAt,
     })
     .from(tor)
@@ -404,8 +473,10 @@ export async function listTimeOff(
     .leftJoin(users, eq(users.id, shifts.coverageOwnerUserId))
     .where(and(eq(shifts.orgId, orgId), inArray(shifts.timeOffRequestId, rows.map((r) => r.id))))
     .orderBy(asc(shifts.startsAt));
-  return rows.map((r) => ({
+  return rows.map(({ reasonCategory, ...r }) => ({
     ...r,
+    // OFF5: the category is for reports and the Scribe's own view only.
+    reasonCategory: opts.scribeId ? reasonCategory : null,
     shifts: sh
       .filter((s) => s.torId === r.id)
       .map((s) => ({
@@ -421,4 +492,145 @@ export async function listTimeOff(
         coverageOwner: r.notice === "advance" ? (s.ownerName ?? "Senior chief scribe") : r.notice === "call_out" ? (s.ownerName ?? null) : null,
       })),
   }));
+}
+
+// ---------------------------------------------------------------------------
+// Leave of Absence hand-off (OFF4, workstream 4, docs/adr/0028)
+
+/** The Workday steps from Settings > Time off. */
+export async function leaveSteps(d: DB, orgId: string): Promise<string> {
+  const row = await d.select({ steps: schema.timeOffRules.leaveSteps }).from(schema.timeOffRules).where(eq(schema.timeOffRules.orgId, orgId)).get();
+  return row?.steps || DEFAULT_LEAVE_STEPS;
+}
+
+/**
+ * A Scribe's Leave of Absence notice (30+ days). Workday decides it, so Roster only records it
+ * and marks the Shifts in range Pending leave (they stay the Scribe's) until a manager records
+ * Workday's answer (Ale's choice on the decision card, 2026-12-17).
+ */
+export async function createLeave(
+  env: Bindings,
+  waitUntil: (p: Promise<unknown>) => void,
+  actor: Actor,
+  scribeId: string,
+  input: TimeOffInput,
+): Promise<{ ok: true; id: string; shiftIds: string[] } | { ok: false; error: TimeOffProblem | "overlaps_time_off" }> {
+  const d = db(env.DB);
+  const { orgId } = actor;
+  const problem = checkTimeOff({ ...input, leave: true }, dateIn(new Date()));
+  if (problem) return { ok: false, error: problem };
+  const overlap = await d
+    .select({ id: tor.id })
+    .from(tor)
+    .where(
+      and(
+        eq(tor.orgId, orgId),
+        eq(tor.scribeId, scribeId),
+        inArray(tor.status, ["finding_coverage", "pending_leave", "approved"]),
+        sql`${tor.startDate} <= ${input.endDate} and ${tor.endDate} >= ${input.startDate}`,
+      ),
+    )
+    .get();
+  if (overlap) return { ok: false, error: "overlaps_time_off" };
+  const id = newId("tor");
+  await d.insert(tor).values({
+    id,
+    orgId,
+    scribeId,
+    startDate: input.startDate,
+    endDate: input.endDate,
+    notice: "leave",
+    status: "pending_leave",
+    reason: input.reason || null,
+    reasonCategory: input.reasonCategory ?? null,
+  });
+  const marked = await markLeaveShifts(d, orgId, id, scribeId, input.startDate, input.endDate);
+  waitUntil(emitLive(env, orgId, { entity: "time_off", id, op: "create" }));
+  for (const shiftId of marked) waitUntil(emitLive(env, orgId, { entity: "shift", id: shiftId, op: "update" }));
+  waitUntil(
+    notify(env, {
+      orgId,
+      to: marked[0] ? { managersOfShift: marked[0] } : SENIOR_MANAGERS,
+      kind: "leave_requested",
+      title: `${actor.name} sent a leave of absence notice: ${input.startDate} to ${input.endDate}`,
+      body: `${marked.length} shift${marked.length === 1 ? " is" : "s are"} marked Pending leave. Record Workday's decision on Time off.`,
+      link: "/time-off",
+      dedupeKey: `leave:${id}`,
+      exceptUserId: actor.userId,
+    }),
+  );
+  return { ok: true, id, shiftIds: marked };
+}
+
+/** Marks the Scribe's Shifts in the leave Pending leave (they keep them, not posted). */
+export async function markLeaveShifts(d: DB, orgId: string, torId: string, scribeId: string, startDate: string, endDate: string): Promise<string[]> {
+  const held = (await shiftsInRange(d, orgId, scribeId, startDate, endDate)).map((h) => h.id);
+  if (!held.length) return [];
+  const out: string[] = [];
+  for (let i = 0; i < held.length; i += 80) {
+    const res = await d
+      .update(shifts)
+      .set({ timeOffRequestId: torId })
+      .where(and(eq(shifts.orgId, orgId), inArray(shifts.id, held.slice(i, i + 80)), eq(shifts.scribeId, scribeId), isNull(shifts.timeOffRequestId)))
+      .returning({ id: shifts.id });
+    out.push(...res.map((r) => r.id));
+  }
+  return out;
+}
+
+/** Opens a leave's Shifts for coverage, like Advance time off: the Provider's Chief Scribe owns each. */
+export async function openLeaveShifts(d: DB, orgId: string, torId: string, scribeId: string, startDate: string, endDate: string): Promise<string[]> {
+  await markLeaveShifts(d, orgId, torId, scribeId, startDate, endDate);
+  const rows = await d
+    .select({ id: shifts.id, providerId: shifts.providerId })
+    .from(shifts)
+    .where(and(eq(shifts.orgId, orgId), eq(shifts.timeOffRequestId, torId), eq(shifts.scribeId, scribeId), eq(shifts.status, "assigned")));
+  const now = nowIso();
+  const opened: string[] = [];
+  const owners = new Map<string, string | null>();
+  for (const r of rows) {
+    if (!owners.has(r.providerId)) owners.set(r.providerId, await chiefFor(d, orgId, r.providerId));
+    const res = await d
+      .update(shifts)
+      .set({ scribeId: null, status: "open", openedAt: now, filledAt: null, postedAt: null, coverageOwnerUserId: owners.get(r.providerId) ?? null })
+      .where(and(eq(shifts.id, r.id), eq(shifts.scribeId, scribeId), eq(shifts.status, "assigned")))
+      .returning({ id: shifts.id });
+    if (res[0]) opened.push(r.id);
+  }
+  return opened;
+}
+
+/** A manager records Workday's answer: approved opens the Shifts for coverage; not approved gives them back. */
+export async function decideLeave(
+  env: Bindings,
+  waitUntil: (p: Promise<unknown>) => void,
+  orgId: string,
+  id: string,
+  approved: boolean,
+  userId: string,
+): Promise<{ scribeId: string; opened: string[]; released: string[] } | null> {
+  const d = db(env.DB);
+  const res = await d
+    .update(tor)
+    .set({ status: approved ? "approved" : "denied", decidedAt: nowIso(), decidedBy: userId })
+    .where(and(eq(tor.id, id), eq(tor.orgId, orgId), eq(tor.notice, "leave"), eq(tor.status, "pending_leave")))
+    .returning({ scribeId: tor.scribeId, startDate: tor.startDate, endDate: tor.endDate });
+  const row = res[0];
+  if (!row) return null;
+  const opened = approved ? await openLeaveShifts(d, orgId, id, row.scribeId, row.startDate, row.endDate) : [];
+  const released = approved ? [] : await release(d, orgId, id, row.scribeId);
+  waitUntil(emitLive(env, orgId, { entity: "time_off", id, op: "update" }));
+  for (const shiftId of [...opened, ...released]) waitUntil(emitLive(env, orgId, { entity: "shift", id: shiftId, op: "update" }));
+  waitUntil(
+    notify(env, {
+      orgId,
+      to: { scribeIds: [row.scribeId] },
+      kind: approved ? "time_off_approved" : "time_off_denied",
+      title: approved ? `Your leave ${row.startDate} to ${row.endDate} is approved` : `Your leave ${row.startDate} to ${row.endDate} wasn't approved in Workday`,
+      body: approved ? "Your chief scribe is finding coverage for your shifts." : "Your shifts stay on your schedule. Talk to your chief scribe.",
+      link: "/time-off",
+      dedupeKey: `leave-decided:${id}`,
+    }),
+  );
+  return { scribeId: row.scribeId, opened, released };
 }

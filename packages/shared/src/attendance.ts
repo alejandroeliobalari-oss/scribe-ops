@@ -198,6 +198,8 @@ export interface PortalClockShift {
   /** The Site has a location saved, so the phone's location is asked for. */
   siteHasLocation: boolean;
   timeCodeName: string | null;
+  /** TIM7: clocking in now is earlier than the window and will be flagged for a manager. */
+  earlyFlag?: boolean;
 }
 /** An open or recent free clock-in (no Shift). */
 export interface PortalFreeClock {
@@ -252,6 +254,8 @@ export interface AttendanceRow {
   distanceMeters: number | null;
   farFromSite: boolean;
   note: string | null;
+  /** TIM7: clocked in this many minutes before the start, earlier than the window (flagged). */
+  earlyMinutes?: number;
 }
 
 /** Lateness and no-shows per Scribe over a range (reliability as a fact). */
@@ -313,6 +317,9 @@ export interface TimesheetLine extends TimesheetInput {
   source: HoursSource;
   /** Clocked or corrected hours minus scheduled hours. */
   differenceMinutes: number;
+  /** TIM4: the pay holiday on this line's date, and whether it's a Saturday or Sunday. */
+  holiday?: string | null;
+  weekend?: boolean;
 }
 
 const hoursBetween = (a: string, b: string) => Math.max(0, (Date.parse(b) - Date.parse(a)) / 3_600_000);
@@ -357,6 +364,9 @@ export interface TimesheetTotal {
   overtimeHours: number;
   /** Lines paid from the schedule because nobody clocked in. */
   unclocked: number;
+  /** TIM4: hours worked on pay holidays and on weekends. */
+  holidayHours?: number;
+  weekendHours?: number;
 }
 
 export function timesheetTotals(lines: readonly TimesheetLine[]): TimesheetTotal[] {
@@ -368,6 +378,8 @@ export function timesheetTotals(lines: readonly TimesheetLine[]): TimesheetTotal
     t.hours = round2(t.hours + l.hours);
     t.overtimeHours = round2(t.overtimeHours + l.overtimeHours);
     if (l.source === "scheduled") t.unclocked += 1;
+    if (l.holiday) t.holidayHours = round2((t.holidayHours ?? 0) + l.hours);
+    if (l.weekend) t.weekendHours = round2((t.weekendHours ?? 0) + l.hours);
     m.set(l.scribeId, t);
   }
   return [...m.values()];
@@ -391,6 +403,8 @@ export const TIMESHEET_COLUMNS = [
   "Late minutes",
   "Status",
   "Source",
+  "Holiday",
+  "Weekend",
 ] as const;
 
 /** "HH:MM" in the Site's timezone. */
@@ -417,6 +431,8 @@ export function timesheetRows(lines: readonly TimesheetLine[]): (string | number
     l.lateMinutes,
     l.status ? ATTENDANCE_STATUS_LABELS[l.status] : l.source === "scheduled" ? "Not clocked in" : "",
     HOURS_SOURCE_LABELS[l.source],
+    l.holiday ?? "",
+    l.weekend ? "Yes" : "",
   ]);
 }
 
