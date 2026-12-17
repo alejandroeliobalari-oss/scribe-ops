@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/placeholder-page";
 import { EmailSettingsSection } from "@/components/email/email-settings";
 import { AssistantSettingsCard } from "@/components/assistant/assistant-settings-card";
 import { ScheduleSettingsCard } from "@/features/availability/schedule-settings-card";
+import { CalendarSettingsCard } from "@/features/calendar/publish";
 import { TeamSettings } from "@/features/team/team-settings";
 import { useCan } from "@/lib/auth";
 
@@ -24,6 +25,7 @@ export function SettingsPage() {
         <section className="space-y-4">
           <h2 id="schedule" className="scroll-mt-6 text-base font-semibold">Schedule</h2>
           <ScheduleSettingsCard />
+          <CalendarSettingsCard />
         </section>
       )}
       {settings && <EmailSettingsSection />}
