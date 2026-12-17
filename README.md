@@ -63,7 +63,10 @@ opens with the text ready to turn into Tasks (docs/adr/0008). On a Mac, paste me
 One Worker named `roster` serves the web app and the API from one free `*.workers.dev` address, so sign-in cookies work.
 Its settings are `env.production` in `apps/api/wrangler.jsonc`.
 
-**Deploy a new version:** `pnpm deploy:live` (builds the web app, applies D1 migrations, deploys the Worker and its Cron Triggers).
+**New versions publish themselves:** each merge to `main` runs the checks, applies D1 migrations to the live database and deploys
+(`publish` in `.github/workflows/ci.yml`). It needs the `CLOUDFLARE_API_TOKEN` repository secret, a Cloudflare token with
+Workers Scripts: Edit and D1: Edit; without it the job only warns. Migrations run just before the new code goes out, so keep them
+safe for the version still running. To publish by hand: `pnpm deploy:live`.
 
 **First time on a Cloudflare account**
 
