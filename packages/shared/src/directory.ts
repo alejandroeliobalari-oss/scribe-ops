@@ -43,6 +43,8 @@ export interface DirectoryScribe {
   siteIds: string[];
   languages: string[];
   gender: "female" | "male" | null;
+  /** Divisions (docs/adr/0023). */
+  divisionIds: string[];
 }
 
 export interface DirectoryProvider {

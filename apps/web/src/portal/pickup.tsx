@@ -58,12 +58,8 @@ export function PickupPage() {
 }
 
 function Row({ shift: s, actions, prefs }: { shift: PortalPickup; actions: ReturnType<typeof usePortalActions>; prefs?: ScribePreferences }) {
-  const toast = useToast();
   const t = useT();
   const locale = useLocale();
-  const req = s.myRequest;
-  // Overlaps and unmet provider needs (language, gender) can't be picked up here.
-  const conflict = s.warnings.some((w) => w.kind === "conflict" || w.kind === "needs");
   const fit = prefs ? preferenceFit(prefs, s) : null;
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
@@ -102,37 +98,47 @@ function Row({ shift: s, actions, prefs }: { shift: PortalPickup; actions: Retur
         <PostNote note={s.postNote} />
         <ShiftWarnings warnings={s.warnings} className="mt-1.5" />
       </div>
-      {s.fillMode === "first_claim" && (!s.postedBy || s.forTimeOff) ? (
-        <Button
-          size="sm"
-          disabled={conflict}
-          loading={actions.claim.isPending && actions.claim.variables === s.id}
-          onClick={() => actions.claim.mutate(s.id, { onSuccess: () => toast(t("It's yours. Check your email for the confirmation.")) })}
-        >
-          {s.forTimeOff ? t("Take shift") : t("Claim shift")}
-        </Button>
-      ) : req?.status === "pending" ? (
-        <div className="flex items-center gap-2">
-          <Badge variant="info">{t("Requested")}</Badge>
-          <Button size="sm" variant="ghost" loading={actions.withdrawRequest.isPending && actions.withdrawRequest.variables === req.id} onClick={() => actions.withdrawRequest.mutate(req.id)}>
-            {t("Withdraw")}
-          </Button>
-        </div>
-      ) : req?.status === "denied" ? (
-        <Badge variant="secondary" title={t("Your admin gave this shift to someone else")}>
-          {t("Not picked")}
-        </Badge>
-      ) : (
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={conflict}
-          loading={actions.request.isPending && actions.request.variables === s.id}
-          onClick={() => actions.request.mutate(s.id, { onSuccess: () => toast(t("Requested. You'll get an email if your admin gives it to you.")) })}
-        >
-          {t("Request shift")}
-        </Button>
-      )}
+      <PickupAction shift={s} actions={actions} />
     </div>
   );
+}
+
+/** The Claim, Take, Request or Withdraw button for one shift; the chat's Open Shift cards use it too. */
+export function PickupAction({ shift: s, actions }: { shift: PortalPickup; actions: ReturnType<typeof usePortalActions> }) {
+  const toast = useToast();
+  const t = useT();
+  const req = s.myRequest;
+  // Overlaps and unmet provider needs (language, gender) can't be picked up here.
+  const conflict = s.warnings.some((w) => w.kind === "conflict" || w.kind === "needs");
+  return s.fillMode === "first_claim" && (!s.postedBy || s.forTimeOff) ? (
+      <Button
+        size="sm"
+        disabled={conflict}
+        loading={actions.claim.isPending && actions.claim.variables === s.id}
+        onClick={() => actions.claim.mutate(s.id, { onSuccess: () => toast(t("It's yours. Check your email for the confirmation.")) })}
+      >
+        {s.forTimeOff ? t("Take shift") : t("Claim shift")}
+      </Button>
+    ) : req?.status === "pending" ? (
+      <div className="flex items-center gap-2">
+        <Badge variant="info">{t("Requested")}</Badge>
+        <Button size="sm" variant="ghost" loading={actions.withdrawRequest.isPending && actions.withdrawRequest.variables === req.id} onClick={() => actions.withdrawRequest.mutate(req.id)}>
+          {t("Withdraw")}
+        </Button>
+      </div>
+    ) : req?.status === "denied" ? (
+      <Badge variant="secondary" title={t("Your admin gave this shift to someone else")}>
+        {t("Not picked")}
+      </Badge>
+    ) : (
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={conflict}
+        loading={actions.request.isPending && actions.request.variables === s.id}
+        onClick={() => actions.request.mutate(s.id, { onSuccess: () => toast(t("Requested. You'll get an email if your admin gives it to you.")) })}
+      >
+        {t("Request shift")}
+      </Button>
+    );
 }

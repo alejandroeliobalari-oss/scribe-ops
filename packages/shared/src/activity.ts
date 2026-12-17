@@ -114,6 +114,9 @@ export const NOTIFICATION_KINDS = [
   "suggestions_ready",
   /** A Chief Scribe sent a Change Request (docs/adr/0011); to senior roles. */
   "change_requested",
+  /** A Scribe Change Request (docs/adr/0023): to the Chief Scribes of the Scribe's Divisions; decided: to the requester. */
+  "scribe_change_requested",
+  "scribe_change_decided",
   "meeting_booked",
   "overtime_warning",
   /** Something failed in Roster (error monitoring, docs/adr/0016); to senior roles. */
@@ -173,6 +176,9 @@ export const NOTIFICATION_KINDS = [
   // Reports, AI and admin tools (workstream 8)
   /** An automation rule a manager set up (docs/adr/0022). */
   "automation_rule",
+  // Chat (docs/adr/0024)
+  /** New chat messages: one alert per channel until the person opens it. */
+  "chat_message",
 ] as const;
 export const NotificationKind = z.enum(NOTIFICATION_KINDS);
 export type NotificationKind = z.infer<typeof NotificationKind>;

@@ -1,0 +1,211 @@
+/**
+ * Chat (docs/adr/0024). JSON only, so the future phone apps use it as is. The same routes are
+ * mounted at /api/portal/chat (scribe portal) and /api/chat (admin app), behind the "chat" flag:
+ *   GET    /channels                     channels I can see, with unread counts
+ *   POST   /channels                     managers: make a topic channel { name, description?, managersOnly }
+ *   PATCH  /channels/:id                 managers: rename or change a topic channel
+ *   DELETE /channels/:id                 managers: archive a topic channel
+ *   GET    /channels/:id/messages        ?before= for older; oldest first
+ *   POST   /channels/:id/messages        { body?, shiftId? }
+ *   POST   /channels/:id/read            I've read up to now
+ *   PUT    /channels/:id/mute            { muted }
+ *   GET    /channels/:id/pinned          pinned messages
+ *   GET    /channels/:id/shareable       shifts I may post as a card here
+ *   PUT    /messages/:id/pin             managers who look after the channel: { pinned }
+ *   DELETE /messages/:id                 remove my message, or (managers) anyone's in channels they look after
+ *   GET    /people?q=                    who I can message directly
+ *   POST   /direct                       { userId } -> the direct channel with them
+ *
+ * Every text is checked for patient information (docs/adr/0004). Channels a user can't see
+ * answer 404, like everywhere else in Roster.
+ */
+import { Hono, type Context } from "hono";
+import { and, eq } from "drizzle-orm";
+import {
+  ChatChannelInput,
+  ChatDirectInput,
+  ChatMessageInput,
+  ChatMuteInput,
+  ChatPinInput,
+  isManager,
+  type ChatMessagesPage,
+} from "@scribe-ops/shared";
+import { requireUser } from "../auth/session";
+import { providerScope } from "../auth/scope";
+import { db, newId, nowIso, schema } from "../db/client";
+import { emitLive } from "../live/hub";
+import { requireFlag } from "../ops/flags";
+import { setActivity } from "../activity/middleware";
+import { assertNoPatientInfo } from "../notifications/guard";
+import type { AppEnv } from "../env";
+import {
+  channelFor,
+  directChannel,
+  listChannels,
+  markRead,
+  messagesPage,
+  messageViews,
+  people,
+  pinnedMessages,
+  postMessage,
+  shareableShifts,
+} from "../chat/service";
+
+type C = Context<AppEnv>;
+const ch = schema.chatChannels;
+const msg = schema.chatMessages;
+const notFound = (c: C) => c.json({ error: "not_found" }, 404);
+const forbidden = (c: C) => c.json({ error: "forbidden" }, 403);
+const live = (c: C, channelId: string, op: "create" | "update" | "delete" = "update") =>
+  c.executionCtx.waitUntil(emitLive(c.env, c.var.user.orgId, { entity: "chat", id: channelId, op }));
+
+export const chatRoutes = new Hono<AppEnv>()
+  .use("*", requireUser(), requireFlag("chat"))
+  .get("/channels", async (c) => c.json(await listChannels(db(c.env.DB), c.var.user)))
+  .post("/channels", async (c) => {
+    const u = c.var.user;
+    if (!isManager(u.role) || u.viewAsBy) return forbidden(c);
+    const input = ChatChannelInput.parse(await c.req.json());
+    const row = { id: newId("chc"), orgId: u.orgId, kind: "topic" as const, name: input.name, description: input.description ?? null, managersOnly: input.managersOnly, createdBy: u.userId };
+    await db(c.env.DB).insert(ch).values(row);
+    setActivity(c, { entityType: "message", entityId: row.id, summary: `Made the chat channel ${input.name}` });
+    live(c, row.id, "create");
+    return c.json(row, 201);
+  })
+  .patch("/channels/:id", async (c) => {
+    const u = c.var.user;
+    const d = db(c.env.DB);
+    const found = await channelFor(d, u, c.req.param("id"));
+    if (!found) return notFound(c);
+    if (found.channel.kind !== "topic" || !found.access.moderate) return forbidden(c);
+    const input = ChatChannelInput.parse(await c.req.json());
+    await d.update(ch).set({ name: input.name, description: input.description ?? null, managersOnly: input.managersOnly }).where(eq(ch.id, found.channel.id));
+    setActivity(c, { entityType: "message", summary: `Changed the chat channel ${input.name}` });
+    live(c, found.channel.id);
+    return c.json({ ok: true });
+  })
+  .delete("/channels/:id", async (c) => {
+    const d = db(c.env.DB);
+    const found = await channelFor(d, c.var.user, c.req.param("id"));
+    if (!found) return notFound(c);
+    if (found.channel.kind !== "topic" || !found.access.moderate) return forbidden(c);
+    await d.update(ch).set({ archivedAt: nowIso() }).where(eq(ch.id, found.channel.id));
+    setActivity(c, { entityType: "message", summary: `Archived the chat channel ${found.channel.name}` });
+    live(c, found.channel.id, "delete");
+    return c.body(null, 204);
+  })
+  .get("/channels/:id/messages", async (c) => {
+    const d = db(c.env.DB);
+    const found = await channelFor(d, c.var.user, c.req.param("id"));
+    if (!found) return notFound(c);
+    const page: ChatMessagesPage = await messagesPage(d, c.var.user, found.channel.id, c.req.query("before") || null);
+    return c.json(page);
+  })
+  .post("/channels/:id/messages", async (c) => {
+    const u = c.var.user;
+    if (u.viewAsBy) return forbidden(c);
+    const d = db(c.env.DB);
+    const found = await channelFor(d, u, c.req.param("id"));
+    if (!found) return notFound(c);
+    if (!found.access.post) return forbidden(c);
+    const input = ChatMessageInput.parse(await c.req.json());
+    assertNoPatientInfo(input.body);
+    if (input.shiftId) {
+      const ok = await shareableShifts(d, u, found.channel, isManager(u.role) ? await providerScope(c) : "all", input.shiftId);
+      if (!ok.length) return c.json({ error: "shift_unavailable", message: "That shift can't be shared here any more." }, 409);
+    }
+    const author = { userId: u.userId, name: u.name, role: isManager(u.role) ? ("manager" as const) : ("scribe" as const) };
+    const row = await postMessage(c.env, c.executionCtx, u.orgId, found.channel, author, input);
+    const [view] = await messageViews(d, u, row ? [row] : []);
+    return c.json(view, 201);
+  })
+  .post("/channels/:id/read", async (c) => {
+    const u = c.var.user;
+    if (u.viewAsBy) return c.json({ ok: true });
+    const d = db(c.env.DB);
+    const found = await channelFor(d, u, c.req.param("id"));
+    if (!found) return notFound(c);
+    await markRead(d, found.channel.id, u.userId);
+    // The bell's chat alerts for this channel are read too.
+    const n = schema.notifications;
+    const cleared = await d
+      .update(n)
+      .set({ readAt: nowIso() })
+      .where(and(eq(n.userId, u.userId), eq(n.kind, "chat_message"), eq(n.link, `/chat/${found.channel.id}`), eq(n.orgId, u.orgId)))
+      .returning({ id: n.id });
+    if (cleared.length) c.executionCtx.waitUntil(emitLive(c.env, u.orgId, { entity: "notification", id: "chat_message", op: "update" }));
+    return c.json({ ok: true });
+  })
+  .put("/channels/:id/mute", async (c) => {
+    const u = c.var.user;
+    const d = db(c.env.DB);
+    const found = await channelFor(d, u, c.req.param("id"));
+    if (!found) return notFound(c);
+    const { muted } = ChatMuteInput.parse(await c.req.json());
+    await d
+      .insert(schema.chatReads)
+      .values({ channelId: found.channel.id, userId: u.userId, muted })
+      .onConflictDoUpdate({ target: [schema.chatReads.channelId, schema.chatReads.userId], set: { muted } });
+    return c.json({ ok: true });
+  })
+  .get("/channels/:id/pinned", async (c) => {
+    const d = db(c.env.DB);
+    const found = await channelFor(d, c.var.user, c.req.param("id"));
+    if (!found) return notFound(c);
+    return c.json(await pinnedMessages(d, c.var.user, found.channel.id));
+  })
+  .get("/channels/:id/shareable", async (c) => {
+    const u = c.var.user;
+    const d = db(c.env.DB);
+    const found = await channelFor(d, u, c.req.param("id"));
+    if (!found) return notFound(c);
+    if (!found.access.post) return c.json([]);
+    return c.json(await shareableShifts(d, u, found.channel, isManager(u.role) ? await providerScope(c) : "all"));
+  })
+  .put("/messages/:id/pin", async (c) => {
+    const u = c.var.user;
+    const d = db(c.env.DB);
+    const m = await d.select().from(msg).where(and(eq(msg.id, c.req.param("id")), eq(msg.orgId, u.orgId))).get();
+    if (!m) return notFound(c);
+    const found = await channelFor(d, u, m.channelId);
+    if (!found) return notFound(c);
+    if (!found.access.moderate || u.viewAsBy || m.removedAt) return forbidden(c);
+    const { pinned } = ChatPinInput.parse(await c.req.json());
+    await d.update(msg).set(pinned ? { pinnedAt: nowIso(), pinnedBy: u.userId } : { pinnedAt: null, pinnedBy: null }).where(eq(msg.id, m.id));
+    setActivity(c, { entityType: "message", entityId: m.id, summary: pinned ? `Pinned a message in ${found.channel.name}` : `Unpinned a message in ${found.channel.name}` });
+    live(c, m.channelId);
+    return c.json({ ok: true });
+  })
+  .delete("/messages/:id", async (c) => {
+    const u = c.var.user;
+    const d = db(c.env.DB);
+    const m = await d.select().from(msg).where(and(eq(msg.id, c.req.param("id")), eq(msg.orgId, u.orgId))).get();
+    if (!m) return notFound(c);
+    const found = await channelFor(d, u, m.channelId);
+    if (!found) return notFound(c);
+    const own = m.authorUserId === u.userId;
+    if ((!own && !found.access.moderate) || u.viewAsBy) return forbidden(c);
+    if (m.removedAt) return c.body(null, 204);
+    // The words are gone for good; the row stays so the conversation still reads right.
+    await d
+      .update(msg)
+      .set({ body: null, shiftId: null, pinnedAt: null, pinnedBy: null, removedAt: nowIso(), removedBy: own ? "author" : "manager" })
+      .where(eq(msg.id, m.id));
+    if (found.channel.lastMessageAt === m.createdAt) await d.update(ch).set({ lastMessagePreview: "Message removed" }).where(eq(ch.id, m.channelId));
+    setActivity(c, {
+      entityType: "message",
+      entityId: m.id,
+      summary: own ? `Removed their own message in ${found.channel.name}` : `Removed ${m.authorName}'s message in ${found.channel.name}`,
+    });
+    live(c, m.channelId, "delete");
+    return c.body(null, 204);
+  })
+  .get("/people", async (c) => c.json(await people(db(c.env.DB), c.var.user, (c.req.query("q") ?? "").trim().slice(0, 40))))
+  .post("/direct", async (c) => {
+    const u = c.var.user;
+    if (u.viewAsBy) return forbidden(c);
+    const { userId } = ChatDirectInput.parse(await c.req.json());
+    const row = await directChannel(db(c.env.DB), u.orgId, u, userId);
+    if (!row) return notFound(c);
+    return c.json({ id: row.id });
+  });

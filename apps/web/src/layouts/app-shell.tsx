@@ -162,8 +162,9 @@ export function AppShell() {
             type="button"
             onClick={() => setSheet(true)}
             className="focus-visible:ring-ring/50 rounded-full outline-none focus-visible:ring-[3px]"
-            aria-label="Account and sign out"
           >
+            {/* Text, not aria-label: axe flags a label that doesn't contain the visible initials. */}
+            <span className="sr-only">Account and sign out</span>
             <Avatar name={me.name} />
           </button>
           </div>
