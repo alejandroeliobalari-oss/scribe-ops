@@ -114,10 +114,10 @@ export function OpenShiftsPanel({
         </div>
         <div className="flex items-center justify-between gap-2">
           <ToggleGroup aria-label="Which open shifts">
-            <ToggleGroupItem className="h-7 px-2 text-xs" pressed={scope === "view"} onClick={() => onScope("view")}>
+            <ToggleGroupItem className="px-2 text-xs" pressed={scope === "view"} onClick={() => onScope("view")}>
               On calendar{open.data ? ` (${inView.length})` : ""}
             </ToggleGroupItem>
-            <ToggleGroupItem className="h-7 px-2 text-xs" pressed={scope === "all"} onClick={() => onScope("all")}>
+            <ToggleGroupItem className="px-2 text-xs" pressed={scope === "all"} onClick={() => onScope("all")}>
               All upcoming{open.data ? ` (${matching.length})` : ""}
             </ToggleGroupItem>
           </ToggleGroup>
