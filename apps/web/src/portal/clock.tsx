@@ -47,7 +47,7 @@ export function ClockCard() {
         {shifts.map((s) => (
           <ShiftClock key={s.shiftId} s={s} />
         ))}
-        {openFree ? <FreeOut id={openFree.id} name={openFree.timeCodeName} since={openFree.clockInAt} /> : freeCodes.length > 0 && <FreeIn />}
+        {openFree ? <FreeOut id={openFree.id} name={openFree.timeCodeName} since={openFree.clockInAt} divided={shifts.length > 0} /> : freeCodes.length > 0 && <FreeIn divided={shifts.length > 0} />}
       </CardContent>
     </Card>
   );
@@ -116,7 +116,7 @@ function ShiftClock({ s }: { s: PortalClockShift }) {
   );
 }
 
-function FreeIn() {
+function FreeIn({ divided }: { divided: boolean }) {
   const t = useT();
   const toast = useToast();
   const onError = useClockError();
@@ -128,7 +128,7 @@ function FreeIn() {
   const chosen = codes.find((c) => c.id === code);
   const providers = (q.data?.providers ?? []).filter((p) => !chosen?.providerIds.length || chosen.providerIds.includes(p.id));
   return (
-    <div className="space-y-2 border-t pt-3">
+    <div className={divided ? "space-y-2 border-t pt-3" : "space-y-2"}>
       <div className="text-xs font-medium">{t("Clock in for something else")}</div>
       <div className="flex flex-wrap items-end gap-2">
         <div className="space-y-1">
@@ -172,14 +172,14 @@ function FreeIn() {
   );
 }
 
-function FreeOut({ id, name, since }: { id: string; name: string; since: string }) {
+function FreeOut({ id, name, since, divided }: { id: string; name: string; since: string; divided: boolean }) {
   const t = useT();
   const locale = useLocale();
   const toast = useToast();
   const onError = useClockError();
   const act = useAct(() => post(`/api/portal/clock/free/${id}/out`), ["shift"]);
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+    <div className={`flex flex-wrap items-center justify-between gap-2${divided ? " border-t pt-3" : ""}`}>
       <div className="text-sm">
         <div className="font-medium">{name}</div>
         <div className="text-muted-foreground text-xs">{t("In at {time}", { time: fmtTime(locale, since, Intl.DateTimeFormat().resolvedOptions().timeZone) })}</div>
