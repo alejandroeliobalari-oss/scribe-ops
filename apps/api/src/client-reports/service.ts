@@ -20,6 +20,7 @@ import type { Bindings } from "../env";
 import { ORG_TIMEZONE, addDays, dateIn } from "../assistant/util";
 import { localDay, orgOffsetMinutes } from "../metrics/reports";
 import { deliver } from "../email/outbox";
+import { getReportSettings } from "../metrics/settings";
 import { notify, recipients, SENIOR_MANAGERS } from "../notifications/notify";
 import { subscribe } from "../events/bus";
 import { updateIds } from "../shifts/publishing";
@@ -376,7 +377,8 @@ export async function runClientReportsDaily(env: Bindings, now = new Date()): Pr
     }
 
     // Scribe intros due in the next week (20 a day keeps each run light).
-    const due = (await introCandidates(d, orgId, {}, now)).filter((c) => c.providerEmail && c.firstShift <= addDays(today, INTRO_DAYS_AHEAD)).slice(0, 20);
+    // They email Providers, so they wait for Settings > Reports; a manager can still send one by hand.
+    const due = !(await getReportSettings(d, orgId)).scribeIntrosOn ? [] : (await introCandidates(d, orgId, {}, now)).filter((c) => c.providerEmail && c.firstShift <= addDays(today, INTRO_DAYS_AHEAD)).slice(0, 20);
     for (const c of due) await sendIntro(env, orgId, c, null);
 
     // Live Google Sheet reports, oldest first, a few a night.

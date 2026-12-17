@@ -26,8 +26,6 @@ import { db, newId, nowIso, schema, type DB } from "../db/client";
 import type { Bindings, SessionUser } from "../env";
 import { emitLive } from "../live/hub";
 import { notify } from "../notifications/notify";
-import { loadFlagOverrides } from "../ops/flags";
-import { resolveFlag } from "@scribe-ops/shared";
 
 const ch = schema.chatChannels;
 const msg = schema.chatMessages;
@@ -493,9 +491,9 @@ export async function shareableShifts(d: DB, u: SessionUser, channel: ChannelRow
   return rows.map((r) => ({ id: r.id, providerName: r.providerName, siteName: r.siteName, siteTimezone: r.siteTimezone, startsAt: r.startsAt, endsAt: r.endsAt, posted: r.status === "assigned" }));
 }
 
-/** Whether chat is on where this Shift's card would go (cron/event code has no signed-in user). */
-export async function chatOnFor(env: Bindings, orgId: string, divisionId: string | null): Promise<boolean> {
-  return resolveFlag("chat", await loadFlagOverrides(env, orgId), divisionId ? [divisionId] : []);
+/** Chat is always on (Settings > Features was removed); kept for callers. */
+export async function chatOnFor(_env: Bindings, _orgId: string, _divisionId: string | null): Promise<boolean> {
+  return true;
 }
 
 export function channelKindLabel(kind: ChatChannelKind): string {

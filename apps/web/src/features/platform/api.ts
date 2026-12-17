@@ -9,11 +9,11 @@ export const useOpsErrors = () => useQuery({ queryKey: ["security", "errors"], q
 
 function useSecurityMutation<V>(fn: (v: V) => Promise<unknown>) {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: fn, onSettled: () => qc.invalidateQueries({ queryKey: ["security"] }) });
+  return useMutation({ mutationFn: fn, onSettled: () => Promise.all([qc.invalidateQueries({ queryKey: ["security"] }), qc.invalidateQueries({ queryKey: ["me"] })]) });
 }
 
 export const useSaveSecuritySettings = () =>
-  useSecurityMutation((v: SecuritySettings) => api<SecuritySettings>("/api/security/settings", { method: "PUT", body: JSON.stringify(v) }));
+  useSecurityMutation((v: Partial<SecuritySettings>) => api<SecuritySettings>("/api/security/settings", { method: "PUT", body: JSON.stringify(v) }));
 export const useSignOutSession = () => useSecurityMutation((id: string) => del(`/api/security/sessions/${id}`));
 export const useSignOutOthers = () => useSecurityMutation(() => post<{ signedOut: number }>("/api/security/sessions/sign-out-others"));
 export const useBackupNow = () => useSecurityMutation(() => post<{ status: string }>("/api/security/backups"));

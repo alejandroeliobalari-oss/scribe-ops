@@ -4,13 +4,6 @@ import { ADMIN, expectAccessible, signIn } from "./helpers";
 /** Workstream 8 admin tools, once their Feature Flags are on. */
 test("Search, view as a scribe, and restore a deleted task", async ({ page }) => {
   await signIn(page, ADMIN);
-  for (const key of ["admin_search", "view_as", "restore_deleted", "cover_when_away", "division_settings"]) {
-    const status = await page.evaluate(
-      async (k) => (await fetch(`/api/flags/${k}`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ divisionId: null, enabled: true }) })).status,
-      key,
-    );
-    expect(status).toBe(200);
-  }
   await page.reload();
   await expect(page.getByRole("button", { name: /^Search/ }).first()).toBeVisible();
 

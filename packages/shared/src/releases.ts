@@ -21,7 +21,15 @@ export const RELEASES: Release[] = [
       { for: "managers", text: "Group sites into Clients and print a quarterly business review for each one." },
       { for: "managers", text: "Set a coverage target for a provider, site or client on Metrics; you'll get an alert when the month is tracking below it." },
       { for: "managers", text: "Metrics now shows who wants more hours, each chief's workload, how far ahead each Division publishes, and a compare with last year." },
-      { for: "managers", text: "New sites get a checklist before their first shift, and providers get a short intro email a week before a new regular scribe starts." },
+      { for: "managers", text: "New sites get a checklist before their first shift, and you can switch on a short intro email to providers a week before a new regular scribe starts (Settings > Reports)." },
+    ],
+  },
+  {
+    id: "2026-12-17.7",
+    title: "Every feature is on",
+    items: [
+      { for: "managers", text: "Settings > Features is gone: everything Roster can do is now on for everyone." },
+      { for: "managers", text: "Emails to providers and leadership, nightly backups and idle sign-out each have their own switch in Settings, and start off." },
     ],
   },
   {

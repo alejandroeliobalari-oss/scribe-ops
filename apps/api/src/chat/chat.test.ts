@@ -22,7 +22,6 @@ async function call(who: keyof typeof WHO, method: string, path: string, body?: 
   const text = await res.text();
   return { status: res.status, json: text ? JSON.parse(text) : null };
 }
-const flag = (on: boolean) => t.DB.prepare("INSERT OR REPLACE INTO feature_flags (org_id, flag, division_id, enabled) VALUES ('org_a', 'chat', '', ?)").bind(on ? 1 : 0).run();
 const chatNotes = async (userId: string) =>
   (await t.DB.prepare("SELECT title, body, read_at FROM notifications WHERE user_id = ? AND kind = 'chat_message' ORDER BY created_at").bind(userId).all<{ title: string; body: string; read_at: string | null }>()).results;
 type Channel = { id: string; kind: string; name: string; canPost: boolean; canModerate: boolean; unread: number; divisionId: string | null; pinned: number };
@@ -61,12 +60,6 @@ beforeAll(async () => {
 afterAll(async () => t?.dispose());
 
 describe("chat", () => {
-  it("stays hidden until the flag is on", async () => {
-    expect((await call("sam", "GET", "/portal/chat/channels")).status).toBe(404);
-    expect((await call("senior", "GET", "/chat/channels")).status).toBe(404);
-    await flag(true);
-  });
-
   it("gives everyone Main and Announcements, and scribes only their Home Divisions", async () => {
     const sam = await channels("sam", "/portal/chat");
     expect(sam.map((c) => c.name)).toEqual(["Announcements", "Main chat", "North"]);

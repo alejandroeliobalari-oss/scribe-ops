@@ -76,5 +76,6 @@ CREATE TABLE `scribe_intros` (
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `scribe_intro_uq` ON `scribe_intros` (`provider_id`,`scribe_id`);--> statement-breakpoint
+ALTER TABLE `report_settings` ADD `scribe_intros_on` integer DEFAULT false NOT NULL;--> statement-breakpoint
 ALTER TABLE `shifts` ADD `published_at` text;--> statement-breakpoint
 ALTER TABLE `sites` ADD `checklist` text DEFAULT '{}' NOT NULL;

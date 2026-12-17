@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "68eea94f-289e-45a2-80bc-2bb11d76e3cb",
-  "prevId": "a31cccd9-7f10-4f5c-a5e6-f5a1953a898d",
+  "id": "b1a1353f-4b4d-4cff-af9c-f1fe7cf02012",
+  "prevId": "46102a09-e212-43d9-a2f7-6b2840cc7807",
   "tables": {
     "activity_log": {
       "name": "activity_log",
@@ -6286,6 +6286,22 @@
           "autoincrement": false,
           "default": "'account_managers_and_senior_chiefs'"
         },
+        "provider_pulse_on": {
+          "name": "provider_pulse_on",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "scribe_intros_on": {
+          "name": "scribe_intros_on",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "text",
@@ -7508,6 +7524,22 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "idle_sign_out_on": {
+          "name": "idle_sign_out_on",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "nightly_backups_on": {
+          "name": "nightly_backups_on",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         }
       },
       "indexes": {},

@@ -11,6 +11,7 @@ import { newToken, sha256Hex } from "../auth/session";
 import { ORG_TIMEZONE, dateIn } from "../assistant/util";
 import { deliver } from "../email/outbox";
 import { orgFlagOn } from "../ops/flags";
+import { getReportSettings } from "../metrics/settings";
 
 const { providers, providerPulses: pp, shifts } = schema;
 const DAY_MS = 86_400_000;
@@ -125,7 +126,7 @@ export async function sendPulse(env: Bindings, orgId: string, providerId: string
 
 /** The monthly send (daily job, on the 1st to the 3rd): every Provider with an email and no pulse this month. */
 export async function runMonthlyPulse(env: Bindings, orgId: string, now = new Date()): Promise<number> {
-  if (dateIn(now).slice(8, 10) > "03" || !(await orgFlagOn(env, orgId, "provider_pulse"))) return 0;
+  if (dateIn(now).slice(8, 10) > "03" || !(await getReportSettings(db(env.DB), orgId)).providerPulseOn) return 0;
   const d = db(env.DB);
   const period = pulsePeriod(dateIn(now));
   const list = await d.select({ id: providers.id, email: providers.email }).from(providers).where(eq(providers.orgId, orgId));

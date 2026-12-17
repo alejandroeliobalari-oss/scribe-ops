@@ -10,7 +10,7 @@ Round two, workstream 6: providers, clients and reports (PRO3, PRO4, PRO6, PRO8,
 
 **New site checklist (PRO6).** Four items on the Site (`sites.checklist`, key to date): badges, parking, EHR access, Clinic Contact. Parking and Clinic Contact tick themselves when the Site's own info has them. A Site is new until its first shift has happened. Senior roles get one reminder when the first shift is within 14 days and the list isn't done.
 
-**Scribe intros (PRO8).** When a Weekly Pattern's regular scribe has an upcoming shift with that Provider and has never worked with them, the daily job emails the Provider a short intro 7 days before (through `deliver()`, so it needs Google connected or shows in the outbox to open in Gmail). One intro per Provider and Scribe, ever (`scribe_intros`, claimed before sending). Managers can send one early from the Provider panel. A photo can be added once profile photos land (round two WS3).
+**Scribe intros (PRO8).** When a Weekly Pattern's regular scribe has an upcoming shift with that Provider and has never worked with them, the daily job emails the Provider a short intro 7 days before (through `deliver()`, so it needs Google connected or shows in the outbox to open in Gmail). One intro per Provider and Scribe, ever (`scribe_intros`, claimed before sending). The automatic emails start off, behind their own switch in Settings > Reports (`report_settings.scribe_intros_on`), like the other features that email people; managers can always send one by hand from the Provider panel. A photo can be added once profile photos land (round two WS3).
 
 **The report builder runs a spec, not SQL.** A `ReportSpec` (dataset: shifts or call-outs; one grouping; measures; a rolling date preset or fixed dates; Division, Client, Site, Provider and covered/open filters; compare with last year) is validated in `packages/shared` and computed in `client-reports/compute.ts`. Saved reports are shared with every manager; the person who saved one or a senior role can change it. Rolling presets ("last month") mean a saved report always shows current dates.
 
@@ -20,4 +20,4 @@ Round two, workstream 6: providers, clients and reports (PRO3, PRO4, PRO6, PRO8,
 
 **No new Cron Trigger.** Commitment alerts, site checklist reminders, intros and live sheets run from the existing daily trigger (free plan), each capped per run.
 
-New tables: `clients`, `client_sites`, `coverage_commitments`, `scribe_intros`, `saved_reports`, `live_sheet_reports`; new columns `sites.checklist`, `shifts.published_at` (migration 0031).
+New tables: `clients`, `client_sites`, `coverage_commitments`, `scribe_intros`, `saved_reports`, `live_sheet_reports`; new columns `sites.checklist`, `shifts.published_at`, `report_settings.scribe_intros_on` (migration 0031).
