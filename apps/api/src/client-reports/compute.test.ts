@@ -99,7 +99,7 @@ describe("coverage commitments", () => {
   it("is at risk when the month as scheduled is below target", () => {
     expect(commitmentState(90, 10, 8)).toEqual({ state: "at_risk", shortBy: 1 });
     expect(commitmentState(90, 10, 9)).toEqual({ state: "on_track", shortBy: 0 });
-    expect(commitmentState(90, 3, 0).state).toBe("on_track");
+    expect(commitmentState(90, 3, 0).state).toBe("too_few");
     expect(commitmentState(90, 0, 0).state).toBe("no_shifts");
   });
   it("reports so far and projected", () => {

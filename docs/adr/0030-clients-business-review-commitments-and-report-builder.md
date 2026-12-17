@@ -1,0 +1,23 @@
+# Clients, the business review pack, coverage commitments and the report builder
+
+Round two, workstream 6: providers, clients and reports (PRO3, PRO4, PRO6, PRO8, MET2 to MET7). Everything ships switched on; Ale asked for the feature switches to go (2026-12-17), so this work adds no Feature Flags.
+
+**A Client is a light grouping: a name and a set of Sites.** Ale chose this for the quarterly business review pack instead of full client accounts (PRO2 wasn't picked). A Site belongs to at most one Client (`client_sites` is keyed by Site); saving a Client moves its Sites from any other. Senior roles (edit_directory) set Clients up; every manager can read them. Clients have no Division: they cut across Divisions the way Sites do.
+
+**The business review pack is computed, printed by the browser.** One page per Client and quarter (`/business-review/:clientId?quarter=YYYY-Qn`, outside the app shell so it prints clean; "Print or save as PDF"). No PDF library, no file storage (R2 stays off). Coverage = shifts with a scribe / all shifts; fill rate = Open Shifts that were filled / Open Shifts; time to fill = median hours from opened to filled. The provider pulse is the average answer from Providers who worked at the Client's Sites in the quarter's months. A new scribe is one whose first-ever covered shift at the Client's Sites falls in the quarter. Chief Scribes get their Divisions' shifts only, like every other report.
+
+**Coverage commitments are targets, not rules.** A target % per Provider, Site or Client (`coverage_commitments`, unique per target). The card on Metrics shows the month so far and the whole month as scheduled now. It is "at risk" when the month as scheduled is below target and has at least 4 shifts; fewer is "too few to tell". The daily job alerts once a week per commitment: the Provider's Chief Scribes and the senior roles for a Provider, the senior roles for a Site or Client.
+
+**New site checklist (PRO6).** Four items on the Site (`sites.checklist`, key to date): badges, parking, EHR access, Clinic Contact. Parking and Clinic Contact tick themselves when the Site's own info has them. A Site is new until its first shift has happened. Senior roles get one reminder when the first shift is within 14 days and the list isn't done.
+
+**Scribe intros (PRO8).** When a Weekly Pattern's regular scribe has an upcoming shift with that Provider and has never worked with them, the daily job emails the Provider a short intro 7 days before (through `deliver()`, so it needs Google connected or shows in the outbox to open in Gmail). One intro per Provider and Scribe, ever (`scribe_intros`, claimed before sending). Managers can send one early from the Provider panel. A photo can be added once profile photos land (round two WS3).
+
+**The report builder runs a spec, not SQL.** A `ReportSpec` (dataset: shifts or call-outs; one grouping; measures; a rolling date preset or fixed dates; Division, Client, Site, Provider and covered/open filters; compare with last year) is validated in `packages/shared` and computed in `client-reports/compute.ts`. Saved reports are shared with every manager; the person who saved one or a senior role can change it. Rolling presets ("last month") mean a saved report always shows current dates.
+
+**Live Google Sheets rewrite one spreadsheet nightly.** Turning it on (settings permission) makes a spreadsheet with the drive.file scope already used by "Open in Google Sheets"; the daily job clears its Data tab and writes the report again, a few per night, oldest first. It runs with the Division scope of the manager who turned it on. Errors are stored and shown, never thrown.
+
+**Team metrics come from data Roster already has.** Utilisation = covered hours per week (all Divisions, since it's about the scribe's whole week) against the hours the scribe asked for in the portal (`maxHoursPerWeek`). Chief workload counts each manager's Activity Log entries (approvals, Tasks, scheduling) and is shown to senior roles only. Publish lead time = shift start minus when scribes could first see it: `shifts.published_at` (set when drafts are published, via the `schedule.published` event) or, for shifts never drafted, when they were made. Year over year compares with the same calendar dates last year (Feb 29 becomes Feb 28).
+
+**No new Cron Trigger.** Commitment alerts, site checklist reminders, intros and live sheets run from the existing daily trigger (free plan), each capped per run.
+
+New tables: `clients`, `client_sites`, `coverage_commitments`, `scribe_intros`, `saved_reports`, `live_sheet_reports`; new columns `sites.checklist`, `shifts.published_at` (migration 0031).

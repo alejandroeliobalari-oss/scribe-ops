@@ -132,7 +132,8 @@ export const CommitmentInput = z.object({
 });
 export type CommitmentInput = z.infer<typeof CommitmentInput>;
 
-export const COMMITMENT_STATES = ["on_track", "at_risk", "no_shifts"] as const;
+/** too_few: below target but under 4 shifts in the month, too few to judge (no alert). */
+export const COMMITMENT_STATES = ["on_track", "at_risk", "too_few", "no_shifts"] as const;
 export type CommitmentState = (typeof COMMITMENT_STATES)[number];
 
 export const CommitmentStatus = z.object({
@@ -159,7 +160,7 @@ export function commitmentState(targetPct: number, shifts: number, covered: numb
   if (shifts === 0) return { state: "no_shifts", shortBy: 0 };
   const needed = Math.ceil((targetPct / 100) * shifts - 1e-9);
   const shortBy = Math.max(0, needed - covered);
-  return { state: shortBy > 0 && shifts >= 4 ? "at_risk" : "on_track", shortBy };
+  return { state: shortBy === 0 ? "on_track" : shifts >= 4 ? "at_risk" : "too_few", shortBy };
 }
 
 // ---------------------------------------------------------------------------

@@ -240,7 +240,7 @@ function ReportBuilder() {
               {spec.dataset === "shifts" && (
                 <Field label="Shifts" id="rb-status">
                   <NativeSelect id="rb-status" className="w-full" value={spec.filters.status ?? ""} onChange={(e) => setFilter({ status: (e.target.value || null) as ReportSpec["filters"]["status"] })}>
-                    <option value="">Covered and open</option>
+                    <option value="">All shifts</option>
                     <option value="covered">Covered only</option>
                     <option value="open">Open only</option>
                   </NativeSelect>
@@ -344,8 +344,8 @@ function ReportBuilder() {
             {!r && run.isPending && <Skeleton className="mx-5 mb-5 h-24" />}
             {r && r.rows.length === 0 && <p className="text-muted-foreground px-5 pb-5 text-sm">Nothing matches these dates and filters.</p>}
             {r && r.rows.length > 0 && (
-              <div className="overflow-x-auto">
-                <Table>
+              <div>
+                <Table scrollLabel="Report results">
                   <TableHeader>
                     <TableRow>
                       {r.columns.map((c, i) => (

@@ -38,6 +38,7 @@ type Range = { from: string; to: string };
 const STATE_BADGE = {
   at_risk: { label: "At risk", variant: "warning" },
   on_track: { label: "On track", variant: "success" },
+  too_few: { label: "Too few shifts to tell", variant: "secondary" },
   no_shifts: { label: "No shifts yet", variant: "secondary" },
 } as const;
 
@@ -60,8 +61,8 @@ export function CommitmentsCard() {
         {q.isPending && <Skeleton className="mx-5 mb-5 h-16" />}
         {q.data?.length === 0 && <p className="text-muted-foreground px-5 text-sm">No targets yet.{canEdit ? " Add one below." : ""}</p>}
         {!!q.data?.length && (
-          <div className="overflow-x-auto">
-            <Table>
+          <div>
+            <Table scrollLabel="Coverage commitments table">
               <TableHeader>
                 <TableRow>
                   <TableHead className="pl-5">For</TableHead>
@@ -172,7 +173,7 @@ export function UtilisationCard({ range }: { range: Range }) {
         {q.isPending && <Skeleton className="mx-5 mb-5 h-24" />}
         {q.data && shown.length === 0 && <p className="text-muted-foreground px-5 pb-5 text-sm">No scribe has said how many hours they'd like yet. They set it under My preferences in the portal.</p>}
         {shown.length > 0 && (
-          <Table>
+          <Table scrollLabel="Utilisation table">
             <TableHeader>
               <TableRow>
                 <TableHead className="pl-5">Scribe</TableHead>
@@ -222,8 +223,8 @@ export function WorkloadCard({ range }: { range: Range }) {
         {q.isError && <QueryError message={errText(q.error)} onRetry={() => q.refetch()} />}
         {q.isPending && <Skeleton className="mx-5 mb-5 h-24" />}
         {q.data && (
-          <div className="overflow-x-auto">
-            <Table>
+          <div>
+            <Table scrollLabel="Chief workload table">
               <TableHeader>
                 <TableRow>
                   <TableHead className="pl-5">Manager</TableHead>
@@ -272,8 +273,8 @@ export function LeadTimeCard({ range }: { range: Range }) {
         {q.isPending && <Skeleton className="mx-5 mb-5 h-24" />}
         {q.data?.length === 0 && <p className="text-muted-foreground px-5 pb-5 text-sm">No shifts in this range.</p>}
         {!!q.data?.length && (
-          <div className="overflow-x-auto">
-            <Table>
+          <div>
+            <Table scrollLabel="Publish lead time table">
               <TableHeader>
                 <TableRow>
                   <TableHead className="pl-5">Division</TableHead>
