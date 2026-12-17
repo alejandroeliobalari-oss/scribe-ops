@@ -1,14 +1,10 @@
 /**
- * Feature flags in the web app (packages/shared/src/flags.ts, docs/adr/0015). The API resolves
- * them for the signed-in user into /api/me; a change in Settings > Features reaches every
- * open device through live sync.
- *
- *   const on = useFlag("my_flag");
- *   {on && <NewThing />}
+ * Feature flags in the web app (packages/shared/src/flags.ts, docs/adr/0015). Settings > Features
+ * was removed (Ale, 2026-12-17): every feature is on, so this always answers true. It stays so
+ * code that still names a feature keeps working; new code doesn't need it.
  */
 import type { FeatureFlagKey } from "@scribe-ops/shared";
-import { useMe } from "./auth";
 
-export function useFlag(key: FeatureFlagKey): boolean {
-  return useMe().flags?.[key] ?? false;
+export function useFlag(_key: FeatureFlagKey): boolean {
+  return true;
 }

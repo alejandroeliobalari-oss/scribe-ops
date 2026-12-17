@@ -1,11 +1,15 @@
 import { expect, test } from "@playwright/test";
 import { ADMIN, expectAccessible, signIn } from "./helpers";
 
-test("Settings shows Feature Flags and Security, and pages are accessible", async ({ page }) => {
+test("Settings has no Features page, keeps its own switches, and pages are accessible", async ({ page }) => {
   await signIn(page, ADMIN);
   await page.goto("/settings");
-  await expect(page.getByText("Feature Flags", { exact: true })).toBeVisible();
   await expect(page.getByText("Your devices", { exact: true })).toBeVisible();
+  await expect(page.getByText("Feature Flags", { exact: true })).toHaveCount(0);
+  // The switches that remain start off.
+  await expect(page.getByLabel("Sign people out when idle")).not.toBeChecked();
+  await expect(page.getByLabel("Nightly copies to Cloudflare R2")).not.toBeChecked();
+  await expect(page.getByLabel("Monthly provider pulse on the 1st")).not.toBeChecked();
   await expectAccessible(page);
   for (const path of ["/", "/time-off", "/tasks", "/scribes", "/providers", "/sites", "/activity"]) {
     await page.goto(path);

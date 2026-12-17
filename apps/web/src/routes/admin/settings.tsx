@@ -13,7 +13,6 @@ import { CalendarSettingsCard } from "@/features/calendar/publish";
 import { TeamSettings } from "@/features/team/team-settings";
 import { MessagingSettingsCard } from "@/features/notifications/messaging-settings-card";
 import { useCan } from "@/lib/auth";
-import { FeatureFlagsCard } from "@/features/platform/flags-card";
 import { SecuritySettingsSection } from "@/features/platform/security-settings";
 import { ReportSettingsCard } from "@/features/reports/report-settings-card";
 import { CoverCard } from "@/features/admin-tools/cover-when-away";
@@ -48,8 +47,7 @@ export function SettingsPage() {
       {settings && <EmailSettingsSection />}
       {settings && (
         <section className="space-y-4">
-          <h2 id="features" className="scroll-mt-6 text-base font-semibold">Features</h2>
-          <FeatureFlagsCard />
+          <h2 id="automation" className="scroll-mt-6 text-base font-semibold">Automation</h2>
           <RulesCard />
         </section>
       )}

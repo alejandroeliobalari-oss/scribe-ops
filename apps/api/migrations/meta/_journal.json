@@ -173,7 +173,21 @@
     {
       "idx": 24,
       "version": "6",
-      "when": 1797535591430,
+      "when": 1797533056511,
+      "tag": "0025_chat",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1797535800588,
+      "tag": "0026_feature_switches_removed",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "6",
+      "when": 1797536976194,
       "tag": "0030_people_training_quality",
       "breakpoints": true
     }

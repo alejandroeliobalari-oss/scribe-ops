@@ -18,16 +18,10 @@ const api = (page: Page, method: string, path: string, body?: unknown) =>
     { method, path, body },
   );
 
-/** The People and Training pages and scribe profiles still sit behind round-one switches on this branch. */
-async function setUp(page: Page) {
-  for (const key of ["people_tools", "scribe_profiles"]) expect((await api(page, "PUT", `/api/flags/${key}`, { divisionId: null, enabled: true })).status, key).toBe(200);
-}
-
 async function turnOn(browser: Browser) {
   const ctx = await browser.newContext({ baseURL: "http://localhost:5174", viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
   const admin = await ctx.newPage();
   await signIn(admin, ADMIN);
-  await setUp(admin);
   // Sam (scr_1) trains Taylor (scr_2) on Sam's shift two days ago, so Sam has a sign-off to do.
   const res = await api(admin, "POST", "/api/people/training", { traineeScribeId: "scr_2", trainerScribeId: "scr_1", trainerShiftIds: ["shf_6"], kind: "shadow" });
   expect([201, 404]).toContain(res.status);
@@ -36,7 +30,6 @@ async function turnOn(browser: Browser) {
 
 test("managers plan hiring, log quality and coaching, and set up trainers", async ({ page }) => {
   await signIn(page, ADMIN);
-  await setUp(page);
 
   await page.goto("/people?tab=hiring");
   await expect(page.getByRole("heading", { name: "Onboarding and people" })).toBeVisible();
@@ -116,7 +109,6 @@ test("a trainer signs off a training shift from the portal @phone", async ({ pag
  */
 test("the people pages read well on a 390px phone", async ({ page }) => {
   await signIn(page, ADMIN);
-  await setUp(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/training");
   await expect(page.getByText("Skills matrix")).toBeVisible();

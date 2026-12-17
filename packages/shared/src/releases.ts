@@ -14,7 +14,7 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
-    id: "2026-12-17.7",
+    id: "2026-12-17.8",
     title: "Hiring, quality and training",
     items: [
       { for: "managers", text: "People shows how many scribes each division must hire and by when, and how many of each month's hires stay 90 and 180 days." },
@@ -23,6 +23,14 @@ export const RELEASES: Release[] = [
       { for: "managers", text: "Training has trainer capacity, sign-offs with a suggested solo date, and a skills matrix of scribes against sites and providers." },
       { for: "managers", text: "On Scribes, press Select to change skills, status or division for many scribes at once." },
       { for: "scribes", text: "Trainers: after each training shift you lead, sign it off under Me." },
+    ],
+  },
+  {
+    id: "2026-12-17.7",
+    title: "Every feature is on",
+    items: [
+      { for: "managers", text: "Settings > Features is gone: everything Roster can do is now on for everyone." },
+      { for: "managers", text: "Emails to providers and leadership, nightly backups and idle sign-out each have their own switch in Settings, and start off." },
     ],
   },
   {

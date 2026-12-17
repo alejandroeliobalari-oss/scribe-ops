@@ -179,6 +179,9 @@ export const NOTIFICATION_KINDS = [
   // Reports, AI and admin tools (workstream 8)
   /** An automation rule a manager set up (docs/adr/0022). */
   "automation_rule",
+  // Chat (docs/adr/0024)
+  /** New chat messages: one alert per channel until the person opens it. */
+  "chat_message",
 ] as const;
 export const NotificationKind = z.enum(NOTIFICATION_KINDS);
 export type NotificationKind = z.infer<typeof NotificationKind>;

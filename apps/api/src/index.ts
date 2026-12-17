@@ -24,13 +24,13 @@ import { sheetRoutes } from "./routes/sheets";
 import { whatsappRoutes, whatsappWebhook } from "./routes/whatsapp";
 import { messageRoutes, myNoticeRoutes } from "./routes/messages";
 import { shiftCommentRoutes } from "./routes/shift-comments";
+import { chatRoutes } from "./routes/chat";
 import { portalRoutes } from "./routes/portal";
 import { teamRoutes } from "./routes/team";
 import { activityRoutes } from "./routes/activity";
 import { notificationRoutes } from "./routes/notifications";
 import { scheduleRoutes } from "./routes/schedule";
 import { timeOffRoutes } from "./routes/time-off";
-import { flagRoutes } from "./routes/flags";
 import { patientInfoFromZod } from "./ops/patient-info";
 import { securityRoutes } from "./routes/security";
 import { guarded, reportError } from "./ops/errors";
@@ -124,6 +124,9 @@ const api = new Hono<AppEnv>()
   .route("/whatsapp", whatsappRoutes)
   // Before /portal so the portal's own routes don't shadow it (workstream 4).
   .route("/portal/coverage", coveragePortalRoutes)
+  // Chat (docs/adr/0024): the same routes for the portal and the admin app.
+  .route("/portal/chat", chatRoutes)
+  .route("/chat", chatRoutes)
   .route("/portal/clock", portalClockRoutes)
   .route("/portal/time-cards", portalTimeCardRoutes)
   .route("/portal/training", portalTrainingRoutes)
@@ -137,7 +140,6 @@ const api = new Hono<AppEnv>()
   // Private calendar feeds (POR1): no sign-in, the token in the URL is the secret.
   .route("/feeds", feedRoutes)
   .route("/schedule", scheduleRoutes)
-  .route("/flags", flagRoutes)
   .route("/security", securityRoutes)
   .route("/calendar", calendarRoutes)
   .route("/coverage", coverageRoutes)

@@ -12,8 +12,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { API_URL } from "@/lib/api";
-import { useCan, useMe } from "@/lib/auth";
+import { useCan } from "@/lib/auth";
 import {
   useBackupNow,
   useBackups,
@@ -89,7 +90,7 @@ export function SessionsCard() {
 function SettingsForm({ initial }: { initial: SecuritySettings }) {
   const save = useSaveSecuritySettings();
   const toast = useToast();
-  const idleOn = useMe().idleTimeoutMinutes !== null;
+  const [idleOn, setIdleOn] = useState(initial.idleSignOutOn);
   const [idle, setIdle] = useState(String(initial.idleTimeoutMinutes));
   const [alertEmail, setAlertEmail] = useState(initial.alertEmail ?? "");
   const [keep, setKeep] = useState<Record<string, string>>(() =>
@@ -102,7 +103,7 @@ function SettingsForm({ initial }: { initial: SecuritySettings }) {
         e.preventDefault();
         const retention = Object.fromEntries(RETENTION_KINDS.map((k) => [k, keep[k] ? Number(keep[k]) : null])) as SecuritySettings["retention"];
         save.mutate(
-          { idleTimeoutMinutes: Number(idle) || DEFAULT_SECURITY_SETTINGS.idleTimeoutMinutes, retention, alertEmail: alertEmail.trim() || null },
+          { idleSignOutOn: idleOn, idleTimeoutMinutes: Number(idle) || DEFAULT_SECURITY_SETTINGS.idleTimeoutMinutes, retention, alertEmail: alertEmail.trim() || null },
           { onSuccess: () => toast("Security settings saved"), onError: () => toast("Couldn't save. Check the numbers are in range.", "error") },
         );
       }}
@@ -111,14 +112,17 @@ function SettingsForm({ initial }: { initial: SecuritySettings }) {
         <CardHeader>
           <CardTitle>Idle sign-out</CardTitle>
           <CardDescription>
-            For shared clinic computers: sign people out after this long without using Roster.{" "}
-            {idleOn ? "It's on for you now." : "Turn on Idle sign-out under Features to use it."}
+            For shared clinic computers: sign people out after this long without using Roster. Saved with the button below.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-3">
+          <div className="flex max-w-xs items-center justify-between gap-3">
+            <Label htmlFor="sec-idle-on">Sign people out when idle</Label>
+            <Switch id="sec-idle-on" checked={idleOn} onCheckedChange={setIdleOn} />
+          </div>
           <div className="max-w-xs space-y-1">
             <Label htmlFor="sec-idle">Minutes without activity</Label>
-            <Input id="sec-idle" type="number" min={5} max={1440} required value={idle} onChange={(e) => setIdle(e.target.value)} />
+            <Input id="sec-idle" type="number" min={5} max={1440} required disabled={!idleOn} value={idle} onChange={(e) => setIdle(e.target.value)} />
           </div>
         </CardContent>
       </Card>
@@ -196,6 +200,7 @@ function RecentErrors() {
 function BackupsCard() {
   const backups = useBackups();
   const now = useBackupNow();
+  const save = useSaveSecuritySettings();
   const toast = useToast();
   const data = backups.data;
   const last = data?.runs.find((r) => r.status === "ok");
@@ -205,13 +210,26 @@ function BackupsCard() {
         <CardTitle>Backups</CardTitle>
         <CardDescription>
           {data && !data.enabled
-            ? "Nightly copies are off for now, so Roster costs nothing to run. Cloudflare keeps 7 days of database history it can restore, and you can download a copy of your data any time. Turn on Nightly backups under Features once R2 is set up."
+            ? "Nightly copies are off for now, so Roster costs nothing to run. Cloudflare keeps 7 days of database history it can restore, and you can download a copy of your data any time. Turn on nightly copies below once R2 is set up."
             : data?.storage
             ? `Roster copies the whole database every night and keeps ${data.keepDays} days of copies. ${last ? `Last copy: ${when(last.finishedAt)}, ${size(last.sizeBytes)}.` : "No copy yet."}`
             : "Nightly copies need Cloudflare R2, which isn't turned on yet. Cloudflare still keeps 7 days of history you can restore, and you can download a copy any time."}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
+        {data && (
+          <div className="flex max-w-sm items-center justify-between gap-3">
+            <Label htmlFor="sec-backups-on">Nightly copies to Cloudflare R2</Label>
+            <Switch
+              id="sec-backups-on"
+              checked={data.enabled}
+              disabled={save.isPending}
+              onCheckedChange={(nightlyBackupsOn) =>
+                save.mutate({ nightlyBackupsOn }, { onSuccess: () => toast(nightlyBackupsOn ? "Nightly backups on" : "Nightly backups off") })
+              }
+            />
+          </div>
+        )}
         <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline">
             <a href={`${API_URL}/api/security/backups/download`} download>

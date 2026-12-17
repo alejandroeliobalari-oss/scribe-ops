@@ -16,12 +16,8 @@ export async function runNightlyOps(env: Bindings, now = new Date()): Promise<vo
   });
 }
 
-/** A backup holds every org, so it runs when any org has turned the flag on (org-wide choice). */
+/** A backup holds every org, so it runs when any org has turned nightly backups on in Settings > Security. */
 async function backupsWanted(env: Bindings): Promise<boolean> {
-  const row = await db(env.DB)
-    .select({ enabled: schema.featureFlags.enabled })
-    .from(schema.featureFlags)
-    .where(eq(schema.featureFlags.flag, "nightly_backups"))
-    .all();
-  return row.some((r) => r.enabled);
+  const row = await db(env.DB).select({ orgId: schema.securitySettings.orgId }).from(schema.securitySettings).where(eq(schema.securitySettings.nightlyBackupsOn, true)).get();
+  return !!row;
 }
