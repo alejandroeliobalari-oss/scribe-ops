@@ -80,7 +80,7 @@ test("chief scribes edit their own division's scribes and ask another division t
   await page.getByRole("row", { name: "Edit Alex Chen" }).click();
   await page.getByRole("link", { name: "Open profile" }).click();
   await expect(page.getByRole("heading", { name: "Alex Chen" })).toBeVisible();
-  await expect(page.getByText("555-0199")).toBeVisible();
+  await expect(page.getByRole("link", { name: "555-0199" })).toBeVisible();
   await expect(page.getByText("Spanish").first()).toBeVisible();
   await page.waitForLoadState("networkidle");
   await expectAccessible(page);
