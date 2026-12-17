@@ -372,3 +372,50 @@ export const CalendarTimeOff = z.object({
   blackouts: z.array(Blackout),
 });
 export type CalendarTimeOff = z.infer<typeof CalendarTimeOff>;
+
+// ---------- Provider needs: language and gender preference ----------
+
+/** What a Provider (or one Shift, overriding it) asks of the Scribe. */
+export interface ShiftNeeds {
+  language?: string | null;
+  genderPreference?: "female" | "male" | null;
+}
+/** What the directory records about a Scribe, for matching ShiftNeeds. */
+export interface ScribeTraits {
+  languages?: string[] | null;
+  gender?: "female" | "male" | null;
+}
+export interface NeedsFit {
+  /** Every stated need is met. False when there are none is impossible: no needs = fits. */
+  fits: boolean;
+  /** Needs met, e.g. "Speaks Spanish". */
+  matches: string[];
+  /** Needs not met, as warning text, e.g. "Provider needs a Spanish speaker". */
+  misses: string[];
+}
+
+const sameLanguage = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/**
+ * Does this Scribe meet the Shift's language and gender needs? A gender not on file counts
+ * as a miss, so the admin checks before assigning. Never blocks by itself: callers decide.
+ */
+export function needsFit(t: ScribeTraits, n: ShiftNeeds): NeedsFit {
+  const matches: string[] = [];
+  const misses: string[] = [];
+  const lang = n.language?.trim();
+  if (lang) {
+    if ((t.languages ?? []).some((l) => sameLanguage(l, lang))) matches.push(`Speaks ${lang}`);
+    else misses.push(`Provider needs a ${lang} speaker`);
+  }
+  if (n.genderPreference) {
+    if (t.gender === n.genderPreference) matches.push(n.genderPreference === "female" ? "Female scribe" : "Male scribe");
+    else misses.push(`Provider prefers a ${n.genderPreference} scribe${t.gender ? "" : " (gender not on file)"}`);
+  }
+  return { fits: misses.length === 0, matches, misses };
+}
+
+/** The Shift's own needs where set, else its Provider's. */
+export function effectiveNeeds(shift: ShiftNeeds, provider: ShiftNeeds): ShiftNeeds {
+  return { language: shift.language ?? provider.language ?? null, genderPreference: shift.genderPreference ?? provider.genderPreference ?? null };
+}

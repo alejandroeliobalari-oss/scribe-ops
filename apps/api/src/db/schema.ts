@@ -123,6 +123,10 @@ export const scribes = sqliteTable(
     preferences: text("preferences"),
     /** Secret token of the Scribe's private calendar feed (POR1); null = off. Reset to revoke. */
     calendarFeedToken: text("calendar_feed_token"),
+    /** Languages the Scribe speaks besides English, e.g. ["Spanish"]; matched to Provider and Shift language needs. */
+    languages: text("languages", { mode: "json" }).$type<string[]>().notNull().default([]),
+    /** Recorded only to match a Provider's gender preference; null = not on file. */
+    gender: text("gender", { enum: ["female", "male"] }),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("scribes_work_email_uq").on(t.workEmail), uniqueIndex("scribes_calendar_feed_uq").on(t.calendarFeedToken)],

@@ -1,5 +1,5 @@
 /** Shift Warnings (conflicts, time off, overtime) as a short list of chips. */
-import { AlertTriangle, CalendarOff, CalendarX, Car, Clock, Ban, type LucideIcon } from "lucide-react";
+import { AlertTriangle, CalendarOff, CalendarX, Car, Clock, Ban, Languages, type LucideIcon } from "lucide-react";
 import type { ShiftWarning, ShiftWarningKind } from "@scribe-ops/shared";
 import { cn } from "@/lib/utils";
 
@@ -12,6 +12,7 @@ const ICON: Record<ShiftWarningKind, LucideIcon> = {
   travel: Car,
   closed: CalendarOff,
   unavailable: CalendarX,
+  needs: Languages,
 };
 
 export function ShiftWarnings({ warnings, className }: { warnings: ShiftWarning[] | undefined; className?: string }) {

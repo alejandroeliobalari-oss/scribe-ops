@@ -92,6 +92,10 @@ export const ScribeInput = z.object({
   soloFrom: isoDate.nullable().optional(),
   /** On Probation: can't pick up shifts. */
   onProbation: z.boolean().default(false),
+  /** Languages spoken besides English, e.g. ["Spanish"]; matched to Provider language needs. */
+  languages: z.array(z.string().trim().min(1).max(40)).max(10).optional(),
+  /** Only to match a Provider's gender preference; null = not on file. */
+  gender: z.enum(["female", "male"]).nullable().optional(),
 });
 export const Scribe = ScribeInput.extend({ id, orgId: id, userId: id.nullable(), ldaConfirmedAt: isoDateTime.nullable() });
 export type Scribe = z.infer<typeof Scribe>;

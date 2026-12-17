@@ -2,10 +2,13 @@
  * Time off impact preview (OFF1): for each Shift a request would take, who could cover it.
  * A candidate is an active Scribe who may pick up (not In Training or On Probation), has no
  * overlapping Shift and no time off that day. Overtime and Recurring Unavailability only
- * warn, as everywhere else. Best preference fit first (POR3).
+ * warn, as everywhere else. Scribes who meet the Provider's language and gender needs come
+ * first, then best preference fit (POR3).
  */
 import { and, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import {
+  effectiveNeeds,
+  needsFit,
   parsePreferences,
   pickupBlock,
   preferenceFit,
@@ -34,6 +37,10 @@ export async function coverageFor(d: DB, orgId: string, shiftIds: string[], requ
       providerName: providers.name,
       scribeId: shifts.scribeId,
       coverer: scribes.name,
+      language: shifts.language,
+      genderPreference: shifts.genderPreference,
+      pLanguage: providers.language,
+      pGender: providers.genderPreference,
     })
     .from(shifts)
     .innerJoin(sites, eq(sites.id, shifts.siteId))
@@ -54,6 +61,8 @@ export async function coverageFor(d: DB, orgId: string, shiftIds: string[], requ
         onProbation: scribes.onProbation,
         lda: scribes.lastDayAvailable,
         preferences: scribes.preferences,
+        languages: scribes.languages,
+        gender: scribes.gender,
       })
       .from(scribes)
       .where(and(eq(scribes.orgId, orgId), eq(scribes.active, true)))
@@ -98,6 +107,7 @@ export async function coverageFor(d: DB, orgId: string, shiftIds: string[], requ
 
   return targets.map((t) => {
     const candidate: WarningShift = { id: t.id, startsAt: t.startsAt, endsAt: t.endsAt, timezone: t.tz || ORG_TIMEZONE };
+    const needs = effectiveNeeds(t, { language: t.pLanguage, genderPreference: t.pGender });
     const coveredBy = t.scribeId && t.scribeId !== requesterId ? (t.coverer ?? "A scribe") : null;
     const free = people
       .map((p) => {
@@ -108,13 +118,16 @@ export async function coverageFor(d: DB, orgId: string, shiftIds: string[], requ
           lastDayAvailable: p.lda,
           limits,
           weeklyUnavailable: weeklyBy.get(p.id) ?? [],
+          needs,
+          traits: p,
         });
         if (warnings.some((w) => w.kind === "conflict" || w.kind === "time_off" || w.kind === "after_last_day")) return null;
         const fit = preferenceFit(parsePreferences(p.preferences), { startsAt: t.startsAt, endsAt: t.endsAt, siteId: t.siteId, siteTimezone: candidate.timezone });
-        return { scribeId: p.id, name: p.name, warnings: warnings.map((w) => w.message), fit: fit.score };
+        const meets = needsFit(p, needs).fits ? 1 : 0;
+        return { scribeId: p.id, name: p.name, warnings: warnings.map((w) => w.message), fit: fit.score, meets };
       })
       .filter((x): x is NonNullable<typeof x> => !!x)
-      .sort((a, b) => b.fit - a.fit || a.warnings.length - b.warnings.length || a.name.localeCompare(b.name));
+      .sort((a, b) => b.meets - a.meets || b.fit - a.fit || a.warnings.length - b.warnings.length || a.name.localeCompare(b.name));
     return {
       id: t.id,
       providerName: t.providerName,
@@ -124,7 +137,7 @@ export async function coverageFor(d: DB, orgId: string, shiftIds: string[], requ
       endsAt: t.endsAt,
       coveredBy,
       candidates: free.length,
-      top: free.slice(0, TOP).map(({ fit: _fit, ...c }) => c),
+      top: free.slice(0, TOP).map(({ fit: _fit, meets: _meets, ...c }) => c),
     };
   });
 }

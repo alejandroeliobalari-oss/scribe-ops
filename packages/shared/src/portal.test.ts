@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   blackoutFor,
+  effectiveNeeds,
+  needsFit,
   describeUnavailable,
   parsePreferences,
   payPeriodOf,
@@ -88,5 +90,28 @@ describe("timeOffKind", () => {
   it("follows the configured windows", () => {
     expect(timeOffKind("2026-12-18", "2026-12-17", { advanceNoticeMonths: 1, callOutDays: 0 })).toBe("short");
     expect(timeOffKind("2027-01-17", "2026-12-17", { advanceNoticeMonths: 1, callOutDays: 0 })).toBe("advance");
+  });
+});
+
+describe("needsFit", () => {
+  it("fits when nothing is asked", () => {
+    expect(needsFit({}, {})).toEqual({ fits: true, matches: [], misses: [] });
+  });
+  it("matches language case-insensitively", () => {
+    const r = needsFit({ languages: ["spanish"] }, { language: "Spanish" });
+    expect(r.fits).toBe(true);
+    expect(r.matches).toEqual(["Speaks Spanish"]);
+  });
+  it("misses language and gender", () => {
+    const r = needsFit({ languages: [], gender: "male" }, { language: "Spanish", genderPreference: "female" });
+    expect(r.fits).toBe(false);
+    expect(r.misses).toEqual(["Provider needs a Spanish speaker", "Provider prefers a female scribe"]);
+  });
+  it("flags a gender not on file", () => {
+    expect(needsFit({}, { genderPreference: "female" }).misses[0]).toContain("not on file");
+  });
+  it("prefers the shift's own needs", () => {
+    expect(effectiveNeeds({ language: null }, { language: "Spanish", genderPreference: "female" })).toEqual({ language: "Spanish", genderPreference: "female" });
+    expect(effectiveNeeds({ genderPreference: "male" }, { genderPreference: "female" }).genderPreference).toBe("male");
   });
 });
