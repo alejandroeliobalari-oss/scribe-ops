@@ -14,6 +14,18 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-17.8",
+    title: "Hiring, quality and training",
+    items: [
+      { for: "managers", text: "People shows how many scribes each division must hire and by when, and how many of each month's hires stay 90 and 180 days." },
+      { for: "managers", text: "Log chart audit scores on a scribe's profile and see who is below target on People > Quality. Providers can rate this week's scribes from their schedule link." },
+      { for: "managers", text: "Set coaching goals with follow-up dates; you get a reminder on the day." },
+      { for: "managers", text: "Training has trainer capacity, sign-offs with a suggested solo date, and a skills matrix of scribes against sites and providers." },
+      { for: "managers", text: "On Scribes, press Select to change skills, status or division for many scribes at once." },
+      { for: "scribes", text: "Trainers: after each training shift you lead, sign it off under Me." },
+    ],
+  },
+  {
     id: "2026-12-17.7",
     title: "Every feature is on",
     items: [

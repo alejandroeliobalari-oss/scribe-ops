@@ -30,3 +30,4 @@ export * from "./time-cards";
 export * from "./admin-tools";
 export * from "./scribe-profiles";
 export * from "./chat";
+export * from "./talent";

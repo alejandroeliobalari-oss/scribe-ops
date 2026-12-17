@@ -102,7 +102,8 @@ export const NOTIFICATION_KIND_LABELS: Partial<Record<NotificationKind, string>>
   missing_clock_in: "Missed clock-ins",
   requirement_expiring: "Badges and trainings expiring",
   probation_review: "Probation reviews due",
-  people_followup: "Onboarding and offboarding follow-ups",
+  people_followup: "Onboarding, offboarding and coaching follow-ups",
+  training_signoff: "Training shifts to sign off",
   time_card_correction: "Time card corrections to approve",
   time_card_decided: "Time card correction decisions",
   time_card_reminder: "Time card deadline reminders",
@@ -155,6 +156,7 @@ export const SCRIBE_KINDS: NotificationKind[] = [
   "time_card_decided",
   "time_card_reminder",
   "chat_message",
+  "training_signoff",
 ];
 
 // ---------------------------------------------------------------------------
