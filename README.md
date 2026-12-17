@@ -51,7 +51,10 @@ opens with the text ready to turn into Tasks (docs/adr/0008). On a Mac, paste me
 One Worker named `roster` serves the web app and the API from one free `*.workers.dev` address, so sign-in cookies work.
 Its settings are `env.production` in `apps/api/wrangler.jsonc`.
 
-**Deploy a new version:** `pnpm deploy:live` (builds the web app, applies D1 migrations, deploys the Worker and its Cron Triggers).
+**New versions publish themselves:** each merge to `main` runs the checks, applies D1 migrations to the live database and deploys
+(`publish` in `.github/workflows/ci.yml`). It needs the `CLOUDFLARE_API_TOKEN` repository secret, a Cloudflare token with
+Workers Scripts: Edit and D1: Edit; without it the job only warns. Migrations run just before the new code goes out, so keep them
+safe for the version still running. To publish by hand: `pnpm deploy:live`.
 
 **First time on a Cloudflare account**
 
@@ -67,4 +70,4 @@ Its settings are `env.production` in `apps/api/wrangler.jsonc`.
 6. Preference Documents need R2: enable it in the Cloudflare dashboard, `wrangler r2 bucket create roster-docs`, add a `DOCS`
    entry under `r2_buckets` in `env.production`, and deploy. Until then uploads say storage isn't turned on.
 7. Phone notifications (web push): generate a VAPID key pair once (`npx web-push generate-vapid-keys`) and run `wrangler secret put` for `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (e.g. `mailto:you@example.com`). Until then the bell works but "Notifications on this device" says it isn't set up.
-8. Texts and the WhatsApp Business number are off until switched on in Settings > Notifications and messaging, and each needs its own secrets: `TELNYX_API_KEY` (or `TWILIO_ACCOUNT_SID` + `TWILIO_AUTH_TOKEN`) and `SMS_FROM_NUMBER`; `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` (webhook `<API_URL>/webhooks/whatsapp`). See docs/adr/0014.
+8. Texts and the WhatsApp Business number are off until switched on in Settings > Notifications and messaging, and each needs its own secrets: `TELNYX_API_KEY` (or `TWILIO_ACCOUNT_SID` + `TWILIO_AUTH_TOKEN`) and `SMS_FROM_NUMBER`; `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` (webhook `<API_URL>/webhooks/whatsapp`). See docs/adr/0015.

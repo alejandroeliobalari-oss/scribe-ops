@@ -1,11 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
-import { guessHumanityMapping, parseCsv } from "@scribe-ops/shared";
+import { guessImportMapping, parseCsv } from "@scribe-ops/shared";
 import { db, schema, type DB } from "../db/client";
 import { memoryD1 } from "./memory-d1";
-import { matchName, parseDateTime, parseTime, readShifts } from "./read";
-import { applyWrites, planImport } from "./humanity";
-import { compareDays, parallelCheck } from "./parallel";
+import { matchName, parseDateTime, parseExcelSerial, parseTime, readShifts } from "./read";
+import { applyWrites, planImport } from "./plan";
 import { customerExport, exportedTables } from "../export/customer";
 import { buildDataset } from "../export/datasets";
 
@@ -13,7 +12,7 @@ const ORG = "org_a";
 const OTHER = "org_b";
 
 function mapFor(kind: "employees" | "shifts", csv: string) {
-  return guessHumanityMapping(kind, parseCsv(csv)[0]!);
+  return guessImportMapping(kind, parseCsv(csv)[0]!);
 }
 
 async function seed(d: DB) {
@@ -39,6 +38,12 @@ describe("reading cells", () => {
     expect(parseDateTime("2026-12-18T17:30")).toEqual({ date: "2026-12-18", time: "17:30" });
     expect(parseDateTime("Dec 18, 2026")).toEqual({ date: "2026-12-18", time: null });
   });
+  it("reads Excel serial dates and times", () => {
+    expect(parseExcelSerial("46374")).toEqual({ date: "2026-12-18", time: null });
+    expect(parseDateTime("46374.375")).toEqual({ date: "2026-12-18", time: "09:00" });
+    expect(parseDateTime("0.708333333333333")).toEqual({ date: null, time: "17:00" });
+    expect(parseExcelSerial("555-1212")).toBeNull();
+  });
   it("matches names ignoring titles, order and extra words", () => {
     const people = [{ name: "Dr. Ann Lee" }, { name: "Bo Chen" }, { name: "Lee" }];
     expect(matchName("Lee, Ann MD", people)?.name).toBe("Dr. Ann Lee");
@@ -49,13 +54,13 @@ describe("reading cells", () => {
     const csv = "Date,Start,End,Employee,Position,Location,Notes\n12/18/2026,9:00 AM,5:00 PM,Open Shift,Dr Lee,Main Clinic,secret\n";
     const m = mapFor("shifts", csv);
     expect(Object.values(m)).not.toContain(6);
-    const r = readShifts(csv, { ...m, site: 6 });
+    const r = readShifts(parseCsv(csv), { ...m, site: 6 });
     // Even when someone maps the Notes column, it is never read.
     expect(r.rows[0]).toMatchObject({ employee: null, date: "2026-12-18", start: "09:00", end: "17:00", site: null });
   });
 });
 
-describe("Humanity import", () => {
+describe("table import", () => {
   let d1: D1Database;
   let d: DB;
   beforeEach(async () => {
@@ -73,7 +78,7 @@ describe("Humanity import", () => {
       "Taken,Person,taken@x.com,,",
       "Jo,Park,jo@x.com,,",
     ].join("\n");
-    const { plan, writes } = await planImport(d, ORG, { kind: "employees", csv, mapping: mapFor("employees", csv) }, "2026-12-17");
+    const { plan, writes } = await planImport(d, ORG, { kind: "employees", rows: parseCsv(csv), mapping: mapFor("employees", csv) }, "2026-12-17");
     expect(plan.rows.map((r) => [r.row, r.action])).toEqual([[2, "update"], [3, "create"], [4, "problem"], [5, "problem"], [6, "skip"]]);
     expect(plan.newSites).toEqual(["North Campus"]);
     expect(writes.scribeUpdates).toEqual([{ id: "scr_sam", set: { phone: "555-111-2222" } }]);
@@ -87,7 +92,7 @@ describe("Humanity import", () => {
     expect((await d.select().from(schema.siteTrainings).where(eq(schema.siteTrainings.scribeId, jo.id))).length).toBe(2);
 
     // Importing the same file again changes nothing.
-    const again = await planImport(d, ORG, { kind: "employees", csv, mapping: mapFor("employees", csv) }, "2026-12-17");
+    const again = await planImport(d, ORG, { kind: "employees", rows: parseCsv(csv), mapping: mapFor("employees", csv) }, "2026-12-17");
     expect(again.plan.counts.create).toBe(0);
     expect(again.plan.counts.update).toBe(0);
   });
@@ -102,7 +107,7 @@ describe("Humanity import", () => {
       "12/21/2026,9:00 AM,1:00 PM,,Dr Bo Chen,North Campus",
       "12/18/2026,9:00 AM,5:00 PM,Sam Rivera,Dr Ann Lee,Main Clinic",
     ].join("\n");
-    const input = { kind: "shifts" as const, csv, mapping: mapFor("shifts", csv) };
+    const input = { kind: "shifts" as const, rows: parseCsv(csv), mapping: mapFor("shifts", csv) };
     const { plan, writes } = await planImport(d, ORG, input, "2026-12-17");
     expect(plan.rows.map((r) => r.action)).toEqual(["skip", "create", "create", "problem", "create", "same"]);
     expect(plan.newProviders).toEqual(["Dr Bo Chen"]);
@@ -123,49 +128,10 @@ describe("Humanity import", () => {
 
   it("never matches another org's records", async () => {
     const csv = "Date,Start,End,Employee,Position,Location\n12/18/2026,9:00 AM,5:00 PM,Taken Person,Dr Ann Lee,Main Clinic\n";
-    const { plan } = await planImport(d, ORG, { kind: "shifts", csv, mapping: mapFor("shifts", csv) }, "2026-12-17");
+    const { plan } = await planImport(d, ORG, { kind: "shifts", rows: parseCsv(csv), mapping: mapFor("shifts", csv) }, "2026-12-17");
     expect(plan.rows[0]!.action).toBe("problem");
   });
 
-  it("parallel check lists only-in-one, different scribe and different time", async () => {
-    await d.insert(schema.scribes).values({ id: "scr_jo", orgId: ORG, name: "Jo Park", workEmail: "jo@x.com" });
-    await d.insert(schema.shifts).values([
-      { id: "s1", orgId: ORG, providerId: "prv_lee", siteId: "site_main", scribeId: "scr_sam", startsAt: "2026-12-18T14:00:00.000Z", endsAt: "2026-12-18T22:00:00.000Z", status: "assigned" },
-      { id: "s2", orgId: ORG, providerId: "prv_lee", siteId: "site_main", scribeId: "scr_sam", startsAt: "2026-12-19T14:00:00.000Z", endsAt: "2026-12-19T22:00:00.000Z", status: "assigned" },
-      { id: "s3", orgId: ORG, providerId: "prv_lee", siteId: "site_main", scribeId: "scr_sam", startsAt: "2026-12-20T14:00:00.000Z", endsAt: "2026-12-20T22:00:00.000Z", status: "assigned" },
-      { id: "s4", orgId: ORG, providerId: "prv_lee", siteId: "site_main", scribeId: null, startsAt: "2026-12-21T14:00:00.000Z", endsAt: "2026-12-21T22:00:00.000Z", status: "open" },
-    ]);
-    const csv = [
-      "Date,Start,End,Employee,Position,Location",
-      "12/18/2026,9:00 AM,5:00 PM,Sam Rivera,Dr Ann Lee,Main Clinic",
-      "12/19/2026,9:00 AM,5:00 PM,Jo Park,Dr Ann Lee,Main Clinic",
-      "12/20/2026,10:00 AM,5:00 PM,Sam Rivera,Dr Ann Lee,Main Clinic",
-      "12/22/2026,9:00 AM,5:00 PM,Sam Rivera,Dr Ann Lee,Main Clinic",
-      "12/22/2026,9:00 AM,5:00 PM,Sam Rivera,Dr Zed,Main Clinic",
-    ].join("\n");
-    const r = await parallelCheck(d, ORG, { csv, mapping: mapFor("shifts", csv), from: "2026-12-18", to: "2026-12-31" }, undefined);
-    expect(r.matched).toBe(1);
-    expect(r.mismatches.map((m) => [m.kind, m.date])).toEqual([
-      ["different_scribe", "2026-12-19"],
-      ["different_time", "2026-12-20"],
-      ["missing_in_humanity", "2026-12-21"],
-      ["missing_in_roster", "2026-12-22"],
-      ["unknown_provider", "2026-12-22"],
-    ]);
-  });
-});
-
-describe("compareDays", () => {
-  it("pairs same start times first", () => {
-    const h = [
-      { row: 2, providerId: "p", date: "d", start: "13:00", end: "17:00", scribe: "B", site: null },
-      { row: 3, providerId: "p", date: "d", start: "08:00", end: "12:00", scribe: "A", site: null },
-    ];
-    const r = [{ shiftId: "x", providerId: "p", date: "d", start: "13:00", end: "17:00", scribe: "B", site: null }];
-    const out = compareDays(h, r, (id) => id);
-    expect(out.matched).toBe(1);
-    expect(out.mismatches.map((m) => m.kind)).toEqual(["missing_in_roster"]);
-  });
 });
 
 describe("exports", () => {

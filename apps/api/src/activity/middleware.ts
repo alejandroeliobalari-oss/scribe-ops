@@ -113,6 +113,16 @@ export const ACTIONS: Record<string, Action> = {
   "POST /api/notices/:id/ack": ["notice.ack", "message", "Acknowledged a notice"],
   "POST /api/shift-comments/:shiftId": ["shift.comment", "shift", "Commented on a shift"],
   "DELETE /api/shift-comments/comment/:id": ["shift.comment_delete", "shift", "Deleted a shift comment"],
+  "PATCH /api/portal/profile": ["portal.profile.update", "scribe", "Updated their phone or personal email"],
+  "PUT /api/portal/preferences": ["portal.preferences.update", "scribe", "Updated their preferred days, sites and hours"],
+  "POST /api/portal/calendar-feed": ["portal.calendar_feed.reset", "scribe", "Turned on or reset their calendar link"],
+  "DELETE /api/portal/calendar-feed": ["portal.calendar_feed.off", "scribe", "Turned off their calendar link"],
+  "POST /api/portal/unavailability": ["portal.unavailability.add", "scribe", "Added a weekly unavailable time"],
+  "DELETE /api/portal/unavailability/:id": ["portal.unavailability.delete", "scribe", "Removed a weekly unavailable time"],
+  "POST /api/time-off/blackouts": ["time_off.blackout_add", "time_off", "Added blackout dates"],
+  "DELETE /api/time-off/blackouts/:id": ["time_off.blackout_delete", "time_off", "Removed blackout dates"],
+  "PUT /api/time-off/rules": ["time_off.rules", "settings", "Changed the time off rules"],
+  "POST /api/kudos": ["kudos.send", "scribe", "Thanked a scribe"],
 };
 
 /** Writes that are bookkeeping, not changes worth logging. */
@@ -124,8 +134,7 @@ const SKIP = new Set([
   "POST /api/calendar/closures/preview",
   "POST /api/calendar/views",
   "DELETE /api/calendar/views/:id",
-  "POST /api/import/humanity/preview",
-  "POST /api/import/parallel-check",
+  "POST /api/import/preview",
   "POST /api/notifications/:id/handled",
   // Drafts only; nothing changes.
   "POST /api/messages/segments/preview",

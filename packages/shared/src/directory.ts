@@ -41,6 +41,8 @@ export interface DirectoryScribe {
   onProbation: boolean;
   userId: string | null;
   siteIds: string[];
+  languages: string[];
+  gender: "female" | "male" | null;
 }
 
 export interface DirectoryProvider {

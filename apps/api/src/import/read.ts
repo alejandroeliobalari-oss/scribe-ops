@@ -1,8 +1,8 @@
 /**
- * Reads Humanity CSV rows through a column mapping into typed rows. Pure.
+ * Reads imported table rows (CSV, Excel or Google Sheet) through a column mapping into typed rows. Pure.
  * Blocked columns (patient-like or notes headers) are never read, even if mapped.
  */
-import { isBlockedHeader, parseCsv, personKey, type HumanityMapping } from "@scribe-ops/shared";
+import { isBlockedHeader, personKey, type ImportMapping } from "@scribe-ops/shared";
 import { EMAIL_RE, parseSheetDate } from "../sheets/values";
 
 export interface EmployeeRow {
@@ -49,8 +49,25 @@ export function parseTime(raw: string): string | null {
   return `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
 }
 
-/** A date and/or time in one cell: "12/18/2026 9:00 AM", "2026-12-18T09:00", "Dec 18, 2026 9am", or just a time. */
+/**
+ * An Excel date/time serial number (days since 1899-12-30, the fraction is the time of day),
+ * as Excel cells arrive when read without their formats. Values under 1 are times only.
+ */
+export function parseExcelSerial(raw: string): { date: string | null; time: string | null } | null {
+  if (!/^\d+(\.\d+)?$/.test(raw.trim())) return null;
+  const n = Number(raw);
+  if (n >= 2_958_466) return null; // past 9999-12-31
+  const days = Math.floor(n);
+  const minutes = Math.round((n - days) * 1440);
+  const date = days >= 1 ? new Date(Date.UTC(1899, 11, 30 + days)).toISOString().slice(0, 10) : null;
+  // A whole number with no time part is a date only; a fraction carries a time.
+  const time = n !== days || days === 0 ? `${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}` : null;
+  return { date, time };
+}
+
+/** A date and/or time in one cell: "12/18/2026 9:00 AM", "2026-12-18T09:00", "Dec 18, 2026 9am", an Excel serial, or just a time. */
 export function parseDateTime(raw: string): { date: string | null; time: string | null } {
+  if (/^\d+\.\d+$/.test(raw.trim()) || /^\d{5}$/.test(raw.trim())) return parseExcelSerial(raw) ?? { date: null, time: null };
   const s = raw.trim().replace(/T/, " ");
   const t = parseTime(s);
   if (t) return { date: null, time: t };
@@ -63,7 +80,7 @@ export function parseDateTime(raw: string): { date: string | null; time: string 
   return { date: parseSheetDate(s), time: null };
 }
 
-function reader(header: string[], mapping: HumanityMapping) {
+function reader(header: string[], mapping: ImportMapping) {
   return (cells: string[], key: string): string => {
     const i = mapping[key];
     if (i === undefined || i === null || i >= header.length || isBlockedHeader(header[i] ?? "")) return "";
@@ -71,13 +88,13 @@ function reader(header: string[], mapping: HumanityMapping) {
   };
 }
 
-export function readCsv(csv: string): { header: string[]; body: string[][] } {
-  const [header = [], ...body] = parseCsv(csv);
-  return { header, body };
+function split(rows: string[][]): { header: string[]; body: string[][] } {
+  const [header = [], ...body] = rows;
+  return { header, body: body.filter((r) => r.some((c) => c.trim() !== "")) };
 }
 
-export function readEmployees(csv: string, mapping: HumanityMapping): ReadResult<EmployeeRow> {
-  const { header, body } = readCsv(csv);
+export function readEmployees(rows: string[][], mapping: ImportMapping): ReadResult<EmployeeRow> {
+  const { header, body } = split(rows);
   const get = reader(header, mapping);
   const out: ReadResult<EmployeeRow> = { rows: [], problems: [] };
   body.forEach((cells, i) => {
@@ -94,14 +111,14 @@ export function readEmployees(csv: string, mapping: HumanityMapping): ReadResult
       email: emailRaw || null,
       phone: get(cells, "phone") || null,
       sites: get(cells, "sites").split(/[,;|]/).map((s) => s.trim()).filter(Boolean),
-      startDate: start ? parseSheetDate(start) ?? parseDateTime(start).date : null,
+      startDate: start ? parseSheetDate(start) ?? parseExcelSerial(start)?.date ?? parseDateTime(start).date : null,
     });
   });
   return out;
 }
 
-export function readShifts(csv: string, mapping: HumanityMapping): ReadResult<ShiftRow> {
-  const { header, body } = readCsv(csv);
+export function readShifts(rows: string[][], mapping: ImportMapping): ReadResult<ShiftRow> {
+  const { header, body } = split(rows);
   const get = reader(header, mapping);
   const out: ReadResult<ShiftRow> = { rows: [], problems: [] };
   body.forEach((cells, i) => {
@@ -116,7 +133,7 @@ export function readShifts(csv: string, mapping: HumanityMapping): ReadResult<Sh
     const date = start.date ?? (dateCell ? parseDateTime(dateCell).date : null);
     if (!date) return out.problems.push({ row, label, detail: "Can't read the date" });
     if (!start.time || !end.time) return out.problems.push({ row, label, detail: "Can't read the start or end time" });
-    // Humanity lists open shifts with an empty employee or a placeholder like "Open Shift".
+    // Open shifts: an empty employee or a placeholder like "Open Shift" (as Humanity exports them).
     const isOpen = !employee || /^(open|open shift|unassigned|none|-+)$/i.test(employee);
     out.rows.push({
       row,

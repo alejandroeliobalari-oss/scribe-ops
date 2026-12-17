@@ -1,10 +1,12 @@
 /**
- * The scribe portal (docs/adr/0009): a deliberately small, phone-first surface with two
- * screens, kept apart from the admin app so it can later become simple iOS and Android apps.
+ * The scribe portal (docs/adr/0009): a deliberately small, phone-first surface, kept apart
+ * from the admin app so it can later become simple iOS and Android apps. Four tabs: schedule,
+ * pick up, time off and me. Text goes through t() (POR6); it works offline from the service
+ * worker's copy of the schedule (MOB2), and first-time visitors get a short tour (POR12).
  */
-import { Suspense } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { NavLink, Outlet } from "react-router";
-import { CalendarDays, CalendarX, LogOut, Megaphone } from "lucide-react";
+import { CalendarDays, CalendarX, CircleUser, LogOut, Megaphone, WifiOff } from "lucide-react";
 import { NotificationBell } from "@/features/notifications/bell";
 import { PortalNotices } from "@/features/notifications/portal-notices";
 import { BrandMark } from "@/components/brand";
@@ -12,17 +14,37 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSignOut } from "@/layouts/app-shell";
 import { useMe } from "@/lib/auth";
+import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { PortalTour } from "./tour";
 
 const TABS = [
   { to: "/", label: "Schedule", icon: CalendarDays },
   { to: "/open-shifts", label: "Pick up", icon: Megaphone },
   { to: "/time-off", label: "Time off", icon: CalendarX },
+  { to: "/me", label: "Me", icon: CircleUser },
 ];
+
+function useOnline(): boolean {
+  const [online, setOnline] = useState(() => navigator.onLine);
+  useEffect(() => {
+    const on = () => setOnline(true);
+    const off = () => setOnline(false);
+    window.addEventListener("online", on);
+    window.addEventListener("offline", off);
+    return () => {
+      window.removeEventListener("online", on);
+      window.removeEventListener("offline", off);
+    };
+  }, []);
+  return online;
+}
 
 export function PortalShell() {
   const me = useMe();
   const signOut = useSignOut();
+  const t = useT();
+  const online = useOnline();
   return (
     <div className="flex min-h-svh flex-col">
       <header className="bg-card/95 supports-[backdrop-filter]:bg-card/80 sticky top-0 z-30 border-b pt-[env(safe-area-inset-top)] backdrop-blur">
@@ -31,17 +53,17 @@ export function PortalShell() {
           <div className="flex min-w-0 items-center gap-2">
             <span className="text-muted-foreground truncate text-sm">{me.name}</span>
             <NotificationBell />
-            <Button variant="ghost" size="icon-sm" onClick={signOut} aria-label="Sign out" title="Sign out">
+            <Button variant="ghost" size="icon-sm" onClick={signOut} aria-label={t("Sign out")} title={t("Sign out")}>
               <LogOut />
             </Button>
           </div>
         </div>
-        <nav aria-label="Main" className="mx-auto flex max-w-xl px-2">
-          {TABS.map((t) => (
+        <nav aria-label={t("Main")} className="mx-auto flex max-w-xl px-2">
+          {TABS.map((tab) => (
             <NavLink
-              key={t.to}
-              to={t.to}
-              end={t.to === "/"}
+              key={tab.to}
+              to={tab.to}
+              end={tab.to === "/"}
               className={({ isActive }) =>
                 cn(
                   "text-muted-foreground flex flex-1 items-center justify-center gap-1.5 border-b-2 border-transparent py-2.5 text-sm font-medium",
@@ -49,10 +71,16 @@ export function PortalShell() {
                 )
               }
             >
-              <t.icon className="size-4" aria-hidden /> {t.label}
+              <tab.icon className="size-4" aria-hidden /> {t(tab.label)}
             </NavLink>
           ))}
         </nav>
+        {!online && (
+          <div role="status" className="bg-muted text-muted-foreground flex items-center justify-center gap-2 px-4 py-1.5 text-xs">
+            <WifiOff className="size-3.5" aria-hidden />
+            {t("You're offline. Showing your schedule as it was last loaded.")}
+          </div>
+        )}
       </header>
       <main id="main" className="mx-auto w-full max-w-xl flex-1 p-4 pb-[calc(2rem+env(safe-area-inset-bottom))]">
         <PortalNotices />
@@ -60,6 +88,7 @@ export function PortalShell() {
           <Outlet />
         </Suspense>
       </main>
+      <PortalTour />
     </div>
   );
 }
