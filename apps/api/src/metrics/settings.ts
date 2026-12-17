@@ -10,12 +10,13 @@ export const DEFAULT_REPORT_SETTINGS: ReportSettings = {
   monthlyReportOn: false,
   monthlyRecipients: "account_managers_and_senior_chiefs",
   providerPulseOn: false,
+  scribeIntrosOn: false,
 };
 
 export async function getReportSettings(d: DB, orgId: string): Promise<ReportSettings> {
   const row = await d.select().from(schema.reportSettings).where(eq(schema.reportSettings.orgId, orgId)).get();
   if (!row) return DEFAULT_REPORT_SETTINGS;
-  return { briefingOn: row.briefingOn, briefingHour: row.briefingHour, monthlyReportOn: row.monthlyReportOn, monthlyRecipients: row.monthlyRecipients, providerPulseOn: row.providerPulseOn };
+  return { briefingOn: row.briefingOn, briefingHour: row.briefingHour, monthlyReportOn: row.monthlyReportOn, monthlyRecipients: row.monthlyRecipients, providerPulseOn: row.providerPulseOn, scribeIntrosOn: row.scribeIntrosOn };
 }
 
 export async function saveReportSettings(d: DB, orgId: string, s: ReportSettings): Promise<void> {

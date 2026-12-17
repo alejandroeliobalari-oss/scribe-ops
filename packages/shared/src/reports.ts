@@ -135,6 +135,8 @@ export const ReportSettings = z.object({
   monthlyRecipients: ReportRecipients,
   /** Monthly one-question rating email to every Provider with an email, on the 1st. */
   providerPulseOn: z.boolean(),
+  /** Automatic intro email to a Provider a week before a new regular Scribe starts (PRO8). Starts off. */
+  scribeIntrosOn: z.boolean(),
 });
 export type ReportSettings = z.infer<typeof ReportSettings>;
 

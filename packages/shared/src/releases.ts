@@ -14,7 +14,7 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
-    id: "2026-12-17.9.2",
+    id: "2026-12-17.9.5",
     title: "Smarter publishing and planning",
     items: [
       { for: "managers", text: "Before you publish, a check lists double bookings, time off, untrained sites, overtime and do-not-pair across the drafts." },
@@ -22,6 +22,17 @@ export const RELEASES: Release[] = [
       { for: "managers", text: "Calendar > Planning: regular schedules at risk, a replacement for each schedule of a scribe who is leaving, and one-off shifts that could become regular." },
       { for: "managers", text: "Add a note to any day, keep a daily ops log per Division, and see a whole year of coverage in Calendar > Year." },
       { for: "everyone", text: "Shifts can be virtual (remote): no site travel and no clock-in location check." },
+    ],
+  },
+  {
+    id: "2026-12-17.9.4",
+    title: "Clients, business reviews and your own reports",
+    items: [
+      { for: "managers", text: "Reports: build your own report (pick the data, grouping and dates), save it for everyone, and keep it in a Google Sheet that refreshes every night." },
+      { for: "managers", text: "Group sites into Clients and print a quarterly business review for each one." },
+      { for: "managers", text: "Set a coverage target for a provider, site or client on Metrics; you'll get an alert when the month is tracking below it." },
+      { for: "managers", text: "Metrics now shows who wants more hours, each chief's workload, how far ahead each Division publishes, and a compare with last year." },
+      { for: "managers", text: "New sites get a checklist before their first shift, and you can switch on a short intro email to providers a week before a new regular scribe starts (Settings > Reports)." },
     ],
   },
   {

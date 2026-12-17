@@ -66,6 +66,8 @@ import { attendanceRoutes, portalClockRoutes } from "./routes/attendance";
 import { peopleRoutes } from "./routes/people";
 import { providerToolRoutes, publicProviderRoutes } from "./routes/provider-tools";
 import { runAttendanceHourly, runPeopleDaily } from "./attendance/cron";
+import { clientReportRoutes } from "./routes/client-reports";
+import { runClientReportsDaily } from "./client-reports/service";
 import { payrollRoutes } from "./routes/payroll";
 import { runClockOutNudges, runPayPeriodClose, runPayrollDaily } from "./payroll/cron";
 import { portalTrainingRoutes, publicRatingRoutes, talentRoutes } from "./routes/talent";
@@ -168,6 +170,8 @@ const api = new Hono<AppEnv>()
   .route("/public/ratings", publicRatingRoutes)
   // Round two workstream 8: admin and reliability (docs/adr/0032)
   .route("/admin-health", adminHealthRoutes)
+  // Round two, workstream 6: providers, clients and reports (docs/adr/0030)
+  .route("/client-reports", clientReportRoutes)
   // Round two, workstream 1: scheduling and calendar (docs/adr/0025)
   .route("/planning", planningRoutes);
 app.route("/api", api);
@@ -219,5 +223,7 @@ export default {
     // limits watch and the quarterly access review reminder.
     run(ASSISTANT_CRON, "cron job heartbeat", () => checkMissedJobs(env, now));
     run(EMAIL_CRON, "cron admin health", () => runAdminHealthHourly(env, now));
+    // Providers, clients and reports (client-reports/service.ts): commitment alerts, new site checklists, scribe intros, live Google Sheets.
+    run(GENERATOR_CRON, "cron client reports", () => runClientReportsDaily(env, now));
   },
 } satisfies ExportedHandler<AppEnv["Bindings"]>;

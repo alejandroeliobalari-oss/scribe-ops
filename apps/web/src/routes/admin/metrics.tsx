@@ -23,6 +23,9 @@ import { useFlag } from "@/lib/flags";
 import { ReportsSection } from "@/features/reports/reports-section";
 import { ForecastCard, UnfilledRiskCard } from "@/features/reports/forecast-card";
 import { errorMessage, formatDate, formatDateTime, todayLocal } from "@/features/directory/shared";
+import { Switch } from "@/components/ui/switch";
+import { yearAgoRange } from "@scribe-ops/shared";
+import { CommitmentsCard, LeadTimeCard, UtilisationCard, WorkloadCard } from "@/features/client-reports/metrics-cards";
 
 const AUTOMATION_LABELS: Record<AutomationKind, string> = {
   provider_notice: "Provider Notices",
@@ -60,6 +63,15 @@ export function MetricsPage() {
     placeholderData: (prev) => prev,
   });
   const m = metrics.data;
+  // Year over year (MET7): the same dates last year, shown under each tile.
+  const [compare, setCompare] = useState(false);
+  const ly = yearAgoRange(range);
+  const before = useQuery({
+    queryKey: liveKey("shift", "metrics", ly),
+    queryFn: () => get<MetricsSummary>(`/api/metrics?from=${ly.from}&to=${ly.to}`),
+    enabled: compare,
+  });
+  const b = compare ? before.data : undefined;
   const reportsOn = useFlag("reports");
   const forecastOn = useFlag("coverage_forecast");
 
@@ -105,6 +117,10 @@ export function MetricsPage() {
           <span className="text-muted-foreground text-sm">to</span>
           <Input type="date" aria-label="To" className="w-38" value={range.to} min={range.from} onChange={(e) => e.target.value && setRange({ ...range, to: e.target.value })} />
         </div>
+        <label className="flex items-center gap-2 text-sm">
+          <Switch checked={compare} onCheckedChange={setCompare} aria-label="Compare with the same dates last year" />
+          Compare with last year
+        </label>
         {metrics.isFetching && m && <span className="text-muted-foreground text-xs" role="status">Updating…</span>}
       </div>
 
@@ -115,22 +131,27 @@ export function MetricsPage() {
           label="Fill rate"
           value={m ? (m.shifts.fillRate === null ? "—" : `${Math.round(m.shifts.fillRate * 100)}%`) : null}
           detail={m && `${m.shifts.assigned} of ${m.shifts.total} shifts covered`}
+          change={b && m && yoyPoints(m.shifts.fillRate, b.shifts.fillRate)}
         />
-        <StatTile label="Unfilled shifts" value={m ? String(m.shifts.open) : null} detail={m && "Open Shifts in this range"} />
+        <StatTile label="Unfilled shifts" value={m ? String(m.shifts.open) : null} detail={m && "Open Shifts in this range"} change={b && m && yoyCount(m.shifts.open, b.shifts.open, true)} />
         <StatTile
           label="Time to fill (median)"
           value={m ? formatHours(m.timeToFill.medianHours) : null}
           detail={m && (m.timeToFill.filled ? `Across ${m.timeToFill.filled} filled Open Shifts` : "No Open Shifts filled yet")}
+          change={b && m && yoyCount(m.timeToFill.medianHours, b.timeToFill.medianHours, true)}
         />
         <StatTile
           label="Admin time saved"
           value={m ? `${m.automation.estimatedHoursSaved} h` : null}
           hint="Estimated from the minutes each automated email would take by hand"
           detail={m && `${m.automation.total} automated emails and announcements (estimate)`}
+          change={b && m && yoyCount(m.automation.estimatedHoursSaved, b.automation.estimatedHoursSaved, false)}
         />
       </div>
 
       <LeavingSoonCard />
+
+      <CommitmentsCard />
 
       {forecastOn && (
         <div className="grid items-start gap-4">
@@ -225,6 +246,17 @@ export function MetricsPage() {
         </Card>
       </div>
 
+      <section className="space-y-4" aria-labelledby="team-metrics">
+        <h2 id="team-metrics" className="text-base font-semibold">
+          Team
+        </h2>
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          <UtilisationCard range={range} />
+          <LeadTimeCard range={range} />
+        </div>
+        <WorkloadCard range={range} />
+      </section>
+
       {reportsOn && <ReportsSection range={range} />}
     </div>
   );
@@ -237,13 +269,31 @@ function formatHours(h: number | null): string {
   return `${Math.round(h / 24)} days`;
 }
 
-function StatTile({ label, value, detail, hint }: { label: string; value: string | null; detail?: string | null | false; hint?: string }) {
+type Change = { text: string; good: boolean } | null;
+
+/** Fill rate change from last year in percentage points. */
+function yoyPoints(now: number | null, before: number | null): Change {
+  if (now === null || before === null) return null;
+  const d = Math.round((now - before) * 100);
+  return { text: `${d >= 0 ? "+" : ""}${d} pts vs last year`, good: d >= 0 };
+}
+
+/** Change from last year in percent; lowerIsBetter for unfilled shifts and time to fill. */
+function yoyCount(now: number | null, before: number | null, lowerIsBetter: boolean): Change {
+  if (now === null || before === null) return null;
+  if (before === 0) return now === 0 ? { text: "Same as last year", good: true } : null;
+  const c = Math.round(((now - before) / before) * 100);
+  return { text: `${c >= 0 ? "+" : ""}${c}% vs last year`, good: lowerIsBetter ? c <= 0 : c >= 0 };
+}
+
+function StatTile({ label, value, detail, hint, change }: { label: string; value: string | null; detail?: string | null | false; hint?: string; change?: Change | false | undefined }) {
   return (
     <Card className="gap-1 py-4" title={hint}>
       <CardContent className="grid gap-1">
         <div className="text-muted-foreground text-sm">{label}</div>
         {value === null ? <Skeleton className="h-8 w-20" /> : <div className="text-[1.75rem] leading-tight font-semibold tracking-tight tabular-nums">{value}</div>}
         {detail && <div className="text-muted-foreground text-xs">{detail}</div>}
+        {change && <div className={cn("text-xs font-medium", change.good ? "text-success" : "text-destructive")}>{change.text}</div>}
       </CardContent>
     </Card>
   );
