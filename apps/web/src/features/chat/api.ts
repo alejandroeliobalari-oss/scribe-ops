@@ -1,0 +1,99 @@
+/**
+ * Chat (docs/adr/0024): queries and mutations. Scribes call /api/portal/chat, managers
+ * /api/chat; both are the same routes. Keys start with "chat", and lib/live.ts refetches
+ * only the channel a live event names (plus the list), not every chat query.
+ */
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type {
+  ChatChannelInput,
+  ChatChannelView,
+  ChatMessagesPage,
+  ChatMessageView,
+  ChatPerson,
+  ChatShareableShift,
+} from "@scribe-ops/shared";
+import { api, del, get, patch, post } from "@/lib/api";
+import { useMe } from "@/lib/auth";
+
+export function useChatBase(): string {
+  return useMe().role === "scribe" ? "/api/portal/chat" : "/api/chat";
+}
+
+export const chatKeys = {
+  channels: ["chat", "channels"] as const,
+  messages: (id: string) => ["chat", "messages", id] as const,
+  pinned: (id: string) => ["chat", "pinned", id] as const,
+};
+
+export function useChannels(enabled = true) {
+  const base = useChatBase();
+  return useQuery({ queryKey: chatKeys.channels, queryFn: () => get<ChatChannelView[]>(`${base}/channels`), enabled, staleTime: 15_000 });
+}
+
+/** Unread across all channels, for the Chat tab's badge. Muted channels don't count. */
+export function useChatUnread(enabled: boolean): number {
+  const q = useChannels(enabled);
+  return (q.data ?? []).reduce((n, c) => n + (c.muted ? 0 : c.unread), 0);
+}
+
+export function useMessages(channelId: string) {
+  const base = useChatBase();
+  return useInfiniteQuery({
+    queryKey: chatKeys.messages(channelId),
+    queryFn: ({ pageParam }) => get<ChatMessagesPage>(`${base}/channels/${channelId}/messages${pageParam ? `?before=${encodeURIComponent(pageParam)}` : ""}`),
+    initialPageParam: "" as string,
+    getNextPageParam: (last) => last.before ?? undefined,
+    // A refetch after a live event only needs the newest page; older pages stay as loaded.
+    maxPages: 6,
+  });
+}
+
+/** Oldest first, across the loaded pages. */
+export function flatMessages(data: ReturnType<typeof useMessages>["data"]): ChatMessageView[] {
+  if (!data) return [];
+  return [...data.pages].reverse().flatMap((p) => p.messages);
+}
+
+export function usePinned(channelId: string, enabled: boolean) {
+  const base = useChatBase();
+  return useQuery({ queryKey: chatKeys.pinned(channelId), queryFn: () => get<ChatMessageView[]>(`${base}/channels/${channelId}/pinned`), enabled });
+}
+
+export function useShareable(channelId: string, enabled: boolean) {
+  const base = useChatBase();
+  return useQuery({ queryKey: ["chat", "shareable", channelId], queryFn: () => get<ChatShareableShift[]>(`${base}/channels/${channelId}/shareable`), enabled });
+}
+
+export function usePeople(q: string, enabled: boolean) {
+  const base = useChatBase();
+  return useQuery({ queryKey: ["chat", "people", q], queryFn: () => get<ChatPerson[]>(`${base}/people?q=${encodeURIComponent(q)}`), enabled, staleTime: 60_000 });
+}
+
+export function useChatActions(channelId?: string) {
+  const base = useChatBase();
+  const qc = useQueryClient();
+  const refresh = () => qc.invalidateQueries({ queryKey: ["chat"] });
+  return {
+    send: useMutation({
+      mutationFn: (v: { body?: string; shiftId?: string }) => post<ChatMessageView>(`${base}/channels/${channelId}/messages`, v),
+      onSuccess: refresh,
+    }),
+    read: useMutation({
+      mutationFn: (id: string) => post(`${base}/channels/${id}/read`),
+      onSuccess: () => qc.invalidateQueries({ queryKey: chatKeys.channels }),
+    }),
+    mute: useMutation({
+      mutationFn: (v: { id: string; muted: boolean }) => api(`${base}/channels/${v.id}/mute`, { method: "PUT", body: JSON.stringify({ muted: v.muted }) }),
+      onSuccess: refresh,
+    }),
+    pin: useMutation({
+      mutationFn: (v: { id: string; pinned: boolean }) => api(`${base}/messages/${v.id}/pin`, { method: "PUT", body: JSON.stringify({ pinned: v.pinned }) }),
+      onSuccess: refresh,
+    }),
+    remove: useMutation({ mutationFn: (id: string) => del(`${base}/messages/${id}`), onSuccess: refresh }),
+    direct: useMutation({ mutationFn: (userId: string) => post<{ id: string }>(`${base}/direct`, { userId }), onSuccess: refresh }),
+    createChannel: useMutation({ mutationFn: (v: ChatChannelInput) => post<{ id: string }>(`${base}/channels`, v), onSuccess: refresh }),
+    editChannel: useMutation({ mutationFn: (v: ChatChannelInput & { id: string }) => patch(`${base}/channels/${v.id}`, v), onSuccess: refresh }),
+    archiveChannel: useMutation({ mutationFn: (id: string) => del(`${base}/channels/${id}`), onSuccess: refresh }),
+  };
+}

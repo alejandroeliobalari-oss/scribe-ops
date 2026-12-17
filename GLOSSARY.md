@@ -22,6 +22,12 @@ _Avoid_: Division lead, supervisor
 
 **Division**:
 A group of Providers run by one or more Chief Scribes. A Provider's Shifts belong to their Division at whatever Site they happen; Sites are shared. ScribeAmerica has six.
+
+**Scribe's Divisions**:
+The Divisions whose Chief Scribes manage a Scribe's record; a Scribe can be in several. They don't limit where the Scribe works: they pick up Shifts in any Division (docs/adr/0023).
+
+**Scribe Change Request**:
+A Chief Scribe's proposed edit to a Scribe outside their Divisions: the changed fields and a note. Any Chief Scribe of that Scribe's Divisions (or a senior role) approves it, which applies the change, or decline it. Not a Change Request, which is a free-text Task for the senior roles (docs/adr/0023).
 _Avoid_: Region, area, group
 
 **Change Request**:
@@ -195,6 +201,34 @@ _Avoid_: Calendar sync, export
 **Announcement**:
 A drafted WhatsApp message listing Open Shifts, which the Admin sends to the scribe group with one tap.
 _Avoid_: Broadcast, post
+
+**Chat**:
+Roster's live messaging for scribes and managers (docs/adr/0024): channels, direct messages and Shift Cards.
+_Avoid_: WhatsApp, group, chat board
+
+**Main chat**:
+The chat channel everyone is in, kept for Open Shifts, pickups and last-minute call-outs.
+_Avoid_: Everyone channel, general
+
+**Announcements channel**:
+The chat channel everyone reads and only managers post in. Not the same as an Announcement (the WhatsApp message).
+_Avoid_: Announcement, news
+
+**Division channel**:
+A chat channel for one Division: its Chief Scribes, the senior roles, and the Scribes whose Divisions include it.
+_Avoid_: Team chat
+
+**Topic channel**:
+A chat channel a manager makes for one subject, such as Tech support or Group events; it can be set so only managers post.
+_Avoid_: Custom channel, room
+
+**Direct message**:
+A chat between exactly two people. Managers can't read other people's direct messages.
+_Avoid_: DM, private chat
+
+**Shift Card**:
+An Open Shift or Posted Shift shown in chat, with the portal's own Pick up button.
+_Avoid_: Shift post, shift message
 
 **Provider Notice**:
 An automatic email telling a Provider that their Scribe changed or their Shift is unfilled.

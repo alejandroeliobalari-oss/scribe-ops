@@ -162,8 +162,9 @@ export function AppShell() {
             type="button"
             onClick={() => setSheet(true)}
             className="focus-visible:ring-ring/50 rounded-full outline-none focus-visible:ring-[3px]"
-            aria-label="Account and sign out"
           >
+            {/* Text, not aria-label: axe flags a label that doesn't contain the visible initials. */}
+            <span className="sr-only">Account and sign out</span>
             <Avatar name={me.name} />
           </button>
           </div>
@@ -171,7 +172,7 @@ export function AppShell() {
         <main
           id="main"
           tabIndex={-1}
-          className="mx-auto w-full max-w-6xl flex-1 p-4 pb-[calc(5rem+env(safe-area-inset-bottom))] outline-none md:p-8 md:pb-10"
+          className="mx-auto w-full max-w-6xl flex-1 p-4 has-[[data-wide]]:xl:max-w-[96rem] pb-[calc(5rem+env(safe-area-inset-bottom))] outline-none md:p-8 md:pb-10"
         >
           <Suspense
             fallback={
