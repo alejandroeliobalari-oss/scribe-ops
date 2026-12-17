@@ -479,6 +479,31 @@ Typing a change in plain English in Search ("Move Sam's Tuesday shifts to Jordan
 **Automation Rule**:
 A "when this happens, do that" rule set up in Settings, e.g. "When a scribe goes On Probation, notify their Chief Scribe." Rules only notify or add a Task.
 
+**Client**:
+A health system or provider group and the Sites it owns, used for the Business Review and Coverage Commitments. A Site belongs to one Client at most.
+_Avoid_: Account, customer
+
+**Business Review**:
+A printable quarterly page for one Client: coverage, fill rate, time to fill, provider pulse and new scribes.
+_Avoid_: QBR deck
+
+**Coverage Commitment**:
+A target coverage % for a Provider, Site or Client. Managers are told when the month as scheduled is below it.
+
+**New Site Checklist**:
+Badges, parking, EHR access and a Clinic Contact, ready before the first shift at a new Site.
+
+**Scribe Intro**:
+A short email to a Provider a week before a new regular Scribe's first shift with them.
+
+**Saved Report**:
+A report built in the Report builder (data, grouping, filters, dates), shared with every manager. It can be kept in a **Live Sheet**, a Google Sheet Roster rewrites every night.
+
+**Utilisation**:
+A Scribe's scheduled hours a week against the hours they asked for in the portal.
+
+**Publish Lead Time**:
+How many days before a Shift starts the Scribes could first see it.
 **System Health**:
 The senior-only page with the Data Health Check, Background Jobs, Free-Plan Limits, Settings History, the Access Review and Manager Handover.
 
@@ -508,3 +533,4 @@ Cloudflare's and Gmail's daily caps (database reads and writes, Worker requests,
 - Any **Scribe** not **In Training** or **On Probation** can ask for any **Open Shift** or **Posted Shift**; **Site Training** only orders the **Admin**'s assign list
 - A **Suggestion** becomes a real change (an LDA, a **Task**, a **Drop Request**...) only when the **Admin** approves it in the **Review Queue**
 - An **Open Shift** feeds an **Announcement** and may trigger a **Provider Notice**
+- A **Client** groups **Sites**; a **Business Review** and a **Coverage Commitment** can cover a **Client**

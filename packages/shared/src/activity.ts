@@ -179,6 +179,11 @@ export const NOTIFICATION_KINDS = [
   // Reports, AI and admin tools (workstream 8)
   /** An automation rule a manager set up (docs/adr/0022). */
   "automation_rule",
+  // Providers, clients and reports (round two, workstream 6, docs/adr/0030)
+  /** A coverage commitment is tracking below its target this month. To managers. */
+  "coverage_commitment",
+  /** A new Site's first shift is close and its checklist isn't done. To senior roles. */
+  "site_checklist",
   // Time off, attendance and payroll, round two (workstream 4, docs/adr/0028)
   /** To Scribes: ask now and time off around a busy date is approved at once (OFF3). */
   "time_off_reminder",

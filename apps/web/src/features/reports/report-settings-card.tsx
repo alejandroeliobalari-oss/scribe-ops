@@ -91,6 +91,13 @@ export function ReportSettingsCard() {
           </div>
           <p className="text-muted-foreground text-xs">Emails every Provider with an email address a one-question rating link. You can still send one Provider a pulse by hand from their page.</p>
         </div>
+        <div className="grid gap-2">
+          <div className="flex items-center justify-between gap-3">
+            <Label htmlFor="rep-intros">Scribe intros to Providers</Label>
+            <Switch id="rep-intros" checked={v.scribeIntrosOn} onCheckedChange={(scribeIntrosOn) => set({ scribeIntrosOn })} />
+          </div>
+          <p className="text-muted-foreground text-xs">A week before a new regular Scribe starts with a Provider, email the Provider a short intro. You can still send one by hand from the Provider's page.</p>
+        </div>
       </CardContent>
       <Dialog open={!!preview} onOpenChange={(o) => !o && setPreview(null)} className="sm:max-w-2xl">
         <DialogHeader>
