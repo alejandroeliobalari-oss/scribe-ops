@@ -131,7 +131,7 @@ export function MetricsPage() {
       <LeavingSoonCard />
 
       {forecastOn && (
-        <div className="grid items-start gap-4 xl:grid-cols-2">
+        <div className="grid items-start gap-4">
           <ForecastCard />
           <UnfilledRiskCard />
         </div>

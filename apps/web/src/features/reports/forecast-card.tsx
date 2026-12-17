@@ -19,7 +19,7 @@ export function ForecastCard() {
         <CardTitle>Coverage forecast</CardTitle>
         <CardDescription>Expected gaps for the next 8 weeks: open shifts, shifts of scribes leaving before them, and shifts on approved time off.</CardDescription>
       </CardHeader>
-      <CardContent className="overflow-x-auto px-0">
+      <CardContent className="px-0">
         {!f ? (
           <Skeleton className="mx-5 mb-5 h-24" />
         ) : (

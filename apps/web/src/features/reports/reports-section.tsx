@@ -49,7 +49,7 @@ function DivisionsCard({ r }: { r: ReportsSummary | undefined }) {
         <CardTitle>Divisions side by side</CardTitle>
         <CardDescription>Fill rate, call-outs and overtime for each Division in this range.</CardDescription>
       </CardHeader>
-      <CardContent className="overflow-x-auto px-0">
+      <CardContent className="px-0">
         {!r ? (
           <Skeleton className="mx-5 mb-5 h-24" />
         ) : r.divisions.length === 0 ? (
