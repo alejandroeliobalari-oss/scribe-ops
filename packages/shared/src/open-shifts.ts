@@ -100,7 +100,7 @@ export const PortalShift = z.object({
   incentiveNote: z.string().nullable(),
   precharted: z.boolean(),
   /** The Time Off Request this Shift is posted for, if any. */
-  timeOff: z.object({ id, status: z.enum(["finding_coverage", "approved", "withdrawn", "denied"]) }).nullable(),
+  timeOff: z.object({ id, status: z.enum(["finding_coverage", "pending_leave", "approved", "withdrawn", "denied"]) }).nullable(),
 }).merge(ShiftDetails);
 export type PortalShift = z.infer<typeof PortalShift>;
 

@@ -95,6 +95,9 @@ function ShiftClock({ s }: { s: PortalClockShift }) {
           {s.clockInAt ? ` · ${t("In at {time}", { time: time(s.clockInAt) })}` : ""}
           {s.clockOutAt ? ` · ${t("Out at {time}", { time: time(s.clockOutAt) })}` : ""}
         </div>
+        {s.earlyFlag && (
+          <div className="text-warning-foreground text-xs">{t("This is earlier than usual, so your chief scribe will see it flagged as early.")}</div>
+        )}
         {s.siteHasLocation && !s.clockOutAt && (
           <div className="text-muted-foreground flex items-center gap-1 text-xs">
             <MapPin className="size-3" aria-hidden /> {t("Your location is checked once when you tap.")}

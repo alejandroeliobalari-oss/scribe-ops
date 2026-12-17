@@ -5,6 +5,9 @@
 import { and, asc, eq, gte, lt, sql, type SQL } from "drizzle-orm";
 import {
   DEFAULT_ATTENDANCE_SETTINGS,
+  EARLY_CLOCK_IN_HARD_LIMIT_MINUTES,
+  earlyClockIn,
+  isWeekend,
   STARTER_TIME_CODES,
   attendanceState,
   timeCodeForShift,
@@ -28,6 +31,7 @@ import { db, newId, nowIso, schema, type DB } from "../db/client";
 import { ORG_TIMEZONE, dateIn } from "../assistant/util";
 import { getTimeOffRules } from "../portal/rules";
 import { getScheduleSettings } from "../shifts/warnings";
+import { getAttendancePolicy, listPayHolidays } from "../payroll/service";
 
 const { shifts, sites, providers, scribes, attendanceRecords: ar } = schema;
 const DAY_MS = 86_400_000;
@@ -130,7 +134,10 @@ export async function clockIn(d: DB, orgId: string, scribeId: string, shiftId: s
   const s = await clockShift(d, orgId, scribeId, shiftId);
   if (!s || s.status !== "assigned" || s.draft) throw new ClockError("not_found", "That shift isn't on your schedule.");
   const settings = await getAttendanceSettings(d, orgId);
-  if (now < Date.parse(s.startsAt) - settings.earlyMinutes * 60_000) throw new ClockError("too_early", `You can clock in from ${settings.earlyMinutes} minutes before the shift.`);
+  // Early clock-in guard (TIM7): earlier than the window is blocked, or allowed and flagged.
+  const policy = await getAttendancePolicy(d, orgId);
+  const early = earlyClockIn(s.startsAt, now, settings.earlyMinutes, policy.earlyClockIn);
+  if (!early.ok) throw new ClockError("too_early", `You can clock in from ${settings.earlyMinutes} minutes before the shift.`);
   if (now >= Date.parse(s.endsAt)) throw new ClockError("ended", "This shift has ended. Ask your chief scribe to fix your times.");
   const existing = await d.select().from(ar).where(and(eq(ar.shiftId, shiftId), eq(ar.orgId, orgId))).get();
   if (existing?.clockInAt) throw new ClockError("already_in", "You're already clocked in.");
@@ -144,6 +151,7 @@ export async function clockIn(d: DB, orgId: string, scribeId: string, shiftId: s
     farFromSite: far,
     status,
     lateMinutes,
+    earlyMinutes: early.flagged ? early.minutesEarly : 0,
     source: "clock" as const,
     timeCodeId: code?.id ?? null,
     providerId: s.providerId,
@@ -151,7 +159,7 @@ export async function clockIn(d: DB, orgId: string, scribeId: string, shiftId: s
   };
   if (existing) await d.update(ar).set(values).where(eq(ar.id, existing.id));
   else await d.insert(ar).values({ id: newId("att"), orgId, shiftId, scribeId, ...values });
-  return { clockInAt: at, status, lateMinutes, farFromSite: far, distanceMeters: distance };
+  return { clockInAt: at, status, lateMinutes, farFromSite: far, distanceMeters: distance, earlyMinutes: early.flagged ? early.minutesEarly : 0 };
 }
 
 export async function clockOut(d: DB, orgId: string, scribeId: string, shiftId: string, input: ClockInput, now = Date.now()) {
@@ -313,6 +321,7 @@ async function shiftsWithAttendance(d: DB, orgId: string, from: string, to: stri
         farFromSite: ar.farFromSite,
         note: ar.note,
         source: ar.source,
+        earlyMinutes: ar.earlyMinutes,
         id: ar.id,
       },
       timeCode: tc.name,
@@ -349,6 +358,7 @@ export async function attendanceList(d: DB, orgId: string, from: string, to: str
       distanceMeters: rec?.inDistanceM ?? null,
       farFromSite: rec?.farFromSite ?? false,
       note: rec?.note ?? null,
+      earlyMinutes: rec?.earlyMinutes ?? 0,
     };
   });
 }
@@ -493,14 +503,23 @@ export async function timesheet(d1: D1Database, orgId: string, period: { start: 
     });
   }
   const lines = buildTimesheet(inputs, schedule.weeklyHoursLimit);
+  // Holiday and weekend hours (TIM4), by the line's Site-local date.
+  const holidays = new Map((await listPayHolidays(d, orgId, period.start, period.end)).map((h) => [h.date, h.name]));
+  for (const l of lines) {
+    l.holiday = holidays.get(l.date) ?? null;
+    l.weekend = isWeekend(l.date);
+  }
   return { period, weeklyLimit: schedule.weeklyHoursLimit, lines, totals: timesheetTotals(lines), correctionsIncluded: corrections.ok };
 }
 
 /** The Scribe's Shifts they can clock in to or out of now (from earlyMinutes before, until 4 h after the end if still clocked in). */
 export async function portalClockShifts(d: DB, orgId: string, scribeId: string, now = Date.now()): Promise<PortalClock> {
   const settings = await getAttendanceSettings(d, orgId);
+  const policy = await getAttendancePolicy(d, orgId);
   const from = new Date(now - 16 * 3_600_000).toISOString();
-  const to = new Date(now + settings.earlyMinutes * 60_000).toISOString();
+  // TIM7 "flag": the Shift shows (and can be clocked in to) earlier than the window, flagged.
+  const ahead = policy.earlyClockIn === "flag" ? Math.max(settings.earlyMinutes, EARLY_CLOCK_IN_HARD_LIMIT_MINUTES) : settings.earlyMinutes;
+  const to = new Date(now + ahead * 60_000).toISOString();
   const rows = await d
     .select({
       shiftId: shifts.id,
@@ -574,6 +593,8 @@ export async function portalClockShifts(d: DB, orgId: string, scribeId: string, 
       clockOutAt: r.clockOutAt ?? null,
       status: r.status ?? null,
       siteHasLocation: settings.clockInMode !== "tap" && !r.precharted && r.lat != null,
+      // TIM7: clocking in now would be flagged as early.
+      earlyFlag: !r.clockInAt && earlyClockIn(r.startsAt, now, settings.earlyMinutes, policy.earlyClockIn).flagged,
     })),
   };
 }
