@@ -12,6 +12,7 @@ import { publish } from "../events/bus";
 import type { AppEnv } from "../env";
 import { assertRefs, badRequest } from "../shifts/service";
 import { generateAll, removePattern, syncPattern, type SyncOutcome } from "../shifts/generate";
+import { previewPattern, type PatternRow } from "../shifts/pattern-preview";
 import type { Context } from "hono";
 
 const t = schema.weeklyPatterns;
@@ -114,6 +115,27 @@ export const patternRoutes = new Hono<AppEnv>()
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "weekly_pattern", id, op: "delete" }));
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "shift", id: gone[0] ?? id, op: "delete" }));
     return c.body(null, 204);
+  })
+  /**
+   * Pattern change preview (SCH11): the future Shifts a new or edited regular schedule would
+   * add, move, reassign or remove, without saving anything. Body: the pattern fields, plus id when editing.
+   */
+  .post("/preview", requireAdmin(), async (c) => {
+    const body = (await c.req.json()) as Record<string, unknown>;
+    const id = typeof body.id === "string" ? body.id : null;
+    const input = WeeklyPatternInput.partial().parse(body);
+    const d = db(c.env.DB);
+    const orgId = c.var.user.orgId;
+    const before = id ? await d.select().from(t).where(and(eq(t.id, id), eq(t.orgId, orgId))).get() : undefined;
+    if (id && !before) return c.json({ error: "not_found" }, 404);
+    if (before) await assertProvider(c, before.providerId);
+    const full = before
+      ? { ...before, ...input }
+      : { ...REPEAT_DEFAULTS, ...WeeklyPatternInput.parse(body), id: "preview", orgId, createdAt: "" };
+    if (full.providerId) await assertProvider(c, full.providerId);
+    validate(full);
+    await assertRefs(d, orgId, full);
+    return c.json(await previewPattern(d, orgId, full as PatternRow, before));
   })
   /** Runs the generator for the whole org now (it also runs daily on the cron). Safe for any manager: it only fills in what patterns already say. */
   .post("/generate", requireAdmin(), async (c) => {
