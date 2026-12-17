@@ -63,7 +63,7 @@ function me(c: C): string | null {
 const live = (c: C, id: string) => c.executionCtx.waitUntil(emitLive(c.env, c.var.user.orgId, { entity: "scribe", id, op: "update" }));
 
 /** Public URL of a calendar feed (served by portal/feed.ts). */
-export const feedUrl = (apiUrl: string, token: string) => `${apiUrl.replace(/\/$/, "")}/feeds/scribe/${token}.ics`;
+export const feedUrl = (apiUrl: string, token: string) => `${apiUrl.replace(/\/$/, "")}/api/feeds/scribe/${token}.ics`;
 
 async function profile(c: C, scribeId: string): Promise<PortalProfile | null> {
   const s = await db(c.env.DB)
@@ -226,7 +226,7 @@ export const portalExtraRoutes = new Hono<AppEnv>()
     const d = db(c.env.DB);
     const doc = await d.select().from(docs).where(and(eq(docs.id, c.req.param("id")), eq(docs.orgId, orgId))).get();
     if (!doc) return notFound(c);
-    // Only for a Provider I'm scheduled with, from a week ago on (docs/adr/0013).
+    // Only for a Provider I'm scheduled with, from a week ago on (docs/adr/0014).
     const since = new Date(Date.now() - 7 * DAY_MS).toISOString();
     const works = await d
       .select({ id: shifts.id })

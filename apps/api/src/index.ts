@@ -54,8 +54,6 @@ app.onError((err, c) => {
 
 app.get("/health", (c) => c.json({ ok: true }));
 app.route("/auth", authRoutes);
-/** Private calendar feeds (POR1): public, the token in the URL is the secret. */
-app.route("/feeds", feedRoutes);
 
 /** Live sync: one WebSocket per client, fanned out by the org's LiveHub. */
 app.get("/live", requireUser(), (c) => hubFor(c.env, c.var.user.orgId).fetch(c.req.raw));
@@ -83,6 +81,8 @@ const api = new Hono<AppEnv>()
   .route("/notifications", notificationRoutes)
   .route("/time-off", timeOffRoutes)
   .route("/kudos", kudosRoutes)
+  // Private calendar feeds (POR1): no sign-in, the token in the URL is the secret.
+  .route("/feeds", feedRoutes)
   .route("/schedule", scheduleRoutes)
   .route("/calendar", calendarRoutes);
 app.route("/api", api);

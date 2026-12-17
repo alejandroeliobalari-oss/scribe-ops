@@ -1,5 +1,5 @@
 /**
- * Time Off Requests, the managers' side (docs/adr/0012, docs/adr/0013). Scribes ask from the
+ * Time Off Requests, the managers' side (docs/adr/0012, docs/adr/0014). Scribes ask from the
  * portal (routes/portal.ts). Chief Scribes see requests touching their Divisions' Providers.
  *
  * Mounted at /api/time-off:

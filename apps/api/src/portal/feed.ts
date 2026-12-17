@@ -4,7 +4,7 @@
  * is the secret: a random token per Scribe, revoked by resetting it in the portal. Shows
  * Provider, Site and times only; never patient information (docs/adr/0004).
  *
- *   GET /feeds/scribe/:token.ics
+ *   GET /api/feeds/scribe/:token.ics
  */
 import { Hono } from "hono";
 import { and, eq, gte, lte } from "drizzle-orm";
