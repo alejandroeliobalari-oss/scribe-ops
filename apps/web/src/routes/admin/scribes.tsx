@@ -25,6 +25,8 @@ import { useToast } from "@/components/toast";
 import { Checkbox } from "@/components/ui/checkbox";
 import { NativeSelect } from "@/components/ui/native-select";
 import { NotInSheetBadge, SheetButton, SheetProvenance, useSheetFlags } from "@/features/sheets/shared";
+import { useCan } from "@/lib/auth";
+import { SuggestChangeButton } from "@/features/team/change-request";
 
 type Selection = { mode: "new" } | { mode: "edit"; id: string } | null;
 
@@ -36,6 +38,7 @@ export function ScribesPage() {
   const [q, setQ] = useState("");
   const [showInactive, setShowInactive] = useState(false);
   const [selection, setSelection] = useState<Selection>(null);
+  const canEdit = useCan("edit_directory");
 
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -51,14 +54,20 @@ export function ScribesPage() {
     <div className="space-y-4">
       <PageHeader
         title="Scribes"
-        description="Contact details, Last Day Available and Site Training. Only admins see this page."
+        description={
+          canEdit
+            ? "Contact details, Last Day Available and Site Training. Scribes never see this page."
+            : "Contact details, Last Day Available and Site Training. Open a scribe to suggest a change to the Senior Chief Scribe."
+        }
         actions={
-          <div className="flex gap-2">
-            <SheetButton />
-            <Button onClick={() => (setSelection({ mode: "new" }), revealEditor())}>
-              <Plus /> Add scribe
-            </Button>
-          </div>
+          canEdit ? (
+            <div className="flex gap-2">
+              <SheetButton />
+              <Button onClick={() => (setSelection({ mode: "new" }), revealEditor())}>
+                <Plus /> Add scribe
+              </Button>
+            </div>
+          ) : undefined
         }
       />
       <div className="flex flex-wrap items-center gap-3">
@@ -109,6 +118,8 @@ export function ScribesPage() {
                         <div className="flex items-center gap-2 font-medium">
                           {s.name}
                           {!s.active && <Badge variant="secondary">Inactive</Badge>}
+                          {s.onProbation && <Badge variant="warning">Probation</Badge>}
+                          {s.soloFrom && s.soloFrom > todayIso() && <Badge variant="info">In training</Badge>}
                           {notInSheet.data?.has(s.id) && <NotInSheetBadge />}
                         </div>
                         <div className="text-muted-foreground text-xs">{s.workEmail}</div>
@@ -151,6 +162,8 @@ interface FormState {
   startDate: string;
   lastDayAvailable: string;
   active: boolean;
+  soloFrom: string;
+  onProbation: boolean;
 }
 
 const toForm = (s?: DirectoryScribe): FormState => ({
@@ -161,9 +174,13 @@ const toForm = (s?: DirectoryScribe): FormState => ({
   startDate: s?.startDate ?? "",
   lastDayAvailable: s?.lastDayAvailable ?? "",
   active: s?.active ?? true,
+  soloFrom: s?.soloFrom ?? "",
+  onProbation: s?.onProbation ?? false,
 });
 
 function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (createdId?: string) => void }) {
+  // Chief Scribes see the record read-only and suggest changes instead (docs/adr/0011).
+  const canEdit = useCan("edit_directory");
   const sites = useSites();
   const [form, setForm] = useState<FormState>(() => toForm(scribe));
   const [trainings, setTrainings] = useState<string[]>(scribe?.siteIds ?? []);
@@ -181,6 +198,8 @@ function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (cre
         startDate: form.startDate || null,
         lastDayAvailable: form.lastDayAvailable || null,
         active: form.active,
+        soloFrom: form.soloFrom || null,
+        onProbation: form.onProbation,
       };
       if (scribe) return patch<DirectoryScribe>(`/api/directory/scribes/${scribe.id}`, body);
       const created = await post<DirectoryScribe>("/api/directory/scribes", {
@@ -233,6 +252,7 @@ function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (cre
             save.mutate();
           }}
         >
+          <fieldset disabled={!canEdit} className="grid gap-3">
           <Field label="Name" htmlFor="s-name">
             <Input id="s-name" required autoFocus={!scribe} autoComplete="off" value={form.name} onChange={(e) => set("name", e.target.value)} />
           </Field>
@@ -262,6 +282,17 @@ function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (cre
             </div>
             {scribe && <LdaConfirmation lastDayAvailable={scribe.lastDayAvailable} ldaConfirmedAt={scribe.ldaConfirmedAt} />}
           </Field>
+          <Field label="Solo from" htmlFor="s-solo">
+            <Input id="s-solo" type="date" aria-describedby="s-solo-hint" value={form.soloFrom} onChange={(e) => set("soloFrom", e.target.value)} />
+            <p id="s-solo-hint" className="text-muted-foreground text-xs">First day working solo. Until then they're in training and can't pick up shifts. Leave empty if they're past training.</p>
+          </Field>
+          <label className="flex items-start gap-2 text-sm">
+            <Checkbox className="mt-0.5" checked={form.onProbation} onChange={(e) => set("onProbation", e.target.checked)} />
+            <span>
+              On probation
+              <span className="text-muted-foreground block text-xs">Can't pick up open or posted shifts in the portal.</span>
+            </span>
+          </label>
           <label className="flex items-start gap-2 text-sm">
             <Checkbox className="mt-0.5" checked={form.active} onChange={(e) => set("active", e.target.checked)} />
             <span>
@@ -274,17 +305,26 @@ function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (cre
               <SiteChecklist sites={sites.data ?? []} value={trainings} onChange={setTrainings} />
             </Field>
           )}
+          </fieldset>
           {save.isError && (
             <Alert variant="destructive">
               <AlertDescription>{errorMessage(save.error)}</AlertDescription>
             </Alert>
           )}
-          <div className="flex items-center gap-2">
-            <Button type="submit" loading={save.isPending}>
-              {scribe ? "Save changes" : "Add scribe"}
-            </Button>
-            <Button type="button" variant="ghost" onClick={() => onDone()}>Cancel</Button>
-          </div>
+          {canEdit ? (
+            <div className="flex items-center gap-2">
+              <Button type="submit" loading={save.isPending}>
+                {scribe ? "Save changes" : "Add scribe"}
+              </Button>
+              <Button type="button" variant="ghost" onClick={() => onDone()}>Cancel</Button>
+            </div>
+          ) : (
+            scribe && (
+              <div>
+                <SuggestChangeButton target={{ about: "scribe", scribeId: scribe.id, name: scribe.name }} />
+              </div>
+            )
+          )}
         </form>
 
         {scribe && <SheetProvenance kind="scribes" id={scribe.id} />}
@@ -293,11 +333,13 @@ function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (cre
             <Separator className="my-4" />
             <div className="grid gap-2">
               <div className="text-sm font-medium">Site Training</div>
-              <p className="text-muted-foreground text-xs">Scribes can only request or claim Open Shifts at sites they're trained for. Changes save as you tick.</p>
+              <p className="text-muted-foreground text-xs">
+                Trained scribes are listed first when you assign a shift at that site.{canEdit ? " Changes save as you tick." : ""}
+              </p>
               <SiteChecklist
                 sites={sites.data ?? []}
                 value={trainings}
-                disabled={saveTrainings.isPending}
+                disabled={!canEdit || saveTrainings.isPending}
                 onChange={(next) => {
                   setTrainings(next);
                   saveTrainings.mutate(next);
@@ -310,4 +352,10 @@ function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (cre
       </CardContent>
     </Card>
   );
+}
+
+/** Today's date (YYYY-MM-DD) on this device, for the "In training" badge. */
+function todayIso() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }

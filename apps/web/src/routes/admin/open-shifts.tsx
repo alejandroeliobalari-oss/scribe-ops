@@ -1,21 +1,29 @@
 /**
  * Owned by workstream: Open shifts, requests and WhatsApp.
- * Admin Open Shifts board: Drop Requests to decide, Open Shifts with Fill Mode and Shift Requests,
- * and the WhatsApp Announcement composer.
+ * Admin Open Shifts board: Time-Off (Drop) Requests to decide, Open Shifts with Fill Mode,
+ * Shifts that Scribes Posted for pickup, the Shift Requests on both, a quick "Assign scribe"
+ * picker, and the WhatsApp Announcement composer. Scribes act in the scribe portal.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CheckCircle2, Megaphone, PhoneOff } from "lucide-react";
-import { FILL_MODE_LABEL, FILL_MODES, formatShiftWhen, type FillMode, type OpenShiftView, type ShiftRequestView } from "@scribe-ops/shared";
+import { BadgeDollarSign, CheckCircle2, Megaphone, PhoneOff } from "lucide-react";
+import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { FILL_MODE_LABEL, FILL_MODES, formatShiftWhen, type CalendarLookups, type FillMode, type OpenShiftView, type ShiftRequestView } from "@scribe-ops/shared";
 import { PageHeader, SectionHeader } from "@/components/placeholder-page";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { useToast } from "@/components/toast";
+import { ShiftWarnings } from "@/features/shifts/warnings";
+import { centsToDollars, dollarsToCents, ShiftPerks } from "@/features/shifts/perks";
 import { timeAgo } from "@/components/assistant/api";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { NativeSelect } from "@/components/ui/native-select";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { useLookups } from "@/features/calendar/lib";
+import { ScribeOptions } from "@/features/calendar/parts";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { AnnouncementComposer } from "@/features/open-shifts/announcement-composer";
@@ -26,6 +34,7 @@ export function AdminOpenShiftsPage() {
   const requests = useShiftRequests();
   const drops = useDropRequests();
   const actions = useOpenShiftActions();
+  const lookups = useLookups();
   const toast = useToast();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [composing, setComposing] = useState(false);
@@ -57,13 +66,14 @@ export function AdminOpenShiftsPage() {
     errorMessage(actions.approveDrop.error) ??
     errorMessage(actions.denyRequest.error) ??
     errorMessage(actions.denyDrop.error) ??
+    errorMessage(actions.assign.error) ??
     errorMessage(actions.setFillMode.error);
 
   return (
     <div className="space-y-4">
       <PageHeader
         title="Open Shifts"
-        description="Shifts with no scribe. Pick who gets each one, or let the first trained scribe claim it."
+        description="Shifts with no scribe, and shifts scribes posted for someone else to take. Pick who gets each one, or let scribes ask in the portal."
         actions={
           <>
             {shifts.length > 0 && chosen.length === 0 && (
@@ -90,7 +100,7 @@ export function AdminOpenShiftsPage() {
 
       {(drops.data?.length ?? 0) > 0 && (
         <section className="space-y-2">
-          <SectionHeader title="Drop Requests" description="Scribes asking to come off a shift. Approving opens the shift." />
+          <SectionHeader title="Time-off requests" description="Scribes asking to come off a shift. Approving opens the shift." />
           <Card className="py-0">
             <CardContent className="divide-y px-0">
               {drops.data?.map((d) => (
@@ -114,7 +124,7 @@ export function AdminOpenShiftsPage() {
                       size="sm"
                       variant="outline"
                       loading={actions.denyDrop.isPending && actions.denyDrop.variables === d.id}
-                      onClick={() => actions.denyDrop.mutate(d.id, { onSuccess: () => toast(`Drop Request denied. ${d.scribeName} keeps the shift.`) })}
+                      onClick={() => actions.denyDrop.mutate(d.id, { onSuccess: () => toast(`Time off denied. ${d.scribeName} keeps the shift.`) })}
                     >
                       Deny
                     </Button>
@@ -152,7 +162,7 @@ export function AdminOpenShiftsPage() {
             {open.isError && <QueryError message="Couldn't load Open Shifts." onRetry={() => open.refetch()} />}
             {open.data?.length === 0 && (
               <EmptyState icon={CheckCircle2} title="Every shift has a scribe">
-                Shifts show up here when they have no scribe, for example after you approve a Drop Request.
+                Shifts show up here when they have no scribe, or when a scribe posts one for pickup.
               </EmptyState>
             )}
             {shifts.map((s) => (
@@ -160,6 +170,7 @@ export function AdminOpenShiftsPage() {
                 key={s.id}
                 shift={s}
                 requests={byShift.get(s.id) ?? []}
+                scribes={lookups.data?.scribes ?? []}
                 selected={selected.has(s.id)}
                 onToggle={() => toggle(s.id)}
                 actions={actions}
@@ -176,6 +187,7 @@ export function AdminOpenShiftsPage() {
 function OpenShiftRow({
   shift: s,
   requests,
+  scribes,
   selected,
   onToggle,
   actions,
@@ -183,6 +195,7 @@ function OpenShiftRow({
 }: {
   shift: OpenShiftView;
   requests: ShiftRequestView[];
+  scribes: CalendarLookups["scribes"];
   selected: boolean;
   onToggle: () => void;
   actions: ReturnType<typeof useOpenShiftActions>;
@@ -197,8 +210,15 @@ function OpenShiftRow({
           <div className="text-muted-foreground text-xs">
             {s.providerName} · {s.siteName}
           </div>
+          {(s.incentiveCents || s.precharted) && (
+            <div className="mt-1 flex flex-wrap gap-1.5">
+              <ShiftPerks s={s} />
+            </div>
+          )}
         </div>
-        {s.fillMode === "request" &&
+        <PerksButton shift={s} actions={actions} toast={toast} />
+        {s.postedBy && <Badge variant="warning">Posted by {s.postedBy.name}</Badge>}
+        {(s.postedBy || s.fillMode === "request") &&
           (requests.length ? (
             <Badge variant="info">
               {requests.length} {requests.length === 1 ? "request" : "requests"}
@@ -206,20 +226,41 @@ function OpenShiftRow({
           ) : (
             <span className="text-muted-foreground text-xs">No requests yet</span>
           ))}
+        {!s.postedBy && (
+          <NativeSelect
+            aria-label={`Fill Mode for ${formatShiftWhen(s)}`}
+            title="Fill Mode"
+            value={s.fillMode}
+            disabled={actions.setFillMode.isPending}
+            onChange={(e) => actions.setFillMode.mutate({ id: s.id, fillMode: e.target.value as FillMode })}
+          >
+            {FILL_MODES.map((m) => (
+              <option key={m} value={m}>
+                {FILL_MODE_LABEL[m]}
+              </option>
+            ))}
+          </NativeSelect>
+        )}
         <NativeSelect
-          aria-label={`Fill Mode for ${formatShiftWhen(s)}`}
-          title="Fill Mode"
-          value={s.fillMode}
-          disabled={actions.setFillMode.isPending}
-          onChange={(e) => actions.setFillMode.mutate({ id: s.id, fillMode: e.target.value as FillMode })}
+          aria-label={`Assign a scribe to ${formatShiftWhen(s)}`}
+          value=""
+          disabled={actions.assign.isPending || scribes.length === 0}
+          onChange={(e) => {
+            const scribeId = e.target.value;
+            const name = scribes.find((x) => x.id === scribeId)?.name ?? "the scribe";
+            if (scribeId) actions.assign.mutate({ shiftId: s.id, scribeId }, { onSuccess: () => toast(`Assigned to ${name}`) });
+          }}
         >
-          {FILL_MODES.map((m) => (
-            <option key={m} value={m}>
-              {FILL_MODE_LABEL[m]}
-            </option>
-          ))}
+          <NativeSelectOption value="">Assign scribe…</NativeSelectOption>
+          <ScribeOptions scribes={scribes.filter((x) => x.id !== s.postedBy?.scribeId)} siteId={s.siteId} />
         </NativeSelect>
       </div>
+      {s.postedBy && (
+        <p className="text-muted-foreground mt-1 text-xs sm:ml-7">{s.postedBy.name} keeps this shift until you give it to someone else.</p>
+      )}
+      {!s.postedBy && s.fillMode === "first_claim" && (
+        <p className="text-muted-foreground mt-1 text-xs sm:ml-7">The first scribe to claim it in the portal gets it.</p>
+      )}
       {requests.length > 0 && (
         <ul className="mt-2 space-y-1.5 sm:ml-7" aria-label="Shift Requests">
           {requests.map((r) => (
@@ -229,6 +270,7 @@ function OpenShiftRow({
                 <span className="text-muted-foreground ml-2 text-xs" title={new Date(r.createdAt).toLocaleString()}>
                   asked {timeAgo(r.createdAt)}
                 </span>
+                <ShiftWarnings warnings={r.warnings} className="mt-1" />
               </span>
               <span className="flex gap-1.5">
                 <Button
@@ -251,9 +293,80 @@ function OpenShiftRow({
           ))}
         </ul>
       )}
-      {s.fillMode === "first_claim" && (
-        <p className="text-muted-foreground mt-1 text-xs sm:ml-7">The first scribe trained for {s.siteName} to claim it gets it.</p>
-      )}
     </div>
+  );
+}
+
+/** Set a Shift Incentive and the Precharted flag from the board. */
+function PerksButton({
+  shift: s,
+  actions,
+  toast,
+}: {
+  shift: OpenShiftView;
+  actions: ReturnType<typeof useOpenShiftActions>;
+  toast: ReturnType<typeof useToast>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [bonus, setBonus] = useState("");
+  const [note, setNote] = useState("");
+  const [precharted, setPrecharted] = useState(false);
+  const start = () => {
+    setBonus(centsToDollars(s.incentiveCents));
+    setNote(s.incentiveNote ?? "");
+    setPrecharted(s.precharted);
+    setOpen(true);
+  };
+  return (
+    <>
+      <Button variant="outline" size="sm" onClick={start} aria-label={`Bonus and precharting for ${formatShiftWhen(s)}`}>
+        <BadgeDollarSign /> Bonus
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen} className="sm:max-w-sm">
+        <form
+          className="space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const cents = dollarsToCents(bonus);
+            actions.setPerks.mutate(
+              { shiftId: s.id, incentiveCents: cents, incentiveNote: cents ? note.trim() || null : null, precharted },
+              {
+                onSuccess: () => {
+                  toast("Saved");
+                  setOpen(false);
+                },
+              },
+            );
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>Bonus and precharting</DialogTitle>
+            <DialogDescription>{formatShiftWhen(s)} · {s.providerName}. Scribes see both when picking up.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1">
+            <Label htmlFor={`bonus-${s.id}`}>Bonus ($)</Label>
+            <Input id={`bonus-${s.id}`} inputMode="decimal" placeholder="None" value={bonus} onChange={(e) => setBonus(e.target.value)} />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor={`bonus-note-${s.id}`}>Bonus note (optional)</Label>
+            <Input
+              id={`bonus-note-${s.id}`}
+              maxLength={120}
+              disabled={!dollarsToCents(bonus)}
+              placeholder="e.g. per hour, or if picked up by Friday"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </div>
+          <label className="flex items-center gap-2 text-sm">
+            <Checkbox checked={precharted} onChange={(e) => setPrecharted(e.target.checked)} /> Precharted
+          </label>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button type="submit" loading={actions.setPerks.isPending}>Save</Button>
+          </DialogFooter>
+        </form>
+      </Dialog>
+    </>
   );
 }

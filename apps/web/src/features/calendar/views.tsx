@@ -1,7 +1,7 @@
 /** Week and day views of the Shift calendar. Owned by workstream: Shift calendar and weekly patterns. */
-import { CalendarPlus, Plus, Repeat } from "lucide-react";
+import { BadgeDollarSign, CalendarPlus, FileCheck2, Plus, Repeat } from "lucide-react";
 import type { ShiftView } from "@scribe-ops/shared";
-import { addDays } from "@scribe-ops/shared";
+import { addDays, describeIncentive } from "@scribe-ops/shared";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -20,7 +20,8 @@ function byDay(shifts: ShiftView[]) {
 /** What a screen reader hears for one shift, since the chip's lines are visual. */
 function shiftLabel(s: ShiftView) {
   const who = s.status === "open" ? "open, no scribe" : s.status === "cancelled" ? "cancelled" : `scribe ${s.scribeName}`;
-  return `${formatRange(s)}, ${s.providerName}, ${s.siteName}, ${who}`;
+  const perks = [s.incentiveCents ? describeIncentive(s) : null, s.precharted ? "precharted" : null].filter(Boolean).join(", ");
+  return `${formatRange(s)}, ${s.providerName}, ${s.siteName}, ${who}${perks ? `, ${perks}` : ""}`;
 }
 
 function ShiftChip({ shift, onOpen }: { shift: ShiftView; onOpen: (s: ShiftView) => void }) {
@@ -41,6 +42,8 @@ function ShiftChip({ shift, onOpen }: { shift: ShiftView; onOpen: (s: ShiftView)
       <div className={cn("flex items-center gap-1 font-medium tabular-nums", cancelled && "line-through")}>
         <span className="truncate">{formatRange(shift)}</span>
         {shift.patternId && <Repeat className="text-muted-foreground size-3 shrink-0" aria-hidden />}
+        {shift.incentiveCents ? <BadgeDollarSign className="text-success size-3.5 shrink-0" aria-hidden /> : null}
+        {shift.precharted && <FileCheck2 className="text-info size-3.5 shrink-0" aria-hidden />}
       </div>
       <div className="truncate">{shift.providerName}</div>
       <div className="text-muted-foreground truncate">{shift.siteName}</div>

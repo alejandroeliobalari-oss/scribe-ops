@@ -1,4 +1,4 @@
-import { lazy } from "react";
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { BrandMark } from "@/components/brand";
 import { ConfirmProvider } from "@/components/confirm";
@@ -19,12 +19,16 @@ const MeetingsPage = lazy(() => import("@/routes/admin/meetings").then((m) => ({
 const TemplatesPage = lazy(() => import("@/routes/admin/templates").then((m) => ({ default: m.TemplatesPage })));
 const MetricsPage = lazy(() => import("@/routes/admin/metrics").then((m) => ({ default: m.MetricsPage })));
 const SettingsPage = lazy(() => import("@/routes/admin/settings").then((m) => ({ default: m.SettingsPage })));
+const ActivityPage = lazy(() => import("@/routes/admin/activity").then((m) => ({ default: m.ActivityPage })));
+const AvailabilityPage = lazy(() => import("@/routes/admin/availability").then((m) => ({ default: m.AvailabilityPage })));
+const PortalAvailabilityPage = lazy(() => import("@/portal/availability").then((m) => ({ default: m.PortalAvailabilityPage })));
 const ReviewPage = lazy(() => import("@/routes/admin/review").then((m) => ({ default: m.ReviewPage })));
 const TasksPage = lazy(() => import("@/routes/admin/tasks").then((m) => ({ default: m.TasksPage })));
+const SharePage = lazy(() => import("@/routes/admin/share").then((m) => ({ default: m.SharePage })));
+const PortalShell = lazy(() => import("@/portal/portal-shell").then((m) => ({ default: m.PortalShell })));
+const PortalSchedulePage = lazy(() => import("@/portal/schedule").then((m) => ({ default: m.SchedulePage })));
+const PortalPickupPage = lazy(() => import("@/portal/pickup").then((m) => ({ default: m.PickupPage })));
 const SheetsPage = lazy(() => import("@/routes/admin/sheets").then((m) => ({ default: m.SheetsPage })));
-const MyShiftsPage = lazy(() => import("@/routes/scribe/my-shifts").then((m) => ({ default: m.MyShiftsPage })));
-const ScribeOpenShiftsPage = lazy(() => import("@/routes/scribe/open-shifts").then((m) => ({ default: m.ScribeOpenShiftsPage })));
-const ProviderDocsPage = lazy(() => import("@/routes/scribe/provider-docs").then((m) => ({ default: m.ProviderDocsPage })));
 
 export function App() {
   const me = useMeQuery();
@@ -65,33 +69,40 @@ export function App() {
         </Routes>
       ) : (
         <MeProvider me={me.data}>
-          <Routes>
-            <Route element={<AppShell />}>
-              {me.data.role === "admin" ? (
-                <>
-                  <Route index element={<CalendarPage />} />
-                  <Route path="open-shifts" element={<AdminOpenShiftsPage />} />
-                  <Route path="review" element={<ReviewPage />} />
-                  <Route path="tasks" element={<TasksPage />} />
-                  <Route path="scribes" element={<ScribesPage />} />
-                  <Route path="providers" element={<ProvidersPage />} />
-                  <Route path="sheets" element={<SheetsPage />} />
-                  <Route path="sites" element={<SitesPage />} />
-                  <Route path="meetings" element={<MeetingsPage />} />
-                  <Route path="templates" element={<TemplatesPage />} />
-                  <Route path="metrics" element={<MetricsPage />} />
-                  <Route path="settings" element={<SettingsPage />} />
-                </>
-              ) : (
-                <>
-                  <Route index element={<MyShiftsPage />} />
-                  <Route path="open-shifts" element={<ScribeOpenShiftsPage />} />
-                  <Route path="provider-docs" element={<ProviderDocsPage />} />
-                </>
-              )}
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Route>
-          </Routes>
+          {me.data.role === "scribe" ? (
+            // Scribes only ever see the portal (docs/adr/0009); the API keeps every other route admin-only.
+            <Suspense fallback={null}>
+              <Routes>
+                <Route element={<PortalShell />}>
+                  <Route index element={<PortalSchedulePage />} />
+                  <Route path="open-shifts" element={<PortalPickupPage />} />
+                  <Route path="availability" element={<PortalAvailabilityPage />} />
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Route>
+              </Routes>
+            </Suspense>
+          ) : (
+            <Routes>
+              <Route element={<AppShell />}>
+                <Route index element={<CalendarPage />} />
+                <Route path="open-shifts" element={<AdminOpenShiftsPage />} />
+                <Route path="review" element={<ReviewPage />} />
+                <Route path="tasks" element={<TasksPage />} />
+                <Route path="scribes" element={<ScribesPage />} />
+                <Route path="providers" element={<ProvidersPage />} />
+                <Route path="sheets" element={<SheetsPage />} />
+                <Route path="sites" element={<SitesPage />} />
+                <Route path="meetings" element={<MeetingsPage />} />
+                <Route path="templates" element={<TemplatesPage />} />
+                <Route path="metrics" element={<MetricsPage />} />
+                <Route path="activity" element={<ActivityPage />} />
+                <Route path="availability" element={<AvailabilityPage />} />
+                <Route path="settings" element={<SettingsPage />} />
+                <Route path="share" element={<SharePage />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Route>
+            </Routes>
+          )}
         </MeProvider>
       )}
     </BrowserRouter>

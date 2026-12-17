@@ -6,7 +6,10 @@ const row = {
   id: "shf_1", orgId: "org", providerId: "prv", siteId: "site", scribeId: "scr_1" as string | null,
   startsAt: "2027-01-04T13:00:00.000Z", endsAt: "2027-01-04T22:00:00.000Z", status: "assigned" as const,
   fillMode: "request" as const, patternId: "pat", patternStartsAt: "2027-01-04T13:00:00.000Z" as string | null,
-  isException: false, openedAt: null, filledAt: null, notes: null, createdAt: "",
+  isException: false, openedAt: null, filledAt: null, postedAt: null,
+    incentiveCents: null,
+    incentiveNote: null,
+    precharted: false, notes: null, createdAt: "",
 };
 
 describe("scribeChangeEvents", () => {

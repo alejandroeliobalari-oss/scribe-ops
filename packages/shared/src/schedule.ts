@@ -7,7 +7,7 @@
  * without a date library, using Intl, so they run in Workers and browsers.
  */
 import { z } from "zod";
-import { FillMode } from "./domain";
+import { FillMode, IncentiveCents, IncentiveNote } from "./domain";
 
 /** How far ahead the generator materialises Shifts from Weekly Patterns. */
 export const GENERATION_WEEKS = 8;
@@ -36,6 +36,9 @@ export const ShiftPatch = z
     endsAt: isoDateTime,
     fillMode: FillMode,
     notes: z.string().nullable(),
+    incentiveCents: IncentiveCents.nullable(),
+    incentiveNote: IncentiveNote.nullable(),
+    precharted: z.boolean(),
     /** "cancelled" cancels the Shift; "active" restores it (status follows scribeId). */
     state: z.enum(["active", "cancelled"]),
   })
@@ -59,6 +62,9 @@ export interface ShiftView {
   patternId: string | null;
   isException: boolean;
   notes: string | null;
+  incentiveCents: number | null;
+  incentiveNote: string | null;
+  precharted: boolean;
 }
 
 /** A Weekly Pattern with the names the patterns list shows. */

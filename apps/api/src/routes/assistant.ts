@@ -1,9 +1,11 @@
-/** Owned by workstream: AI assistant: LDA, inbox and Review Queue. Review Queue (suggestions), LDA requests, departures. */
+/**
+ * The Review Queue and sending LDA Requests change Scribe records, so they need edit_directory
+ * (senior roles, docs/adr/0011); every manager can read who is due or leaving. Owned by workstream: AI assistant: LDA, inbox and Review Queue. Review Queue (suggestions), LDA requests, departures. */
 import { Hono } from "hono";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { ApproveSuggestionInput, AssistantSettingsInput, SuggestionPayload, type AssistantStatus, type SuggestionView } from "@scribe-ops/shared";
-import { requireAdmin } from "../auth/session";
+import { requireManager } from "../auth/session";
 import { db, newId, nowIso, schema } from "../db/client";
 import { emitLive } from "../live/hub";
 import { getGoogleAccessToken } from "../google/token";
@@ -95,7 +97,7 @@ const StatusFilter = z.enum(["pending", "approved", "rejected", "expired"]).defa
 
 export const assistantRoutes = new Hono<AppEnv>()
   // ---- Review Queue ----
-  .get("/suggestions", requireAdmin(), async (c) => {
+  .get("/suggestions", requireManager("edit_directory"), async (c) => {
     const status = StatusFilter.parse(c.req.query("status") ?? undefined);
     const orgId = c.var.user.orgId;
     const rows = await db(c.env.DB)
@@ -106,14 +108,14 @@ export const assistantRoutes = new Hono<AppEnv>()
       .limit(200);
     return c.json(await toViews(c.env, orgId, rows));
   })
-  .get("/suggestions/count", requireAdmin(), async (c) => {
+  .get("/suggestions/count", requireManager("edit_directory"), async (c) => {
     const rows = await db(c.env.DB)
       .select({ id: t.id })
       .from(t)
       .where(and(eq(t.orgId, c.var.user.orgId), eq(t.status, "pending")));
     return c.json({ pending: rows.length });
   })
-  .post("/suggestions/:id/approve", requireAdmin(), async (c) => {
+  .post("/suggestions/:id/approve", requireManager("edit_directory"), async (c) => {
     const input = ApproveSuggestionInput.parse(await c.req.json().catch(() => ({})));
     const id = c.req.param("id");
     const { orgId, userId } = c.var.user;
@@ -156,7 +158,7 @@ export const assistantRoutes = new Hono<AppEnv>()
       throw e;
     }
   })
-  .post("/suggestions/:id/reject", requireAdmin(), async (c) => {
+  .post("/suggestions/:id/reject", requireManager("edit_directory"), async (c) => {
     const id = c.req.param("id");
     const { orgId, userId } = c.var.user;
     const res = await db(c.env.DB)
@@ -170,13 +172,13 @@ export const assistantRoutes = new Hono<AppEnv>()
   })
 
   // ---- Inbox ----
-  .post("/inbox/run", requireAdmin(), async (c) => {
+  .post("/inbox/run", requireManager("edit_directory"), async (c) => {
     const res = await processInbox(c.env, c.var.user.orgId, c.env.AI as unknown as AiRunner);
     return c.json(res);
   })
 
   // ---- Settings and status ----
-  .get("/status", requireAdmin(), async (c) => {
+  .get("/status", requireManager("edit_directory"), async (c) => {
     const orgId = c.var.user.orgId;
     const s = await getSettings(c.env, orgId);
     const body: AssistantStatus = {
@@ -190,17 +192,17 @@ export const assistantRoutes = new Hono<AppEnv>()
     };
     return c.json(body);
   })
-  .put("/settings", requireAdmin(), async (c) => {
+  .put("/settings", requireManager("settings"), async (c) => {
     const input = AssistantSettingsInput.partial().parse(await c.req.json());
     const s = await updateSettings(c.env, c.var.user.orgId, input);
     return c.json(s);
   })
 
   // ---- LDA Requests ----
-  .get("/lda-requests/due", requireAdmin(), async (c) => c.json(await findDue(c.env, c.var.user.orgId)))
-  .post("/lda-requests/send", requireAdmin(), async (c) => c.json(await sendDueLdaRequests(c.env, c.var.user.orgId)))
+  .get("/lda-requests/due", requireManager(), async (c) => c.json(await findDue(c.env, c.var.user.orgId)))
+  .post("/lda-requests/send", requireManager("edit_directory"), async (c) => c.json(await sendDueLdaRequests(c.env, c.var.user.orgId)))
   /** Records an LDA Request the Admin sent by hand from a compose link. */
-  .post("/lda-requests/:scribeId/mark-sent", requireAdmin(), async (c) => {
+  .post("/lda-requests/:scribeId/mark-sent", requireManager("edit_directory"), async (c) => {
     const orgId = c.var.user.orgId;
     const scribeId = c.req.param("scribeId");
     const s = await db(c.env.DB)
@@ -214,7 +216,7 @@ export const assistantRoutes = new Hono<AppEnv>()
   })
 
   // ---- Departures ("Leaving soon") ----
-  .get("/departures", requireAdmin(), async (c) => {
+  .get("/departures", requireManager(), async (c) => {
     const days = z.coerce.number().int().min(1).max(365).default(90).parse(c.req.query("days") ?? undefined);
     return c.json(await getDepartures(c.env, c.var.user.orgId, days));
   });

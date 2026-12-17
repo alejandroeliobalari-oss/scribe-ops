@@ -16,6 +16,7 @@ export const PLACEHOLDERS = [
   { key: "site.name", label: "Site name", sample: "North Clinic" },
   { key: "booking.link", label: "Booking Link", sample: "https://app.example.com/book/abc123" },
   { key: "scribe.lda", label: "Scribe LDA", sample: "Friday, Mar 12" },
+  { key: "picked_up_by.name", label: "Scribe who picked up the shift", sample: "Jordan Lee" },
   { key: "admin.name", label: "Your name", sample: "Ale" },
 ] as const;
 export type PlaceholderKey = (typeof PLACEHOLDERS)[number]["key"];
@@ -145,6 +146,28 @@ Just reply to this email with the date, or let me know if you're not planning to
 Thanks,
 {{admin.name}}`,
   },
+  pickup_confirmation: {
+    name: "Pickup confirmation",
+    description: "Sent automatically to a Scribe's personal email when they get a shift they picked up in the scribe portal.",
+    subject: "You're confirmed for {{shift.date}} at {{site.name}}",
+    body: `Hi {{scribe.first_name}},
+
+You're confirmed for the shift you picked up: {{shift.date}}, {{shift.time}} at {{site.name}} with {{provider.name}}. It's on your schedule in the scribe portal.
+
+Thanks,
+{{admin.name}}`,
+  },
+  posted_shift_taken: {
+    name: "Posted shift taken",
+    description: "Sent automatically to a Scribe when another Scribe takes the shift they posted for pickup.",
+    subject: "Your shift on {{shift.date}} was picked up",
+    body: `Hi {{scribe.first_name}},
+
+{{picked_up_by.name}} picked up the shift you posted: {{shift.date}}, {{shift.time}} at {{site.name}} with {{provider.name}}. You're no longer on it.
+
+Thanks,
+{{admin.name}}`,
+  },
 };
 
 /** Which placeholders each system template can fill when it is sent automatically. */
@@ -154,6 +177,8 @@ export const SYSTEM_TEMPLATE_PLACEHOLDERS: Record<EmailTemplateSystemKey, Placeh
   shift_reminder: ["scribe.name", "scribe.first_name", "provider.name", "shift.date", "shift.time", "site.name", "admin.name"],
   booking_invite: ["scribe.name", "scribe.first_name", "booking.link", "admin.name"],
   lda_request: ["scribe.name", "scribe.first_name", "scribe.lda", "admin.name"],
+  pickup_confirmation: ["scribe.name", "scribe.first_name", "provider.name", "shift.date", "shift.time", "site.name", "admin.name"],
+  posted_shift_taken: ["scribe.name", "scribe.first_name", "picked_up_by.name", "provider.name", "shift.date", "shift.time", "site.name", "admin.name"],
 };
 
 // ---- API contract -------------------------------------------------------
@@ -202,6 +227,8 @@ const hhmm = z.string().regex(/^\d{2}:\d{2}$/, "HH:MM");
 export const EmailSettingsInput = z.object({
   providerNoticesOn: z.boolean(),
   shiftRemindersOn: z.boolean(),
+  /** Emails when a Scribe gets a shift they picked up: to them, and to the Scribe who posted it. */
+  pickupEmailsOn: z.boolean(),
   reminderHour: z.number().int().min(0).max(23),
   bookingWeekdays: z.array(z.number().int().min(0).max(6)).min(1),
   bookingStartTime: hhmm,
@@ -223,7 +250,7 @@ export type EmailStatus = z.infer<typeof EmailStatus>;
 
 export const OutboxEmail = z.object({
   id: z.string(),
-  kind: z.enum(["manual", "provider_notice", "shift_reminder", "booking_invite"]),
+  kind: z.enum(["manual", "provider_notice", "shift_reminder", "booking_invite", "pickup_email"]),
   toEmail: z.string(),
   toName: z.string().nullable(),
   subject: z.string(),

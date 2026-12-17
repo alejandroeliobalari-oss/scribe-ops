@@ -4,7 +4,11 @@
  */
 import { z } from "zod";
 
-export const ROLES = ["admin", "scribe"] as const;
+/**
+ * Who a user is in Roster. Scribes only use the scribe portal (docs/adr/0009); the three
+ * manager roles use the admin app, with what they may do and see set in access.ts (docs/adr/0011).
+ */
+export const ROLES = ["account_manager", "senior_chief", "chief_scribe", "scribe"] as const;
 export const Role = z.enum(ROLES);
 export type Role = z.infer<typeof Role>;
 
@@ -30,6 +34,8 @@ export const AUTOMATION_KINDS = [
   "lda_request",
   "suggestion_approved",
   "task_from_email",
+  "task_from_whatsapp",
+  "pickup_email",
 ] as const;
 export const AutomationKind = z.enum(AUTOMATION_KINDS);
 export type AutomationKind = z.infer<typeof AutomationKind>;
@@ -56,6 +62,8 @@ export const ProviderInput = z.object({
   phone: z.string().optional(),
   specialty: z.string().optional(),
   siteIds: z.array(id).default([]),
+  /** The Division whose Chief Scribes run this Provider's Shifts; null = senior roles only (docs/adr/0011). */
+  divisionId: id.nullable().optional(),
 });
 export const Provider = ProviderInput.extend({ id, orgId: id });
 export type Provider = z.infer<typeof Provider>;
@@ -71,6 +79,10 @@ export const ScribeInput = z.object({
   /** Last Day Available (LDA): last day before the scribe leaves. */
   lastDayAvailable: isoDate.nullable().optional(),
   active: z.boolean().default(true),
+  /** First solo day; before it the Scribe is In Training and can't pick up shifts. Null = not in training. */
+  soloFrom: isoDate.nullable().optional(),
+  /** On Probation: can't pick up shifts. */
+  onProbation: z.boolean().default(false),
 });
 export const Scribe = ScribeInput.extend({ id, orgId: id, userId: id.nullable(), ldaConfirmedAt: isoDateTime.nullable() });
 export type Scribe = z.infer<typeof Scribe>;
@@ -108,6 +120,21 @@ export const WeeklyPatternInput = z.object({
 export const WeeklyPattern = WeeklyPatternInput.extend({ id, orgId: id });
 export type WeeklyPattern = z.infer<typeof WeeklyPattern>;
 
+/** Shift Incentive: extra pay in cents (up to $10,000). */
+export const IncentiveCents = z.number().int().min(1).max(1_000_000);
+export const IncentiveNote = z.string().trim().max(120);
+
+/** "$50" or "$12.50". */
+export function formatIncentive(cents: number): string {
+  return `$${cents % 100 === 0 ? (cents / 100).toLocaleString("en-US") : (cents / 100).toFixed(2)}`;
+}
+
+/** "+$50 bonus (per hour)". */
+export function describeIncentive(s: { incentiveCents: number | null; incentiveNote?: string | null }): string | null {
+  if (!s.incentiveCents) return null;
+  return `+${formatIncentive(s.incentiveCents)} bonus${s.incentiveNote ? ` (${s.incentiveNote})` : ""}`;
+}
+
 export const ShiftInput = z.object({
   providerId: id,
   siteId: id,
@@ -116,6 +143,9 @@ export const ShiftInput = z.object({
   endsAt: isoDateTime,
   fillMode: FillMode.default("request"),
   notes: z.string().optional(),
+  incentiveCents: IncentiveCents.nullable().optional(),
+  incentiveNote: IncentiveNote.nullable().optional(),
+  precharted: z.boolean().optional(),
 });
 export const Shift = ShiftInput.extend({
   id,
@@ -157,6 +187,10 @@ export const Me = z.object({
   name: z.string(),
   role: Role,
   scribeId: id.nullable(),
+  /** What this user may do in the admin app (access.ts). Empty for Scribes. */
+  permissions: z.array(z.enum(["schedule", "edit_directory", "settings", "team"])),
+  /** Divisions a Chief Scribe manages; null = every Division (senior roles). */
+  divisionIds: z.array(id).nullable(),
 });
 export type Me = z.infer<typeof Me>;
 
@@ -164,7 +198,7 @@ export type Me = z.infer<typeof Me>;
  * Email Templates the app sends automatically. provider_notice and provider_unfilled are both
  * Provider Notices (scribe changed / shift unfilled).
  */
-export const EMAIL_TEMPLATE_SYSTEM_KEYS = ["provider_notice", "provider_unfilled", "shift_reminder", "booking_invite", "lda_request"] as const;
+export const EMAIL_TEMPLATE_SYSTEM_KEYS = ["provider_notice", "provider_unfilled", "shift_reminder", "booking_invite", "lda_request", "pickup_confirmation", "posted_shift_taken"] as const;
 export const EmailTemplateSystemKey = z.enum(EMAIL_TEMPLATE_SYSTEM_KEYS);
 export type EmailTemplateSystemKey = z.infer<typeof EmailTemplateSystemKey>;
 
@@ -195,7 +229,8 @@ export const Task = TaskInput.extend({
   id,
   orgId: id,
   status: z.enum(["open", "done", "dismissed"]),
-  source: z.enum(["manual", "email"]),
+  source: z.enum(["manual", "email", "whatsapp", "change_request"]),
+  createdBy: id.nullable(),
   gmailMessageId: z.string().nullable(),
   completedAt: isoDateTime.nullable(),
   createdAt: isoDateTime,

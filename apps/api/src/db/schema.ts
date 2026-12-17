@@ -6,6 +6,9 @@
 import { sql } from "drizzle-orm";
 import { integer, primaryKey, sqliteTable, text, index, uniqueIndex } from "drizzle-orm/sqlite-core";
 
+/** Keep in step with ROLES in packages/shared/src/domain.ts. */
+const ROLES = ["account_manager", "senior_chief", "chief_scribe", "scribe"] as const;
+
 const id = () => text("id").primaryKey();
 const orgId = () => text("org_id").notNull().references(() => orgs.id);
 const createdAt = () => text("created_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`);
@@ -23,8 +26,10 @@ export const users = sqliteTable(
     orgId: orgId(),
     email: text("email").notNull(),
     name: text("name").notNull(),
-    role: text("role", { enum: ["admin", "scribe"] }).notNull(),
+    role: text("role", { enum: ROLES }).notNull(),
     googleSub: text("google_sub"),
+    /** Set when a manager is removed from the team: they can no longer sign in. Rows stay for history. */
+    removedAt: text("removed_at"),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("users_email_uq").on(t.email)],
@@ -36,6 +41,24 @@ export const sessions = sqliteTable("sessions", {
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   expiresAt: integer("expires_at").notNull(),
 });
+
+/** A group of Providers run by one or more Chief Scribes; Sites are shared by all (docs/adr/0011). */
+export const divisions = sqliteTable("divisions", {
+  id: id(),
+  orgId: orgId(),
+  name: text("name").notNull(),
+  createdAt: createdAt(),
+});
+
+/** Which Divisions a Chief Scribe manages. One person may manage several. */
+export const managerDivisions = sqliteTable(
+  "manager_divisions",
+  {
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    divisionId: text("division_id").notNull().references(() => divisions.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.divisionId] })],
+);
 
 export const sites = sqliteTable("sites", {
   id: id(),
@@ -50,6 +73,8 @@ export const providers = sqliteTable("providers", {
   id: id(),
   orgId: orgId(),
   name: text("name").notNull(),
+  /** The Division whose Chief Scribes run this Provider's Shifts at any Site. Null = senior roles only. */
+  divisionId: text("division_id").references(() => divisions.id, { onDelete: "set null" }),
   email: text("email"),
   phone: text("phone"),
   specialty: text("specialty"),
@@ -81,6 +106,10 @@ export const scribes = sqliteTable(
     /** When the scribe last confirmed their LDA (directly or via an approved Suggestion). */
     ldaConfirmedAt: text("lda_confirmed_at"),
     active: integer("active", { mode: "boolean" }).notNull().default(true),
+    /** First solo day. Before it the Scribe is In Training and can't pick up shifts; null = not in training. */
+    soloFrom: text("solo_from"),
+    /** On Probation: can't pick up shifts in the scribe portal. */
+    onProbation: integer("on_probation", { mode: "boolean" }).notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("scribes_work_email_uq").on(t.workEmail)],
@@ -134,6 +163,14 @@ export const shifts = sqliteTable(
     isException: integer("is_exception", { mode: "boolean" }).notNull().default(false),
     openedAt: text("opened_at"),
     filledAt: text("filled_at"),
+    /** Set while the assigned Scribe has Posted the Shift for another Scribe to take (scribe portal). */
+    postedAt: text("posted_at"),
+    /** Shift Incentive: extra pay for working this Shift, in cents; null = none. */
+    incentiveCents: integer("incentive_cents"),
+    /** Optional detail for the Shift Incentive, e.g. "per hour" or "if picked up by Friday". */
+    incentiveNote: text("incentive_note"),
+    /** Precharted: the provider's charts for this Shift are prepared ahead. */
+    precharted: integer("precharted", { mode: "boolean" }).notNull().default(false),
     notes: text("notes"),
     createdAt: createdAt(),
   },
@@ -203,7 +240,7 @@ export const emailTemplates = sqliteTable(
     id: id(),
     orgId: orgId(),
     /** Fixed key for templates the app sends automatically; null for custom ones. */
-    systemKey: text("system_key", { enum: ["provider_notice", "provider_unfilled", "shift_reminder", "booking_invite", "lda_request"] }),
+    systemKey: text("system_key", { enum: ["provider_notice", "provider_unfilled", "shift_reminder", "booking_invite", "lda_request", "pickup_confirmation", "posted_shift_taken"] }),
     name: text("name").notNull(),
     subject: text("subject").notNull(),
     /** Body with {{placeholders}}, e.g. {{provider.name}}, {{shift.date}}. */
@@ -225,7 +262,10 @@ export const tasks = sqliteTable(
     details: text("details"),
     status: text("status", { enum: ["open", "done", "dismissed"] }).notNull().default("open"),
     dueDate: text("due_date"),
-    source: text("source", { enum: ["manual", "email"] }).notNull().default("manual"),
+    /** change_request: a Chief Scribe asked a senior role to update Sites, Providers or Scribes (docs/adr/0011). */
+    source: text("source", { enum: ["manual", "email", "whatsapp", "change_request"] }).notNull().default("manual"),
+    /** The manager who created it by hand or as a Change Request; null for automatic Tasks. */
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
     providerId: text("provider_id").references(() => providers.id),
     scribeId: text("scribe_id").references(() => scribes.id),
     shiftId: text("shift_id").references(() => shifts.id),
@@ -282,7 +322,7 @@ export const automationLog = sqliteTable(
   {
     id: id(),
     orgId: orgId(),
-    kind: text("kind", { enum: ["provider_notice", "shift_reminder", "announcement", "booking_invite", "lda_request", "suggestion_approved", "task_from_email"] }).notNull(),
+    kind: text("kind", { enum: ["provider_notice", "shift_reminder", "announcement", "booking_invite", "lda_request", "suggestion_approved", "task_from_email", "task_from_whatsapp", "pickup_email"] }).notNull(),
     /** Shift, scribe or meeting the automation was about. */
     subjectId: text("subject_id"),
     createdAt: createdAt(),
@@ -332,6 +372,7 @@ export const emailSettings = sqliteTable("email_settings", {
   orgId: text("org_id").primaryKey().references(() => orgs.id),
   providerNoticesOn: integer("provider_notices_on", { mode: "boolean" }).notNull().default(true),
   shiftRemindersOn: integer("shift_reminders_on", { mode: "boolean" }).notNull().default(true),
+  pickupEmailsOn: integer("pickup_emails_on", { mode: "boolean" }).notNull().default(true),
   /** Local hour (site time zone) on the day before a Shift when its Shift Reminder goes out. */
   reminderHour: integer("reminder_hour").notNull().default(17),
   /** Booking Link availability, in bookingTimezone. JSON weekday numbers, 0 = Sunday. */
@@ -357,7 +398,7 @@ export const emailOutbox = sqliteTable(
   {
     id: id(),
     orgId: orgId(),
-    kind: text("kind", { enum: ["manual", "provider_notice", "shift_reminder", "booking_invite"] }).notNull(),
+    kind: text("kind", { enum: ["manual", "provider_notice", "shift_reminder", "booking_invite", "pickup_email"] }).notNull(),
     toEmail: text("to_email").notNull(),
     toName: text("to_name"),
     subject: text("subject").notNull(),
@@ -456,3 +497,79 @@ export const sheetProvenance = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.target, t.entityId, t.field] }), index("sheet_provenance_org_idx").on(t.orgId)],
 );
+
+/**
+ * Activity Log: every change anyone makes, and what the system does on its own
+ * (emails, automations). Written by activity/middleware.ts for API writes and by
+ * activity/record.ts elsewhere. Stores names of changed fields, never their values,
+ * and never patient information (docs/adr/0004).
+ */
+export const activityLog = sqliteTable(
+  "activity_log",
+  {
+    id: id(),
+    orgId: orgId(),
+    actorType: text("actor_type", { enum: ["admin", "scribe", "system", "public"] }).notNull(),
+    /** The signed-in user who acted; null for the system and public pages. */
+    actorUserId: text("actor_user_id").references(() => users.id, { onDelete: "set null" }),
+    /** Name at the time, so the entry still reads right if the user is renamed or removed. */
+    actorName: text("actor_name").notNull(),
+    /** Stable key, e.g. "shift.update" or "portal.pickup.claim". */
+    action: text("action").notNull(),
+    entityType: text("entity_type").notNull(),
+    entityId: text("entity_id"),
+    summary: text("summary").notNull(),
+    /** What it was about, resolved at write time, e.g. "Dr. Lee · Mon Dec 18 · Sam Rivera". */
+    subject: text("subject"),
+    fields: text("fields", { mode: "json" }).$type<string[]>().notNull().default(sql`'[]'`),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("activity_org_created_idx").on(t.orgId, t.createdAt),
+    index("activity_entity_idx").on(t.orgId, t.entityType, t.entityId),
+  ],
+);
+
+/** In-app notifications, one row per recipient (the bell). */
+export const notifications = sqliteTable(
+  "notifications",
+  {
+    id: id(),
+    orgId: orgId(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    title: text("title").notNull(),
+    body: text("body"),
+    link: text("link"),
+    /** Same key for the same user = one notification, even if two code paths raise it. */
+    dedupeKey: text("dedupe_key"),
+    readAt: text("read_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("notifications_user_created_idx").on(t.userId, t.createdAt),
+    uniqueIndex("notifications_user_dedupe_uq").on(t.userId, t.dedupeKey),
+  ],
+);
+
+/** Days a Scribe can't work (Unavailability). Warned about when they're given a Shift. */
+export const unavailability = sqliteTable(
+  "unavailability",
+  {
+    id: id(),
+    orgId: orgId(),
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    startDate: text("start_date").notNull(),
+    endDate: text("end_date").notNull(),
+    note: text("note"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("unavailability_scribe_idx").on(t.scribeId, t.startDate)],
+);
+
+/** Settings > Schedule: overtime limits for Shift Warnings. One row per org, created on first save. */
+export const scheduleSettings = sqliteTable("schedule_settings", {
+  orgId: text("org_id").primaryKey().references(() => orgs.id),
+  weeklyHoursLimit: integer("weekly_hours_limit").notNull().default(40),
+  dailyHoursLimit: integer("daily_hours_limit"),
+});

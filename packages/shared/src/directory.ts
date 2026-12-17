@@ -35,6 +35,8 @@ export interface DirectoryScribe {
   lastDayAvailable: string | null;
   ldaConfirmedAt: string | null;
   active: boolean;
+  soloFrom: string | null;
+  onProbation: boolean;
   userId: string | null;
   siteIds: string[];
 }
@@ -46,6 +48,7 @@ export interface DirectoryProvider {
   phone: string | null;
   specialty: string | null;
   siteIds: string[];
+  divisionId: string | null;
   documentCount: number;
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatAnnouncement, isSameDayCallOut, localDate, whatsAppShareUrl, type AnnouncementShift } from "./open-shifts";
+import { formatAnnouncement, isSameDayCallOut, localDate, pickupBlock, whatsAppShareUrl, type AnnouncementShift } from "./open-shifts";
 
 const tz = "America/New_York";
 const shift = (startsAt: string, endsAt: string, over: Partial<AnnouncementShift> = {}): AnnouncementShift => ({
@@ -44,5 +44,20 @@ describe("formatAnnouncement", () => {
   });
   it("builds a wa.me link with the text encoded", () => {
     expect(whatsAppShareUrl("*Open* & go")).toBe("https://wa.me/?text=*Open*%20%26%20go");
+  });
+});
+
+describe("pickupBlock", () => {
+  const ok = { active: true, soloFrom: null, onProbation: false };
+  it("lets active scribes past training pick up", () => {
+    expect(pickupBlock(ok, "2027-01-04")).toBeNull();
+    expect(pickupBlock({ ...ok, soloFrom: "2027-01-04" }, "2027-01-04")).toBeNull();
+  });
+  it("blocks scribes in training until their solo day", () => {
+    expect(pickupBlock({ ...ok, soloFrom: "2027-01-05" }, "2027-01-04")).toBe("in_training");
+  });
+  it("blocks scribes on probation and inactive scribes", () => {
+    expect(pickupBlock({ ...ok, onProbation: true }, "2027-01-04")).toBe("on_probation");
+    expect(pickupBlock({ ...ok, active: false }, "2027-01-04")).toBe("inactive");
   });
 });

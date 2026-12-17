@@ -3,7 +3,8 @@
  * Owned by workstream: Open shifts, requests and WhatsApp. Pure code shared by web, api and wrappers.
  */
 import { z } from "zod";
-import { FillMode, RequestStatus } from "./domain";
+import { describeIncentive, FillMode, RequestStatus } from "./domain";
+import { ShiftWarning } from "./activity";
 
 const id = z.string().min(1);
 
@@ -19,6 +20,12 @@ export const OpenShiftView = z.object({
   endsAt: z.string(),
   fillMode: FillMode,
   openedAt: z.string().nullable(),
+  /** Shift Incentive in cents, and its note. */
+  incentiveCents: z.number().nullable(),
+  incentiveNote: z.string().nullable(),
+  precharted: z.boolean(),
+  /** Set for a Posted Shift: still assigned to this Scribe until someone takes it. */
+  postedBy: z.object({ scribeId: id, name: z.string() }).nullable(),
 });
 export type OpenShiftView = z.infer<typeof OpenShiftView>;
 
@@ -30,19 +37,10 @@ export const ShiftRequestView = z.object({
   scribeName: z.string(),
   status: RequestStatus,
   createdAt: z.string(),
+  /** Conflicts, Unavailability and overtime if this Scribe got the Shift. */
+  warnings: z.array(ShiftWarning).default([]),
 });
 export type ShiftRequestView = z.infer<typeof ShiftRequestView>;
-
-/** The signed-in Scribe's own Shift Request. */
-export const MyShiftRequest = z.object({ id, shiftId: id, status: RequestStatus });
-export type MyShiftRequest = z.infer<typeof MyShiftRequest>;
-
-export const DropRequestInput = z.object({
-  shiftId: id,
-  /** Optional short reason. Never patient information (docs/adr/0004). */
-  reason: z.string().trim().max(500).optional(),
-});
-export type DropRequestInput = z.infer<typeof DropRequestInput>;
 
 export const DropRequestView = z.object({
   id,
@@ -61,17 +59,56 @@ export const DropRequestView = z.object({
 });
 export type DropRequestView = z.infer<typeof DropRequestView>;
 
-/** A Scribe's upcoming assigned Shift, with any pending Drop Request on it. */
-export const MyDroppableShift = z.object({
+/** Scribe portal: one of the signed-in Scribe's own Shifts. */
+export const PortalShift = z.object({
   id,
   providerName: z.string(),
   siteName: z.string(),
   siteTimezone: z.string(),
   startsAt: z.string(),
   endsAt: z.string(),
-  pendingDropId: z.string().nullable(),
+  status: z.enum(["assigned", "open", "cancelled"]),
+  /** Set while the Scribe has Posted this Shift for others to take. */
+  postedAt: z.string().nullable(),
+  incentiveCents: z.number().nullable(),
+  incentiveNote: z.string().nullable(),
+  precharted: z.boolean(),
+  /** Pending Time-Off Request (a Drop Request) on this Shift, if any. */
+  timeOff: z.object({ id, isCallOut: z.boolean() }).nullable(),
 });
-export type MyDroppableShift = z.infer<typeof MyDroppableShift>;
+export type PortalShift = z.infer<typeof PortalShift>;
+
+/** Scribe portal: a Shift the Scribe could take, either an Open Shift or another Scribe's Posted Shift. */
+export const PortalPickup = OpenShiftView.extend({
+  myRequest: z.object({ id, status: RequestStatus }).nullable(),
+  /** What taking it would mean for me: a conflict blocks it; overtime and Unavailability only warn. */
+  warnings: z.array(ShiftWarning).default([]),
+});
+export type PortalPickup = z.infer<typeof PortalPickup>;
+
+export const TimeOffInput = z.object({
+  /** Optional short reason. Never patient or health details (docs/adr/0004). */
+  reason: z.string().trim().max(500).optional(),
+});
+export type TimeOffInput = z.infer<typeof TimeOffInput>;
+
+/** Why a Scribe can't pick up shifts right now, or null when they can (scribe portal). */
+export type PickupBlock = "in_training" | "on_probation" | "inactive";
+export function pickupBlock(s: { active: boolean; soloFrom: string | null; onProbation: boolean }, today: string): PickupBlock | null {
+  if (!s.active) return "inactive";
+  if (s.onProbation) return "on_probation";
+  if (s.soloFrom && s.soloFrom > today) return "in_training";
+  return null;
+}
+
+export const PortalPickups = z.object({
+  /** Set when the Scribe can't pick up shifts; the list is then empty. */
+  blocked: z.enum(["in_training", "on_probation", "inactive"]).nullable(),
+  /** First solo day, shown to a Scribe In Training. */
+  soloFrom: z.string().nullable(),
+  shifts: z.array(PortalPickup),
+});
+export type PortalPickups = z.infer<typeof PortalPickups>;
 
 export const FillModeInput = z.object({ fillMode: FillMode });
 export const AnnouncementInput = z.object({ shiftIds: z.array(id).min(1).max(50) });
@@ -112,7 +149,14 @@ export function formatShiftWhen(s: { startsAt: string; endsAt: string; siteTimez
 export type AnnouncementShift = Pick<
   OpenShiftView,
   "startsAt" | "endsAt" | "siteTimezone" | "siteName" | "providerName" | "fillMode"
->;
+> &
+  Partial<Pick<OpenShiftView, "incentiveCents" | "incentiveNote" | "precharted">>;
+
+/** " · 💵 +$50 bonus · precharted" for a one-line shift description. */
+export function shiftPerks(s: { incentiveCents?: number | null; incentiveNote?: string | null; precharted?: boolean }): string {
+  const bonus = describeIncentive({ incentiveCents: s.incentiveCents ?? null, incentiveNote: s.incentiveNote });
+  return [bonus ? `💵 ${bonus}` : null, s.precharted ? "precharted" : null].filter(Boolean).map((x) => ` · ${x}`).join("");
+}
 
 /**
  * The Announcement text the Admin sends to the scribe WhatsApp group (docs/adr/0002).
@@ -128,7 +172,7 @@ export function formatAnnouncement(shifts: AnnouncementShift[], opts: { appUrl?:
     lines.push("", `*${site}*`);
     for (const s of list) {
       const mode = s.fillMode === "first_claim" ? " — first to claim gets it" : "";
-      lines.push(`• ${formatShiftWhen(s)} · ${s.providerName}${mode}`);
+      lines.push(`• ${formatShiftWhen(s)} · ${s.providerName}${shiftPerks(s)}${mode}`);
     }
   }
   if (opts.note?.trim()) lines.push("", opts.note.trim());

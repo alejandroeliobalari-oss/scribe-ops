@@ -7,8 +7,9 @@
  */
 import { and, eq, gt } from "drizzle-orm";
 import type { z } from "zod";
-import type { LiveEntity, SuggestionPayload, TaskInput } from "@scribe-ops/shared";
+import { pickupBlock, type LiveEntity, type SuggestionPayload, type TaskInput } from "@scribe-ops/shared";
 import { db, newId, nowIso, schema } from "../db/client";
+import { dateIn } from "./util";
 import type { Bindings } from "../env";
 
 export class ApplyError extends Error {
@@ -28,8 +29,9 @@ export async function createTask(
   env: Bindings,
   orgId: string,
   input: z.input<typeof TaskInput>,
-  source: "manual" | "email",
+  source: "manual" | "email" | "whatsapp" | "change_request",
   gmailMessageId: string | null = null,
+  createdBy: string | null = null,
 ): Promise<typeof schema.tasks.$inferSelect> {
   const row = {
     id: newId("tsk"),
@@ -42,6 +44,7 @@ export async function createTask(
     shiftId: input.shiftId ?? null,
     source,
     gmailMessageId,
+    createdBy,
   };
   const res = await db(env.DB).insert(schema.tasks).values(row).returning();
   return res[0]!;
@@ -120,12 +123,11 @@ export async function applySuggestion(
       const sh = schema.shifts;
       const shift = await d.select().from(sh).where(and(eq(sh.id, payload.shiftId), eq(sh.orgId, orgId))).get();
       if (!shift || shift.status !== "open") throw new ApplyError("stale", "That shift is no longer open");
-      const trained = await d
-        .select()
-        .from(schema.siteTrainings)
-        .where(and(eq(schema.siteTrainings.scribeId, payload.scribeId), eq(schema.siteTrainings.siteId, shift.siteId)))
-        .get();
-      if (!trained) throw new ApplyError("not_trained", "This scribe isn't trained for that site");
+      // Same rule as the scribe portal: Site Training doesn't matter; In Training or On Probation does.
+      const scribe = await d.select().from(schema.scribes).where(and(eq(schema.scribes.id, payload.scribeId), eq(schema.scribes.orgId, orgId))).get();
+      const block = scribe ? pickupBlock(scribe, dateIn(new Date())) : "inactive";
+      if (block === "in_training") throw new ApplyError("in_training", "This scribe is still in training");
+      if (block === "on_probation") throw new ApplyError("on_probation", "This scribe is on probation");
       const id = newId("srq");
       await d.insert(schema.shiftRequests).values({ id, orgId, shiftId: payload.shiftId, scribeId: payload.scribeId });
       return { changed: [{ entity: "shift_request", id, op: "create" }] };

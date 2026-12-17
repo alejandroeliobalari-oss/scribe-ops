@@ -1,6 +1,6 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { Me } from "@scribe-ops/shared";
+import type { Me, Permission } from "@scribe-ops/shared";
 import { ApiError, get } from "./api";
 
 const MeContext = createContext<Me | null>(null);
@@ -29,4 +29,9 @@ export function useMe(): Me {
   const me = useContext(MeContext);
   if (!me) throw new Error("useMe outside MeProvider");
   return me;
+}
+
+/** Whether the signed-in manager has a permission (packages/shared/src/access.ts). The API enforces it too. */
+export function useCan(permission: Permission): boolean {
+  return useMe().permissions.includes(permission);
 }

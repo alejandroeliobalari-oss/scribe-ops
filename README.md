@@ -2,7 +2,8 @@
 
 An app for managing medical scribes across several sites: shifts, open shifts, provider updates,
 WhatsApp announcements, intro meetings, directories, metrics, and an AI assistant that proposes
-changes from email for approval. One web app (shadcn/ui, themed after Cloudflare Kumo), installable
+changes from email for approval and turns WhatsApp shift requests you share into Tasks. Scribes get a
+small portal of their own: their schedule, picking up shifts, posting shifts and time off (docs/adr/0009). One web app (shadcn/ui, themed after Cloudflare Kumo), installable
 from the browser on Mac and Android, with live sync everywhere.
 
 - Vocabulary: [GLOSSARY.md](GLOSSARY.md). Use these terms in code and UI.
@@ -28,7 +29,7 @@ pnpm dev                     # api on :8787 (local mode), web on :5173
 ```
 
 Open http://localhost:5173 and use the dev login box (local only):
-`admin@scribeamerica.com` signs in as the Admin, `sam.rivera@scribeamerica.com` as a Scribe.
+`admin@scribeamerica.com` signs in as the Admin, `sam.rivera@scribeamerica.com` as a Scribe (who lands in the scribe portal).
 Local mode has no Workers AI; features that need it must degrade gracefully when `env.AI` calls fail (Sheets then reads tabs by header names). To use the real AI locally: `npx wrangler login` once, then start the API without `--local` (`cd apps/api && npx wrangler dev --port 8787`, web with `pnpm --filter @scribe-ops/web dev`). Workers AI runs on your Cloudflare account and counts against its usage.
 
 ## Install on Mac and Android
@@ -36,6 +37,8 @@ Local mode has no Workers AI; features that need it must degrade gracefully when
 There are no separate Mac or Android apps (docs/adr/0001). Open the web app and install it from the browser:
 Chrome or Edge on Mac: the install icon in the address bar. Safari on Mac: File > Add to Dock.
 Android (Chrome): menu > Add to Home screen > Install. It then opens in its own window with the Roster icon.
+Once installed on Android, Roster shows up in the share sheet: share a WhatsApp message to Roster and it
+opens with the text ready to turn into Tasks (docs/adr/0008). On a Mac, paste messages on the Tasks page instead.
 
 ## Rules that never bend
 

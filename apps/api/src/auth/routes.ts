@@ -1,12 +1,14 @@
 import { Hono, type Context } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { Google, generateState, generateCodeVerifier, decodeIdToken } from "arctic";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
+import { MANAGER_ROLES } from "@scribe-ops/shared";
 import { z } from "zod";
 import { db, newId, schema } from "../db/client";
 import type { AppEnv } from "../env";
 import { decideAdmission } from "./admission";
 import { createSession, destroySession } from "./session";
+import { recordActivity } from "../activity/record";
 
 const STATE_COOKIE = "so_oauth_state";
 const VERIFIER_COOKIE = "so_oauth_verifier";
@@ -27,7 +29,7 @@ async function admit(c: Context<AppEnv>, who: Identity) {
   const d = db(c.env.DB);
   const email = who.email.toLowerCase();
   const existing = await d.select().from(schema.users).where(eq(schema.users.email, email)).get();
-  const anyAdmin = await d.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.role, "admin")).get();
+  const anyAdmin = await d.select({ id: schema.users.id }).from(schema.users).where(and(inArray(schema.users.role, [...MANAGER_ROLES]), isNull(schema.users.removedAt))).get();
   const scribe = await d
     .select()
     .from(schema.scribes)
@@ -39,19 +41,26 @@ async function admit(c: Context<AppEnv>, who: Identity) {
     emailVerified: who.emailVerified,
     firstAdminEmail: c.env.FIRST_ADMIN_EMAIL,
     existingUser: !!existing,
+    removedUser: !!existing?.removedAt,
     anyAdminExists: !!anyAdmin,
     invitedScribe: !!scribe && scribe.active,
   });
   if (!decision.ok) return decision;
 
-  if (decision.action === "existing" && existing) return { ok: true as const, userId: existing.id };
+  if (decision.action === "existing" && existing) {
+    // A manager invited from Settings > Team signs in for the first time: remember their Google account.
+    if (!existing.googleSub && who.googleSub) {
+      await d.update(schema.users).set({ googleSub: who.googleSub }).where(eq(schema.users.id, existing.id));
+    }
+    return { ok: true as const, userId: existing.id };
+  }
 
   if (decision.action === "bootstrap_admin") {
     const orgId = newId("org");
     const userId = newId("usr");
     await d.batch([
       d.insert(schema.orgs).values({ id: orgId, name: "My scribe team" }),
-      d.insert(schema.users).values({ id: userId, orgId, email, name: who.name, role: "admin", googleSub: who.googleSub }),
+      d.insert(schema.users).values({ id: userId, orgId, email, name: who.name, role: "senior_chief", googleSub: who.googleSub }),
     ]);
     return { ok: true as const, userId };
   }
@@ -102,6 +111,7 @@ export const authRoutes = new Hono<AppEnv>()
     });
     if (!result.ok) return c.redirect(`${c.env.APP_URL}/login?error=${result.reason}`);
     await createSession(c, result.userId);
+    c.executionCtx.waitUntil(logSignIn(c, result.userId));
     return c.redirect(c.env.APP_URL);
   })
   /** Local development only: sign in as an email without Google. Disabled unless DEV_LOGIN=1. */
@@ -116,9 +126,25 @@ export const authRoutes = new Hono<AppEnv>()
     });
     if (!result.ok) return c.json({ error: result.reason }, 403);
     const token = await createSession(c, result.userId);
+    c.executionCtx.waitUntil(logSignIn(c, result.userId));
     return c.json({ ok: true, token });
   })
   .post("/logout", async (c) => {
     await destroySession(c);
     return c.json({ ok: true });
   });
+
+/** Sign-ins go in the Activity Log too. */
+async function logSignIn(c: Context<AppEnv>, userId: string) {
+  const u = await db(c.env.DB).select().from(schema.users).where(eq(schema.users.id, userId)).get();
+  if (!u) return;
+  await recordActivity(c.env, {
+    orgId: u.orgId,
+    actor: { type: u.role === "scribe" ? "scribe" : "admin", userId: u.id, name: u.name },
+    action: "session.sign_in",
+    entityType: "session",
+    entityId: null,
+    summary: "Signed in",
+    subject: null,
+  });
+}

@@ -22,6 +22,16 @@ export const LIVE_ENTITIES = [
   "suggestion",
   /** Google Sheet sources for the directories (Sheet sync). */
   "sheet_source",
+  /** Divisions and the managers on the team (Settings > Team). */
+  "division",
+  "team",
+  /** Activity Log entries (admin Activity page). */
+  "activity",
+  /** A user's notifications changed; each client refetches its own. */
+  "notification",
+  "unavailability",
+  /** Settings > Schedule (overtime limits). */
+  "schedule_settings",
 ] as const;
 export const LiveEntity = z.enum(LIVE_ENTITIES);
 export type LiveEntity = z.infer<typeof LiveEntity>;
@@ -44,8 +54,12 @@ export const DomainEvent = z.discriminatedUnion("type", [
     shiftId: z.string(),
     fromScribeId: z.string().nullable(),
     toScribeId: z.string().nullable(),
+    /** The user who made the change, when one did; they aren't notified about it. */
+    actorUserId: z.string().optional(),
   }),
   z.object({ type: z.literal("shift.opened"), shiftId: z.string() }),
   z.object({ type: z.literal("shift.filled"), shiftId: z.string(), scribeId: z.string() }),
+  /** A Scribe got a Shift they asked for in the scribe portal; fromScribeId is set when it was a Posted Shift. */
+  z.object({ type: z.literal("shift.picked_up"), shiftId: z.string(), scribeId: z.string(), fromScribeId: z.string().nullable() }),
 ]);
 export type DomainEvent = z.infer<typeof DomainEvent>;

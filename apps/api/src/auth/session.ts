@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import type { Context, MiddlewareHandler } from "hono";
 import { db, schema } from "../db/client";
+import { can, isManager, seesAllDivisions, type Permission } from "@scribe-ops/shared";
 import type { AppEnv, SessionUser } from "../env";
 
 export const SESSION_COOKIE = "so_session";
@@ -61,20 +62,29 @@ export async function loadUser(c: Context<AppEnv>): Promise<SessionUser | null> 
       email: schema.users.email,
       name: schema.users.name,
       role: schema.users.role,
+      removedAt: schema.users.removedAt,
       expiresAt: schema.sessions.expiresAt,
     })
     .from(schema.sessions)
     .innerJoin(schema.users, eq(schema.sessions.userId, schema.users.id))
     .where(eq(schema.sessions.id, await sha256Hex(token)))
     .get();
-  if (!row || row.expiresAt < Date.now()) return null;
+  if (!row || row.expiresAt < Date.now() || row.removedAt) return null;
   const scribe = await d
     .select({ id: schema.scribes.id })
     .from(schema.scribes)
     .where(eq(schema.scribes.userId, row.userId))
     .get();
-  const { expiresAt: _e, ...user } = row;
-  return { ...user, scribeId: scribe?.id ?? null };
+  let divisionIds: string[] | null = null;
+  if (isManager(row.role) && !seesAllDivisions(row.role)) {
+    const rows = await d
+      .select({ id: schema.managerDivisions.divisionId })
+      .from(schema.managerDivisions)
+      .where(eq(schema.managerDivisions.userId, row.userId));
+    divisionIds = rows.map((r) => r.id);
+  }
+  const { expiresAt: _e, removedAt: _r, ...user } = row;
+  return { ...user, scribeId: scribe?.id ?? null, divisionIds };
 }
 
 /** Requires a signed-in user; optionally restricts to roles. Sets c.var.user. */
@@ -87,4 +97,21 @@ export function requireUser(...roles: SessionUser["role"][]): MiddlewareHandler<
     await next();
   };
 }
-export const requireAdmin = () => requireUser("admin");
+
+/**
+ * Requires a manager (Senior Account Manager, Senior Chief Scribe or Chief Scribe) with
+ * `permission` (packages/shared/src/access.ts). Chief Scribes are further limited to their
+ * Divisions' Sites by the helpers in auth/scope.ts.
+ */
+export function requireManager(permission: Permission = "schedule"): MiddlewareHandler<AppEnv> {
+  return async (c, next) => {
+    const user = await loadUser(c);
+    if (!user) return c.json({ error: "unauthenticated" }, 401);
+    if (!isManager(user.role) || !can(user.role, permission)) return c.json({ error: "forbidden" }, 403);
+    c.set("user", user);
+    await next();
+  };
+}
+
+/** Any manager using the admin app (the "schedule" permission). Kept for existing routes. */
+export const requireAdmin = () => requireManager("schedule");

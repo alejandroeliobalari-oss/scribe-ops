@@ -3,14 +3,20 @@
  * Publishes shift.scribe_changed / shift.opened / shift.filled via events/bus when a Shift's Scribe changes.
  */
 import { Hono } from "hono";
-import { and, asc, eq, gte } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
+import { z } from "zod";
 import { ShiftInput, ShiftPatch, ShiftQuery, type CalendarLookups } from "@scribe-ops/shared";
-import { requireAdmin, requireUser } from "../auth/session";
+import { setActivity } from "../activity/middleware";
+import { shiftLabel } from "../activity/record";
+import { warningsForCandidates } from "../shifts/warnings";
+import { ORG_TIMEZONE } from "../assistant/util";
+import { requireAdmin } from "../auth/session";
+import { assertProvider, assertShift, providerFilter } from "../auth/scope";
 import { db, newId, nowIso, schema } from "../db/client";
 import { emitLive } from "../live/hub";
 import { publish } from "../events/bus";
 import type { AppEnv } from "../env";
-import { assertRefs, badRequest, getShiftView, listShifts, scribeChangeEvents, shiftViewQuery, toUtcIso, updateShift } from "../shifts/service";
+import { assertRefs, badRequest, getShiftView, listShifts, scribeChangeEvents, toUtcIso, updateShift } from "../shifts/service";
 
 const t = schema.shifts;
 const DAY_MS = 86_400_000;
@@ -21,15 +27,17 @@ export const shiftRoutes = new Hono<AppEnv>()
     const raw = ShiftQuery.parse(c.req.query());
     const q = { ...raw, from: toUtcIso(raw.from), to: toUtcIso(raw.to) };
     if (Date.parse(q.to) - Date.parse(q.from) > 62 * DAY_MS) badRequest("Range too long (max 62 days).");
-    return c.json(await listShifts(db(c.env.DB), c.var.user.orgId, q));
+    return c.json(await listShifts(db(c.env.DB), c.var.user.orgId, q, await providerFilter(c, t.providerId)));
   })
   /** Sites, providers and scribes for the calendar filters and edit forms. */
   .get("/lookups", requireAdmin(), async (c) => {
     const d = db(c.env.DB);
     const orgId = c.var.user.orgId;
+    // Chief Scribes get their Divisions' Providers; every Site (location) and Scribe stays listed.
+    const providerScope = await providerFilter(c, schema.providers.id);
     const [sites, providers, providerSites, scribes, trainings] = await Promise.all([
       d.select({ id: schema.sites.id, name: schema.sites.name, timezone: schema.sites.timezone }).from(schema.sites).where(eq(schema.sites.orgId, orgId)).orderBy(asc(schema.sites.name)),
-      d.select({ id: schema.providers.id, name: schema.providers.name }).from(schema.providers).where(eq(schema.providers.orgId, orgId)).orderBy(asc(schema.providers.name)),
+      d.select({ id: schema.providers.id, name: schema.providers.name }).from(schema.providers).where(and(eq(schema.providers.orgId, orgId), providerScope)).orderBy(asc(schema.providers.name)),
       d.select({ providerId: schema.providerSites.providerId, siteId: schema.providerSites.siteId }).from(schema.providerSites)
         .innerJoin(schema.providers, eq(schema.providers.id, schema.providerSites.providerId)).where(eq(schema.providers.orgId, orgId)),
       d.select({ id: schema.scribes.id, name: schema.scribes.name, active: schema.scribes.active }).from(schema.scribes).where(eq(schema.scribes.orgId, orgId)).orderBy(asc(schema.scribes.name)),
@@ -50,19 +58,28 @@ export const shiftRoutes = new Hono<AppEnv>()
     };
     return c.json(body);
   })
-  /** My Shifts: the signed-in Scribe's Shifts from `from` (default: start of today, UTC) onward. */
-  .get("/mine", requireUser(), async (c) => {
-    const scribeId = c.var.user.scribeId;
-    if (!scribeId) return c.json([]);
-    const from = toUtcIso(c.req.query("from") ?? new Date(Date.now() - DAY_MS).toISOString());
-    const rows = await shiftViewQuery(
-      db(c.env.DB),
-      and(eq(t.orgId, c.var.user.orgId), eq(t.scribeId, scribeId), gte(t.endsAt, from)),
-    );
-    // Scribes don't see Admin notes.
-    return c.json(rows.slice(0, 200).map((r) => ({ ...r, notes: null })));
+  /**
+   * Shift Warnings (conflicts, Unavailability, overtime) for giving a Shift to a Scribe.
+   * Works for a Shift being edited (shiftId) or one not saved yet.
+   */
+  .get("/warnings", requireAdmin(), async (c) => {
+    const q = z
+      .object({ scribeId: z.string().min(1), siteId: z.string().min(1), startsAt: z.string().min(1), endsAt: z.string().min(1), shiftId: z.string().optional() })
+      .parse(c.req.query());
+    const orgId = c.var.user.orgId;
+    const site = await db(c.env.DB)
+      .select({ tz: schema.sites.timezone })
+      .from(schema.sites)
+      .where(and(eq(schema.sites.id, q.siteId), eq(schema.sites.orgId, orgId)))
+      .get();
+    if (!site) return c.json({ error: "not_found" }, 404);
+    const id = q.shiftId ?? "new";
+    const candidate = { id, startsAt: toUtcIso(q.startsAt), endsAt: toUtcIso(q.endsAt), timezone: site.tz || ORG_TIMEZONE };
+    const res = await warningsForCandidates(c.env, orgId, q.scribeId, [candidate]);
+    return c.json(res.get(id) ?? []);
   })
   .get("/:id", requireAdmin(), async (c) => {
+    await assertShift(c, c.req.param("id"));
     const row = await getShiftView(db(c.env.DB), c.var.user.orgId, c.req.param("id"));
     return row ? c.json(row) : c.json({ error: "not_found" }, 404);
   })
@@ -73,6 +90,7 @@ export const shiftRoutes = new Hono<AppEnv>()
     const d = db(c.env.DB);
     const orgId = c.var.user.orgId;
     await assertRefs(d, orgId, input);
+    await assertProvider(c, input.providerId);
     if (input.endsAt <= input.startsAt) badRequest("A shift must end after it starts.");
     const now = nowIso();
     const row = {
@@ -80,11 +98,15 @@ export const shiftRoutes = new Hono<AppEnv>()
       orgId,
       ...input,
       notes: input.notes ?? null,
+      incentiveCents: input.incentiveCents ?? null,
+      incentiveNote: input.incentiveNote || null,
+      precharted: input.precharted ?? false,
       status: (input.scribeId ? "assigned" : "open") as "assigned" | "open",
       openedAt: input.scribeId ? null : now,
       filledAt: input.scribeId ? now : null,
     };
     await d.insert(t).values(row);
+    setActivity(c, { entityId: row.id });
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "shift", id: row.id, op: "create" }));
     for (const e of scribeChangeEvents(row.id, null, row.scribeId).filter((e) => e.type !== "shift.filled")) {
       publish(c.executionCtx, { env: c.env, orgId }, e);
@@ -95,6 +117,8 @@ export const shiftRoutes = new Hono<AppEnv>()
   .patch("/:id", requireAdmin(), async (c) => {
     const patch = ShiftPatch.parse(await c.req.json());
     const orgId = c.var.user.orgId;
+    await assertShift(c, c.req.param("id"));
+    if (patch.providerId) await assertProvider(c, patch.providerId);
     const res = await updateShift(db(c.env.DB), orgId, c.req.param("id"), patch);
     if (!res) return c.json({ error: "not_found" }, 404);
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "shift", id: res.row.id, op: "update" }));
@@ -109,8 +133,10 @@ export const shiftRoutes = new Hono<AppEnv>()
     const d = db(c.env.DB);
     const orgId = c.var.user.orgId;
     const id = c.req.param("id");
+    await assertShift(c, id);
     const row = await d.select().from(t).where(and(eq(t.id, id), eq(t.orgId, orgId))).get();
     if (!row) return c.json({ error: "not_found" }, 404);
+    setActivity(c, { subject: await shiftLabel(d, orgId, id) });
     if (row.patternId) {
       await updateShift(d, orgId, id, { state: "cancelled" });
       c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "shift", id, op: "update" }));

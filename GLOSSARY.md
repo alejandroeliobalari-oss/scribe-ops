@@ -5,16 +5,48 @@ The admin side of running a team of medical scribes across several sites: who wo
 ## People
 
 **Admin**:
-A person who manages scribes, shifts and providers in the app (today: the scribe manager).
-_Avoid_: Manager, lead, user
+Any of the three manager roles below, when the role doesn't matter: someone who uses the admin app rather than the Scribe Portal (docs/adr/0011).
+_Avoid_: Lead, user
+
+**Senior Account Manager**:
+Oversees everything. Sees every Division and can do everything in the app.
+_Avoid_: Account manager, owner, super admin
+
+**Senior Chief Scribe**:
+Manages the Chief Scribes, Sites, the Scribe roster, Site Training and Provider assignments, settings and the team. Sees every Division.
+_Avoid_: Head scribe, lead chief
+
+**Chief Scribe**:
+Runs scheduling for the Providers in the Divisions they manage (one person may manage several). Sees directories read-only and sends Change Requests.
+_Avoid_: Division lead, supervisor
+
+**Division**:
+A group of Providers run by one or more Chief Scribes. A Provider's Shifts belong to their Division at whatever Site they happen; Sites are shared. ScribeAmerica has six.
+_Avoid_: Region, area, group
+
+**Change Request**:
+A Chief Scribe's note that a Site, Provider or Scribe needs updating (e.g. a provider's schedule changed). Becomes a Task for the senior roles.
+_Avoid_: Ticket, edit request
 
 **Scribe**:
-A ScribeAmerica employee who documents for a Provider during a Shift. Signs in with their @scribeamerica.com Google account but is reached at a personal email.
+A ScribeAmerica employee who documents for a Provider during a Shift. Signs in with Google to the Scribe Portal only (docs/adr/0009); reached at a personal email and on WhatsApp.
 _Avoid_: Employee, staff, user
 
 **Provider**:
 A clinician a Scribe works for. Never signs in to the app.
 _Avoid_: Doctor, physician, client
+
+**Scribe Portal**:
+The small part of the app a Scribe sees: their schedule, and shifts to pick up. They request or claim Open Shifts, Post their own Shifts and ask for time off there.
+_Avoid_: Scribe app, scribe view, self-service
+
+**In Training**:
+A Scribe before their Solo From date (first day working solo). Can't pick up shifts.
+_Avoid_: Trainee, new hire
+
+**On Probation**:
+A Scribe the Admin has barred from picking up shifts.
+_Avoid_: Suspended, flagged
 
 **Last Day Available (LDA)**:
 The last day a departing Scribe can work. Unknown until the Scribe confirms it.
@@ -48,19 +80,23 @@ _Avoid_: Template, recurring shift, rotation
 ## Filling gaps
 
 **Open Shift**:
-A Shift with no Scribe assigned that the Admin has offered to Scribes.
+A Shift with no Scribe assigned. The Admin assigns it, or Scribes ask for or claim it in the Scribe Portal.
 _Avoid_: Unfilled shift, vacancy, gap
 
 **Fill Mode**:
-How an Open Shift gets filled: **Request** (Scribes ask, the Admin picks) or **First Claim** (first trained Scribe to claim gets it). Request is the default.
+How an Open Shift gets filled: **Request** (Scribes ask, the Admin picks) or **First Claim** (first trained Scribe to claim gets it). First Claim goes to the first eligible Scribe (not In Training or On Probation).
 _Avoid_: Claim type
 
+**Posted Shift**:
+A Shift its Scribe has offered in the Scribe Portal for another Scribe to take. The poster keeps it until the Admin approves someone else.
+_Avoid_: Trade, swap board, giveaway
+
 **Shift Request**:
-A Scribe's ask to be assigned an Open Shift in Request mode.
+A Scribe's ask to be given an Open Shift or a Posted Shift. Made in the Scribe Portal, or arrives by email (as a Suggestion) or WhatsApp (as a Task, via a Shared Message); the Admin decides.
 _Avoid_: Bid, application
 
 **Drop Request**:
-A Scribe's ask to be removed from their Shift, including a same-day call-out. Needs Admin approval; on approval the Shift becomes an Open Shift.
+A Scribe's ask to be removed from their Shift, including a same-day call-out; called a time-off request in the Scribe Portal. On Admin approval the Shift becomes an Open Shift.
 _Avoid_: Call-out, cancellation, swap
 
 ## Communication
@@ -72,6 +108,10 @@ _Avoid_: Broadcast, post
 **Provider Notice**:
 An automatic email telling a Provider that their Scribe changed or their Shift is unfilled.
 _Avoid_: Provider update, alert
+
+**Pickup Email**:
+An automatic email when a Scribe gets a shift they picked up: a confirmation to them, and a note to the Scribe who Posted it.
+_Avoid_: Pickup notification
 
 **Shift Reminder**:
 An automatic email to a Scribe's personal email the day before their Shift.
@@ -92,7 +132,7 @@ _Avoid_: Canned response, snippet, macro
 ## Assistant
 
 **Task**:
-A to-do for the Admin, made by hand or from an approved Suggestion.
+A to-do for the Admin, made by hand, from an approved Suggestion, or from a Shared Message.
 _Avoid_: Ticket, action item, reminder
 
 **Suggestion**:
@@ -102,6 +142,10 @@ _Avoid_: Recommendation, AI action, draft change
 **Review Queue**:
 The list of pending Suggestions waiting for the Admin's approval.
 _Avoid_: Approval inbox, AI inbox
+
+**Shared Message**:
+WhatsApp messages the Admin shares or pastes into Roster. The AI turns each shift request in them into a Task linked to the Scribe and Shift; the text itself isn't kept (docs/adr/0008).
+_Avoid_: WhatsApp import, forwarded message
 
 ## Records
 
@@ -124,6 +168,29 @@ The tab and cell a value came from, e.g. "Active Scribes!G3". Every value in a S
 The new and changed Sites, Providers and Scribes the Sheet Sources would bring in, each value with its Provenance. Nothing changes until the Admin applies it.
 _Avoid_: Sync, auto-import
 
+**Shift Incentive**:
+Extra pay offered for working a Shift, as a dollar amount with an optional note (e.g. "per hour"). Set by the Admin; shown to Scribes wherever the Shift is offered and in Announcements.
+_Avoid_: Bonus pay, differential, premium
+
+**Precharted**:
+Flag on a Shift whose charts are prepared ahead, shown to Scribes when they pick it up.
+
+**Activity Log**:
+Every change anyone made in Roster (who, when, what it was about, which fields), plus what Roster did on its own, such as automatic emails. Never stores field values or patient information.
+_Avoid_: Audit trail, history, event log
+
+**Notification**:
+An in-app message under the bell, for one user. Admins hear about pickup requests, claims, Posted Shifts and time-off requests; Scribes hear about shifts added to or taken off their schedule, new Open Shifts, and denied requests.
+_Avoid_: Alert, push
+
+**Unavailability**:
+Days a Scribe can't work, entered by the Scribe in the portal or by the Admin. Shown as a Shift Warning, never a block.
+_Avoid_: Availability, blackout dates, time off (time off is a Drop Request on a Shift they already have)
+
+**Shift Warning**:
+What giving a Shift to a Scribe would mean: a conflict with another of their Shifts, Unavailability, a date after their Last Day Available, or overtime past the limits in Settings > Schedule. A conflict blocks a portal pickup; the rest only warn.
+_Avoid_: Validation, error
+
 **Not in Sheet**:
 Flag on a Site, Provider or Scribe that was matched to a Sheet Source before and is missing from it now. Never deactivated automatically.
 
@@ -132,6 +199,6 @@ Flag on a Site, Provider or Scribe that was matched to a Sheet Source before and
 - A **Site** has many **Providers**; a **Provider** may work at several **Sites**
 - A **Weekly Pattern** generates many **Shifts**; the **Admin** edits individual **Shifts** as exceptions
 - A **Shift** becomes an **Open Shift** when it has no **Scribe**, including after an approved **Drop Request**
-- Only a **Scribe** with **Site Training** for the **Shift**'s **Site** can request or claim it
+- Any **Scribe** not **In Training** or **On Probation** can ask for any **Open Shift** or **Posted Shift**; **Site Training** only orders the **Admin**'s assign list
 - A **Suggestion** becomes a real change (an LDA, a **Task**, a **Drop Request**...) only when the **Admin** approves it in the **Review Queue**
 - An **Open Shift** feeds an **Announcement** and may trigger a **Provider Notice**

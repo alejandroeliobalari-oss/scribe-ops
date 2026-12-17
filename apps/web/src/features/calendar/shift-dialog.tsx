@@ -1,8 +1,11 @@
 /** Create or edit one Shift. Owned by workstream: Shift calendar and weekly patterns. */
 import { useEffect, useMemo, useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Repeat } from "lucide-react";
-import type { CalendarLookups, ShiftPatch, ShiftView } from "@scribe-ops/shared";
+import type { CalendarLookups, ShiftPatch, ShiftView, ShiftWarning } from "@scribe-ops/shared";
+import { ShiftWarnings } from "@/features/shifts/warnings";
+import { get } from "@/lib/api";
+import { liveKey } from "@/lib/live";
 import { NoPatientInfo } from "@/components/no-patient-info";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -10,6 +13,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
+import { centsToDollars, dollarsToCents } from "@/features/shifts/perks";
 import { useToast } from "@/components/toast";
 import { del, patch, post } from "@/lib/api";
 import { errorMessage, formatDay, fromLocalFields, toLocalFields } from "./lib";
@@ -26,6 +31,10 @@ interface Form {
   end: string;
   fillMode: "request" | "first_claim";
   notes: string;
+  /** Shift Incentive in dollars, as typed. */
+  bonus: string;
+  bonusNote: string;
+  precharted: boolean;
 }
 
 export function ShiftDialog({ state, lookups, onClose }: { state: ShiftDialogState; lookups: CalendarLookups; onClose: () => void }) {
@@ -47,6 +56,9 @@ export function ShiftDialog({ state, lookups, onClose }: { state: ShiftDialogSta
         ...toLocalFields(s, s.siteTimezone),
         fillMode: s.fillMode,
         notes: s.notes ?? "",
+        bonus: centsToDollars(s.incentiveCents),
+        bonusNote: s.incentiveNote ?? "",
+        precharted: s.precharted,
       });
     } else {
       const site = lookups.sites[0];
@@ -59,6 +71,9 @@ export function ShiftDialog({ state, lookups, onClose }: { state: ShiftDialogSta
         end: "17:00",
         fillMode: "request",
         notes: "",
+        bonus: "",
+        bonusNote: "",
+        precharted: false,
       });
     }
   }, [state, lookups]);
@@ -98,6 +113,9 @@ export function ShiftDialog({ state, lookups, onClose }: { state: ShiftDialogSta
       ...fromLocalFields(form, tz),
       fillMode: form.fillMode,
       notes: form.notes.trim() || null,
+      incentiveCents: dollarsToCents(form.bonus),
+      incentiveNote: dollarsToCents(form.bonus) ? form.bonusNote.trim() || null : null,
+      precharted: form.precharted,
       ...extra,
     });
   };
@@ -157,6 +175,7 @@ export function ShiftDialog({ state, lookups, onClose }: { state: ShiftDialogSta
           {form.scribeId && !lookups.scribes.find((s) => s.id === form.scribeId)?.siteIds.includes(form.siteId) && (
             <p className="text-warning-foreground text-xs">This scribe has no Site Training for this site.</p>
           )}
+          {!cancelled && <WarningsFor form={form} tz={tz} shiftId={shift?.id} />}
         </Field>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -176,10 +195,33 @@ export function ShiftDialog({ state, lookups, onClose }: { state: ShiftDialogSta
           <Field label="Fill mode" id="sf-fill">
             <NativeSelect className="w-full" id="sf-fill" value={form.fillMode} onChange={(e) => set({ fillMode: e.target.value as Form["fillMode"] })}>
               <NativeSelectOption value="request">Request: scribes ask, you pick</NativeSelectOption>
-              <NativeSelectOption value="first_claim">First Claim: first trained scribe gets it</NativeSelectOption>
+              <NativeSelectOption value="first_claim">First Claim: first scribe to claim gets it</NativeSelectOption>
             </NativeSelect>
           </Field>
         )}
+
+        <div className="grid gap-3 sm:grid-cols-[8rem_1fr]">
+          <Field label="Bonus ($)" id="sf-bonus">
+            <Input id="sf-bonus" inputMode="decimal" placeholder="None" value={form.bonus} onChange={(e) => set({ bonus: e.target.value })} />
+          </Field>
+          <Field label="Bonus note (optional)" id="sf-bonus-note">
+            <Input
+              id="sf-bonus-note"
+              maxLength={120}
+              disabled={!dollarsToCents(form.bonus)}
+              placeholder="e.g. per hour, or if picked up by Friday"
+              value={form.bonusNote}
+              onChange={(e) => set({ bonusNote: e.target.value })}
+            />
+          </Field>
+        </div>
+        <label className="flex items-start gap-2 text-sm">
+          <Checkbox className="mt-0.5" checked={form.precharted} onChange={(e) => set({ precharted: e.target.checked })} />
+          <span>
+            Precharted
+            <span className="text-muted-foreground block text-xs">Charts are prepared ahead. Scribes see this when picking up.</span>
+          </span>
+        </label>
 
         <Field label="Notes" id="sf-notes">
           <NoPatientInfo />
@@ -236,3 +278,20 @@ export function Field({ label, id, children, className }: { label: string; id: s
   );
 }
 
+
+/** Conflicts, Unavailability and overtime for the chosen Scribe, as the form changes. */
+function WarningsFor({ form, tz, shiftId }: { form: Form; tz: string; shiftId?: string }) {
+  const ready = !!(form.scribeId && form.siteId && form.date && form.start && form.end);
+  const times = ready ? fromLocalFields(form, tz) : null;
+  const q = useQuery({
+    queryKey: liveKey("shift", "warnings", form.scribeId, form.siteId, times?.startsAt, times?.endsAt, shiftId),
+    enabled: !!times,
+    queryFn: () => {
+      const p = new URLSearchParams({ scribeId: form.scribeId, siteId: form.siteId, startsAt: times!.startsAt, endsAt: times!.endsAt });
+      if (shiftId) p.set("shiftId", shiftId);
+      return get<ShiftWarning[]>(`/api/shifts/warnings?${p}`);
+    },
+    staleTime: 15_000,
+  });
+  return <ShiftWarnings warnings={q.data} className="pt-1" />;
+}

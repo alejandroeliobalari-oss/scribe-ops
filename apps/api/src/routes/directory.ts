@@ -1,9 +1,10 @@
 /**
  * Owned by workstream: Directories, documents and metrics. Scribe and Provider directories, Site Training.
- * Directories are admin-only; scribes only get /my-providers (providers they have shifts with).
+ * Every manager can read them (Chief Scribes see only their Divisions' Providers); changing them
+ * needs edit_directory (senior roles, docs/adr/0011). Chief Scribes send Change Requests instead.
  */
 import { Hono } from "hono";
-import { and, asc, count, eq, gte, inArray, ne } from "drizzle-orm";
+import { and, asc, count, eq, inArray } from "drizzle-orm";
 import {
   ProviderInput,
   ProviderUpdate,
@@ -12,13 +13,14 @@ import {
   SiteTrainingsInput,
   type DirectoryProvider,
   type DirectoryScribe,
-  type MyProvider,
 } from "@scribe-ops/shared";
-import { requireAdmin, requireUser } from "../auth/session";
+import { requireAdmin, requireManager } from "../auth/session";
+import { providerFilter } from "../auth/scope";
+import type { SQL } from "drizzle-orm";
 import { db, newId, nowIso, schema, type DB } from "../db/client";
 import { emitLive } from "../live/hub";
 import type { AppEnv } from "../env";
-import { listDocuments, myProviderIds } from "./documents";
+
 
 const { scribes, providers, providerSites, siteTrainings, sites, shifts, preferenceDocuments } = schema;
 
@@ -43,8 +45,8 @@ async function scribeRows(d: DB, orgId: string, id?: string): Promise<DirectoryS
   }));
 }
 
-async function providerRows(d: DB, orgId: string, id?: string): Promise<DirectoryProvider[]> {
-  const where = id ? and(eq(providers.orgId, orgId), eq(providers.id, id)) : eq(providers.orgId, orgId);
+async function providerRows(d: DB, orgId: string, id?: string, scope?: SQL): Promise<DirectoryProvider[]> {
+  const where = and(id ? and(eq(providers.orgId, orgId), eq(providers.id, id)) : eq(providers.orgId, orgId), scope);
   const rows = await d.select().from(providers).where(where).orderBy(asc(providers.name));
   if (rows.length === 0) return [];
   const ids = rows.map((r) => r.id);
@@ -61,6 +63,13 @@ async function providerRows(d: DB, orgId: string, id?: string): Promise<Director
   }));
 }
 
+/** A Provider's Division must belong to the org (null/absent is fine). */
+async function ownDivision(d: DB, orgId: string, divisionId: string | null | undefined): Promise<boolean> {
+  if (!divisionId) return true;
+  const row = await d.select({ id: schema.divisions.id }).from(schema.divisions).where(and(eq(schema.divisions.id, divisionId), eq(schema.divisions.orgId, orgId))).get();
+  return !!row;
+}
+
 async function replaceProviderSites(d: DB, orgId: string, providerId: string, siteIds: string[]) {
   const valid = await ownSiteIds(d, orgId, siteIds);
   await d.delete(providerSites).where(eq(providerSites.providerId, providerId));
@@ -70,7 +79,7 @@ async function replaceProviderSites(d: DB, orgId: string, providerId: string, si
 export const directoryRoutes = new Hono<AppEnv>()
   // ---------- Scribes (admin only: holds personal email and phone) ----------
   .get("/scribes", requireAdmin(), async (c) => c.json(await scribeRows(db(c.env.DB), c.var.user.orgId)))
-  .post("/scribes", requireAdmin(), async (c) => {
+  .post("/scribes", requireManager("edit_directory"), async (c) => {
     const input = ScribeInput.parse(await c.req.json());
     const orgId = c.var.user.orgId;
     const d = db(c.env.DB);
@@ -87,7 +96,7 @@ export const directoryRoutes = new Hono<AppEnv>()
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "scribe", id, op: "create" }));
     return c.json((await scribeRows(d, orgId, id))[0], 201);
   })
-  .patch("/scribes/:id", requireAdmin(), async (c) => {
+  .patch("/scribes/:id", requireManager("edit_directory"), async (c) => {
     const input = ScribeUpdate.parse(await c.req.json());
     const id = c.req.param("id");
     const orgId = c.var.user.orgId;
@@ -104,7 +113,7 @@ export const directoryRoutes = new Hono<AppEnv>()
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "scribe", id, op: "update" }));
     return c.json((await scribeRows(d, orgId, id))[0]);
   })
-  .put("/scribes/:id/trainings", requireAdmin(), async (c) => {
+  .put("/scribes/:id/trainings", requireManager("edit_directory"), async (c) => {
     const { siteIds } = SiteTrainingsInput.parse(await c.req.json());
     const id = c.req.param("id");
     const orgId = c.var.user.orgId;
@@ -126,30 +135,34 @@ export const directoryRoutes = new Hono<AppEnv>()
   })
 
   // ---------- Providers ----------
-  .get("/providers", requireAdmin(), async (c) => c.json(await providerRows(db(c.env.DB), c.var.user.orgId)))
-  .post("/providers", requireAdmin(), async (c) => {
+  .get("/providers", requireAdmin(), async (c) =>
+    c.json(await providerRows(db(c.env.DB), c.var.user.orgId, undefined, await providerFilter(c, providers.id))),
+  )
+  .post("/providers", requireManager("edit_directory"), async (c) => {
     const { siteIds, ...input } = ProviderInput.parse(await c.req.json());
     const orgId = c.var.user.orgId;
     const d = db(c.env.DB);
+    if (!(await ownDivision(d, orgId, input.divisionId))) return c.json({ error: "invalid_input", message: "Unknown division" }, 400);
     const id = newId("prv");
     await d.insert(providers).values({ id, orgId, ...input });
     await replaceProviderSites(d, orgId, id, siteIds);
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "provider", id, op: "create" }));
     return c.json((await providerRows(d, orgId, id))[0], 201);
   })
-  .patch("/providers/:id", requireAdmin(), async (c) => {
+  .patch("/providers/:id", requireManager("edit_directory"), async (c) => {
     const { siteIds, ...input } = ProviderUpdate.parse(await c.req.json());
     const id = c.req.param("id");
     const orgId = c.var.user.orgId;
     const d = db(c.env.DB);
     const current = await d.select({ id: providers.id }).from(providers).where(and(eq(providers.id, id), eq(providers.orgId, orgId))).get();
     if (!current) return c.json({ error: "not_found" }, 404);
+    if (!(await ownDivision(d, orgId, input.divisionId))) return c.json({ error: "invalid_input", message: "Unknown division" }, 400);
     if (Object.keys(input).length) await d.update(providers).set(input).where(and(eq(providers.id, id), eq(providers.orgId, orgId)));
     if (siteIds) await replaceProviderSites(d, orgId, id, siteIds);
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "provider", id, op: "update" }));
     return c.json((await providerRows(d, orgId, id))[0]);
   })
-  .delete("/providers/:id", requireAdmin(), async (c) => {
+  .delete("/providers/:id", requireManager("edit_directory"), async (c) => {
     const id = c.req.param("id");
     const orgId = c.var.user.orgId;
     const d = db(c.env.DB);
@@ -164,30 +177,4 @@ export const directoryRoutes = new Hono<AppEnv>()
     if (docs.length) c.executionCtx.waitUntil(c.env.DOCS.delete(docs.map((x) => x.r2Key)));
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "provider", id, op: "delete" }));
     return c.body(null, 204);
-  })
-
-  // ---------- Scribe view: providers I work with, with their Preference Documents ----------
-  .get("/my-providers", requireUser("scribe"), async (c) => {
-    const { orgId, scribeId } = c.var.user;
-    if (!scribeId) return c.json([] satisfies MyProvider[]);
-    const d = db(c.env.DB);
-    const ids = await myProviderIds(d, orgId, scribeId);
-    if (ids.length === 0) return c.json([] satisfies MyProvider[]);
-    const rows = await d
-      .select({ id: providers.id, name: providers.name, specialty: providers.specialty })
-      .from(providers)
-      .where(and(eq(providers.orgId, orgId), inArray(providers.id, ids)))
-      .orderBy(asc(providers.name));
-    const upcoming = await d
-      .select({ providerId: shifts.providerId, startsAt: shifts.startsAt })
-      .from(shifts)
-      .where(and(eq(shifts.orgId, orgId), eq(shifts.scribeId, scribeId), ne(shifts.status, "cancelled"), gte(shifts.startsAt, nowIso())))
-      .orderBy(asc(shifts.startsAt));
-    const docs = await listDocuments(d, orgId, ids);
-    const out: MyProvider[] = rows.map((p) => ({
-      ...p,
-      nextShiftAt: upcoming.find((s) => s.providerId === p.id)?.startsAt ?? null,
-      documents: docs.filter((x) => x.providerId === p.id),
-    }));
-    return c.json(out);
   });

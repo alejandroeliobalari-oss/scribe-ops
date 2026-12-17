@@ -27,6 +27,9 @@ export function shiftViewQuery(d: DB, where: SQL | undefined) {
       patternId: t.patternId,
       isException: t.isException,
       notes: t.notes,
+      incentiveCents: t.incentiveCents,
+      incentiveNote: t.incentiveNote,
+      precharted: t.precharted,
     })
     .from(t)
     .innerJoin(schema.providers, eq(schema.providers.id, t.providerId))
@@ -37,8 +40,9 @@ export function shiftViewQuery(d: DB, where: SQL | undefined) {
 }
 
 /** Shifts overlapping [from, to) for the calendar. */
-export async function listShifts(d: DB, orgId: string, q: ShiftQuery): Promise<ShiftView[]> {
+export async function listShifts(d: DB, orgId: string, q: ShiftQuery, scope?: SQL): Promise<ShiftView[]> {
   const conds = [eq(t.orgId, orgId), lt(t.startsAt, q.to), gte(t.endsAt, q.from)];
+  if (scope) conds.push(scope);
   if (q.siteId) conds.push(eq(t.siteId, q.siteId));
   if (q.providerId) conds.push(eq(t.providerId, q.providerId));
   if (q.scribeId === "open") conds.push(isNull(t.scribeId));
@@ -115,11 +119,16 @@ export async function updateShift(
     status,
     fillMode: patch.fillMode ?? before.fillMode,
     notes: patch.notes === undefined ? before.notes : patch.notes,
+    incentiveCents: patch.incentiveCents === undefined ? before.incentiveCents : patch.incentiveCents,
+    incentiveNote: patch.incentiveNote === undefined ? before.incentiveNote : patch.incentiveNote || null,
+    precharted: patch.precharted ?? before.precharted,
     isException: before.patternId ? true : before.isException,
     patternStartsAt: before.patternId ? (before.patternStartsAt ?? before.startsAt) : before.patternStartsAt,
   };
   if (status === "open" && before.status !== "open") set.openedAt = now;
   if (status === "assigned" && before.status !== "assigned") set.filledAt = now;
+  // A Posted Shift stops being posted once someone else holds it (or nobody does).
+  if (scribeId !== before.scribeId || status !== "assigned") set.postedAt = null;
 
   const [row] = await d.update(t).set(set).where(and(eq(t.id, id), eq(t.orgId, orgId))).returning();
   const events: DomainEvent[] = [];

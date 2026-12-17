@@ -28,6 +28,8 @@ const AUTOMATION_LABELS: Record<AutomationKind, string> = {
   lda_request: "LDA Requests",
   suggestion_approved: "Suggestions approved",
   task_from_email: "Tasks from email",
+  task_from_whatsapp: "Tasks from WhatsApp",
+  pickup_email: "Pickup emails",
 };
 
 const shiftDays = (date: string, n: number) => {

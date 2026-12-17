@@ -9,6 +9,7 @@ import { getGoogleAccessToken, GoogleNotConnectedError } from "../google/token";
 import { db, newId, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { emitLive } from "../live/hub";
+import { MANAGERS, notify } from "../notifications/notify";
 import { extractSuggestions, type AiRunner, type Draft, type Sender, type ShiftRef } from "./extract";
 import { getBodyText, getHeaders, listMessageIds } from "./gmail";
 import { cleanOutput } from "./scrub";
@@ -85,10 +86,6 @@ async function senderContext(env: Bindings, orgId: string, dir: Directory, email
   const scribe = dir.scribesByEmail.get(email);
   if (scribe) {
     const d = db(env.DB);
-    const trained = await d
-      .select({ siteId: schema.siteTrainings.siteId })
-      .from(schema.siteTrainings)
-      .where(eq(schema.siteTrainings.scribeId, scribe.id));
     const log = schema.automationLog;
     const lastRequest = await d
       .select({ createdAt: log.createdAt })
@@ -102,7 +99,8 @@ async function senderContext(env: Bindings, orgId: string, dir: Directory, email
       name: scribe.name,
       lastDayAvailable: scribe.lastDayAvailable,
       myShifts: await shiftRefs(env, orgId, { scribeId: scribe.id, status: "assigned" }, now),
-      openShifts: await shiftRefs(env, orgId, { status: "open", siteIds: trained.map((t) => t.siteId) }, now),
+      // Any Site: Site Training no longer limits pickups (approval checks In Training / On Probation).
+      openShifts: await shiftRefs(env, orgId, { status: "open" }, now),
       ldaRequestSentRecently: !!lastRequest && now.getTime() - Date.parse(lastRequest.createdAt) < 21 * 86_400_000,
     };
   }
@@ -230,6 +228,16 @@ export async function processInbox(env: Bindings, orgId: string, ai: AiRunner, n
       result.suggestions += saved.length;
       for (const sid of saved) await emitLive(env, orgId, { entity: "suggestion", id: sid, op: "create" });
     }
+
+    if (result.suggestions > 0)
+      await notify(env, {
+        orgId,
+        to: MANAGERS,
+        kind: "suggestions_ready",
+        title: result.suggestions === 1 ? "1 new AI suggestion to review" : `${result.suggestions} new AI suggestions to review`,
+        link: "/review",
+        dedupeKey: `suggestions:${runStartS}`,
+      });
 
     await updateSettings(env, orgId, {
       // Only move the cursor once everything up to now is handled.
