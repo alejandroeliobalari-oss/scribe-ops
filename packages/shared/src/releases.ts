@@ -14,6 +14,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-17.5",
+    title: "Type a change, and simple rules",
+    items: [
+      { for: "managers", text: "Type a change in Search, like “Give Sam's Tuesday shifts to Jordan”. It shows up in Review for you to approve." },
+      { for: "managers", text: "When a provider emails a new regular schedule, the assistant suggests the change in Review." },
+      { for: "managers", text: "Tasks about a shift close on their own once the shift is filled or cancelled." },
+      { for: "managers", text: "Set simple rules in Settings, like telling a scribe's Chief Scribe when they go On Probation." },
+    ],
+  },
+  {
     id: "2026-12-17.4",
     title: "Search, View as and restore",
     items: [

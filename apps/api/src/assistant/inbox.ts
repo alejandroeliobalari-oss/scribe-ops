@@ -4,7 +4,7 @@
  * Mail from anyone else is skipped after reading its From header. Raw email text is never
  * stored (docs/adr/0006): processed_emails keeps the message id, suggestions keep a summary.
  */
-import { and, desc, eq, gte, inArray, lt } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lt, or } from "drizzle-orm";
 import { getGoogleAccessToken, GoogleNotConnectedError } from "../google/token";
 import { db, newId, schema } from "../db/client";
 import type { Bindings } from "../env";
@@ -15,6 +15,7 @@ import { getBodyText, getHeaders, listMessageIds } from "./gmail";
 import { cleanOutput } from "./scrub";
 import { getSettings, updateSettings } from "./settings";
 import { dateIn, shiftLabel } from "./util";
+import { orgFlagOn } from "../ops/flags";
 
 /** Upper bound per run, to keep each cron invocation short; the rest wait for the next run. */
 export const MAX_MESSAGES_PER_RUN = 20;
@@ -82,6 +83,35 @@ async function shiftRefs(
   return rows.map((r) => ({ id: r.id, label: shiftLabel(r) }));
 }
 
+const DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** A Provider's Sites and current Regular Schedules, for "Read clinic schedule emails" (AI3). */
+async function scheduleContext(env: Bindings, orgId: string, providerId: string, now: Date): Promise<{ sites: { id: string; name: string }[]; patterns: ShiftRef[] }> {
+  const d = db(env.DB);
+  const wp = schema.weeklyPatterns;
+  const today = dateIn(now);
+  const [sites, patterns] = await Promise.all([
+    d
+      .select({ id: schema.sites.id, name: schema.sites.name })
+      .from(schema.providerSites)
+      .innerJoin(schema.sites, eq(schema.sites.id, schema.providerSites.siteId))
+      .where(and(eq(schema.providerSites.providerId, providerId), eq(schema.sites.orgId, orgId))),
+    d
+      .select({ id: wp.id, weekdays: wp.weekdays, startTime: wp.startTime, endTime: wp.endTime, validFrom: wp.validFrom, validUntil: wp.validUntil, siteName: schema.sites.name })
+      .from(wp)
+      .innerJoin(schema.sites, eq(schema.sites.id, wp.siteId))
+      .where(and(eq(wp.orgId, orgId), eq(wp.providerId, providerId), or(isNull(wp.validUntil), gte(wp.validUntil, today))))
+      .limit(20),
+  ]);
+  return {
+    sites,
+    patterns: patterns.map((p) => ({
+      id: p.id,
+      label: `${p.weekdays.map((x) => DAY[x]).join(", ")} ${p.startTime}-${p.endTime} at ${p.siteName}, from ${p.validFrom}${p.validUntil ? ` until ${p.validUntil}` : ""}`,
+    })),
+  };
+}
+
 async function senderContext(env: Bindings, orgId: string, dir: Directory, email: string, now: Date): Promise<Sender | null> {
   const scribe = dir.scribesByEmail.get(email);
   if (scribe) {
@@ -113,6 +143,7 @@ async function senderContext(env: Bindings, orgId: string, dir: Directory, email
       email: provider.email,
       phone: provider.phone,
       upcomingShifts: await shiftRefs(env, orgId, { providerId: provider.id, status: "assigned" }, now),
+      schedule: (await orgFlagOn(env, orgId, "clinic_schedule_emails")) ? await scheduleContext(env, orgId, provider.id, now) : undefined,
     };
   }
   return null;

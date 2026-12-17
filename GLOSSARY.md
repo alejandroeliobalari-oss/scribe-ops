@@ -396,6 +396,12 @@ _Avoid_: Delegate, proxy
 **Recently Deleted**:
 Shifts, Providers and Tasks deleted in the last 90 days, which can be restored from Activity.
 
+**Command Bar**:
+Typing a change in plain English in Search ("Move Sam's Tuesday shifts to Jordan"). It becomes a Suggestion in the Review Queue; nothing changes until someone approves.
+
+**Automation Rule**:
+A "when this happens, do that" rule set up in Settings, e.g. "When a scribe goes On Probation, notify their Chief Scribe." Rules only notify or add a Task.
+
 ## Relationships
 
 - A **Site** has many **Providers**; a **Provider** may work at several **Sites**

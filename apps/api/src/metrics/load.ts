@@ -77,7 +77,8 @@ export async function loadReports(env: Bindings, orgId: string, range: { from: s
   // Whole Sunday-to-Saturday weeks around the range, padded a day for time zones, so overtime adds up right.
   const lo = `${addDays(sundayOf(range.from), -1)}T00:00:00.000Z`;
   const hi = `${addDays(sundayOf(range.to), 9)}T00:00:00.000Z`;
-  const [shiftRows, outs, scribeRows, lookup, limits] = await Promise.all([
+  const att = schema.attendanceRecords;
+  const [shiftRows, outs, scribeRows, lookup, limits, marks] = await Promise.all([
     shiftsBetween(d, orgId, scope, lo, hi),
     d
       .select({ scribeId: callOuts.scribeId, shiftId: callOuts.shiftId, date: callOuts.date, siteId: shifts.siteId, divisionId: providers.divisionId })
@@ -91,11 +92,18 @@ export async function loadReports(env: Bindings, orgId: string, range: { from: s
       .where(eq(scribes.orgId, orgId)),
     loadLookup(d, orgId),
     getScheduleSettings(d, orgId),
+    d
+      .select({ shiftId: att.shiftId, status: att.status })
+      .from(att)
+      .innerJoin(shifts, eq(shifts.id, att.shiftId))
+      .innerJoin(providers, eq(providers.id, shifts.providerId))
+      .where(and(eq(att.orgId, orgId), inArray(att.status, ["late", "no_show"]), gte(shifts.startsAt, lo), lt(shifts.startsAt, hi), inScope(scope))),
   ]);
   return computeReports({
     range,
     shifts: shiftRows,
     callOuts: outs,
+    attendance: marks.flatMap((m) => (m.shiftId ? [{ shiftId: m.shiftId, status: m.status }] : [])),
     scribes: scribeRows,
     lookup: scopedLookup(lookup, scope),
     weeklyHoursLimit: limits.weeklyHoursLimit,

@@ -23,6 +23,8 @@ export const MINUTES_SAVED_PER_AUTOMATION: Record<AutomationKind, number> = {
   task_from_whatsapp: 4,
   pickup_email: 3,
   provider_preview: 5,
+  task_auto_closed: 2,
+  rule_fired: 3,
 };
 
 export const MetricsQuery = z.object({ from: isoDate, to: isoDate });

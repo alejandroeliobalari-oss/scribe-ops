@@ -40,6 +40,8 @@ export type Sender =
       email: string | null;
       phone: string | null;
       upcomingShifts: ShiftRef[];
+      /** Set when "Read clinic schedule emails" (AI3) is on: where they work and their current Regular Schedules. */
+      schedule?: { sites: { id: string; name: string }[]; patterns: ShiftRef[] };
     };
 
 export interface EmailInput {
@@ -63,6 +65,11 @@ const KINDS_FOR = {
   provider: ["create_task", "provider_contact_update", "preference_note", "new_scribe"],
 } as const;
 
+/** The kinds the model may propose for this sender (schedule_change only with AI3 on). */
+function kindsFor(sender: Sender): readonly string[] {
+  return sender.type === "provider" && sender.schedule ? [...KINDS_FOR.provider, "schedule_change"] : KINDS_FOR[sender.type];
+}
+
 /** What we ask the model for: flat and forgiving, so small models manage it. */
 const RawSuggestion = z.object({
   kind: z.string(),
@@ -84,6 +91,12 @@ const RawSuggestion = z.object({
   newScribeWorkEmail: z.string().nullable().optional(),
   newScribePersonalEmail: z.string().nullable().optional(),
   newScribeStartDate: z.string().nullable().optional(),
+  siteId: z.string().nullable().optional(),
+  weekdays: z.array(z.coerce.number()).nullable().optional(),
+  startTime: z.string().nullable().optional(),
+  endTime: z.string().nullable().optional(),
+  validFrom: z.string().nullable().optional(),
+  replacesPatternId: z.string().nullable().optional(),
 });
 type RawSuggestion = z.infer<typeof RawSuggestion>;
 
@@ -98,7 +111,7 @@ const JSON_SCHEMA = {
       items: {
         type: "object",
         properties: {
-          kind: { type: "string", enum: [...new Set([...KINDS_FOR.scribe, ...KINDS_FOR.provider]), "none"] },
+          kind: { type: "string", enum: [...new Set([...KINDS_FOR.scribe, ...KINDS_FOR.provider]), "schedule_change", "none"] },
           summary: str,
           rationale: str,
           confidence: { type: "integer" },
@@ -117,6 +130,12 @@ const JSON_SCHEMA = {
           newScribeWorkEmail: str,
           newScribePersonalEmail: str,
           newScribeStartDate: str,
+          siteId: str,
+          weekdays: { type: "array", items: { type: "integer" } },
+          startTime: str,
+          endTime: str,
+          validFrom: str,
+          replacesPatternId: str,
         },
         required: ["kind", "summary", "confidence"],
       },
@@ -130,7 +149,7 @@ function shiftList(shifts: ShiftRef[]): string {
 }
 
 export function buildPrompt(sender: Sender, email: EmailInput): { system: string; user: string } {
-  const kinds = KINDS_FOR[sender.type];
+  const kinds = kindsFor(sender);
   const common = `You help the Admin of a team of medical scribes triage email. Read one email and propose changes as JSON.
 Rules:
 - Only propose these kinds: ${kinds.join(", ")}. When the email needs nothing (thanks, FYI, newsletters, scheduling chatter already handled), return exactly one suggestion with kind "none".
@@ -163,7 +182,16 @@ Kinds:
 - preference_note: they describe how they like their scribe to work (templates, charting habits, arrival time). note is a short instruction, no patient info.
 - new_scribe: they introduce a new scribe joining the team. Set newScribeName, newScribeWorkEmail (must end @scribeamerica.com, else omit the suggestion), newScribePersonalEmail, newScribeStartDate if given.
 Their upcoming shifts:
-${shiftList(sender.upcomingShifts)}`;
+${shiftList(sender.upcomingShifts)}${
+          sender.schedule
+            ? `
+- schedule_change: the email gives a new or changed REGULAR weekly schedule (the days and hours they normally work from a date on), not a one-off change. Set siteId (copy from the sites list), weekdays (0 = Sunday ... 6 = Saturday), startTime and endTime as HH:MM 24-hour, validFrom (first day it applies; if not stated, the next Monday after today), and replacesPatternId when it replaces one of their current regular schedules below. If the email lists several sites or time blocks, propose the main one and mention the rest in a create_task. One-off changes are create_task.
+Sites they work at:
+${sender.schedule.sites.map((x) => `- ${x.id}: ${x.name}`).join("\n") || "(none)"}
+Their current regular schedules:
+${shiftList(sender.schedule.patterns)}`
+            : ""
+        }`;
 
   const user = `Subject: ${prepareBody(email.subject).slice(0, 300)}
 
@@ -186,7 +214,7 @@ const dateOrUndef = (d: string | null | undefined) => (d && isoDate.test(d) ? d 
 
 /** Maps one raw model suggestion to a validated Draft, or null when it doesn't hold up. */
 export function toDraft(raw: RawSuggestion, sender: Sender, allowedDomain: string): Draft | null {
-  const kinds: readonly string[] = KINDS_FOR[sender.type];
+  const kinds = kindsFor(sender);
   if (!kinds.includes(raw.kind)) return null;
   const summary = cleanOutput(raw.summary, 140);
   if (!summary) return null;
@@ -230,6 +258,9 @@ export function toDraft(raw: RawSuggestion, sender: Sender, allowedDomain: strin
     case "create_task":
       candidate = taskPayload(raw, { providerId: sender.providerId }, sender.upcomingShifts);
       break;
+    case "schedule_change":
+      candidate = schedulePayload(raw, sender);
+      break;
     case "provider_contact_update": {
       const email = raw.email?.trim().toLowerCase() || undefined;
       const phone = raw.phone?.trim() || undefined;
@@ -261,6 +292,34 @@ export function toDraft(raw: RawSuggestion, sender: Sender, allowedDomain: strin
   }
   const parsed = SuggestionPayload.safeParse(candidate);
   return parsed.success ? { ...base, payload: parsed.data, scribeId: null, providerId: sender.providerId } : null;
+}
+
+const hhmm = /^([01]\d|2[0-3]):[0-5]\d$/;
+const WEEKDAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** A Regular Schedule the email describes (AI3), checked against the Provider's own sites and schedules. */
+function schedulePayload(raw: RawSuggestion, sender: Extract<Sender, { type: "provider" }>) {
+  const sched = sender.schedule;
+  if (!sched) return null;
+  const site = sched.sites.find((x) => x.id === raw.siteId) ?? (sched.sites.length === 1 ? sched.sites[0] : undefined);
+  const weekdays = [...new Set((raw.weekdays ?? []).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort();
+  const pad = (t: string | null | undefined) => (t && /^\d:\d\d$/.test(t) ? `0${t}` : t);
+  const startTime = pad(raw.startTime);
+  const endTime = pad(raw.endTime);
+  const validFrom = dateOrUndef(raw.validFrom);
+  if (!site || !weekdays.length || !startTime || !endTime || !hhmm.test(startTime) || !hhmm.test(endTime) || startTime === endTime || !validFrom) return null;
+  const replaces = raw.replacesPatternId && sched.patterns.some((p) => p.id === raw.replacesPatternId) ? raw.replacesPatternId : null;
+  return {
+    kind: "schedule_change",
+    providerId: sender.providerId,
+    siteId: site.id,
+    weekdays,
+    startTime,
+    endTime,
+    validFrom,
+    replacesPatternId: replaces,
+    label: `${weekdays.map((d) => WEEKDAY_SHORT[d]).join(", ")} ${startTime}-${endTime} at ${site.name} from ${validFrom}`,
+  };
 }
 
 function taskPayload(raw: RawSuggestion, link: { scribeId?: string; providerId?: string }, shifts: ShiftRef[]) {

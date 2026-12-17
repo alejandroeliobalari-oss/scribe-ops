@@ -170,6 +170,9 @@ export const NOTIFICATION_KINDS = [
   "probation_review",
   /** Onboarding: a Scribe is stalled in a stage, or a Last Day Available started offboarding. */
   "people_followup",
+  // Reports, AI and admin tools (workstream 8)
+  /** An automation rule a manager set up (docs/adr/0022). */
+  "automation_rule",
 ] as const;
 export const NotificationKind = z.enum(NOTIFICATION_KINDS);
 export type NotificationKind = z.infer<typeof NotificationKind>;

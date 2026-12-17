@@ -38,13 +38,85 @@ import { emitLive } from "../live/hub";
 import { dateIn, shiftLabel } from "../assistant/util";
 import { RestoreError, restoreDeleted } from "../admin/restore";
 import type { AppEnv } from "../env";
+import { COMMAND_MAX, mentioned, runCommand, type CommandContext } from "../assistant/command";
+import type { AiRunner } from "../assistant/extract";
+import { AutomationRuleInput, ruleSentence, type AutomationRuleView } from "@scribe-ops/shared";
 
-const { scribes, providers, sites, shifts, tasks, users, delegations, divisionSettings, divisions, deletedRecords } = schema;
+const { scribes, providers, sites, shifts, tasks, users, delegations, divisionSettings, divisions, deletedRecords, automationRules, automationRuleHits } = schema;
 
 /** LIKE pattern for a query, with % and _ escaped. */
 const likeOf = (q: string) => `%${q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
 
 export const adminToolRoutes = new Hono<AppEnv>()
+  /**
+   * Command bar (AI2): POST { text } turns a plain-English change into Review Queue Suggestions.
+   * Only shifts in the manager's Divisions are offered to the model.
+   */
+  .post("/command", requireManager("schedule"), requireFlag("command_bar"), async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as { text?: unknown };
+    const text = typeof body.text === "string" ? body.text.trim() : "";
+    if (text.length < 5 || text.length > COMMAND_MAX) return c.json({ error: "invalid_input", message: `Type a change of 5 to ${COMMAND_MAX} characters.` }, 400);
+    const { orgId, name } = c.var.user;
+    const d = db(c.env.DB);
+    const now = new Date();
+    const scope = await providerFilter(c, shifts.providerId);
+    const [allScribes, allProviders] = await Promise.all([
+      d.select({ id: scribes.id, name: scribes.name }).from(scribes).where(and(eq(scribes.orgId, orgId), eq(scribes.active, true))).orderBy(scribes.name),
+      d.select({ id: providers.id, name: providers.name }).from(providers).where(and(eq(providers.orgId, orgId), await providerFilter(c, providers.id))),
+    ]);
+    const whoScribes = mentioned(allScribes, text).map((s) => s.id);
+    const whoProviders = mentioned(allProviders, text).map((p) => p.id);
+    const named = whoScribes.length + whoProviders.length > 0;
+    const days = named ? 28 : 7;
+    const rows = await d
+      .select({ id: shifts.id, startsAt: shifts.startsAt, endsAt: shifts.endsAt, scribeId: shifts.scribeId, scribeName: scribes.name, siteName: sites.name, timezone: sites.timezone, providerName: providers.name })
+      .from(shifts)
+      .innerJoin(sites, eq(sites.id, shifts.siteId))
+      .innerJoin(providers, eq(providers.id, shifts.providerId))
+      .leftJoin(scribes, eq(scribes.id, shifts.scribeId))
+      .where(
+        and(
+          eq(shifts.orgId, orgId),
+          gte(shifts.startsAt, now.toISOString()),
+          sql`${shifts.startsAt} < ${new Date(now.getTime() + days * 86_400_000).toISOString()}`,
+          sql`${shifts.status} != 'cancelled'`,
+          named ? or(inArray(shifts.scribeId, whoScribes.concat("-")), inArray(shifts.providerId, whoProviders.concat("-"))) : undefined,
+          scope,
+        ),
+      )
+      .orderBy(shifts.startsAt)
+      .limit(80);
+    const ctx: CommandContext = {
+      today: dateIn(now),
+      scribes: allScribes.slice(0, 300),
+      shifts: rows.map((r) => ({ id: r.id, label: shiftLabel(r), scribeId: r.scribeId, scribeName: r.scribeName })),
+    };
+    let outcome;
+    try {
+      outcome = await runCommand(c.env.AI as unknown as AiRunner, ctx, text);
+    } catch {
+      return c.json({ error: "ai_unavailable", message: "The assistant is busy. Try again in a minute." }, 503);
+    }
+    if (outcome.status !== "proposed") return c.json({ status: outcome.status, message: outcome.message, suggestionIds: [] });
+    const ids: string[] = [];
+    for (const dr of outcome.drafts) {
+      const id = newId("sug");
+      await d.insert(schema.suggestions).values({
+        id,
+        orgId,
+        kind: dr.payload.kind,
+        summary: dr.summary,
+        rationale: `Typed in the command bar by ${name}: “${text.slice(0, 150)}”`,
+        payload: dr.payload as unknown as Record<string, unknown>,
+        confidence: dr.confidence,
+        scribeId: dr.scribeId,
+      });
+      ids.push(id);
+      c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "suggestion", id, op: "create" }));
+    }
+    setActivity(c, { summary: `Proposed ${ids.length} change${ids.length === 1 ? "" : "s"} from the command bar` });
+    return c.json({ status: "proposed", message: null, suggestionIds: ids });
+  })
   .get("/search", requireAdmin(), requireFlag("admin_search"), async (c) => {
     const q = (c.req.query("q") ?? "").trim().slice(0, 80);
     if (q.length < 2) return c.json({ q, hits: [] } satisfies SearchResults);
@@ -261,4 +333,78 @@ export const adminToolRoutes = new Hono<AppEnv>()
       if (e instanceof RestoreError) return c.json({ error: e.code, message: e.message }, e.code === "not_found" ? 404 : 409);
       throw e;
     }
+  })
+  // Automation rules (AI8): "when this happens, do that".
+  .get("/rules", requireManager("settings"), requireFlag("automation_rules"), async (c) => {
+    const orgId = c.var.user.orgId;
+    const d = db(c.env.DB);
+    const rows = await d
+      .select({ r: automationRules, targetName: users.name })
+      .from(automationRules)
+      .leftJoin(users, eq(users.id, automationRules.targetUserId))
+      .where(eq(automationRules.orgId, orgId))
+      .orderBy(automationRules.createdAt);
+    const ids = rows.map((x) => x.r.id).concat("-");
+    const stats = await d
+      .select({ ruleId: automationRuleHits.ruleId, runs: sql<number>`count(*)`, last: sql<string | null>`max(${automationRuleHits.createdAt})` })
+      .from(automationRuleHits)
+      .where(and(inArray(automationRuleHits.ruleId, ids.slice(0, 80)), eq(automationRuleHits.acted, true)))
+      .groupBy(automationRuleHits.ruleId);
+    const by = new Map(stats.map((s) => [s.ruleId, s]));
+    return c.json(
+      rows.map(({ r, targetName }) => ({
+        id: r.id,
+        trigger: r.trigger,
+        action: r.action,
+        targetUserId: r.targetUserId,
+        targetName,
+        enabled: r.enabled,
+        sentence: ruleSentence(r.trigger, r.action, targetName),
+        runs: Number(by.get(r.id)?.runs ?? 0),
+        lastRunAt: by.get(r.id)?.last ?? null,
+        createdAt: r.createdAt,
+      })) satisfies AutomationRuleView[],
+    );
+  })
+  .get("/rules/managers", requireManager("settings"), requireFlag("automation_rules"), async (c) => {
+    const rows = await db(c.env.DB)
+      .select({ userId: users.id, name: users.name, role: users.role })
+      .from(users)
+      .where(and(eq(users.orgId, c.var.user.orgId), isNull(users.removedAt)))
+      .orderBy(users.name);
+    return c.json(rows.filter((r) => isManager(r.role)).map((r) => ({ ...r, roleLabel: ROLE_LABELS[r.role] })));
+  })
+  .post("/rules", requireManager("settings"), requireFlag("automation_rules"), async (c) => {
+    const input = AutomationRuleInput.parse(await c.req.json());
+    const { orgId, userId } = c.var.user;
+    const d = db(c.env.DB);
+    const count = await d.select({ n: sql<number>`count(*)` }).from(automationRules).where(eq(automationRules.orgId, orgId)).get();
+    if (Number(count?.n ?? 0) >= 30) return c.json({ error: "too_many", message: "That's 30 rules already; remove one first." }, 400);
+    if (input.action === "notify_user") {
+      const u = await d.select({ id: users.id }).from(users).where(and(eq(users.id, input.targetUserId!), eq(users.orgId, orgId), isNull(users.removedAt))).get();
+      if (!u) return c.json({ error: "invalid_input", message: "Pick a manager in Roster." }, 400);
+    }
+    const id = newId("rul");
+    await d.insert(automationRules).values({ id, orgId, trigger: input.trigger, action: input.action, targetUserId: input.action === "notify_user" ? input.targetUserId! : null, enabled: input.enabled ?? true, createdBy: userId });
+    setActivity(c, { entityId: id, subject: ruleSentence(input.trigger, input.action) });
+    return c.json({ id }, 201);
+  })
+  .patch("/rules/:id", requireManager("settings"), requireFlag("automation_rules"), async (c) => {
+    const body = (await c.req.json()) as { enabled?: unknown };
+    if (typeof body.enabled !== "boolean") return c.json({ error: "invalid_input" }, 400);
+    const res = await db(c.env.DB)
+      .update(automationRules)
+      .set({ enabled: body.enabled })
+      .where(and(eq(automationRules.id, c.req.param("id")), eq(automationRules.orgId, c.var.user.orgId)))
+      .returning({ id: automationRules.id });
+    if (!res[0]) return c.json({ error: "not_found" }, 404);
+    return c.json({ ok: true });
+  })
+  .delete("/rules/:id", requireManager("settings"), requireFlag("automation_rules"), async (c) => {
+    const res = await db(c.env.DB)
+      .delete(automationRules)
+      .where(and(eq(automationRules.id, c.req.param("id")), eq(automationRules.orgId, c.var.user.orgId)))
+      .returning({ id: automationRules.id });
+    if (!res[0]) return c.json({ error: "not_found" }, 404);
+    return c.body(null, 204);
   });

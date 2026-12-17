@@ -1,7 +1,7 @@
 /** Workstream 8 admin tools: search, view as, cover when away, per-division settings, restore. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { DeletedRecordView, DelegationInput, DelegationView, DivisionSettingsInput, DivisionSettingsView, SearchResults, ViewAsTarget } from "@scribe-ops/shared";
-import { VIEW_AS_KEY, api, del, get, post } from "@/lib/api";
+import type { AutomationRuleInput, AutomationRuleView, DeletedRecordView, DelegationInput, DelegationView, DivisionSettingsInput, DivisionSettingsView, SearchResults, ViewAsTarget } from "@scribe-ops/shared";
+import { VIEW_AS_KEY, api, del, get, patch, post } from "@/lib/api";
 import { liveKey } from "@/lib/live";
 
 export const searchRoster = (q: string) => get<SearchResults>(`/api/admin-tools/search?q=${encodeURIComponent(q)}`);
@@ -67,4 +67,19 @@ export function useRestore() {
     mutationFn: (id: string) => post<{ entityType: string; entityId: string }>(`/api/admin-tools/deleted/${id}/restore`),
     onSettled: () => qc.invalidateQueries(),
   });
+}
+
+// Automation rules (AI8)
+export const useRules = () => useQuery({ queryKey: ["settings", "rules"], queryFn: () => get<AutomationRuleView[]>("/api/admin-tools/rules") });
+export const useRuleManagers = () =>
+  useQuery({ queryKey: ["settings", "rule-managers"], queryFn: () => get<{ userId: string; name: string; roleLabel: string }[]>("/api/admin-tools/rules/managers") });
+
+export function useRuleMutations() {
+  const qc = useQueryClient();
+  const onSettled = () => qc.invalidateQueries({ queryKey: ["settings"] });
+  return {
+    add: useMutation({ mutationFn: (r: AutomationRuleInput) => post<{ id: string }>("/api/admin-tools/rules", r), onSettled }),
+    toggle: useMutation({ mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) => patch(`/api/admin-tools/rules/${id}`, { enabled }), onSettled }),
+    remove: useMutation({ mutationFn: (id: string) => del(`/api/admin-tools/rules/${id}`), onSettled }),
+  };
 }

@@ -347,7 +347,7 @@ export const suggestions = sqliteTable(
     id: id(),
     orgId: orgId(),
     kind: text("kind", {
-      enum: ["lda_update", "create_task", "drop_request", "shift_request", "provider_contact_update", "preference_note", "new_scribe"],
+      enum: ["lda_update", "create_task", "drop_request", "shift_request", "provider_contact_update", "preference_note", "new_scribe", "reassign_shifts", "schedule_change"],
     }).notNull(),
     status: text("status", { enum: ["pending", "approved", "rejected", "expired"] }).notNull().default("pending"),
     /** One-line, human-readable description shown in the review queue. */
@@ -382,7 +382,7 @@ export const automationLog = sqliteTable(
   {
     id: id(),
     orgId: orgId(),
-    kind: text("kind", { enum: ["provider_notice", "shift_reminder", "announcement", "booking_invite", "lda_request", "suggestion_approved", "task_from_email", "task_from_whatsapp", "pickup_email", "provider_preview"] }).notNull(),
+    kind: text("kind", { enum: ["provider_notice", "shift_reminder", "announcement", "booking_invite", "lda_request", "suggestion_approved", "task_from_email", "task_from_whatsapp", "pickup_email", "provider_preview", "task_auto_closed", "rule_fired"] }).notNull(),
     /** Shift, scribe or meeting the automation was about. */
     subjectId: text("subject_id"),
     createdAt: createdAt(),
@@ -1266,6 +1266,37 @@ export const deletedRecords = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [index("deleted_records_org_created_idx").on(t.orgId, t.createdAt)],
+);
+
+/** Automation rules (AI8, docs/adr/0022): "when this happens, do that". Only notify or add a Task. */
+export const automationRules = sqliteTable(
+  "automation_rules",
+  {
+    id: id(),
+    orgId: orgId(),
+    trigger: text("trigger", { enum: ["scribe_on_probation", "scribe_deactivated", "scribe_last_day_set", "call_out", "time_off_requested", "open_shift_soon"] }).notNull(),
+    action: text("action", { enum: ["notify_chiefs", "notify_seniors", "notify_user", "create_task"] }).notNull(),
+    targetUserId: text("target_user_id").references(() => users.id, { onDelete: "set null" }),
+    enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
+    /** Set on the first run, which only records what already matches, so a new rule doesn't fire for old events. */
+    primedAt: text("primed_at"),
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("automation_rules_org_idx").on(t.orgId)],
+);
+
+/** What each rule has already acted on (e.g. "scr_1" for a probation), so it acts once per event. */
+export const automationRuleHits = sqliteTable(
+  "automation_rule_hits",
+  {
+    ruleId: text("rule_id").notNull().references(() => automationRules.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    /** False for the first run's baseline: recorded, not acted on. */
+    acted: integer("acted", { mode: "boolean" }).notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.ruleId, t.key] })],
 );
 
 // ---------------------------------------------------------------------------

@@ -19,7 +19,7 @@ function Field({ label, id, children }: { label: string; id: string; children: R
 
 /** Kinds with nothing to edit (shift_request) never show this form. */
 export function isEditable(kind: SuggestionPayload["kind"]): boolean {
-  return kind !== "shift_request";
+  return kind !== "shift_request" && kind !== "reassign_shifts" && kind !== "schedule_change";
 }
 
 export function SuggestionEditor({

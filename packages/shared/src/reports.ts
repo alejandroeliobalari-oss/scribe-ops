@@ -24,6 +24,9 @@ export const DivisionRow = z.object({
   callOutRate: z.number().nullable(),
   overtimeHours: z.number(),
   incentiveCents: z.number().int(),
+  /** Attendance (workstream 7): Shifts marked late or no-show. 0 when clock-in isn't used. */
+  late: z.number().int(),
+  noShows: z.number().int(),
 });
 export type DivisionRow = z.infer<typeof DivisionRow>;
 

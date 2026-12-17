@@ -1,3 +1,28 @@
+CREATE TABLE `automation_rule_hits` (
+	`rule_id` text NOT NULL,
+	`key` text NOT NULL,
+	`acted` integer DEFAULT true NOT NULL,
+	`created_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')) NOT NULL,
+	PRIMARY KEY(`rule_id`, `key`),
+	FOREIGN KEY (`rule_id`) REFERENCES `automation_rules`(`id`) ON UPDATE no action ON DELETE cascade
+);
+--> statement-breakpoint
+CREATE TABLE `automation_rules` (
+	`id` text PRIMARY KEY NOT NULL,
+	`org_id` text NOT NULL,
+	`trigger` text NOT NULL,
+	`action` text NOT NULL,
+	`target_user_id` text,
+	`enabled` integer DEFAULT true NOT NULL,
+	`primed_at` text,
+	`created_by` text,
+	`created_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')) NOT NULL,
+	FOREIGN KEY (`org_id`) REFERENCES `orgs`(`id`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`target_user_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE set null,
+	FOREIGN KEY (`created_by`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE set null
+);
+--> statement-breakpoint
+CREATE INDEX `automation_rules_org_idx` ON `automation_rules` (`org_id`);--> statement-breakpoint
 CREATE TABLE `delegations` (
 	`id` text PRIMARY KEY NOT NULL,
 	`org_id` text NOT NULL,

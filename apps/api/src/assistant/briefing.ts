@@ -194,7 +194,7 @@ export async function monthlyReportText(env: Bindings, orgId: string, at = new D
     `Admin time saved by automation: about ${saved} h (${roi.totalHours} h since ${roi.since ?? "the start"}).`,
     "",
     "BY DIVISION",
-    ...r.divisions.map((x) => `• ${x.name}: ${pct(x.fillRate)} covered (${x.assigned}/${x.total}), ${x.callOuts} call-outs, ${x.overtimeHours} h overtime`),
+    ...r.divisions.map((x) => `• ${x.name}: ${pct(x.fillRate)} covered (${x.assigned}/${x.total}), ${x.callOuts} call-outs${x.late || x.noShows ? `, ${x.late} late, ${x.noShows} no-show${x.noShows === 1 ? "" : "s"}` : ""}, ${x.overtimeHours} h overtime`),
   ];
   if (worst.length) lines.push("", "PROVIDERS BELOW 90% COVERAGE", ...worst.map((p) => `• ${p.name}${p.division && p.division !== NO_DIVISION.name ? ` (${p.division})` : ""}: ${pct(p.rate)} (${p.assigned}/${p.total})`));
   lines.push("", `Details: ${env.APP_URL.replace(/\/$/, "")}/metrics`);

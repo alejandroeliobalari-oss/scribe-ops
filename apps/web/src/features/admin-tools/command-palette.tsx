@@ -19,7 +19,8 @@ import { CoverDialog } from "./cover-when-away";
 /** Other features add palette actions here (e.g. the command bar). */
 export interface PaletteExtra {
   id: string;
-  label: string;
+  /** A function gets the typed query, e.g. to quote it. */
+  label: string | ((q: string) => string);
   icon: LucideIcon;
   /** Shown only when this returns true for the current query. */
   when?: (q: string) => boolean;
@@ -117,7 +118,7 @@ export function CommandPalette({ open, onOpenChange, extras = [] }: { open: bool
       .filter((p) => !query || matchRank(p.label, query) !== null)
       .map((p) => ({ id: `page-${p.to}`, group: "Go to", label: p.label, icon: p.icon, run: () => go(p.to) }));
     const actions: Item[] = [
-      ...extras.filter((x) => !x.when || x.when(query)).map((x) => ({ id: x.id, group: "Actions", label: x.label, icon: x.icon, run: () => (close(), x.run(query)) })),
+      ...extras.filter((x) => !x.when || x.when(query)).map((x) => ({ id: x.id, group: "Actions", label: typeof x.label === "function" ? x.label(query) : x.label, icon: x.icon, run: () => (close(), x.run(query)) })),
       ...(viewAsOn ? [{ id: "view-as", group: "Actions", label: "View Roster as someone else…", icon: Eye, run: () => (setMode("view-as"), setQ(""), setActive(0)) }] : []),
       ...(coverOn ? [{ id: "cover", group: "Actions", label: "Cover while I'm away…", icon: UserRoundCog, run: () => (close(), setCover(true)) }] : []),
     ].filter((a) => !query || a.id.startsWith("ai") || matchRank(a.label, query) !== null);

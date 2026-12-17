@@ -39,6 +39,10 @@ export const FEATURE_FLAGS = [
   { key: "cover_when_away", label: "Cover when away", description: "Hand your notifications and Divisions to another manager for the dates you're off.", defaultOn: false, audience: "managers" },
   { key: "division_settings", label: "Per-division settings", description: "Overtime limits and the WhatsApp group for Announcements can differ by Division.", defaultOn: false, audience: "managers", orgOnly: true },
   { key: "restore_deleted", label: "Restore deleted records", description: "Deleted shifts, providers and tasks can be brought back from Activity for 90 days.", defaultOn: false, audience: "managers", orgOnly: true },
+  { key: "command_bar", label: "Command bar", description: "Type a change in plain English in Search (\"Move Sam's Tuesday shifts to Jordan\"); it becomes a suggestion to approve.", defaultOn: false, audience: "managers" },
+  { key: "clinic_schedule_emails", label: "Read clinic schedule emails", description: "When a provider emails a new regular schedule, the assistant proposes the change for review.", defaultOn: false, audience: "managers", orgOnly: true },
+  { key: "auto_close_tasks", label: "Auto-close linked tasks", description: "Tasks about a shift close on their own when the shift is filled or cancelled, or the request is decided.", defaultOn: false, audience: "managers", orgOnly: true },
+  { key: "automation_rules", label: "Automation rules", description: "Simple when-this-then-that rules, such as notifying a scribe's Chief Scribe when they go On Probation.", defaultOn: false, audience: "managers", orgOnly: true },
   { key: "scribe_summary", label: "Scribe history summary", description: "One-paragraph AI summary of a scribe's record for reviews and references.", defaultOn: false, audience: "managers" },
   // Workstream 7: attendance, people and providers (docs/adr/0019)
   { key: "attendance", label: "Clock in and attendance", description: "Scribes clock in and out from the portal; managers see lateness, no-shows, the payroll timesheet and hours reconciliation.", defaultOn: false, audience: "everyone" },

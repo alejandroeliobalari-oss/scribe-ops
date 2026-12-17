@@ -4,6 +4,7 @@
  * turnover (MET9) and hours saved (MET5). Same visual language as the dashboard above: one hue,
  * values in text, tables for screen readers.
  */
+import { useFlag } from "@/lib/flags";
 import { Copy } from "lucide-react";
 import { WEEKDAY_NAMES, type CountRow, type ReportsSummary, type RoiSummary } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
@@ -43,11 +44,13 @@ export function ReportsSection({ range }: { range: { from: string; to: string } 
 }
 
 function DivisionsCard({ r }: { r: ReportsSummary | undefined }) {
+  // Late and no-show columns appear once clock-in (attendance) is on or anything was marked.
+  const attendance = useFlag("attendance") || !!r?.divisions.some((d) => d.late || d.noShows);
   return (
     <Card className="pb-0">
       <CardHeader>
         <CardTitle>Divisions side by side</CardTitle>
-        <CardDescription>Fill rate, call-outs and overtime for each Division in this range.</CardDescription>
+        <CardDescription>Fill rate, call-outs{attendance ? ", lateness" : ""} and overtime for each Division in this range.</CardDescription>
       </CardHeader>
       <CardContent className="px-0">
         {!r ? (
@@ -63,6 +66,8 @@ function DivisionsCard({ r }: { r: ReportsSummary | undefined }) {
                 <TableHead className="text-right">Shifts</TableHead>
                 <TableHead className="text-right">Call-outs</TableHead>
                 <TableHead className="text-right" title="Call-outs per 100 covered shifts">Per 100</TableHead>
+                {attendance && <TableHead className="text-right">Late</TableHead>}
+                {attendance && <TableHead className="text-right">No-shows</TableHead>}
                 <TableHead className="text-right">Overtime</TableHead>
                 <TableHead className="pr-5 text-right">Incentives</TableHead>
               </TableRow>
@@ -77,6 +82,8 @@ function DivisionsCard({ r }: { r: ReportsSummary | undefined }) {
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{d.callOuts}</TableCell>
                   <TableCell className="text-right tabular-nums">{d.callOutRate ?? "—"}</TableCell>
+                  {attendance && <TableCell className="text-right tabular-nums">{d.late}</TableCell>}
+                  {attendance && <TableCell className="text-right tabular-nums">{d.noShows}</TableCell>}
                   <TableCell className="text-right tabular-nums">{d.overtimeHours} h</TableCell>
                   <TableCell className="pr-5 text-right tabular-nums">{dollars(d.incentiveCents)}</TableCell>
                 </TableRow>

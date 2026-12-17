@@ -18,6 +18,7 @@ import { SecuritySettingsSection } from "@/features/platform/security-settings";
 import { ReportSettingsCard } from "@/features/reports/report-settings-card";
 import { CoverCard } from "@/features/admin-tools/cover-when-away";
 import { DivisionSettingsCard } from "@/features/admin-tools/division-settings-card";
+import { RulesCard } from "@/features/admin-tools/rules-card";
 import { AttendanceSettingsSection } from "@/features/attendance/settings-card";
 
 export function SettingsPage() {
@@ -47,6 +48,7 @@ export function SettingsPage() {
         <section className="space-y-4">
           <h2 id="features" className="scroll-mt-6 text-base font-semibold">Features</h2>
           <FeatureFlagsCard />
+          <RulesCard />
         </section>
       )}
       {settings && (

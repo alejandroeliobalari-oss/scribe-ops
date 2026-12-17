@@ -132,6 +132,8 @@ export interface ReportInput {
   /** Shifts from the Sunday before `from` to the Saturday after `to` (for whole overtime weeks). */
   shifts: ReportShift[];
   callOuts: ReportCallOut[];
+  /** Attendance marks on Shifts (workstream 7); late and no_show are counted. */
+  attendance?: { shiftId: string; status: string | null }[];
   scribes: ReportScribe[];
   lookup: Lookup;
   weeklyHoursLimit: number;
@@ -153,7 +155,7 @@ export function computeReports(input: ReportInput): ReportsSummary {
     const key = id ?? NO_DIVISION.id;
     let row = div.get(key);
     if (!row) {
-      row = { id: key, name: id ? (lookup.divisions.get(id) ?? "Unknown division") : NO_DIVISION.name, total: 0, assigned: 0, fillRate: null, callOuts: 0, callOutRate: null, overtimeHours: 0, incentiveCents: 0 };
+      row = { id: key, name: id ? (lookup.divisions.get(id) ?? "Unknown division") : NO_DIVISION.name, total: 0, assigned: 0, fillRate: null, callOuts: 0, callOutRate: null, overtimeHours: 0, incentiveCents: 0, late: 0, noShows: 0 };
       div.set(key, row);
     }
     return row;
@@ -169,6 +171,13 @@ export function computeReports(input: ReportInput): ReportsSummary {
     }
   }
   for (const c of callOuts) divRow(c.divisionId).callOuts++;
+  const shiftById = new Map(shifts.map((s) => [s.id, s]));
+  for (const a of input.attendance ?? []) {
+    const s = shiftById.get(a.shiftId);
+    if (!s) continue;
+    if (a.status === "late") divRow(s.divisionId).late++;
+    else if (a.status === "no_show") divRow(s.divisionId).noShows++;
+  }
   const divisions = [...div.values()]
     .filter((r) => r.id !== NO_DIVISION.id || r.total || r.callOuts)
     .map((r) => ({ ...r, fillRate: ratio(r.assigned, r.total), callOutRate: r.assigned ? round1((r.callOuts / r.assigned) * 100) : null, overtimeHours: round1(r.overtimeHours) }))

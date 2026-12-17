@@ -8,6 +8,7 @@ import { ApproveSuggestionInput, AssistantSettingsInput, SuggestionPayload, type
 import { requireManager } from "../auth/session";
 import { db, newId, nowIso, schema } from "../db/client";
 import { emitLive } from "../live/hub";
+import { publish } from "../events/bus";
 import { getGoogleAccessToken } from "../google/token";
 import type { AppEnv, Bindings } from "../env";
 import { applySuggestion, ApplyError } from "../assistant/apply";
@@ -144,6 +145,7 @@ export const assistantRoutes = new Hono<AppEnv>()
     try {
       const applied = await applySuggestion(c.env, orgId, payload, row.gmailMessageId);
       await d.insert(schema.automationLog).values({ id: newId("aut"), orgId, kind: "suggestion_approved", subjectId: id });
+      for (const e of applied.events ?? []) publish(c.executionCtx, { env: c.env, orgId }, e);
       c.executionCtx.waitUntil(
         Promise.all([
           emitLive(c.env, orgId, { entity: "suggestion", id, op: "update" }),

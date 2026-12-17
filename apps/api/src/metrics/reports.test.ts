@@ -77,6 +77,19 @@ describe("computeReports", () => {
     expect(r.callOuts.byScribe[0]).toMatchObject({ name: "Sam", count: 1, shifts: 2 });
     expect(r.spend).toEqual([{ month: "2027-01", overtimeHours: 0, incentiveCents: 2500, incentiveShifts: 1 }]);
   });
+
+  it("counts late and no-show marks by the shift's Division, only inside the range", () => {
+    const r = computeReports({
+      ...base,
+      shifts: [shift({ id: "a" }), shift({ id: "b" })],
+      attendance: [
+        { shiftId: "a", status: "late" },
+        { shiftId: "b", status: "no_show" },
+        { shiftId: "gone", status: "no_show" },
+      ],
+    });
+    expect(r.divisions[0]).toMatchObject({ name: "East", late: 1, noShows: 1 });
+  });
 });
 
 describe("headcount", () => {
