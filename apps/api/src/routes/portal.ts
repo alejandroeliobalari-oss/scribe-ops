@@ -14,9 +14,12 @@
  *   GET    /time-off                 my Time Off Requests (docs/adr/0012)
  *   POST   /time-off                 ask for time off: { startDate, endDate, reason?, shifts: [coverage details] }
  *   DELETE /time-off/:id             withdraw a request still finding coverage
+ *   ...                              profile, preferences, prep card, hours, training, stats, kudos,
+ *                                    weekly unavailability, time off preview: see portal/extras.ts
  *
  * A Shift Posted for a Short Notice Time Off Request is taken with /claim, no approval.
- * A pickup that would overlap one of my Shifts is refused (409 conflict); overtime and
+ * A pickup that would overlap one of my Shifts is refused (409 conflict), and so is one whose
+ * Provider needs a language or gender I don't match (409 needs, ADR 0014); overtime and
  * time off only warn, and the managers see the warnings in their notification.
  */
 import { Hono, type Context } from "hono";
@@ -42,7 +45,9 @@ import { db, newId, nowIso, schema } from "../db/client";
 import { emitLive } from "../live/hub";
 import { publish } from "../events/bus";
 import { setActivity } from "../activity/middleware";
+import { portalExtraRoutes } from "../portal/extras";
 import type { AppEnv } from "../env";
+import { published } from "../shifts/published";
 
 const { shifts, shiftRequests: reqs, sites, providers, scribes, users, timeOffRequests: tor } = schema;
 type C = Context<AppEnv>;
@@ -81,6 +86,7 @@ async function blockFor(c: C, scribeId: string) {
 
 export const portalRoutes = new Hono<AppEnv>()
   .use("*", requireUser("scribe"))
+  .route("/", portalExtraRoutes)
 
   // ---- My schedule --------------------------------------------------------
   .get("/shifts", async (c) => {
@@ -106,7 +112,7 @@ export const portalRoutes = new Hono<AppEnv>()
       .innerJoin(providers, eq(providers.id, shifts.providerId))
       .innerJoin(sites, eq(sites.id, shifts.siteId))
       .leftJoin(tor, eq(tor.id, shifts.timeOffRequestId))
-      .where(and(eq(shifts.orgId, c.var.user.orgId), eq(shifts.scribeId, scribeId), notOver))
+      .where(and(eq(shifts.orgId, c.var.user.orgId), eq(shifts.scribeId, scribeId), notOver, published()))
       .orderBy(byStart)
       .limit(120);
     const out: PortalShift[] = rows.map(({ timeOffStatus, ...r }) => ({
@@ -149,7 +155,7 @@ export const portalRoutes = new Hono<AppEnv>()
       .innerJoin(sites, eq(sites.id, shifts.siteId))
       .leftJoin(scribes, eq(scribes.id, shifts.scribeId))
       .leftJoin(users, eq(users.id, shifts.coverageOwnerUserId))
-      .where(and(eq(shifts.orgId, c.var.user.orgId), pickable(scribeId), notOver))
+      .where(and(eq(shifts.orgId, c.var.user.orgId), pickable(scribeId), notOver, published()))
       .orderBy(byStart)
       .limit(100);
     const ids = rows.map((r) => r.id);
@@ -190,7 +196,7 @@ export const portalRoutes = new Hono<AppEnv>()
         timeOffRequestId: shifts.timeOffRequestId,
       })
       .from(shifts)
-      .where(and(eq(shifts.id, shiftId), eq(shifts.orgId, orgId)))
+      .where(and(eq(shifts.id, shiftId), eq(shifts.orgId, orgId), published()))
       .get();
     if (!shift) return err(c, 404, "not_found");
     const posted = shift.status === "assigned" && !!shift.postedAt && shift.scribeId !== scribeId;
@@ -208,6 +214,9 @@ export const portalRoutes = new Hono<AppEnv>()
     if (existing) return c.json({ id: existing.id, status: "pending" });
     const warnings = await warningsFor(c.env, orgId, scribeId, shiftId);
     if (warnings.some((w) => BLOCKING_WARNINGS.includes(w.kind))) return err(c, 409, "conflict");
+    // Provider needs (Spanish speaker, gender preference) limit portal pickups; admins can still assign anyone.
+    const need = warnings.find((w) => w.kind === "needs");
+    if (need) return err(c, 409, "needs", need.message);
     const row = { id: newId("srq"), orgId, shiftId, scribeId, status: "pending" as const };
     await d.insert(reqs).values(row);
     live(c, "shift_request", row.id, "create");
@@ -225,6 +234,9 @@ export const portalRoutes = new Hono<AppEnv>()
     if (block) return err(c, 403, block);
     const warnings = await warningsFor(c.env, orgId, scribeId, shiftId);
     if (warnings.some((w) => BLOCKING_WARNINGS.includes(w.kind))) return err(c, 409, "conflict");
+    // Provider needs (Spanish speaker, gender preference) limit portal pickups; admins can still assign anyone.
+    const need = warnings.find((w) => w.kind === "needs");
+    if (need) return err(c, 409, "needs", need.message);
     const target = await d
       .select({ status: shifts.status, fillMode: shifts.fillMode, scribeId: shifts.scribeId, postedAt: shifts.postedAt, torId: shifts.timeOffRequestId })
       .from(shifts)
@@ -243,6 +255,7 @@ export const portalRoutes = new Hono<AppEnv>()
           eq(shifts.id, shiftId),
           eq(shifts.orgId, orgId),
           notOver,
+          published(),
           fromScribeId
             ? and(eq(shifts.status, "assigned"), eq(shifts.scribeId, fromScribeId), isNotNull(shifts.postedAt), isNotNull(shifts.timeOffRequestId))
             : and(eq(shifts.status, "open"), eq(shifts.fillMode, "first_claim")),
@@ -284,7 +297,7 @@ export const portalRoutes = new Hono<AppEnv>()
     const res = await db(c.env.DB)
       .update(shifts)
       .set({ postedAt: nowIso() })
-      .where(and(eq(shifts.id, id), eq(shifts.orgId, c.var.user.orgId), eq(shifts.scribeId, scribeId), eq(shifts.status, "assigned"), notOver))
+      .where(and(eq(shifts.id, id), eq(shifts.orgId, c.var.user.orgId), eq(shifts.scribeId, scribeId), eq(shifts.status, "assigned"), notOver, published()))
       .returning({ id: shifts.id });
     if (!res[0]) return err(c, 409, "not_your_shift");
     live(c, "shift", id);
@@ -327,6 +340,7 @@ export const portalRoutes = new Hono<AppEnv>()
     const res = await createTimeOff(c.env, (p) => c.executionCtx.waitUntil(p), { orgId, userId, name }, scribeId, input);
     if (!res.ok) {
       if (res.error === "loa_required") return err(c, 400, res.error, LOA_MESSAGE);
+      if (res.error === "blackout" && res.blackout) return c.json({ error: res.error, blackout: res.blackout }, 409);
       return err(c, res.error === "overlaps_time_off" ? 409 : 400, res.error);
     }
     setActivity(c, { entityId: res.id });
@@ -336,8 +350,8 @@ export const portalRoutes = new Hono<AppEnv>()
       publish(c.executionCtx, ev, { type: "shift.scribe_changed", shiftId, fromScribeId: scribeId, toScribeId: null, actorUserId: userId });
       publish(c.executionCtx, ev, { type: "shift.opened", shiftId });
     }
-    // Short Notice: the Shifts are Posted; tell the Scribes who could take them.
-    if (res.notice === "short") for (const shiftId of res.shiftIds) c.executionCtx.waitUntil(notifyOpenShift(c.env, orgId, shiftId, scribeId));
+    // Short Notice and Call-outs: the Shifts are Posted; tell the Scribes who could take them.
+    if (res.notice !== "advance") for (const shiftId of res.shiftIds) c.executionCtx.waitUntil(notifyOpenShift(c.env, orgId, shiftId, scribeId));
     const { opened: _opened, ok: _ok, ...body } = res;
     return c.json(body, 201);
   })

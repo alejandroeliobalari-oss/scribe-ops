@@ -33,6 +33,8 @@ import { securityRoutes } from "./routes/security";
 import { guarded, reportError } from "./ops/errors";
 import { BOOKING_READ, BOOKING_WRITE, SIGN_IN, rateLimit } from "./ops/rate-limit";
 import { runNightlyOps } from "./ops/cron";
+import { kudosRoutes } from "./routes/kudos";
+import { feedRoutes } from "./portal/feed";
 import { calendarRoutes } from "./routes/calendar";
 import { importRoutes } from "./routes/import";
 import { exportRoutes } from "./routes/export";
@@ -98,6 +100,9 @@ const api = new Hono<AppEnv>()
   .route("/activity", activityRoutes)
   .route("/notifications", notificationRoutes)
   .route("/time-off", timeOffRoutes)
+  .route("/kudos", kudosRoutes)
+  // Private calendar feeds (POR1): no sign-in, the token in the URL is the secret.
+  .route("/feeds", feedRoutes)
   .route("/schedule", scheduleRoutes)
   .route("/flags", flagRoutes)
   .route("/security", securityRoutes)

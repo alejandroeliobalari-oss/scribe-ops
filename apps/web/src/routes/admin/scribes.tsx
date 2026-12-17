@@ -124,6 +124,11 @@ export function ScribesPage() {
                           {!s.active && <Badge variant="secondary">Inactive</Badge>}
                           {s.onProbation && <Badge variant="warning">Probation</Badge>}
                           {s.soloFrom && s.soloFrom > todayIso() && <Badge variant="info">In training</Badge>}
+                          {s.languages?.map((l) => (
+                            <Badge key={l} variant="secondary">
+                              {l}
+                            </Badge>
+                          ))}
                           {notInSheet.data?.has(s.id) && <NotInSheetBadge />}
                         </div>
                         <div className="text-muted-foreground text-xs">{s.workEmail}</div>
@@ -168,6 +173,9 @@ interface FormState {
   active: boolean;
   soloFrom: string;
   onProbation: boolean;
+  /** Comma-separated, e.g. "Spanish, Portuguese". */
+  languages: string;
+  gender: "" | "female" | "male";
 }
 
 const toForm = (s?: DirectoryScribe): FormState => ({
@@ -180,7 +188,21 @@ const toForm = (s?: DirectoryScribe): FormState => ({
   active: s?.active ?? true,
   soloFrom: s?.soloFrom ?? "",
   onProbation: s?.onProbation ?? false,
+  languages: (s?.languages ?? []).join(", "),
+  gender: s?.gender ?? "",
 });
+
+/** "spanish, Portuguese ," → ["Spanish", "Portuguese"] (deduplicated, first letter capitalized). */
+function parseLanguages(v: string): string[] {
+  const out: string[] = [];
+  for (const raw of v.split(",")) {
+    const l = raw.trim();
+    if (!l) continue;
+    const nice = l[0]!.toUpperCase() + l.slice(1);
+    if (!out.some((x) => x.toLowerCase() === nice.toLowerCase())) out.push(nice);
+  }
+  return out.slice(0, 10);
+}
 
 function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (createdId?: string) => void }) {
   // Chief Scribes see the record read-only and suggest changes instead (docs/adr/0011).
@@ -204,6 +226,8 @@ function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (cre
         active: form.active,
         soloFrom: form.soloFrom || null,
         onProbation: form.onProbation,
+        languages: parseLanguages(form.languages),
+        gender: form.gender || null,
       };
       if (scribe) return patch<DirectoryScribe>(`/api/directory/scribes/${scribe.id}`, body);
       const created = await post<DirectoryScribe>("/api/directory/scribes", {
@@ -290,6 +314,21 @@ function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (cre
             <Input id="s-solo" type="date" aria-describedby="s-solo-hint" value={form.soloFrom} onChange={(e) => set("soloFrom", e.target.value)} />
             <p id="s-solo-hint" className="text-muted-foreground text-xs">First day working solo. Until then they're in training and can't pick up shifts. Leave empty if they're past training.</p>
           </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Other languages" htmlFor="s-langs">
+              <Input id="s-langs" placeholder="e.g. Spanish" aria-describedby="s-match-hint" value={form.languages} onChange={(e) => set("languages", e.target.value)} />
+            </Field>
+            <Field label="Gender" htmlFor="s-gender">
+              <NativeSelect id="s-gender" aria-describedby="s-match-hint" value={form.gender} onChange={(e) => set("gender", e.target.value as FormState["gender"])}>
+                <option value="">Not on file</option>
+                <option value="female">Female</option>
+                <option value="male">Male</option>
+              </NativeSelect>
+            </Field>
+            <p id="s-match-hint" className="text-muted-foreground col-span-2 -mt-1 text-xs">
+              Used only to match providers who need a language or prefer a scribe's gender. Scribes who don't match can't pick up those shifts in the portal; you can still assign them.
+            </p>
+          </div>
           <label className="flex items-start gap-2 text-sm">
             <Checkbox className="mt-0.5" checked={form.onProbation} onChange={(e) => set("onProbation", e.target.checked)} />
             <span>

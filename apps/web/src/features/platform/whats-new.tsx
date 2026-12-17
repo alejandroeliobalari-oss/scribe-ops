@@ -9,6 +9,7 @@ import { latestReleaseId, unseenReleases } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
 import { useMe } from "@/lib/auth";
 import { useFlag } from "@/lib/flags";
+import { tourPending } from "@/portal/tour";
 
 const key = (userId: string) => `roster:whats-new-seen:${userId}`;
 
@@ -16,7 +17,10 @@ export function WhatsNew() {
   const me = useMe();
   const on = useFlag("whats_new");
   const audience = me.role === "scribe" ? "scribes" : "managers";
-  const [releases, setReleases] = useState(() => (on ? unseenReleases(audience, localStorage.getItem(key(me.userId))) : []));
+  const [releases, setReleases] = useState(() =>
+    // A scribe's first visit shows the portal tour; one pop-up at a time.
+    on && !(audience === "scribes" && tourPending()) ? unseenReleases(audience, localStorage.getItem(key(me.userId))) : [],
+  );
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (releases.length) heading.current?.focus({ preventScroll: true });

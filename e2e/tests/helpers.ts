@@ -12,7 +12,20 @@ export async function signIn(page: Page, email: string) {
   await page.getByLabel("Dev login (local only)").fill(email);
   await page.getByLabel("Dev login (local only)").press("Enter");
   await expect(page.getByLabel("Dev login (local only)")).toBeHidden();
+  await closeTour(page);
   await closeWhatsNew(page);
+}
+
+/** Skips the scribe portal's first-visit tour (POR12) if it opens. */
+export async function closeTour(page: Page) {
+  const skip = page.getByRole("dialog").getByRole("button", { name: "Skip" });
+  try {
+    await skip.waitFor({ state: "visible", timeout: 3000 });
+  } catch {
+    return;
+  }
+  await skip.click();
+  await expect(skip).toBeHidden();
 }
 
 /** Closes the What's new panel (PLA6) if it opens for this person, so it does not cover the page. */
