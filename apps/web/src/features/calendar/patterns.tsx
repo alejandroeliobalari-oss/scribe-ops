@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Pencil, Plus, RefreshCw, Repeat, Trash2 } from "lucide-react";
 import { EmptyState, QueryError } from "@/components/empty-state";
-import { GENERATION_WEEKS, describeWeekdays, type CalendarLookups, type GenerateResult, type WeeklyPatternView } from "@scribe-ops/shared";
+import { GENERATION_WEEKS, describeRepeat, type CalendarLookups, type GenerateResult, type WeeklyPatternView } from "@scribe-ops/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -45,21 +45,21 @@ export function PatternsPanel({ lookups }: { lookups: CalendarLookups }) {
   });
   const remove = useMutation({
     mutationFn: (id: string) => del(`/api/patterns/${id}`),
-    onSuccess: () => setNotice("Pattern deleted. Its future shifts you hadn't edited were removed."),
+    onSuccess: () => setNotice("Schedule deleted. Its future shifts you hadn't edited were removed."),
   });
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-muted-foreground max-w-prose text-sm">
-          Each pattern repeats every week and creates shifts {GENERATION_WEEKS} weeks ahead. Edit single shifts on the calendar.
+          Each regular schedule repeats weekly, every few weeks, or on set weeks of the month (like the 2nd Tuesday), and creates shifts {GENERATION_WEEKS} weeks ahead. Edit single shifts on the calendar.
         </p>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={() => generate.mutate()} loading={generate.isPending} title="Create any missing shifts from every pattern">
+          <Button variant="outline" onClick={() => generate.mutate()} loading={generate.isPending} title="Create any missing shifts from every regular schedule">
             <RefreshCw /> Generate shifts now
           </Button>
           <Button onClick={() => setDialog({ mode: "create" })} disabled={!lookups.sites.length} title={lookups.sites.length ? undefined : "Add a site first"}>
-            <Plus /> New pattern
+            <Plus /> New schedule
           </Button>
         </div>
       </div>
@@ -70,10 +70,10 @@ export function PatternsPanel({ lookups }: { lookups: CalendarLookups }) {
       <Card className="py-0">
         <CardContent className="px-0">
           {patterns.isPending && <Skeleton className="m-4 h-6" />}
-          {patterns.isError && <QueryError message="Couldn't load weekly patterns." onRetry={() => patterns.refetch()} />}
+          {patterns.isError && <QueryError message="Couldn't load regular schedules." onRetry={() => patterns.refetch()} />}
           {patterns.data?.length === 0 && (
-            <EmptyState icon={Repeat} title="No weekly patterns yet">
-              Add one for each provider's regular schedule, and Roster creates their shifts every week.
+            <EmptyState icon={Repeat} title="No regular schedules yet">
+              Add one for each provider's regular clinic day and location, and Roster creates their shifts ahead of time.
             </EmptyState>
           )}
           {!!patterns.data?.length && (
@@ -83,7 +83,7 @@ export function PatternsPanel({ lookups }: { lookups: CalendarLookups }) {
                   <tr>
                     <th scope="col" className="px-4 py-2 font-medium">Provider</th>
                     <th scope="col" className="px-4 py-2 font-medium">Site</th>
-                    <th scope="col" className="px-4 py-2 font-medium">Days</th>
+                    <th scope="col" className="px-4 py-2 font-medium">Repeats</th>
                     <th scope="col" className="px-4 py-2 font-medium">Time</th>
                     <th scope="col" className="px-4 py-2 font-medium">Regular scribe</th>
                     <th scope="col" className="px-4 py-2 font-medium">Runs</th>
@@ -95,7 +95,7 @@ export function PatternsPanel({ lookups }: { lookups: CalendarLookups }) {
                     <tr key={p.id} className="hover:bg-muted/50">
                       <td className="px-4 py-2 font-medium">{p.providerName}</td>
                       <td className="px-4 py-2">{p.siteName}</td>
-                      <td className="px-4 py-2">{describeWeekdays(p.weekdays)}</td>
+                      <td className="px-4 py-2">{describeRepeat(p)}</td>
                       <td className="px-4 py-2 whitespace-nowrap">{time12(p.startTime)} – {time12(p.endTime)}</td>
                       <td className="px-4 py-2">{p.scribeName ?? <Badge variant="warning">Open</Badge>}</td>
                       <td className="text-muted-foreground px-4 py-2 whitespace-nowrap">
@@ -103,15 +103,15 @@ export function PatternsPanel({ lookups }: { lookups: CalendarLookups }) {
                         {p.validUntil ? ` – ${formatDay(p.validUntil, { month: "short", day: "numeric", year: "numeric" })}` : " onward"}
                       </td>
                       <td className="px-2 py-1 text-right whitespace-nowrap">
-                        <Button variant="ghost" size="icon" aria-label={`Edit pattern for ${p.providerName}`} onClick={() => setDialog({ mode: "edit", pattern: p })}>
+                        <Button variant="ghost" size="icon" aria-label={`Edit regular schedule for ${p.providerName}`} onClick={() => setDialog({ mode: "edit", pattern: p })}>
                           <Pencil />
                         </Button>
                         {confirmId === p.id ? (
                           <Button variant="destructive" size="sm" loading={remove.isPending} onClick={() => remove.mutate(p.id)} onBlur={() => setConfirmId(null)} autoFocus>
-                            Delete pattern
+                            Delete schedule
                           </Button>
                         ) : (
-                          <Button variant="ghost" size="icon" aria-label={`Delete pattern for ${p.providerName}`} onClick={() => setConfirmId(p.id)}>
+                          <Button variant="ghost" size="icon" aria-label={`Delete regular schedule for ${p.providerName}`} onClick={() => setConfirmId(p.id)}>
                             <Trash2 />
                           </Button>
                         )}

@@ -14,8 +14,18 @@ import type { Context } from "hono";
 
 const t = schema.weeklyPatterns;
 
-function validate(p: { startTime: string; endTime: string; validFrom: string; validUntil: string | null }) {
+const REPEAT_DEFAULTS = { repeat: "weekly", everyWeeks: 1, monthWeeks: [] as number[] } as const;
+
+function validate(p: {
+  startTime: string;
+  endTime: string;
+  validFrom: string;
+  validUntil: string | null;
+  repeat: "weekly" | "monthly";
+  monthWeeks: readonly number[];
+}) {
   if (p.startTime === p.endTime) badRequest("Start and end time can't be the same.");
+  if (p.repeat === "monthly" && !p.monthWeeks.length) badRequest("Pick which weeks of the month (1st, 2nd, last...).");
   if (p.validUntil && p.validUntil < p.validFrom) badRequest("“Until” must be on or after “From”.");
 }
 
@@ -42,6 +52,9 @@ async function listViews(d: DB, orgId: string): Promise<WeeklyPatternView[]> {
       scribeId: t.scribeId,
       scribeName: scribe.name,
       weekdays: t.weekdays,
+      repeat: t.repeat,
+      everyWeeks: t.everyWeeks,
+      monthWeeks: t.monthWeeks,
       startTime: t.startTime,
       endTime: t.endTime,
       validFrom: t.validFrom,
@@ -59,7 +72,7 @@ async function listViews(d: DB, orgId: string): Promise<WeeklyPatternView[]> {
 export const patternRoutes = new Hono<AppEnv>()
   .get("/", requireAdmin(), async (c) => c.json(await listViews(db(c.env.DB), c.var.user.orgId)))
   .post("/", requireAdmin(), async (c) => {
-    const input = WeeklyPatternInput.parse(await c.req.json());
+    const input = { ...REPEAT_DEFAULTS, ...WeeklyPatternInput.parse(await c.req.json()) };
     validate(input);
     const d = db(c.env.DB);
     const orgId = c.var.user.orgId;
