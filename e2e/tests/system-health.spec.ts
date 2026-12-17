@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ADMIN, expectAccessible, signIn } from "./helpers";
+import { ADMIN, closeWhatsNew, expectAccessible, signIn } from "./helpers";
 
 /** Screenshots for the PR go here when SHOTS is set (round two workstream 8). */
 const shot = async (page: Page, name: string, project: string) => {
@@ -11,9 +11,10 @@ test("System health: fix data, put a setting back, review access and hand over @
   const p = info.project.name;
   await signIn(page, ADMIN);
 
-  // Data health: a provider without a Division shows, with a link to fix it.
+  // Data health: a Site without an address shows, with a link to fix it.
   await page.goto("/system#data");
   await expect(page.getByRole("heading", { name: "System health", level: 1 })).toBeVisible();
+  await closeWhatsNew(page);
   const group = page.locator("details").filter({ hasText: "Sites without an address" });
   await expect(group).toBeVisible();
   await group.locator("summary").click();
@@ -57,8 +58,8 @@ test("System health: fix data, put a setting back, review access and hand over @
 
   // Handover: preview what would move from the Chief Scribe to the Senior Chief.
   await page.getByRole("tab", { name: "Handover" }).click();
-  await page.getByLabel("From").selectOption({ label: "Demo Chief Scribe · Chief Scribe" });
-  await page.getByLabel("To").selectOption({ label: "Demo Senior Chief · Senior Chief Scribe" });
+  await page.getByLabel("From", { exact: true }).selectOption({ label: "Demo Chief Scribe · Chief Scribe" });
+  await page.getByLabel("To", { exact: true }).selectOption({ label: "Demo Senior Chief · Senior Chief Scribe" });
   await page.getByRole("button", { name: "Check what moves" }).click();
   await expect(page.getByText(/Divisions: North/)).toBeVisible();
   await expectAccessible(page);
