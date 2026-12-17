@@ -2,7 +2,7 @@
  * Same-day Site Emergency (COM1, docs/adr/0026). A manager closes a Site for today in one step:
  * a Site Closure for today cancels the Shifts still to come (deleting the Closure on the calendar
  * restores them), every Scribe and Provider with a Shift there today is told, and the manager sees
- * who has read it. Scribes confirm with "Got it" in the portal; Providers on a link in the email.
+ * who has read it. Scribes confirm with "Mark as read" in the portal; Providers on a link in the email.
  */
 import { and, desc, eq, gte, inArray, isNull, lt, ne } from "drizzle-orm";
 import { addDays, localDate, type PortalEmergency, type SiteEmergencyInput, type SiteEmergencyView } from "@scribe-ops/shared";

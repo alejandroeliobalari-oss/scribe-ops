@@ -1,6 +1,6 @@
 /**
  * Scribe portal: open shift and coverage tools, round two (docs/adr/0026).
- * - Site Emergency banner on My schedule, with "Got it" (COM1)
+ * - Site Emergency banner on My schedule, with "Mark as read" (COM1)
  * - Running late on today's shifts (OPE3)
  * - Follow a Provider or Site from Pick up, and choose which alerts to get on Me (OPE5)
  * - Take part of an Open Shift (OPE11)
@@ -50,7 +50,7 @@ function useRefetch(...keys: string[]) {
 }
 
 // ---- Site Emergency (COM1) ---------------------------------------------------------
-/** "North Clinic is closed today" with the managers' message, until the Scribe taps Got it (and greyed after). */
+/** "North Clinic is closed today" with the managers' message, until the Scribe taps Mark as read (and greyed after). */
 export function EmergencyBanner() {
   const t = useT();
   const locale = useLocale();
@@ -69,7 +69,7 @@ export function EmergencyBanner() {
             <p className="whitespace-pre-line">{e.message}</p>
             <p>{t("Your shifts there that day are cancelled.")}</p>
             <Button size="sm" variant="outline" className="mt-2" loading={read.isPending && read.variables === e.id} onClick={() => read.mutate(e.id)}>
-              {t("Got it")}
+              {t("Mark as read")}
             </Button>
           </AlertDescription>
         </Alert>
@@ -219,7 +219,7 @@ export function FollowSection() {
           <option value="all">{t("Every open shift I could pick up")}</option>
           <option value="followed">{t("Only providers and sites I follow")}</option>
         </NativeSelect>
-        <p className="text-muted-foreground text-xs">{t("You hear about the ones you follow up to 60 days ahead, and before anyone else's list.")}</p>
+        <p className="text-muted-foreground text-xs">{t("You hear about the ones you follow up to 60 days ahead, sooner than usual.")}</p>
       </div>
       {follows.length > 0 && (
         <ul className="flex flex-wrap gap-1.5" aria-label={t("Following")}>
@@ -365,7 +365,7 @@ export function HomeZipField() {
           {t("Save")}
         </Button>
       </div>
-      <p className="text-muted-foreground text-xs">{t("Only the ZIP, never your address. When a shift opens at short notice, scribes who live nearby are asked first.")}</p>
+      <p className="text-muted-foreground text-xs">{t("Only the ZIP, never your address. For shifts that open at short notice, your chief scribe sees who lives nearby.")}</p>
     </div>
   );
 }

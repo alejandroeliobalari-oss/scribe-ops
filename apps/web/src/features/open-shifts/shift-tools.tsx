@@ -212,7 +212,7 @@ export function SiteEmergencies() {
   const remind = useMutation({ mutationFn: (id: string) => post<{ scribes: number; providers: number }>(`${base}/emergencies/${id}/remind`) });
   if (!q.data?.length) return null;
   return (
-    <section className="space-y-2">
+    <section className="space-y-2" aria-label="Site emergencies">
       <SectionHeader title="Site emergencies" description="Sites closed at short notice this week, and who has read the message." />
       {q.data.map((e) => {
         const sc = readCount(e.recipients, "scribe");
@@ -224,7 +224,7 @@ export function SiteEmergencies() {
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="font-medium">
-                    {e.siteName} closed {e.date}
+                    {e.siteName} closed {new Date(`${e.date}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" })}
                   </div>
                   <p className="text-muted-foreground text-xs">
                     By {e.createdByName} · {e.cancelled} shifts cancelled
