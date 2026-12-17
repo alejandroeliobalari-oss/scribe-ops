@@ -1,23 +1,24 @@
 /**
- * Humanity import (ADM1): plans, then applies, the Scribes and future Shifts from a Humanity
- * CSV export. planImport never writes; applyImport writes exactly what the plan says.
+ * Table import (ADM1): plans, then applies, the Scribes and future Shifts from a CSV file,
+ * Excel workbook or Google Sheet. planImport never writes; applyWrites writes exactly what the plan says.
  *
  * Rules: existing values are never overwritten (only blanks are filled), nothing is deleted,
  * a Shift Roster already has (same Provider and start) is left alone, and a Shift whose
- * Scribe Roster doesn't know is skipped, so import Employees first.
+ * Scribe Roster doesn't know is skipped, so import Scribes first.
  */
 import { and, eq, gte, inArray, ne } from "drizzle-orm";
 import {
   addDays,
+  nameTokensKey,
   personKey,
   zonedTimeToUtc,
   zonedParts,
-  type HumanityImportInput,
+  type TableImportInput as RawInput,
   type ImportAction,
   type ImportPlan,
   type ImportPlanRow,
 } from "@scribe-ops/shared";
-import { HumanityImportInput as Input } from "@scribe-ops/shared";
+import { TableImportInput as Input } from "@scribe-ops/shared";
 import type { BatchItem } from "drizzle-orm/batch";
 import { db, newId, nowIso, schema, type DB } from "../db/client";
 import { matchName, readEmployees, readShifts } from "./read";
@@ -69,7 +70,7 @@ function siteResolver(orgId: string, existing: SiteRef[], input: Parsed, writes:
   };
 }
 
-export async function planImport(d: DB, orgId: string, raw: HumanityImportInput, today: string): Promise<PlanResult> {
+export async function planImport(d: DB, orgId: string, raw: RawInput, today: string): Promise<PlanResult> {
   const input = Input.parse(raw);
   const writes: Writes = { sites: [], providers: [], providerSites: [], scribes: [], scribeUpdates: [], trainings: [], shifts: [] };
   const siteRows = await d.select({ id: sites.id, name: sites.name, timezone: sites.timezone }).from(sites).where(eq(sites.orgId, orgId));
@@ -88,7 +89,7 @@ export async function planImport(d: DB, orgId: string, raw: HumanityImportInput,
     (email ? byEmail.get(email) : undefined) ?? (name ? matchName(name, scribeRows) : null) ?? null;
 
   if (input.kind === "employees") {
-    const read = readEmployees(input.csv, input.mapping);
+    const read = readEmployees(input.rows, input.mapping);
     const rows: ImportPlanRow[] = read.problems.map((p) => ({ ...p, action: "problem" as const }));
     const trained = scribeRows.length
       ? await d.select().from(siteTrainings).where(inArray(siteTrainings.scribeId, scribeRows.map((s) => s.id)))
@@ -155,7 +156,7 @@ export async function planImport(d: DB, orgId: string, raw: HumanityImportInput,
 
   // ---- Shifts ----
   const from = input.from ?? today;
-  const read = readShifts(input.csv, input.mapping);
+  const read = readShifts(input.rows, input.mapping);
   const rows: ImportPlanRow[] = read.problems.map((p) => ({ ...p, action: "problem" as const }));
   const providerRows: ProviderRef[] = await d.select({ id: providers.id, name: providers.name }).from(providers).where(eq(providers.orgId, orgId));
   const links = providerRows.length ? await d.select().from(providerSites).where(inArray(providerSites.providerId, providerRows.map((p) => p.id))) : [];
@@ -203,7 +204,16 @@ export async function planImport(d: DB, orgId: string, raw: HumanityImportInput,
     if (r.employee || r.employeeEmail) {
       const s = findScribe(r.employeeEmail, r.employee);
       if (!s) {
-        rows.push({ row: r.row, action: "problem", label, detail: `Scribe "${r.employee ?? r.employeeEmail}" isn't in Roster. Import Employees first.` });
+        const same = r.employee ? scribeRows.filter((x) => nameTokensKey(x.name) === nameTokensKey(r.employee!)) : [];
+        rows.push({
+          row: r.row,
+          action: "problem",
+          label,
+          detail:
+            same.length > 1
+              ? `"${r.employee}" matches ${same.length} scribes in Roster. Add a scribe email column, or fix the duplicate.`
+              : `Scribe "${r.employee ?? r.employeeEmail}" isn't in Roster. Import scribes first.`,
+        });
         continue;
       }
       scribeId = s.id;
