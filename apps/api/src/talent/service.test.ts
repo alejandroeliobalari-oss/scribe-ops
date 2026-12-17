@@ -10,7 +10,7 @@ import { runTalentDaily, runTalentHourly } from "./cron";
 let t: Awaited<ReturnType<typeof testD1>>;
 let env: Bindings;
 const ctx = { waitUntil: () => undefined, passThroughOnException: () => undefined, props: {} } as unknown as ExecutionContext;
-const WHO = { senior: "usr_senior", north: "usr_north", ana: "usr_ana", sam: "usr_sam" } as const;
+const WHO = { senior: "usr_senior", north: "usr_north", ana: "usr_ana", sam: "usr_sam", limited: "usr_limited" } as const;
 const H = 3_600_000;
 const iso = (offsetH: number) => new Date(Date.now() + offsetH * H).toISOString();
 
@@ -34,6 +34,11 @@ beforeAll(async () => {
     `INSERT INTO users (id, org_id, email, name, role) VALUES ('usr_sam', 'org_a', 'sam@x.test', 'Sam Rivera', 'scribe')`,
     `INSERT INTO divisions (id, org_id, name) VALUES ('div_n', 'org_a', 'North'), ('div_s', 'org_a', 'South')`,
     `INSERT INTO manager_divisions (user_id, division_id) VALUES ('usr_north', 'div_n')`,
+    `INSERT INTO users (id, org_id, email, name, role) VALUES ('usr_limited', 'org_a', 'l@x.test', 'Limited Senior', 'senior_chief')`,
+    `INSERT INTO clients (id, org_id, name) VALUES ('cli_n', 'org_a', 'North Health'), ('cli_s', 'org_a', 'South Health')`,
+    `UPDATE divisions SET client_id = 'cli_n' WHERE id = 'div_n'`,
+    `UPDATE divisions SET client_id = 'cli_s' WHERE id = 'div_s'`,
+    `INSERT INTO manager_clients (user_id, client_id) VALUES ('usr_limited', 'cli_s')`,
     `INSERT INTO sites (id, org_id, name, timezone) VALUES ('site_1', 'org_a', 'North Clinic', 'America/New_York')`,
     `INSERT INTO providers (id, org_id, name, division_id, share_token_hash) VALUES ('prv_1', 'org_a', 'Dr. Lin', 'div_n', '${"x".repeat(64)}')`,
     `INSERT INTO scribes (id, org_id, name, work_email, phone, personal_email, active, user_id, start_date) VALUES ('scr_ana', 'org_a', 'Ana Trainer', 'ana@w.test', '555-1', 'ana@home.test', 1, 'usr_ana', '2025-01-06')`,
@@ -55,14 +60,35 @@ afterAll(async () => t?.dispose());
 
 describe("chart quality (PEO3)", () => {
   it("logs scores on the org's scale and refuses patient information", async () => {
-    expect((await call("north", "POST", "/talent/audits", { scribeId: "scr_sam", auditedOn: "2026-12-10", score: 84, note: "Missed ROS twice" })).status).toBe(201);
-    expect((await call("north", "POST", "/talent/audits", { scribeId: "scr_sam", auditedOn: "2026-12-10", score: 84, note: "DOB 03/04/1962 wrong" })).status).toBe(422);
+    expect((await call("north", "POST", "/talent/audits", { scribeId: "scr_sam", auditedOn: "2026-12-10", score: 84, charts: 10, counts: { hipaa_breach: 1, spelling_grammar: 2 }, note: "Missed ROS twice" })).status).toBe(201);
+    expect((await call("north", "POST", "/talent/audits", { scribeId: "scr_sam", auditedOn: "2026-12-10", score: 84, charts: 10, note: "DOB 03/04/1962 wrong" })).status).toBe(422);
     await call("senior", "PUT", "/talent/settings", { qualityScale: "points" });
-    expect((await call("north", "POST", "/talent/audits", { scribeId: "scr_sam", auditedOn: "2026-12-11", score: 4.5 })).status).toBe(400);
+    expect((await call("north", "POST", "/talent/audits", { scribeId: "scr_sam", auditedOn: "2026-12-11", score: 4.5, charts: 5 })).status).toBe(400);
     await call("senior", "PUT", "/talent/settings", { qualityScale: "percent", qualityTarget: 90 });
     const q = await call("north", "GET", "/talent/scribes/scr_sam/quality");
     expect(q.json.summary).toMatchObject({ count: 1, average: 84, belowTarget: true });
     expect((await call("sam", "GET", "/talent/quality")).status).toBe(403);
+    expect(q.json.audits[0]).toMatchObject({ charts: 10, deficiencies: 3, counts: { hipaa_breach: 1 } });
+    // A QAA Eval needs no score.
+    expect((await call("north", "POST", "/talent/audits", { scribeId: "scr_ana", auditedOn: "2026-12-12", charts: 6 })).status).toBe(201);
+  });
+});
+
+describe("division review", () => {
+  it("counts the month's QAA Evals and staff per Division, scoped for chiefs", async () => {
+    const m = await call("senior", "GET", "/talent/review/monthly?month=2026-12");
+    const north = m.json.columns.find((c: { id: string }) => c.id === "div_n");
+    expect(north.values).toMatchObject({ chartsReviewed: 16, scribesEvaluated: 2, scribesWithDeficiencies: 1 });
+    expect(m.json.columns.map((c: { id: string }) => c.id)).toEqual(expect.arrayContaining(["div_n", "div_s", "total"]));
+    const chief = await call("north", "GET", "/talent/review/monthly?month=2026-12");
+    expect(chief.json.columns.map((c: { id: string }) => c.id)).toEqual(["div_n"]);
+    const w = await call("north", "GET", "/talent/review/weekly");
+    expect(w.json.columns[0].id).toBe("div_n");
+    expect(w.json.columns[0].values).toHaveProperty("needToHire");
+    expect((await call("sam", "GET", "/talent/review/weekly")).status).toBe(403);
+    // A Senior Chief limited to South Health's Client sees only its Division.
+    const limited = await call("limited", "GET", "/talent/review/monthly?month=2026-12");
+    expect(limited.json.columns.map((c: { id: string }) => c.id)).toEqual(["div_s"]);
   });
 });
 

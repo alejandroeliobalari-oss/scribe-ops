@@ -14,7 +14,7 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
-    id: "2026-12-17.9.7",
+    id: "2026-12-17.9.9.1",
     title: "Scribe portal: tips, documents and a Sunday email",
     items: [
       { for: "scribes", text: "Leave a provider tip for the next scribe, and get your week by email every Sunday (turn it off under Me)." },
@@ -22,6 +22,14 @@ export const RELEASES: Release[] = [
       { for: "scribes", text: "The new speech-bubble button at the top sends feedback to the managers." },
       { for: "managers", text: "Scribe portal page: add documents, hide a provider tip, and see the anonymous monthly pulse by division. Senior roles also see exit surveys." },
       { for: "managers", text: "Feedback from scribes arrives as Tasks with the page and device." },
+    ],
+  },
+  {
+    id: "2026-12-17.9.7",
+    title: "Division review and QAA Evals",
+    items: [
+      { for: "managers", text: "Reports > Division review shows each division's weekly staffing and monthly numbers, ready to export to CSV or a Google Sheet." },
+      { for: "managers", text: "Chart audits are now QAA Evals: count each of the 22 infractions on a scribe's profile, and the total feeds the monthly review." },
     ],
   },
   {

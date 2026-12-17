@@ -2,7 +2,7 @@
   "version": "6",
   "dialect": "sqlite",
   "id": "b5cfde03-73e2-42e5-9a9f-d137f4191966",
-  "prevId": "718aab75-ef06-4bd2-8eea-00b0da1d4ccf",
+  "prevId": "30e838c8-2be2-411e-8165-cac9da6f2849",
   "tables": {
     "access_review_items": {
       "name": "access_review_items",
@@ -1671,7 +1671,7 @@
           "name": "score",
           "type": "real",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
         },
         "charts": {
@@ -1680,6 +1680,22 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "counts": {
+          "name": "counts",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'{}'"
+        },
+        "deficiencies": {
+          "name": "deficiencies",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
         },
         "provider_id": {
           "name": "provider_id",

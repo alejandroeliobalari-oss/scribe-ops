@@ -1999,8 +1999,13 @@ export const chartAudits = sqliteTable(
     orgId: orgId(),
     scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
     auditedOn: text("audited_on").notNull(),
-    score: real("score").notNull(),
+    /** Optional score; a QAA Eval is mostly its infraction counts. */
+    score: real("score"),
     charts: integer("charts"),
+    /** QAA Eval infraction counts by item id (QAA_ITEMS), e.g. {"hipaa_breach":1}. Counts only, never chart content. */
+    counts: text("counts", { mode: "json" }).$type<Record<string, number>>().notNull().default({}),
+    /** Total of counts, kept for reports. */
+    deficiencies: integer("deficiencies").notNull().default(0),
     providerId: text("provider_id").references(() => providers.id, { onDelete: "set null" }),
     note: text("note"),
     auditorUserId: text("auditor_user_id").references(() => users.id, { onDelete: "set null" }),

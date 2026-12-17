@@ -14,3 +14,18 @@ Ale picked ten people ideas in round two (2026-12-17): hiring need calculator (P
 Jobs run from the existing hourly and daily Cron Triggers (free plan: no new crons) and are batched.
 
 Considered and rejected: an AI hiring estimate (not explainable); a separate provider survey email for ratings (the link already exists and one more email lowers answers); blocking training plans when a trainer is full (chiefs know exceptions); deleting departed Scribes entirely (payroll and audit need the record).
+
+## Addendum (2026-12-17): QAA Evals and Division review
+
+Ale shared the team's sheets. A Chart Audit is a **QAA Eval**: charts reviewed plus a count for each
+of 22 fixed items in three groups (Charting Completeness, TJC Compliance, Professionalism); the
+total is the eval's deficiencies. Scores are optional. Counts only, never chart content.
+Migration 0036 rebuilds `chart_audits` (score nullable, `counts` JSON, `deficiencies`).
+
+Reports > Division review shows, per Division and in total (Chief Scribes: their own Divisions):
+- Weekly (Mon-Sun): shifts expected (every published shift), shifts of Providers with a regular
+  Scribe on a Weekly Pattern, shifts worked (assigned, less no-shows), staffing %, Providers with
+  open shifts this week and next, fully trained and in-training Scribes (Solo From), need to hire
+  (the PEO2 planner, 12 weeks).
+- Monthly: shifts, open shifts, % coverage, trained, in training, LDAs in the next 30 days (from
+  the month's last day, or today), charts reviewed, Scribes evaluated, Scribes with deficiencies.
