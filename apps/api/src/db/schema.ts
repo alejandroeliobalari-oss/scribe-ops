@@ -4,7 +4,7 @@
  * Never add a column for patient information (docs/adr/0004).
  */
 import { sql } from "drizzle-orm";
-import { integer, primaryKey, sqliteTable, text, index, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { integer, primaryKey, real, sqliteTable, text, index, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 /** Keep in step with ROLES in packages/shared/src/domain.ts. */
 const ROLES = ["account_manager", "senior_chief", "chief_scribe", "scribe"] as const;
@@ -75,6 +75,9 @@ export const sites = sqliteTable("sites", {
   parking: text("parking"),
   clinicContact: text("clinic_contact"),
   ehr: text("ehr"),
+  /** Where the Site is, for clock-in location checks (docs/adr/0018); null = not set. */
+  latitude: real("latitude"),
+  longitude: real("longitude"),
   createdAt: createdAt(),
 });
 
@@ -91,6 +94,13 @@ export const providers = sqliteTable("providers", {
   language: text("language"),
   /** Scribe gender the Provider prefers. Scribes who don't match can't pick up in the portal (docs/adr/0014). */
   genderPreference: text("gender_preference", { enum: ["female", "male"] }),
+  /** Skill tags the Provider needs, e.g. ["ED"] (PEO6, docs/adr/0018). */
+  neededSkills: text("needed_skills", { mode: "json" }).$type<string[]>().notNull().default([]),
+  /** Provider onboarding checklist (PRO6): item key to the date it was done. */
+  onboarding: text("onboarding", { mode: "json" }).$type<Record<string, string>>().notNull().default({}),
+  /** SHA-256 of the read-only schedule link's token (PRO5); null = no link. */
+  shareTokenHash: text("share_token_hash"),
+  shareTokenCreatedAt: text("share_token_created_at"),
   createdAt: createdAt(),
 });
 
@@ -131,6 +141,13 @@ export const scribes = sqliteTable(
     languages: text("languages", { mode: "json" }).$type<string[]>().notNull().default([]),
     /** Recorded only to match a Provider's gender preference; null = not on file. */
     gender: text("gender", { enum: ["female", "male"] }),
+    /** People tools (docs/adr/0018): payroll employee id, skill tags, onboarding stage, probation reason and review date. */
+    employeeId: text("employee_id"),
+    skills: text("skills", { mode: "json" }).$type<string[]>().notNull().default([]),
+    onboardingStage: text("onboarding_stage", { enum: ["offer", "paperwork", "training", "shadowing", "solo"] }),
+    onboardingStageAt: text("onboarding_stage_at"),
+    probationReason: text("probation_reason"),
+    probationReviewOn: text("probation_review_on"),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("scribes_work_email_uq").on(t.workEmail), uniqueIndex("scribes_calendar_feed_uq").on(t.calendarFeedToken)],
@@ -1135,4 +1152,157 @@ export const coverageDrafts = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [index("coverage_drafts_org_status_idx").on(t.orgId, t.status), index("coverage_drafts_shift_idx").on(t.shiftId)],
+);
+
+// ---------------------------------------------------------------------------
+// Attendance, people and providers (workstream 7, docs/adr/0018)
+
+/** Settings > Attendance. One row per org, created on first save; defaults in DEFAULT_ATTENDANCE_SETTINGS. */
+export const attendanceSettings = sqliteTable("attendance_settings", {
+  orgId: text("org_id").primaryKey().references(() => orgs.id),
+  clockInMode: text("clock_in_mode", { enum: ["tap", "note_location", "require_location"] }).notNull().default("note_location"),
+  radiusMeters: integer("radius_meters").notNull().default(300),
+  earlyMinutes: integer("early_minutes").notNull().default(30),
+  lateGraceMinutes: integer("late_grace_minutes").notNull().default(5),
+  missingAfterMinutes: integer("missing_after_minutes").notNull().default(30),
+  reconcileMinutes: integer("reconcile_minutes").notNull().default(30),
+  probationDays: integer("probation_days").notNull().default(90),
+  stalledDays: integer("stalled_days").notNull().default(14),
+});
+
+/**
+ * Attendance Record: one per Shift worked (or missed). Clock times are UTC ISO. Only the
+ * distance from the Site is kept, never the phone's coordinates. Status: present/late from
+ * the clock-in, no_show/excused (or a correction) set by a manager.
+ */
+export const attendanceRecords = sqliteTable(
+  "attendance_records",
+  {
+    id: id(),
+    orgId: orgId(),
+    shiftId: text("shift_id").notNull().references(() => shifts.id, { onDelete: "cascade" }),
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    clockInAt: text("clock_in_at"),
+    clockOutAt: text("clock_out_at"),
+    inDistanceM: integer("in_distance_m"),
+    outDistanceM: integer("out_distance_m"),
+    farFromSite: integer("far_from_site", { mode: "boolean" }).notNull().default(false),
+    status: text("status", { enum: ["present", "late", "no_show", "excused"] }),
+    lateMinutes: integer("late_minutes").notNull().default(0),
+    /** clock = the Scribe tapped; manager = a manager set or corrected it. */
+    source: text("source", { enum: ["clock", "manager"] }).notNull().default("clock"),
+    note: text("note"),
+    markedBy: text("marked_by").references(() => users.id, { onDelete: "set null" }),
+    markedAt: text("marked_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("attendance_shift_uq").on(t.shiftId), index("attendance_org_scribe_idx").on(t.orgId, t.scribeId)],
+);
+
+/** Overtime Approval (TIM4): a Shift assignment that crosses the overtime limit waits for a senior role. */
+export const overtimeApprovals = sqliteTable(
+  "overtime_approvals",
+  {
+    id: id(),
+    orgId: orgId(),
+    shiftId: text("shift_id").notNull().references(() => shifts.id, { onDelete: "cascade" }),
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    reason: text("reason").notNull(),
+    status: text("status", { enum: ["pending", "approved", "denied"] }).notNull().default("pending"),
+    requestedBy: text("requested_by").references(() => users.id, { onDelete: "set null" }),
+    decidedBy: text("decided_by").references(() => users.id, { onDelete: "set null" }),
+    decidedAt: text("decided_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("overtime_shift_scribe_uq").on(t.shiftId, t.scribeId), index("overtime_org_status_idx").on(t.orgId, t.status)],
+);
+
+/** Training Shift (PEO1): the trainee's Shift, shadowing a trainer on the same Provider at the same time. */
+export const trainingShifts = sqliteTable(
+  "training_shifts",
+  {
+    shiftId: text("shift_id").primaryKey().references(() => shifts.id, { onDelete: "cascade" }),
+    orgId: orgId(),
+    traineeScribeId: text("trainee_scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    trainerScribeId: text("trainer_scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    trainerShiftId: text("trainer_shift_id").references(() => shifts.id, { onDelete: "set null" }),
+    kind: text("kind", { enum: ["shadow", "reverse_shadow"] }).notNull().default("shadow"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("training_trainee_idx").on(t.orgId, t.traineeScribeId)],
+);
+
+/** Requirement Type (PEO3): a badge, training or screening Scribes must keep current. Names and dates only. */
+export const requirementTypes = sqliteTable("requirement_types", {
+  id: id(),
+  orgId: orgId(),
+  name: text("name").notNull(),
+  renewalMonths: integer("renewal_months"),
+  remindDaysBefore: integer("remind_days_before").notNull().default(30),
+  requiredForStart: integer("required_for_start", { mode: "boolean" }).notNull().default(false),
+  createdAt: createdAt(),
+});
+
+export const scribeRequirements = sqliteTable(
+  "scribe_requirements",
+  {
+    id: id(),
+    orgId: orgId(),
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    typeId: text("type_id").notNull().references(() => requirementTypes.id, { onDelete: "cascade" }),
+    completedOn: text("completed_on"),
+    expiresOn: text("expires_on"),
+    updatedBy: text("updated_by").references(() => users.id, { onDelete: "set null" }),
+    updatedAt: text("updated_at"),
+  },
+  (t) => [uniqueIndex("scribe_requirement_uq").on(t.scribeId, t.typeId), index("scribe_requirements_expiry_idx").on(t.orgId, t.expiresOn)],
+);
+
+/** Offboarding checklist (PEO4), started when a Scribe's Last Day Available is confirmed. */
+export const offboardingItems = sqliteTable(
+  "offboarding_items",
+  {
+    id: id(),
+    orgId: orgId(),
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    doneAt: text("done_at"),
+    doneBy: text("done_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("offboarding_item_uq").on(t.scribeId, t.key)],
+);
+
+/** Manager Notes (PEO5): private 1:1 and coaching notes; managers only, never patient information. */
+export const scribeNotes = sqliteTable(
+  "scribe_notes",
+  {
+    id: id(),
+    orgId: orgId(),
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    authorUserId: text("author_user_id").references(() => users.id, { onDelete: "set null" }),
+    authorName: text("author_name").notNull(),
+    body: text("body").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("scribe_notes_scribe_idx").on(t.scribeId, t.createdAt)],
+);
+
+/** Provider Pulse (PRO4): one monthly one-question rating per Provider, answered on a signed link. */
+export const providerPulses = sqliteTable(
+  "provider_pulses",
+  {
+    id: id(),
+    orgId: orgId(),
+    providerId: text("provider_id").notNull().references(() => providers.id, { onDelete: "cascade" }),
+    /** "YYYY-MM". */
+    period: text("period").notNull(),
+    tokenHash: text("token_hash").notNull(),
+    rating: integer("rating"),
+    comment: text("comment"),
+    sentAt: text("sent_at"),
+    answeredAt: text("answered_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("provider_pulse_period_uq").on(t.providerId, t.period), uniqueIndex("provider_pulse_token_uq").on(t.tokenHash)],
 );
