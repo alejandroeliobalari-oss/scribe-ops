@@ -705,6 +705,10 @@ export const securitySettings = sqliteTable("security_settings", {
   /** Days to keep each kind of record (null = forever); see RETENTION_KINDS in packages/shared/src/security.ts. */
   retention: text("retention", { mode: "json" }).$type<Record<string, number | null>>().notNull().default(sql`'{}'`),
   alertEmail: text("alert_email"),
+  /** Idle sign-out is on (was the "Idle sign-out" feature until Settings > Features was removed). */
+  idleSignOutOn: integer("idle_sign_out_on", { mode: "boolean" }).notNull().default(false),
+  /** Nightly copies to Cloudflare R2 (was the "Nightly backups" feature). Off until Roster is paid for. */
+  nightlyBackupsOn: integer("nightly_backups_on", { mode: "boolean" }).notNull().default(false),
 });
 
 /**
@@ -1238,6 +1242,8 @@ export const reportSettings = sqliteTable("report_settings", {
   monthlyRecipients: text("monthly_recipients", { enum: ["account_managers", "account_managers_and_senior_chiefs", "senior_chiefs"] })
     .notNull()
     .default("account_managers_and_senior_chiefs"),
+  /** Monthly one-question rating email to every Provider on the 1st (was the "Provider pulse" feature). */
+  providerPulseOn: integer("provider_pulse_on", { mode: "boolean" }).notNull().default(false),
   updatedAt: text("updated_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
 });
 

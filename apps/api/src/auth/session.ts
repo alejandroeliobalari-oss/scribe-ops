@@ -7,8 +7,7 @@ import type { Context, MiddlewareHandler } from "hono";
 import { db, schema } from "../db/client";
 import { can, isManager, seesAllDivisions, type Permission } from "@scribe-ops/shared";
 import type { AppEnv, SessionUser } from "../env";
-import { deviceName, resolveFlag, type FlagScope } from "@scribe-ops/shared";
-import { loadFlagOverrides } from "../ops/flags";
+import { deviceName } from "@scribe-ops/shared";
 import { getSecuritySettings } from "../ops/settings";
 
 /** lastSeenAt is written at most this often, so most requests stay read-only (docs/adr/0016). */
@@ -126,7 +125,7 @@ export async function loadUser(c: Context<AppEnv>): Promise<SessionUser | null> 
  * Activity Log by POST /api/admin-tools/view-as/:userId.
  */
 async function viewAsUser(c: Context<AppEnv>, real: SessionUser, targetId: string): Promise<SessionUser> {
-  if (!seesAllDivisions(real.role) || !resolveFlag("view_as", await loadFlagOverrides(c.env, real.orgId), "all")) {
+  if (!seesAllDivisions(real.role)) {
     throw new HTTPException(403, { res: Response.json({ error: "forbidden" }, { status: 403 }) });
   }
   if (c.req.method !== "GET" && c.req.method !== "HEAD") {
@@ -177,11 +176,10 @@ async function withCover(c: Context<AppEnv>, u: SessionUser): Promise<SessionUse
   return { ...u, coveringFor, divisionIds: [...new Set([...u.divisionIds, ...extra.map((r) => r.id)])] };
 }
 
-/** The idle sign-out limit for this user in ms, or null when the "Idle sign-out" Feature Flag is off for them. */
+/** The idle sign-out limit in ms, or null while idle sign-out is off in Settings > Security. */
 export async function idleLimitMs(c: Context<AppEnv>, u: SessionUser): Promise<number | null> {
-  const scope: FlagScope = seesAllDivisions(u.role) ? "all" : (u.divisionIds ?? []);
-  if (!resolveFlag("session_controls", await loadFlagOverrides(c.env, u.orgId), scope)) return null;
-  return (await getSecuritySettings(db(c.env.DB), u.orgId)).idleTimeoutMinutes * 60_000;
+  const s = await getSecuritySettings(db(c.env.DB), u.orgId);
+  return s.idleSignOutOn ? s.idleTimeoutMinutes * 60_000 : null;
 }
 
 /** Requires a signed-in user; optionally restricts to roles. Sets c.var.user. */

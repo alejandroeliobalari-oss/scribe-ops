@@ -24,6 +24,11 @@ export const RELEASES: Release[] = [
       { for: "managers", text: "Open shifts show why they're open, and Coverage counts them by reason." },
       { for: "managers", text: "Mark float scribes; Smart Assign suggests them when a division's own scribes can't take a shift. Same-day suggestions favor scribes who live closer (home ZIP only)." },
       { for: "managers", text: "Site emergency on Coverage closes a site for today, tells its scribes and providers, and shows who has read it." },
+    id: "2026-12-17.7",
+    title: "Every feature is on",
+    items: [
+      { for: "managers", text: "Settings > Features is gone: everything Roster can do is now on for everyone." },
+      { for: "managers", text: "Emails to providers and leadership, nightly backups and idle sign-out each have their own switch in Settings, and start off." },
     ],
   },
   {

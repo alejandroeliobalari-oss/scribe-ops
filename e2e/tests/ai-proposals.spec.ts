@@ -4,13 +4,6 @@ import { ADMIN, expectAccessible, signIn } from "./helpers";
 /** Workstream 8 part 3: the command bar offer and automation rules, once their Feature Flags are on. */
 test("Command bar offers to propose a change, and rules can be added", async ({ page }) => {
   await signIn(page, ADMIN);
-  for (const key of ["admin_search", "command_bar", "automation_rules"]) {
-    const status = await page.evaluate(
-      async (k) => (await fetch(`/api/flags/${k}`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ divisionId: null, enabled: true }) })).status,
-      key,
-    );
-    expect(status).toBe(200);
-  }
   await page.reload();
   await expect(page.getByRole("button", { name: /^Search/ }).first()).toBeVisible();
 

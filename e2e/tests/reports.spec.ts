@@ -1,16 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { ADMIN, expectAccessible, signIn } from "./helpers";
 
-/** Workstream 8: reports, forecast and report emails, once their Feature Flags are on. */
+/** Workstream 8: reports, forecast and report emails, all on now that Settings > Features is gone. */
 test("Metrics shows reports and the forecast; Settings previews the Monday briefing", async ({ page }) => {
   await signIn(page, ADMIN);
-  for (const key of ["reports", "coverage_forecast", "briefing_email"]) {
-    const status = await page.evaluate(
-      async (k) => (await fetch(`/api/flags/${k}`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ divisionId: null, enabled: true }) })).status,
-      key,
-    );
-    expect(status).toBe(200);
-  }
   await page.goto("/metrics");
   await expect(page.getByText("Divisions side by side")).toBeVisible();
   await expect(page.getByText("Coverage forecast")).toBeVisible();

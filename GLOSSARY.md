@@ -406,7 +406,7 @@ _Avoid_: Validation, error
 Flag on a Site, Provider or Scribe that was matched to a Sheet Source before and is missing from it now. Never deactivated automatically.
 
 **Feature Flag**:
-An on/off switch for a new feature, set in Settings > Features for everyone or for one Division (docs/adr/0015).
+Retired (2026-12-17). Was an on/off switch for a new feature in Settings > Features; every feature is now on, and the few that email people or need paid setup have their own switch where they live (docs/adr/0015).
 _Avoid_: Toggle, experiment, beta
 
 **Patient-Info Guard**:
