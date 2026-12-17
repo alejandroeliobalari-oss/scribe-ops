@@ -16,7 +16,7 @@ test("a manager signs in to the admin app and signs out", async ({ page }) => {
 
 test("a scribe signs in to the portal, not the admin app @phone", async ({ page }) => {
   await signIn(page, SCRIBE);
-  await expect(page.getByRole("link", { name: /pick up/i })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Pick up", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Settings" })).toHaveCount(0);
   await page.goto("/settings");
   await expect(page).toHaveURL(/\/$/);

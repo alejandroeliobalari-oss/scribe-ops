@@ -4,7 +4,7 @@ import { ADMIN, SCRIBE, expectAccessible, signIn } from "./helpers";
 test("a scribe asks for an open shift and a manager approves it", async ({ browser }) => {
   const scribe = await (await browser.newContext()).newPage();
   await signIn(scribe, SCRIBE);
-  await scribe.getByRole("link", { name: /pick up/i }).click();
+  await scribe.getByRole("link", { name: "Pick up", exact: true }).click();
   // The smallest block holding both the provider and its button.
   const row = scribe.locator("li, div").filter({ hasText: "Dr. Riley Okafor" }).filter({ has: scribe.getByRole("button") }).last();
   await expect(row).toBeVisible();
@@ -20,5 +20,5 @@ test("a scribe asks for an open shift and a manager approves it", async ({ brows
   await expect(admin.getByText("Dr. Riley Okafor")).toHaveCount(0);
 
   await scribe.getByRole("link", { name: /schedule/i }).click();
-  await expect(scribe.getByText("Dr. Riley Okafor")).toBeVisible();
+  await expect(scribe.getByText("Dr. Riley Okafor", { exact: true }).first()).toBeVisible();
 });

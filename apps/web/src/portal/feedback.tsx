@@ -38,7 +38,7 @@ export function FeedbackButton() {
   };
   return (
     <>
-      <Button variant="ghost" size="icon-sm" onClick={() => setOpen(true)} aria-label="Send feedback" title="Send feedback">
+      <Button variant="ghost" size="icon-sm" onClick={() => setOpen(true)} aria-label="Feedback" title="Feedback">
         <MessageSquarePlus />
       </Button>
       <Dialog open={open} onOpenChange={(o) => (o ? setOpen(true) : close())} aria-labelledby="feedback-title">

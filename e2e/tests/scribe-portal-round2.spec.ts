@@ -40,7 +40,7 @@ test("a scribe uses the round-two portal @phone", async ({ page }) => {
   await expect(page.getByText(/your answer is anonymous/i)).toBeVisible();
 
   // Feedback from the header.
-  await page.getByRole("button", { name: "Send feedback" }).click();
+  await page.getByRole("button", { name: "Feedback", exact: true }).click();
   await page.getByRole("button", { name: "Something's wrong" }).click();
   await page.getByLabel("What's on your mind?").fill("The calendar link button is hard to find.");
   // Axe reads the chosen kind's hover colour while the pointer still rests on it; move the pointer away.
