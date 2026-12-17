@@ -45,6 +45,8 @@ scribes.forEach((name, i) => {
   out.push(
     insert("scribes", {
       id, org_id: org, name, work_email: `${handle}@scribeamerica.com`,
+      // Home Division (docs/adr/0023): the first three in North, the rest in South.
+      division_id: i < 3 ? "div_north" : "div_south",
       personal_email: `${handle}@example.com`, phone: `555-010${i}`, active: true,
       // Demo the pickup rules: Taylor is still in training, Jamie is on probation.
       ...(i === 1 ? { solo_from: "2099-01-01" } : {}),

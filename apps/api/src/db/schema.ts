@@ -148,6 +148,8 @@ export const scribes = sqliteTable(
     onboardingStageAt: text("onboarding_stage_at"),
     probationReason: text("probation_reason"),
     probationReviewOn: text("probation_review_on"),
+    /** Home Division (docs/adr/0023): its Chief Scribes manage this Scribe. Null = senior roles only. */
+    divisionId: text("division_id").references(() => divisions.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("scribes_work_email_uq").on(t.workEmail), uniqueIndex("scribes_calendar_feed_uq").on(t.calendarFeedToken)],
@@ -1485,4 +1487,30 @@ export const providerPulses = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("provider_pulse_period_uq").on(t.providerId, t.period), uniqueIndex("provider_pulse_token_uq").on(t.tokenHash)],
+);
+
+/**
+ * Scribe Change Requests (docs/adr/0023): a Chief Scribe asks the Chief Scribes of another
+ * Scribe's Home Division (or the senior roles) to change that Scribe. `changes` holds only the
+ * fields that differ (ScribeChangeSet); `before` the values at the time of asking, for the diff.
+ * Approving applies `changes`. `division_id` is the Scribe's Home Division when it was sent.
+ */
+export const scribeChangeRequests = sqliteTable(
+  "scribe_change_requests",
+  {
+    id: id(),
+    orgId: orgId(),
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    divisionId: text("division_id").references(() => divisions.id, { onDelete: "set null" }),
+    requestedBy: text("requested_by").notNull().references(() => users.id),
+    changes: text("changes", { mode: "json" }).$type<Record<string, unknown>>().notNull(),
+    before: text("before", { mode: "json" }).$type<Record<string, unknown>>().notNull(),
+    note: text("note").notNull().default(""),
+    status: text("status", { enum: ["pending", "approved", "declined", "withdrawn"] }).notNull().default("pending"),
+    decidedBy: text("decided_by").references(() => users.id),
+    decidedAt: text("decided_at"),
+    decisionNote: text("decision_note"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("scribe_change_requests_org_status_idx").on(t.orgId, t.status), index("scribe_change_requests_scribe_idx").on(t.scribeId)],
 );

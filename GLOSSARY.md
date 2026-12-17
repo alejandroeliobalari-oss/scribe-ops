@@ -22,6 +22,12 @@ _Avoid_: Division lead, supervisor
 
 **Division**:
 A group of Providers run by one or more Chief Scribes. A Provider's Shifts belong to their Division at whatever Site they happen; Sites are shared. ScribeAmerica has six.
+
+**Home Division**:
+The one Division whose Chief Scribes manage a Scribe's record. It doesn't limit where the Scribe works: they pick up Shifts in any Division (docs/adr/0023).
+
+**Scribe Change Request**:
+A Chief Scribe's proposed edit to a Scribe outside their Divisions: the changed fields and a note. The Chief Scribes of that Scribe's Home Division (or the senior roles) approve it, which applies the change, or decline it. Not a Change Request, which is a free-text Task for the senior roles (docs/adr/0023).
 _Avoid_: Region, area, group
 
 **Change Request**:

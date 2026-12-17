@@ -19,6 +19,8 @@
  *   DELETE /unavailability/:id
  *   POST   /time-off/preview          { startDate, endDate } what a request would do (OFF1)
  *   GET    /time-off/rules            notice and Call-out windows, upcoming blackouts
+ *   GET    /directory                 active colleagues, nothing personal (scribe_profiles flag, docs/adr/0023)
+ *   GET    /on-file                   everything on file about me, read-only (scribe_profiles flag)
  */
 import { flagOn } from "../ops/flags";
 import { preferenceUpdated } from "@scribe-ops/shared";
@@ -51,6 +53,7 @@ import { setActivity } from "../activity/middleware";
 import { shiftLabel } from "../activity/record";
 import { getScheduleSettings } from "../shifts/warnings";
 import { previewTimeOff } from "../time-off/service";
+import { portalDirectory, portalOnFile } from "../scribe-profiles/service";
 import { getTimeOffRules, listBlackouts } from "./rules";
 import type { AppEnv } from "../env";
 import { published } from "../shifts/published";
@@ -110,6 +113,17 @@ const hoursOf = (s: { startsAt: string; endsAt: string }) => Math.max(0, Date.pa
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 export const portalExtraRoutes = new Hono<AppEnv>()
+  // ---- Scribe directory and what's on file (docs/adr/0023) -------------------
+  .get("/directory", async (c) => {
+    if (!me(c) || !(await flagOn(c, "scribe_profiles"))) return notFound(c);
+    return c.json(await portalDirectory(c.env, c.var.user.orgId, me(c)));
+  })
+  .get("/on-file", async (c) => {
+    const scribeId = me(c);
+    if (!scribeId || !(await flagOn(c, "scribe_profiles"))) return notFound(c);
+    const p = await portalOnFile(c.env, c.var.user.orgId, scribeId);
+    return p ? c.json(p) : notFound(c);
+  })
   // ---- Profile, preferences and calendar feed -------------------------------
   .get("/profile", async (c) => {
     const scribeId = me(c);

@@ -2,6 +2,8 @@
  * Owned by workstream: Directories, documents and metrics. Scribe and Provider directories, Site Training.
  * Every manager can read them (Chief Scribes see only their Divisions' Providers); changing them
  * needs edit_directory (senior roles, docs/adr/0011). Chief Scribes send Change Requests instead.
+ * With the scribe_profiles flag on (docs/adr/0023), a Chief Scribe also edits the Scribes whose
+ * Home Division they manage; only senior roles set or change a Scribe's Home Division.
  */
 import { Hono } from "hono";
 import { rememberDeleted } from "../admin/restore";
@@ -16,6 +18,8 @@ import {
   type DirectoryScribe,
 } from "@scribe-ops/shared";
 import { requireAdmin, requireManager } from "../auth/session";
+import { canSetScribeDivision } from "@scribe-ops/shared";
+import { applyScribeFields, loadScribe, mayEditScribe, replaceTrainings } from "../scribe-profiles/service";
 import { providerFilter } from "../auth/scope";
 import type { SQL } from "drizzle-orm";
 import { db, newId, nowIso, schema, type DB } from "../db/client";
@@ -87,6 +91,7 @@ export const directoryRoutes = new Hono<AppEnv>()
     const d = db(c.env.DB);
     const existing = await d.select({ id: scribes.id }).from(scribes).where(eq(scribes.workEmail, input.workEmail.toLowerCase())).get();
     if (existing) return c.json({ error: "duplicate_work_email" }, 409);
+    if (!(await ownDivision(d, orgId, input.divisionId))) return c.json({ error: "invalid_input", message: "Unknown division" }, 400);
     const id = newId("scr");
     await d.insert(scribes).values({
       id,
@@ -98,38 +103,35 @@ export const directoryRoutes = new Hono<AppEnv>()
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "scribe", id, op: "create" }));
     return c.json((await scribeRows(d, orgId, id))[0], 201);
   })
-  .patch("/scribes/:id", requireManager("edit_directory"), async (c) => {
+  .patch("/scribes/:id", requireAdmin(), async (c) => {
     const input = ScribeUpdate.parse(await c.req.json());
     const id = c.req.param("id");
     const orgId = c.var.user.orgId;
     const d = db(c.env.DB);
-    const current = await d.select().from(scribes).where(and(eq(scribes.id, id), eq(scribes.orgId, orgId))).get();
+    const current = await loadScribe(d, orgId, id);
     if (!current) return c.json({ error: "not_found" }, 404);
-    const set: Partial<typeof scribes.$inferInsert> = { ...input };
-    if (input.workEmail) set.workEmail = input.workEmail.toLowerCase();
-    // An Admin entering the LDA by hand counts as a confirmation (e.g. the scribe told them in person).
-    if (input.lastDayAvailable !== undefined && input.lastDayAvailable !== current.lastDayAvailable) {
-      set.ldaConfirmedAt = input.lastDayAvailable ? nowIso() : null;
+    if (!(await mayEditScribe(c, current.divisionId))) return c.json({ error: "forbidden" }, 403);
+    if (input.divisionId !== undefined && (input.divisionId ?? null) !== current.divisionId) {
+      if (!canSetScribeDivision(c.var.user.role)) return c.json({ error: "forbidden", message: "Only senior roles move a scribe to another division." }, 403);
+      if (!(await ownDivision(d, orgId, input.divisionId))) return c.json({ error: "invalid_input", message: "Unknown division" }, 400);
+    } else delete input.divisionId;
+    if (input.workEmail) {
+      const taken = await d.select({ id: scribes.id }).from(scribes).where(eq(scribes.workEmail, input.workEmail.toLowerCase())).get();
+      if (taken && taken.id !== id) return c.json({ error: "duplicate_work_email" }, 409);
     }
-    if (Object.keys(set).length) await d.update(scribes).set(set).where(and(eq(scribes.id, id), eq(scribes.orgId, orgId)));
+    await applyScribeFields(d, orgId, current, input);
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "scribe", id, op: "update" }));
     return c.json((await scribeRows(d, orgId, id))[0]);
   })
-  .put("/scribes/:id/trainings", requireManager("edit_directory"), async (c) => {
+  .put("/scribes/:id/trainings", requireAdmin(), async (c) => {
     const { siteIds } = SiteTrainingsInput.parse(await c.req.json());
     const id = c.req.param("id");
     const orgId = c.var.user.orgId;
     const d = db(c.env.DB);
-    const scribe = await d.select({ id: scribes.id }).from(scribes).where(and(eq(scribes.id, id), eq(scribes.orgId, orgId))).get();
+    const scribe = await loadScribe(d, orgId, id);
     if (!scribe) return c.json({ error: "not_found" }, 404);
-    const valid = await ownSiteIds(d, orgId, siteIds);
-    const existing = await d.select().from(siteTrainings).where(eq(siteTrainings.scribeId, id));
-    const keep = new Set(valid);
-    const toRemove = existing.filter((t) => !keep.has(t.siteId)).map((t) => t.siteId);
-    const toAdd = valid.filter((s) => !existing.some((t) => t.siteId === s));
-    if (toRemove.length) await d.delete(siteTrainings).where(and(eq(siteTrainings.scribeId, id), inArray(siteTrainings.siteId, toRemove)));
-    const today = new Date().toISOString().slice(0, 10);
-    if (toAdd.length) await d.insert(siteTrainings).values(toAdd.map((siteId) => ({ scribeId: id, siteId, trainedOn: today })));
+    if (!(await mayEditScribe(c, scribe.divisionId))) return c.json({ error: "forbidden" }, 403);
+    await replaceTrainings(d, orgId, id, siteIds);
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "site_training", id, op: "update" }));
     // Directory rows embed trainings, so screens keyed on "scribe" refresh too.
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "scribe", id, op: "update" }));

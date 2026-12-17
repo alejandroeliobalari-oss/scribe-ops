@@ -15,6 +15,7 @@ import { openShiftRoutes } from "./routes/open-shifts";
 import { emailRoutes } from "./routes/email";
 import { bookingRoutes } from "./routes/booking";
 import { directoryRoutes } from "./routes/directory";
+import { scribeProfileRoutes } from "./routes/scribe-profiles";
 import { documentRoutes } from "./routes/documents";
 import { metricsRoutes } from "./routes/metrics";
 import { assistantRoutes } from "./routes/assistant";
@@ -110,6 +111,7 @@ const api = new Hono<AppEnv>()
   .route("/email", emailRoutes)
   .route("/booking", bookingRoutes)
   .route("/directory", directoryRoutes)
+  .route("/scribe-profiles", scribeProfileRoutes)
   .route("/documents", documentRoutes)
   .route("/metrics", metricsRoutes)
   .route("/insights", insightRoutes)
