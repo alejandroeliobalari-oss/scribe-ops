@@ -5,7 +5,9 @@
  * conflicts, time off, do-not-pair, In Training and On Probation block a swap.
  */
 import { and, desc, eq, gte, inArray, isNull, ne, or, sql } from "drizzle-orm";
-import type { ShiftWarning, SwapOption, SwapView } from "@scribe-ops/shared";
+import { siteInClientScope, type ShiftWarning, type SwapOption, type SwapView } from "@scribe-ops/shared";
+import { clientsOfScribes, loadWall } from "../clients/wall";
+import { scribeMaySeeShift } from "./pickup-rules";
 import { db, newId, nowIso, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { ORG_TIMEZONE } from "../assistant/util";
@@ -54,6 +56,7 @@ export async function createSwap(
   ]);
   if (mine?.scribeId !== scribeId) return { ok: false, error: "not_your_shift" };
   if (!theirs?.scribeId || theirs.scribeId === scribeId) return { ok: false, error: "not_swappable" };
+  if (!(await scribeMaySeeShift(d, orgId, scribeId, input.theirShiftId))) return { ok: false, error: "not_swappable" };
   const pending = await d
     .select({ id: swaps.id })
     .from(swaps)
@@ -200,6 +203,7 @@ export async function swapOptions(env: Bindings, orgId: string, scribeId: string
       siteTimezone: sites.timezone,
       startsAt: shifts.startsAt,
       endsAt: shifts.endsAt,
+      siteId: shifts.siteId,
     })
     .from(shifts)
     .innerJoin(providers, eq(providers.id, shifts.providerId))
@@ -221,5 +225,10 @@ export async function swapOptions(env: Bindings, orgId: string, scribeId: string
     )
     .orderBy(sql`julianday(${shifts.startsAt})`)
     .limit(150);
-  return rows.map((r) => ({ ...r, scribeId: r.scribeId!, siteTimezone: r.siteTimezone || ORG_TIMEZONE }));
+  // The client wall (docs/adr/0035): only colleagues' Shifts at Sites of my own Clients.
+  const wall = await loadWall(d, orgId);
+  const mineClients = wall.on ? ((await clientsOfScribes(d, orgId, wall, [scribeId])).get(scribeId) ?? []) : "all";
+  return rows
+    .filter((r) => siteInClientScope(wall.siteClient.get(r.siteId), mineClients))
+    .map(({ siteId: _s, ...r }) => ({ ...r, scribeId: r.scribeId!, siteTimezone: r.siteTimezone || ORG_TIMEZONE }));
 }

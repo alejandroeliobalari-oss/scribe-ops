@@ -69,6 +69,7 @@ import { peopleRoutes } from "./routes/people";
 import { providerToolRoutes, publicProviderRoutes } from "./routes/provider-tools";
 import { runAttendanceHourly, runPeopleDaily } from "./attendance/cron";
 import { clientReportRoutes } from "./routes/client-reports";
+import { clientRoutes } from "./routes/clients";
 import { runClientReportsDaily } from "./client-reports/service";
 import { payrollRoutes } from "./routes/payroll";
 import { runClockOutNudges, runPayPeriodClose, runPayrollDaily } from "./payroll/cron";
@@ -179,6 +180,7 @@ const api = new Hono<AppEnv>()
   .route("/admin-health", adminHealthRoutes)
   // Round two, workstream 6: providers, clients and reports (docs/adr/0030)
   .route("/client-reports", clientReportRoutes)
+  .route("/clients", clientRoutes)
   // Round two, workstream 1: scheduling and calendar (docs/adr/0025)
   .route("/planning", planningRoutes);
 app.route("/api", api);

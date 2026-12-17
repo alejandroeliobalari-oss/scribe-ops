@@ -4,7 +4,7 @@
  * Never add a column for patient information (docs/adr/0004).
  */
 import { sql } from "drizzle-orm";
-import { integer, primaryKey, real, sqliteTable, text, index, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { integer, primaryKey, real, sqliteTable, text, index, uniqueIndex, type AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 
 /** Keep in step with ROLES in packages/shared/src/domain.ts. */
 const ROLES = ["account_manager", "senior_chief", "chief_scribe", "scribe"] as const;
@@ -51,6 +51,8 @@ export const divisions = sqliteTable("divisions", {
   id: id(),
   orgId: orgId(),
   name: text("name").notNull(),
+  /** The Client this Division works for (docs/adr/0035). None = not placed yet. */
+  clientId: text("client_id").references((): AnySQLiteColumn => clients.id, { onDelete: "set null" }),
   createdAt: createdAt(),
 });
 
@@ -1794,10 +1796,12 @@ export const chatChannels = sqliteTable(
   {
     id: id(),
     orgId: orgId(),
-    kind: text("kind", { enum: ["everyone", "announcements", "division", "topic", "direct"] }).notNull(),
+    kind: text("kind", { enum: ["everyone", "announcements", "client", "division", "topic", "direct"] }).notNull(),
     name: text("name").notNull(),
     description: text("description"),
     divisionId: text("division_id").references(() => divisions.id, { onDelete: "cascade" }),
+    /** A Client's home chat, or a topic channel kept to one Client (docs/adr/0035). */
+    clientId: text("client_id").references((): AnySQLiteColumn => clients.id, { onDelete: "cascade" }),
     /** Topic channels: only managers post. */
     managersOnly: integer("managers_only", { mode: "boolean" }).notNull().default(false),
     /** Makes Main, Announcements, each Division channel and each pair's direct channel unique. */
@@ -2091,6 +2095,19 @@ export const clientSites = sqliteTable(
     orgId: orgId(),
   },
   (t) => [index("client_sites_client_idx").on(t.clientId)],
+);
+
+/**
+ * The Clients a Senior Chief Scribe is assigned (docs/adr/0035; Ale, 2026-12-17). None = every
+ * Client. The Senior Account Manager always sees every Client; Chief Scribes go by their Divisions.
+ */
+export const managerClients = sqliteTable(
+  "manager_clients",
+  {
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    clientId: text("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.clientId] })],
 );
 
 /** Coverage commitment (PRO4): a target coverage % for a Provider, Site or Client. */

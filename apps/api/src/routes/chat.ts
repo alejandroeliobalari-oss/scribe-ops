@@ -2,7 +2,7 @@
  * Chat (docs/adr/0024). JSON only, so the future phone apps use it as is. The same routes are
  * mounted at /api/portal/chat (scribe portal) and /api/chat (admin app), behind the "chat" flag:
  *   GET    /channels                     channels I can see, with unread counts
- *   POST   /channels                     managers: make a topic channel { name, description?, managersOnly }
+ *   POST   /channels                     managers: make a topic channel { name, description?, managersOnly, clientId? }
  *   PATCH  /channels/:id                 managers: rename or change a topic channel
  *   DELETE /channels/:id                 managers: archive a topic channel
  *   GET    /channels/:id/messages        ?before= for older; oldest first
@@ -38,6 +38,7 @@ import { requireFlag } from "../ops/flags";
 import { setActivity } from "../activity/middleware";
 import { assertNoPatientInfo } from "../notifications/guard";
 import type { AppEnv } from "../env";
+import { clientScopeOf } from "../clients/wall";
 import {
   channelFor,
   directChannel,
@@ -59,6 +60,20 @@ const forbidden = (c: C) => c.json({ error: "forbidden" }, 403);
 const live = (c: C, channelId: string, op: "create" | "update" | "delete" = "update") =>
   c.executionCtx.waitUntil(emitLive(c.env, c.var.user.orgId, { entity: "chat", id: channelId, op }));
 
+/**
+ * A topic channel's Client (docs/adr/0035): null = everyone. A manager limited to some Clients
+ * must keep it to one of theirs; false = not a Client they can use.
+ */
+async function topicClient(c: C, clientId: string | null | undefined): Promise<string | null | false> {
+  const u = c.var.user;
+  const d = db(c.env.DB);
+  const scope = await clientScopeOf(d, u);
+  if (!clientId) return scope === "all" ? null : scope.length === 1 ? scope[0]! : false;
+  const row = await d.select({ id: schema.clients.id }).from(schema.clients).where(and(eq(schema.clients.id, clientId), eq(schema.clients.orgId, u.orgId))).get();
+  if (!row || (scope !== "all" && !scope.includes(row.id))) return false;
+  return row.id;
+}
+
 export const chatRoutes = new Hono<AppEnv>()
   .use("*", requireUser(), requireFlag("chat"))
   .get("/channels", async (c) => c.json(await listChannels(db(c.env.DB), c.var.user)))
@@ -66,7 +81,18 @@ export const chatRoutes = new Hono<AppEnv>()
     const u = c.var.user;
     if (!isManager(u.role) || u.viewAsBy) return forbidden(c);
     const input = ChatChannelInput.parse(await c.req.json());
-    const row = { id: newId("chc"), orgId: u.orgId, kind: "topic" as const, name: input.name, description: input.description ?? null, managersOnly: input.managersOnly, createdBy: u.userId };
+    const clientId = await topicClient(c, input.clientId);
+    if (clientId === false) return notFound(c);
+    const row = {
+      id: newId("chc"),
+      orgId: u.orgId,
+      kind: "topic" as const,
+      name: input.name,
+      description: input.description ?? null,
+      managersOnly: input.managersOnly,
+      clientId,
+      createdBy: u.userId,
+    };
     await db(c.env.DB).insert(ch).values(row);
     setActivity(c, { entityType: "message", entityId: row.id, summary: `Made the chat channel ${input.name}` });
     live(c, row.id, "create");
@@ -79,7 +105,9 @@ export const chatRoutes = new Hono<AppEnv>()
     if (!found) return notFound(c);
     if (found.channel.kind !== "topic" || !found.access.moderate) return forbidden(c);
     const input = ChatChannelInput.parse(await c.req.json());
-    await d.update(ch).set({ name: input.name, description: input.description ?? null, managersOnly: input.managersOnly }).where(eq(ch.id, found.channel.id));
+    const clientId = input.clientId === undefined ? found.channel.clientId : await topicClient(c, input.clientId);
+    if (clientId === false) return notFound(c);
+    await d.update(ch).set({ name: input.name, description: input.description ?? null, managersOnly: input.managersOnly, clientId }).where(eq(ch.id, found.channel.id));
     setActivity(c, { entityType: "message", summary: `Changed the chat channel ${input.name}` });
     live(c, found.channel.id);
     return c.json({ ok: true });

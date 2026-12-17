@@ -2,7 +2,10 @@
 import { useId, useState } from "react";
 import { useNavigate } from "react-router";
 import { CalendarPlus, Pin, Search } from "lucide-react";
-import type { ChatChannelView } from "@scribe-ops/shared";
+import { useQuery } from "@tanstack/react-query";
+import type { ChatChannelView, ClientsPage } from "@scribe-ops/shared";
+import { NativeSelect } from "@/components/ui/native-select";
+import { get } from "@/lib/api";
 import { NoPatientInfo } from "@/components/no-patient-info";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { useConfirm } from "@/components/confirm";
@@ -147,11 +150,17 @@ export function ChannelDialog({ open, onOpenChange, channel }: { open: boolean; 
   const [name, setName] = useState(channel?.name ?? "");
   const [description, setDescription] = useState(channel?.description ?? "");
   const [managersOnly, setManagersOnly] = useState(channel?.managersOnly ?? false);
+  // The client wall (docs/adr/0035): a channel can be kept to one Client's people.
+  const clients = useQuery({ queryKey: ["chat", "clients"], queryFn: () => get<ClientsPage>("/api/clients/overview"), enabled: open, staleTime: 60_000 });
+  const clientList = clients.data?.clients ?? [];
+  const [clientId, setClientId] = useState(channel?.clientId ?? "");
   const save = channel ? actions.editChannel : actions.createChannel;
-  const error = patientInfoMessage(save.error) ?? (save.error ? t("Couldn't save. Try again.") : null);
+  const notYours = (save.error as { status?: number } | null)?.status === 404;
+  const error =
+    patientInfoMessage(save.error) ?? (notYours ? t("Pick one of your clients for this channel.") : save.error ? t("Couldn't save. Try again.") : null);
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const v = { name: name.trim(), description: description.trim() || null, managersOnly };
+    const v = { name: name.trim(), description: description.trim() || null, managersOnly, clientId: clientId || null };
     if (channel) actions.editChannel.mutate({ ...v, id: channel.id }, { onSuccess: () => onOpenChange(false) });
     else
       actions.createChannel.mutate(v, {
@@ -176,7 +185,7 @@ export function ChannelDialog({ open, onOpenChange, channel }: { open: boolean; 
       <form onSubmit={submit} className="grid gap-4">
         <DialogHeader>
           <DialogTitle id={titleId}>{channel ? t("Channel settings") : t("New channel")}</DialogTitle>
-          <DialogDescription>{t("For a topic, like Tech support or Group events, so the Main chat stays about shifts.")}</DialogDescription>
+          <DialogDescription>{t("For a topic, like Tech support or Group events, so the home chats stay about shifts.")}</DialogDescription>
         </DialogHeader>
         <NoPatientInfo value={`${name} ${description}`} />
         <div className="grid gap-1.5">
@@ -187,6 +196,20 @@ export function ChannelDialog({ open, onOpenChange, channel }: { open: boolean; 
           <Label htmlFor="chat-ch-desc">{t("What it's for (optional)")}</Label>
           <Input id="chat-ch-desc" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={140} placeholder={t("Ask about Epic, logins and devices")} />
         </div>
+        {clientList.length > 0 && (
+          <div className="grid gap-1.5">
+            <Label htmlFor="chat-ch-client">{t("Who's in it")}</Label>
+            <NativeSelect id="chat-ch-client" value={clientId} onChange={(e) => setClientId(e.target.value)}>
+              <option value="">{t("Every client")}</option>
+              {clientList.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </NativeSelect>
+            <p className="text-muted-foreground text-xs">{t("Scribes of other clients won't see it.")}</p>
+          </div>
+        )}
         <div className="flex items-start justify-between gap-4">
           <div>
             <Label htmlFor="chat-ch-mo">{t("Only managers post")}</Label>

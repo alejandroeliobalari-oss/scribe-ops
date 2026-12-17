@@ -28,6 +28,7 @@ import {
   BLOCKING_WARNINGS,
   LOA_MESSAGE,
   pickupBlock,
+  siteInClientScope,
   TimeOffInput,
   type PortalPickup,
   type PortalPickups,
@@ -54,6 +55,7 @@ import { getTimeOffRules } from "../portal/rules";
 import { checkTimeOff, timeOffKind } from "@scribe-ops/shared";
 import { portalExtraRoutes } from "../portal/extras";
 import type { AppEnv } from "../env";
+import { clientScopeOf, loadWall } from "../clients/wall";
 import { published } from "../shifts/published";
 
 const { shifts, shiftRequests: reqs, sites, providers, scribes, users, timeOffRequests: tor } = schema;
@@ -158,7 +160,14 @@ export const portalRoutes = new Hono<AppEnv>()
       .leftJoin(users, eq(users.id, shifts.coverageOwnerUserId))
       .where(and(eq(shifts.orgId, c.var.user.orgId), pickable(scribeId), notOver, published()))
       .orderBy(byStart)
-      .limit(100);
+      .limit(300)
+      // The client wall (docs/adr/0035): only Shifts at Sites of the Scribe's own Clients.
+      .then(async (all) => {
+        const wall = await loadWall(d, c.var.user.orgId);
+        if (!wall.on) return all.slice(0, 100);
+        const scope = await clientScopeOf(d, c.var.user, wall);
+        return all.filter((r) => siteInClientScope(wall.siteClient.get(r.siteId), scope)).slice(0, 100);
+      });
     const ids = rows.map((r) => r.id);
     const mine = ids.length
       ? await d

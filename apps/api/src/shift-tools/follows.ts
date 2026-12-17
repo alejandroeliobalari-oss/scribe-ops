@@ -4,7 +4,8 @@
  * to hear only about the ones they follow. Eligibility rules still apply (notifyOpenShift).
  */
 import { and, asc, eq, or } from "drizzle-orm";
-import type { FollowInput, FollowState, OpenShiftAlerts } from "@scribe-ops/shared";
+import { siteInClientScope, type FollowInput, type FollowState, type OpenShiftAlerts } from "@scribe-ops/shared";
+import { clientsOfScribes, loadWall } from "../clients/wall";
 import { db, schema } from "../db/client";
 import type { Bindings } from "../env";
 
@@ -15,9 +16,14 @@ export async function followState(env: Bindings, orgId: string, scribeId: string
   const [me, rows, providers, sites] = await Promise.all([
     d.select({ alerts: schema.scribes.openShiftAlerts }).from(schema.scribes).where(and(eq(schema.scribes.id, scribeId), eq(schema.scribes.orgId, orgId))).get(),
     d.select({ kind: f.kind, targetId: f.targetId }).from(f).where(and(eq(f.orgId, orgId), eq(f.scribeId, scribeId))),
-    d.select({ id: schema.providers.id, name: schema.providers.name }).from(schema.providers).where(eq(schema.providers.orgId, orgId)).orderBy(asc(schema.providers.name)),
+    d.select({ id: schema.providers.id, name: schema.providers.name, divisionId: schema.providers.divisionId }).from(schema.providers).where(eq(schema.providers.orgId, orgId)).orderBy(asc(schema.providers.name)),
     d.select({ id: schema.sites.id, name: schema.sites.name }).from(schema.sites).where(eq(schema.sites.orgId, orgId)).orderBy(asc(schema.sites.name)),
   ]);
+  // The client wall (docs/adr/0035): only Providers and Sites of my own Clients (or not placed in one).
+  const wall = await loadWall(d, orgId);
+  const mine = wall.on ? ((await clientsOfScribes(d, orgId, wall, [scribeId])).get(scribeId) ?? []) : "all";
+  const okProviders = providers.filter((p) => siteInClientScope(p.divisionId ? wall.divisionClient.get(p.divisionId) : null, mine)).map(({ id, name }) => ({ id, name }));
+  const okSites = sites.filter((x) => siteInClientScope(wall.siteClient.get(x.id), mine));
   const nameOf = (kind: string, id: string) => (kind === "provider" ? providers : sites).find((x) => x.id === id)?.name;
   return {
     alerts: me?.alerts ?? "all",
@@ -25,7 +31,7 @@ export async function followState(env: Bindings, orgId: string, scribeId: string
       const name = nameOf(r.kind, r.targetId);
       return name ? [{ kind: r.kind, targetId: r.targetId, name }] : [];
     }),
-    options: { providers, sites },
+    options: { providers: okProviders, sites: okSites },
   };
 }
 

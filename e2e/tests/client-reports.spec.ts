@@ -9,13 +9,14 @@ async function shot(page: Page, name: string) {
 
 test("clients, the business review pack and the report builder", async ({ page }) => {
   await signIn(page, ADMIN);
-  await page.goto("/reports?tab=clients");
+  await page.goto("/clients");
   await page.getByRole("button", { name: "Add client" }).click();
   await page.getByLabel("Client name").fill("Mercy Health");
   await page.getByRole("checkbox", { name: "North Clinic" }).check();
   await page.getByRole("checkbox", { name: "Central Hospital ED" }).check();
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Central Hospital ED, North Clinic")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Mercy Health" })).toBeVisible();
+  await page.goto("/reports?tab=clients");
   await expectAccessible(page);
   await shot(page, "clients");
 
@@ -39,6 +40,9 @@ test("clients, the business review pack and the report builder", async ({ page }
   await expect(page.getByText("Live Google Sheet", { exact: true })).toBeVisible();
   await expectAccessible(page);
   await shot(page, "report-builder");
+  // Leave no client behind: with a client, scribes are walled off by client (docs/adr/0035), which later specs don't expect.
+  const ids = await page.evaluate(async () => ((await (await fetch("/api/client-reports/clients")).json()) as { id: string }[]).map((c) => c.id));
+  for (const id of ids) expect(await page.evaluate(async (i) => (await fetch(`/api/client-reports/clients/${i}`, { method: "DELETE" })).status, id)).toBe(204);
 });
 
 test("coverage commitments and team metrics on Metrics", async ({ page }) => {

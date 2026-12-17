@@ -9,19 +9,19 @@ Any of the three manager roles below, when the role doesn't matter: someone who 
 _Avoid_: Lead, user
 
 **Senior Account Manager**:
-Oversees everything. Sees every Division and can do everything in the app.
+Oversees everything. Sees every Client and Division and can do everything in the app, including choosing which Clients each Senior Chief Scribe looks after (docs/adr/0035).
 _Avoid_: Account manager, owner, super admin
 
 **Senior Chief Scribe**:
-Manages the Chief Scribes, Sites, the Scribe roster, Site Training and Provider assignments, settings and the team. Sees every Division.
+Manages the Chief Scribes, Sites, the Scribe roster, Site Training and Provider assignments, settings and the team. Sees only the Clients they are assigned, or every Client while none are assigned (docs/adr/0035).
 _Avoid_: Head scribe, lead chief
 
 **Chief Scribe**:
-Runs scheduling for the Providers in the Divisions they manage (one person may manage several). Sees directories read-only and sends Change Requests.
+Runs scheduling for the Providers in the Divisions they manage (one person may manage several). Sees only their Divisions' Scribes: those whose Home Division is theirs or who are assigned to one of their Providers (docs/adr/0035). Sees directories read-only and sends Change Requests.
 _Avoid_: Division lead, supervisor
 
 **Division**:
-A group of Providers run by one or more Chief Scribes. A Provider's Shifts belong to their Division at whatever Site they happen; Sites are shared. ScribeAmerica has six.
+A group of a Client's Providers run by one or more Chief Scribes. A Provider's Shifts belong to their Division at whatever Site they happen; a Client's Sites are shared by its Divisions. A Division belongs to one Client at most.
 
 **Scribe's Divisions**:
 The Divisions whose Chief Scribes manage a Scribe's record; a Scribe can be in several. They don't limit where the Scribe works: they pick up Shifts in any Division (docs/adr/0023).
@@ -274,8 +274,12 @@ Roster's live messaging for scribes and managers (docs/adr/0024): channels, dire
 _Avoid_: WhatsApp, group, chat board
 
 **Main chat**:
-The chat channel everyone is in, kept for Open Shifts, pickups and last-minute call-outs.
+The chat channel everyone is in, kept for Open Shifts, pickups and last-minute call-outs. Only while the org has no Clients: then each Client's Home chat takes its place (docs/adr/0035).
 _Avoid_: Everyone channel, general
+
+**Home chat**:
+A Client's own chat channel, for its Scribes and the managers who look after it: Open Shift cards at its Sites, pickups and call-outs (docs/adr/0035).
+_Avoid_: Location chat, client channel
 
 **Announcements channel**:
 The chat channel everyone reads and only managers post in. Not the same as an Announcement (the WhatsApp message).
@@ -527,7 +531,11 @@ Typing a change in plain English in Search ("Move Sam's Tuesday shifts to Jordan
 A "when this happens, do that" rule set up in Settings, e.g. "When a scribe goes On Probation, notify their Chief Scribe." Rules only notify or add a Task.
 
 **Client**:
-A health system or provider group and the Sites it owns, used for the Business Review and Coverage Commitments. A Site belongs to one Client at most.
+A university or health system (e.g. University of Miami) with its Sites, its Divisions and their Providers. A Site and a Division each belong to one Client at most. Scribes of different Clients never see each other: the Client Wall (docs/adr/0035). Also used for the Business Review and Coverage Commitments.
+
+**Client Wall**:
+The rule that a Scribe only sees Open Shifts, Scribes, chats and direct messages of their own Clients. A Scribe's Clients come from their Home Divisions, the Sites they're trained for and the Providers they're assigned to; a Site with no Client stays open to everyone (docs/adr/0035).
+_Avoid_: Tenant, site isolation
 _Avoid_: Account, customer
 
 **Business Review**:
@@ -580,4 +588,6 @@ Cloudflare's and Gmail's daily caps (database reads and writes, Worker requests,
 - Any **Scribe** not **In Training** or **On Probation** can ask for any **Open Shift** or **Posted Shift**; **Site Training** only orders the **Admin**'s assign list
 - A **Suggestion** becomes a real change (an LDA, a **Task**, a **Drop Request**...) only when the **Admin** approves it in the **Review Queue**
 - An **Open Shift** feeds an **Announcement** and may trigger a **Provider Notice**
-- A **Client** groups **Sites**; a **Business Review** and a **Coverage Commitment** can cover a **Client**
+- A **Client** groups **Sites** and **Divisions**; a **Division** groups the **Client**'s **Providers**; a **Scribe** is assigned to one or more **Providers**, possibly across **Divisions**
+- A **Scribe** belongs to the **Clients** of their **Home Divisions**, trained **Sites** and assigned **Providers**, and only meets **Scribes** of those **Clients**
+- A **Business Review** and a **Coverage Commitment** can cover a **Client**
