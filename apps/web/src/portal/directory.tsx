@@ -1,10 +1,10 @@
 /**
  * Scribe portal: Scribes (docs/adr/0023, scribe_profiles flag). Active colleagues with their
- * Home Division, trained Sites, languages and work email, so scribes know who covers where.
- * Nothing personal: no phone, personal email, LDA or probation.
+ * Divisions, trained Sites, languages, work email and phone (unless they hid it under Me), so
+ * scribes know who covers where. Never personal email, LDA or probation.
  */
 import { useMemo, useState } from "react";
-import { Mail, Search, Users } from "lucide-react";
+import { Mail, Phone, Search, Users } from "lucide-react";
 import { PageHeader } from "@/components/placeholder-page";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { Badge } from "@/components/ui/badge";
@@ -26,13 +26,13 @@ export function DirectoryPage() {
     return (list.data ?? []).filter(
       (r) =>
         (!site || r.siteNames.includes(site)) &&
-        (!needle || [r.name, r.divisionName ?? "", ...r.siteNames, ...r.languages].some((v) => v.toLowerCase().includes(needle))),
+        (!needle || [r.name, ...r.divisionNames, ...r.siteNames, ...r.languages].some((v) => v.toLowerCase().includes(needle))),
     );
   }, [list.data, q, site]);
 
   return (
     <div className="space-y-4">
-      <PageHeader title={t("Scribes")} description={t("Who works where. Tap an email to reach a colleague about a swap.")} />
+      <PageHeader title={t("Scribes")} description={t("Who works where. Call, text or email a colleague about a swap.")} />
       <div className="flex flex-wrap gap-2">
         <div className="relative min-w-0 flex-1">
           <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" aria-hidden />
@@ -68,7 +68,11 @@ export function DirectoryPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">{r.name}</span>
                     {r.me && <Badge variant="info">{t("You")}</Badge>}
-                    {r.divisionName && <Badge variant="secondary">{r.divisionName}</Badge>}
+                    {r.divisionNames.map((n) => (
+                      <Badge key={n} variant="secondary">
+                        {n}
+                      </Badge>
+                    ))}
                     {r.languages.map((l) => (
                       <Badge key={l} variant="outline">
                         {l}
@@ -77,9 +81,16 @@ export function DirectoryPage() {
                   </div>
                   <p className="text-muted-foreground text-sm">{r.siteNames.length ? t("Trained at: {sites}", { sites: r.siteNames.join(", ") }) : t("No site training yet")}</p>
                   {!r.me && (
-                    <a className="text-primary inline-flex w-fit items-center gap-1 text-sm hover:underline" href={`mailto:${r.workEmail}`}>
-                      <Mail className="size-3.5" aria-hidden /> {r.workEmail}
-                    </a>
+                    <div className="flex flex-wrap gap-x-4 gap-y-1">
+                      {r.phone && (
+                        <a className="text-primary inline-flex w-fit items-center gap-1 text-sm hover:underline" href={`tel:${r.phone}`}>
+                          <Phone className="size-3.5" aria-hidden /> {r.phone}
+                        </a>
+                      )}
+                      <a className="text-primary inline-flex w-fit items-center gap-1 text-sm hover:underline" href={`mailto:${r.workEmail}`}>
+                        <Mail className="size-3.5" aria-hidden /> {r.workEmail}
+                      </a>
+                    </div>
                   )}
                 </CardContent>
               </Card>

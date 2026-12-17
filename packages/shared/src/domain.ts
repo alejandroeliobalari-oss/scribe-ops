@@ -100,8 +100,8 @@ export const ScribeInput = z.object({
   languages: z.array(z.string().trim().min(1).max(40)).max(10).optional(),
   /** Only to match a Provider's gender preference; null = not on file. */
   gender: z.enum(["female", "male"]).nullable().optional(),
-  /** Home Division (docs/adr/0023): whose Chief Scribes manage this Scribe. Null = senior roles only. */
-  divisionId: z.string().min(1).nullable().optional(),
+  /** Divisions (docs/adr/0023): whose Chief Scribes manage this Scribe. Empty = senior roles only. Only senior roles set them. */
+  divisionIds: z.array(z.string().min(1)).max(20).optional(),
 });
 export const Scribe = ScribeInput.extend({ id, orgId: id, userId: id.nullable(), ldaConfirmedAt: isoDateTime.nullable() });
 export type Scribe = z.infer<typeof Scribe>;

@@ -26,27 +26,56 @@ import { flagOn } from "../ops/flags";
 import type { AppEnv, Bindings, SessionUser } from "../env";
 
 type C = Context<AppEnv>;
-const { scribes, siteTrainings, sites, divisions, managerDivisions, users, shifts, providers, timeOffRequests: tor, scribeChangeRequests: scr } = schema;
+const { scribes, scribeDivisions, siteTrainings, sites, divisions, managerDivisions, users, shifts, providers, timeOffRequests: tor, scribeChangeRequests: scr } = schema;
 const DAY_MS = 86_400_000;
 
 type ScribeRow = typeof scribes.$inferSelect;
 
-/** May the signed-in user edit this Scribe directly? Senior roles always; with the flag on, a Chief Scribe for their own Home Division. */
-export async function mayEditScribe(c: C, scribeDivisionId: string | null): Promise<boolean> {
+/** May the signed-in user edit this Scribe directly? Senior roles always; with the flag on, a Chief Scribe for Scribes in their Divisions. */
+export async function mayEditScribe(c: C, scribeDivisionIds: string[]): Promise<boolean> {
   const u = c.var.user;
   if (can(u.role, "edit_directory")) return true;
   if (!(await flagOn(c, "scribe_profiles"))) return false;
-  return canEditScribe(u.role, u.divisionIds, scribeDivisionId);
+  return canEditScribe(u.role, u.divisionIds, scribeDivisionIds);
 }
 
 export async function loadScribe(d: DB, orgId: string, id: string): Promise<ScribeRow | undefined> {
   return d.select().from(scribes).where(and(eq(scribes.id, id), eq(scribes.orgId, orgId))).get();
 }
 
-export async function ownDivision(d: DB, orgId: string, divisionId: string | null | undefined): Promise<boolean> {
-  if (!divisionId) return true;
-  const row = await d.select({ id: divisions.id }).from(divisions).where(and(eq(divisions.id, divisionId), eq(divisions.orgId, orgId))).get();
-  return !!row;
+/** A Scribe's Division ids (empty = senior roles only). */
+export async function divisionIdsOf(d: DB, scribeId: string): Promise<string[]> {
+  const rows = await d.select({ id: scribeDivisions.divisionId }).from(scribeDivisions).where(eq(scribeDivisions.scribeId, scribeId));
+  return rows.map((r) => r.id).sort();
+}
+
+/** Division ids per Scribe, for lists. */
+export async function divisionIdsBy(d: DB, scribeIds: string[]): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  for (let i = 0; i < scribeIds.length; i += 80) {
+    const rows = await d.select().from(scribeDivisions).where(inArray(scribeDivisions.scribeId, scribeIds.slice(i, i + 80)));
+    for (const r of rows) out.set(r.scribeId, [...(out.get(r.scribeId) ?? []), r.divisionId].sort());
+  }
+  return out;
+}
+
+/** True when every id is a Division of this org. */
+export async function ownDivisions(d: DB, orgId: string, ids: string[]): Promise<boolean> {
+  if (!ids.length) return true;
+  const rows = await d.select({ id: divisions.id }).from(divisions).where(and(eq(divisions.orgId, orgId), inArray(divisions.id, ids)));
+  return rows.length === new Set(ids).size;
+}
+
+/** Replace a Scribe's Divisions (senior roles only; check ownDivisions first). */
+export async function replaceDivisions(d: DB, scribeId: string, ids: string[]): Promise<void> {
+  await d.delete(scribeDivisions).where(eq(scribeDivisions.scribeId, scribeId));
+  const unique = [...new Set(ids)];
+  if (unique.length) await d.insert(scribeDivisions).values(unique.map((divisionId) => ({ scribeId, divisionId })));
+}
+
+async function divisionsNamed(d: DB, ids: string[]): Promise<{ id: string; name: string }[]> {
+  if (!ids.length) return [];
+  return d.select({ id: divisions.id, name: divisions.name }).from(divisions).where(inArray(divisions.id, ids)).orderBy(asc(divisions.name));
 }
 
 /** Site ids that belong to the org, in the order given. */
@@ -100,15 +129,16 @@ async function currentValues(d: DB, row: ScribeRow): Promise<Record<ScribeChange
   };
 }
 
-/** Chief Scribes who manage a Division (not removed). */
-async function chiefsOf(d: DB, orgId: string, divisionId: string | null): Promise<{ userId: string; name: string }[]> {
-  if (!divisionId) return [];
-  return d
-    .select({ userId: users.id, name: users.name })
+/** Chief Scribes who manage any of these Divisions (not removed), once each. */
+async function chiefsOf(d: DB, orgId: string, divisionIds: string[]): Promise<{ userId: string; name: string }[]> {
+  if (!divisionIds.length) return [];
+  const rows = await d
+    .selectDistinct({ userId: users.id, name: users.name })
     .from(managerDivisions)
     .innerJoin(users, eq(users.id, managerDivisions.userId))
-    .where(and(eq(managerDivisions.divisionId, divisionId), eq(users.orgId, orgId), eq(users.role, "chief_scribe"), isNull(users.removedAt)))
+    .where(and(inArray(managerDivisions.divisionId, divisionIds), eq(users.orgId, orgId), eq(users.role, "chief_scribe"), isNull(users.removedAt)))
     .orderBy(asc(users.name));
+  return rows;
 }
 
 // ---------------------------------------------------------------------------
@@ -136,11 +166,11 @@ export async function createChangeRequest(
   }
   const beforeSubset = Object.fromEntries(Object.keys(changes).map((k) => [k, before[k as ScribeChangeField] ?? null]));
   const id = newId("scq");
-  await d.insert(scr).values({ id, orgId: user.orgId, scribeId: row.id, divisionId: row.divisionId, requestedBy: user.userId, changes, before: beforeSubset, note: input.note });
-  const chiefs = await chiefsOf(d, user.orgId, row.divisionId);
+  await d.insert(scr).values({ id, orgId: user.orgId, scribeId: row.id, requestedBy: user.userId, changes, before: beforeSubset, note: input.note });
+  const chiefs = await chiefsOf(d, user.orgId, await divisionIdsOf(d, row.id));
   await notify(env, {
     orgId: user.orgId,
-    // The Home Division's Chief Scribes decide; with none, the senior roles do.
+    // The Chief Scribes of the Scribe's Divisions decide; with none, the senior roles do.
     to: chiefs.length ? { userIds: chiefs.map((x) => x.userId) } : SENIOR_MANAGERS,
     kind: "scribe_change_requested",
     title: `${user.name} asked to change ${row.name}`,
@@ -163,8 +193,8 @@ export async function decideChangeRequest(env: Bindings, user: SessionUser, id: 
   if (req.status !== "pending") return { ok: false, status: 409, error: "already_decided" };
   const row = await loadScribe(d, user.orgId, req.scribeId);
   if (!row) return { ok: false, status: 404, error: "not_found" };
-  // Decided by the Scribe's Home Division as it is now (they may have moved since).
-  if (!canDecideScribeChange(user.role, user.divisionIds, { divisionId: row.divisionId })) return { ok: false, status: 403, error: "forbidden" };
+  // Decided by the Scribe's Divisions as they are now (they may have moved since).
+  if (!canDecideScribeChange(user.role, user.divisionIds, { divisionIds: await divisionIdsOf(d, row.id) })) return { ok: false, status: 403, error: "forbidden" };
   if (approve) {
     const parsed = ScribeChangeSet.parse(req.changes);
     const { siteIds, ...fields } = parsed;
@@ -223,7 +253,7 @@ export async function listChangeRequests(
   if (q.box === "sent") where.push(eq(scr.requestedBy, user.userId));
   if (q.box === "inbox") where.push(eq(scr.status, "pending"));
   const rows = await d
-    .select({ r: scr, scribeName: scribes.name, scribeDivisionId: scribes.divisionId })
+    .select({ r: scr, scribeName: scribes.name })
     .from(scr)
     .innerJoin(scribes, eq(scribes.id, scr.scribeId))
     .where(and(...where))
@@ -232,11 +262,13 @@ export async function listChangeRequests(
   if (!rows.length) return [];
   const userIds = [...new Set(rows.flatMap(({ r }) => [r.requestedBy, r.decidedBy].filter((x): x is string => !!x)))];
   const names = new Map((await d.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, userIds))).map((u) => [u.id, u.name]));
+  const divsBy = await divisionIdsBy(d, [...new Set(rows.map(({ r }) => r.scribeId))]);
   const divs = new Map((await d.select({ id: divisions.id, name: divisions.name }).from(divisions).where(eq(divisions.orgId, user.orgId))).map((x) => [x.id, x.name]));
   const siteName = new Map((await d.select({ id: sites.id, name: sites.name }).from(sites).where(eq(sites.orgId, user.orgId))).map((x) => [x.id, x.name]));
   const out: ScribeChangeRequestView[] = [];
-  for (const { r, scribeName, scribeDivisionId } of rows) {
-    const decider = canDecideScribeChange(user.role, user.divisionIds, { divisionId: scribeDivisionId });
+  for (const { r, scribeName } of rows) {
+    const scribeDivisionIds = divsBy.get(r.scribeId) ?? [];
+    const decider = canDecideScribeChange(user.role, user.divisionIds, { divisionIds: scribeDivisionIds });
     const mine = r.requestedBy === user.userId;
     // A Chief Scribe sees only requests they sent or may decide.
     if (!decider && !mine && user.role === "chief_scribe") continue;
@@ -246,8 +278,7 @@ export async function listChangeRequests(
       id: r.id,
       scribeId: r.scribeId,
       scribeName,
-      divisionId: scribeDivisionId,
-      divisionName: scribeDivisionId ? divs.get(scribeDivisionId) ?? null : null,
+      divisionNames: scribeDivisionIds.map((id) => divs.get(id) ?? "").filter(Boolean).sort(),
       requestedBy: { userId: r.requestedBy, name: names.get(r.requestedBy) ?? "Someone" },
       changes,
       lines: scribeChangeLines(r.before as Record<string, unknown>, changes, (id) => siteName.get(id) ?? "Removed site"),
@@ -272,7 +303,7 @@ export async function scribeProfile(c: C, id: string, now = new Date()): Promise
   const u = c.var.user;
   const row = await loadScribe(d, u.orgId, id);
   if (!row) return null;
-  const division = row.divisionId ? await d.select({ name: divisions.name }).from(divisions).where(eq(divisions.id, row.divisionId)).get() : undefined;
+  const divisionIds = await divisionIdsOf(d, id);
   const trained = await d
     .select({ id: sites.id, name: sites.name, trainedOn: siteTrainings.trainedOn })
     .from(siteTrainings)
@@ -331,14 +362,13 @@ export async function scribeProfile(c: C, id: string, now = new Date()): Promise
     skills: row.skills ?? [],
     onboardingStage: row.onboardingStage,
     hasSignedIn: !!row.userId,
-    divisionId: row.divisionId,
-    divisionName: division?.name ?? null,
-    divisionChiefs: await chiefsOf(d, u.orgId, row.divisionId),
+    divisions: await divisionsNamed(d, divisionIds),
+    divisionChiefs: await chiefsOf(d, u.orgId, divisionIds),
     sites: trained.map((t) => ({ id: t.id, name: t.name, trainedOn: t.trainedOn })),
     upcomingShifts: upcoming,
     stats: { shifts30d: worked.length, hours30d: Math.round(hours * 10) / 10, callOuts90d: callOuts?.n ?? 0, upcomingTimeOff: timeOff },
     pendingRequests: pending?.n ?? 0,
-    canEdit: await mayEditScribe(c, row.divisionId),
+    canEdit: await mayEditScribe(c, divisionIds),
     canSetDivision: canSetScribeDivision(u.role),
   };
 }
@@ -347,9 +377,8 @@ export async function scribeProfile(c: C, id: string, now = new Date()): Promise
 export async function portalDirectory(env: Bindings, orgId: string, myScribeId: string | null): Promise<PortalDirectoryEntry[]> {
   const d = db(env.DB);
   const rows = await d
-    .select({ id: scribes.id, name: scribes.name, workEmail: scribes.workEmail, languages: scribes.languages, divisionName: divisions.name })
+    .select({ id: scribes.id, name: scribes.name, workEmail: scribes.workEmail, phone: scribes.phone, phoneHidden: scribes.phoneHidden, languages: scribes.languages })
     .from(scribes)
-    .leftJoin(divisions, eq(divisions.id, scribes.divisionId))
     .where(and(eq(scribes.orgId, orgId), eq(scribes.active, true)))
     .orderBy(asc(scribes.name));
   const trained = rows.length
@@ -360,11 +389,15 @@ export async function portalDirectory(env: Bindings, orgId: string, myScribeId: 
         .where(eq(sites.orgId, orgId))
         .orderBy(asc(sites.name))
     : [];
+  const divsBy = await divisionIdsBy(d, rows.map((r) => r.id));
+  const names = new Map((await d.select({ id: divisions.id, name: divisions.name }).from(divisions).where(eq(divisions.orgId, orgId))).map((x) => [x.id, x.name]));
   return rows.map((r) => ({
     id: r.id,
     name: r.name,
     workEmail: r.workEmail,
-    divisionName: r.divisionName ?? null,
+    // Shown to colleagues unless the Scribe hid it; always shown on their own row.
+    phone: r.phoneHidden && r.id !== myScribeId ? null : r.phone,
+    divisionNames: (divsBy.get(r.id) ?? []).map((id) => names.get(id) ?? "").filter(Boolean).sort(),
     siteNames: trained.filter((t) => t.scribeId === r.id).map((t) => t.name),
     languages: r.languages ?? [],
     me: r.id === myScribeId,
@@ -376,7 +409,7 @@ export async function portalOnFile(env: Bindings, orgId: string, scribeId: strin
   const d = db(env.DB);
   const row = await loadScribe(d, orgId, scribeId);
   if (!row) return null;
-  const division = row.divisionId ? await d.select({ name: divisions.name }).from(divisions).where(eq(divisions.id, row.divisionId)).get() : undefined;
+  const divisionIds = await divisionIdsOf(d, scribeId);
   const trained = await d
     .select({ name: sites.name, trainedOn: siteTrainings.trainedOn })
     .from(siteTrainings)
@@ -387,8 +420,8 @@ export async function portalOnFile(env: Bindings, orgId: string, scribeId: strin
     name: row.name,
     workEmail: row.workEmail,
     employeeId: row.employeeId,
-    divisionName: division?.name ?? null,
-    chiefs: (await chiefsOf(d, orgId, row.divisionId)).map((x) => x.name),
+    divisionNames: (await divisionsNamed(d, divisionIds)).map((x) => x.name),
+    chiefs: (await chiefsOf(d, orgId, divisionIds)).map((x) => x.name),
     startDate: row.startDate,
     soloFrom: row.soloFrom,
     lastDayAvailable: row.lastDayAvailable,

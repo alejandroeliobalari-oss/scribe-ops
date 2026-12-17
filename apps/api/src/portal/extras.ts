@@ -3,7 +3,7 @@
  * JSON for the future phone apps (docs/adr/0009). Every route acts on the signed-in Scribe.
  *
  *   GET    /profile                   my contact details, preferences and calendar feed URL
- *   PATCH  /profile                   { phone, personalEmail } (POR5)
+ *   PATCH  /profile                   { phone, personalEmail, phoneHidden? } (POR5; phoneHidden: docs/adr/0023)
  *   PUT    /preferences               ScribePreferences (POR3)
  *   POST   /calendar-feed             turn on, or reset, my private calendar feed (POR1)
  *   DELETE /calendar-feed             turn it off
@@ -73,7 +73,7 @@ export const feedUrl = (apiUrl: string, token: string) => `${apiUrl.replace(/\/$
 
 async function profile(c: C, scribeId: string): Promise<PortalProfile | null> {
   const s = await db(c.env.DB)
-    .select({ name: scribes.name, workEmail: scribes.workEmail, phone: scribes.phone, personalEmail: scribes.personalEmail, preferences: scribes.preferences, token: scribes.calendarFeedToken })
+    .select({ name: scribes.name, workEmail: scribes.workEmail, phone: scribes.phone, phoneHidden: scribes.phoneHidden, personalEmail: scribes.personalEmail, preferences: scribes.preferences, token: scribes.calendarFeedToken })
     .from(scribes)
     .where(and(eq(scribes.id, scribeId), eq(scribes.orgId, c.var.user.orgId)))
     .get();
@@ -82,6 +82,7 @@ async function profile(c: C, scribeId: string): Promise<PortalProfile | null> {
     name: s.name,
     workEmail: s.workEmail,
     phone: s.phone,
+    phoneHidden: s.phoneHidden,
     personalEmail: s.personalEmail,
     preferences: parsePreferences(s.preferences),
     calendarFeedUrl: s.token ? feedUrl(c.env.API_URL, s.token) : null,
@@ -137,7 +138,7 @@ export const portalExtraRoutes = new Hono<AppEnv>()
     const input = PortalProfileInput.parse(await c.req.json());
     await db(c.env.DB)
       .update(scribes)
-      .set({ phone: input.phone || null, personalEmail: input.personalEmail || null })
+      .set({ phone: input.phone || null, personalEmail: input.personalEmail || null, ...(input.phoneHidden !== undefined ? { phoneHidden: input.phoneHidden } : {}) })
       .where(and(eq(scribes.id, scribeId), eq(scribes.orgId, c.var.user.orgId)));
     setActivity(c, { entityId: scribeId });
     live(c, scribeId);

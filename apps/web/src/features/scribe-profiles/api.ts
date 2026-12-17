@@ -52,12 +52,12 @@ export function useWithdrawChangeRequest() {
 
 /**
  * Whether the signed-in manager edits this Scribe directly. Senior roles: always. With the
- * scribe_profiles flag on, a Chief Scribe edits the Scribes of their own Home Division.
+ * scribe_profiles flag on, a Chief Scribe edits the Scribes in any of their Divisions.
  * The API checks the same rule.
  */
-export function useCanEditScribe(): (scribeDivisionId: string | null | undefined) => boolean {
+export function useCanEditScribe(): (scribeDivisionIds: readonly string[]) => boolean {
   const me = useMe();
   const on = useFlag("scribe_profiles");
   const senior = me.permissions.includes("edit_directory");
-  return (divisionId) => senior || (on && canEditScribe(me.role, me.divisionIds, divisionId ?? null));
+  return (divisionIds) => senior || (on && canEditScribe(me.role, me.divisionIds, divisionIds));
 }

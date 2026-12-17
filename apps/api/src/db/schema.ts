@@ -148,8 +148,8 @@ export const scribes = sqliteTable(
     onboardingStageAt: text("onboarding_stage_at"),
     probationReason: text("probation_reason"),
     probationReviewOn: text("probation_review_on"),
-    /** Home Division (docs/adr/0023): its Chief Scribes manage this Scribe. Null = senior roles only. */
-    divisionId: text("division_id").references(() => divisions.id, { onDelete: "set null" }),
+    /** The Scribe hid their phone from other Scribes in the portal directory (docs/adr/0023). */
+    phoneHidden: integer("phone_hidden", { mode: "boolean" }).notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("scribes_work_email_uq").on(t.workEmail), uniqueIndex("scribes_calendar_feed_uq").on(t.calendarFeedToken)],
@@ -163,6 +163,16 @@ export const siteTrainings = sqliteTable(
     trainedOn: text("trained_on"),
   },
   (t) => [primaryKey({ columns: [t.scribeId, t.siteId] })],
+);
+
+/** A Scribe's Divisions (docs/adr/0023): their Chief Scribes manage the Scribe. None = senior roles only. */
+export const scribeDivisions = sqliteTable(
+  "scribe_divisions",
+  {
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    divisionId: text("division_id").notNull().references(() => divisions.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.scribeId, t.divisionId] }), index("scribe_divisions_division_idx").on(t.divisionId)],
 );
 
 export const weeklyPatterns = sqliteTable("weekly_patterns", {
@@ -1491,9 +1501,9 @@ export const providerPulses = sqliteTable(
 
 /**
  * Scribe Change Requests (docs/adr/0023): a Chief Scribe asks the Chief Scribes of another
- * Scribe's Home Division (or the senior roles) to change that Scribe. `changes` holds only the
+ * Scribe's Divisions (or the senior roles) to change that Scribe. `changes` holds only the
  * fields that differ (ScribeChangeSet); `before` the values at the time of asking, for the diff.
- * Approving applies `changes`. `division_id` is the Scribe's Home Division when it was sent.
+ * Approving applies `changes`. Who decides follows the Scribe's Divisions at the time of deciding.
  */
 export const scribeChangeRequests = sqliteTable(
   "scribe_change_requests",
@@ -1501,7 +1511,6 @@ export const scribeChangeRequests = sqliteTable(
     id: id(),
     orgId: orgId(),
     scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
-    divisionId: text("division_id").references(() => divisions.id, { onDelete: "set null" }),
     requestedBy: text("requested_by").notNull().references(() => users.id),
     changes: text("changes", { mode: "json" }).$type<Record<string, unknown>>().notNull(),
     before: text("before", { mode: "json" }).$type<Record<string, unknown>>().notNull(),

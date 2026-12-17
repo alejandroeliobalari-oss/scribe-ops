@@ -44,7 +44,7 @@ test("chief scribes edit their own division's scribes and ask another division t
 
   await page.getByRole("row", { name: "Edit Alex Chen" }).click();
   await expect(page.getByText("Alex Chen is in South")).toBeVisible();
-  await expect(page.getByLabel("Home division")).toBeDisabled();
+  await expect(page.getByRole("checkbox", { name: "South" })).toBeDisabled();
   await page.getByLabel("Phone", { exact: true }).fill("555-0199");
   await page.getByLabel("Other languages").fill("Spanish");
   await page.waitForLoadState("networkidle");
@@ -93,7 +93,9 @@ test("scribes see a directory without personal details, and what's on file @phon
   await page.getByRole("link", { name: "Scribes", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Scribes" })).toBeVisible();
   await expect(page.getByText("taylor.kim@scribeamerica.com")).toBeVisible();
-  await expect(page.getByText("555-01")).toHaveCount(0);
+  // Phones show (each scribe can hide theirs); personal emails never do.
+  await expect(page.getByRole("link", { name: "555-0101" })).toBeVisible();
+  await expect(page.getByText("@example.com")).toHaveCount(0);
   await page.waitForLoadState("networkidle");
   await expectAccessible(page);
   await shot(page, `portal-directory-${test.info().project.name}`);

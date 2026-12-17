@@ -3,7 +3,7 @@
  * Every manager can read them (Chief Scribes see only their Divisions' Providers); changing them
  * needs edit_directory (senior roles, docs/adr/0011). Chief Scribes send Change Requests instead.
  * With the scribe_profiles flag on (docs/adr/0023), a Chief Scribe also edits the Scribes whose
- * Home Division they manage; only senior roles set or change a Scribe's Home Division.
+ * Division they manage (a Scribe may be in several); only senior roles set a Scribe's Divisions.
  */
 import { Hono } from "hono";
 import { rememberDeleted } from "../admin/restore";
@@ -19,7 +19,7 @@ import {
 } from "@scribe-ops/shared";
 import { requireAdmin, requireManager } from "../auth/session";
 import { canSetScribeDivision } from "@scribe-ops/shared";
-import { applyScribeFields, loadScribe, mayEditScribe, replaceTrainings } from "../scribe-profiles/service";
+import { applyScribeFields, divisionIdsBy, divisionIdsOf, loadScribe, mayEditScribe, ownDivisions, replaceDivisions, replaceTrainings } from "../scribe-profiles/service";
 import { providerFilter } from "../auth/scope";
 import type { SQL } from "drizzle-orm";
 import { db, newId, nowIso, schema, type DB } from "../db/client";
@@ -44,9 +44,11 @@ async function scribeRows(d: DB, orgId: string, id?: string): Promise<DirectoryS
     .select({ scribeId: siteTrainings.scribeId, siteId: siteTrainings.siteId })
     .from(siteTrainings)
     .where(inArray(siteTrainings.scribeId, rows.map((r) => r.id)));
+  const divs = await divisionIdsBy(d, rows.map((r) => r.id));
   // The calendar feed token is the scribe's own secret (POR1): never send it to admins.
   return rows.map(({ orgId: _o, createdAt: _c, calendarFeedToken: _t, ...r }) => ({
     ...r,
+    divisionIds: divs.get(r.id) ?? [],
     siteIds: trainings.filter((t) => t.scribeId === r.id).map((t) => t.siteId),
   }));
 }
@@ -91,35 +93,40 @@ export const directoryRoutes = new Hono<AppEnv>()
     const d = db(c.env.DB);
     const existing = await d.select({ id: scribes.id }).from(scribes).where(eq(scribes.workEmail, input.workEmail.toLowerCase())).get();
     if (existing) return c.json({ error: "duplicate_work_email" }, 409);
-    if (!(await ownDivision(d, orgId, input.divisionId))) return c.json({ error: "invalid_input", message: "Unknown division" }, 400);
+    const { divisionIds, ...fields } = input;
+    if (divisionIds && !(await ownDivisions(d, orgId, divisionIds))) return c.json({ error: "invalid_input", message: "Unknown division" }, 400);
     const id = newId("scr");
     await d.insert(scribes).values({
       id,
       orgId,
-      ...input,
+      ...fields,
       workEmail: input.workEmail.toLowerCase(),
       ldaConfirmedAt: input.lastDayAvailable ? nowIso() : null,
     });
+    if (divisionIds?.length) await replaceDivisions(d, id, divisionIds);
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "scribe", id, op: "create" }));
     return c.json((await scribeRows(d, orgId, id))[0], 201);
   })
   .patch("/scribes/:id", requireAdmin(), async (c) => {
-    const input = ScribeUpdate.parse(await c.req.json());
+    const { divisionIds, ...input } = ScribeUpdate.parse(await c.req.json());
     const id = c.req.param("id");
     const orgId = c.var.user.orgId;
     const d = db(c.env.DB);
     const current = await loadScribe(d, orgId, id);
     if (!current) return c.json({ error: "not_found" }, 404);
-    if (!(await mayEditScribe(c, current.divisionId))) return c.json({ error: "forbidden" }, 403);
-    if (input.divisionId !== undefined && (input.divisionId ?? null) !== current.divisionId) {
-      if (!canSetScribeDivision(c.var.user.role)) return c.json({ error: "forbidden", message: "Only senior roles move a scribe to another division." }, 403);
-      if (!(await ownDivision(d, orgId, input.divisionId))) return c.json({ error: "invalid_input", message: "Unknown division" }, 400);
-    } else delete input.divisionId;
+    const currentDivisions = await divisionIdsOf(d, id);
+    if (!(await mayEditScribe(c, currentDivisions))) return c.json({ error: "forbidden" }, 403);
+    const moving = divisionIds !== undefined && [...new Set(divisionIds)].sort().join() !== currentDivisions.join();
+    if (moving) {
+      if (!canSetScribeDivision(c.var.user.role)) return c.json({ error: "forbidden", message: "Only senior roles change a scribe's divisions." }, 403);
+      if (!(await ownDivisions(d, orgId, divisionIds))) return c.json({ error: "invalid_input", message: "Unknown division" }, 400);
+    }
     if (input.workEmail) {
       const taken = await d.select({ id: scribes.id }).from(scribes).where(eq(scribes.workEmail, input.workEmail.toLowerCase())).get();
       if (taken && taken.id !== id) return c.json({ error: "duplicate_work_email" }, 409);
     }
     await applyScribeFields(d, orgId, current, input);
+    if (moving) await replaceDivisions(d, id, divisionIds);
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "scribe", id, op: "update" }));
     return c.json((await scribeRows(d, orgId, id))[0]);
   })
@@ -130,7 +137,7 @@ export const directoryRoutes = new Hono<AppEnv>()
     const d = db(c.env.DB);
     const scribe = await loadScribe(d, orgId, id);
     if (!scribe) return c.json({ error: "not_found" }, 404);
-    if (!(await mayEditScribe(c, scribe.divisionId))) return c.json({ error: "forbidden" }, 403);
+    if (!(await mayEditScribe(c, await divisionIdsOf(d, id)))) return c.json({ error: "forbidden" }, 403);
     await replaceTrainings(d, orgId, id, siteIds);
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "site_training", id, op: "update" }));
     // Directory rows embed trainings, so screens keyed on "scribe" refresh too.

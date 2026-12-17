@@ -37,9 +37,11 @@ beforeAll(async () => {
     `INSERT INTO manager_divisions (user_id, division_id) VALUES ('usr_south', 'div_s')`,
     `INSERT INTO sites (id, org_id, name, timezone) VALUES ('site_1', 'org_a', 'North Clinic', 'America/New_York')`,
     `INSERT INTO sites (id, org_id, name, timezone) VALUES ('site_2', 'org_a', 'Central ED', 'America/New_York')`,
-    `INSERT INTO scribes (id, org_id, name, work_email, personal_email, phone, active, user_id, division_id) VALUES ('scr_sam', 'org_a', 'Sam Rivera', 'sam@w.test', 'sam@home.test', '555-0100', 1, 'usr_sam', 'div_n')`,
-    `INSERT INTO scribes (id, org_id, name, work_email, active, division_id) VALUES ('scr_kim', 'org_a', 'Taylor Kim', 'kim@w.test', 1, 'div_s')`,
+    `INSERT INTO scribes (id, org_id, name, work_email, personal_email, phone, active, user_id) VALUES ('scr_sam', 'org_a', 'Sam Rivera', 'sam@w.test', 'sam@home.test', '555-0100', 1, 'usr_sam')`,
+    `INSERT INTO scribes (id, org_id, name, work_email, active) VALUES ('scr_kim', 'org_a', 'Taylor Kim', 'kim@w.test', 1)`,
     `INSERT INTO scribes (id, org_id, name, work_email, active) VALUES ('scr_none', 'org_a', 'No Division', 'none@w.test', 1)`,
+    `INSERT INTO scribes (id, org_id, name, work_email, phone, phone_hidden, active) VALUES ('scr_both', 'org_a', 'Quinn Both', 'both@w.test', '555-0777', 1, 1)`,
+    `INSERT INTO scribe_divisions (scribe_id, division_id) VALUES ('scr_sam', 'div_n'), ('scr_kim', 'div_s'), ('scr_both', 'div_n'), ('scr_both', 'div_s')`,
     `INSERT INTO site_trainings (scribe_id, site_id, trained_on) VALUES ('scr_kim', 'site_1', '2026-01-01')`,
   ];
   for (const r of rows) await t.DB.prepare(r).run();
@@ -68,20 +70,25 @@ describe("scribe profiles and change requests", () => {
     expect((await call("north", "PATCH", "/directory/scribes/scr_none", { phone: "1" })).status).toBe(403);
   });
 
-  it("keeps moving a scribe between divisions for senior roles", async () => {
-    expect((await call("north", "PATCH", "/directory/scribes/scr_sam", { divisionId: "div_s" })).status).toBe(403);
-    // Sending the same division back is not a move.
-    expect((await call("north", "PATCH", "/directory/scribes/scr_sam", { divisionId: "div_n", name: "Sam Rivera" })).status).toBe(200);
-    expect((await call("senior", "PATCH", "/directory/scribes/scr_none", { divisionId: "nope" })).status).toBe(400);
-    const moved = await call("senior", "PATCH", "/directory/scribes/scr_none", { divisionId: "div_s" });
-    expect(moved.json.divisionId).toBe("div_s");
-    await call("senior", "PATCH", "/directory/scribes/scr_none", { divisionId: null });
+  it("lets either chief edit a scribe who is in both of their divisions", async () => {
+    expect((await call("north", "PATCH", "/directory/scribes/scr_both", { languages: ["Spanish"] })).status).toBe(200);
+    expect((await call("south", "PATCH", "/directory/scribes/scr_both", { languages: [] })).status).toBe(200);
+  });
+
+  it("keeps changing a scribe's divisions for senior roles", async () => {
+    expect((await call("north", "PATCH", "/directory/scribes/scr_sam", { divisionIds: ["div_n", "div_s"] })).status).toBe(403);
+    // Sending the same divisions back is not a move.
+    expect((await call("north", "PATCH", "/directory/scribes/scr_sam", { divisionIds: ["div_n"], name: "Sam Rivera" })).status).toBe(200);
+    expect((await call("senior", "PATCH", "/directory/scribes/scr_none", { divisionIds: ["nope"] })).status).toBe(400);
+    const moved = await call("senior", "PATCH", "/directory/scribes/scr_none", { divisionIds: ["div_s", "div_n"] });
+    expect(moved.json.divisionIds).toEqual(["div_n", "div_s"]);
+    expect((await call("senior", "PATCH", "/directory/scribes/scr_none", { divisionIds: [] })).json.divisionIds).toEqual([]);
   });
 
   it("shows a profile to every manager, with whether they may edit", async () => {
     const north = await call("north", "GET", "/scribe-profiles/scr_kim");
     expect(north.status).toBe(200);
-    expect(north.json).toMatchObject({ name: "Taylor Kim", divisionName: "South", canEdit: false, canSetDivision: false });
+    expect(north.json).toMatchObject({ name: "Taylor Kim", divisions: [{ id: "div_s", name: "South" }], canEdit: false, canSetDivision: false });
     expect(north.json.divisionChiefs).toEqual([{ userId: "usr_south", name: "Chief South" }]);
     expect(north.json.sites.map((s: { name: string }) => s.name)).toEqual(["North Clinic"]);
     expect((await call("south", "GET", "/scribe-profiles/scr_kim")).json.canEdit).toBe(true);
@@ -105,7 +112,7 @@ describe("scribe profiles and change requests", () => {
       { field: "phone", label: "Phone", from: "None", to: "555-0123" },
       { field: "siteIds", label: "Site Training", from: "North Clinic", to: "Central ED, North Clinic" },
     ]);
-    expect(sent.json).toMatchObject({ status: "pending", canDecide: false, mine: true, divisionName: "South" });
+    expect(sent.json).toMatchObject({ status: "pending", canDecide: false, mine: true, divisionNames: ["South"] });
     expect((await notes("usr_south")).map((n) => n.kind)).toEqual(["scribe_change_requested"]);
     expect(await notes("usr_senior")).toEqual([]);
 
@@ -138,6 +145,27 @@ describe("scribe profiles and change requests", () => {
     expect(all.json[0]).toMatchObject({ status: "withdrawn", canDecide: false });
   });
 
+  it("sends a request about a scribe in several divisions to all of their chiefs", async () => {
+    await t.DB.prepare("INSERT INTO divisions (id, org_id, name) VALUES ('div_e', 'org_a', 'East')").run();
+    await t.DB.prepare("INSERT INTO users (id, org_id, email, name, role) VALUES ('usr_east', 'org_a', 'e@x.test', 'Chief East', 'chief_scribe')").run();
+    await t.DB.prepare("INSERT INTO manager_divisions (user_id, division_id) VALUES ('usr_east', 'div_e')").run();
+    await t.DB.prepare("INSERT INTO sessions (id, user_id, expires_at, last_seen_at) VALUES (?, 'usr_east', ?, ?)").bind(await sha256Hex("tok-east"), Date.now() + 86_400_000, Date.now()).run();
+    const before = (await notes("usr_north")).length;
+    const res = await app.fetch(
+      new Request("http://localhost:8787/api/scribe-profiles/change-requests", { method: "POST", headers: { authorization: "Bearer tok-east", "content-type": "application/json" }, body: JSON.stringify({ scribeId: "scr_both", changes: { phone: "555-0888" } }) }),
+      env,
+      ctx,
+    );
+    expect(res.status).toBe(201);
+    expect((await notes("usr_north")).length).toBe(before + 1);
+    expect((await notes("usr_south")).map((n) => n.title)).toContain("Chief East asked to change Quinn Both");
+    const view = (await res.json()) as { divisionNames: string[]; id: string };
+    expect(view.divisionNames).toEqual(["North", "South"]);
+    // Either chief decides it.
+    expect((await call("north", "GET", "/scribe-profiles/change-requests?box=inbox")).json.some((r: { id: string }) => r.id === view.id)).toBe(true);
+    expect((await call("south", "POST", `/scribe-profiles/change-requests/${view.id}/decline`, { note: "Not right" })).json.status).toBe("declined");
+  });
+
   it("refuses patient information in the note", async () => {
     const res = await call("north", "POST", "/scribe-profiles/change-requests", { scribeId: "scr_kim", changes: { phone: "9" }, note: "Patient John Smith DOB 01/02/1960 MRN 1234567" });
     expect(res.status).toBe(422);
@@ -147,11 +175,17 @@ describe("scribe profiles and change requests", () => {
     const dir = await call("sam", "GET", "/portal/directory");
     expect(dir.status).toBe(200);
     const kim = dir.json.find((r: { id: string }) => r.id === "scr_kim");
-    expect(kim).toEqual({ id: "scr_kim", name: "Taylor Kim", workEmail: "kim@w.test", divisionName: "South", siteNames: ["Central ED", "North Clinic"], languages: [], me: false });
-    expect(JSON.stringify(dir.json)).not.toContain("555-0");
+    expect(kim).toEqual({ id: "scr_kim", name: "Taylor Kim", workEmail: "kim@w.test", phone: "555-0123", divisionNames: ["South"], siteNames: ["Central ED", "North Clinic"], languages: [], me: false });
+    // Quinn hid their phone; personal emails never show.
+    expect(dir.json.find((r: { id: string }) => r.id === "scr_both")).toMatchObject({ phone: null, divisionNames: ["North", "South"] });
+    expect(JSON.stringify(dir.json)).not.toContain("555-0777");
     expect(JSON.stringify(dir.json)).not.toContain("home.test");
+    // Sam hides theirs from the Me page.
+    const hidden = await call("sam", "PATCH", "/portal/profile", { phone: "555-0199", personalEmail: "sam@home.test", phoneHidden: true });
+    expect(hidden.json.phoneHidden).toBe(true);
+    expect((await call("north", "GET", "/scribe-profiles/scr_sam")).json.phone).toBe("555-0199");
     const mine = await call("sam", "GET", "/portal/on-file");
-    expect(mine.json).toMatchObject({ name: "Sam Rivera", divisionName: "North", chiefs: ["Chief North"], sites: [{ name: "Central ED" }] });
+    expect(mine.json).toMatchObject({ name: "Sam Rivera", divisionNames: ["North"], chiefs: ["Chief North"], sites: [{ name: "Central ED" }] });
     expect((await call("sam", "GET", "/scribe-profiles/change-requests")).status).toBe(403);
   });
 });

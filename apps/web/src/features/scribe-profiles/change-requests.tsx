@@ -1,6 +1,6 @@
 /**
  * Scribe Change Requests (docs/adr/0023): the dialog a Chief Scribe confirms to send one, and
- * the card the Home Division's Chief Scribe approves or declines.
+ * the card a Chief Scribe of that scribe's divisions approves or declines.
  */
 import { useState } from "react";
 import { Link } from "react-router";
@@ -135,7 +135,11 @@ export function ChangeRequestCard({ request: r, showScribe = true }: { request: 
               ) : (
                 "Change request"
               )}
-              {r.divisionName && <Badge variant="secondary">{r.divisionName}</Badge>}
+              {r.divisionNames.map((n) => (
+                <Badge key={n} variant="secondary">
+                  {n}
+                </Badge>
+              ))}
               <Badge variant={s.variant}>{s.label}</Badge>
             </div>
             <p className="text-muted-foreground text-xs">

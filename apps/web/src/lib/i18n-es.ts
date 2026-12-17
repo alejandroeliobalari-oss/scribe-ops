@@ -303,7 +303,9 @@ export const ES: Record<string, string> = {
   "That shift is too long ago to correct here. Ask your chief scribe.": "Ese turno es demasiado antiguo para corregirlo aquí. Pregúntale a tu escriba jefe.",
   // Scribe directory and On file (docs/adr/0023)
   "Scribes": "Escribas",
-  "Who works where. Tap an email to reach a colleague about a swap.": "Quién trabaja dónde. Toca un correo para escribirle a un compañero sobre un cambio de turno.",
+  "Who works where. Call, text or email a colleague about a swap.": "Quién trabaja dónde. Llama, escribe o manda un correo a un compañero sobre un cambio de turno.",
+  "Show my phone to other scribes": "Mostrar mi teléfono a otros escribas",
+  "So colleagues can call or text you about swaps. Managers always see it.": "Para que tus compañeros te llamen o escriban sobre cambios de turno. Los gerentes siempre lo ven.",
   "Search scribes": "Buscar escribas",
   "Search name, site or language": "Buscar nombre, sitio o idioma",
   "Site": "Sitio",

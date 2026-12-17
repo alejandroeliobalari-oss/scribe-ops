@@ -1,7 +1,7 @@
 /**
  * Scribe directory (admin only): contact details incl. personal email and phone, Last Day Available,
  * and the Site Training editor. Owned by workstream: Directories, documents and metrics.
- * With the scribe_profiles flag (docs/adr/0023): Home Division column and filter, a link to each
+ * With the scribe_profiles flag (docs/adr/0023): Divisions column and filter, a link to each
  * Scribe's profile, Chief Scribes edit their own division's Scribes, and for anyone else the
  * same form sends a Scribe Change Request to that division's Chief Scribe.
  */
@@ -56,7 +56,7 @@ export function ScribesPage() {
   const profilesOn = useFlag("scribe_profiles");
   const divisions = useDivisions();
   const inbox = useChangeRequests("inbox");
-  // "all", "mine" (a Chief Scribe's divisions), "none" (no Home Division) or a division id.
+  // "all", "mine" (a Chief Scribe's divisions), "none" (no division) or a division id.
   const [division, setDivision] = useState("all");
   const divisionName = useMemo(() => new Map((divisions.data ?? []).map((d) => [d.id, d.name])), [divisions.data]);
 
@@ -68,7 +68,7 @@ export function ScribesPage() {
         (showInactive || s.active) &&
         (!profilesOn ||
           division === "all" ||
-          (division === "mine" ? !!s.divisionId && mine.has(s.divisionId) : division === "none" ? !s.divisionId : s.divisionId === division)) &&
+          (division === "mine" ? s.divisionIds.some((d) => mine.has(d)) : division === "none" ? !s.divisionIds.length : s.divisionIds.includes(division))) &&
         (!needle || [s.name, s.workEmail, s.personalEmail ?? "", s.phone ?? ""].some((v) => v.toLowerCase().includes(needle))),
     );
   }, [scribes.data, q, showInactive, profilesOn, division, me.divisionIds]);
@@ -185,7 +185,11 @@ export function ScribesPage() {
                       </TableCell>
                       {profilesOn && (
                         <TableCell className="whitespace-nowrap">
-                          {s.divisionId ? divisionName.get(s.divisionId) ?? "…" : <span className="text-muted-foreground">None</span>}
+                          {s.divisionIds.length ? (
+                            s.divisionIds.map((d) => divisionName.get(d) ?? "…").sort().join(", ")
+                          ) : (
+                            <span className="text-muted-foreground">None</span>
+                          )}
                         </TableCell>
                       )}
                       <TableCell className="hidden max-w-48 truncate md:table-cell" title={s.personalEmail ?? undefined}>
@@ -237,7 +241,7 @@ interface FormState {
   /** Comma-separated, e.g. "Spanish, Portuguese". */
   languages: string;
   gender: "" | "female" | "male";
-  divisionId: string;
+  divisionIds: string[];
 }
 
 const toForm = (s?: DirectoryScribe): FormState => ({
@@ -252,7 +256,7 @@ const toForm = (s?: DirectoryScribe): FormState => ({
   onProbation: s?.onProbation ?? false,
   languages: (s?.languages ?? []).join(", "),
   gender: s?.gender ?? "",
-  divisionId: s?.divisionId ?? "",
+  divisionIds: s?.divisionIds ?? [],
 });
 
 /** "spanish, Portuguese ," → ["Spanish", "Portuguese"] (deduplicated, first letter capitalized). */
@@ -275,7 +279,7 @@ function ScribeForm({ scribe, divisions, onDone }: { scribe?: DirectoryScribe; d
   const profilesOn = useFlag("scribe_profiles");
   const canEditScribe = useCanEditScribe();
   const canEditDirectory = useCan("edit_directory");
-  const canEdit = scribe ? canEditScribe(scribe.divisionId) : canEditDirectory;
+  const canEdit = scribe ? canEditScribe(scribe.divisionIds) : canEditDirectory;
   const requestMode = profilesOn && !!scribe && !canEdit;
   const canSetDivision = canSetScribeDivision(me.role);
   const sendRequest = useSendChangeRequest();
@@ -301,7 +305,7 @@ function ScribeForm({ scribe, divisions, onDone }: { scribe?: DirectoryScribe; d
         onProbation: form.onProbation,
         languages: parseLanguages(form.languages),
         gender: form.gender || null,
-        ...(profilesOn && canSetDivision ? { divisionId: form.divisionId || null } : {}),
+        ...(profilesOn && canSetDivision ? { divisionIds: form.divisionIds } : {}),
       };
       if (scribe) return patch<DirectoryScribe>(`/api/directory/scribes/${scribe.id}`, body);
       const created = await post<DirectoryScribe>("/api/directory/scribes", {
@@ -347,8 +351,10 @@ function ScribeForm({ scribe, divisions, onDone }: { scribe?: DirectoryScribe; d
           },
         )
       : {};
-  const division = divisions?.find((d) => d.id === scribe?.divisionId);
-  const approvers = division?.chiefs.length ? division.chiefs.map((c) => c.name).join(" or ") : "The Senior Chief Scribe";
+  const myDivisions = (divisions ?? []).filter((d) => scribe?.divisionIds.includes(d.id));
+  const chiefNames = [...new Set(myDivisions.flatMap((d) => d.chiefs.map((c) => c.name)))].sort();
+  const approvers = chiefNames.length ? chiefNames.join(" or ") : "The Senior Chief Scribe";
+  const divisionLabel = myDivisions.length ? myDivisions.map((d) => d.name).join(" and ") : "no division";
   const siteName = (id: string) => sites.data?.find((x) => x.id === id)?.name ?? "Unknown site";
 
   return (
@@ -390,7 +396,7 @@ function ScribeForm({ scribe, divisions, onDone }: { scribe?: DirectoryScribe; d
           {requestMode && (
             <Alert>
               <AlertDescription>
-                {scribe!.name} is in {division?.name ?? "no division"}. Make your changes, then send them to {approvers === "The Senior Chief Scribe" ? "the Senior Chief Scribe" : approvers} to approve.
+                {scribe!.name} is in {divisionLabel}. Make your changes, then send them to {approvers === "The Senior Chief Scribe" ? "the Senior Chief Scribe" : approvers} to approve.
               </AlertDescription>
             </Alert>
           )}
@@ -399,27 +405,27 @@ function ScribeForm({ scribe, divisions, onDone }: { scribe?: DirectoryScribe; d
             <Input id="s-name" required autoFocus={!scribe} autoComplete="off" value={form.name} onChange={(e) => set("name", e.target.value)} />
           </Field>
           {profilesOn && (
-            <Field label="Home division" htmlFor="s-division">
-              <NativeSelect
-                id="s-division"
-                aria-describedby="s-division-hint"
-                disabled={!canSetDivision}
-                value={form.divisionId}
-                onChange={(e) => set("divisionId", e.target.value)}
-              >
-                <option value="">No division</option>
+            <fieldset className="grid gap-1.5" aria-describedby="s-division-hint">
+              <legend className="mb-1.5 text-sm leading-none font-medium">Divisions</legend>
+              <div className="flex flex-wrap gap-x-4 gap-y-2">
                 {(divisions ?? []).map((d) => (
-                  <option key={d.id} value={d.id}>
+                  <label key={d.id} className="flex items-center gap-2 text-sm">
+                    <Checkbox
+                      disabled={!canSetDivision}
+                      checked={form.divisionIds.includes(d.id)}
+                      onChange={(e) => set("divisionIds", e.target.checked ? [...form.divisionIds, d.id] : form.divisionIds.filter((x) => x !== d.id))}
+                    />
                     {d.name}
-                  </option>
+                  </label>
                 ))}
-              </NativeSelect>
+                {!divisions?.length && <span className="text-muted-foreground text-sm">No divisions yet</span>}
+              </div>
               <p id="s-division-hint" className="text-muted-foreground text-xs">
                 {canSetDivision
-                  ? "Its chief scribes manage this scribe. Scribes still pick up shifts in any division."
-                  : "Only the Senior Chief Scribe or Account Manager moves a scribe to another division."}
+                  ? "The chief scribes of these divisions manage this scribe. Scribes still pick up shifts in any division."
+                  : "Only the Senior Chief Scribe or Account Manager changes a scribe's divisions."}
               </p>
-            </Field>
+            </fieldset>
           )}
           <Field label="Work email (sign-in)" htmlFor="s-work">
             <Input id="s-work" type="email" required placeholder="name@scribeamerica.com" value={form.workEmail} onChange={(e) => set("workEmail", e.target.value)} />

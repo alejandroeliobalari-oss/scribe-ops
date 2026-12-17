@@ -1,6 +1,6 @@
 /**
  * Change requests (docs/adr/0023): Scribe Change Requests waiting for me (I run that Scribe's
- * Home Division, or I'm a senior role), the ones I sent, and (senior roles) every request.
+ * Divisions, or I'm a senior role), the ones I sent, and (senior roles) every request.
  * Behind the scribe_profiles flag.
  */
 import { useSearchParams } from "react-router";

@@ -3,19 +3,20 @@ import { canDecideScribeChange, canEditScribe, canSetScribeDivision, scribeChang
 
 describe("scribe profile permissions", () => {
   it("lets senior roles edit everyone and chiefs only their own division", () => {
-    expect(canEditScribe("senior_chief", null, null)).toBe(true);
-    expect(canEditScribe("account_manager", null, "div_s")).toBe(true);
-    expect(canEditScribe("chief_scribe", ["div_n"], "div_n")).toBe(true);
-    expect(canEditScribe("chief_scribe", ["div_n"], "div_s")).toBe(false);
-    expect(canEditScribe("chief_scribe", ["div_n"], null)).toBe(false);
-    expect(canEditScribe("scribe", [], "div_n")).toBe(false);
+    expect(canEditScribe("senior_chief", null, [])).toBe(true);
+    expect(canEditScribe("account_manager", null, ["div_s"])).toBe(true);
+    expect(canEditScribe("chief_scribe", ["div_n"], ["div_n"])).toBe(true);
+    expect(canEditScribe("chief_scribe", ["div_n"], ["div_s", "div_n"])).toBe(true);
+    expect(canEditScribe("chief_scribe", ["div_n"], ["div_s"])).toBe(false);
+    expect(canEditScribe("chief_scribe", ["div_n"], [])).toBe(false);
+    expect(canEditScribe("scribe", [], ["div_n"])).toBe(false);
   });
   it("keeps division moves and no-division decisions with senior roles", () => {
     expect(canSetScribeDivision("chief_scribe")).toBe(false);
     expect(canSetScribeDivision("senior_chief")).toBe(true);
-    expect(canDecideScribeChange("chief_scribe", ["div_s"], { divisionId: "div_s" })).toBe(true);
-    expect(canDecideScribeChange("chief_scribe", ["div_s"], { divisionId: null })).toBe(false);
-    expect(canDecideScribeChange("senior_chief", null, { divisionId: null })).toBe(true);
+    expect(canDecideScribeChange("chief_scribe", ["div_s"], { divisionIds: ["div_n", "div_s"] })).toBe(true);
+    expect(canDecideScribeChange("chief_scribe", ["div_s"], { divisionIds: [] })).toBe(false);
+    expect(canDecideScribeChange("senior_chief", null, { divisionIds: [] })).toBe(true);
   });
 });
 
@@ -32,6 +33,6 @@ describe("scribe change sets", () => {
     ]);
   });
   it("refuses fields a request can't change", () => {
-    expect(ScribeChangeSet.safeParse({ divisionId: "div_s" }).success).toBe(false);
+    expect(ScribeChangeSet.safeParse({ divisionIds: ["div_s"] }).success).toBe(false);
   });
 });

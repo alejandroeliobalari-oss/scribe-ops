@@ -45,14 +45,15 @@ scribes.forEach((name, i) => {
   out.push(
     insert("scribes", {
       id, org_id: org, name, work_email: `${handle}@scribeamerica.com`,
-      // Home Division (docs/adr/0023): the first three in North, the rest in South.
-      division_id: i < 3 ? "div_north" : "div_south",
       personal_email: `${handle}@example.com`, phone: `555-010${i}`, active: true,
       // Demo the pickup rules: Taylor is still in training, Jamie is on probation.
       ...(i === 1 ? { solo_from: "2099-01-01" } : {}),
       ...(i === 2 ? { on_probation: true } : {}),
     }),
   );
+  // Divisions (docs/adr/0023): the first three in North, the rest in South; Quinn works both.
+  out.push(insert("scribe_divisions", { scribe_id: id, division_id: i < 3 ? "div_north" : "div_south" }));
+  if (i === 5) out.push(insert("scribe_divisions", { scribe_id: id, division_id: "div_north" }));
   out.push(insert("site_trainings", { scribe_id: id, site_id: sites[i % 3]![0] }));
   if (i % 2 === 0) out.push(insert("site_trainings", { scribe_id: id, site_id: sites[(i + 1) % 3]![0] }));
 });

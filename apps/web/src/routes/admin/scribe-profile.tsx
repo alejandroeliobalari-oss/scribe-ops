@@ -74,7 +74,15 @@ function Profile({ p }: { p: ScribeProfileView }) {
         title={p.name}
         description={
           <span className="flex flex-wrap items-center gap-1.5">
-            <Badge variant="secondary">{p.divisionName ? `${p.divisionName} division` : "No division"}</Badge>
+            {p.divisions.length ? (
+              p.divisions.map((d) => (
+                <Badge key={d.id} variant="secondary">
+                  {d.name} division
+                </Badge>
+              ))
+            ) : (
+              <Badge variant="secondary">No division</Badge>
+            )}
             {!p.active && <Badge variant="secondary">Inactive</Badge>}
             {p.onProbation && <Badge variant="warning">Probation</Badge>}
             {inTraining && <Badge variant="info">In training</Badge>}
@@ -90,7 +98,7 @@ function Profile({ p }: { p: ScribeProfileView }) {
       />
       {!p.canEdit && (
         <p className="text-muted-foreground text-sm">
-          {p.name} is managed by {p.divisionName ? `the ${p.divisionName} division` : "the senior roles"}. Changes you ask for go to {approvers}.
+          {p.name} is managed by {p.divisions.length ? `the ${p.divisions.map((d) => d.name).join(" and ")} ${p.divisions.length === 1 ? "division" : "divisions"}` : "the senior roles"}. Changes you ask for go to {approvers}.
         </p>
       )}
 
@@ -118,8 +126,8 @@ function Profile({ p }: { p: ScribeProfileView }) {
 
         <Section title="Employment">
           <dl className="divide-y">
-            <Row label="Home division">
-              {p.divisionName ?? none}
+            <Row label={p.divisions.length > 1 ? "Divisions" : "Division"}>
+              {p.divisions.length ? p.divisions.map((d) => d.name).join(", ") : none}
               {p.divisionChiefs.length > 0 && <span className="text-muted-foreground block text-xs">Chief scribe: {p.divisionChiefs.map((c) => c.name).join(", ")}</span>}
             </Row>
             <Row label="Employee ID">{p.employeeId ?? none}</Row>

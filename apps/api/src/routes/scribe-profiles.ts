@@ -4,11 +4,11 @@
  *   GET    /:id                          everything on file about a Scribe, plus whether I may edit them
  *   GET    /change-requests?box=inbox|sent|all&scribeId=
  *   POST   /change-requests              { scribeId, changes, note } for a Scribe I can't edit
- *   POST   /change-requests/:id/approve  { note? } applies the changes (Home Division's Chief Scribes, or senior roles)
+ *   POST   /change-requests/:id/approve  { note? } applies the changes (the Scribe's Divisions' Chief Scribes, or senior roles)
  *   POST   /change-requests/:id/decline  { note? }
  *   DELETE /change-requests/:id          withdraw my own pending request
  * Scribe edits themselves still go through /api/directory/scribes (which now lets a Chief Scribe
- * edit their own Home Division's Scribes when the flag is on).
+ * edit the Scribes of their Divisions when the flag is on).
  */
 import { Hono } from "hono";
 import { z } from "zod";
@@ -19,7 +19,7 @@ import { setActivity } from "../activity/middleware";
 import type { AppEnv } from "../env";
 import { createChangeRequest, decideChangeRequest, listChangeRequests, mayEditScribe, scribeProfile, withdrawChangeRequest } from "../scribe-profiles/service";
 import { db } from "../db/client";
-import { loadScribe } from "../scribe-profiles/service";
+import { divisionIdsOf, loadScribe } from "../scribe-profiles/service";
 
 const RequestBody = ScribeChangeRequestInput.extend({ note: patientSafe(z.string().trim().max(1000)).default("") });
 const DecisionBody = ScribeChangeDecision.extend({ note: patientSafe(z.string().trim().max(1000)).default("") });
@@ -37,7 +37,7 @@ export const scribeProfileRoutes = new Hono<AppEnv>()
     const row = await loadScribe(db(c.env.DB), c.var.user.orgId, input.scribeId);
     if (!row) return c.json({ error: "not_found" }, 404);
     // Someone who can edit the Scribe just edits them.
-    if (await mayEditScribe(c, row.divisionId)) return c.json({ error: "can_edit", message: "You can change this scribe directly." }, 409);
+    if (await mayEditScribe(c, await divisionIdsOf(db(c.env.DB), row.id))) return c.json({ error: "can_edit", message: "You can change this scribe directly." }, 409);
     const res = await createChangeRequest(c.env, c.var.user, input);
     if (!res.ok) return c.json({ error: res.error, ...(res.message ? { message: res.message } : {}) }, res.status);
     setActivity(c, { entityId: input.scribeId, summary: `Asked to change ${row.name}` });

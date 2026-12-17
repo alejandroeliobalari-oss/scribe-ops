@@ -101,7 +101,7 @@ function OnFileSection() {
   const p = q.data;
   const day = (d: string | null) => (d ? fmtDay(locale, d, { month: "short", day: "numeric", year: "numeric" }) : t("Not on file"));
   const rows: [string, string][] = [
-    [t("Division"), p.divisionName ?? t("Not on file")],
+    [t("Division"), p.divisionNames.length ? p.divisionNames.join(", ") : t("Not on file")],
     [t("Chief scribe"), p.chiefs.length ? p.chiefs.join(", ") : t("Senior Chief Scribe")],
     [t("Employee ID"), p.employeeId ?? t("Not on file")],
     [t("Start date"), day(p.startDate)],
@@ -130,9 +130,10 @@ function ContactSection() {
   const toast = useToast();
   const profile = useProfile();
   const { profile: save } = useProfileActions();
-  const [form, setForm] = useState({ phone: "", personalEmail: "" });
+  const directoryOn = useFlag("scribe_profiles");
+  const [form, setForm] = useState({ phone: "", personalEmail: "", phoneHidden: false });
   useEffect(() => {
-    if (profile.data) setForm({ phone: profile.data.phone ?? "", personalEmail: profile.data.personalEmail ?? "" });
+    if (profile.data) setForm({ phone: profile.data.phone ?? "", personalEmail: profile.data.personalEmail ?? "", phoneHidden: !!profile.data.phoneHidden });
   }, [profile.data]);
   if (profile.isPending) return <Skeleton className="h-28" />;
   return (
@@ -142,7 +143,7 @@ function ContactSection() {
         onSubmit={(e) => {
           e.preventDefault();
           save.mutate(
-            { phone: form.phone.trim() || null, personalEmail: form.personalEmail.trim() || null },
+            { phone: form.phone.trim() || null, personalEmail: form.personalEmail.trim() || null, ...(directoryOn ? { phoneHidden: form.phoneHidden } : {}) },
             { onSuccess: () => toast(t("Saved")) },
           );
         }}
@@ -164,6 +165,15 @@ function ContactSection() {
             />
           </div>
         </div>
+        {directoryOn && (
+          <label className="flex items-start gap-2 text-sm">
+            <Checkbox className="mt-0.5" checked={!form.phoneHidden} onChange={(e) => setForm({ ...form, phoneHidden: !e.target.checked })} />
+            <span>
+              {t("Show my phone to other scribes")}
+              <span className="text-muted-foreground block text-xs">{t("So colleagues can call or text you about swaps. Managers always see it.")}</span>
+            </span>
+          </label>
+        )}
         {save.isError && (
           <Alert variant="destructive">
             <AlertDescription>{t("Check the email address and try again.")}</AlertDescription>

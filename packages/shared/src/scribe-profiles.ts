@@ -2,13 +2,15 @@
  * Scribe directory and profiles (docs/adr/0023). Pure rules shared by the API (which enforces
  * them) and both apps (which hide what a user can't use).
  *
- * - Every Scribe has one Home Division (scribes.division_id), set by the senior roles.
+ * - A Scribe belongs to one or more Divisions (scribe_divisions, Ale 2026-12-17), set by the
+ *   senior roles.
  * - Senior Account Manager and Senior Chief Scribe see and edit every Scribe.
- * - Chief Scribes see every Scribe, but edit only Scribes whose Home Division they manage.
+ * - Chief Scribes see every Scribe, but edit only Scribes in a Division they manage.
  *   For any other Scribe they send a Scribe Change Request: the exact field changes plus a
- *   note. It goes to the Chief Scribes of that Scribe's Home Division (or the senior roles when
- *   it has none), who approve it (the change is applied) or decline it.
- * - Scribes see a small directory of active colleagues (name, Home Division, trained Sites,
+ *   note. It goes to the Chief Scribes of that Scribe's Divisions (or the senior roles when
+ *   there are none), and any of them approves it (the change is applied) or declines it.
+ * - Scribes see a small directory of active colleagues (name, Divisions, trained Sites, phone
+ *   unless hidden,
  *   languages, work email) and everything on file about themselves.
  */
 import { z } from "zod";
@@ -17,38 +19,39 @@ import { isManager, seesAllDivisions } from "./access";
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD");
 
+const overlaps = (mine: readonly string[] | null, theirs: readonly string[]) => {
+  const set = new Set(mine ?? []);
+  return theirs.some((d) => set.has(d));
+};
+
 /**
- * Whether a user may edit this Scribe directly. Senior roles: always. A Chief Scribe: only
- * Scribes whose Home Division they manage. A Scribe with no Home Division is senior-only.
+ * Whether a user may edit this Scribe directly. Senior roles: always. A Chief Scribe: Scribes
+ * in any Division they manage. A Scribe in no Division is senior-only.
  */
-export function canEditScribe(role: Role, myDivisionIds: readonly string[] | null, scribeDivisionId: string | null): boolean {
+export function canEditScribe(role: Role, myDivisionIds: readonly string[] | null, scribeDivisionIds: readonly string[]): boolean {
   if (seesAllDivisions(role)) return true;
-  if (role !== "chief_scribe" || !scribeDivisionId) return false;
-  return (myDivisionIds ?? []).includes(scribeDivisionId);
+  if (role !== "chief_scribe") return false;
+  return overlaps(myDivisionIds, scribeDivisionIds);
 }
 
-/** Only senior roles move a Scribe to another Home Division (it changes who manages them). */
+/** Only senior roles change a Scribe's Divisions (it changes who manages them). */
 export function canSetScribeDivision(role: Role): boolean {
   return seesAllDivisions(role);
 }
 
 /**
- * Who decides a Scribe Change Request: the Chief Scribes of the Scribe's Home Division, else
- * (no division, or nobody runs it) the senior roles. Senior roles may always decide.
+ * Who decides a Scribe Change Request: the Chief Scribes of any of the Scribe's Divisions,
+ * else (no Division, or nobody runs them) the senior roles. Senior roles may always decide.
  */
-export function canDecideScribeChange(
-  role: Role,
-  myDivisionIds: readonly string[] | null,
-  request: { divisionId: string | null },
-): boolean {
+export function canDecideScribeChange(role: Role, myDivisionIds: readonly string[] | null, scribe: { divisionIds: readonly string[] }): boolean {
   if (seesAllDivisions(role)) return true;
-  if (!isManager(role) || !request.divisionId) return false;
-  return (myDivisionIds ?? []).includes(request.divisionId);
+  if (!isManager(role)) return false;
+  return overlaps(myDivisionIds, scribe.divisionIds);
 }
 
 /**
  * What a Change Request may change. Same fields a manager edits on the Scribe form, plus Site
- * Training. Home Division is not here: moving a Scribe is a senior decision.
+ * Training. Divisions are not here: moving a Scribe is a senior decision.
  */
 export const ScribeChangeSet = z
   .object({
@@ -127,8 +130,8 @@ export interface ScribeChangeRequestView {
   id: string;
   scribeId: string;
   scribeName: string;
-  divisionId: string | null;
-  divisionName: string | null;
+  /** The Scribe's Divisions now. */
+  divisionNames: string[];
   requestedBy: { userId: string; name: string };
   changes: ScribeChangeSet;
   lines: ScribeChangeLine[];
@@ -210,9 +213,8 @@ export interface ScribeProfileView {
   skills: string[];
   onboardingStage: string | null;
   hasSignedIn: boolean;
-  divisionId: string | null;
-  divisionName: string | null;
-  /** Chief Scribes who manage the Home Division: who approves Change Requests. */
+  divisions: { id: string; name: string }[];
+  /** Chief Scribes of those Divisions: who approves Change Requests. */
   divisionChiefs: { userId: string; name: string }[];
   sites: { id: string; name: string; trainedOn: string | null }[];
   upcomingShifts: ScribeProfileShift[];
@@ -223,12 +225,14 @@ export interface ScribeProfileView {
   canSetDivision: boolean;
 }
 
-/** What a Scribe sees about a colleague in the portal directory. Nothing personal. */
+/** What a Scribe sees about a colleague in the portal directory: no personal email, LDA or probation. */
 export interface PortalDirectoryEntry {
   id: string;
   name: string;
   workEmail: string;
-  divisionName: string | null;
+  /** Null when not on file or the Scribe hid it (Ale, 2026-12-17: phones shown, each Scribe can hide theirs). */
+  phone: string | null;
+  divisionNames: string[];
   siteNames: string[];
   languages: string[];
   /** True for the signed-in Scribe's own row. */
@@ -240,7 +244,7 @@ export interface PortalOnFile {
   name: string;
   workEmail: string;
   employeeId: string | null;
-  divisionName: string | null;
+  divisionNames: string[];
   chiefs: string[];
   startDate: string | null;
   soloFrom: string | null;

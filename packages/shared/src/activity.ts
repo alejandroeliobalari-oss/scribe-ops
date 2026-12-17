@@ -114,7 +114,7 @@ export const NOTIFICATION_KINDS = [
   "suggestions_ready",
   /** A Chief Scribe sent a Change Request (docs/adr/0011); to senior roles. */
   "change_requested",
-  /** A Scribe Change Request (docs/adr/0023): to the Home Division's Chief Scribes; decided: to the requester. */
+  /** A Scribe Change Request (docs/adr/0023): to the Chief Scribes of the Scribe's Divisions; decided: to the requester. */
   "scribe_change_requested",
   "scribe_change_decided",
   "meeting_booked",

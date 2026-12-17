@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "527339ea-5bb4-4411-b53f-1d69911a9242",
+  "id": "e9c347fb-a2db-46eb-bc1f-94339a99943d",
   "prevId": "7deebd92-6be1-46f8-8f6c-25f70c90bbf8",
   "tables": {
     "activity_log": {
@@ -5696,13 +5696,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "division_id": {
-          "name": "division_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "requested_by": {
           "name": "requested_by",
           "type": "text",
@@ -5814,19 +5807,6 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "scribe_change_requests_division_id_divisions_id_fk": {
-          "name": "scribe_change_requests_division_id_divisions_id_fk",
-          "tableFrom": "scribe_change_requests",
-          "tableTo": "divisions",
-          "columnsFrom": [
-            "division_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
         "scribe_change_requests_requested_by_users_id_fk": {
           "name": "scribe_change_requests_requested_by_users_id_fk",
           "tableFrom": "scribe_change_requests",
@@ -5855,6 +5835,73 @@
         }
       },
       "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "scribe_divisions": {
+      "name": "scribe_divisions",
+      "columns": {
+        "scribe_id": {
+          "name": "scribe_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "division_id": {
+          "name": "division_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "scribe_divisions_division_idx": {
+          "name": "scribe_divisions_division_idx",
+          "columns": [
+            "division_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "scribe_divisions_scribe_id_scribes_id_fk": {
+          "name": "scribe_divisions_scribe_id_scribes_id_fk",
+          "tableFrom": "scribe_divisions",
+          "tableTo": "scribes",
+          "columnsFrom": [
+            "scribe_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "scribe_divisions_division_id_divisions_id_fk": {
+          "name": "scribe_divisions_division_id_divisions_id_fk",
+          "tableFrom": "scribe_divisions",
+          "tableTo": "divisions",
+          "columnsFrom": [
+            "division_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "scribe_divisions_scribe_id_division_id_pk": {
+          "columns": [
+            "scribe_id",
+            "division_id"
+          ],
+          "name": "scribe_divisions_scribe_id_division_id_pk"
+        }
+      },
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
@@ -6271,12 +6318,13 @@
           "notNull": false,
           "autoincrement": false
         },
-        "division_id": {
-          "name": "division_id",
-          "type": "text",
+        "phone_hidden": {
+          "name": "phone_hidden",
+          "type": "integer",
           "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         },
         "created_at": {
           "name": "created_at",
@@ -6328,19 +6376,6 @@
             "id"
           ],
           "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "scribes_division_id_divisions_id_fk": {
-          "name": "scribes_division_id_divisions_id_fk",
-          "tableFrom": "scribes",
-          "tableTo": "divisions",
-          "columnsFrom": [
-            "division_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
