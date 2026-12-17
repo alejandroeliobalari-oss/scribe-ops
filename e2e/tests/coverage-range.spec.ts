@@ -47,6 +47,8 @@ test("Coverage defaults to the next 2 weeks and lets the manager pick another ra
   await expect(page.getByText("Went unfilled", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Announce" })).toHaveCount(0);
   await page.waitForLoadState("networkidle");
+  // The summary fades from 60% back to full while the new range loads; axe must not measure mid-fade.
+  await expect(page.locator('[aria-live="polite"]').filter({ hasText: /unfilled/ }).first()).toHaveCSS("opacity", "1");
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/coverage-custom.png`, fullPage: true });
   await expectAccessible(page);
 
