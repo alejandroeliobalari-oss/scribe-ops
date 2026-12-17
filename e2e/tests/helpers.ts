@@ -12,6 +12,20 @@ export async function signIn(page: Page, email: string) {
   await page.getByLabel("Dev login (local only)").fill(email);
   await page.getByLabel("Dev login (local only)").press("Enter");
   await expect(page.getByLabel("Dev login (local only)")).toBeHidden();
+  await closeWhatsNew(page);
+}
+
+/** Closes the What's new panel (PLA6) if it opens for this person, so it does not cover the page. */
+export async function closeWhatsNew(page: Page) {
+  const gotIt = page.getByRole("button", { name: "Got it" });
+  try {
+    await gotIt.waitFor({ state: "visible", timeout: 3000 });
+  } catch {
+    return;
+  }
+  await expectAccessible(page);
+  await gotIt.click();
+  await expect(gotIt).toBeHidden();
 }
 
 /** Fails on serious or critical WCAG 2.2 AA problems on the current page (PLA4). */

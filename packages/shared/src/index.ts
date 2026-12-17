@@ -18,3 +18,4 @@ export * from "./security";
 export * from "./calendar";
 export * from "./export";
 export * from "./table-import";
+export * from "./releases";
