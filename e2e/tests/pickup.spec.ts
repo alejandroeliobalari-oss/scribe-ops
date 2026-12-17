@@ -4,7 +4,8 @@ import { ADMIN, SCRIBE, expectAccessible, signIn } from "./helpers";
 test("a scribe asks for an open shift and a manager approves it", async ({ browser }) => {
   const scribe = await (await browser.newContext()).newPage();
   await signIn(scribe, SCRIBE);
-  await scribe.getByRole("link", { name: /pick up/i }).click();
+  // The tab, not the empty schedule's "Pick up shifts" button (Sam's seeded shift may already be over).
+  await scribe.getByRole("link", { name: "Pick up", exact: true }).click();
   // The smallest block holding both the provider and its button.
   const row = scribe.locator("li, div").filter({ hasText: "Dr. Riley Okafor" }).filter({ has: scribe.getByRole("button") }).last();
   await expect(row).toBeVisible();
@@ -20,5 +21,6 @@ test("a scribe asks for an open shift and a manager approves it", async ({ brows
   await expect(admin.getByText("Dr. Riley Okafor")).toHaveCount(0);
 
   await scribe.getByRole("link", { name: /schedule/i }).click();
-  await expect(scribe.getByText("Dr. Riley Okafor")).toBeVisible();
+  // Once it is Sam's next shift it also shows on the prep card, so the name can appear twice.
+  await expect(scribe.getByText("Dr. Riley Okafor").first()).toBeVisible();
 });
