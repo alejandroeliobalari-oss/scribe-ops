@@ -207,6 +207,9 @@ const SKIP = new Set([
   "POST /api/messages/segments/preview",
   "POST /api/whatsapp/tasks/:id/reply",
   "POST /api/whatsapp/translate",
+  // Chat (docs/adr/0024): messages, reads and mutes are conversation, not changes. Channel
+  // changes, pins and removals are logged (routes/chat.ts names them).
+  ...["/api/chat", "/api/portal/chat"].flatMap((p) => [`POST ${p}/channels/:id/messages`, `POST ${p}/channels/:id/read`, `PUT ${p}/channels/:id/mute`, `POST ${p}/direct`]),
 ]);
 
 const WRITE = new Set(["POST", "PUT", "PATCH", "DELETE"]);

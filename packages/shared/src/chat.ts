@@ -7,7 +7,8 @@
  * Pure types and rules shared by web, api and the future phone apps.
  */
 import { z } from "zod";
-import { isManager, seesAllDivisions, type Role } from "./access";
+import { isManager, seesAllDivisions } from "./access";
+import type { Role } from "./domain";
 import { patientSafe } from "./patient-info";
 
 const id = z.string().min(1);
