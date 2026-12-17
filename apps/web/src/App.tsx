@@ -39,6 +39,11 @@ const CoveragePage = lazy(() => import("@/routes/admin/coverage").then((m) => ({
 const ImportPage = lazy(() => import("@/routes/admin/import").then((m) => ({ default: m.ImportPage })));
 const MessagesPage = lazy(() => import("@/routes/admin/messages").then((m) => ({ default: m.MessagesPage })));
 const SheetsPage = lazy(() => import("@/routes/admin/sheets").then((m) => ({ default: m.SheetsPage })));
+const AttendancePage = lazy(() => import("@/routes/admin/attendance").then((m) => ({ default: m.AttendancePage })));
+const PeoplePage = lazy(() => import("@/routes/admin/people").then((m) => ({ default: m.PeoplePage })));
+const TrainingPage = lazy(() => import("@/routes/admin/training").then((m) => ({ default: m.TrainingPage })));
+const ProviderSchedulePage = lazy(() => import("@/routes/public/provider").then((m) => ({ default: m.ProviderSchedulePage })));
+const PulsePage = lazy(() => import("@/routes/public/provider").then((m) => ({ default: m.PulsePage })));
 
 export function App() {
   const me = useMeQuery();
@@ -47,6 +52,12 @@ export function App() {
   // Public Booking Link: works signed in or not (email workstream).
   const booking = window.location.pathname.match(/^\/book\/([^/]+)\/?$/);
   if (booking) return <BookingPage token={decodeURIComponent(booking[1]!)} />;
+  // Provider links (workstream 7): read-only schedule and the monthly pulse, no sign-in.
+  const providerLink = window.location.pathname.match(/^\/(p|pulse)\/([^/]+)\/?$/);
+  if (providerLink) {
+    const token = decodeURIComponent(providerLink[2]!);
+    return <Suspense fallback={null}>{providerLink[1] === "p" ? <ProviderSchedulePage token={token} /> : <PulsePage token={token} />}</Suspense>;
+  }
 
   if (me.isPending) {
     return (
@@ -119,6 +130,9 @@ export function App() {
                 <Route path="settings" element={<SettingsPage />} />
                 <Route path="share" element={<SharePage />} />
                 <Route path="import" element={<ImportPage />} />
+                <Route path="attendance" element={<AttendancePage />} />
+                <Route path="people" element={<PeoplePage />} />
+                <Route path="training" element={<TrainingPage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Route>
             </Routes>

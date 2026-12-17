@@ -18,6 +18,7 @@ import { SecuritySettingsSection } from "@/features/platform/security-settings";
 import { ReportSettingsCard } from "@/features/reports/report-settings-card";
 import { CoverCard } from "@/features/admin-tools/cover-when-away";
 import { DivisionSettingsCard } from "@/features/admin-tools/division-settings-card";
+import { AttendanceSettingsSection } from "@/features/attendance/settings-card";
 
 export function SettingsPage() {
   const settings = useCan("settings");
@@ -40,6 +41,7 @@ export function SettingsPage() {
           <CalendarSettingsCard />
         </section>
       )}
+      {settings && <AttendanceSettingsSection />}
       {settings && <EmailSettingsSection />}
       {settings && (
         <section className="space-y-4">

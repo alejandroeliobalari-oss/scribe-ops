@@ -134,6 +134,11 @@ export function PrepCardView() {
                   }}
                 >
                   <FileText /> {d.fileName}
+                  {d.updated && (
+                    <Badge variant="info" className="ml-1">
+                      {t("Updated")}
+                    </Badge>
+                  )}
                 </Button>
               ))}
             </div>

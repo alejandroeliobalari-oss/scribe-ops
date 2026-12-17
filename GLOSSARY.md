@@ -268,6 +268,29 @@ _Avoid_: WhatsApp import, forwarded message
 
 ## Records
 
+**Attendance Record**:
+Whether a Scribe showed up for one Shift (or one clock-in with no Shift): clock-in and clock-out times, present, late, no-show or excused, and how far from the Site the tap was. Never coordinates.
+_Avoid_: Punch, timecard
+
+**Time Code**:
+What a clock-in is for, such as clinic shift, training shift, staff meeting, compliance training or precharting. Carries an optional Workday code for payroll.
+_Avoid_: Clock type, pay code
+
+**Training Shift**:
+A trainee's Shift alongside a trainer's Shift with the same Provider, Site and time, as a shadow or reverse shadow.
+_Avoid_: Shadow shift (in code)
+
+**Overtime Approval**:
+A senior role's yes or no on an assignment that would take a Scribe past an overtime limit. No takes the Scribe off the Shift.
+
+**Requirement**:
+Something a Scribe must keep current, such as a site badge or HIPAA training: a name, a completed date and an expiry date. Never results or health details.
+_Avoid_: Credential, certification
+
+**Provider Pulse**:
+The monthly one-question email asking a Provider to rate scribe support from 1 to 5, with an optional comment.
+_Avoid_: Survey, NPS
+
 **Preference Document**:
 A file uploaded to a Provider's record describing how they like to work. Never contains patient information.
 _Avoid_: Provider preferences, preference sheet

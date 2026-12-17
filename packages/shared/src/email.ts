@@ -268,7 +268,7 @@ export type EmailStatus = z.infer<typeof EmailStatus>;
 
 export const OutboxEmail = z.object({
   id: z.string(),
-  kind: z.enum(["manual", "provider_notice", "shift_reminder", "booking_invite", "pickup_email", "open_shift_digest", "segment_message", "provider_preview", "clinic_notice", "notification", "briefing", "leadership_report"]),
+  kind: z.enum(["manual", "provider_notice", "shift_reminder", "booking_invite", "pickup_email", "open_shift_digest", "segment_message", "provider_preview", "clinic_notice", "notification", "briefing", "leadership_report", "provider_pulse"]),
   toEmail: z.string(),
   toName: z.string().nullable(),
   subject: z.string(),

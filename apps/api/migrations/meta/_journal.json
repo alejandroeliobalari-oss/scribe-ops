@@ -152,15 +152,15 @@
     {
       "idx": 21,
       "version": "6",
-      "when": 1797475393394,
-      "tag": "0022_reports_settings",
+      "when": 1797474579417,
+      "tag": "0022_attendance_people_providers",
       "breakpoints": true
     },
     {
       "idx": 22,
       "version": "6",
-      "when": 1797476090337,
-      "tag": "0023_admin_tools",
+      "when": 1797477410982,
+      "tag": "0023_reports_admin_tools",
       "breakpoints": true
     }
   ]

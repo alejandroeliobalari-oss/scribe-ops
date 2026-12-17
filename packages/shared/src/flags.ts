@@ -40,6 +40,12 @@ export const FEATURE_FLAGS = [
   { key: "division_settings", label: "Per-division settings", description: "Overtime limits and the WhatsApp group for Announcements can differ by Division.", defaultOn: false, audience: "managers", orgOnly: true },
   { key: "restore_deleted", label: "Restore deleted records", description: "Deleted shifts, providers and tasks can be brought back from Activity for 90 days.", defaultOn: false, audience: "managers", orgOnly: true },
   { key: "scribe_summary", label: "Scribe history summary", description: "One-paragraph AI summary of a scribe's record for reviews and references.", defaultOn: false, audience: "managers" },
+  // Workstream 7: attendance, people and providers (docs/adr/0019)
+  { key: "attendance", label: "Clock in and attendance", description: "Scribes clock in and out from the portal; managers see lateness, no-shows, the payroll timesheet and hours reconciliation.", defaultOn: false, audience: "everyone" },
+  { key: "overtime_approval", label: "Overtime approval", description: "A shift assignment that goes over the overtime limit waits for a Senior Chief Scribe or Account Manager to approve it.", defaultOn: false, audience: "managers" },
+  { key: "people_tools", label: "People tools", description: "Training schedule, onboarding board, requirement expiry, offboarding checklist, manager notes, skills, retention risk and probation reviews.", defaultOn: false, audience: "managers" },
+  { key: "provider_tools", label: "Provider tools", description: "Provider onboarding checklist, needed skills, read-only schedule links, and an Updated badge on preference sheets for scribes.", defaultOn: false, audience: "everyone" },
+  { key: "provider_pulse", label: "Provider pulse", description: "Emails each provider a one-question monthly rating link on the 1st.", defaultOn: false, audience: "managers", orgOnly: true },
 ] as const satisfies readonly FeatureFlagDef[];
 
 export type FeatureFlagKey = (typeof FEATURE_FLAGS)[number]["key"];

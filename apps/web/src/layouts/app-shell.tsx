@@ -92,7 +92,7 @@ export function AppShell() {
   // Only managers get this shell; Scribes get the scribe portal (portal/portal-shell.tsx).
   // Each manager sees the pages their role allows (docs/adr/0011).
   const isAdmin = true;
-  const { groups, settings } = navFor(me.permissions);
+  const { groups, settings } = navFor(me.permissions, me.flags ?? {});
   const all = [...groups.flatMap((g) => g.items), ...(settings ? [settings] : [])];
   const primary = all.filter((i) => i.primary);
   const signOut = useSignOut();

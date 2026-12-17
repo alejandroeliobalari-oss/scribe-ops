@@ -30,6 +30,7 @@ import { NotInSheetBadge, SheetButton, SheetProvenance, useSheetFlags } from "@/
 import { ScribeSummaryButton } from "@/features/reports/scribe-summary";
 import { useCan } from "@/lib/auth";
 import { SuggestChangeButton } from "@/features/team/change-request";
+import { ScribePeoplePanel } from "@/features/people/scribe-panel";
 
 type Selection = { mode: "new" } | { mode: "edit"; id: string } | null;
 
@@ -153,7 +154,13 @@ export function ScribesPage() {
         </Card>
 
         {selection?.mode === "new" && <ScribeForm key="new" onDone={(id) => setSelection(id ? { mode: "edit", id } : null)} />}
-        {selected && <ScribeForm key={selected.id} scribe={selected} onDone={() => setSelection(null)} />}
+        {selected && (
+          <div className="space-y-4">
+            <ScribeForm key={selected.id} scribe={selected} onDone={() => setSelection(null)} />
+            {/* Skills, requirements, probation, onboarding and notes (workstream 7, people_tools flag). */}
+            <ScribePeoplePanel key={`people-${selected.id}`} scribeId={selected.id} />
+          </div>
+        )}
         {!selection && (
           <Card className="hidden h-fit border-dashed shadow-none lg:flex">
             <CardHeader>

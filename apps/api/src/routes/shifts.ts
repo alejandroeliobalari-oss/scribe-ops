@@ -142,7 +142,8 @@ export const shiftRoutes = new Hono<AppEnv>()
     const res = await updateShift(db(c.env.DB), orgId, c.req.param("id"), patch);
     if (!res) return c.json({ error: "not_found" }, 404);
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "shift", id: res.row.id, op: "update" }));
-    for (const e of res.events) publish(c.executionCtx, { env: c.env, orgId }, e);
+    // Who made the change, so overtime approval knows a senior role's own assignment (docs/adr/0019).
+    for (const e of res.events) publish(c.executionCtx, { env: c.env, orgId }, e.type === "shift.scribe_changed" ? { ...e, actorUserId: c.var.user.userId } : e);
     return c.json(res.row);
   })
   /**

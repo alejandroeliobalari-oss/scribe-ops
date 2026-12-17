@@ -23,5 +23,7 @@ export * from "./messaging";
 export * from "./table-import";
 export * from "./releases";
 export * from "./reports";
+export * from "./attendance";
+export * from "./people";
 export * from "./time-cards";
 export * from "./admin-tools";

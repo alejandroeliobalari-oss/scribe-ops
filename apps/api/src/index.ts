@@ -56,6 +56,10 @@ import { runReportEmails } from "./assistant/briefing";
 import { insightRoutes } from "./routes/insights";
 import { adminToolRoutes } from "./routes/admin-tools";
 import { purgeDeleted } from "./admin/restore";
+import { attendanceRoutes, portalClockRoutes } from "./routes/attendance";
+import { peopleRoutes } from "./routes/people";
+import { providerToolRoutes, publicProviderRoutes } from "./routes/provider-tools";
+import { runAttendanceHourly, runPeopleDaily } from "./attendance/cron";
 
 export { LiveHub } from "./live/hub";
 
@@ -85,6 +89,9 @@ app.get("/health", (c) => c.json({ ok: true }));
 app.get("/api/booking/public/*", rateLimit(BOOKING_READ));
 app.post("/api/booking/public/*", rateLimit(BOOKING_WRITE));
 app.get("/auth/google/login", rateLimit(SIGN_IN));
+// Provider read-only links and pulse (workstream 7): public, token in the URL.
+app.get("/api/public/*", rateLimit(BOOKING_READ));
+app.post("/api/public/*", rateLimit(BOOKING_WRITE));
 app.route("/auth", authRoutes);
 /** WhatsApp Business number webhook (public, signed by Meta; off until configured). */
 app.route("/webhooks/whatsapp", whatsappWebhook);
@@ -113,6 +120,7 @@ const api = new Hono<AppEnv>()
   .route("/whatsapp", whatsappRoutes)
   // Before /portal so the portal's own routes don't shadow it (workstream 4).
   .route("/portal/coverage", coveragePortalRoutes)
+  .route("/portal/clock", portalClockRoutes)
   .route("/portal/time-cards", portalTimeCardRoutes)
   .route("/portal", portalRoutes)
   .route("/team", teamRoutes)
@@ -132,7 +140,12 @@ const api = new Hono<AppEnv>()
   .route("/export", exportRoutes)
   .route("/messages", messageRoutes)
   .route("/notices", myNoticeRoutes)
-  .route("/shift-comments", shiftCommentRoutes);
+  .route("/shift-comments", shiftCommentRoutes)
+  // Workstream 7: attendance, people and providers (docs/adr/0019)
+  .route("/attendance", attendanceRoutes)
+  .route("/people", peopleRoutes)
+  .route("/provider-tools", providerToolRoutes)
+  .route("/public", publicProviderRoutes);
 app.route("/api", api);
 
 export type Api = typeof api;
@@ -162,5 +175,8 @@ export default {
     if (event.cron === EMAIL_CRON) ctx.waitUntil(guarded(env, "cron report emails", () => runReportEmails(env, new Date(event.scheduledTime))));
     // Coverage: escalation ladder every 5 minutes, morning Open Shift Digest (coverage/cron.ts).
     if (event.cron === COVERAGE_CRON) ctx.waitUntil(guarded(env, "cron coverage", () => runCoverageCron(env, new Date(event.scheduledTime))));
+    // Attendance, people and providers (attendance/cron.ts): missed clock-ins hourly; reminders and the monthly pulse daily.
+    if (event.cron === EMAIL_CRON) ctx.waitUntil(guarded(env, "cron attendance", () => runAttendanceHourly(env, new Date(event.scheduledTime))));
+    if (event.cron === GENERATOR_CRON) ctx.waitUntil(guarded(env, "cron people", () => runPeopleDaily(env, new Date(event.scheduledTime))));
   },
 } satisfies ExportedHandler<AppEnv["Bindings"]>;
