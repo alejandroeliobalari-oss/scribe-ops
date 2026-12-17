@@ -20,6 +20,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { del, get, patch, post } from "@/lib/api";
 import { liveKey } from "@/lib/live";
 import { WhatsAppImport } from "@/features/whatsapp/whatsapp-import";
+import { ReplyDraftButton } from "@/features/notifications/reply-draft";
 import { useCan } from "@/lib/auth";
 
 const TABS = ["open", "done", "dismissed"] as const;
@@ -127,6 +128,7 @@ function TaskRow({ t }: { t: TaskView }) {
           {t.dueDate && <Badge variant={overdue ? "warning" : "secondary"}>{overdue ? "Overdue since" : "Due"} {formatDate(t.dueDate)}</Badge>}
         </div>
         {t.details && <p className="text-muted-foreground mt-0.5 text-sm whitespace-pre-line">{t.details}</p>}
+        {t.source === "whatsapp" && <ReplyDraftButton taskId={t.id} />}
         <div className="text-muted-foreground mt-0.5 flex flex-wrap gap-3 text-xs">
           {links && <span>{links}</span>}
           {t.gmailMessageId && (

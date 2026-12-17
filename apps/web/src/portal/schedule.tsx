@@ -1,4 +1,5 @@
 /** Scribe portal: my upcoming shifts, with Post for pickup and a link to ask for time off. */
+import { ShiftComments } from "@/features/notifications/shift-comments";
 import { Link } from "react-router";
 import { CalendarCheck, Megaphone } from "lucide-react";
 import { addDays, type PortalShift } from "@scribe-ops/shared";
@@ -145,6 +146,7 @@ function ShiftRow({ shift: s }: { shift: PortalShift }) {
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
+      {!cancelled && <ShiftComments shiftId={s.id} />}
     </div>
   );
 }

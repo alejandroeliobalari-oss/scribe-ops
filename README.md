@@ -66,3 +66,5 @@ Its settings are `env.production` in `apps/api/wrangler.jsonc`.
    new spreadsheets through the drive.file scope).
 6. Preference Documents need R2: enable it in the Cloudflare dashboard, `wrangler r2 bucket create roster-docs`, add a `DOCS`
    entry under `r2_buckets` in `env.production`, and deploy. Until then uploads say storage isn't turned on.
+7. Phone notifications (web push): generate a VAPID key pair once (`npx web-push generate-vapid-keys`) and run `wrangler secret put` for `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (e.g. `mailto:you@example.com`). Until then the bell works but "Notifications on this device" says it isn't set up.
+8. Texts and the WhatsApp Business number are off until switched on in Settings > Notifications and messaging, and each needs its own secrets: `TELNYX_API_KEY` (or `TWILIO_ACCOUNT_SID` + `TWILIO_AUTH_TOKEN`) and `SMS_FROM_NUMBER`; `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` (webhook `<API_URL>/webhooks/whatsapp`). See docs/adr/0014.

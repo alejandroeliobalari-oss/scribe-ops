@@ -17,6 +17,21 @@ export interface Bindings {
   /** Base64 32-byte key that encrypts stored Google refresh tokens (secret). */
   TOKEN_ENCRYPTION_KEY?: string;
   DEV_LOGIN?: string;
+  // Notifications and messaging (workstream 6). All secrets; each feature stays off without them.
+  /** Web push VAPID key pair (base64url) and contact (mailto: or https:). */
+  VAPID_PUBLIC_KEY?: string;
+  VAPID_PRIVATE_KEY?: string;
+  VAPID_SUBJECT?: string;
+  /** SMS (off until Ale turns it on): Telnyx API key, or Twilio account SID + auth token, and the sending number (E.164). */
+  TELNYX_API_KEY?: string;
+  TWILIO_ACCOUNT_SID?: string;
+  TWILIO_AUTH_TOKEN?: string;
+  SMS_FROM_NUMBER?: string;
+  /** WhatsApp Business number (off until Ale turns it on): Meta app secret, webhook verify token, Graph API token, phone number id. */
+  WHATSAPP_APP_SECRET?: string;
+  WHATSAPP_VERIFY_TOKEN?: string;
+  WHATSAPP_ACCESS_TOKEN?: string;
+  WHATSAPP_PHONE_NUMBER_ID?: string;
 }
 
 export interface SessionUser {

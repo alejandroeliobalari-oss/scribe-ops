@@ -37,6 +37,11 @@ export const LIVE_ENTITIES = [
   "closure",
   "shift_preset",
   "saved_view",
+  /** Workstream 6: Shift Comments, Notices (and acknowledgements), Clinic Contacts, messaging settings and reminders. */
+  "shift_comment",
+  "notice",
+  "clinic_contact",
+  "messaging",
 ] as const;
 export const LiveEntity = z.enum(LIVE_ENTITIES);
 export type LiveEntity = z.infer<typeof LiveEntity>;

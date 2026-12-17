@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { NavLink, Outlet } from "react-router";
 import { CalendarDays, CalendarX, LogOut, Megaphone } from "lucide-react";
 import { NotificationBell } from "@/features/notifications/bell";
+import { PortalNotices } from "@/features/notifications/portal-notices";
 import { BrandMark } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -54,6 +55,7 @@ export function PortalShell() {
         </nav>
       </header>
       <main id="main" className="mx-auto w-full max-w-xl flex-1 p-4 pb-[calc(2rem+env(safe-area-inset-bottom))]">
+        <PortalNotices />
         <Suspense fallback={<Skeleton className="h-40" />}>
           <Outlet />
         </Suspense>

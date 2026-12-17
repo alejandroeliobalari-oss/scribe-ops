@@ -36,6 +36,7 @@ export const AUTOMATION_KINDS = [
   "task_from_email",
   "task_from_whatsapp",
   "pickup_email",
+  "provider_preview",
 ] as const;
 export const AutomationKind = z.enum(AUTOMATION_KINDS);
 export type AutomationKind = z.infer<typeof AutomationKind>;
@@ -205,7 +206,7 @@ export type Me = z.infer<typeof Me>;
  * Email Templates the app sends automatically. provider_notice and provider_unfilled are both
  * Provider Notices (scribe changed / shift unfilled).
  */
-export const EMAIL_TEMPLATE_SYSTEM_KEYS = ["provider_notice", "provider_unfilled", "shift_reminder", "booking_invite", "lda_request", "pickup_confirmation", "posted_shift_taken"] as const;
+export const EMAIL_TEMPLATE_SYSTEM_KEYS = ["provider_notice", "provider_unfilled", "shift_reminder", "booking_invite", "lda_request", "pickup_confirmation", "posted_shift_taken", "provider_weekly_preview"] as const;
 export const EmailTemplateSystemKey = z.enum(EMAIL_TEMPLATE_SYSTEM_KEYS);
 export type EmailTemplateSystemKey = z.infer<typeof EmailTemplateSystemKey>;
 

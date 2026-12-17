@@ -15,6 +15,8 @@ import type { Bindings } from "../env";
 
 /** Open Shifts further out than this don't ping every Scribe (the generator opens weeks ahead). */
 const OPEN_SHIFT_NOTICE_DAYS = 21;
+/** An Open or Posted Shift starting within this many hours is urgent: high-priority push, and a text for Scribes who opted in. */
+export const URGENT_WITHIN_HOURS = 36;
 
 subscribe("shift.scribe_changed", async (e, { env, orgId }) => {
   const d = db(env.DB);
@@ -98,5 +100,6 @@ export async function notifyOpenShift(env: Bindings, orgId: string, shiftId: str
     body: `${label}${shiftPerks({ ...shift, personalFrom: poster })}`,
     link: "/open-shifts",
     dedupeKey: `open:${shiftId}:${today}`,
+    urgent: ms <= URGENT_WITHIN_HOURS * 3_600_000,
   });
 }

@@ -30,6 +30,7 @@ import {
   type PortalPickups,
   type PortalShift,
   type ShiftWarning,
+  type NotificationAction,
 } from "@scribe-ops/shared";
 import { warningsFor, warningsForScribe } from "../shifts/warnings";
 import { notify } from "../notifications/notify";
@@ -211,7 +212,11 @@ export const portalRoutes = new Hono<AppEnv>()
     const row = { id: newId("srq"), orgId, shiftId, scribeId, status: "pending" as const };
     await d.insert(reqs).values(row);
     live(c, "shift_request", row.id, "create");
-    tellManagers(c, "pickup_requested", `${c.var.user.name} asked to pick up a shift`, shiftId, warnings);
+    // Approve or deny straight from the bell or the phone notification (MOB1).
+    tellManagers(c, "pickup_requested", `${c.var.user.name} asked to pick up a shift`, shiftId, warnings, [
+      { action: "approve", title: "Approve", path: `/api/open-shifts/requests/${row.id}/approve` },
+      { action: "deny", title: "Deny", path: `/api/open-shifts/requests/${row.id}/deny` },
+    ]);
     return c.json({ id: row.id, status: row.status }, 201);
   })
 
@@ -358,6 +363,7 @@ function tellManagers(
   title: string,
   shiftId: string,
   warnings: ShiftWarning[],
+  actions?: NotificationAction[],
 ) {
   const { orgId } = c.var.user;
   const link = kind === "shift_claimed" ? "/" : "/open-shifts";
@@ -365,7 +371,7 @@ function tellManagers(
     (async () => {
       const label = ((await shiftLabel(db(c.env.DB), orgId, shiftId)) ?? "").replace(/ · [^·]+$/, "");
       const warn = warnings.length ? ` ⚠ ${warnings.map((w) => w.message).join("; ")}` : "";
-      await notify(c.env, { orgId, to: { managersOfShift: shiftId }, kind, title, body: `${label}${warn}`, link, dedupeKey: `${kind}:${shiftId}:${c.var.user.userId}:${Date.now()}` });
+      await notify(c.env, { orgId, to: { managersOfShift: shiftId }, kind, title, body: `${label}${warn}`, link, dedupeKey: `${kind}:${shiftId}:${c.var.user.userId}:${Date.now()}`, actions });
     })(),
   );
 }

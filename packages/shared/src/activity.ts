@@ -31,6 +31,8 @@ export const ACTIVITY_ENTITIES = [
   "closure",
   "settings",
   "session",
+  /** Notices, Segment Messages, Shift Comments, Clinic Contacts, notification settings (workstream 6). */
+  "message",
   "other",
 ] as const;
 export const ActivityEntity = z.enum(ACTIVITY_ENTITIES);
@@ -56,6 +58,7 @@ export const ACTIVITY_ENTITY_LABEL: Record<ActivityEntity, string> = {
   closure: "Holidays and closures",
   settings: "Settings",
   session: "Sign-ins",
+  message: "Messages and notices",
   other: "Other",
 };
 
@@ -121,9 +124,30 @@ export const NOTIFICATION_KINDS = [
   "schedule_published",
   /** A Shift was cancelled for a holiday, Site closure or Provider out of office. */
   "shift_cancelled",
+  // Notifications and messaging (workstream 6)
+  /** Someone wrote on a Shift's comment thread. */
+  "shift_comment",
+  /** A Notice from the managers; may need the Scribe to acknowledge it. */
+  "notice",
+  /** Send-later reminder: time to send an Announcement. */
+  "announcement_reminder",
+  /** An email bounced or failed (e.g. a typo in a personal email). */
+  "email_problem",
 ] as const;
 export const NotificationKind = z.enum(NOTIFICATION_KINDS);
 export type NotificationKind = z.infer<typeof NotificationKind>;
+
+/**
+ * A one-tap action on a notification (in the bell and on the phone's push notification),
+ * which calls an existing API endpoint, e.g. approving a pickup request.
+ */
+export const NotificationAction = z.object({
+  action: z.enum(["approve", "deny"]),
+  title: z.string().max(20),
+  /** POST endpoint under /api, e.g. "/api/open-shifts/requests/srq_1/approve". */
+  path: z.string().regex(/^\/api\/[A-Za-z0-9_/-]+$/),
+});
+export type NotificationAction = z.infer<typeof NotificationAction>;
 
 export const NotificationView = z.object({
   id,
@@ -134,6 +158,9 @@ export const NotificationView = z.object({
   link: z.string().nullable(),
   readAt: z.string().nullable(),
   createdAt: z.string(),
+  /** One-tap actions; only while the thing they act on is still pending. */
+  actions: z.array(NotificationAction).optional(),
+  urgent: z.boolean().optional(),
 });
 export type NotificationView = z.infer<typeof NotificationView>;
 

@@ -153,6 +153,34 @@ _Avoid_: Onboarding call, orientation
 A page where a Scribe picks an Intro Meeting time from the Admin's free calendar slots.
 _Avoid_: Scheduling link, calendly
 
+**Notice**:
+A policy or schedule message from the managers to a Segment of Scribes, shown at the top of the Scribe Portal. It may require the Scribe to acknowledge it ("I've read this"); managers see who hasn't.
+_Avoid_: Bulletin, memo, announcement (an Announcement is the WhatsApp open-shift message)
+
+**Segment**:
+A group of Scribes to message: all active Scribes, those trained at a Site, those working in a Division, or those leaving in a month. Chief Scribes may only pick their own Divisions.
+_Avoid_: Audience, list
+
+**Segment Message**:
+One email from the Admin's Gmail to each Scribe in a Segment.
+_Avoid_: Bulk email, blast
+
+**Provider Weekly Preview**:
+An automatic email each week (Friday noon by default) telling a Provider which Scribe is on each of their Shifts next week.
+_Avoid_: Weekly digest, schedule email
+
+**Clinic Contact**:
+A person at a Site, such as the clinic manager, who can be emailed (a Clinic Notice) when a Shift there in the next 7 days changes Scribe or has none.
+_Avoid_: Site manager, front desk
+
+**Shift Comment**:
+A short message on a Shift's thread between its managers and its Scribe. Never patient information.
+_Avoid_: Note (Shift notes are admin-only)
+
+**Delivery Problem**:
+An email that bounced, failed, or still waits to be sent (Google not connected), listed on Messages > Delivery.
+_Avoid_: Error, failure
+
 **Email Template**:
 Reusable subject and body text, with placeholders, that the Admin manages and edits. Provider Notices, Shift Reminders and booking invites each use a fixed Email Template; the rest are for emails the Admin sends by hand.
 _Avoid_: Canned response, snippet, macro
@@ -208,8 +236,16 @@ Every change anyone made in Roster (who, when, what it was about, which fields),
 _Avoid_: Audit trail, history, event log
 
 **Notification**:
-An in-app message under the bell, for one user. Admins hear about pickup requests, claims, Posted Shifts and Time Off Requests; Scribes hear about shifts added to or taken off their schedule, new Open Shifts, and denied requests.
+A message for one user. It always shows under the bell, and goes on to their phone (push), email or (urgent ones only, if they opted in) a text, per their Notification Settings. Admins hear about pickup requests, claims, Posted Shifts and Time Off Requests; Scribes hear about shifts added to or taken off their schedule, new Open Shifts, and denied requests. Some carry one-tap actions (Approve, Deny).
 _Avoid_: Alert, push
+
+**Notification Settings**:
+Each user's own choice of channels beyond the bell: push on their devices, email, and texts for urgent notifications (off unless they turn it on), plus kinds to keep in the bell only.
+_Avoid_: Preferences, subscriptions
+
+**Urgent Notification**:
+One that can't wait: a call-out needing approval, or an Open or Posted Shift starting within 36 hours. High-priority push, and a text to users who opted in.
+_Avoid_: Emergency, alert
 
 **Shift Warning**:
 What giving a Shift to a Scribe would mean: a conflict with another of their Shifts, a Time Off Request, a date after their Last Day Available, or overtime past the limits in Settings > Schedule. A conflict blocks a portal pickup; the rest only warn.

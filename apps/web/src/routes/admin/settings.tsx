@@ -8,6 +8,7 @@ import { EmailSettingsSection } from "@/components/email/email-settings";
 import { AssistantSettingsCard } from "@/components/assistant/assistant-settings-card";
 import { ScheduleSettingsCard } from "@/features/availability/schedule-settings-card";
 import { TeamSettings } from "@/features/team/team-settings";
+import { MessagingSettingsCard } from "@/features/notifications/messaging-settings-card";
 import { useCan } from "@/lib/auth";
 
 export function SettingsPage() {
@@ -27,6 +28,12 @@ export function SettingsPage() {
         </section>
       )}
       {settings && <EmailSettingsSection />}
+      {settings && (
+        <section className="space-y-4">
+          <h2 id="messaging" className="scroll-mt-6 text-base font-semibold">Notifications and messaging</h2>
+          <MessagingSettingsCard />
+        </section>
+      )}
       {settings && (
         <section className="space-y-4">
           <h2 id="assistant" className="scroll-mt-6 text-base font-semibold">Assistant</h2>

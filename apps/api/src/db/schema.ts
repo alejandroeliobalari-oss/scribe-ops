@@ -264,7 +264,9 @@ export const emailTemplates = sqliteTable(
     id: id(),
     orgId: orgId(),
     /** Fixed key for templates the app sends automatically; null for custom ones. */
-    systemKey: text("system_key", { enum: ["provider_notice", "provider_unfilled", "shift_reminder", "booking_invite", "lda_request", "pickup_confirmation", "posted_shift_taken"] }),
+    systemKey: text("system_key", {
+      enum: ["provider_notice", "provider_unfilled", "shift_reminder", "booking_invite", "lda_request", "pickup_confirmation", "posted_shift_taken", "provider_weekly_preview"],
+    }),
     name: text("name").notNull(),
     subject: text("subject").notNull(),
     /** Body with {{placeholders}}, e.g. {{provider.name}}, {{shift.date}}. */
@@ -346,7 +348,7 @@ export const automationLog = sqliteTable(
   {
     id: id(),
     orgId: orgId(),
-    kind: text("kind", { enum: ["provider_notice", "shift_reminder", "announcement", "booking_invite", "lda_request", "suggestion_approved", "task_from_email", "task_from_whatsapp", "pickup_email"] }).notNull(),
+    kind: text("kind", { enum: ["provider_notice", "shift_reminder", "announcement", "booking_invite", "lda_request", "suggestion_approved", "task_from_email", "task_from_whatsapp", "pickup_email", "provider_preview"] }).notNull(),
     /** Shift, scribe or meeting the automation was about. */
     subjectId: text("subject_id"),
     createdAt: createdAt(),
@@ -422,12 +424,15 @@ export const emailOutbox = sqliteTable(
   {
     id: id(),
     orgId: orgId(),
-    kind: text("kind", { enum: ["manual", "provider_notice", "shift_reminder", "booking_invite", "pickup_email"] }).notNull(),
+    kind: text("kind", {
+      enum: ["manual", "provider_notice", "shift_reminder", "booking_invite", "pickup_email", "segment_message", "provider_preview", "clinic_notice", "notification"],
+    }).notNull(),
     toEmail: text("to_email").notNull(),
     toName: text("to_name"),
     subject: text("subject").notNull(),
     body: text("body").notNull(),
-    status: text("status", { enum: ["sent", "needs_manual", "opened_manually", "failed", "dismissed"] }).notNull(),
+    /** bounced: Gmail accepted it but a bounce came back (found by the delivery check, notifications/delivery.ts). */
+    status: text("status", { enum: ["sent", "needs_manual", "opened_manually", "failed", "dismissed", "bounced"] }).notNull(),
     error: text("error"),
     templateId: text("template_id"),
     /** Shift, scribe or meeting the email was about. */
@@ -567,6 +572,10 @@ export const notifications = sqliteTable(
     link: text("link"),
     /** Same key for the same user = one notification, even if two code paths raise it. */
     dedupeKey: text("dedupe_key"),
+    /** One-tap actions (approve/deny) shown in the bell and on the push notification. */
+    actions: text("actions", { mode: "json" }).$type<{ action: "approve" | "deny"; title: string; path: string }[]>(),
+    /** Urgent: may also go out as a text to users who opted in. */
+    urgent: integer("urgent", { mode: "boolean" }).notNull().default(false),
     readAt: text("read_at"),
     createdAt: createdAt(),
   },
@@ -659,3 +668,156 @@ export const savedViews = sqliteTable(
   },
   (t) => [index("saved_views_user_idx").on(t.userId)],
 );
+
+// ---------------------------------------------------------------------------
+// Notifications and messaging (workstream 6). See packages/shared/src/messaging.ts.
+
+/** A browser or installed app that allowed push for a user (one row per device). */
+export const pushSubscriptions = sqliteTable(
+  "push_subscriptions",
+  {
+    id: id(),
+    orgId: orgId(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    endpoint: text("endpoint").notNull(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    userAgent: text("user_agent"),
+    lastSuccessAt: text("last_success_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("push_subscriptions_endpoint_uq").on(t.endpoint), index("push_subscriptions_user_idx").on(t.userId)],
+);
+
+/** Each user's notification channels; no row = defaults (push on, email and SMS off). */
+export const notificationPrefs = sqliteTable("notification_prefs", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  orgId: orgId(),
+  push: integer("push", { mode: "boolean" }).notNull().default(true),
+  email: integer("email", { mode: "boolean" }).notNull().default(false),
+  /** Opt-in texts for urgent notifications (Ale, 2026-12-17). */
+  sms: integer("sms", { mode: "boolean" }).notNull().default(false),
+  muted: text("muted", { mode: "json" }).$type<string[]>().notNull().default(sql`'[]'`),
+  /** Number for texts (managers; Scribes default to their directory phone). */
+  smsPhone: text("sms_phone"),
+  updatedAt: text("updated_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+});
+
+/**
+ * Push and SMS sends that didn't fit in the request that raised them (Workers cap outgoing
+ * requests per invocation). The 5-minute cron sends what's left. Rows are deleted once sent.
+ */
+export const notificationQueue = sqliteTable(
+  "notification_queue",
+  {
+    id: id(),
+    orgId: orgId(),
+    notificationId: text("notification_id").notNull().references(() => notifications.id, { onDelete: "cascade" }),
+    channel: text("channel", { enum: ["push", "email", "sms"] }).notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    lastError: text("last_error"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("notification_queue_created_idx").on(t.createdAt)],
+);
+
+/** Settings > Notifications and messaging. One row per org, created on first save. */
+export const messagingSettings = sqliteTable("messaging_settings", {
+  orgId: text("org_id").primaryKey().references(() => orgs.id),
+  providerPreviewOn: integer("provider_preview_on", { mode: "boolean" }).notNull().default(true),
+  providerPreviewWeekday: integer("provider_preview_weekday").notNull().default(5),
+  providerPreviewHour: integer("provider_preview_hour").notNull().default(12),
+  clinicNoticesOn: integer("clinic_notices_on", { mode: "boolean" }).notNull().default(true),
+  smsOn: integer("sms_on", { mode: "boolean" }).notNull().default(false),
+  smsProvider: text("sms_provider", { enum: ["telnyx", "twilio"] }),
+  whatsappNumberOn: integer("whatsapp_number_on", { mode: "boolean" }).notNull().default(false),
+  updatedAt: text("updated_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+});
+
+/** People at a Site (clinic manager, front desk), optionally emailed when coverage changes. */
+export const clinicContacts = sqliteTable(
+  "clinic_contacts",
+  {
+    id: id(),
+    orgId: orgId(),
+    siteId: text("site_id").notNull().references(() => sites.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    title: text("title"),
+    email: text("email"),
+    phone: text("phone"),
+    notifyCoverage: integer("notify_coverage", { mode: "boolean" }).notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [index("clinic_contacts_site_idx").on(t.siteId)],
+);
+
+/** Shift Comments: a short thread on a Shift between managers and its Scribe. Never patient information. */
+export const shiftComments = sqliteTable(
+  "shift_comments",
+  {
+    id: id(),
+    orgId: orgId(),
+    shiftId: text("shift_id").notNull().references(() => shifts.id, { onDelete: "cascade" }),
+    authorUserId: text("author_user_id").notNull().references(() => users.id),
+    authorName: text("author_name").notNull(),
+    authorRole: text("author_role", { enum: ["manager", "scribe"] }).notNull(),
+    body: text("body").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("shift_comments_shift_idx").on(t.shiftId, t.createdAt)],
+);
+
+/** Notices: policy or schedule notices for a Segment of Scribes, optionally to acknowledge. */
+export const notices = sqliteTable(
+  "notices",
+  {
+    id: id(),
+    orgId: orgId(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    /** The Segment as chosen (JSON). */
+    segment: text("segment", { mode: "json" }).$type<unknown>().notNull(),
+    audience: text("audience").notNull(),
+    requireAck: integer("require_ack", { mode: "boolean" }).notNull().default(false),
+    createdBy: text("created_by").notNull().references(() => users.id),
+    createdByName: text("created_by_name").notNull(),
+    archivedAt: text("archived_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("notices_org_created_idx").on(t.orgId, t.createdAt)],
+);
+
+/** Who a Notice went to (fixed when it is sent), and when they acknowledged it. */
+export const noticeRecipients = sqliteTable(
+  "notice_recipients",
+  {
+    noticeId: text("notice_id").notNull().references(() => notices.id, { onDelete: "cascade" }),
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    acknowledgedAt: text("acknowledged_at"),
+  },
+  (t) => [primaryKey({ columns: [t.noticeId, t.scribeId] }), index("notice_recipients_scribe_idx").on(t.scribeId)],
+);
+
+/** Send-later reminders: "remind me at 7 am to send this Announcement". */
+export const announcementReminders = sqliteTable(
+  "announcement_reminders",
+  {
+    id: id(),
+    orgId: orgId(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    shiftIds: text("shift_ids", { mode: "json" }).$type<string[]>().notNull(),
+    remindAt: text("remind_at").notNull(),
+    note: text("note"),
+    sentAt: text("sent_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("announcement_reminders_due_idx").on(t.sentAt, t.remindAt)],
+);
+
+/** WhatsApp Business messages already turned into Tasks (Meta retries webhooks). Text is never stored. */
+export const whatsappInbound = sqliteTable("whatsapp_inbound", {
+  messageId: text("message_id").primaryKey(),
+  orgId: orgId(),
+  fromScribeId: text("from_scribe_id"),
+  createdAt: createdAt(),
+});
