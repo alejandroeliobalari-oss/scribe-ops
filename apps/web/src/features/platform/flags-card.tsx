@@ -66,7 +66,7 @@ export function FeatureFlagsCard() {
                 <NativeSelectOption value="on">Everyone: on</NativeSelectOption>
                 <NativeSelectOption value="off">Everyone: off</NativeSelectOption>
               </NativeSelect>
-              {f.audience !== "scribes" && !!divisions.data?.length && (
+              {f.audience !== "scribes" && !f.orgOnly && !!divisions.data?.length && (
                 <ul className="grid gap-2 sm:col-span-2 sm:grid-cols-2" aria-label={`${f.label} by Division`}>
                   {divisions.data.map((d) => {
                     const did = `${id}-${d.id}`;

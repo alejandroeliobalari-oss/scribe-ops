@@ -4,6 +4,12 @@ import type { Context, MiddlewareHandler } from "hono";
 import { db, schema } from "../db/client";
 import { can, isManager, seesAllDivisions, type Permission } from "@scribe-ops/shared";
 import type { AppEnv, SessionUser } from "../env";
+import { deviceName, resolveFlag, type FlagScope } from "@scribe-ops/shared";
+import { loadFlagOverrides } from "../ops/flags";
+import { getSecuritySettings } from "../ops/settings";
+
+/** lastSeenAt is written at most this often, so most requests stay read-only (docs/adr/0014). */
+export const TOUCH_EVERY_MS = 5 * 60 * 1000;
 
 export const SESSION_COOKIE = "so_session";
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -28,7 +34,14 @@ export async function createSession(c: Context<AppEnv>, userId: string): Promise
   const token = newToken();
   await db(c.env.DB)
     .insert(schema.sessions)
-    .values({ id: await sha256Hex(token), userId, expiresAt: Date.now() + SESSION_TTL_MS });
+    .values({
+      id: await sha256Hex(token),
+      userId,
+      expiresAt: Date.now() + SESSION_TTL_MS,
+      createdAt: new Date().toISOString(),
+      lastSeenAt: Date.now(),
+      device: deviceName(c.req.header("user-agent")),
+    });
   setCookie(c, SESSION_COOKIE, token, {
     httpOnly: true,
     secure: c.env.API_URL.startsWith("https"),
@@ -64,6 +77,8 @@ export async function loadUser(c: Context<AppEnv>): Promise<SessionUser | null> 
       role: schema.users.role,
       removedAt: schema.users.removedAt,
       expiresAt: schema.sessions.expiresAt,
+      sessionId: schema.sessions.id,
+      lastSeenAt: schema.sessions.lastSeenAt,
     })
     .from(schema.sessions)
     .innerJoin(schema.users, eq(schema.sessions.userId, schema.users.id))
@@ -83,8 +98,27 @@ export async function loadUser(c: Context<AppEnv>): Promise<SessionUser | null> 
       .where(eq(schema.managerDivisions.userId, row.userId));
     divisionIds = rows.map((r) => r.id);
   }
-  const { expiresAt: _e, removedAt: _r, ...user } = row;
-  return { ...user, scribeId: scribe?.id ?? null, divisionIds };
+  const { expiresAt: _e, removedAt: _r, sessionId, lastSeenAt, ...user } = row;
+  const result: SessionUser = { ...user, scribeId: scribe?.id ?? null, divisionIds };
+  // Session controls: refresh "last seen" now and then, and end sessions idle past the limit.
+  const now = Date.now();
+  if (lastSeenAt == null || now - lastSeenAt > TOUCH_EVERY_MS) {
+    const idleMs = await idleLimitMs(c, result);
+    if (idleMs !== null && lastSeenAt != null && now - lastSeenAt > idleMs) {
+      await d.delete(schema.sessions).where(eq(schema.sessions.id, sessionId));
+      deleteCookie(c, SESSION_COOKIE, { path: "/" });
+      return null;
+    }
+    await d.update(schema.sessions).set({ lastSeenAt: now }).where(eq(schema.sessions.id, sessionId));
+  }
+  return result;
+}
+
+/** The idle sign-out limit for this user in ms, or null when the "Idle sign-out" Feature Flag is off for them. */
+export async function idleLimitMs(c: Context<AppEnv>, u: SessionUser): Promise<number | null> {
+  const scope: FlagScope = seesAllDivisions(u.role) ? "all" : (u.divisionIds ?? []);
+  if (!resolveFlag("session_controls", await loadFlagOverrides(c.env, u.orgId), scope)) return null;
+  return (await getSecuritySettings(db(c.env.DB), u.orgId)).idleTimeoutMinutes * 60_000;
 }
 
 /** Requires a signed-in user; optionally restricts to roles. Sets c.var.user. */

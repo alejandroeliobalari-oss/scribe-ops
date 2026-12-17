@@ -10,6 +10,7 @@ import { ScheduleSettingsCard } from "@/features/availability/schedule-settings-
 import { TeamSettings } from "@/features/team/team-settings";
 import { useCan } from "@/lib/auth";
 import { FeatureFlagsCard } from "@/features/platform/flags-card";
+import { SecuritySettingsSection } from "@/features/platform/security-settings";
 
 export function SettingsPage() {
   const settings = useCan("settings");
@@ -32,6 +33,12 @@ export function SettingsPage() {
         <section className="space-y-4">
           <h2 id="features" className="scroll-mt-6 text-base font-semibold">Features</h2>
           <FeatureFlagsCard />
+        </section>
+      )}
+      {settings && (
+        <section className="space-y-4">
+          <h2 id="security" className="scroll-mt-6 text-base font-semibold">Security</h2>
+          <SecuritySettingsSection />
         </section>
       )}
       {settings && (

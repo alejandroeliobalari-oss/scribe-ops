@@ -1,0 +1,39 @@
+/**
+ * Data retention (SEC4, docs/adr/0014): deletes old records nightly, per org, by the days in
+ * Settings > Security. Preference Documents are never deleted here (managers remove them).
+ */
+import { and, eq, isNotNull, lt } from "drizzle-orm";
+import type { RetentionKind } from "@scribe-ops/shared";
+import { db, schema } from "../db/client";
+import type { Bindings } from "../env";
+import { getSecuritySettings } from "./settings";
+
+const { notifications, processedEmails, emailOutbox, automationLog, activityLog } = schema;
+
+export type RetentionTally = Partial<Record<RetentionKind, number>>;
+
+export async function runRetention(env: Bindings, now = new Date()): Promise<Record<string, RetentionTally>> {
+  const d = db(env.DB);
+  const orgs = await d.select({ id: schema.orgs.id }).from(schema.orgs);
+  const out: Record<string, RetentionTally> = {};
+  for (const { id: orgId } of orgs) {
+    const { retention } = await getSecuritySettings(d, orgId);
+    const before = (days: number) => new Date(now.getTime() - days * 86_400_000).toISOString();
+    const tally: RetentionTally = {};
+    const run = async (kind: RetentionKind, del: (cutoff: string) => Promise<{ meta: { changes?: number } }>) => {
+      const days = retention[kind];
+      if (days == null) return;
+      const res = await del(before(days));
+      if (res.meta.changes) tally[kind] = res.meta.changes;
+    };
+    await run("notifications", (c) => d.delete(notifications).where(and(eq(notifications.orgId, orgId), isNotNull(notifications.readAt), lt(notifications.createdAt, c))).run());
+    await run("processedEmails", (c) => d.delete(processedEmails).where(and(eq(processedEmails.orgId, orgId), lt(processedEmails.processedAt, c))).run());
+    await run("emailOutbox", (c) => d.delete(emailOutbox).where(and(eq(emailOutbox.orgId, orgId), lt(emailOutbox.createdAt, c))).run());
+    await run("automationLog", (c) => d.delete(automationLog).where(and(eq(automationLog.orgId, orgId), lt(automationLog.createdAt, c))).run());
+    await run("activityLog", (c) => d.delete(activityLog).where(and(eq(activityLog.orgId, orgId), lt(activityLog.createdAt, c))).run());
+    out[orgId] = tally;
+  }
+  // Expired public-page counters (ops/rate-limit.ts).
+  await d.delete(schema.rateLimits).where(lt(schema.rateLimits.expiresAt, now.getTime()));
+  return out;
+}

@@ -40,6 +40,10 @@ export const sessions = sqliteTable("sessions", {
   id: id(),
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   expiresAt: integer("expires_at").notNull(),
+  /** Session controls (docs/adr/0014): when it started, last used (ms, updated at most every 5 minutes), and a device name like "Chrome on Mac". */
+  createdAt: text("created_at"),
+  lastSeenAt: integer("last_seen_at"),
+  device: text("device"),
 });
 
 /** A group of Providers run by one or more Chief Scribes; Sites are shared by all (docs/adr/0011). */
@@ -615,3 +619,61 @@ export const featureFlags = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.orgId, t.flag, t.divisionId] })],
 );
+
+/** Settings > Security (docs/adr/0014): idle sign-out, data retention, where error alerts go. One row per org. */
+export const securitySettings = sqliteTable("security_settings", {
+  orgId: text("org_id").primaryKey().references(() => orgs.id),
+  idleTimeoutMinutes: integer("idle_timeout_minutes").notNull().default(60),
+  /** Days to keep each kind of record (null = forever); see RETENTION_KINDS in packages/shared/src/security.ts. */
+  retention: text("retention", { mode: "json" }).$type<Record<string, number | null>>().notNull().default(sql`'{}'`),
+  alertEmail: text("alert_email"),
+});
+
+/**
+ * Nightly and manual database backups (ops/backup.ts). Platform-level, not per org: a backup
+ * holds every org, so only its status is shown in the app; restores follow docs/runbooks/restore.md.
+ */
+export const backupRuns = sqliteTable(
+  "backup_runs",
+  {
+    id: id(),
+    trigger: text("trigger", { enum: ["nightly", "manual"] }).notNull(),
+    status: text("status", { enum: ["running", "ok", "failed", "no_storage"] }).notNull(),
+    /** R2 object key of the backup file. */
+    objectKey: text("object_key"),
+    sizeBytes: integer("size_bytes"),
+    tables: integer("tables"),
+    rows: integer("rows"),
+    error: text("error"),
+    startedAt: text("started_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+    finishedAt: text("finished_at"),
+  },
+  (t) => [index("backup_runs_started_idx").on(t.startedAt)],
+);
+
+/** Error monitoring (ops/errors.ts): one row per distinct failure, counted, with when it was last alerted. */
+export const opsErrors = sqliteTable(
+  "ops_errors",
+  {
+    id: id(),
+    /** The org it happened in, when known (null for cron jobs that span orgs). */
+    orgId: text("org_id").references(() => orgs.id),
+    /** Where it happened, e.g. "api POST /api/shifts" or "cron assistant". */
+    where: text("where").notNull(),
+    /** First line of the error message, cut to 300 characters. Never request bodies. */
+    message: text("message").notNull(),
+    signature: text("signature").notNull(),
+    count: integer("count").notNull().default(1),
+    firstAt: text("first_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+    lastAt: text("last_at").notNull(),
+    alertedAt: text("alerted_at"),
+  },
+  (t) => [uniqueIndex("ops_errors_sig_uq").on(t.signature), index("ops_errors_org_last_idx").on(t.orgId, t.lastAt)],
+);
+
+/** Fixed-window request counters for public pages (ops/rate-limit.ts). Expired rows are deleted nightly. */
+export const rateLimits = sqliteTable("rate_limits", {
+  key: text("key").primaryKey(),
+  count: integer("count").notNull(),
+  expiresAt: integer("expires_at").notNull(),
+});

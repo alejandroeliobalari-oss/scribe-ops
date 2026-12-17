@@ -18,11 +18,15 @@ export interface FeatureFlagDef {
   defaultOn: boolean;
   /** Who it is for, so Settings can explain where it shows. */
   audience: "managers" | "scribes" | "everyone";
+  /** Only an org-wide choice makes sense (e.g. backups, which hold every Division). */
+  orgOnly?: boolean;
 }
 
 export const FEATURE_FLAGS = [
   // Workstream 1: platform, security and ops
   { key: "whats_new", label: "What's new panel", description: "Shows managers and scribes what changed after each release.", defaultOn: true, audience: "everyone" },
+  // Off until Roster is paid for (Ale, 2026-12-17): needs Cloudflare R2. D1 Time Travel covers restores meanwhile.
+  { key: "nightly_backups", label: "Nightly backups", description: "Copies the whole database to Cloudflare R2 every night and keeps 30 days. Needs R2 turned on in Cloudflare.", defaultOn: false, audience: "managers", orgOnly: true },
   { key: "session_controls", label: "Idle sign-out", description: "Signs people out after the idle time set in Settings > Security, for shared clinic computers.", defaultOn: false, audience: "everyone" },
   // Other workstreams: add your flags below this line.
 ] as const satisfies readonly FeatureFlagDef[];
@@ -81,6 +85,7 @@ export const FeatureFlagState = z.object({
   label: z.string(),
   description: z.string(),
   audience: z.enum(["managers", "scribes", "everyone"]),
+  orgOnly: z.boolean(),
   defaultOn: z.boolean(),
   /** The org-wide choice, or null for the default. */
   org: z.boolean().nullable(),

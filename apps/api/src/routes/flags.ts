@@ -5,7 +5,7 @@
  */
 import { Hono } from "hono";
 import { and, eq } from "drizzle-orm";
-import { FEATURE_FLAGS, FeatureFlagKey, FlagOverrideInput, type FeatureFlagState } from "@scribe-ops/shared";
+import { FEATURE_FLAGS, FeatureFlagKey, flagDef, FlagOverrideInput, type FeatureFlagState } from "@scribe-ops/shared";
 import { requireManager } from "../auth/session";
 import { setActivity } from "../activity/middleware";
 import { db, schema } from "../db/client";
@@ -24,6 +24,7 @@ export const flagRoutes = new Hono<AppEnv>()
       label: f.label,
       description: f.description,
       audience: f.audience,
+      orgOnly: "orgOnly" in f ? !!f.orgOnly : false,
       defaultOn: f.defaultOn,
       org: overrides.find((o) => o.flag === f.key && o.divisionId === null)?.enabled ?? null,
       divisions: overrides.filter((o) => o.flag === f.key && o.divisionId !== null).map((o) => ({ divisionId: o.divisionId!, enabled: o.enabled })),
@@ -33,6 +34,7 @@ export const flagRoutes = new Hono<AppEnv>()
   .put("/:key", async (c) => {
     const key = FeatureFlagKey.parse(c.req.param("key"));
     const input = FlagOverrideInput.parse(await c.req.json());
+    if (input.divisionId && flagDef(key)?.orgOnly) return c.json({ error: "org_only" }, 400);
     const { orgId, userId } = c.var.user;
     const d = db(c.env.DB);
     let divisionName = "";

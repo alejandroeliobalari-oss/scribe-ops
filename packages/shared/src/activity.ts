@@ -106,6 +106,8 @@ export const NOTIFICATION_KINDS = [
   "change_requested",
   "meeting_booked",
   "overtime_warning",
+  /** Something failed in Roster (error monitoring, docs/adr/0014); to senior roles. */
+  "system_alert",
   // To Scribes
   "shift_added",
   "shift_removed",

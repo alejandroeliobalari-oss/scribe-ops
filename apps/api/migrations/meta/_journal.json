@@ -106,6 +106,13 @@
       "when": 1797470675830,
       "tag": "0014_feature_flags",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1797471092428,
+      "tag": "0015_security_ops",
+      "breakpoints": true
     }
   ]
 }

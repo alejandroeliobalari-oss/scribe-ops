@@ -214,6 +214,18 @@ _Avoid_: Toggle, experiment, beta
 The check that refuses text and uploads that look like patient information, and warns on text that might be (docs/adr/0013).
 _Avoid_: PHI filter, HIPAA check
 
+**Backup**:
+A copy of Roster's data: nightly to Cloudflare R2 (off until Roster is paid for), or a download of your team's data from Settings > Security (docs/adr/0014).
+_Avoid_: Snapshot, dump
+
+**Retention**:
+How long Roster keeps notifications, processed email ids, the sent email log, automation counts and the Activity Log before deleting them nightly.
+_Avoid_: Purge, cleanup
+
+**Idle Sign-Out**:
+Signing a person out after a set time without using Roster, for shared clinic computers.
+_Avoid_: Timeout, auto-logout
+
 ## Relationships
 
 - A **Site** has many **Providers**; a **Provider** may work at several **Sites**

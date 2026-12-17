@@ -52,3 +52,11 @@ opens with the text ready to turn into Tasks (docs/adr/0008). On a Mac, paste me
 2. Create a Google OAuth client (Web), redirect URI `https://<api>/auth/google/callback`. Set `GOOGLE_CLIENT_ID`, `FIRST_ADMIN_EMAIL`, `APP_URL`, `API_URL` vars and `wrangler secret put GOOGLE_CLIENT_SECRET`.
    In the same Google Cloud project, enable the Gmail, Calendar and Google Sheets APIs (Sheets is read-only, for directory Sheet Sources).
 3. `wrangler d1 migrations apply scribe-ops --remote`, `pnpm --filter @scribe-ops/api deploy`, deploy `apps/web/dist` to Cloudflare Pages with `VITE_API_URL` set.
+
+## Operations
+
+- Settings > Features turns new features on for one Division or everyone (docs/adr/0013).
+- Settings > Security: your devices, Idle Sign-Out, Retention, error alerts, Backups and the Activity Log export (docs/adr/0014).
+- Restoring data: [docs/runbooks/restore.md](docs/runbooks/restore.md). Nightly backups are off until R2 is enabled; D1 Time Travel covers the last 7 days.
+- Errors show in Cloudflare (Workers & Pages > roster > Logs) and under Settings > Security; senior managers get a bell notification and an email.
+- The free plan allows 5 Cron Triggers per account and Roster uses 3: add nightly jobs to `scheduled()` in `apps/api/src/index.ts`, never a new cron.

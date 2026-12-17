@@ -13,6 +13,7 @@ const ERRORS: Record<string, string> = {
   not_invited: "This Google account hasn't been invited to Roster. Ask your admin to add you, then sign in again.",
   unverified: "Google says this account's email isn't verified. Verify it with Google, then try again.",
   state: "The sign-in took too long and expired. Sign in again.",
+  idle: "You were signed out after a while without activity. Sign in again.",
 };
 
 /** Google's "G" mark, per Google's sign-in button guidelines. */

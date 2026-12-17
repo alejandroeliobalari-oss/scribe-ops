@@ -201,6 +201,8 @@ export const Me = z.object({
   divisionIds: z.array(id).nullable(),
   /** Feature flags resolved for this user (flags.ts). */
   flags: z.record(z.string(), z.boolean()),
+  /** Minutes of inactivity before sign-out, or null when Idle sign-out is off (docs/adr/0014). */
+  idleTimeoutMinutes: z.number().nullable(),
 });
 export type Me = z.infer<typeof Me>;
 
