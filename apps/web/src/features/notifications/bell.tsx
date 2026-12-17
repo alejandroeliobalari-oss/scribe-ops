@@ -39,7 +39,8 @@ export function NotificationBell({ className }: { className?: string }) {
         size="icon-sm"
         className={cn("relative", className)}
         onClick={() => setOpen(true)}
-        aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
+        // The label repeats the badge exactly ("9+"), so speech input users can say what they see.
+        aria-label={unread ? `Notifications, ${unread > 9 ? "9+" : unread} unread` : "Notifications"}
         title="Notifications"
       >
         <Bell />

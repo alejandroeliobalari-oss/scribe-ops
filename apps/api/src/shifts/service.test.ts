@@ -12,6 +12,7 @@ const row = {
     precharted: false, notes: null, createdAt: "",
   language: null, genderPreference: null, personalIncentiveCents: null, postNote: null,
   timeOffRequestId: null, coverageOwnerUserId: null, draft: false, closureId: null as string | null, remote: false, publishedAt: null as string | null,
+  openReason: null, openReasonSource: null,
 };
 
 describe("scribeChangeEvents", () => {

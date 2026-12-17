@@ -240,6 +240,29 @@ _Avoid_: Briefing
 A Scribe's private iCalendar feed URL that Google or Apple Calendar subscribes to. Anyone with the link can read it; resetting it revokes the old one.
 _Avoid_: Calendar sync, export
 
+**Open Reason**:
+Why a Shift is open: Call-out, Time off, Departure (the regular Scribe left), New provider or Other. Roster fills it in when it can tell; a manager can change it. Coverage counts open shifts by reason.
+_Avoid_: Gap cause
+
+**Pickup Waitlist**:
+Scribes whose request for a Shift lost. If that Shift opens again, they get it first and alone for a short hold (60 minutes by default), before everyone else hears.
+_Avoid_: Queue, backup list
+
+**Partial Pickup**:
+A Scribe asks for only part of an Open Shift (at least 2 hours). When approved, the Shift is split and the rest stays open.
+_Avoid_: Half shift
+
+**Float Scribe**:
+A Scribe who works across Divisions. Smart Assign ranks them first when a Division's own Scribes can't take a Shift.
+_Avoid_: Floater, PRN
+
+**Follow**:
+A Scribe following a Provider or Site hears about its Open Shifts sooner (up to 60 days ahead) and can choose to hear about nothing else.
+_Avoid_: Subscribe, favorite
+
+**Reply YES**:
+Answering an urgent Open Shift text with YES to claim or request it. Works only when texting is on.
+
 ## Communication
 
 **Announcement**:
@@ -325,6 +348,14 @@ _Avoid_: Error, failure
 **Email Template**:
 Reusable subject and body text, with placeholders, that the Admin manages and edits. Provider Notices, Shift Reminders and booking invites each use a fixed Email Template; the rest are for emails the Admin sends by hand.
 _Avoid_: Canned response, snippet, macro
+
+**Running Late**:
+A Scribe telling their managers they'll be 5, 10, 15 or 30+ minutes late to today's Shift, from the portal. It can also email the clinic's contacts.
+_Avoid_: Tardy notice
+
+**Site Emergency**:
+A Site closed for today (power outage, weather). Roster records a Closure, cancels that day's Shifts there, tells the Scribes and Providers, and shows who has read it.
+_Avoid_: Shutdown, incident
 
 ## Assistant
 

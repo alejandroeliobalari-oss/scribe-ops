@@ -72,6 +72,17 @@ export function CoverageSettingsCard() {
           </fieldset>
 
           <fieldset className="space-y-3">
+            <legend className="mb-1 text-sm font-medium">Pickup waitlist</legend>
+            <div className="space-y-1 sm:max-w-xs">
+              <Label htmlFor="cv-waitlist">Minutes waitlisted scribes get first</Label>
+              <Input id="cv-waitlist" type="number" min={5} max={720} value={s.waitlistHoldMinutes} onChange={num("waitlistHoldMinutes")} />
+              <p className="text-muted-foreground text-xs">
+                Scribes whose request lost are waitlisted. If the shift opens again, only they can take it for this long; then everyone hears about it.
+              </p>
+            </div>
+          </fieldset>
+
+          <fieldset className="space-y-3">
             <legend className="mb-1 text-sm font-medium">Fair First Claim</legend>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1">

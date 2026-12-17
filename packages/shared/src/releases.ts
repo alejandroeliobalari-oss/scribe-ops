@@ -14,6 +14,19 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-17.9.6",
+    title: "Open shifts: follow, waitlist and running late",
+    items: [
+      { for: "scribes", text: "Running late? Tell your managers from your schedule in two taps." },
+      { for: "scribes", text: "Follow a provider or site to hear about their open shifts sooner. In Me, you can choose to hear only about what you follow." },
+      { for: "scribes", text: "Not picked for a shift? You're on its waitlist and get the first chance if it opens again." },
+      { for: "scribes", text: "Can only do part of a shift? Ask for just those hours (2 hours or more)." },
+      { for: "managers", text: "Open shifts show why they're open, and Coverage counts them by reason." },
+      { for: "managers", text: "Mark float scribes; Smart Assign suggests them when a division's own scribes can't take a shift. Same-day suggestions favor scribes who live closer (home ZIP only)." },
+      { for: "managers", text: "Site emergency on Coverage closes a site for today, tells its scribes and providers, and shows who has read it." },
+    ],
+  },
+  {
     id: "2026-12-17.9.5",
     title: "Smarter publishing and planning",
     items: [

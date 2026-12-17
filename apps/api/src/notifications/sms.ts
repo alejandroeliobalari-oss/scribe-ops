@@ -26,10 +26,11 @@ export function smsConfigured(env: Bindings, provider: SmsProvider | null): bool
 }
 
 /** One text, at most 2 segments long. */
-export function smsText(title: string, body: string | null, link: string | null, appUrl: string): string {
+export function smsText(title: string, body: string | null, link: string | null, appUrl: string, ask?: string): string {
   const url = link ? `${appUrl.replace(/\/$/, "")}${link}` : appUrl;
   const main = [title, body].filter(Boolean).join(": ");
-  const tail = ` ${url} Reply STOP to opt out.`;
+  // ask: e.g. "Reply YES to take it." (COM6), kept whole however long the message is.
+  const tail = `${ask ? ` ${ask}` : ""} ${url} Reply STOP to opt out.`;
   return main.slice(0, 300 - tail.length) + tail;
 }
 

@@ -24,6 +24,7 @@ import { useMe } from "@/lib/auth";
 import { useFlag } from "@/lib/flags";
 import { portalError, useOnFile, useKudos, usePortalSites, useProfile, useProfileActions, useStats, useUnavailability } from "./api";
 import { showTour } from "./tour";
+import { FollowSection, HomeZipField } from "./shift-tools";
 import { TrainingSignoffSection } from "./training-signoff";
 
 const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
@@ -73,6 +74,12 @@ export function MePage() {
       <LanguageSection />
       <CalendarSection />
       <PreferencesSection />
+      <Section title={t("Open shift alerts")} description={t("Follow the providers and sites you like working with.")}>
+        <FollowSection />
+      </Section>
+      <Section title={t("Shifts near you")}>
+        <HomeZipField />
+      </Section>
       <UnavailableSection />
       <RecordSection />
       <Section title={t("Help")}>

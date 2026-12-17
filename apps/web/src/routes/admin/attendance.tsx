@@ -32,6 +32,7 @@ import { formatDay, formatTime } from "@/features/calendar/lib";
 import { useFlag } from "@/lib/flags";
 import { useMe } from "@/lib/auth";
 import { ApiError } from "@/lib/api";
+import { RunningLateList } from "@/features/open-shifts/shift-tools";
 import { PayPeriodCloseView, PointsView } from "@/features/payroll/attendance-tabs";
 import { post, useAct, useAttendance, useAttendanceSettings, useFreeClocks, useOvertime, useReliability, useTimesheet } from "@/features/attendance/api";
 
@@ -75,7 +76,8 @@ export function AttendancePage() {
             </TabsTrigger>
           )}
         </TabsList>
-        <TabsContent value="today" className="pt-4">
+        <TabsContent value="today" className="space-y-4 pt-4">
+          <RunningLateList />
           <DayView />
         </TabsContent>
         <TabsContent value="timesheet" className="pt-4">

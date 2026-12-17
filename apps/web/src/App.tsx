@@ -51,6 +51,7 @@ const ProviderSchedulePage = lazy(() => import("@/routes/public/provider").then(
 const ReportsPage = lazy(() => import("@/routes/admin/reports").then((m) => ({ default: m.ReportsPage })));
 const BusinessReviewPage = lazy(() => import("@/routes/admin/business-review").then((m) => ({ default: m.BusinessReviewPage })));
 const PulsePage = lazy(() => import("@/routes/public/provider").then((m) => ({ default: m.PulsePage })));
+const EmergencyPage = lazy(() => import("@/routes/public/provider").then((m) => ({ default: m.EmergencyPage })));
 
 export function App() {
   const me = useMeQuery();
@@ -60,6 +61,9 @@ export function App() {
   const booking = window.location.pathname.match(/^\/book\/([^/]+)\/?$/);
   if (booking) return <BookingPage token={decodeURIComponent(booking[1]!)} />;
   // Provider links (workstream 7): read-only schedule and the monthly pulse, no sign-in.
+  // Site Emergency (docs/adr/0026): a Provider confirms they got the "closed today" notice.
+  const emergencyLink = window.location.pathname.match(/^\/emergency\/([^/]+)\/?$/);
+  if (emergencyLink) return <Suspense fallback={null}><EmergencyPage token={decodeURIComponent(emergencyLink[1]!)} /></Suspense>;
   const providerLink = window.location.pathname.match(/^\/(p|pulse)\/([^/]+)\/?$/);
   if (providerLink) {
     const token = decodeURIComponent(providerLink[2]!);

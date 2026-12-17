@@ -7,7 +7,8 @@
  * few jobs right away and queues the rest in notification_queue; the 5-minute cron drains it.
  */
 import { and, asc, count, eq, inArray, isNull, lt, sql } from "drizzle-orm";
-import { channelsFor, type NotificationKind, type PushPayload } from "@scribe-ops/shared";
+import { channelsFor, shiftIdFromOpenKey, SMS_YES_LINE, type NotificationKind, type PushPayload } from "@scribe-ops/shared";
+import { recordOffer } from "../shift-tools/sms-reply";
 import { db, newId, nowIso, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { deliver } from "../email/outbox";
@@ -116,6 +117,7 @@ export async function runJobs(env: Bindings, jobs: Job[]): Promise<JobResult[]> 
             email: schema.users.email,
             personalEmail: schema.scribes.personalEmail,
             phone: schema.scribes.phone,
+            scribeId: schema.scribes.id,
           })
           .from(schema.users)
           .leftJoin(schema.scribes, eq(schema.scribes.userId, schema.users.id))
@@ -195,7 +197,10 @@ export async function runJobs(env: Bindings, jobs: Job[]): Promise<JobResult[]> 
       results.push({ ok: true });
       continue;
     }
-    const res = await sendSms(env, settings.smsProvider, to, smsText(note.title, note.body, note.link, env.APP_URL));
+    // Reply YES (COM6, docs/adr/0026): an Open Shift text can be answered to take the Shift.
+    const offerShift = note.kind === "open_shift" && person?.scribeId ? shiftIdFromOpenKey(note.dedupeKey) : null;
+    const res = await sendSms(env, settings.smsProvider, to, smsText(note.title, note.body, note.link, env.APP_URL, offerShift ? SMS_YES_LINE : undefined));
+    if (res.ok && offerShift && person?.scribeId) await recordOffer(env, { orgId: note.orgId, scribeId: person.scribeId, userId: note.userId, shiftId: offerShift, phone: to });
     results.push(res.ok ? { ok: true } : { ok: false, error: res.error });
   }
 

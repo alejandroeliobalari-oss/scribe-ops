@@ -35,7 +35,7 @@
       "assets": {
         "directory": "../web/dist",
         "not_found_handling": "single-page-application",
-        "run_worker_first": ["/api/*", "/auth/*", "/live", "/health"]
+        "run_worker_first": ["/api/*", "/auth/*", "/webhooks/*", "/live", "/health"]
       },
       "d1_databases": [
         { "binding": "DB", "database_name": "roster", "database_id": "29268965-0625-43d5-9b32-ee60579e093f", "migrations_dir": "migrations" }
@@ -66,7 +66,7 @@
       "assets": {
         "directory": "../web/dist",
         "not_found_handling": "single-page-application",
-        "run_worker_first": ["/api/*", "/auth/*", "/live", "/health"]
+        "run_worker_first": ["/api/*", "/auth/*", "/webhooks/*", "/live", "/health"]
       },
       "d1_databases": [
         { "binding": "DB", "database_name": "roster-staging", "database_id": "REPLACE_WITH_STAGING_D1_ID", "migrations_dir": "migrations" }

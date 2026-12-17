@@ -46,7 +46,9 @@ import { db, newId, nowIso, schema } from "../db/client";
 import { emitLive } from "../live/hub";
 import { publish } from "../events/bus";
 import { setActivity } from "../activity/middleware";
-import { pickupProblem, recordClaim } from "../coverage/pickup-rules";
+import { blockOf, claimShift, requestShift, tellManagers, type Actor } from "../shift-tools/pickup";
+import { holdsFor } from "../shift-tools/waitlist";
+import { myFollows } from "../shift-tools/follows";
 import { callOutsFromTimeOff } from "../coverage/call-out";
 import { getTimeOffRules } from "../portal/rules";
 import { checkTimeOff, timeOffKind } from "@scribe-ops/shared";
@@ -79,15 +81,7 @@ function me(c: C): string | null {
  * Who may pick up shifts (Ale, 2026-12-17): any active Scribe, at any Site, except one still
  * In Training (before their first solo day) or On Probation. Site Training no longer limits it.
  */
-async function blockFor(c: C, scribeId: string) {
-  const s = await db(c.env.DB)
-    .select({ active: scribes.active, soloFrom: scribes.soloFrom, onProbation: scribes.onProbation })
-    .from(scribes)
-    .where(and(eq(scribes.id, scribeId), eq(scribes.orgId, c.var.user.orgId)))
-    .get();
-  if (!s) return { block: "inactive" as const, soloFrom: null };
-  return { block: pickupBlock(s, dateIn(new Date())), soloFrom: s.soloFrom };
-}
+const blockFor = (c: C, scribeId: string) => blockOf(c.env, c.var.user.orgId, scribeId);
 
 export const portalRoutes = new Hono<AppEnv>()
   .use("*", requireUser("scribe"))
@@ -174,8 +168,17 @@ export const portalRoutes = new Hono<AppEnv>()
           .orderBy(asc(reqs.createdAt))
       : [];
     const myReq = new Map(mine.map((r) => [r.shiftId, { id: r.id, status: r.status }]));
-    const warnings = await warningsForScribe(c.env, c.var.user.orgId, scribeId, ids);
-    const out: PortalPickup[] = rows.map(({ status, postedById, postedByName, ...r }) => ({
+    const [warnings, holds, follows] = await Promise.all([
+      warningsForScribe(c.env, c.var.user.orgId, scribeId, ids),
+      holdsFor(c.env, c.var.user.orgId, ids),
+      myFollows(c.env, c.var.user.orgId, scribeId),
+    ]);
+    // Pickup Waitlist (OPE6): while a reopened Shift is held for the waitlisted, only they see it.
+    const visible = rows.filter((r) => {
+      const h = holds.get(r.id);
+      return !h || h.scribeIds.includes(scribeId);
+    });
+    const out: PortalPickup[] = visible.map(({ status, postedById, postedByName, ...r }) => ({
       ...shiftDetails(r),
       // A Posted Shift is asked for and a manager approves the handoff, except one Posted for
       // time off: the first Scribe to take it covers it (docs/adr/0012).
@@ -183,113 +186,28 @@ export const portalRoutes = new Hono<AppEnv>()
       postedBy: status === "assigned" && postedById ? { scribeId: postedById, name: postedByName ?? "A scribe" } : null,
       myRequest: myReq.get(r.id) ?? null,
       warnings: warnings.get(r.id) ?? [],
+      firstChanceUntil: holds.get(r.id)?.until ?? null,
+      followed: follows.providers.has(r.providerId) || follows.sites.has(r.siteId),
     }));
     return c.json({ blocked: null, soloFrom, shifts: out } satisfies PortalPickups);
   })
 
+  // Asking for and claiming share their rules with Reply YES texts (shift-tools/pickup.ts).
   .post("/pickups/:id/request", async (c) => {
     const scribeId = me(c);
     if (!scribeId) return err(c, 403, "not_a_scribe");
-    const { orgId } = c.var.user;
-    const shiftId = c.req.param("id");
-    const d = db(c.env.DB);
-    const shift = await d
-      .select({
-        status: shifts.status,
-        fillMode: shifts.fillMode,
-        endsAt: shifts.endsAt,
-        scribeId: shifts.scribeId,
-        postedAt: shifts.postedAt,
-        timeOffRequestId: shifts.timeOffRequestId,
-      })
-      .from(shifts)
-      .where(and(eq(shifts.id, shiftId), eq(shifts.orgId, orgId), published()))
-      .get();
-    if (!shift) return err(c, 404, "not_found");
-    const posted = shift.status === "assigned" && !!shift.postedAt && shift.scribeId !== scribeId;
-    if ((shift.status !== "open" && !posted) || hasEnded(shift.endsAt)) return err(c, 409, "not_open");
-    if (posted && shift.timeOffRequestId) return err(c, 409, "claim_instead");
-    if (shift.status === "open" && shift.fillMode !== "request") return err(c, 409, "wrong_fill_mode");
-    const { block } = await blockFor(c, scribeId);
-    if (block) return err(c, 403, block);
-
-    const existing = await d
-      .select({ id: reqs.id })
-      .from(reqs)
-      .where(and(eq(reqs.shiftId, shiftId), eq(reqs.scribeId, scribeId), eq(reqs.status, "pending")))
-      .get();
-    if (existing) return c.json({ id: existing.id, status: "pending" });
-    const problem = await pickupProblem(c.env, orgId, scribeId, shiftId, "request");
-    if (problem) return err(c, problem.status, problem.error, problem.message);
-    const warnings = await warningsFor(c.env, orgId, scribeId, shiftId);
-    if (warnings.some((w) => BLOCKING_WARNINGS.includes(w.kind))) return err(c, 409, "conflict");
-    // Provider needs (Spanish speaker, gender preference) limit portal pickups; admins can still assign anyone.
-    const need = warnings.find((w) => w.kind === "needs");
-    if (need) return err(c, 409, "needs", need.message);
-    const row = { id: newId("srq"), orgId, shiftId, scribeId, status: "pending" as const };
-    await d.insert(reqs).values(row);
-    live(c, "shift_request", row.id, "create");
-    // Approve or deny straight from the bell or the phone notification (MOB1).
-    tellManagers(c, "pickup_requested", `${c.var.user.name} asked to pick up a shift`, shiftId, warnings, [
-      { action: "approve", title: "Approve", path: `/api/open-shifts/requests/${row.id}/approve` },
-      { action: "deny", title: "Deny", path: `/api/open-shifts/requests/${row.id}/deny` },
-    ]);
-    return c.json({ id: row.id, status: row.status }, 201);
+    const res = await requestShift(c.env, actor(c), scribeId, c.req.param("id"));
+    if (!res.ok) return c.json({ error: res.error, ...(res.message ? { message: res.message } : {}) }, res.status);
+    if (res.kind !== "requested") return c.json(res);
+    return c.json({ id: res.requestId, status: "pending" as const }, res.existing ? 200 : 201);
   })
 
   .post("/pickups/:id/claim", async (c) => {
     const scribeId = me(c);
     if (!scribeId) return err(c, 403, "not_a_scribe");
-    const { orgId } = c.var.user;
     const shiftId = c.req.param("id");
-    const d = db(c.env.DB);
-    const { block } = await blockFor(c, scribeId);
-    if (block) return err(c, 403, block);
-    const problem = await pickupProblem(c.env, orgId, scribeId, shiftId, "claim");
-    if (problem) return err(c, problem.status, problem.error, problem.message);
-    const warnings = await warningsFor(c.env, orgId, scribeId, shiftId);
-    if (warnings.some((w) => BLOCKING_WARNINGS.includes(w.kind))) return err(c, 409, "conflict");
-    // Provider needs (Spanish speaker, gender preference) limit portal pickups; admins can still assign anyone.
-    const need = warnings.find((w) => w.kind === "needs");
-    if (need) return err(c, 409, "needs", need.message);
-    const target = await d
-      .select({ status: shifts.status, fillMode: shifts.fillMode, scribeId: shifts.scribeId, postedAt: shifts.postedAt, torId: shifts.timeOffRequestId })
-      .from(shifts)
-      .where(and(eq(shifts.id, shiftId), eq(shifts.orgId, orgId)))
-      .get();
-    if (!target) return err(c, 404, "not_found");
-    // A Shift Posted for time off: the poster still holds it until this claim moves it.
-    const forTimeOff = target.status === "assigned" && !!target.postedAt && !!target.torId && !!target.scribeId && target.scribeId !== scribeId;
-    const fromScribeId = forTimeOff ? target.scribeId : null;
-    // One statement, so the first claim wins and later ones match no row.
-    const claimed = await d
-      .update(shifts)
-      .set({ scribeId, status: "assigned", filledAt: nowIso(), postedAt: null })
-      .where(
-        and(
-          eq(shifts.id, shiftId),
-          eq(shifts.orgId, orgId),
-          notOver,
-          published(),
-          fromScribeId
-            ? and(eq(shifts.status, "assigned"), eq(shifts.scribeId, fromScribeId), isNotNull(shifts.postedAt), isNotNull(shifts.timeOffRequestId))
-            : and(eq(shifts.status, "open"), eq(shifts.fillMode, "first_claim")),
-        ),
-      )
-      .returning({ id: shifts.id });
-    if (!claimed[0]) {
-      if (!forTimeOff && target.status === "open" && target.fillMode !== "first_claim") return err(c, 409, "wrong_fill_mode");
-      if (forTimeOff || target.status !== "open") return err(c, 409, "already_filled");
-      return err(c, 409, "not_open");
-    }
-    await d.update(reqs).set({ status: "denied" }).where(and(eq(reqs.shiftId, shiftId), eq(reqs.status, "pending")));
-    const ev = { env: c.env, orgId };
-    publish(c.executionCtx, ev, { type: "shift.scribe_changed", shiftId, fromScribeId, toScribeId: scribeId, actorUserId: c.var.user.userId });
-    if (!fromScribeId) publish(c.executionCtx, ev, { type: "shift.filled", shiftId, scribeId });
-    if (!fromScribeId) c.executionCtx.waitUntil(recordClaim(c.env, orgId, scribeId, shiftId));
-    publish(c.executionCtx, ev, { type: "shift.picked_up", shiftId, scribeId, fromScribeId });
-    live(c, "shift", shiftId);
-    tellManagers(c, "shift_claimed", fromScribeId ? `${c.var.user.name} covered a shift for time off` : `${c.var.user.name} picked up an open shift`, shiftId, warnings);
+    const res = await claimShift(c.env, actor(c), scribeId, shiftId);
+    if (!res.ok) return c.json({ error: res.error, ...(res.message ? { message: res.message } : {}) }, res.status);
     return c.json({ shiftId, scribeId });
   })
 
@@ -317,7 +235,7 @@ export const portalRoutes = new Hono<AppEnv>()
       .returning({ id: shifts.id });
     if (!res[0]) return err(c, 409, "not_your_shift");
     live(c, "shift", id);
-    tellManagers(c, "shift_posted", `${c.var.user.name} posted a shift for pickup`, id, []);
+    tellManagers(c.env, actor(c), "shift_posted", `${c.var.user.name} posted a shift for pickup`, id, []);
     c.executionCtx.waitUntil(notifyOpenShift(c.env, c.var.user.orgId, id, scribeId));
     return c.json({ id, posted: true });
   })
@@ -399,22 +317,8 @@ export const portalRoutes = new Hono<AppEnv>()
     return c.body(null, 204);
   });
 
-/** Tells the managers what a Scribe did, with any Shift Warnings (e.g. overtime). */
-function tellManagers(
-  c: C,
-  kind: "pickup_requested" | "shift_claimed" | "shift_posted" | "time_off_requested",
-  title: string,
-  shiftId: string,
-  warnings: ShiftWarning[],
-  actions?: NotificationAction[],
-) {
-  const { orgId } = c.var.user;
-  const link = kind === "shift_claimed" ? "/" : "/open-shifts";
-  c.executionCtx.waitUntil(
-    (async () => {
-      const label = ((await shiftLabel(db(c.env.DB), orgId, shiftId)) ?? "").replace(/ · [^·]+$/, "");
-      const warn = warnings.length ? ` ⚠ ${warnings.map((w) => w.message).join("; ")}` : "";
-      await notify(c.env, { orgId, to: { managersOfShift: shiftId }, kind, title, body: `${label}${warn}`, link, dedupeKey: `${kind}:${shiftId}:${c.var.user.userId}:${Date.now()}`, actions });
-    })(),
-  );
+/** The signed-in Scribe as the actor of a pickup (shift-tools/pickup.ts). */
+function actor(c: C): Actor {
+  const { orgId, userId, name } = c.var.user;
+  return { orgId, userId, name, exec: c.executionCtx };
 }

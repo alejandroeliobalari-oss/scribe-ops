@@ -24,6 +24,7 @@ import { portalError, useMySchedule, usePortalActions } from "./api";
 import { PortalCoverageCards, ShiftCoverageActions } from "@/features/open-shifts/portal-coverage";
 import { HoursCard, PrepCardView, TrainingCard } from "./schedule-cards";
 import { ClockCard } from "./clock";
+import { EmergencyBanner, RunningLate } from "./shift-tools";
 
 export function SchedulePage() {
   const t = useT();
@@ -39,6 +40,7 @@ export function SchedulePage() {
   return (
     <div className="space-y-4">
       <PageHeader title={t("My schedule")} />
+      <EmergencyBanner />
       <PortalCoverageCards />
       {!me.scribeId ? (
         <Card>
@@ -130,7 +132,8 @@ function ShiftRow({ shift: s }: { shift: PortalShift }) {
       </div>
 
       {!cancelled && (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <RunningLate shift={s} />
           {s.timeOff ? (
             <Button size="sm" variant="outline" asChild>
               <Link to="/time-off">{s.timeOff.status === "pending_leave" ? t("See leave notice") : t("See time off request")}</Link>

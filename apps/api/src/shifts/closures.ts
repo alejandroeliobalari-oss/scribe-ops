@@ -77,7 +77,9 @@ export async function createClosure(
   input: ClosureInput & { affected: "cancel" | "keep"; siteId: string | null; providerId: string | null },
   scope: ProviderScope,
   actorUserId?: string,
-): Promise<{ closure: ClosureView; cancelled: number; kept: number }> {
+  /** Site Emergency (COM1) tells people itself, with read tracking: skip the usual notices. */
+  opts: { quiet?: boolean } = {},
+): Promise<{ closure: ClosureView; cancelled: number; kept: number; affected: { id: string; scribeId: string | null; providerId: string }[] }> {
   const d = db(env.DB);
   const id = newId("cls");
   await d.insert(c).values({
@@ -92,7 +94,8 @@ export async function createClosure(
   });
   const closure = (await getClosure(d, orgId, id))!;
   const affected = await coveredShifts(d, orgId, closure, scope);
-  if (input.affected === "keep" || !affected.length) return { closure, cancelled: 0, kept: affected.length };
+  const touched = affected.map((r) => ({ id: r.id, scribeId: r.scribeId, providerId: r.providerId }));
+  if (input.affected === "keep" || !affected.length) return { closure, cancelled: 0, kept: affected.length, affected: touched };
 
   // Cancelling a generated Shift makes it an exception, so the generator leaves it cancelled.
   const generated = affected.filter((r) => r.patternId);
@@ -103,6 +106,7 @@ export async function createClosure(
     await d.update(t).set({ patternStartsAt: r.startsAt }).where(and(eq(t.orgId, orgId), eq(t.id, r.id)));
   }
 
+  if (opts.quiet) return { closure, cancelled: affected.length, kept: 0, affected: touched };
   // One notification per Scribe who lost published Shifts.
   const byScribe = new Map<string, number>();
   for (const r of affected) if (r.scribeId && !r.draft) byScribe.set(r.scribeId, (byScribe.get(r.scribeId) ?? 0) + 1);
@@ -119,7 +123,7 @@ export async function createClosure(
       exceptUserId: actorUserId,
     });
   }
-  return { closure, cancelled: affected.length, kept: 0 };
+  return { closure, cancelled: affected.length, kept: 0, affected: touched };
 }
 
 /**

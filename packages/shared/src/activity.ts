@@ -179,6 +179,13 @@ export const NOTIFICATION_KINDS = [
   // Reports, AI and admin tools (workstream 8)
   /** An automation rule a manager set up (docs/adr/0022). */
   "automation_rule",
+  // Open shifts and coverage, round two (workstream 2, docs/adr/0026)
+  /** A Scribe said they're running late. To the Shift's managers. */
+  "running_late",
+  /** A Site closed for today (Site Emergency). To affected Scribes. */
+  "site_emergency",
+  /** A Shift a Scribe was waitlisted for opened again: they get the first chance. */
+  "waitlist_offer",
   // Scheduling and calendar, round two (workstream 1, docs/adr/0025)
   /** To a Scribe: what changed on their schedule since the last publish (SCH2). */
   "schedule_changed",

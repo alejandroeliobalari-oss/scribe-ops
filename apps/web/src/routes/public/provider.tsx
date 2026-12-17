@@ -233,3 +233,51 @@ export function PulsePage({ token }: { token: string }) {
     </Frame>
   );
 }
+
+/** Site Emergency (COM1, docs/adr/0026): a Provider confirms they got the "site closed today" notice. */
+export function EmergencyPage({ token }: { token: string }) {
+  useDocumentTitle("Site closed today");
+  const path = `/api/public/emergency/${encodeURIComponent(token)}`;
+  const q = useQuery({
+    queryKey: ["public-emergency", token],
+    queryFn: () => get<{ siteName: string; date: string; message: string; providerName: string; readAt: string | null }>(path),
+    retry: false,
+  });
+  // A POST, not the page load: email scanners open links, and that mustn't count as read.
+  const ack = useMutation({ mutationFn: () => post(path, {}) });
+  const done = ack.isSuccess || !!q.data?.readAt;
+  const day = q.data
+    ? new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }).format(new Date(`${q.data.date}T12:00:00Z`))
+    : "";
+  return (
+    <Frame>
+      {q.isPending && <Skeleton className="h-40" />}
+      {q.isError && <DeadLink />}
+      {q.data && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg leading-snug">
+              <h1>
+                {q.data.siteName} is closed {day}
+              </h1>
+            </CardTitle>
+            <CardDescription>For {q.data.providerName}. Your scribe shifts there are cancelled for the day.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-sm whitespace-pre-wrap">{q.data.message}</p>
+            {done ? (
+              <p className="text-success text-sm font-medium" role="status">
+                Thanks. The scribe team can see you got this.
+              </p>
+            ) : (
+              <Button className="w-full sm:w-auto" loading={ack.isPending} onClick={() => ack.mutate()}>
+                I got this
+              </Button>
+            )}
+            {ack.isError && <p className="text-destructive text-sm">Couldn't send. Try again.</p>}
+          </CardContent>
+        </Card>
+      )}
+    </Frame>
+  );
+}

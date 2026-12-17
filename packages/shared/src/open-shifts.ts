@@ -5,6 +5,7 @@
 import { z } from "zod";
 import { describeIncentive, FillMode, formatIncentive, RequestStatus } from "./domain";
 import { ShiftWarning } from "./activity";
+import { OpenReason } from "./shift-tools";
 
 const id = z.string().min(1);
 
@@ -47,6 +48,10 @@ export const OpenShiftView = z.object({
   postedBy: z.object({ scribeId: id, name: z.string() }).nullable(),
   /** Advance time off: the Chief Scribe responsible for finding coverage. */
   coverageOwner: z.string().nullable(),
+  /** Why it's open (OPE7, managers only). */
+  openReason: OpenReason.optional(),
+  /** Scribes on its Pickup Waitlist (OPE6, managers only). */
+  waitlist: z.number().optional(),
 }).merge(ShiftDetails);
 export type OpenShiftView = z.infer<typeof OpenShiftView>;
 
@@ -60,6 +65,8 @@ export const ShiftRequestView = z.object({
   createdAt: z.string(),
   /** Conflicts, time off and overtime if this Scribe got the Shift. */
   warnings: z.array(ShiftWarning).default([]),
+  /** Partial Pickup (OPE11): the part the Scribe offers to take; null = the whole Shift. */
+  part: z.object({ startsAt: z.string(), endsAt: z.string() }).nullable().optional(),
 });
 export type ShiftRequestView = z.infer<typeof ShiftRequestView>;
 
@@ -106,6 +113,10 @@ export const PortalPickup = OpenShiftView.extend({
   myRequest: z.object({ id, status: RequestStatus }).nullable(),
   /** What taking it would mean for me: a conflict blocks it; overtime and time off only warn. */
   warnings: z.array(ShiftWarning).default([]),
+  /** Pickup Waitlist (OPE6): I'm waitlisted and it's mine to take first until this time. */
+  firstChanceUntil: z.string().nullable().optional(),
+  /** I follow its Provider or Site (OPE5). */
+  followed: z.boolean().optional(),
 });
 export type PortalPickup = z.infer<typeof PortalPickup>;
 
