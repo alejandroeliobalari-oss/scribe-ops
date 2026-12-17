@@ -242,6 +242,20 @@ _Avoid_: Validation, error
 **Not in Sheet**:
 Flag on a Site, Provider or Scribe that was matched to a Sheet Source before and is missing from it now. Never deactivated automatically.
 
+**Humanity Import**:
+Bringing Scribes (Humanity's Staff export) and future Shifts (its Shifts export) into Roster from CSV files, after a preview. Only adds; never overwrites or deletes.
+_Avoid_: Sync, migration
+
+**Parallel-Run Check**:
+A read-only comparison of a Humanity Shifts export with Roster for a date range, listing Shifts only in one system, with a different Scribe, or at a different time. Shown as "Compare with Humanity".
+_Avoid_: Reconciliation, diff
+
+**Possible Duplicate**:
+Two Scribes, Providers or Sites that look like the same one: same email or phone, the same name written differently, or names one typo apart. Shown for a person to fix; never merged automatically.
+
+**Export**:
+A download of a list as CSV, or a copy opened as a new Google Sheet. The Full Data Export is every table the organization owns, one CSV each, in a zip.
+
 ## Relationships
 
 - A **Site** has many **Providers**; a **Provider** may work at several **Sites**

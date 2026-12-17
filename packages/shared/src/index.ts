@@ -14,3 +14,5 @@ export * from "./activity";
 export * from "./time-off";
 export * from "./calendar";
 export * from "./coverage";
+export * from "./export";
+export * from "./humanity";

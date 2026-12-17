@@ -3,6 +3,7 @@
  * automation counts with estimated hours saved, and the "Leaving soon" card.
  * Owned by workstream: Directories, documents and metrics.
  */
+import { ExportButton } from "@/features/export/export-button";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AUTOMATION_KINDS, MINUTES_SAVED_PER_AUTOMATION, type AutomationKind, type HoursRow, type MetricsSummary } from "@scribe-ops/shared";
@@ -56,7 +57,28 @@ export function MetricsPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Metrics" description="How well shifts are covered and how much admin time automation saves." />
+      <PageHeader
+        title="Metrics"
+        description="How well shifts are covered and how much admin time automation saves."
+        actions={
+          m && (
+            <ExportButton
+              table={() => ({
+                title: `Metrics ${range.from} to ${range.to}`,
+                columns: ["Group", "Name", "Shifts", "Hours"],
+                rows: [
+                  ["Total", "All shifts", m.shifts.total, null],
+                  ["Total", "Assigned", m.shifts.assigned, null],
+                  ["Total", "Open", m.shifts.open, null],
+                  ...m.hoursByScribe.map((r) => ["Scribe", r.name, r.shifts, r.hours]),
+                  ...m.hoursBySite.map((r) => ["Site", r.name, r.shifts, r.hours]),
+                  ...m.weekly.map((w) => ["Week of", w.weekStart, w.total, null]),
+                ],
+              })}
+            />
+          )
+        }
+      />
 
       <div className="flex flex-wrap items-center gap-2">
         <ToggleGroup aria-label="Date range">

@@ -21,6 +21,8 @@ export const GOOGLE_SCOPES = [
   "https://www.googleapis.com/auth/calendar.events",
   /** Read-only: Google Sheet sources for the Provider directory and Scribe roster (sheets/). */
   "https://www.googleapis.com/auth/spreadsheets.readonly",
+  /** Only files Roster creates: "Open in Google Sheets" exports (export/sheets.ts). */
+  "https://www.googleapis.com/auth/drive.file",
 ] as const;
 
 export class GoogleNotConnectedError extends Error {

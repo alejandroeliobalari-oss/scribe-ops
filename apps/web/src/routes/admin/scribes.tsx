@@ -2,6 +2,7 @@
  * Scribe directory (admin only): contact details incl. personal email and phone, Last Day Available,
  * and the Site Training editor. Owned by workstream: Directories, documents and metrics.
  */
+import { ExportButton } from "@/features/export/export-button";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Plus, Users, X } from "lucide-react";
@@ -62,12 +63,15 @@ export function ScribesPage() {
         actions={
           canEdit ? (
             <div className="flex gap-2">
+              <ExportButton dataset="scribes" />
               <SheetButton />
               <Button onClick={() => (setSelection({ mode: "new" }), revealEditor())}>
                 <Plus /> Add scribe
               </Button>
             </div>
-          ) : undefined
+          ) : (
+            <ExportButton dataset="scribes" />
+          )
         }
       />
       <div className="flex flex-wrap items-center gap-3">

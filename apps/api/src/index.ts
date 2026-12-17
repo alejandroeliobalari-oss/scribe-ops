@@ -30,6 +30,8 @@ import { calendarRoutes } from "./routes/calendar";
 import { coverageRoutes } from "./routes/coverage";
 import { coveragePortalRoutes } from "./routes/coverage-portal";
 import { COVERAGE_CRON, runCoverageCron } from "./coverage/cron";
+import { importRoutes } from "./routes/import";
+import { exportRoutes } from "./routes/export";
 import { activityMiddleware } from "./activity/middleware";
 import { EMAIL_CRON, runEmailCron } from "./email/cron";
 import "./events/subscribers";
@@ -85,7 +87,9 @@ const api = new Hono<AppEnv>()
   .route("/time-off", timeOffRoutes)
   .route("/schedule", scheduleRoutes)
   .route("/calendar", calendarRoutes)
-  .route("/coverage", coverageRoutes);
+  .route("/coverage", coverageRoutes)
+  .route("/import", importRoutes)
+  .route("/export", exportRoutes);
 app.route("/api", api);
 
 export type Api = typeof api;
