@@ -16,4 +16,10 @@ Workstream 1 of the ideas build (2026-12-17). Ale wants Roster to cost nothing t
 
 **Crons.** The free plan allows 5 Cron Triggers per account, and Roster uses 3. New nightly jobs run inside the existing daily trigger, and a staging Worker must not add crons.
 
+**Staging.** `env.staging` is a second Worker (roster-staging) with its own D1 database and no crons, deployed by hand with `pnpm deploy:staging` (docs/runbooks/staging.md). Merges to main still publish live only; browser tests now also gate that publish.
+
+**Browser tests.** e2e/ runs the key flows (sign-in, pickup, time off, announcements, settings) in Chromium on desktop and phone sizes against a fresh local database, with an axe WCAG 2.2 AA check on every page. Tenant isolation tests call every API route as another org's people and fail if any of its rows come back.
+
+**What's new.** A small panel lists the latest release notes (packages/shared/src/releases.ts) once per person, worded for managers or scribes, behind the "What's new panel" Feature Flag (on by default).
+
 Considered and rejected: Sentry or another error service (new vendor and account), Cloudflare's Rate Limiting binding (extra config per environment for one public page), and storing backups in D1 itself (a bad migration would take the backups with it).
