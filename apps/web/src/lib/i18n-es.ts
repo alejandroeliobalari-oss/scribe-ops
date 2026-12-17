@@ -32,6 +32,7 @@ export const ES: Record<string, string> = {
   "EHR": "Expediente electrónico (EHR)",
   "Next shift": "Próximo turno",
   "Precharted": "Pre-documentado",
+  "Remote": "Remoto",
   "Speaks {language}": "Habla {language}",
   "Provider preferences": "Preferencias del proveedor",
   "Couldn't open that document. Try again.": "No se pudo abrir el documento. Inténtalo de nuevo.",

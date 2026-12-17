@@ -110,6 +110,7 @@ export const portalRoutes = new Hono<AppEnv>()
         incentiveCents: shifts.incentiveCents,
         incentiveNote: shifts.incentiveNote,
         precharted: shifts.precharted,
+        remote: shifts.remote,
         ...detailColumns,
         timeOffStatus: tor.status,
       })
@@ -149,6 +150,7 @@ export const portalRoutes = new Hono<AppEnv>()
         incentiveCents: shifts.incentiveCents,
         incentiveNote: shifts.incentiveNote,
         precharted: shifts.precharted,
+        remote: shifts.remote,
         status: shifts.status,
         postedById: shifts.scribeId,
         postedByName: scribes.name,

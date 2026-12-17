@@ -42,6 +42,7 @@ export function shiftViewQuery(d: DB, where: SQL | undefined) {
       postedAt: t.postedAt,
       draft: t.draft,
       closureId: t.closureId,
+      remote: t.remote,
     })
     .from(t)
     .innerJoin(schema.providers, eq(schema.providers.id, t.providerId))
@@ -134,6 +135,7 @@ export async function updateShift(
     incentiveCents: patch.incentiveCents === undefined ? before.incentiveCents : patch.incentiveCents,
     incentiveNote: patch.incentiveNote === undefined ? before.incentiveNote : patch.incentiveNote || null,
     precharted: patch.precharted ?? before.precharted,
+    remote: patch.remote ?? before.remote,
     language: patch.language === undefined ? before.language : patch.language || null,
     genderPreference: patch.genderPreference === undefined ? before.genderPreference : patch.genderPreference,
     isException: before.patternId ? true : before.isException,

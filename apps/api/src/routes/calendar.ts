@@ -43,6 +43,7 @@ import { publish } from "../events/bus";
 import type { AppEnv } from "../env";
 import { coveredShifts, createClosure, deleteClosure, getClosure, listClosures } from "../shifts/closures";
 import { publishThrough, publishingState, startDrafting } from "../shifts/publishing";
+import { sendChangeNotices } from "../shifts/change-notices";
 import { bulkEdit, copyShifts, splitShift, undoEdits } from "../shifts/bulk";
 import { generateAll } from "../shifts/generate";
 import { badRequest } from "../shifts/service";
@@ -141,6 +142,9 @@ export const calendarRoutes = new Hono<AppEnv>()
     if (event.shiftIds.length) {
       publish(c.executionCtx, { env: c.env, orgId }, { type: "schedule.published", through, ...event, actorUserId: c.var.user.userId });
       c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "shift", id: "publish", op: "update" }));
+    } else {
+      // No new drafts: publishing again only tells Scribes what changed since the last publish (SCH2).
+      result.scribesNotified = await sendChangeNotices(c.env, orgId, { through, newShiftIds: [], actorUserId: c.var.user.userId });
     }
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "schedule_settings", id: orgId, op: "update" }));
     return c.json(result);

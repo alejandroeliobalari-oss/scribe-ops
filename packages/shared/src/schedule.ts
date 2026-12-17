@@ -39,6 +39,8 @@ export const ShiftPatch = z
     incentiveCents: IncentiveCents.nullable(),
     incentiveNote: IncentiveNote.nullable(),
     precharted: z.boolean(),
+    /** Virtual (remote) Shift (SCH6). */
+    remote: z.boolean(),
     /** Overrides of the Provider's language and gender preference for this Shift; null = the Provider's. */
     language: z.string().trim().max(40).nullable(),
     genderPreference: z.enum(["female", "male"]).nullable(),
@@ -81,6 +83,8 @@ export interface ShiftView {
   draft: boolean;
   /** The Closure that cancelled this Shift, if one did. */
   closureId: string | null;
+  /** Virtual (remote) Shift (SCH6, docs/adr/0025). */
+  remote: boolean;
 }
 
 /** A Weekly Pattern with the names the patterns list shows. */
@@ -100,6 +104,8 @@ export interface WeeklyPatternView {
   endTime: string;
   validFrom: string;
   validUntil: string | null;
+  /** Virtual (remote): every Shift it makes is remote (SCH6). */
+  remote: boolean;
 }
 
 /** Choices for the calendar filters and edit forms (admin only). */

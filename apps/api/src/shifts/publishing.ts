@@ -15,6 +15,7 @@ import { notify } from "../notifications/notify";
 import { sendProviderNotice } from "../email/notices";
 import { subscribe } from "../events/bus";
 import { publishedThroughOf } from "./generate";
+import { sendChangeNotices } from "./change-notices";
 
 const t = schema.shifts;
 /** D1 allows 100 bound parameters per statement. */
@@ -72,7 +73,9 @@ export async function publishThrough(
   const rows = await draftsThrough(d, orgId, through);
   const ids = rows.map((r) => r.id);
   await updateIds(d, orgId, ids, { draft: false });
-  const nextThrough = opts.keepDrafting ? through : null;
+  // Publishing again through an earlier date (to send changes) never pulls the published date back.
+  const current = opts.keepDrafting ? await publishedThroughOf(d, orgId) : null;
+  const nextThrough = opts.keepDrafting ? (current && through && current > through ? current : through) : null;
   await setPublishedThrough(d, orgId, nextThrough);
   const live = rows.filter((r) => r.status !== "cancelled");
   const scribeIds = [...new Set(live.flatMap((r) => (r.scribeId ? [r.scribeId] : [])))];
@@ -90,25 +93,17 @@ export async function startDrafting(d: DB, orgId: string, publishedThrough: stri
 const longDate = (date: string) =>
   new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
 
-/** One notification per Scribe with Shifts in what was published, one about new Open Shifts, and Provider Notices for soon-unfilled ones. */
+/**
+ * One notice per Scribe with only what changed on their schedule (SCH2, shifts/change-notices.ts),
+ * one about new Open Shifts, and Provider Notices for soon-unfilled ones.
+ */
 export async function announcePublished(
   env: Bindings,
   orgId: string,
-  e: { through: string; openShiftIds: string[]; scribeIds: string[]; actorUserId?: string },
+  e: { through: string; shiftIds?: string[]; openShiftIds: string[]; scribeIds: string[]; actorUserId?: string },
 ): Promise<void> {
   const when = e.through === "all" ? "" : ` through ${longDate(e.through)}`;
-  if (e.scribeIds.length) {
-    await notify(env, {
-      orgId,
-      to: { scribeIds: e.scribeIds },
-      kind: "schedule_published",
-      title: `Your schedule${when} is out`,
-      body: "New shifts were added to your schedule. Check them in Roster.",
-      link: "/",
-      dedupeKey: `published:${e.through}:${dateIn(new Date())}`,
-      exceptUserId: e.actorUserId,
-    });
-  }
+  await sendChangeNotices(env, orgId, { through: e.through, newShiftIds: e.shiftIds ?? [], actorUserId: e.actorUserId });
   if (e.openShiftIds.length) {
     const d = db(env.DB);
     const today = dateIn(new Date());
