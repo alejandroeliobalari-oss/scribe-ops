@@ -22,6 +22,7 @@ GitHub Projects boards need an API this setup can't reach, so the board is label
 |---|---|---|
 | Inbox | `status: inbox` | New, not triaged |
 | Needs answer | `status: needs answer` | A question is waiting on Ale |
+| Awaiting OK | `status: awaiting OK` | Bigger change: spec waits for Ale's OK |
 | Ready | `status: ready` | Spec written, queued |
 | Building | `status: building` | PR being built |
 | Review | `status: review` | Draft PR open for Ale |
@@ -40,9 +41,19 @@ Exactly one `status:` label at a time. Also set one `kind:` label (`bug`, `chang
    - Split a list of unrelated asks into separate issues (each links back), then close the original as split.
    - Post one **Spec** comment (format below). Keep Ale's words quoted at the top; never edit Ale's issue body.
    - Anything unclear: put the questions in the spec's "Questions" section, post each question to Ale in the project
-     thread as a decision card (2 to 4 options, one recommended), label `status: needs answer`. Otherwise `status: ready`.
-3. **Answers**: for `status: needs answer`, look for Ale's answer (a card choice in the thread or a reply on the
-   issue). Record it as a comment ("Answer: ..."), update the spec, move to `status: ready`.
+     thread as a decision card (2 to 4 options, one recommended), label `status: needs answer`.
+   - **Refine before building.** Stress-test the spec in the style of the `supermatt:grilling` skill: edge cases,
+     who sees it (admin / chief / scribe), phone layout, what happens to existing data, conflicts with ADRs.
+     Fold the answers you can find in the code into the spec; turn the rest into questions. Fill in **Gaps** and
+     **Suggested improvements** (look at nearby screens, open issues and the round-two ideas for related work).
+     Ask about improvements on the same card as the spec (or a card of their own for a small change); build only
+     the ones Ale picks or ticks on the issue.
+   - **Size gate (Ale's choice):** *small* = text, labels, layout/styling, a bug fix, or a tweak inside one screen
+     with no new table, route or permission. Small and no questions -> `status: ready`. Anything bigger (new
+     feature, new screen, migration, permission or notification change) -> `status: awaiting OK` and an
+     "Approve this spec?" card in the project thread (Approve / Change it / Drop it). Build only after Approve.
+3. **Answers**: for `status: needs answer` or `status: awaiting OK`, look for Ale's answer (a card choice in the thread or a reply on the
+   issue). Record it as a comment ("Answer: ..."), update the spec, move to `status: ready` (a bigger change answered with questions still needs its Approve).
 4. **Build** `status: ready` items, oldest first, at most 3 PRs per run:
    - Label `status: building`. One PR per change (or per group of related issues), on its own branch
      `claude/inbox-<issue>-<slug>` from latest `main` (Ale chose this). Follow README "Rules that never bend", CONTRIBUTING.md,
@@ -74,6 +85,10 @@ Exactly one `status:` label at a time. Also set one `kind:` label (`bug`, `chang
 **Done when:**
 - [ ] testable check
 - [ ] works at phone width (390px)
+**Gaps:** things the request didn't mention but the change needs to work well (empty states, phone layout,
+who can see it, what happens to existing data, error messages). These are built as part of the change.
+**Suggested improvements:** (up to 3) related ideas that would make it better. Not built unless Ale picks them:
+- [ ] improvement 1 (why it helps)
 **Out of scope:** ...
 **Questions:** (or "None")
 **Grouped with:** #... (or "None")

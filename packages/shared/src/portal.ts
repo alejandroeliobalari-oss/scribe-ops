@@ -346,7 +346,7 @@ export const ImpactShift = z.object({
 export type ImpactShift = z.infer<typeof ImpactShift>;
 
 export const TimeOffImpact = z.object({
-  kind: z.enum(["advance", "short", "call_out"]),
+  kind: z.enum(["advance", "short", "call_out", "leave"]),
   /** Set when the request can't be made, e.g. "loa_required" or "blackout". */
   problem: z.string().nullable(),
   blackout: z.object({ label: z.string(), startDate: isoDate, endDate: isoDate }).nullable(),
@@ -356,7 +356,15 @@ export const TimeOffImpact = z.object({
 });
 export type TimeOffImpact = z.infer<typeof TimeOffImpact>;
 
-export const TimeOffPreviewInput = z.object({ startDate: isoDate, endDate: isoDate });
+export const TimeOffPreviewInput = z.object({
+  startDate: isoDate,
+  endDate: isoDate,
+  /** Partial day (OFF2). */
+  startTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().optional(),
+  endTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().optional(),
+  /** A Leave of Absence (OFF4). */
+  leave: z.boolean().optional(),
+});
 
 // ---------------------------------------------------------------------------
 // Time off on the admin calendar (OFF4).
@@ -369,8 +377,8 @@ export const CalendarTimeOff = z.object({
       scribeName: z.string(),
       startDate: isoDate,
       endDate: isoDate,
-      kind: z.enum(["advance", "short", "call_out"]),
-      status: z.enum(["finding_coverage", "approved"]),
+      kind: z.enum(["advance", "short", "call_out", "leave"]),
+      status: z.enum(["finding_coverage", "pending_leave", "approved"]),
     }),
   ),
   unavailable: z.array(RecurringUnavailability.extend({ scribeName: z.string() })),

@@ -293,3 +293,44 @@ export function describeWeekdays(weekdays: number[]): string {
   if (s.length === 5 && s.every((d) => d >= 1 && d <= 5)) return "Weekdays";
   return s.map((d) => WEEKDAY_SHORT[d]).join(", ");
 }
+
+// ---------------------------------------------------------------------------
+// Splitting a Shift (shared by partial-day time off, OFF2, and partial pickups, OPE11).
+
+/** Shortest piece a split may leave, so nobody gets a 5-minute Shift. */
+export const MIN_SPLIT_MINUTES = 30;
+
+export type SplitProblem = "outside_shift" | "whole_shift" | "too_short";
+
+export interface SplitRanges {
+  /** The part before the piece asked for, if any. */
+  before: { startsAt: string; endsAt: string } | null;
+  /** The piece asked for. */
+  part: { startsAt: string; endsAt: string };
+  /** The part after it, if any. */
+  after: { startsAt: string; endsAt: string } | null;
+}
+
+/**
+ * Cuts a Shift [startsAt, endsAt) around the piece [part.startsAt, part.endsAt). Times are ISO
+ * instants. The piece must lie inside the Shift, be smaller than it, and every resulting piece
+ * must be at least MIN_SPLIT_MINUTES long.
+ */
+export function splitRanges(
+  shift: { startsAt: string; endsAt: string },
+  part: { startsAt: string; endsAt: string },
+  minMinutes: number = MIN_SPLIT_MINUTES,
+): SplitRanges | { problem: SplitProblem } {
+  const s = Date.parse(shift.startsAt);
+  const e = Date.parse(shift.endsAt);
+  const ps = Date.parse(part.startsAt);
+  const pe = Date.parse(part.endsAt);
+  if (!(ps >= s && pe <= e && pe > ps)) return { problem: "outside_shift" };
+  if (ps === s && pe === e) return { problem: "whole_shift" };
+  const min = minMinutes * 60_000;
+  const iso = (t: number) => new Date(t).toISOString();
+  const before = ps > s ? { startsAt: iso(s), endsAt: iso(ps) } : null;
+  const after = pe < e ? { startsAt: iso(pe), endsAt: iso(e) } : null;
+  if (pe - ps < min || (before && ps - s < min) || (after && e - pe < min)) return { problem: "too_short" };
+  return { before, part: { startsAt: iso(ps), endsAt: iso(pe) }, after };
+}

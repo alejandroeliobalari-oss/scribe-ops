@@ -52,7 +52,7 @@ import { dateIn, ORG_TIMEZONE } from "../assistant/util";
 import { setActivity } from "../activity/middleware";
 import { shiftLabel } from "../activity/record";
 import { getScheduleSettings } from "../shifts/warnings";
-import { previewTimeOff } from "../time-off/service";
+import { leaveSteps, previewTimeOff } from "../time-off/service";
 import { portalDirectory, portalOnFile } from "../scribe-profiles/service";
 import { getTimeOffRules, listBlackouts } from "./rules";
 import type { AppEnv } from "../env";
@@ -450,10 +450,14 @@ export const portalExtraRoutes = new Hono<AppEnv>()
     const scribeId = me(c);
     if (!scribeId) return notFound(c);
     const input = TimeOffPreviewInput.parse(await c.req.json());
-    return c.json(await previewTimeOff(c.env, c.var.user.orgId, scribeId, input.startDate, input.endDate));
+    return c.json(await previewTimeOff(c.env, c.var.user.orgId, scribeId, input.startDate, input.endDate, input));
   })
   .get("/time-off/rules", async (c) => {
     const { orgId } = c.var.user;
-    const [rules, blackouts] = await Promise.all([getTimeOffRules(db(c.env.DB), orgId), listBlackouts(c.env.DB, orgId, dateIn(new Date()), "9999-12-31")]);
-    return c.json({ advanceNoticeMonths: rules.advanceNoticeMonths, callOutDays: rules.callOutDays, blackouts });
+    const [rules, blackouts, steps] = await Promise.all([
+      getTimeOffRules(db(c.env.DB), orgId),
+      listBlackouts(c.env.DB, orgId, dateIn(new Date()), "9999-12-31"),
+      leaveSteps(db(c.env.DB), orgId),
+    ]);
+    return c.json({ advanceNoticeMonths: rules.advanceNoticeMonths, callOutDays: rules.callOutDays, blackouts, leaveSteps: steps });
   });

@@ -27,6 +27,7 @@ import { useFlag } from "@/lib/flags";
 import { useCan } from "@/lib/auth";
 import { post, useAct, useAttendanceSettings, useRequirements, useTimeCodes } from "./api";
 import { errText } from "@/features/people/scribe-panel";
+import { AttendancePolicyCard, PayHolidaysCard } from "@/features/payroll/settings";
 
 const put = <T,>(path: string, body: unknown) => api<T>(path, { method: "PUT", body: JSON.stringify(body) });
 
@@ -40,6 +41,8 @@ export function AttendanceSettingsSection() {
         Attendance and people
       </h2>
       {attendance && <ClockRules />}
+      {attendance && <AttendancePolicyCard />}
+      {attendance && <PayHolidaysCard />}
       {attendance && <TimeCodes />}
       {attendance && <SiteLocations />}
       {people && <RequirementTypes />}
