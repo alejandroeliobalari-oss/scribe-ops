@@ -77,6 +77,9 @@ export interface WeeklyPatternView {
   scribeId: string | null;
   scribeName: string | null;
   weekdays: number[];
+  repeat: "weekly" | "monthly";
+  everyWeeks: number;
+  monthWeeks: number[];
   startTime: string;
   endTime: string;
   validFrom: string;
@@ -172,6 +175,10 @@ export function zonedTimeToUtc(date: string, time: string, timeZone: string): st
 
 export interface PatternLike {
   weekdays: number[];
+  /** Missing means "weekly" every week (older rows and callers). */
+  repeat?: "weekly" | "monthly";
+  everyWeeks?: number;
+  monthWeeks?: number[];
   startTime: string;
   endTime: string;
   validFrom: string;
@@ -193,10 +200,10 @@ export function expandPattern(p: PatternLike, timeZone: string, from: string, to
   const out: Occurrence[] = [];
   const start = p.validFrom > from ? p.validFrom : from;
   const end = p.validUntil && p.validUntil < to ? p.validUntil : to;
-  const days = new Set(p.weekdays);
   const overnight = p.endTime <= p.startTime;
+  const matches = patternMatcher(p);
   for (let d = start; d <= end; d = addDays(d, 1)) {
-    if (!days.has(weekdayOf(d))) continue;
+    if (!matches(d)) continue;
     out.push({
       date: d,
       startsAt: zonedTimeToUtc(d, p.startTime, timeZone),
@@ -204,6 +211,57 @@ export function expandPattern(p: PatternLike, timeZone: string, from: string, to
     });
   }
   return out;
+}
+
+/** 1..5: which occurrence of its weekday the date is in its month (the 1st Tuesday, the 2nd Tuesday...). */
+export function weekOfMonth(date: string): number {
+  return Math.floor((Number(date.slice(8, 10)) - 1) / 7) + 1;
+}
+
+/** True when no later date in the same month falls on the same weekday. */
+export function isLastOfMonth(date: string): boolean {
+  return addDays(date, 7).slice(5, 7) !== date.slice(5, 7);
+}
+
+/** Whole weeks between the Monday-starting weeks of two dates. */
+function weeksBetween(a: string, b: string): number {
+  return Math.round((Date.parse(`${startOfWeek(b)}T00:00:00Z`) - Date.parse(`${startOfWeek(a)}T00:00:00Z`)) / (7 * 86400000));
+}
+
+/** Whether a Pattern has a Shift on a date (ignoring validFrom/validUntil). */
+export function patternMatcher(p: Pick<PatternLike, "weekdays" | "repeat" | "everyWeeks" | "monthWeeks" | "validFrom">): (date: string) => boolean {
+  const days = new Set(p.weekdays);
+  if (p.repeat === "monthly") {
+    const weeks = new Set(p.monthWeeks ?? []);
+    return (d) => days.has(weekdayOf(d)) && (weeks.has(weekOfMonth(d)) || (weeks.has(-1) && isLastOfMonth(d)));
+  }
+  const every = Math.max(1, p.everyWeeks ?? 1);
+  return (d) => days.has(weekdayOf(d)) && (every === 1 || weeksBetween(p.validFrom, d) % every === 0);
+}
+
+const ORDINAL: Record<number, string> = { 1: "1st", 2: "2nd", 3: "3rd", 4: "4th", 5: "5th", [-1]: "last" };
+const WEEKDAY_LONG = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
+
+function joinAnd(items: string[]): string {
+  return items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}
+
+/**
+ * How a Pattern repeats, for lists: "Mon, Wed, Fri", "Every other week: Tue",
+ * "2nd and 4th Tuesday of the month", "Last Friday of the month".
+ */
+export function describeRepeat(p: Pick<PatternLike, "weekdays" | "repeat" | "everyWeeks" | "monthWeeks">): string {
+  if (p.repeat === "monthly") {
+    const weeks = [...new Set(p.monthWeeks ?? [])].sort((a, b) => (a === -1 ? 9 : a) - (b === -1 ? 9 : b));
+    const days = [...new Set(p.weekdays)].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
+    const dayNames = days.length === 1 ? WEEKDAY_LONG[days[0]!] : days.map((d) => WEEKDAY_SHORT[d]).join(", ");
+    const text = `${joinAnd(weeks.map((w) => ORDINAL[w] ?? `${w}th`))} ${dayNames} of the month`;
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  }
+  const every = p.everyWeeks ?? 1;
+  const days = describeWeekdays(p.weekdays);
+  if (every === 1) return days;
+  return `${every === 2 ? "Every other week" : `Every ${every} weeks`}: ${days}`;
 }
 
 /** "Mon, Wed, Fri" or "Weekdays" / "Every day". */

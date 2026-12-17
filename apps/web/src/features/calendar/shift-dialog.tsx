@@ -129,7 +129,7 @@ export function ShiftDialog({ state, lookups, onClose }: { state: ShiftDialogSta
           {shift && <StatusBadge status={shift.status} />}
         </DialogTitle>
         <DialogDescription>
-          {shift ? `${shift.providerName} · ${formatDay(form.date, { weekday: "long", month: "long", day: "numeric" })}` : "A one-off shift, not from a weekly pattern."}
+          {shift ? `${shift.providerName} · ${formatDay(form.date, { weekday: "long", month: "long", day: "numeric" })}` : "A one-off shift, not from a regular schedule."}
         </DialogDescription>
       </DialogHeader>
 
@@ -137,8 +137,8 @@ export function ShiftDialog({ state, lookups, onClose }: { state: ShiftDialogSta
         <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
           <Repeat className="size-3.5" />
           {shift.isException
-            ? "Edited from its weekly pattern. Pattern changes no longer touch it."
-            : "From a weekly pattern. Saving here makes this one shift an exception."}
+            ? "Edited from its regular schedule. Schedule changes no longer touch it."
+            : "From a regular schedule. Saving here makes this one shift an exception."}
         </p>
       )}
 

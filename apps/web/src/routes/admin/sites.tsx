@@ -63,7 +63,7 @@ export function SitesPage() {
         </Button>
       </form>
       {create.isError && <p role="alert" className="text-destructive text-sm">{errorMessage(create.error)}</p>}
-      {remove.isError && <p role="alert" className="text-destructive text-sm">That site still has shifts or weekly patterns, so it can't be deleted. Move or delete those first.</p>}
+      {remove.isError && <p role="alert" className="text-destructive text-sm">That site still has shifts or regular schedules, so it can't be deleted. Move or delete those first.</p>}
       <Card className="py-0">
         <CardContent className="divide-y px-0">
           {sites.isPending && <Skeleton className="m-4 h-6" />}
@@ -101,7 +101,7 @@ export function SitesPage() {
                       onClick={async () =>
                         (await confirm({
                           title: `Delete ${s.name}?`,
-                          description: "This can't be undone. Sites that still have shifts or weekly patterns can't be deleted.",
+                          description: "This can't be undone. Sites that still have shifts or regular schedules can't be deleted.",
                           confirmLabel: "Delete site",
                           destructive: true,
                         })) && remove.mutate(s.id)

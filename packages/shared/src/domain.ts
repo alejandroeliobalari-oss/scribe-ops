@@ -84,10 +84,26 @@ export type Scribe = z.infer<typeof Scribe>;
 export const SiteTraining = z.object({ scribeId: id, siteId: id, trainedOn: isoDate.optional() });
 export type SiteTraining = z.infer<typeof SiteTraining>;
 
+/**
+ * How a Weekly Pattern repeats:
+ * - "weekly": every `everyWeeks` weeks (1 = every week, 2 = every other week), counted from the week of validFrom.
+ * - "monthly": on the chosen weekdays in the chosen weeks of each month (`monthWeeks`: 1-5, or -1 for the last).
+ */
+export const PatternRepeat = z.enum(["weekly", "monthly"]);
+export type PatternRepeat = z.infer<typeof PatternRepeat>;
+/** Week of the month: 1st..5th, or -1 for the last. */
+export const MonthWeek = z.union([z.literal(-1), z.number().int().min(1).max(5)]);
+
 export const WeeklyPatternInput = z.object({
   providerId: id,
   siteId: id,
   weekdays: z.array(Weekday).min(1),
+  /** Omitted: "weekly". Not defaulted here, so a partial edit never resets it. */
+  repeat: PatternRepeat.optional(),
+  /** Weekly only. Omitted: 1 (every week). */
+  everyWeeks: z.number().int().min(1).max(4).optional(),
+  /** Monthly only. Omitted: []. */
+  monthWeeks: z.array(MonthWeek).optional(),
   startTime: hhmm,
   endTime: hhmm,
   /** The regular Scribe; null generates Open Shifts. */

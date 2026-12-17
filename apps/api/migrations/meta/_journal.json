@@ -71,6 +71,13 @@
       "when": 1797467994741,
       "tag": "0009_shift_incentives",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1797468287754,
+      "tag": "0010_pattern_repeat",
+      "breakpoints": true
     }
   ]
 }

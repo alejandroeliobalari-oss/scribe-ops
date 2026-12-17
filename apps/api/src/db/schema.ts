@@ -107,6 +107,11 @@ export const weeklyPatterns = sqliteTable("weekly_patterns", {
   siteId: text("site_id").notNull().references(() => sites.id),
   /** JSON array of weekday numbers, 0 = Sunday. */
   weekdays: text("weekdays", { mode: "json" }).$type<number[]>().notNull(),
+  /** "weekly" (every `every_weeks` weeks from valid_from's week) or "monthly" (nth weekdays of each month). */
+  repeat: text("repeat", { enum: ["weekly", "monthly"] }).notNull().default("weekly"),
+  everyWeeks: integer("every_weeks").notNull().default(1),
+  /** Monthly only: JSON array of weeks of the month, 1-5, -1 = last. */
+  monthWeeks: text("month_weeks", { mode: "json" }).$type<number[]>().notNull().default([]),
   startTime: text("start_time").notNull(),
   endTime: text("end_time").notNull(),
   scribeId: text("scribe_id").references(() => scribes.id),

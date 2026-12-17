@@ -40,7 +40,7 @@ export const ACTIVITY_ENTITY_LABEL: Record<ActivityEntity, string> = {
   open_shift: "Open shifts",
   shift_request: "Pickup requests",
   drop_request: "Time off and drops",
-  pattern: "Weekly patterns",
+  pattern: "Regular schedules",
   site: "Sites",
   provider: "Providers",
   scribe: "Scribes",
