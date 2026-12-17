@@ -3,6 +3,15 @@
  * review it before scribes rely on it. Keys are the English text passed to t().
  */
 export const ES: Record<string, string> = {
+  // Trainer sign-off (workstream 5 round two)
+  "Signed off. Thank you!": "Firmado. ¡Gracias!",
+  "Tick what they did on their own": "Marca lo que hizo por su cuenta",
+  "Note for the chief scribe (optional)": "Nota para el escriba jefe (opcional)",
+  "Sign off": "Firmar",
+  "Training sign-offs": "Evaluaciones de capacitación",
+  "After each training shift you lead, tick what your trainee did on their own. It helps set their solo date.": "Después de cada turno de capacitación que diriges, marca lo que tu aprendiz hizo por su cuenta. Ayuda a fijar su fecha para trabajar solo.",
+  "All caught up.": "Todo al día.",
+  "{n} of {total}": "{n} de {total}",
   "Your chief scribe is told right away and approves it. If they don't answer in time, you confirm you told them and your provider. Then your shifts are posted as urgent and your chief scribe helps find coverage.": "Se avisa a tu escriba jefe al instante y lo aprueba. Si no responde a tiempo, confirmas que le avisaste a él y a tu proveedor. Entonces tus turnos se publican como urgentes y tu escriba jefe ayuda a cubrirlos.",
   "Sent to your chief scribe. Once they approve, your shifts are posted. If they don't answer soon, you'll be asked to confirm you told them and your provider.": "Enviado a tu escriba jefe. Cuando lo apruebe, tus turnos se publican. Si no responde pronto, se te pedirá confirmar que le avisaste a él y a tu proveedor.",
   "Your training": "Tu capacitación",

@@ -14,7 +14,7 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
-    id: "2026-12-18",
+    id: "2026-12-17.9.4",
     title: "Clients, business reviews and your own reports",
     items: [
       { for: "managers", text: "Reports: build your own report (pick the data, grouping and dates), save it for everyone, and keep it in a Google Sheet that refreshes every night." },
@@ -22,6 +22,26 @@ export const RELEASES: Release[] = [
       { for: "managers", text: "Set a coverage target for a provider, site or client on Metrics; you'll get an alert when the month is tracking below it." },
       { for: "managers", text: "Metrics now shows who wants more hours, each chief's workload, how far ahead each Division publishes, and a compare with last year." },
       { for: "managers", text: "New sites get a checklist before their first shift, and you can switch on a short intro email to providers a week before a new regular scribe starts (Settings > Reports)." },
+    ],
+  },
+  {
+    id: "2026-12-17.9",
+    title: "System health",
+    items: [
+      { for: "managers", text: "Senior managers: the new System health page lists missing data with links to fix it, shows when background jobs last ran, and tracks the free-plan limits." },
+      { for: "managers", text: "Senior managers: see who changed which setting and put a change back, review manager access each quarter, and hand a manager's work to someone else in one step." },
+    ],
+  },
+  {
+    id: "2026-12-17.8",
+    title: "Hiring, quality and training",
+    items: [
+      { for: "managers", text: "People shows how many scribes each division must hire and by when, and how many of each month's hires stay 90 and 180 days." },
+      { for: "managers", text: "Log chart audit scores on a scribe's profile and see who is below target on People > Quality. Providers can rate this week's scribes from their schedule link." },
+      { for: "managers", text: "Set coaching goals with follow-up dates; you get a reminder on the day." },
+      { for: "managers", text: "Training has trainer capacity, sign-offs with a suggested solo date, and a skills matrix of scribes against sites and providers." },
+      { for: "managers", text: "On Scribes, press Select to change skills, status or division for many scribes at once." },
+      { for: "scribes", text: "Trainers: after each training shift you lead, sign it off under Me." },
     ],
   },
   {

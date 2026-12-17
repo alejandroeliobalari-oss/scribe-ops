@@ -10,6 +10,8 @@
  * Everything here is computed from Roster's own data; no AI writes numbers (docs/adr/0020).
  */
 import { z } from "zod";
+// quarterOf ("2026-Q4" for a date) is shared with the access review (admin-health.ts).
+import { quarterOf } from "./admin-health";
 import type { ExportCell } from "./export";
 
 const id = z.string().min(1);
@@ -25,11 +27,6 @@ const addDay = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:0
 
 export const quarterKey = z.string().regex(/^\d{4}-Q[1-4]$/, "YYYY-Qn");
 
-/** "2026-Q4" for a date. */
-export function quarterOf(date: string): string {
-  const m = Number(date.slice(5, 7));
-  return `${date.slice(0, 4)}-Q${Math.ceil(m / 3)}`;
-}
 
 /** First and last day of a quarter like "2026-Q4". */
 export function quarterRange(q: string): { from: string; to: string } {
