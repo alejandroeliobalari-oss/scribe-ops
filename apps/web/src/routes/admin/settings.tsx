@@ -8,6 +8,7 @@ import { EmailSettingsSection } from "@/components/email/email-settings";
 import { AssistantSettingsCard } from "@/components/assistant/assistant-settings-card";
 import { ScheduleSettingsCard } from "@/features/availability/schedule-settings-card";
 import { CoverageSettingsCard } from "@/features/open-shifts/coverage-settings-card";
+import { CalendarSettingsCard } from "@/features/calendar/publish";
 import { TeamSettings } from "@/features/team/team-settings";
 import { useCan } from "@/lib/auth";
 
@@ -26,6 +27,7 @@ export function SettingsPage() {
           <h2 id="schedule" className="scroll-mt-6 text-base font-semibold">Schedule</h2>
           <ScheduleSettingsCard />
           <CoverageSettingsCard />
+          <CalendarSettingsCard />
         </section>
       )}
       {settings && <EmailSettingsSection />}
