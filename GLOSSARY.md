@@ -42,7 +42,7 @@ _Avoid_: Slot, booking, assignment
 A repeating definition (Provider, Site, weekdays, times, regular Scribe) that generates Shifts.
 It repeats every week, every N weeks (counted from its start date's week), or monthly on chosen weeks of the month
 ("2nd and last Tuesday"). A Provider with different locations or hours on different days has one per day and Site.
-Shown in the app as "Pattern".
+Shown in the app as "Regular schedule".
 _Avoid_: Template, recurring shift, rotation
 
 ## Filling gaps

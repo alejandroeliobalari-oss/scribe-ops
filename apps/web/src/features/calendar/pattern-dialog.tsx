@@ -120,7 +120,7 @@ export function PatternDialog({
   return (
     <Dialog open={!!state} onOpenChange={(o) => !o && onClose()} aria-labelledby="pattern-dialog-title">
       <DialogHeader>
-        <DialogTitle id="pattern-dialog-title">{editing ? "Edit pattern" : "New pattern"}</DialogTitle>
+        <DialogTitle id="pattern-dialog-title">{editing ? "Edit regular schedule" : "New regular schedule"}</DialogTitle>
         <DialogDescription>
           Shifts are created {GENERATION_WEEKS} weeks ahead. Changes reach future shifts you haven't edited by hand.
         </DialogDescription>
@@ -223,7 +223,7 @@ export function PatternDialog({
         {error && <p className="text-destructive text-sm" role="alert">{error}</p>}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-          <Button type="submit" loading={save.isPending}>{editing ? "Save pattern" : "Create pattern"}</Button>
+          <Button type="submit" loading={save.isPending}>{editing ? "Save schedule" : "Create schedule"}</Button>
         </DialogFooter>
       </form>
     </Dialog>

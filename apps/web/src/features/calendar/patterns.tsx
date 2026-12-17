@@ -45,21 +45,21 @@ export function PatternsPanel({ lookups }: { lookups: CalendarLookups }) {
   });
   const remove = useMutation({
     mutationFn: (id: string) => del(`/api/patterns/${id}`),
-    onSuccess: () => setNotice("Pattern deleted. Its future shifts you hadn't edited were removed."),
+    onSuccess: () => setNotice("Schedule deleted. Its future shifts you hadn't edited were removed."),
   });
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-muted-foreground max-w-prose text-sm">
-          Each pattern repeats weekly, every few weeks, or on set weeks of the month (like the 2nd Tuesday), and creates shifts {GENERATION_WEEKS} weeks ahead. Edit single shifts on the calendar.
+          Each regular schedule repeats weekly, every few weeks, or on set weeks of the month (like the 2nd Tuesday), and creates shifts {GENERATION_WEEKS} weeks ahead. Edit single shifts on the calendar.
         </p>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={() => generate.mutate()} loading={generate.isPending} title="Create any missing shifts from every pattern">
+          <Button variant="outline" onClick={() => generate.mutate()} loading={generate.isPending} title="Create any missing shifts from every regular schedule">
             <RefreshCw /> Generate shifts now
           </Button>
           <Button onClick={() => setDialog({ mode: "create" })} disabled={!lookups.sites.length} title={lookups.sites.length ? undefined : "Add a site first"}>
-            <Plus /> New pattern
+            <Plus /> New schedule
           </Button>
         </div>
       </div>
@@ -70,9 +70,9 @@ export function PatternsPanel({ lookups }: { lookups: CalendarLookups }) {
       <Card className="py-0">
         <CardContent className="px-0">
           {patterns.isPending && <Skeleton className="m-4 h-6" />}
-          {patterns.isError && <QueryError message="Couldn't load patterns." onRetry={() => patterns.refetch()} />}
+          {patterns.isError && <QueryError message="Couldn't load regular schedules." onRetry={() => patterns.refetch()} />}
           {patterns.data?.length === 0 && (
-            <EmptyState icon={Repeat} title="No patterns yet">
+            <EmptyState icon={Repeat} title="No regular schedules yet">
               Add one for each provider's regular clinic day and location, and Roster creates their shifts ahead of time.
             </EmptyState>
           )}
@@ -103,15 +103,15 @@ export function PatternsPanel({ lookups }: { lookups: CalendarLookups }) {
                         {p.validUntil ? ` – ${formatDay(p.validUntil, { month: "short", day: "numeric", year: "numeric" })}` : " onward"}
                       </td>
                       <td className="px-2 py-1 text-right whitespace-nowrap">
-                        <Button variant="ghost" size="icon" aria-label={`Edit pattern for ${p.providerName}`} onClick={() => setDialog({ mode: "edit", pattern: p })}>
+                        <Button variant="ghost" size="icon" aria-label={`Edit regular schedule for ${p.providerName}`} onClick={() => setDialog({ mode: "edit", pattern: p })}>
                           <Pencil />
                         </Button>
                         {confirmId === p.id ? (
                           <Button variant="destructive" size="sm" loading={remove.isPending} onClick={() => remove.mutate(p.id)} onBlur={() => setConfirmId(null)} autoFocus>
-                            Delete pattern
+                            Delete schedule
                           </Button>
                         ) : (
-                          <Button variant="ghost" size="icon" aria-label={`Delete pattern for ${p.providerName}`} onClick={() => setConfirmId(p.id)}>
+                          <Button variant="ghost" size="icon" aria-label={`Delete regular schedule for ${p.providerName}`} onClick={() => setConfirmId(p.id)}>
                             <Trash2 />
                           </Button>
                         )}

@@ -78,7 +78,7 @@ export function CalendarPage() {
               <CalendarDays /> Shifts
             </ToggleGroupItem>
             <ToggleGroupItem pressed={tab === "patterns"} onClick={() => update({ tab: "patterns" })}>
-              <Repeat /> Patterns
+              <Repeat /> Regular schedules
             </ToggleGroupItem>
           </ToggleGroup>
         }
