@@ -28,6 +28,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
     items: [
       { to: "/", label: "Calendar", icon: CalendarDays, primary: true },
       { to: "/open-shifts", label: "Open Shifts", short: "Open", icon: Megaphone, primary: true },
+      { to: "/time-off", label: "Time off", icon: CalendarX },
       { to: "/review", label: "Review", icon: Inbox, primary: true, permission: "edit_directory" },
       { to: "/tasks", label: "Tasks", icon: CheckSquare, primary: true },
     ],
@@ -36,7 +37,6 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
     label: "People and places",
     items: [
       { to: "/scribes", label: "Scribes", icon: Users },
-      { to: "/availability", label: "Availability", icon: CalendarX },
       { to: "/providers", label: "Providers", icon: Stethoscope },
       { to: "/sites", label: "Sites", icon: Building2 },
       { to: "/sheets", label: "Sheets", icon: FileSpreadsheet, permission: "edit_directory" },

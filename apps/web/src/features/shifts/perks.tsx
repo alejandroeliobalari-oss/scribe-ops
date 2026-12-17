@@ -1,15 +1,34 @@
-/** Shift Incentive and Precharted badges, shown wherever a Shift is offered or listed. */
-import { BadgeDollarSign, FileCheck2 } from "lucide-react";
-import { describeIncentive } from "@scribe-ops/shared";
+/**
+ * What to know before taking a Shift, as badges: the company's Shift Incentive, a Scribe's
+ * Personal Incentive (their own money, styled apart from company bonuses), Precharted, and
+ * the Provider's language and gender preference (information only, docs/adr/0012).
+ */
+import { BadgeDollarSign, FileCheck2, HandCoins, Languages, MessageSquareText, UserRound } from "lucide-react";
+import { describeIncentive, describePersonalIncentive, GENDER_PREFERENCE_LABEL } from "@scribe-ops/shared";
 import { Badge } from "@/components/ui/badge";
 
-export function ShiftPerks({ s }: { s: { incentiveCents: number | null; incentiveNote: string | null; precharted: boolean } }) {
+export interface PerkFields {
+  incentiveCents: number | null;
+  incentiveNote: string | null;
+  precharted: boolean;
+  personalIncentiveCents?: number | null;
+  language?: string | null;
+  genderPreference?: "female" | "male" | null;
+}
+
+export function ShiftPerks({ s, personalFrom }: { s: PerkFields; personalFrom?: string | null }) {
   const bonus = describeIncentive(s);
+  const personal = describePersonalIncentive(s.personalIncentiveCents, personalFrom);
   return (
     <>
       {bonus && (
-        <Badge variant="success">
+        <Badge variant="success" title="Bonus paid by the company">
           <BadgeDollarSign /> {bonus}
+        </Badge>
+      )}
+      {personal && (
+        <Badge variant="outline" className="border-dashed border-amber-500/70 text-amber-800 dark:text-amber-300" title="Paid by the scribe personally, not by the company">
+          <HandCoins /> {personal}
         </Badge>
       )}
       {s.precharted && (
@@ -17,7 +36,30 @@ export function ShiftPerks({ s }: { s: { incentiveCents: number | null; incentiv
           <FileCheck2 /> Precharted
         </Badge>
       )}
+      {s.language && (
+        <Badge variant="secondary" title="Language the provider needs">
+          <Languages /> {s.language}
+        </Badge>
+      )}
+      {s.genderPreference && (
+        <Badge variant="secondary" title="Provider preference, for your information">
+          <UserRound /> {GENDER_PREFERENCE_LABEL[s.genderPreference]}
+        </Badge>
+      )}
     </>
+  );
+}
+
+export const hasPerks = (s: PerkFields) =>
+  !!(s.incentiveCents || s.precharted || s.personalIncentiveCents || s.language || s.genderPreference);
+
+/** The poster's note to whoever covers the Shift. */
+export function PostNote({ note }: { note: string | null | undefined }) {
+  if (!note) return null;
+  return (
+    <p className="text-muted-foreground mt-1 flex items-start gap-1.5 text-xs">
+      <MessageSquareText className="mt-px size-3.5 shrink-0" aria-hidden /> {note}
+    </p>
   );
 }
 

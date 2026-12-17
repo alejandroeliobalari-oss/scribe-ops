@@ -1,5 +1,5 @@
 /**
- * Shift Warnings: conflicts, Unavailability, Last Day Available and overtime, for giving
+ * Shift Warnings: conflicts, time off, Last Day Available and overtime, for giving
  * Shifts to a Scribe. Loads the rows; the rules are shiftWarnings() in @scribe-ops/shared.
  */
 import { and, eq, gte, lte, ne, inArray } from "drizzle-orm";
@@ -15,7 +15,7 @@ import type { Bindings } from "../env";
 import { ORG_TIMEZONE } from "../assistant/util";
 import { shiftWhen } from "../activity/record";
 
-const { shifts, sites, providers, scribes, unavailability } = schema;
+const { shifts, sites, providers, scribes, timeOffRequests: tor } = schema;
 const DAY_MS = 86_400_000;
 
 export async function getScheduleSettings(d: DB, orgId: string): Promise<ScheduleSettings> {
@@ -72,9 +72,17 @@ export async function warningsForCandidates(
       .innerJoin(providers, eq(providers.id, shifts.providerId))
       .where(and(eq(shifts.orgId, orgId), eq(shifts.scribeId, scribeId), ne(shifts.status, "cancelled"), gte(shifts.endsAt, from), lte(shifts.startsAt, to))),
     d
-      .select({ startDate: unavailability.startDate, endDate: unavailability.endDate })
-      .from(unavailability)
-      .where(and(eq(unavailability.orgId, orgId), eq(unavailability.scribeId, scribeId), lte(unavailability.startDate, to.slice(0, 10)), gte(unavailability.endDate, from.slice(0, 10)))),
+      .select({ startDate: tor.startDate, endDate: tor.endDate })
+      .from(tor)
+      .where(
+        and(
+          eq(tor.orgId, orgId),
+          eq(tor.scribeId, scribeId),
+          inArray(tor.status, ["finding_coverage", "approved"]),
+          lte(tor.startDate, to.slice(0, 10)),
+          gte(tor.endDate, from.slice(0, 10)),
+        ),
+      ),
     getScheduleSettings(d, orgId),
   ]);
   const otherShifts: WarningShift[] = mine.map((s) => {
@@ -84,7 +92,7 @@ export async function warningsForCandidates(
   for (const candidate of candidates) {
     out.set(
       candidate.id,
-      shiftWarnings({ candidate, otherShifts, unavailability: off, lastDayAvailable: scribe?.lda ?? null, limits }),
+      shiftWarnings({ candidate, otherShifts, timeOff: off, lastDayAvailable: scribe?.lda ?? null, limits }),
     );
   }
   return out;

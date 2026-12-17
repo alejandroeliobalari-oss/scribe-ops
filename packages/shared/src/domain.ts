@@ -64,6 +64,10 @@ export const ProviderInput = z.object({
   siteIds: z.array(id).default([]),
   /** The Division whose Chief Scribes run this Provider's Shifts; null = senior roles only (docs/adr/0011). */
   divisionId: id.nullable().optional(),
+  /** Language the Scribe should speak, e.g. "Spanish". Information only. */
+  language: z.string().trim().max(40).nullable().optional(),
+  /** Scribe gender the Provider prefers. Information only, never a pickup block (docs/adr/0012). */
+  genderPreference: z.enum(["female", "male"]).nullable().optional(),
 });
 export const Provider = ProviderInput.extend({ id, orgId: id });
 export type Provider = z.infer<typeof Provider>;
@@ -146,6 +150,9 @@ export const ShiftInput = z.object({
   incentiveCents: IncentiveCents.nullable().optional(),
   incentiveNote: IncentiveNote.nullable().optional(),
   precharted: z.boolean().optional(),
+  /** Overrides of the Provider's language and gender preference (information only, docs/adr/0012). */
+  language: z.string().trim().max(40).nullable().optional(),
+  genderPreference: z.enum(["female", "male"]).nullable().optional(),
 });
 export const Shift = ShiftInput.extend({
   id,

@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Repeat } from "lucide-react";
-import type { CalendarLookups, ShiftPatch, ShiftView, ShiftWarning } from "@scribe-ops/shared";
+import { GENDER_PREFERENCE_LABEL, type CalendarLookups, type ShiftPatch, type ShiftView, type ShiftWarning } from "@scribe-ops/shared";
 import { ShiftWarnings } from "@/features/shifts/warnings";
 import { get } from "@/lib/api";
 import { liveKey } from "@/lib/live";
@@ -35,6 +35,9 @@ interface Form {
   bonus: string;
   bonusNote: string;
   precharted: boolean;
+  /** Overrides of the Provider's; blank = the Provider's. */
+  language: string;
+  genderPreference: "" | "female" | "male";
 }
 
 export function ShiftDialog({ state, lookups, onClose }: { state: ShiftDialogState; lookups: CalendarLookups; onClose: () => void }) {
@@ -59,6 +62,8 @@ export function ShiftDialog({ state, lookups, onClose }: { state: ShiftDialogSta
         bonus: centsToDollars(s.incentiveCents),
         bonusNote: s.incentiveNote ?? "",
         precharted: s.precharted,
+        language: s.language ?? "",
+        genderPreference: s.genderPreference ?? "",
       });
     } else {
       const site = lookups.sites[0];
@@ -74,6 +79,8 @@ export function ShiftDialog({ state, lookups, onClose }: { state: ShiftDialogSta
         bonus: "",
         bonusNote: "",
         precharted: false,
+        language: "",
+        genderPreference: "",
       });
     }
   }, [state, lookups]);
@@ -116,11 +123,15 @@ export function ShiftDialog({ state, lookups, onClose }: { state: ShiftDialogSta
       incentiveCents: dollarsToCents(form.bonus),
       incentiveNote: dollarsToCents(form.bonus) ? form.bonusNote.trim() || null : null,
       precharted: form.precharted,
+      language: form.language.trim() || null,
+      genderPreference: form.genderPreference || null,
       ...extra,
     });
   };
 
   const cancelled = shift?.status === "cancelled";
+  // The Provider's own preferences, shown as the default (known for the Shift being edited).
+  const provider = shift && shift.providerId === form.providerId ? { language: shift.providerLanguage, genderPreference: shift.providerGenderPreference } : null;
   return (
     <Dialog open={!!state} onOpenChange={(o) => !o && onClose()} aria-labelledby="shift-dialog-title">
       <DialogHeader>
@@ -223,6 +234,26 @@ export function ShiftDialog({ state, lookups, onClose }: { state: ShiftDialogSta
           </span>
         </label>
 
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Language needed" id="sf-lang">
+            <Input
+              id="sf-lang"
+              maxLength={40}
+              placeholder={provider?.language ? `${provider.language} (provider)` : "None"}
+              value={form.language}
+              onChange={(e) => set({ language: e.target.value })}
+            />
+          </Field>
+          <Field label="Scribe preference" id="sf-gender">
+            <NativeSelect id="sf-gender" className="w-full" value={form.genderPreference} onChange={(e) => set({ genderPreference: e.target.value as Form["genderPreference"] })}>
+              <option value="">{provider?.genderPreference ? `Provider's: ${GENDER_PREFERENCE_LABEL[provider.genderPreference]}` : "No preference"}</option>
+              <option value="female">Prefers a female scribe</option>
+              <option value="male">Prefers a male scribe</option>
+            </NativeSelect>
+          </Field>
+        </div>
+        <p className="text-muted-foreground -mt-1 text-xs">Information for scribes only. Blank uses the provider's setting.</p>
+
         <Field label="Notes" id="sf-notes">
           <NoPatientInfo />
           <Textarea id="sf-notes" value={form.notes} onChange={(e) => set({ notes: e.target.value })} placeholder="Only admins see these notes." />
@@ -279,7 +310,7 @@ export function Field({ label, id, children, className }: { label: string; id: s
 }
 
 
-/** Conflicts, Unavailability and overtime for the chosen Scribe, as the form changes. */
+/** Conflicts, time off and overtime for the chosen Scribe, as the form changes. */
 function WarningsFor({ form, tz, shiftId }: { form: Form; tz: string; shiftId?: string }) {
   const ready = !!(form.scribeId && form.siteId && form.date && form.start && form.end);
   const times = ready ? fromLocalFields(form, tz) : null;

@@ -4,30 +4,28 @@
  * same API can serve simple iOS and Android apps later.
  *
  * Mounted at /api/portal:
- *   GET    /shifts                   my upcoming Shifts, with Posted state and pending Time-Off Request
+ *   GET    /shifts                   my upcoming Shifts, with Posted state and any Time Off Request
  *   GET    /pickups                  Open Shifts and other Scribes' Posted Shifts, unless I'm In Training or On Probation
  *   POST   /pickups/:id/request      ask for one (Request mode, or any Posted Shift); the Admin picks
- *   POST   /pickups/:id/claim        take an Open Shift in First Claim mode (atomic)
+ *   POST   /pickups/:id/claim        take an Open Shift in First Claim mode, or a Shift Posted for time off (atomic)
  *   DELETE /requests/:id             withdraw my pending Shift Request
  *   POST   /shifts/:id/post          Post my Shift for another Scribe to take; I keep it until then
  *   DELETE /shifts/:id/post          take my Shift back off the board
- *   POST   /shifts/:id/time-off      ask for time off (a Drop Request; same day = call-out)
- *   DELETE /time-off/:id             withdraw my pending Time-Off Request
- *   GET    /unavailability           my upcoming unavailable days
- *   POST   /unavailability           mark days I can't work
- *   DELETE /unavailability/:id
+ *   GET    /time-off                 my Time Off Requests (docs/adr/0012)
+ *   POST   /time-off                 ask for time off: { startDate, endDate, reason?, shifts: [coverage details] }
+ *   DELETE /time-off/:id             withdraw a request still finding coverage
  *
+ * A Shift Posted for a Short Notice Time Off Request is taken with /claim, no approval.
  * A pickup that would overlap one of my Shifts is refused (409 conflict); overtime and
- * Unavailability only warn, and the managers see the warnings in their notification.
+ * time off only warn, and the managers see the warnings in their notification.
  */
 import { Hono, type Context } from "hono";
-import { and, asc, eq, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import {
   BLOCKING_WARNINGS,
-  isSameDayCallOut,
+  LOA_MESSAGE,
   pickupBlock,
   TimeOffInput,
-  UnavailabilityInput,
   type PortalPickup,
   type PortalPickups,
   type PortalShift,
@@ -37,7 +35,7 @@ import { warningsFor, warningsForScribe } from "../shifts/warnings";
 import { notify } from "../notifications/notify";
 import { notifyOpenShift } from "../notifications/subscribers";
 import { shiftLabel } from "../activity/record";
-import { addUnavailability, listUnavailability } from "./availability";
+import { closeTimeOff, createTimeOff, detailColumns, listTimeOff, shiftDetails } from "../time-off/service";
 import { dateIn } from "../assistant/util";
 import { requireUser } from "../auth/session";
 import { db, newId, nowIso, schema } from "../db/client";
@@ -46,12 +44,12 @@ import { publish } from "../events/bus";
 import { setActivity } from "../activity/middleware";
 import type { AppEnv } from "../env";
 
-const { shifts, shiftRequests: reqs, dropRequests: drops, sites, providers, scribes } = schema;
+const { shifts, shiftRequests: reqs, sites, providers, scribes, users, timeOffRequests: tor } = schema;
 type C = Context<AppEnv>;
 
 const live = (c: C, entity: "shift" | "shift_request" | "drop_request", id: string, op: "create" | "update" | "delete" = "update") =>
   c.executionCtx.waitUntil(emitLive(c.env, c.var.user.orgId, { entity, id, op }));
-const err = (c: C, status: 400 | 403 | 404 | 409, error: string) => c.json({ error }, status);
+const err = (c: C, status: 400 | 403 | 404 | 409, error: string, message?: string) => c.json({ error, ...(message ? { message } : {}) }, status);
 
 /** Shift columns qualified, so they bind correctly inside subqueries (see routes/open-shifts.ts). */
 const S = (col: string) => sql.raw(`"shifts"."${col}"`);
@@ -101,18 +99,19 @@ export const portalRoutes = new Hono<AppEnv>()
         incentiveCents: shifts.incentiveCents,
         incentiveNote: shifts.incentiveNote,
         precharted: shifts.precharted,
-        timeOffId: sql<string | null>`(select dr."id" from "drop_requests" dr where dr."shift_id" = ${S("id")} and dr."scribe_id" = ${scribeId} and dr."status" = 'pending' limit 1)`,
-        timeOffCallOut: sql<number | null>`(select dr."is_call_out" from "drop_requests" dr where dr."shift_id" = ${S("id")} and dr."scribe_id" = ${scribeId} and dr."status" = 'pending' limit 1)`,
+        ...detailColumns,
+        timeOffStatus: tor.status,
       })
       .from(shifts)
       .innerJoin(providers, eq(providers.id, shifts.providerId))
       .innerJoin(sites, eq(sites.id, shifts.siteId))
+      .leftJoin(tor, eq(tor.id, shifts.timeOffRequestId))
       .where(and(eq(shifts.orgId, c.var.user.orgId), eq(shifts.scribeId, scribeId), notOver))
       .orderBy(byStart)
       .limit(120);
-    const out: PortalShift[] = rows.map(({ timeOffId, timeOffCallOut, ...r }) => ({
-      ...r,
-      timeOff: timeOffId ? { id: timeOffId, isCallOut: !!timeOffCallOut } : null,
+    const out: PortalShift[] = rows.map(({ timeOffStatus, ...r }) => ({
+      ...shiftDetails(r),
+      timeOff: r.timeOffRequestId && timeOffStatus ? { id: r.timeOffRequestId, status: timeOffStatus } : null,
     }));
     return c.json(out);
   })
@@ -142,11 +141,14 @@ export const portalRoutes = new Hono<AppEnv>()
         status: shifts.status,
         postedById: shifts.scribeId,
         postedByName: scribes.name,
+        coverageOwner: users.name,
+        ...detailColumns,
       })
       .from(shifts)
       .innerJoin(providers, eq(providers.id, shifts.providerId))
       .innerJoin(sites, eq(sites.id, shifts.siteId))
       .leftJoin(scribes, eq(scribes.id, shifts.scribeId))
+      .leftJoin(users, eq(users.id, shifts.coverageOwnerUserId))
       .where(and(eq(shifts.orgId, c.var.user.orgId), pickable(scribeId), notOver))
       .orderBy(byStart)
       .limit(100);
@@ -161,9 +163,10 @@ export const portalRoutes = new Hono<AppEnv>()
     const myReq = new Map(mine.map((r) => [r.shiftId, { id: r.id, status: r.status }]));
     const warnings = await warningsForScribe(c.env, c.var.user.orgId, scribeId, ids);
     const out: PortalPickup[] = rows.map(({ status, postedById, postedByName, ...r }) => ({
-      ...r,
-      // A Posted Shift is always asked for, never claimed: the Admin approves handoffs.
-      fillMode: status === "assigned" ? "request" : r.fillMode,
+      ...shiftDetails(r),
+      // A Posted Shift is asked for and a manager approves the handoff, except one Posted for
+      // time off: the first Scribe to take it covers it (docs/adr/0012).
+      fillMode: status === "assigned" ? (r.timeOffRequestId ? "first_claim" : "request") : r.fillMode,
       postedBy: status === "assigned" && postedById ? { scribeId: postedById, name: postedByName ?? "A scribe" } : null,
       myRequest: myReq.get(r.id) ?? null,
       warnings: warnings.get(r.id) ?? [],
@@ -184,6 +187,7 @@ export const portalRoutes = new Hono<AppEnv>()
         endsAt: shifts.endsAt,
         scribeId: shifts.scribeId,
         postedAt: shifts.postedAt,
+        timeOffRequestId: shifts.timeOffRequestId,
       })
       .from(shifts)
       .where(and(eq(shifts.id, shiftId), eq(shifts.orgId, orgId)))
@@ -191,6 +195,7 @@ export const portalRoutes = new Hono<AppEnv>()
     if (!shift) return err(c, 404, "not_found");
     const posted = shift.status === "assigned" && !!shift.postedAt && shift.scribeId !== scribeId;
     if ((shift.status !== "open" && !posted) || hasEnded(shift.endsAt)) return err(c, 409, "not_open");
+    if (posted && shift.timeOffRequestId) return err(c, 409, "claim_instead");
     if (shift.status === "open" && shift.fillMode !== "request") return err(c, 409, "wrong_fill_mode");
     const { block } = await blockFor(c, scribeId);
     if (block) return err(c, 403, block);
@@ -220,30 +225,42 @@ export const portalRoutes = new Hono<AppEnv>()
     if (block) return err(c, 403, block);
     const warnings = await warningsFor(c.env, orgId, scribeId, shiftId);
     if (warnings.some((w) => BLOCKING_WARNINGS.includes(w.kind))) return err(c, 409, "conflict");
-    // One statement: open + First Claim + not over. The first claim wins; later ones match no row.
+    const target = await d
+      .select({ status: shifts.status, fillMode: shifts.fillMode, scribeId: shifts.scribeId, postedAt: shifts.postedAt, torId: shifts.timeOffRequestId })
+      .from(shifts)
+      .where(and(eq(shifts.id, shiftId), eq(shifts.orgId, orgId)))
+      .get();
+    if (!target) return err(c, 404, "not_found");
+    // A Shift Posted for time off: the poster still holds it until this claim moves it.
+    const forTimeOff = target.status === "assigned" && !!target.postedAt && !!target.torId && !!target.scribeId && target.scribeId !== scribeId;
+    const fromScribeId = forTimeOff ? target.scribeId : null;
+    // One statement, so the first claim wins and later ones match no row.
     const claimed = await d
       .update(shifts)
       .set({ scribeId, status: "assigned", filledAt: nowIso(), postedAt: null })
-      .where(and(eq(shifts.id, shiftId), eq(shifts.orgId, orgId), eq(shifts.status, "open"), eq(shifts.fillMode, "first_claim"), notOver))
+      .where(
+        and(
+          eq(shifts.id, shiftId),
+          eq(shifts.orgId, orgId),
+          notOver,
+          fromScribeId
+            ? and(eq(shifts.status, "assigned"), eq(shifts.scribeId, fromScribeId), isNotNull(shifts.postedAt), isNotNull(shifts.timeOffRequestId))
+            : and(eq(shifts.status, "open"), eq(shifts.fillMode, "first_claim")),
+        ),
+      )
       .returning({ id: shifts.id });
     if (!claimed[0]) {
-      const s = await d
-        .select({ status: shifts.status, fillMode: shifts.fillMode })
-        .from(shifts)
-        .where(and(eq(shifts.id, shiftId), eq(shifts.orgId, orgId)))
-        .get();
-      if (!s) return err(c, 404, "not_found");
-      if (s.status !== "open") return err(c, 409, "already_filled");
-      if (s.fillMode !== "first_claim") return err(c, 409, "wrong_fill_mode");
+      if (!forTimeOff && target.status === "open" && target.fillMode !== "first_claim") return err(c, 409, "wrong_fill_mode");
+      if (forTimeOff || target.status !== "open") return err(c, 409, "already_filled");
       return err(c, 409, "not_open");
     }
     await d.update(reqs).set({ status: "denied" }).where(and(eq(reqs.shiftId, shiftId), eq(reqs.status, "pending")));
     const ev = { env: c.env, orgId };
-    publish(c.executionCtx, ev, { type: "shift.scribe_changed", shiftId, fromScribeId: null, toScribeId: scribeId, actorUserId: c.var.user.userId });
-    publish(c.executionCtx, ev, { type: "shift.filled", shiftId, scribeId });
-    publish(c.executionCtx, ev, { type: "shift.picked_up", shiftId, scribeId, fromScribeId: null });
+    publish(c.executionCtx, ev, { type: "shift.scribe_changed", shiftId, fromScribeId, toScribeId: scribeId, actorUserId: c.var.user.userId });
+    if (!fromScribeId) publish(c.executionCtx, ev, { type: "shift.filled", shiftId, scribeId });
+    publish(c.executionCtx, ev, { type: "shift.picked_up", shiftId, scribeId, fromScribeId });
     live(c, "shift", shiftId);
-    tellManagers(c, "shift_claimed", `${c.var.user.name} picked up an open shift`, shiftId, warnings);
+    tellManagers(c, "shift_claimed", fromScribeId ? `${c.var.user.name} covered a shift for time off` : `${c.var.user.name} picked up an open shift`, shiftId, warnings);
     return c.json({ shiftId, scribeId });
   })
 
@@ -284,7 +301,8 @@ export const portalRoutes = new Hono<AppEnv>()
     const res = await d
       .update(shifts)
       .set({ postedAt: null })
-      .where(and(eq(shifts.id, id), eq(shifts.orgId, c.var.user.orgId), eq(shifts.scribeId, scribeId)))
+      // A Shift Posted for time off comes back by withdrawing the Time Off Request.
+      .where(and(eq(shifts.id, id), eq(shifts.orgId, c.var.user.orgId), eq(shifts.scribeId, scribeId), isNull(shifts.timeOffRequestId)))
       .returning({ id: shifts.id });
     if (!res[0]) return err(c, 409, "not_your_shift");
     // Anyone who asked for it is told no.
@@ -294,89 +312,42 @@ export const portalRoutes = new Hono<AppEnv>()
     return c.json({ id, posted: false });
   })
 
-  // ---- Time off -----------------------------------------------------------
-  .post("/shifts/:id/time-off", async (c) => {
+  // ---- Time off (docs/adr/0012) ------------------------------------------
+  .get("/time-off", async (c) => {
+    const scribeId = me(c);
+    if (!scribeId) return c.json([]);
+    return c.json(await listTimeOff(db(c.env.DB), c.var.user.orgId, { scribeId, since: dateIn(new Date()) }));
+  })
+
+  .post("/time-off", async (c) => {
     const scribeId = me(c);
     if (!scribeId) return err(c, 403, "not_a_scribe");
-    const input = TimeOffInput.parse(await c.req.json().catch(() => ({})));
-    const { orgId } = c.var.user;
-    const d = db(c.env.DB);
-    const shift = await d
-      .select({ id: shifts.id, scribeId: shifts.scribeId, status: shifts.status, startsAt: shifts.startsAt, endsAt: shifts.endsAt, tz: sites.timezone })
-      .from(shifts)
-      .innerJoin(sites, eq(sites.id, shifts.siteId))
-      .where(and(eq(shifts.id, c.req.param("id")), eq(shifts.orgId, orgId)))
-      .get();
-    if (!shift) return err(c, 404, "not_found");
-    if (shift.scribeId !== scribeId || shift.status !== "assigned") return err(c, 403, "not_your_shift");
-    if (hasEnded(shift.endsAt)) return err(c, 409, "shift_over");
-    const existing = await d
-      .select({ id: drops.id, isCallOut: drops.isCallOut })
-      .from(drops)
-      .where(and(eq(drops.shiftId, shift.id), eq(drops.scribeId, scribeId), eq(drops.status, "pending")))
-      .get();
-    if (existing) return c.json({ id: existing.id, status: "pending", isCallOut: existing.isCallOut });
-    const row = {
-      id: newId("drq"),
-      orgId,
-      shiftId: shift.id,
-      scribeId,
-      reason: input.reason || null,
-      isCallOut: isSameDayCallOut(shift.startsAt, new Date(), shift.tz),
-      status: "pending" as const,
-    };
-    await d.insert(drops).values(row);
-    live(c, "drop_request", row.id, "create");
-    tellManagers(
-      c,
-      "time_off_requested",
-      row.isCallOut ? `${c.var.user.name} called out for today` : `${c.var.user.name} asked for time off`,
-      shift.id,
-      [],
-    );
-    return c.json({ id: row.id, status: row.status, isCallOut: row.isCallOut }, 201);
+    const input = TimeOffInput.parse(await c.req.json());
+    const { orgId, userId, name } = c.var.user;
+    const res = await createTimeOff(c.env, (p) => c.executionCtx.waitUntil(p), { orgId, userId, name }, scribeId, input);
+    if (!res.ok) {
+      if (res.error === "loa_required") return err(c, 400, res.error, LOA_MESSAGE);
+      return err(c, res.error === "overlaps_time_off" ? 409 : 400, res.error);
+    }
+    setActivity(c, { entityId: res.id });
+    // Advance: the Shifts are Open Shifts now; the usual events tell eligible Scribes and Providers.
+    const ev = { env: c.env, orgId };
+    for (const shiftId of res.opened ?? []) {
+      publish(c.executionCtx, ev, { type: "shift.scribe_changed", shiftId, fromScribeId: scribeId, toScribeId: null, actorUserId: userId });
+      publish(c.executionCtx, ev, { type: "shift.opened", shiftId });
+    }
+    // Short Notice: the Shifts are Posted; tell the Scribes who could take them.
+    if (res.notice === "short") for (const shiftId of res.shiftIds) c.executionCtx.waitUntil(notifyOpenShift(c.env, orgId, shiftId, scribeId));
+    const { opened: _opened, ok: _ok, ...body } = res;
+    return c.json(body, 201);
   })
 
   .delete("/time-off/:id", async (c) => {
+    const scribeId = me(c);
     const id = c.req.param("id");
-    const res = await db(c.env.DB)
-      .update(drops)
-      .set({ status: "withdrawn" })
-      .where(and(eq(drops.id, id), eq(drops.orgId, c.var.user.orgId), eq(drops.scribeId, me(c) ?? ""), eq(drops.status, "pending")))
-      .returning({ id: drops.id });
-    if (!res[0]) return err(c, 404, "not_found");
-    live(c, "drop_request", id);
-    return c.body(null, 204);
-  })
-
-  // ---- Unavailability -----------------------------------------------------
-  .get("/unavailability", async (c) => {
-    const scribeId = me(c);
-    if (!scribeId) return c.json([]);
-    return c.json(await listUnavailability(db(c.env.DB), c.var.user.orgId, { scribeId, from: dateIn(new Date()) }));
-  })
-  .post("/unavailability", async (c) => {
-    const scribeId = me(c);
-    if (!scribeId) return err(c, 403, "not_a_scribe");
-    const input = UnavailabilityInput.parse(await c.req.json());
-    if (input.endDate < dateIn(new Date())) return err(c, 400, "in_the_past");
-    const id = await addUnavailability(db(c.env.DB), c.var.user.orgId, scribeId, input);
+    const res = await closeTimeOff(c.env, (p) => c.executionCtx.waitUntil(p), c.var.user.orgId, id, "withdrawn", scribeId ?? "-");
+    if (!res) return err(c, 409, "not_withdrawable");
     setActivity(c, { entityId: id });
-    c.executionCtx.waitUntil(emitLive(c.env, c.var.user.orgId, { entity: "unavailability", id, op: "create" }));
-    return c.json({ id }, 201);
-  })
-  .delete("/unavailability/:id", async (c) => {
-    const scribeId = me(c);
-    const id = c.req.param("id");
-    const u = schema.unavailability;
-    const res = await db(c.env.DB)
-      .delete(u)
-      .where(and(eq(u.id, id), eq(u.orgId, c.var.user.orgId), eq(u.scribeId, scribeId ?? "")))
-      .returning({ id: u.id, startDate: u.startDate, endDate: u.endDate });
-    if (!res[0]) return err(c, 404, "not_found");
-    const r = res[0];
-    setActivity(c, { subject: `${c.var.user.name}: ${r.startDate === r.endDate ? r.startDate : `${r.startDate} to ${r.endDate}`}` });
-    c.executionCtx.waitUntil(emitLive(c.env, c.var.user.orgId, { entity: "unavailability", id, op: "delete" }));
     return c.body(null, 204);
   });
 

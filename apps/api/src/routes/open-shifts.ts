@@ -32,6 +32,7 @@ import type { AppEnv } from "../env";
 import { warningsForScribe } from "../shifts/warnings";
 import { notify } from "../notifications/notify";
 import { shiftLabel } from "../activity/record";
+import { detailColumns, shiftDetails } from "../time-off/service";
 
 const { shifts, shiftRequests: reqs, dropRequests: drops, sites, providers, scribes, automationLog } = schema;
 
@@ -82,16 +83,19 @@ export const openShiftRoutes = new Hono<AppEnv>()
         status: shifts.status,
         postedById: shifts.scribeId,
         postedByName: scribes.name,
+        coverageOwner: schema.users.name,
+        ...detailColumns,
       })
       .from(shifts)
       .innerJoin(providers, eq(providers.id, shifts.providerId))
       .innerJoin(sites, eq(sites.id, shifts.siteId))
       .leftJoin(scribes, eq(scribes.id, shifts.scribeId))
+      .leftJoin(schema.users, eq(schema.users.id, shifts.coverageOwnerUserId))
       .where(and(...conds))
       .orderBy(byStart);
 
     const out: OpenShiftView[] = rows.map(({ status, postedById, postedByName, ...r }) => ({
-      ...r,
+      ...shiftDetails(r),
       postedBy: status === "assigned" && postedById ? { scribeId: postedById, name: postedByName ?? "A scribe" } : null,
     }));
     return c.json(out);

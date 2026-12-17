@@ -5,7 +5,7 @@ import { formatDay } from "@/features/calendar/lib";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { PageHeader } from "@/components/placeholder-page";
 import { ShiftWarnings } from "@/features/shifts/warnings";
-import { ShiftPerks } from "@/features/shifts/perks";
+import { hasPerks, PostNote, ShiftPerks } from "@/features/shifts/perks";
 import { useToast } from "@/components/toast";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -62,7 +62,13 @@ function Row({ shift: s, actions }: { shift: PortalPickup; actions: ReturnType<t
         <div className="flex flex-wrap items-center gap-2 font-medium tabular-nums">
           {formatShiftWhen(s)}
           {s.postedBy ? (
-            <Badge variant="info">Posted by {s.postedBy.name}</Badge>
+            s.forTimeOff ? (
+              <Badge variant="warning">
+                <Zap /> Covering for {s.postedBy.name}
+              </Badge>
+            ) : (
+              <Badge variant="info">Posted by {s.postedBy.name}</Badge>
+            )
           ) : (
             s.fillMode === "first_claim" && (
               <Badge variant="secondary">
@@ -74,21 +80,22 @@ function Row({ shift: s, actions }: { shift: PortalPickup; actions: ReturnType<t
         <div className="text-muted-foreground text-xs">
           {s.providerName} · {s.siteName}
         </div>
-        {(s.incentiveCents || s.precharted) && (
+        {hasPerks(s) && (
           <div className="mt-1.5 flex flex-wrap gap-1.5">
-            <ShiftPerks s={s} />
+            <ShiftPerks s={s} personalFrom={s.postedBy?.name} />
           </div>
         )}
+        <PostNote note={s.postNote} />
         <ShiftWarnings warnings={s.warnings} className="mt-1.5" />
       </div>
-      {!s.postedBy && s.fillMode === "first_claim" ? (
+      {s.fillMode === "first_claim" && (!s.postedBy || s.forTimeOff) ? (
         <Button
           size="sm"
           disabled={conflict}
           loading={actions.claim.isPending && actions.claim.variables === s.id}
           onClick={() => actions.claim.mutate(s.id, { onSuccess: () => toast("It's yours. Check your email for the confirmation.") })}
         >
-          Claim shift
+          {s.forTimeOff ? "Take shift" : "Claim shift"}
         </Button>
       ) : req?.status === "pending" ? (
         <div className="flex items-center gap-2">

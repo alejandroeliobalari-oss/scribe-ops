@@ -78,6 +78,10 @@ export const providers = sqliteTable("providers", {
   email: text("email"),
   phone: text("phone"),
   specialty: text("specialty"),
+  /** Language the Provider needs the Scribe to speak, e.g. "Spanish". Information only. */
+  language: text("language"),
+  /** Scribe gender the Provider prefers. Information only, never a pickup block (see docs/adr/0012). */
+  genderPreference: text("gender_preference", { enum: ["female", "male"] }),
   createdAt: createdAt(),
 });
 
@@ -171,6 +175,18 @@ export const shifts = sqliteTable(
     incentiveNote: text("incentive_note"),
     /** Precharted: the provider's charts for this Shift are prepared ahead. */
     precharted: integer("precharted", { mode: "boolean" }).notNull().default(false),
+    /** Language for this Shift when it differs from the Provider's; null = the Provider's. */
+    language: text("language"),
+    /** Gender preference for this Shift when it differs from the Provider's; null = the Provider's. */
+    genderPreference: text("gender_preference", { enum: ["female", "male"] }),
+    /** Personal Incentive: cents the posting Scribe pays the coverer themselves (not the company). */
+    personalIncentiveCents: integer("personal_incentive_cents"),
+    /** The posting Scribe's notes for whoever covers, e.g. about the Provider. */
+    postNote: text("post_note"),
+    /** The Time Off Request this Shift is being covered for. */
+    timeOffRequestId: text("time_off_request_id"),
+    /** Advance time off: the Chief Scribe responsible for finding coverage. */
+    coverageOwnerUserId: text("coverage_owner_user_id").references(() => users.id, { onDelete: "set null" }),
     notes: text("notes"),
     createdAt: createdAt(),
   },
@@ -552,19 +568,27 @@ export const notifications = sqliteTable(
   ],
 );
 
-/** Days a Scribe can't work (Unavailability). Warned about when they're given a Shift. */
-export const unavailability = sqliteTable(
-  "unavailability",
+/**
+ * Time Off Requests (docs/adr/0012): a Scribe asks for fewer than 30 days off. With at least
+ * 2 months' notice it is approved at once and the Chief Scribe finds coverage; with less, the
+ * Scribe Posts the Shifts and it is approved when every one is covered.
+ */
+export const timeOffRequests = sqliteTable(
+  "time_off_requests",
   {
     id: id(),
     orgId: orgId(),
     scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
     startDate: text("start_date").notNull(),
     endDate: text("end_date").notNull(),
-    note: text("note"),
+    notice: text("notice", { enum: ["advance", "short"] }).notNull(),
+    status: text("status", { enum: ["finding_coverage", "approved", "withdrawn", "denied"] }).notNull(),
+    /** Optional short reason. Never health details (docs/adr/0004). */
+    reason: text("reason"),
+    decidedAt: text("decided_at"),
     createdAt: createdAt(),
   },
-  (t) => [index("unavailability_scribe_idx").on(t.scribeId, t.startDate)],
+  (t) => [index("time_off_scribe_idx").on(t.scribeId, t.startDate), index("time_off_org_status_idx").on(t.orgId, t.status)],
 );
 
 /** Settings > Schedule: overtime limits for Shift Warnings. One row per org, created on first save. */

@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 const TABS = [
   { to: "/", label: "Schedule", icon: CalendarDays },
   { to: "/open-shifts", label: "Pick up", icon: Megaphone },
-  { to: "/availability", label: "Availability", icon: CalendarX },
+  { to: "/time-off", label: "Time off", icon: CalendarX },
 ];
 
 export function PortalShell() {

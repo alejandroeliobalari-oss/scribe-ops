@@ -1,0 +1,141 @@
+/**
+ * Time off: every Time Off Request touching the manager's Providers (docs/adr/0012). Advance
+ * requests are approved on arrival and the Coverage Owner fills the Shifts from Open Shifts;
+ * Short Notice requests show coverage progress and can be denied while still open.
+ */
+import { useState } from "react";
+import { Link } from "react-router";
+import { CalendarX } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { covered, formatShiftWhen, TIME_OFF_STATUS_LABEL, type TimeOffView } from "@scribe-ops/shared";
+import { EmptyState, QueryError } from "@/components/empty-state";
+import { PageHeader } from "@/components/placeholder-page";
+import { useToast } from "@/components/toast";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { formatDay } from "@/features/calendar/lib";
+import { get, post } from "@/lib/api";
+import { liveKey } from "@/lib/live";
+
+const day = (d: string) => formatDay(d, { weekday: "short", month: "short", day: "numeric" });
+const range = (a: string, b: string) => (a === b ? day(a) : `${day(a)} to ${day(b)}`);
+type Filter = "open" | "upcoming" | "all";
+
+export function TimeOffPage() {
+  const [filter, setFilter] = useState<Filter>("open");
+  const q = useQuery({
+    queryKey: liveKey("time_off", filter === "all" ? "all" : "upcoming"),
+    queryFn: () => get<TimeOffView[]>(`/api/time-off${filter === "all" ? "?all=1" : ""}`),
+  });
+  const rows = (q.data ?? []).filter((r) => filter !== "open" || r.status === "finding_coverage" || (r.notice === "advance" && covered(r) < r.shifts.length && r.status === "approved"));
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        title="Time off"
+        description="Requests under 30 days go to the chief scribe for the provider. With 2 months' notice they're approved and you find coverage; with less, the scribe finds it and it's approved once every shift is picked up."
+      />
+      <ToggleGroup aria-label="Show">
+        {(
+          [
+            ["open", "Needs coverage"],
+            ["upcoming", "Upcoming"],
+            ["all", "All"],
+          ] as const
+        ).map(([v, label]) => (
+          <ToggleGroupItem key={v} pressed={filter === v} onClick={() => setFilter(v)}>
+            {label}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+      {q.isPending ? (
+        <Skeleton className="h-32" />
+      ) : q.isError ? (
+        <Card className="py-0">
+          <QueryError message="Couldn't load time off requests." onRetry={() => q.refetch()} />
+        </Card>
+      ) : !rows.length ? (
+        <Card>
+          <EmptyState icon={CalendarX} title={filter === "open" ? "No time off needs coverage" : "No time off requests"}>
+            Scribes ask for time off in their portal.
+          </EmptyState>
+        </Card>
+      ) : (
+        <div className="space-y-3">
+          {rows.map((r) => (
+            <Request key={r.id} r={r} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Request({ r }: { r: TimeOffView }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const deny = useMutation({
+    mutationFn: () => post(`/api/time-off/${r.id}/deny`),
+    onSuccess: () => toast(`Denied. ${r.scribeName} keeps the shifts nobody took.`),
+    onSettled: () => Promise.all(["time_off", "shift"].map((k) => qc.invalidateQueries({ queryKey: [k] }))),
+  });
+  const done = covered(r);
+  return (
+    <Card className="py-0">
+      <CardContent className="space-y-2 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="font-medium">
+              {r.scribeName} · {range(r.startDate, r.endDate)}
+            </div>
+            {r.reason && <div className="text-muted-foreground text-sm">“{r.reason}”</div>}
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            <Badge variant="secondary">{r.notice === "advance" ? "Advance notice" : "Short notice"}</Badge>
+            <Badge variant={r.status === "approved" ? "success" : r.status === "finding_coverage" ? "warning" : "secondary"}>{TIME_OFF_STATUS_LABEL[r.status]}</Badge>
+            {r.shifts.length > 0 && (
+              <Badge variant="outline">
+                {done} of {r.shifts.length} covered
+              </Badge>
+            )}
+          </div>
+        </div>
+        {r.shifts.length > 0 && (
+          <ul className="divide-y rounded-md border text-sm">
+            {r.shifts.map((s) => (
+              <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                <span>
+                  <span className="tabular-nums">{formatShiftWhen(s)}</span>
+                  <span className="text-muted-foreground ml-2 text-xs">
+                    {s.providerName} · {s.siteName}
+                  </span>
+                </span>
+                {s.coveredBy ? (
+                  <Badge variant="success">Covered by {s.coveredBy}</Badge>
+                ) : r.notice === "advance" ? (
+                  <Badge variant="warning">{s.coverageOwner} finding coverage</Badge>
+                ) : (
+                  <Badge variant="warning">{r.scribeName} finding coverage</Badge>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="flex flex-wrap gap-2">
+          {r.notice === "advance" && done < r.shifts.length && (
+            <Button size="sm" variant="outline" asChild>
+              <Link to="/open-shifts">Fill on Open Shifts</Link>
+            </Button>
+          )}
+          {r.status === "finding_coverage" && (
+            <Button size="sm" variant="ghost" loading={deny.isPending} onClick={() => deny.mutate()}>
+              Deny
+            </Button>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}

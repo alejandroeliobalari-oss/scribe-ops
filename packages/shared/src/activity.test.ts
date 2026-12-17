@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SCHEDULE_SETTINGS, shiftWarnings, sundayOf, UnavailabilityInput, type WarningShift } from "./activity";
+import { DEFAULT_SCHEDULE_SETTINGS, shiftWarnings, sundayOf, type WarningShift } from "./activity";
 
 const tz = "America/New_York";
 // 2026-12-14 is a Monday. 13:00Z = 8:00 in New York.
@@ -9,7 +9,7 @@ const shift = (id: string, day: string, startH = 13, len = 8): WarningShift => (
   endsAt: new Date(Date.parse(`${day}T${String(startH).padStart(2, "0")}:00:00.000Z`) + len * 3_600_000).toISOString(),
   timezone: tz,
 });
-const base = { unavailability: [], lastDayAvailable: null, limits: DEFAULT_SCHEDULE_SETTINGS };
+const base = { timeOff: [], lastDayAvailable: null, limits: DEFAULT_SCHEDULE_SETTINGS };
 
 describe("shiftWarnings", () => {
   it("is quiet for a normal week", () => {
@@ -47,22 +47,18 @@ describe("shiftWarnings", () => {
     expect(w.map((x) => x.kind)).toEqual(["overtime_day"]);
   });
 
-  it("warns on Unavailability and after the Last Day Available, by local date", () => {
+  it("warns on time off and after the Last Day Available, by local date", () => {
     // 03:00Z on the 15th is still the 14th in New York.
     const c = shift("c", "2026-12-15", 3, 2);
-    const w = shiftWarnings({ ...base, candidate: c, otherShifts: [], unavailability: [{ startDate: "2026-12-14", endDate: "2026-12-14" }], lastDayAvailable: "2026-12-13" });
-    expect(w.map((x) => x.kind)).toEqual(["unavailable", "after_last_day"]);
+    const w = shiftWarnings({ ...base, candidate: c, otherShifts: [], timeOff: [{ startDate: "2026-12-14", endDate: "2026-12-14" }], lastDayAvailable: "2026-12-13" });
+    expect(w.map((x) => x.kind)).toEqual(["time_off", "after_last_day"]);
   });
 });
 
-describe("sundayOf / UnavailabilityInput", () => {
+describe("sundayOf", () => {
   it("finds the Sunday", () => {
     expect(sundayOf("2026-12-17")).toBe("2026-12-13");
     expect(sundayOf("2026-12-13")).toBe("2026-12-13");
-  });
-  it("rejects an end before the start", () => {
-    expect(UnavailabilityInput.safeParse({ startDate: "2026-12-20", endDate: "2026-12-19" }).success).toBe(false);
-    expect(UnavailabilityInput.safeParse({ startDate: "2026-12-20", endDate: "2026-12-20" }).success).toBe(true);
   });
 });
 

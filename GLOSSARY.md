@@ -96,8 +96,24 @@ A Scribe's ask to be given an Open Shift or a Posted Shift. Made in the Scribe P
 _Avoid_: Bid, application
 
 **Drop Request**:
-A Scribe's ask to be removed from their Shift, including a same-day call-out; called a time-off request in the Scribe Portal. On Admin approval the Shift becomes an Open Shift.
+An older, per-Shift ask to come off a Shift, sent before Time Off Requests existed. Only already-pending ones remain; on Admin approval the Shift becomes an Open Shift.
 _Avoid_: Call-out, cancellation, swap
+
+**Time Off Request**:
+A Scribe's ask for days off, under 30 days (longer is a leave of absence in Workday). Goes to the Chief Scribe of each affected Provider. **Advance** (at least 2 months' notice) is approved at once and its Shifts open for the Coverage Owner to fill; **Short Notice** (less, including same-day call-outs) posts the Shifts and is approved once other Scribes have taken them all (docs/adr/0012).
+_Avoid_: Drop, PTO, availability
+
+**Coverage Owner**:
+The Chief Scribe responsible for filling the Shifts of an Advance Time Off Request.
+_Avoid_: Assignee
+
+**Personal Incentive**:
+Money a Scribe offers, from their own pocket, to whoever covers their Shift for time off. Never a company bonus (that is a Shift Incentive).
+_Avoid_: Bonus, tip
+
+**Language** and **Gender Preference**:
+What a Provider needs or prefers in a Scribe (e.g. Spanish; prefers a female scribe), overridable per Shift. Information only, never a pickup block.
+_Avoid_: Requirement, restriction
 
 ## Communication
 
@@ -180,15 +196,11 @@ Every change anyone made in Roster (who, when, what it was about, which fields),
 _Avoid_: Audit trail, history, event log
 
 **Notification**:
-An in-app message under the bell, for one user. Admins hear about pickup requests, claims, Posted Shifts and time-off requests; Scribes hear about shifts added to or taken off their schedule, new Open Shifts, and denied requests.
+An in-app message under the bell, for one user. Admins hear about pickup requests, claims, Posted Shifts and Time Off Requests; Scribes hear about shifts added to or taken off their schedule, new Open Shifts, and denied requests.
 _Avoid_: Alert, push
 
-**Unavailability**:
-Days a Scribe can't work, entered by the Scribe in the portal or by the Admin. Shown as a Shift Warning, never a block.
-_Avoid_: Availability, blackout dates, time off (time off is a Drop Request on a Shift they already have)
-
 **Shift Warning**:
-What giving a Shift to a Scribe would mean: a conflict with another of their Shifts, Unavailability, a date after their Last Day Available, or overtime past the limits in Settings > Schedule. A conflict blocks a portal pickup; the rest only warn.
+What giving a Shift to a Scribe would mean: a conflict with another of their Shifts, a Time Off Request, a date after their Last Day Available, or overtime past the limits in Settings > Schedule. A conflict blocks a portal pickup; the rest only warn.
 _Avoid_: Validation, error
 
 **Not in Sheet**:
