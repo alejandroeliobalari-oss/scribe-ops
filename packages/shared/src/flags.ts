@@ -52,6 +52,8 @@ export const FEATURE_FLAGS = [
   { key: "provider_pulse", label: "Provider pulse", description: "Emails each provider a one-question monthly rating link on the 1st.", defaultOn: false, audience: "managers", orgOnly: true },
   // Scribe directory and profiles (docs/adr/0023)
   { key: "scribe_profiles", label: "Scribe profiles and change requests", description: "Scribes belong to one or more divisions, get a full profile page; Chief Scribes edit their divisions' scribes and send change requests for others; scribes get a directory with phones and see what's on file.", defaultOn: false, audience: "everyone" },
+  // Chat (docs/adr/0024)
+  { key: "chat", label: "Chat", description: "A live chat in Roster: a Main chat for open shifts and call-outs, Announcements, Division channels, topic channels managers create, and direct messages.", defaultOn: false, audience: "everyone" },
 ] as const satisfies readonly FeatureFlagDef[];
 
 export type FeatureFlagKey = (typeof FEATURE_FLAGS)[number]["key"];
