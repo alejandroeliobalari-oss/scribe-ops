@@ -14,6 +14,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/lib/i18n";
 import { usePortalDirectory } from "./api";
+import { ScribeAvatar } from "@/components/scribe-avatar";
 
 export function DirectoryPage() {
   const t = useT();
@@ -64,7 +65,9 @@ export function DirectoryPage() {
           {rows.map((r) => (
             <li key={r.id}>
               <Card className="py-0">
-                <CardContent className="grid gap-1.5 px-4 py-3">
+                <CardContent className="flex gap-3 px-4 py-3">
+                  <ScribeAvatar name={r.name} photoUrl={r.photoUrl} />
+                  <div className="grid min-w-0 flex-1 gap-1.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">{r.name}</span>
                     {r.me && <Badge variant="info">{t("You")}</Badge>}
@@ -92,6 +95,7 @@ export function DirectoryPage() {
                       </a>
                     </div>
                   )}
+                  </div>
                 </CardContent>
               </Card>
             </li>

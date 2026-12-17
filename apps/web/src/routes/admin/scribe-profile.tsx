@@ -8,6 +8,7 @@ import { Link, useParams } from "react-router";
 import { ArrowLeft, Mail, Pencil, Phone, Send } from "lucide-react";
 import type { ScribeProfileView } from "@scribe-ops/shared";
 import { PageHeader } from "@/components/placeholder-page";
+import { ScribePhotoRow } from "@/features/scribe-portal/scribe-photo-row";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -71,6 +72,7 @@ function Profile({ p }: { p: ScribeProfileView }) {
           <ArrowLeft /> Scribes
         </Link>
       </Button>
+      {p.photoUrl && <ScribePhotoRow id={p.id} name={p.name} photoUrl={p.photoUrl} canEdit={p.canEdit} />}
       <PageHeader
         title={p.name}
         description={

@@ -14,6 +14,19 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-17.9.7",
+    title: "Scribe portal: tips, documents and a Sunday email",
+    items: [
+      { for: "scribes", text: "Leave a tip about a provider for the next scribe. Tips from others show on your next-shift card." },
+      { for: "scribes", text: "Every Sunday evening, your week by email. Turn it off under Me." },
+      { for: "scribes", text: "Documents under Me: the handbook, policies and Workday how-tos." },
+      { for: "scribes", text: "Add a profile photo, download your work history, and see paydays and correction cutoffs on Time card." },
+      { for: "scribes", text: "The new speech-bubble button at the top sends an idea, problem or question to the managers." },
+      { for: "managers", text: "Scribe portal page: add documents, hide a provider tip, and see the anonymous monthly pulse by division. Senior roles also see exit surveys." },
+      { for: "managers", text: "Feedback from scribes arrives as Tasks with the page and device." },
+    ],
+  },
+  {
     id: "2026-12-17.9.6",
     title: "Open shifts: follow, waitlist and running late",
     items: [

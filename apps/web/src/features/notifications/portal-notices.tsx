@@ -4,7 +4,8 @@
  */
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Megaphone, X } from "lucide-react";
+import { Link } from "react-router";
+import { Check, FileText, Megaphone, X } from "lucide-react";
 import type { MyNotice } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/toast";
@@ -45,6 +46,11 @@ export function PortalNotices() {
             <div className="min-w-0 flex-1 space-y-1">
               <h2 id={`notice-${n.id}`} className="text-sm font-semibold">{n.title}</h2>
               <p className="text-sm whitespace-pre-wrap">{n.body}</p>
+              {n.document && (
+                <Link to={`/library/${n.document.id}`} className="text-primary inline-flex items-center gap-1 text-sm font-medium underline-offset-2 hover:underline">
+                  <FileText className="size-3.5" aria-hidden /> {n.document.title}
+                </Link>
+              )}
             </div>
             {!n.requireAck && (
               <Button variant="ghost" size="icon-sm" aria-label="Dismiss notice" onClick={() => dismiss(n.id)}>

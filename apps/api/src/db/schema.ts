@@ -161,6 +161,10 @@ export const scribes = sqliteTable(
     openShiftAlerts: text("open_shift_alerts", { enum: ["all", "followed"] }).notNull().default("all"),
     /** The Scribe hid their phone from other Scribes in the portal directory (docs/adr/0023). */
     phoneHidden: integer("phone_hidden", { mode: "boolean" }).notNull().default(false),
+    /** The Scribe turned off the Sunday schedule email (POR2, docs/adr/0027). */
+    weeklyEmailOff: integer("weekly_email_off", { mode: "boolean" }).notNull().default(false),
+    /** When the profile photo last changed (POR11); null = no photo. The image is in scribe_photos. */
+    photoUpdatedAt: text("photo_updated_at"),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("scribes_work_email_uq").on(t.workEmail), uniqueIndex("scribes_calendar_feed_uq").on(t.calendarFeedToken)],
@@ -358,7 +362,7 @@ export const tasks = sqliteTable(
     status: text("status", { enum: ["open", "done", "dismissed"] }).notNull().default("open"),
     dueDate: text("due_date"),
     /** change_request: a Chief Scribe asked a senior role to update Sites, Providers or Scribes (docs/adr/0011). */
-    source: text("source", { enum: ["manual", "email", "whatsapp", "change_request"] }).notNull().default("manual"),
+    source: text("source", { enum: ["manual", "email", "whatsapp", "change_request", "feedback"] }).notNull().default("manual"),
     /** The manager who created it by hand or as a Change Request; null for automatic Tasks. */
     createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
     providerId: text("provider_id").references(() => providers.id),
@@ -494,7 +498,7 @@ export const emailOutbox = sqliteTable(
     id: id(),
     orgId: orgId(),
     kind: text("kind", {
-      enum: ["manual", "provider_notice", "shift_reminder", "booking_invite", "pickup_email", "open_shift_digest", "segment_message", "provider_preview", "clinic_notice", "notification", "briefing", "leadership_report", "provider_pulse", "scribe_intro"],
+      enum: ["manual", "provider_notice", "shift_reminder", "booking_invite", "pickup_email", "open_shift_digest", "segment_message", "provider_preview", "clinic_notice", "notification", "briefing", "leadership_report", "provider_pulse", "scribe_intro", "weekly_schedule"],
     }).notNull(),
     toEmail: text("to_email").notNull(),
     toName: text("to_name"),
@@ -935,6 +939,8 @@ export const notices = sqliteTable(
     segment: text("segment", { mode: "json" }).$type<unknown>().notNull(),
     audience: text("audience").notNull(),
     requireAck: integer("require_ack", { mode: "boolean" }).notNull().default(false),
+    /** A Document centre entry the Notice links to (POR5, docs/adr/0027). */
+    documentId: text("document_id"),
     createdBy: text("created_by").notNull().references(() => users.id),
     createdByName: text("created_by_name").notNull(),
     archivedAt: text("archived_at"),
@@ -2160,3 +2166,125 @@ export const liveSheetReports = sqliteTable(
   },
   (t) => [uniqueIndex("live_sheet_report_uq").on(t.savedReportId)],
 );
+
+// ---------------------------------------------------------------------------
+// Scribe portal, round two (workstream 3, docs/adr/0027)
+
+/** Settings > Scribe portal: Sunday email, pulse, exit survey, pay day. */
+export const portalSettings = sqliteTable("portal_settings", {
+  orgId: text("org_id").primaryKey().references(() => orgs.id),
+  weeklyEmailOn: integer("weekly_email_on", { mode: "boolean" }).notNull().default(true),
+  weeklyEmailHour: integer("weekly_email_hour").notNull().default(17),
+  pulseOn: integer("pulse_on", { mode: "boolean" }).notNull().default(true),
+  pulseQuestion: text("pulse_question").notNull().default("How are you feeling about work this month?"),
+  pulseMinGroup: integer("pulse_min_group").notNull().default(5),
+  exitSurveyOn: integer("exit_survey_on", { mode: "boolean" }).notNull().default(true),
+  payDayOffset: integer("pay_day_offset").notNull().default(6),
+  updatedAt: text("updated_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+});
+
+/** Provider handoff notes (POR1): one tip per Scribe and Provider, shown on the prep card. A chief can hide one. */
+export const handoffNotes = sqliteTable(
+  "handoff_notes",
+  {
+    id: id(),
+    orgId: orgId(),
+    providerId: text("provider_id").notNull().references(() => providers.id, { onDelete: "cascade" }),
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    /** Patient-safe tip, 500 characters at most. */
+    body: text("body").notNull(),
+    hiddenAt: text("hidden_at"),
+    hiddenBy: text("hidden_by").references(() => users.id, { onDelete: "set null" }),
+    hiddenByName: text("hidden_by_name"),
+    updatedAt: text("updated_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("handoff_notes_provider_scribe_uq").on(t.providerId, t.scribeId), index("handoff_notes_org_idx").on(t.orgId, t.updatedAt)],
+);
+
+/** Document centre (POR5): links and short text pages for Scribes. No uploads (no R2). */
+export const portalDocuments = sqliteTable(
+  "portal_documents",
+  {
+    id: id(),
+    orgId: orgId(),
+    kind: text("kind", { enum: ["link", "page"] }).notNull(),
+    title: text("title").notNull(),
+    category: text("category", { enum: ["handbook", "policy", "workday", "training", "other"] }).notNull(),
+    url: text("url"),
+    body: text("body"),
+    summary: text("summary"),
+    pinned: integer("pinned", { mode: "boolean" }).notNull().default(false),
+    updatedBy: text("updated_by").references(() => users.id, { onDelete: "set null" }),
+    updatedByName: text("updated_by_name"),
+    archivedAt: text("archived_at"),
+    updatedAt: text("updated_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+    createdAt: createdAt(),
+  },
+  (t) => [index("portal_documents_org_idx").on(t.orgId, t.category)],
+);
+
+/** Monthly scribe pulse (POR7): the question asked in one org-local month. */
+export const pulseQuestions = sqliteTable(
+  "pulse_questions",
+  {
+    id: id(),
+    orgId: orgId(),
+    /** "YYYY-MM". */
+    period: text("period").notNull(),
+    question: text("question").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("pulse_questions_period_uq").on(t.orgId, t.period)],
+);
+
+/**
+ * Pulse answers are only counts per Division and score: no row per answer, no time, no Scribe,
+ * so nobody (not even the database) can tell who gave which score. division_id "" = no Division.
+ */
+export const pulseTallies = sqliteTable(
+  "pulse_tallies",
+  {
+    questionId: text("question_id").notNull().references(() => pulseQuestions.id, { onDelete: "cascade" }),
+    divisionId: text("division_id").notNull(),
+    score: integer("score").notNull(),
+    count: integer("count").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.questionId, t.divisionId, t.score] })],
+);
+
+/** Who already answered a month's pulse (so they're asked once); never linked to the score. */
+export const pulseResponders = sqliteTable(
+  "pulse_responders",
+  {
+    questionId: text("question_id").notNull().references(() => pulseQuestions.id, { onDelete: "cascade" }),
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.questionId, t.scribeId] })],
+);
+
+/** Exit survey (POR8): three answers, or a decline, per Scribe and Last Day Available. */
+export const exitSurveys = sqliteTable(
+  "exit_surveys",
+  {
+    id: id(),
+    orgId: orgId(),
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    lastDayAvailable: text("last_day_available").notNull(),
+    declined: integer("declined", { mode: "boolean" }).notNull().default(false),
+    reason: text("reason", { enum: ["school", "new_job", "moving", "schedule", "pay", "workload", "management", "personal", "other"] }),
+    recommend: integer("recommend"),
+    change: text("change"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("exit_surveys_scribe_lda_uq").on(t.scribeId, t.lastDayAvailable), index("exit_surveys_org_idx").on(t.orgId, t.createdAt)],
+);
+
+/** Profile photos (POR11): resized in the browser to 256 px, stored small here (no R2). */
+export const scribePhotos = sqliteTable("scribe_photos", {
+  scribeId: text("scribe_id").primaryKey().references(() => scribes.id, { onDelete: "cascade" }),
+  orgId: orgId(),
+  /** data: URL of a JPEG, WebP or PNG. */
+  dataUrl: text("data_url").notNull(),
+  updatedAt: text("updated_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+});

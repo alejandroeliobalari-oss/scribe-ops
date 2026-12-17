@@ -218,9 +218,14 @@ export const messageRoutes = new Hono<AppEnv>()
     const d = db(c.env.DB);
     const people = await resolveSegment(c.env, orgId, input.segment);
     if (!people.length) return c.json({ error: "empty_segment" }, 409);
+    // A linked Document centre entry (POR5, docs/adr/0027) must be this org's and not removed.
+    if (input.documentId) {
+      const doc = await d.select({ id: schema.portalDocuments.id }).from(schema.portalDocuments).where(and(eq(schema.portalDocuments.orgId, orgId), eq(schema.portalDocuments.id, input.documentId), isNull(schema.portalDocuments.archivedAt))).get();
+      if (!doc) return c.json({ error: "not_found" }, 404);
+    }
     const id = newId("ntc");
     const audience = await segmentLabel(c.env, orgId, input.segment);
-    await d.insert(nt).values({ id, orgId, title: input.title, body: input.body, segment: input.segment, audience, requireAck: input.requireAck, createdBy: userId, createdByName: name });
+    await d.insert(nt).values({ id, orgId, title: input.title, body: input.body, segment: input.segment, audience, requireAck: input.requireAck, documentId: input.documentId ?? null, createdBy: userId, createdByName: name });
     for (let i = 0; i < people.length; i += 30) {
       await d.insert(nr).values(people.slice(i, i + 30).map((p) => ({ noticeId: id, scribeId: p.id }))).onConflictDoNothing();
     }
@@ -337,9 +342,19 @@ export const myNoticeRoutes = new Hono<AppEnv>()
     const { scribeId } = c.var.user;
     if (!scribeId) return c.json([]);
     const rows = await db(c.env.DB)
-      .select({ id: nt.id, title: nt.title, body: nt.body, requireAck: nt.requireAck, createdAt: nt.createdAt, acknowledgedAt: nr.acknowledgedAt })
+      .select({
+        id: nt.id,
+        title: nt.title,
+        body: nt.body,
+        requireAck: nt.requireAck,
+        createdAt: nt.createdAt,
+        acknowledgedAt: nr.acknowledgedAt,
+        documentId: schema.portalDocuments.id,
+        documentTitle: schema.portalDocuments.title,
+      })
       .from(nr)
       .innerJoin(nt, eq(nt.id, nr.noticeId))
+      .leftJoin(schema.portalDocuments, and(eq(schema.portalDocuments.id, nt.documentId), isNull(schema.portalDocuments.archivedAt)))
       .where(and(eq(nr.scribeId, scribeId), isNull(nt.archivedAt), isNotNull(nt.createdAt)))
       .orderBy(desc(nt.createdAt))
       .limit(30);
@@ -347,6 +362,7 @@ export const myNoticeRoutes = new Hono<AppEnv>()
     return c.json(
       rows
         .filter((r) => r.createdAt >= cutoff || (r.requireAck && !r.acknowledgedAt))
+        .map(({ documentId, documentTitle, ...r }) => ({ ...r, document: documentId && documentTitle ? { id: documentId, title: documentTitle } : null }))
         .sort((a, b) => Number(!!a.acknowledgedAt || !a.requireAck) - Number(!!b.acknowledgedAt || !b.requireAck)),
     );
   })

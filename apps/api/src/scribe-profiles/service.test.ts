@@ -166,7 +166,7 @@ describe("scribe profiles and change requests", () => {
     const dir = await call("sam", "GET", "/portal/directory");
     expect(dir.status).toBe(200);
     const kim = dir.json.find((r: { id: string }) => r.id === "scr_kim");
-    expect(kim).toEqual({ id: "scr_kim", name: "Taylor Kim", workEmail: "kim@w.test", phone: "555-0123", divisionNames: ["South"], siteNames: ["Central ED", "North Clinic"], languages: [], me: false });
+    expect(kim).toEqual({ id: "scr_kim", name: "Taylor Kim", workEmail: "kim@w.test", phone: "555-0123", divisionNames: ["South"], siteNames: ["Central ED", "North Clinic"], languages: [], me: false, photoUrl: null });
     // Quinn hid their phone; personal emails never show.
     expect(dir.json.find((r: { id: string }) => r.id === "scr_both")).toMatchObject({ phone: null, divisionNames: ["North", "South"] });
     expect(JSON.stringify(dir.json)).not.toContain("555-0777");

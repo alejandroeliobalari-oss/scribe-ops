@@ -39,6 +39,7 @@ import { useDivisions } from "@/features/team/team-settings";
 import { ApiError, api, del, get, post } from "@/lib/api";
 import { useCan, useMe } from "@/lib/auth";
 import { liveKey } from "@/lib/live";
+import { usePortalDocuments } from "@/features/scribe-portal/api";
 
 const TABS = ["notices", "send", "reminders", "delivery", "contacts"] as const;
 type Tab = (typeof TABS)[number];
@@ -254,8 +255,10 @@ function NewNotice({ onDone }: { onDone: () => void }) {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [requireAck, setRequireAck] = useState(true);
+  const [documentId, setDocumentId] = useState("");
+  const docs = usePortalDocuments();
   const send = useMutation({
-    mutationFn: () => post<{ recipients: number }>("/api/messages/notices", { title, body, segment, requireAck }),
+    mutationFn: () => post<{ recipients: number }>("/api/messages/notices", { title, body, segment, requireAck, documentId: documentId || null }),
     onSuccess: (r) => {
       toast(`Notice sent to ${r.recipients} scribe${r.recipients === 1 ? "" : "s"}`);
       qc.invalidateQueries({ queryKey: ["notice"] });
@@ -285,6 +288,20 @@ function NewNotice({ onDone }: { onDone: () => void }) {
         <Label htmlFor="notice-body">Notice</Label>
         <Textarea id="notice-body" value={body} onChange={(e) => setBody(e.target.value)} maxLength={3000} rows={6} required />
       </div>
+      {!!docs.data?.length && (
+        <div className="space-y-1.5">
+          <Label htmlFor="notice-document">Link a document (optional)</Label>
+          <NativeSelect id="notice-document" className="w-full" value={documentId} onChange={(e) => setDocumentId(e.target.value)}>
+            <option value="">No document</option>
+            {docs.data.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.title}
+              </option>
+            ))}
+          </NativeSelect>
+          <p className="text-muted-foreground text-xs">Scribes see a link to it under the notice. Add documents on the Scribe portal page.</p>
+        </div>
+      )}
       <label className="flex items-center gap-2 text-sm">
         <Switch checked={requireAck} onCheckedChange={setRequireAck} aria-label="Scribes must acknowledge" />
         Scribes must tap "I've read this"

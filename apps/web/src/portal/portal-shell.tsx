@@ -20,6 +20,7 @@ import { useMe } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { PortalTour } from "./tour";
+import { FeedbackButton } from "./feedback";
 
 const TABS: { to: string; label: string; icon: typeof CalendarDays; flag?: FeatureFlagKey }[] = [
   { to: "/", label: "Schedule", icon: CalendarDays },
@@ -63,6 +64,7 @@ export function PortalShell() {
           <div className="flex min-w-0 items-center gap-2">
             <span className="text-muted-foreground truncate text-sm">{me.name}</span>
             <NotificationBell />
+            <FeedbackButton />
             <Button variant="ghost" size="icon-sm" onClick={signOut} aria-label={t("Sign out")} title={t("Sign out")}>
               <LogOut />
             </Button>

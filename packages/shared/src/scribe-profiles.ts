@@ -195,6 +195,8 @@ export interface ScribeProfileStats {
 
 /** Everything on file about a Scribe, for the admin profile page (no secrets, no patient info). */
 export interface ScribeProfileView {
+  /** Profile photo (POR11, docs/adr/0027), or null. */
+  photoUrl?: string | null;
   id: string;
   name: string;
   workEmail: string;
@@ -227,6 +229,8 @@ export interface ScribeProfileView {
 
 /** What a Scribe sees about a colleague in the portal directory: no personal email, LDA or probation. */
 export interface PortalDirectoryEntry {
+  /** Profile photo (POR11, docs/adr/0027), or null. */
+  photoUrl?: string | null;
   id: string;
   name: string;
   workEmail: string;

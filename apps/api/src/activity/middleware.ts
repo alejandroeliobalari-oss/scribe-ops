@@ -215,6 +215,8 @@ export const ACTIONS: Record<string, Action> = {
 
 /** Writes that are bookkeeping, not changes worth logging. */
 const SKIP = new Set([
+  // The monthly pulse is anonymous (docs/adr/0027): never log who answered, or when.
+  "POST /api/portal/hub/pulse",
   // Running a report only reads (round two, workstream 6).
   "POST /api/client-reports/reports/run",
   "POST /api/client-reports/reports/saved/:id/run",

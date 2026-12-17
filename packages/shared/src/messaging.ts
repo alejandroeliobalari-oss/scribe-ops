@@ -123,6 +123,9 @@ export const NOTIFICATION_KIND_LABELS: Partial<Record<NotificationKind, string>>
   usage_warning: "Free-plan limits near their cap",
   access_review_due: "Quarterly access review due",
   chat_message: "Chat messages",
+  pulse: "Monthly pulse question",
+  exit_survey: "Exit survey",
+  portal_feedback: "Feedback from scribes",
 };
 
 export const MANAGER_KINDS: NotificationKind[] = [
@@ -159,6 +162,7 @@ export const MANAGER_KINDS: NotificationKind[] = [
   "usage_warning",
   "access_review_due",
   "chat_message",
+  "portal_feedback",
 ];
 export const SCRIBE_KINDS: NotificationKind[] = [
   "shift_added",
@@ -187,6 +191,8 @@ export const SCRIBE_KINDS: NotificationKind[] = [
   "clock_out_missing",
   "chat_message",
   "training_signoff",
+  "pulse",
+  "exit_survey",
 ];
 
 // ---------------------------------------------------------------------------
@@ -351,6 +357,8 @@ export const NoticeInput = z.object({
   segment: Segment,
   /** Scribes must tap "I've read this"; managers see who hasn't. */
   requireAck: z.boolean(),
+  /** A Document centre entry to link (POR5, docs/adr/0027). */
+  documentId: id.nullable().optional(),
 });
 export type NoticeInput = z.infer<typeof NoticeInput>;
 
@@ -382,6 +390,8 @@ export const MyNotice = z.object({
   requireAck: z.boolean(),
   createdAt: z.string(),
   acknowledgedAt: z.string().nullable(),
+  /** Linked Document centre entry (POR5). */
+  document: z.object({ id, title: z.string() }).nullable().optional(),
 });
 export type MyNotice = z.infer<typeof MyNotice>;
 

@@ -23,6 +23,7 @@ import { useDocumentTitle } from "@/lib/use-document-title";
 import { portalError, useMySchedule, usePortalActions } from "./api";
 import { PortalCoverageCards, ShiftCoverageActions } from "@/features/open-shifts/portal-coverage";
 import { HoursCard, PrepCardView, TrainingCard } from "./schedule-cards";
+import { ExitSurveyCard, PulseCard } from "./check-ins";
 import { ClockCard } from "./clock";
 import { EmergencyBanner, RunningLate } from "./shift-tools";
 
@@ -51,6 +52,8 @@ export function SchedulePage() {
       ) : (
         <>
           <ClockCard />
+          <ExitSurveyCard />
+          <PulseCard />
           <TrainingCard />
           <HoursCard />
           <PrepCardView />

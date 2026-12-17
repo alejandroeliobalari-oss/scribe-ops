@@ -226,6 +226,7 @@ export const portalExtraRoutes = new Hono<AppEnv>()
     const documents = rawDocs.map(({ createdAt, ...doc }) => (lastWith === undefined ? doc : { ...doc, updated: preferenceUpdated(createdAt, lastWith, Date.now()) }));
     const out: PrepCard = {
       shiftId: next.shiftId,
+      providerId: next.providerId,
       startsAt: next.startsAt,
       endsAt: next.endsAt,
       providerName: next.providerName,

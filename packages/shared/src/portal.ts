@@ -126,6 +126,8 @@ export const SITE_INFO_LABEL: Record<(typeof SITE_INFO_FIELDS)[number] | "addres
 
 export const PrepCard = z.object({
   shiftId: id,
+  /** For the Provider's handoff tips (POR1, docs/adr/0027). */
+  providerId: id.optional(),
   startsAt: z.string(),
   endsAt: z.string(),
   providerName: z.string(),

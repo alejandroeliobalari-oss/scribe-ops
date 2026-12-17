@@ -74,6 +74,8 @@ import { payrollRoutes } from "./routes/payroll";
 import { runClockOutNudges, runPayPeriodClose, runPayrollDaily } from "./payroll/cron";
 import { portalTrainingRoutes, publicRatingRoutes, talentRoutes } from "./routes/talent";
 import { runTalentDaily, runTalentHourly } from "./talent/cron";
+import { photoRoutes, portalHubRoutes, scribePortalAdminRoutes } from "./routes/scribe-portal";
+import { runPortalNudges, runWeeklyScheduleEmails } from "./scribe-portal/cron";
 
 export { LiveHub } from "./live/hub";
 
@@ -146,6 +148,8 @@ const api = new Hono<AppEnv>()
   .route("/portal/clock", portalClockRoutes)
   .route("/portal/time-cards", portalTimeCardRoutes)
   .route("/portal/training", portalTrainingRoutes)
+  // Scribe portal round two (workstream 3, docs/adr/0027)
+  .route("/portal/hub", portalHubRoutes)
   .route("/portal", portalRoutes)
   .route("/team", teamRoutes)
   .route("/activity", activityRoutes)
@@ -180,7 +184,10 @@ const api = new Hono<AppEnv>()
   // Round two, workstream 6: providers, clients and reports (docs/adr/0030)
   .route("/client-reports", clientReportRoutes)
   // Round two, workstream 1: scheduling and calendar (docs/adr/0025)
-  .route("/planning", planningRoutes);
+  .route("/planning", planningRoutes)
+  // Round two, workstream 3: scribe portal (docs/adr/0027)
+  .route("/scribe-portal", scribePortalAdminRoutes)
+  .route("/photos", photoRoutes);
 app.route("/api", api);
 
 export type Api = typeof api;
@@ -232,5 +239,8 @@ export default {
     run(EMAIL_CRON, "cron admin health", () => runAdminHealthHourly(env, now));
     // Providers, clients and reports (client-reports/service.ts): commitment alerts, new site checklists, scribe intros, live Google Sheets.
     run(GENERATOR_CRON, "cron client reports", () => runClientReportsDaily(env, now));
+    // Scribe portal (round two, docs/adr/0027): the Sunday schedule email, then pulse and exit survey nudges.
+    run(EMAIL_CRON, "cron weekly schedule email", () => runWeeklyScheduleEmails(env, now));
+    run(EMAIL_CRON, "cron portal nudges", () => runPortalNudges(env, now));
   },
 } satisfies ExportedHandler<AppEnv["Bindings"]>;

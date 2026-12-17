@@ -21,6 +21,7 @@ import { DivisionSettingsCard } from "@/features/admin-tools/division-settings-c
 import { RulesCard } from "@/features/admin-tools/rules-card";
 import { AttendanceSettingsSection } from "@/features/attendance/settings-card";
 import { PeopleSettingsSection } from "@/features/talent/settings-card";
+import { PortalSettingsCard } from "@/features/scribe-portal/settings-card";
 
 export function SettingsPage() {
   const settings = useCan("settings");
@@ -63,6 +64,12 @@ export function SettingsPage() {
         <section className="space-y-4">
           <h2 id="messaging" className="scroll-mt-6 text-base font-semibold">Notifications and messaging</h2>
           <MessagingSettingsCard />
+        </section>
+      )}
+      {settings && (
+        <section className="space-y-4">
+          <h2 id="scribe-portal" className="scroll-mt-6 text-base font-semibold">Scribe portal</h2>
+          <PortalSettingsCard />
         </section>
       )}
       {settings && (

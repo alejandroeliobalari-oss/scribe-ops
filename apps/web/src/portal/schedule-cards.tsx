@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { fmtDay, fmtShiftWhen, useLocale, useT } from "@/lib/i18n";
 import { openDocument, useHours, usePrep, useTraining } from "./api";
+import { ProviderTips } from "./handoff";
 
 export function TrainingCard() {
   const t = useT();
@@ -146,6 +147,7 @@ export function PrepCardView() {
             {docError && <p className="text-destructive text-xs">{t("Couldn't open that document. Try again.")}</p>}
           </div>
         )}
+        <ProviderTips providerId={p.providerId} providerName={p.providerName} />
       </CardContent>
     </Card>
   );

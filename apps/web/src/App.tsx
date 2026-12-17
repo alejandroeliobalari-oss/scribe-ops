@@ -34,9 +34,12 @@ const PortalTimeOffPage = lazy(() => import("@/portal/time-off").then((m) => ({ 
 const ReviewPage = lazy(() => import("@/routes/admin/review").then((m) => ({ default: m.ReviewPage })));
 const TasksPage = lazy(() => import("@/routes/admin/tasks").then((m) => ({ default: m.TasksPage })));
 const SharePage = lazy(() => import("@/routes/admin/share").then((m) => ({ default: m.SharePage })));
+const ScribePortalAdminPage = lazy(() => import("@/routes/admin/scribe-portal").then((m) => ({ default: m.ScribePortalPage })));
 const PortalShell = lazy(() => import("@/portal/portal-shell").then((m) => ({ default: m.PortalShell })));
 const PortalSchedulePage = lazy(() => import("@/portal/schedule").then((m) => ({ default: m.SchedulePage })));
 const PortalMePage = lazy(() => import("@/portal/me").then((m) => ({ default: m.MePage })));
+const PortalLibraryPage = lazy(() => import("@/portal/library").then((m) => ({ default: m.LibraryPage })));
+const PortalLibraryDocPage = lazy(() => import("@/portal/library").then((m) => ({ default: m.LibraryDocPage })));
 const PortalInstallPage = lazy(() => import("@/portal/install").then((m) => ({ default: m.InstallPage })));
 const PortalPickupPage = lazy(() => import("@/portal/pickup").then((m) => ({ default: m.PickupPage })));
 const ChatPage = lazy(() => import("@/features/chat/chat-page").then((m) => ({ default: m.ChatPage })));
@@ -118,6 +121,8 @@ export function App() {
                   <Route path="chat/:channelId" element={<ChatPage variant="portal" />} />
                   <Route path="scribes" element={<PortalDirectoryPage />} />
                   <Route path="install" element={<PortalInstallPage />} />
+                  <Route path="library" element={<PortalLibraryPage />} />
+                  <Route path="library/:id" element={<PortalLibraryDocPage />} />
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </Route>
               </Routes>
@@ -162,6 +167,7 @@ export function App() {
                 <Route path="people" element={<PeoplePage />} />
                 <Route path="training" element={<TrainingPage />} />
                 <Route path="system" element={<SystemPage />} />
+                <Route path="scribe-portal" element={<ScribePortalAdminPage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Route>
             </Routes>
