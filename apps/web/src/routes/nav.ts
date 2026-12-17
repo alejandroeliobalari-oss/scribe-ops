@@ -1,5 +1,5 @@
 import {
-  BarChart3, Building2, CalendarX, History, CalendarDays, CalendarClock, Mail, Settings, Stethoscope, Users, Megaphone, Inbox, CheckSquare, FileSpreadsheet,
+  BarChart3, Building2, LifeBuoy, CalendarX, History, CalendarDays, CalendarClock, Mail, Settings, Stethoscope, Users, Megaphone, Inbox, CheckSquare, FileSpreadsheet,
   type LucideIcon,
 } from "lucide-react";
 import type { Permission } from "@scribe-ops/shared";
@@ -28,6 +28,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
     items: [
       { to: "/", label: "Calendar", icon: CalendarDays, primary: true },
       { to: "/open-shifts", label: "Open Shifts", short: "Open", icon: Megaphone, primary: true },
+      { to: "/coverage", label: "Coverage", icon: LifeBuoy },
       { to: "/time-off", label: "Time off", icon: CalendarX },
       { to: "/review", label: "Review", icon: Inbox, primary: true, permission: "edit_directory" },
       { to: "/tasks", label: "Tasks", icon: CheckSquare, primary: true },

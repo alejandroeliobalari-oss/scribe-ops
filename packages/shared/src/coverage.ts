@@ -265,7 +265,7 @@ export function overFairClaim(
 export function fairClaimMessage(set: Pick<CoverageSettings, "fairClaimLimit" | "fairClaimBonusOnly">): string {
   const n = set.fairClaimLimit ?? 0;
   const what = set.fairClaimBonusOnly ? `bonus shift${n === 1 ? "" : "s"}` : `shift${n === 1 ? "" : "s"}`;
-  return `You've claimed ${n} ${what} this week, the most anyone can, so others get a turn. You can still ask for it, or try again next week.`;
+  return `You've claimed ${n} ${what} this week, the most anyone can, so others get a turn. Shifts in other weeks are still open to you.`;
 }
 
 // ---------------------------------------------------------------------------

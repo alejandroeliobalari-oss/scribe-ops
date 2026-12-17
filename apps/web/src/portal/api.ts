@@ -49,6 +49,9 @@ const MESSAGES: Record<string, string> = {
   unknown_shift: "Your shifts changed. Refresh and try again.",
   claim_instead: "This shift just changed. Refresh and try again.",
   not_withdrawable: "This request can't be withdrawn anymore.",
+  // Coverage rules (workstream 4)
+  do_not_pair: "This provider's shifts go to other scribes. Ask your chief scribe if you think that's a mistake.",
+  fair_claim_limit: "You've claimed the most bonus shifts anyone can this week, so others get a turn. Shifts in other weeks are still open to you.",
 };
 
 export function portalError(e: unknown): string | null {

@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { formatDay, formatRange, hours, shiftDate, todayLocal } from "@/features/calendar/lib";
 import { useMe } from "@/lib/auth";
 import { portalError, useMySchedule, usePortalActions } from "./api";
+import { PortalCoverageCards, ShiftCoverageActions } from "@/features/open-shifts/portal-coverage";
 
 export function SchedulePage() {
   const me = useMe();
@@ -31,6 +32,7 @@ export function SchedulePage() {
         title="My schedule"
         description={me.scribeId && shifts.data ? (weekHours > 0 ? `${weekHours} ${weekHours === 1 ? "hour" : "hours"} in the next 7 days.` : "Nothing in the next 7 days.") : undefined}
       />
+      <PortalCoverageCards />
       {!me.scribeId ? (
         <Card>
           <EmptyState icon={CalendarCheck} title="Your account isn't linked to a scribe profile yet">
@@ -135,6 +137,7 @@ function ShiftRow({ shift: s }: { shift: PortalShift }) {
               <Button size="sm" variant="ghost" asChild>
                 <Link to={`/time-off?start=${shiftDate(s)}`}>Ask for time off</Link>
               </Button>
+              <ShiftCoverageActions shift={s} />
             </>
           )}
         </div>

@@ -103,6 +103,30 @@ _Avoid_: Call-out, cancellation, swap
 A Scribe's ask for days off, under 30 days (longer is a leave of absence in Workday). Goes to the Chief Scribe of each affected Provider. **Advance** (at least 2 months' notice) is approved at once and its Shifts open for the Coverage Owner to fill; **Short Notice** (less, including same-day call-outs) posts the Shifts and is approved once other Scribes have taken them all (docs/adr/0012).
 _Avoid_: Drop, PTO, availability
 
+**Shift Swap**:
+Two Scribes trading Shifts with each other: one proposes, the other agrees, then a manager approves and both Shifts change hands. A Posted Shift is a giveaway; a swap is a trade (docs/adr/0013).
+_Avoid_: Trade, exchange
+
+**Call-out**:
+A Scribe telling Roster they can't make a Shift today or tomorrow. Their Chief Scribe approves, or after a set wait the Scribe confirms they told the chief and the Provider; then that day's Shifts are Posted as Short Notice Time Off (docs/adr/0013).
+_Avoid_: No-show, sick call
+
+**Standby**:
+A day a Scribe said they're free to be called. Standby Scribes are asked first after a Call-out and rank higher in Smart Assign.
+_Avoid_: On call, availability
+
+**Smart Assign**:
+Roster's ranking of who to put on a Shift: preferred and past pairings, Site Training, standby, hours that week; conflicts, time off and do-not-pair rule a Scribe out. It suggests; a manager assigns.
+_Avoid_: Auto-assign, AI assign
+
+**Do-not-pair**:
+A Scribe a Provider won't work with. Never suggested, and can't pick up that Provider's Shifts. The opposite, **Preferred**, only ranks higher.
+_Avoid_: Blacklist, ban
+
+**Fair First Claim**:
+The weekly cap on First Claim pickups per Scribe (by default 3 bonus Shifts), so the fastest Scribes don't take every bonus.
+_Avoid_: Claim limit, quota
+
 **Coverage Owner**:
 The Chief Scribe responsible for filling the Shifts of an Advance Time Off Request.
 _Avoid_: Assignee
