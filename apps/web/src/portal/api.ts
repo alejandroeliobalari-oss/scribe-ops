@@ -92,7 +92,7 @@ export function usePortalActions() {
     unpost: useMutation({ mutationFn: (shiftId: string) => del(`${base}/shifts/${shiftId}/post`) }),
     timeOff: useMutation({
       mutationFn: (v: TimeOffInput) =>
-        post<{ id: string; notice: "advance" | "short" | "call_out"; status: "approved" | "finding_coverage"; shiftIds: string[] }>(`${base}/time-off`, v),
+        post<{ id: string; notice: "advance" | "short" | "call_out"; status: "approved" | "finding_coverage" | "awaiting_chief"; shiftIds: string[] }>(`${base}/time-off`, v),
     }),
     withdrawTimeOff: useMutation({ mutationFn: (id: string) => del(`${base}/time-off/${id}`) }),
   };
@@ -116,6 +116,10 @@ const MESSAGES: Record<string, string> = {
   unknown_shift: "Your shifts changed. Refresh and try again.",
   claim_instead: "This shift just changed. Refresh and try again.",
   not_withdrawable: "This request can't be withdrawn anymore.",
+  // Coverage rules (workstream 4)
+  already_called_out: "You already called out for that day. Your chief scribe has it.",
+  do_not_pair: "This provider's shifts go to other scribes. Ask your chief scribe if you think that's a mistake.",
+  fair_claim_limit: "You've claimed the most bonus shifts anyone can this week, so others get a turn. Shifts in other weeks are still open to you.",
   blackout: "Time off can't be requested on those days (blackout dates). For a sudden absence today or tomorrow, it still goes through.",
   too_many: "That's the most weekly times you can add.",
 };

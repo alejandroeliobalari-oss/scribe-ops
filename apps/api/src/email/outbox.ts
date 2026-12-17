@@ -13,7 +13,7 @@ import { emitLive } from "../live/hub";
 import { sendEmail } from "./gmail";
 import { recordActivity, SYSTEM } from "../activity/record";
 
-export type OutboxKind = "manual" | "provider_notice" | "shift_reminder" | "booking_invite" | "pickup_email";
+export type OutboxKind = "manual" | "provider_notice" | "shift_reminder" | "booking_invite" | "pickup_email" | "open_shift_digest";
 
 export interface DeliverInput {
   orgId: string;

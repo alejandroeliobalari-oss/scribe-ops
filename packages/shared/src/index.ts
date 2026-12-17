@@ -17,6 +17,7 @@ export * from "./flags";
 export * from "./security";
 export * from "./portal";
 export * from "./calendar";
+export * from "./coverage";
 export * from "./export";
 export * from "./table-import";
 export * from "./releases";

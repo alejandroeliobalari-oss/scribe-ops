@@ -20,6 +20,7 @@ import { useMe } from "@/lib/auth";
 import { fmtDay, fmtTime, useLocale, useT } from "@/lib/i18n";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { portalError, useMySchedule, usePortalActions } from "./api";
+import { PortalCoverageCards, ShiftCoverageActions } from "@/features/open-shifts/portal-coverage";
 import { HoursCard, PrepCardView, TrainingCard } from "./schedule-cards";
 
 export function SchedulePage() {
@@ -36,6 +37,7 @@ export function SchedulePage() {
   return (
     <div className="space-y-4">
       <PageHeader title={t("My schedule")} />
+      <PortalCoverageCards />
       {!me.scribeId ? (
         <Card>
           <EmptyState icon={CalendarCheck} title={t("Your account isn't linked to a scribe profile yet")}>
@@ -150,6 +152,7 @@ function ShiftRow({ shift: s }: { shift: PortalShift }) {
               <Button size="sm" variant="ghost" asChild>
                 <Link to={`/time-off?start=${shiftDate(s)}`}>{t("Ask for time off")}</Link>
               </Button>
+              <ShiftCoverageActions shift={s} />
             </>
           )}
         </div>

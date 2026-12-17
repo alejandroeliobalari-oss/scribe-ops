@@ -66,7 +66,7 @@ export function shiftDetails<T extends DetailRow>(row: T): Omit<T, keyof DetailR
 }
 
 /** The Scribe's assigned Shifts whose Site-local date falls in [startDate, endDate] and haven't ended. */
-async function shiftsInRange(d: DB, orgId: string, scribeId: string, startDate: string, endDate: string) {
+export async function shiftsInRange(d: DB, orgId: string, scribeId: string, startDate: string, endDate: string) {
   const rows = await d
     .select({ id: shifts.id, startsAt: shifts.startsAt, endsAt: shifts.endsAt, providerId: shifts.providerId, tz: sites.timezone })
     .from(shifts)

@@ -277,6 +277,7 @@ const KIND_LABEL: Record<OutboxEmail["kind"], string> = {
   shift_reminder: "Shift Reminder",
   booking_invite: "Booking Link",
   pickup_email: "Pickup email",
+  open_shift_digest: "Open shift digest",
 };
 const STATUS_BADGE: Record<OutboxEmail["status"], { label: string; variant: "success" | "warning" | "destructive" | "secondary" | "outline" }> = {
   sent: { label: "Sent", variant: "success" },

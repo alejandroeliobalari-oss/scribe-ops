@@ -29,6 +29,7 @@ export interface NotifyInput {
   dedupeKey?: string | null;
   /** The user who caused it; never notified about their own action. */
   exceptUserId?: string | null;
+  urgent?: boolean;
 }
 
 export async function recipients(env: Bindings, orgId: string, to: Recipients): Promise<string[]> {

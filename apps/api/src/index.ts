@@ -36,6 +36,9 @@ import { runNightlyOps } from "./ops/cron";
 import { kudosRoutes } from "./routes/kudos";
 import { feedRoutes } from "./portal/feed";
 import { calendarRoutes } from "./routes/calendar";
+import { coverageRoutes } from "./routes/coverage";
+import { coveragePortalRoutes } from "./routes/coverage-portal";
+import { COVERAGE_CRON, runCoverageCron } from "./coverage/cron";
 import { importRoutes } from "./routes/import";
 import { exportRoutes } from "./routes/export";
 import { activityMiddleware } from "./activity/middleware";
@@ -95,6 +98,8 @@ const api = new Hono<AppEnv>()
   .route("/tasks", taskRoutes)
   .route("/sheets", sheetRoutes)
   .route("/whatsapp", whatsappRoutes)
+  // Before /portal so the portal's own routes don't shadow it (workstream 4).
+  .route("/portal/coverage", coveragePortalRoutes)
   .route("/portal", portalRoutes)
   .route("/team", teamRoutes)
   .route("/activity", activityRoutes)
@@ -107,6 +112,7 @@ const api = new Hono<AppEnv>()
   .route("/flags", flagRoutes)
   .route("/security", securityRoutes)
   .route("/calendar", calendarRoutes)
+  .route("/coverage", coverageRoutes)
   .route("/import", importRoutes)
   .route("/export", exportRoutes);
 app.route("/api", api);
@@ -127,5 +133,7 @@ export default {
     if (event.cron === GENERATOR_CRON) ctx.waitUntil(guarded(env, "cron shift generator", () => runGeneratorCron(env)));
     // Hourly Shift Reminders (email/cron.ts).
     if (event.cron === EMAIL_CRON) ctx.waitUntil(guarded(env, "cron shift reminders", () => runEmailCron(env)));
+    // Coverage: escalation ladder every 5 minutes, morning Open Shift Digest (coverage/cron.ts).
+    if (event.cron === COVERAGE_CRON) ctx.waitUntil(guarded(env, "cron coverage", () => runCoverageCron(env, new Date(event.scheduledTime))));
   },
 } satisfies ExportedHandler<AppEnv["Bindings"]>;
