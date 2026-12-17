@@ -47,8 +47,8 @@
       "triggers": { "crons": ["0 7 * * *", "*/5 * * * *", "0 * * * *"] },
       "observability": { "enabled": true },
       "vars": {
-        "APP_URL": "https://roster.SUBDOMAIN.workers.dev",
-        "API_URL": "https://roster.SUBDOMAIN.workers.dev",
+        "APP_URL": "https://roster.alejandro6032.workers.dev",
+        "API_URL": "https://roster.alejandro6032.workers.dev",
         "ALLOWED_EMAIL_DOMAIN": "scribeamerica.com"
       }
       // Set with `wrangler secret put <NAME> --env production`:
