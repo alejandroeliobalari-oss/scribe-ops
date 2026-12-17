@@ -81,7 +81,7 @@ async function savedView(c: C, id?: string): Promise<SavedReportView[]> {
   return rows.flatMap(({ r, live: l }) => {
     const spec = ReportSpec.safeParse(r.spec);
     if (!spec.success) return [];
-    return [{ id: r.id, name: r.name, spec: spec.data, createdBy: r.createdByName, updatedAt: r.updatedAt, liveSheet: l ? { id: l.id, url: l.url, lastRefreshedAt: l.lastRefreshedAt, lastError: l.lastError } : null }];
+    return [{ id: r.id, name: r.name, spec: spec.data, createdBy: r.createdByName, createdById: r.createdBy, updatedAt: r.updatedAt, liveSheet: l ? { id: l.id, url: l.url, lastRefreshedAt: l.lastRefreshedAt, lastError: l.lastError } : null }];
   });
 }
 

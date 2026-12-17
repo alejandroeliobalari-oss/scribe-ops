@@ -1,5 +1,5 @@
 import {
-  GraduationCap, Timer, UserCheck,
+  GraduationCap, Timer, UserCheck, FileChartColumn,
   ArrowLeftRight, BarChart3, Clock, Building2, MessagesSquare, LifeBuoy, CalendarX, History, CalendarDays, CalendarClock, Mail, Settings, Stethoscope, Users, Megaphone, Inbox, CheckSquare, FileSpreadsheet,
   type LucideIcon,
 } from "lucide-react";
@@ -62,6 +62,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
     label: "Reports",
     items: [
       { to: "/metrics", label: "Metrics", icon: BarChart3 },
+      { to: "/reports", label: "Reports", icon: FileChartColumn },
       { to: "/activity", label: "Activity", icon: History, permission: "team" },
       { to: "/import", label: "Import and export", short: "Data", icon: ArrowLeftRight, permission: "edit_directory" },
     ],

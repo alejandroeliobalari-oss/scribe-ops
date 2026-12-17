@@ -14,6 +14,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-18",
+    title: "Clients, business reviews and your own reports",
+    items: [
+      { for: "managers", text: "Reports: build your own report (pick the data, grouping and dates), save it for everyone, and keep it in a Google Sheet that refreshes every night." },
+      { for: "managers", text: "Group sites into Clients and print a quarterly business review for each one." },
+      { for: "managers", text: "Set a coverage target for a provider, site or client on Metrics; you'll get an alert when the month is tracking below it." },
+      { for: "managers", text: "Metrics now shows who wants more hours, each chief's workload, how far ahead each Division publishes, and a compare with last year." },
+      { for: "managers", text: "New sites get a checklist before their first shift, and providers get a short intro email a week before a new regular scribe starts." },
+    ],
+  },
+  {
     id: "2026-12-17.5",
     title: "Type a change, and simple rules",
     items: [

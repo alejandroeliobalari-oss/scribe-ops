@@ -25,6 +25,7 @@ import { NotInSheetBadge, useSheetFlags } from "@/features/sheets/shared";
 import { useCan } from "@/lib/auth";
 import { SuggestChangeButton } from "@/features/team/change-request";
 import { SiteInfoFields, siteInfoForm, siteInfoPayload } from "@/features/sites/site-info-fields";
+import { SiteChecklistCard } from "@/features/client-reports/site-checklist";
 
 
 export function SitesPage() {
@@ -82,6 +83,8 @@ export function SitesPage() {
         </Button>
       </form>}
       {create.isError && <p role="alert" className="text-destructive text-sm">{errorMessage(create.error)}</p>}
+      {/* New site checklist (round two WS6, docs/adr/0030). */}
+      <SiteChecklistCard />
       {remove.isError && <p role="alert" className="text-destructive text-sm">That site still has shifts or regular schedules, so it can't be deleted. Move or delete those first.</p>}
       <Card className="py-0">
         <CardContent className="divide-y px-0">

@@ -380,7 +380,9 @@ export const SavedReportView = z.object({
   id,
   name: z.string(),
   spec: ReportSpec,
+  /** Name of the manager who saved it, and their user id (they or a senior role may change it). */
   createdBy: z.string().nullable(),
+  createdById: z.string().nullable(),
   updatedAt: z.string(),
   liveSheet: LiveSheetView.nullable(),
 });
