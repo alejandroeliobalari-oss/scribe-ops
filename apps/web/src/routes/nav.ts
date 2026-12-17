@@ -1,7 +1,7 @@
 import {
   GraduationCap, HeartPulse, Timer, UserCheck, GitPullRequestArrow, FileChartColumn,
   ArrowLeftRight, BarChart3, Smartphone, MessageCircle, Clock, Building2, MessagesSquare, LifeBuoy, CalendarX, History, CalendarDays, CalendarClock, Mail, Settings, Stethoscope, Users, Megaphone, Inbox, CheckSquare, FileSpreadsheet,
-  type LucideIcon,
+  Hospital, type LucideIcon,
 } from "lucide-react";
 import type { FeatureFlagKey, Permission } from "@scribe-ops/shared";
 
@@ -42,6 +42,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
   {
     label: "People and places",
     items: [
+      { to: "/clients", label: "Clients", icon: Hospital },
       { to: "/scribes", label: "Scribes", icon: Users },
       { to: "/change-requests", label: "Change requests", short: "Requests", icon: GitPullRequestArrow, flag: "scribe_profiles" },
       { to: "/people", label: "Onboarding and people", short: "People", icon: UserCheck, flag: "people_tools" },

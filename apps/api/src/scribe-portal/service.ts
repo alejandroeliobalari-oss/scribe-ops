@@ -292,8 +292,9 @@ export async function saveExitSurvey(d: DB, orgId: string, scribeId: string, lda
   return !!res[0];
 }
 
-export async function exitSurveySummary(d: DB, orgId: string, since: string): Promise<ExitSurveySummary> {
-  const rows = await d
+/** `visible`: the Scribes this manager may see (the client wall, docs/adr/0035); "all" for everyone. */
+export async function exitSurveySummary(d: DB, orgId: string, since: string, visible: "all" | Set<string> = "all"): Promise<ExitSurveySummary> {
+  const all = await d
     .select({
       id: exitSurveys.id,
       scribeId: exitSurveys.scribeId,
@@ -310,6 +311,7 @@ export async function exitSurveySummary(d: DB, orgId: string, since: string): Pr
     .where(and(eq(exitSurveys.orgId, orgId), gte(exitSurveys.createdAt, since)))
     .orderBy(desc(exitSurveys.createdAt))
     .limit(500);
+  const rows = visible === "all" ? all : all.filter((r) => visible.has(r.scribeId));
   const answered: ExitSurveyRow[] = rows
     .filter((r) => !r.declined && r.reason && r.recommend)
     .map((r) => ({ id: r.id, scribeId: r.scribeId, scribeName: r.scribeName, lastDayAvailable: r.lastDayAvailable, reason: r.reason!, recommend: r.recommend!, change: r.change, createdAt: r.createdAt }));

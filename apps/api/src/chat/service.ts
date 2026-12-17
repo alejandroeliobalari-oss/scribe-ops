@@ -10,6 +10,7 @@
 import { and, asc, desc, eq, gt, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import {
   CHAT_PAGE_SIZE,
+  siteInClientScope,
   chatAccess,
   chatPreview,
   isManager,
@@ -26,6 +27,7 @@ import { db, newId, nowIso, schema, type DB } from "../db/client";
 import type { Bindings, SessionUser } from "../env";
 import { emitLive } from "../live/hub";
 import { notify } from "../notifications/notify";
+import { clientScopeOf, clientsOfScribes, loadWall, managerClientScopes, meetable, type Wall } from "../clients/wall";
 
 const ch = schema.chatChannels;
 const msg = schema.chatMessages;
@@ -45,21 +47,42 @@ export const MAIN_DESCRIPTION = "Open shifts, pickups and last-minute call-outs"
 export const ANNOUNCEMENTS_NAME = "Announcements";
 export const ANNOUNCEMENTS_DESCRIPTION = "News from the managers";
 
-/** Makes the Main chat, Announcements and one channel per Division, when missing. Cheap: two reads, rare writes. */
+export const CLIENT_CHAT_DESCRIPTION = "Home chat: open shifts, pickups and call-outs";
+
+/**
+ * Makes the Main chat, Announcements, one home chat per Client and one channel per Division,
+ * when missing. Once the org has a Client, scribes of different Clients never share a chat
+ * (docs/adr/0035): the Main chat is archived and each Client's home chat takes its place. It
+ * comes back if every Client is removed. Cheap: three reads, rare writes.
+ */
 export async function ensureOrgChannels(d: DB, orgId: string): Promise<void> {
-  const [have, divs] = await Promise.all([
-    d.select({ key: ch.uniqueKey }).from(ch).where(and(eq(ch.orgId, orgId), inArray(ch.kind, ["everyone", "announcements", "division"]))),
+  const [have, divs, clients] = await Promise.all([
+    d
+      .select({ id: ch.id, key: ch.uniqueKey, kind: ch.kind, name: ch.name, archivedAt: ch.archivedAt })
+      .from(ch)
+      .where(and(eq(ch.orgId, orgId), inArray(ch.kind, ["everyone", "announcements", "client", "division"]))),
     d.select({ id: schema.divisions.id, name: schema.divisions.name }).from(schema.divisions).where(eq(schema.divisions.orgId, orgId)),
+    d.select({ id: schema.clients.id, name: schema.clients.name }).from(schema.clients).where(eq(schema.clients.orgId, orgId)),
   ]);
-  const keys = new Set(have.map((h) => h.key));
+  const byKey = new Map(have.map((h) => [h.key, h]));
   const wanted = [
-    { kind: "everyone" as const, uniqueKey: "everyone", name: MAIN_NAME, description: MAIN_DESCRIPTION, divisionId: null },
-    { kind: "announcements" as const, uniqueKey: "announcements", name: ANNOUNCEMENTS_NAME, description: ANNOUNCEMENTS_DESCRIPTION, divisionId: null },
-    ...divs.map((v) => ({ kind: "division" as const, uniqueKey: `division:${v.id}`, name: v.name, description: null, divisionId: v.id })),
-  ].filter((w) => !keys.has(w.uniqueKey));
+    { kind: "everyone" as const, uniqueKey: "everyone", name: MAIN_NAME, description: MAIN_DESCRIPTION, divisionId: null, clientId: null },
+    { kind: "announcements" as const, uniqueKey: "announcements", name: ANNOUNCEMENTS_NAME, description: ANNOUNCEMENTS_DESCRIPTION, divisionId: null, clientId: null },
+    ...clients.map((v) => ({ kind: "client" as const, uniqueKey: `client:${v.id}`, name: v.name, description: CLIENT_CHAT_DESCRIPTION, divisionId: null, clientId: v.id })),
+    ...divs.map((v) => ({ kind: "division" as const, uniqueKey: `division:${v.id}`, name: v.name, description: null, divisionId: v.id, clientId: null })),
+  ].filter((w) => !byKey.has(w.uniqueKey));
   for (const w of wanted) {
     await d.insert(ch).values({ id: newId("chc"), orgId, ...w }).onConflictDoNothing();
   }
+  // Client home chats follow the Client's name.
+  for (const c of clients) {
+    const row = byKey.get(`client:${c.id}`);
+    if (row && row.name !== c.name) await d.update(ch).set({ name: c.name }).where(eq(ch.id, row.id));
+  }
+  const main = byKey.get("everyone");
+  const mainKey = and(eq(ch.orgId, orgId), eq(ch.uniqueKey, "everyone"));
+  if (clients.length && !main?.archivedAt) await d.update(ch).set({ archivedAt: nowIso() }).where(mainKey);
+  if (main && !clients.length && main.archivedAt) await d.update(ch).set({ archivedAt: null }).where(mainKey);
 }
 
 /**
@@ -67,6 +90,7 @@ export async function ensureOrgChannels(d: DB, orgId: string): Promise<void> {
  * and a Scribe's Home Divisions (scribe_divisions, set on their profile; Ale, 2026-12-17).
  */
 export async function chatDivisionIds(d: DB, u: Pick<SessionUser, "role" | "divisionIds" | "scribeId">): Promise<"all" | string[]> {
+  // A Senior Chief Scribe limited to some Clients is held back by the channel's Client in accessFor.
   if (seesAllDivisions(u.role)) return "all";
   if (isManager(u.role)) return u.divisionIds ?? [];
   if (!u.scribeId) return [];
@@ -74,15 +98,37 @@ export async function chatDivisionIds(d: DB, u: Pick<SessionUser, "role" | "divi
   return rows.map((r) => r.id);
 }
 
-export function accessFor(c: ChannelRow, u: Pick<SessionUser, "role">, divisions: "all" | string[], member: boolean): Access {
+/** What decides chat access for one person: their Divisions, their Clients and the wall. */
+export interface ChatViewer {
+  divisions: "all" | string[];
+  clients: "all" | readonly string[];
+  wall: Wall;
+}
+
+export async function chatViewer(d: DB, u: SessionUser): Promise<ChatViewer> {
+  const wall = await loadWall(d, u.orgId);
+  const [divisions, clients] = await Promise.all([chatDivisionIds(d, u), clientScopeOf(d, u, wall)]);
+  return { divisions, clients, wall };
+}
+
+/** The Client a channel is kept to: its own, or for a Division channel the Division's Client. */
+export function channelClient(c: Pick<ChannelRow, "kind" | "clientId" | "divisionId">, wall: Wall): string | null {
+  if (c.clientId) return c.clientId;
+  if (c.kind === "division" && c.divisionId) return wall.divisionClient.get(c.divisionId) ?? null;
+  return null;
+}
+
+export function accessFor(c: ChannelRow, u: Pick<SessionUser, "role">, viewer: ChatViewer, member: boolean): Access {
   if (c.archivedAt) return { read: false, post: false, moderate: false };
   return chatAccess({
     kind: c.kind,
     divisionId: c.divisionId,
     role: u.role,
-    divisionIds: divisions === "all" ? [] : divisions,
+    divisionIds: viewer.divisions === "all" ? [] : viewer.divisions,
     member,
     managersOnly: c.managersOnly,
+    clientId: channelClient(c, viewer.wall),
+    clientScope: viewer.clients,
   });
 }
 
@@ -93,7 +139,7 @@ export async function channelFor(d: DB, u: SessionUser, channelId: string): Prom
   const member =
     channel.kind === "direct" &&
     !!(await d.select({ u: members.userId }).from(members).where(and(eq(members.channelId, channelId), eq(members.userId, u.userId))).get());
-  const access = accessFor(channel, u, channel.kind === "division" ? await chatDivisionIds(d, u) : [], member);
+  const access = accessFor(channel, u, await chatViewer(d, u), member);
   return access.read ? { channel, access } : null;
 }
 
@@ -102,22 +148,22 @@ const weekAgo = () => new Date(Date.now() - 7 * 86_400_000).toISOString();
 /** Every channel the user can see, with unread counts. */
 export async function listChannels(d: DB, u: SessionUser): Promise<ChatChannelView[]> {
   await ensureOrgChannels(d, u.orgId);
-  const [shared, direct, divisions] = await Promise.all([
+  const [shared, direct, viewer] = await Promise.all([
     d
       .select()
       .from(ch)
-      .where(and(eq(ch.orgId, u.orgId), isNull(ch.archivedAt), inArray(ch.kind, ["everyone", "announcements", "division", "topic"]))),
+      .where(and(eq(ch.orgId, u.orgId), isNull(ch.archivedAt), inArray(ch.kind, ["everyone", "announcements", "client", "division", "topic"]))),
     d
       .select({ channel: ch })
       .from(members)
       .innerJoin(ch, eq(ch.id, members.channelId))
       .where(and(eq(members.userId, u.userId), eq(ch.orgId, u.orgId), isNull(ch.archivedAt))),
-    chatDivisionIds(d, u),
+    chatViewer(d, u),
   ]);
   // A direct channel shows once someone has written in it, or when I opened it.
   const visible: { row: ChannelRow; access: Access }[] = [
-    ...shared.map((row) => ({ row, access: accessFor(row, u, divisions, false) })),
-    ...direct.map((r) => ({ row: r.channel, access: accessFor(r.channel, u, divisions, true) })),
+    ...shared.map((row) => ({ row, access: accessFor(row, u, viewer, false) })),
+    ...direct.map((r) => ({ row: r.channel, access: accessFor(r.channel, u, viewer, true) })),
   ].filter((v) => v.access.read);
   if (!visible.length) return [];
   const ids = visible.map((v) => v.row.id);
@@ -162,6 +208,7 @@ export async function listChannels(d: DB, u: SessionUser): Promise<ChatChannelVi
         name: row.kind === "division" ? (divName.get(row.divisionId ?? "") ?? row.name) : row.kind === "direct" ? (other?.name ?? "Direct message") : row.name,
         description: row.kind === "direct" && other ? ROLE_LABELS[other.role as Role] : row.description,
         divisionId: row.divisionId,
+        clientId: row.clientId,
         managersOnly: row.managersOnly,
         pinned: pinsOf.get(row.id) ?? 0,
         other: other ? { userId: other.userId, name: other.name, role: other.role } : null,
@@ -342,9 +389,13 @@ export async function readersOf(d: DB, orgId: string, channel: ChannelRow): Prom
     .from(u)
     .leftJoin(schema.scribes, eq(schema.scribes.userId, u.id))
     .where(and(eq(u.orgId, orgId), isNull(u.removedAt)));
-  const active = people.filter((p) => p.role !== "scribe" || p.scribeActive !== false);
+  const all = people.filter((p) => p.role !== "scribe" || p.scribeActive !== false);
+  // The client wall (docs/adr/0035): a channel kept to one Client only reaches that Client's people.
+  const wall = await loadWall(d, orgId);
+  const client = channelClient(channel, wall);
+  const active = client ? await inClient(d, orgId, wall, client, all) : all;
   if (channel.kind !== "division") {
-    if (channel.kind === "topic" || channel.kind === "everyone" || channel.kind === "announcements") return active.map((p) => p.id);
+    if (channel.kind === "topic" || channel.kind === "everyone" || channel.kind === "announcements" || channel.kind === "client") return active.map((p) => p.id);
   }
   const divisionId = channel.divisionId ?? "";
   const [chiefs, homes] = await Promise.all([
@@ -356,6 +407,20 @@ export async function readersOf(d: DB, orgId: string, channel: ChannelRow): Prom
   return active
     .filter((p) => seesAllDivisions(p.role) || (p.role === "chief_scribe" && chiefSet.has(p.id)) || (p.role === "scribe" && !!p.scribeId && homeSet.has(p.scribeId)))
     .map((p) => p.id);
+}
+
+/** The people (from readersOf's list) who are in this Client. */
+async function inClient<P extends { id: string; role: string; scribeId: string | null }>(d: DB, orgId: string, wall: Wall, clientId: string, list: P[]): Promise<P[]> {
+  const scribeIds = list.flatMap((p) => (p.role === "scribe" && p.scribeId ? [p.scribeId] : []));
+  const [ofScribes, ofManagers] = await Promise.all([
+    clientsOfScribes(d, orgId, wall, scribeIds),
+    managerClientScopes(d, wall, list.filter((p) => isManager(p.role as Role))),
+  ]);
+  return list.filter((p) => {
+    if (p.role === "scribe") return !!p.scribeId && (ofScribes.get(p.scribeId) ?? []).includes(clientId);
+    const theirs = ofManagers.get(p.id) ?? [];
+    return theirs === "all" || theirs.includes(clientId);
+  });
 }
 
 /**
@@ -421,6 +486,9 @@ export async function directChannel(d: DB, orgId: string, me: SessionUser, other
     .where(and(eq(schema.users.id, otherUserId), eq(schema.users.orgId, orgId), isNull(schema.users.removedAt)))
     .get();
   if (!other || other.id === me.userId) return null;
+  // The client wall (docs/adr/0035): only people who may meet can start a conversation.
+  const theirs = await d.select({ role: schema.users.role, scribeId: schema.scribes.id }).from(schema.users).leftJoin(schema.scribes, eq(schema.scribes.userId, schema.users.id)).where(eq(schema.users.id, other.id)).get();
+  if (!theirs || !(await meetable(d, me, [{ userId: other.id, role: theirs.role, scribeId: theirs.scribeId }])).length) return null;
   const key = `direct:${[me.userId, other.id].sort().join(":")}`;
   await d.insert(ch).values({ id: newId("chc"), orgId, kind: "direct", name: "Direct message", uniqueKey: key, createdBy: me.userId }).onConflictDoNothing();
   const row = (await d.select().from(ch).where(and(eq(ch.orgId, orgId), eq(ch.uniqueKey, key))).get())!;
@@ -430,11 +498,11 @@ export async function directChannel(d: DB, orgId: string, me: SessionUser, other
   return row;
 }
 
-/** People the user can start a direct message with (everyone active in the org but them). */
+/** People the user can start a direct message with: everyone active in the org but them, inside the client wall (docs/adr/0035). */
 export async function people(d: DB, u: SessionUser, q: string) {
   const users = schema.users;
   const rows = await d
-    .select({ userId: users.id, name: users.name, role: users.role, active: schema.scribes.active })
+    .select({ userId: users.id, name: users.name, role: users.role, active: schema.scribes.active, scribeId: schema.scribes.id })
     .from(users)
     .leftJoin(schema.scribes, eq(schema.scribes.userId, users.id))
     .where(
@@ -446,8 +514,9 @@ export async function people(d: DB, u: SessionUser, q: string) {
       ),
     )
     .orderBy(asc(users.name))
-    .limit(40);
-  return rows.filter((r) => r.role !== "scribe" || r.active !== false).map((r) => ({ userId: r.userId, name: r.name, role: ROLE_LABELS[r.role as Role] }));
+    .limit(200);
+  const ok = await meetable(d, u, rows.filter((r) => r.role !== "scribe" || r.active !== false));
+  return ok.slice(0, 40).map((r) => ({ userId: r.userId, name: r.name, role: ROLE_LABELS[r.role as Role] }));
 }
 
 /**
@@ -470,6 +539,7 @@ export async function shareableShifts(d: DB, u: SessionUser, channel: ChannelRow
       startsAt: shifts.startsAt,
       endsAt: shifts.endsAt,
       status: shifts.status,
+      siteId: shifts.siteId,
     })
     .from(shifts)
     .innerJoin(providers, eq(providers.id, shifts.providerId))
@@ -488,7 +558,15 @@ export async function shareableShifts(d: DB, u: SessionUser, channel: ChannelRow
     )
     .orderBy(asc(shifts.startsAt))
     .limit(60);
-  return rows.map((r) => ({ id: r.id, providerName: r.providerName, siteName: r.siteName, siteTimezone: r.siteTimezone, startsAt: r.startsAt, endsAt: r.endsAt, posted: r.status === "assigned" }));
+  // The client wall (docs/adr/0035): only Shifts at Sites the user sees, and in a Client's channel only that Client's.
+  const wall = await loadWall(d, u.orgId);
+  const scope = await clientScopeOf(d, u, wall);
+  const here = channel ? channelClient(channel, wall) : null;
+  const ok = rows.filter((r) => {
+    const site = wall.siteClient.get(r.siteId) ?? null;
+    return siteInClientScope(site, scope) && (!here || site === here);
+  });
+  return ok.map((r) => ({ id: r.id, providerName: r.providerName, siteName: r.siteName, siteTimezone: r.siteTimezone, startsAt: r.startsAt, endsAt: r.endsAt, posted: r.status === "assigned" }));
 }
 
 /** Chat is always on (Settings > Features was removed); kept for callers. */
@@ -497,5 +575,5 @@ export async function chatOnFor(_env: Bindings, _orgId: string, _divisionId: str
 }
 
 export function channelKindLabel(kind: ChatChannelKind): string {
-  return { everyone: "Main chat", announcements: "Announcements", division: "Division", topic: "Channel", direct: "Direct message" }[kind];
+  return { everyone: "Main chat", announcements: "Announcements", client: "Client home chat", division: "Division", topic: "Channel", direct: "Direct message" }[kind];
 }

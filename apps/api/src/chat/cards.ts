@@ -1,5 +1,5 @@
 /**
- * Open Shift cards in the Main chat (docs/adr/0024): every time Roster tells scribes about an
+ * Open Shift cards in the Main chat, or the Client's home chat (docs/adr/0024, 0035): every time Roster tells scribes about an
  * Open Shift or a Posted Shift (notifyOpenShift), the same Shift is posted in the Main chat as
  * a card with a one-tap Pick up. The card posts once per opening; it raises no chat alert,
  * because the open shift notification already went out.
@@ -8,6 +8,7 @@ import { and, eq } from "drizzle-orm";
 import { db, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { chatOnFor, ensureOrgChannels, postMessage } from "./service";
+import { loadWall } from "../clients/wall";
 
 /** Same reach as the open shift notification: Shifts further out are posted closer to the day. */
 export const CARD_WITHIN_DAYS = 21;
@@ -22,6 +23,7 @@ export async function postShiftCard(env: Bindings, orgId: string, shiftId: strin
       openedAt: schema.shifts.openedAt,
       postedAt: schema.shifts.postedAt,
       divisionId: schema.providers.divisionId,
+      siteId: schema.shifts.siteId,
     })
     .from(schema.shifts)
     .innerJoin(schema.providers, eq(schema.providers.id, schema.shifts.providerId))
@@ -33,12 +35,17 @@ export async function postShiftCard(env: Bindings, orgId: string, shiftId: strin
   if (ms < 0 || ms > CARD_WITHIN_DAYS * 86_400_000) return false;
   if (!(await chatOnFor(env, orgId, s.divisionId))) return false;
   await ensureOrgChannels(d, orgId);
+  // Once the org has Clients, the card goes in the home chat of the Site's Client; a Site not
+  // placed in a Client yet gets no card, since no chat reaches every Client (docs/adr/0035).
+  const wall = await loadWall(d, orgId);
+  const client = wall.siteClient.get(s.siteId);
+  if (wall.on && !client) return false;
   const main = await d
     .select()
     .from(schema.chatChannels)
-    .where(and(eq(schema.chatChannels.orgId, orgId), eq(schema.chatChannels.uniqueKey, "everyone")))
+    .where(and(eq(schema.chatChannels.orgId, orgId), eq(schema.chatChannels.uniqueKey, wall.on ? `client:${client}` : "everyone")))
     .get();
-  if (!main) return false;
+  if (!main || main.archivedAt) return false;
   const pending: Promise<unknown>[] = [];
   const row = await postMessage(
     env,

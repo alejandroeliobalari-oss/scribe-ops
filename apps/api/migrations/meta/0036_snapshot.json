@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "d48f78ae-3ba6-4c67-a0bd-7eb5ddf62afc",
+  "id": "b5cfde03-73e2-42e5-9a9f-d137f4191966",
   "prevId": "718aab75-ef06-4bd2-8eea-00b0da1d4ccf",
   "tables": {
     "access_review_items": {
@@ -1832,6 +1832,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "client_id": {
+          "name": "client_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "managers_only": {
           "name": "managers_only",
           "type": "integer",
@@ -1929,6 +1936,19 @@
           "tableTo": "divisions",
           "columnsFrom": [
             "division_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "chat_channels_client_id_clients_id_fk": {
+          "name": "chat_channels_client_id_clients_id_fk",
+          "tableFrom": "chat_channels",
+          "tableTo": "clients",
+          "columnsFrom": [
+            "client_id"
           ],
           "columnsTo": [
             "id"
@@ -3966,6 +3986,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "client_id": {
+          "name": "client_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "text",
@@ -3988,6 +4015,19 @@
             "id"
           ],
           "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "divisions_client_id_clients_id_fk": {
+          "name": "divisions_client_id_clients_id_fk",
+          "tableFrom": "divisions",
+          "tableTo": "clients",
+          "columnsFrom": [
+            "client_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -5492,6 +5532,65 @@
         }
       },
       "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "manager_clients": {
+      "name": "manager_clients",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "client_id": {
+          "name": "client_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "manager_clients_user_id_users_id_fk": {
+          "name": "manager_clients_user_id_users_id_fk",
+          "tableFrom": "manager_clients",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "manager_clients_client_id_clients_id_fk": {
+          "name": "manager_clients_client_id_clients_id_fk",
+          "tableFrom": "manager_clients",
+          "tableTo": "clients",
+          "columnsFrom": [
+            "client_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "manager_clients_user_id_client_id_pk": {
+          "columns": [
+            "user_id",
+            "client_id"
+          ],
+          "name": "manager_clients_user_id_client_id_pk"
+        }
+      },
       "uniqueConstraints": {},
       "checkConstraints": {}
     },

@@ -42,7 +42,6 @@ import {
   WorkHistoryQuery,
   addDays,
   feedbackTaskText,
-  isManager,
   photoUrl,
   seesAllDivisions,
 } from "@scribe-ops/shared";
@@ -54,7 +53,8 @@ import { setActivity } from "../activity/middleware";
 import { createTask } from "../assistant/apply";
 import { notify, SENIOR_MANAGERS } from "../notifications/notify";
 import { dateIn } from "../assistant/util";
-import { divisionIdsOf, mayEditScribe, portalDirectory } from "../scribe-profiles/service";
+import { divisionIdsOf, mayEditScribe } from "../scribe-profiles/service";
+import { visibleScribeIds } from "../clients/wall";
 import type { AppEnv } from "../env";
 import {
   answerPulse,
@@ -80,7 +80,7 @@ import {
 } from "../scribe-portal/service";
 
 type C = Context<AppEnv>;
-const { handoffNotes: notes, portalDocuments: docs, scribes } = schema;
+const { handoffNotes: notes, portalDocuments: docs, scribes, divisions } = schema;
 
 const live = (c: C, entity: "scribe" | "portal" | "task" | "provider", id: string, op: "create" | "update" | "delete" = "update") =>
   c.executionCtx.waitUntil(emitLive(c.env, c.var.user.orgId, { entity, id, op }));
@@ -302,7 +302,8 @@ export const scribePortalAdminRoutes = new Hono<AppEnv>()
   .get("/pulse", requireManager(), async (c) => {
     const months = Math.min(12, Math.max(1, Number(c.req.query("months") ?? 6) || 6));
     const u = c.var.user;
-    return c.json(await pulseResults(db(c.env.DB), u.orgId, seesAllDivisions(u.role) ? null : (u.divisionIds ?? []), months));
+    const d = db(c.env.DB);
+    return c.json(await pulseResults(d, u.orgId, await pulseScope(d, u), months));
   })
 
   // ---- POR8 Exit survey summary, leadership only ----
@@ -310,7 +311,8 @@ export const scribePortalAdminRoutes = new Hono<AppEnv>()
     if (!seesAllDivisions(c.var.user.role)) return err(c, 403, "forbidden");
     const days = Math.min(730, Math.max(30, Number(c.req.query("days") ?? 365) || 365));
     const since = `${addDays(dateIn(new Date()), -days)}T00:00:00.000Z`;
-    return c.json(await exitSurveySummary(db(c.env.DB), c.var.user.orgId, since));
+    const d = db(c.env.DB);
+    return c.json(await exitSurveySummary(d, c.var.user.orgId, since, await visibleScribeIds(d, c.var.user)));
   })
 
   // ---- POR11 Remove a photo ----
@@ -326,13 +328,24 @@ export const scribePortalAdminRoutes = new Hono<AppEnv>()
     return c.body(null, 204);
   });
 
+/**
+ * Divisions whose pulse a manager sees: null = all. Chief Scribes: their own Divisions. A Senior
+ * Chief Scribe limited to Clients (docs/adr/0035): Divisions in those Clients or in no Client yet.
+ */
+async function pulseScope(d: ReturnType<typeof db>, u: AppEnv["Variables"]["user"]): Promise<string[] | null> {
+  if (!seesAllDivisions(u.role)) return u.divisionIds ?? [];
+  if (!u.clientIds?.length) return null;
+  const rows = await d.select({ id: divisions.id, clientId: divisions.clientId }).from(divisions).where(eq(divisions.orgId, u.orgId));
+  return rows.filter((r) => !r.clientId || u.clientIds!.includes(r.clientId)).map((r) => r.id);
+}
+
 export const photoRoutes = new Hono<AppEnv>().use("*", requireUser()).get("/:scribeId", async (c) => {
   const u = c.var.user;
   const scribeId = c.req.param("scribeId");
-  // Scribes see their own photo and colleagues the portal directory shows them (the client wall lives there).
-  if (!isManager(u.role) && u.scribeId !== scribeId) {
-    const visible = await portalDirectory(c.env, u.orgId, u.scribeId);
-    if (!visible.some((s) => s.id === scribeId)) return err(c, 404, "not_found");
+  // Only people who may see this Scribe get the photo (the client wall, docs/adr/0035).
+  if (u.scribeId !== scribeId) {
+    const visible = await visibleScribeIds(db(c.env.DB), u);
+    if (visible !== "all" && !visible.has(scribeId)) return err(c, 404, "not_found");
   }
   const photo = await getPhoto(db(c.env.DB), u.orgId, scribeId);
   if (!photo) return err(c, 404, "not_found");

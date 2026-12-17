@@ -1,0 +1,325 @@
+/**
+ * Clients page (docs/adr/0035). A Client is a university or health system (e.g. University of
+ * Miami) with its Sites, its Divisions (which group its Providers), its Scribes and its home chat.
+ * Scribes of different Clients never see each other in Roster. Senior roles set Clients up; the
+ * Senior Account Manager also picks which Clients each Senior Chief Scribe looks after.
+ */
+import { useState } from "react";
+import { Link } from "react-router";
+import { useQuery } from "@tanstack/react-query";
+import { Building2, MessageCircle, Plus, Trash2 } from "lucide-react";
+import type { ClientOverview, ClientsPage as ClientsPageData, Site } from "@scribe-ops/shared";
+import { PageHeader } from "@/components/placeholder-page";
+import { EmptyState, QueryError } from "@/components/empty-state";
+import { useConfirm } from "@/components/confirm";
+import { useToast } from "@/components/toast";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
+import { del, get, patch, post } from "@/lib/api";
+import { useCan } from "@/lib/auth";
+import { liveKey } from "@/lib/live";
+import { BASE, errText, put, useAct } from "@/features/client-reports/api";
+
+const OVERVIEW = liveKey("site", "clients-overview");
+const KEYS: unknown[][] = [[...OVERVIEW], [...liveKey("site", "clients")], [...liveKey("site")], ["chat"]];
+
+export function ClientsPage() {
+  const page = useQuery({ queryKey: OVERVIEW, queryFn: () => get<ClientsPageData>("/api/clients/overview") });
+  const sites = useQuery({ queryKey: liveKey("site"), queryFn: () => get<Site[]>("/api/sites") });
+  const canEdit = useCan("edit_directory");
+  const [editing, setEditing] = useState<ClientOverview | "new" | null>(null);
+  const data = page.data;
+  const allDivisions = data ? [...data.clients.flatMap((c) => c.divisions.map((d) => ({ id: d.id, name: d.name, client: c.name }))), ...data.unplacedDivisions.map((d) => ({ ...d, client: null }))] : [];
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        title="Clients"
+        description="Each client is a university or health system with its own sites, divisions and scribes. Scribes of different clients never see each other's shifts, directory or chats."
+      />
+      {canEdit && !editing && (
+        <Button onClick={() => setEditing("new")}>
+          <Plus /> Add client
+        </Button>
+      )}
+      {editing && data && (
+        <ClientEditor
+          client={editing === "new" ? null : editing}
+          sites={sites.data ?? []}
+          siteOwner={new Map(data.clients.flatMap((c) => c.sites.map((s) => [s.id, c.name] as const)))}
+          divisions={allDivisions}
+          onDone={() => setEditing(null)}
+        />
+      )}
+      {page.isPending && <Skeleton className="h-32" />}
+      {page.isError && <QueryError message="Couldn't load clients." onRetry={() => page.refetch()} />}
+      {data && data.clients.length === 0 && !editing && (
+        <EmptyState
+          icon={Building2}
+          title="No clients yet"
+        >
+          Until you add one, every scribe sees every site. Add a client, give it its sites and divisions, and its scribes get their own home chat.
+        </EmptyState>
+      )}
+      <div className="grid gap-3 lg:grid-cols-2">
+        {data?.clients.map((c) => (
+          <ClientCard key={c.id} client={c} canEdit={canEdit} onEdit={() => setEditing(c)} />
+        ))}
+      </div>
+      {data && data.clients.length > 0 && <Unplaced data={data} />}
+      {data && data.seniorChiefs.length > 0 && data.clients.length > 0 && <SeniorChiefs data={data} />}
+    </div>
+  );
+}
+
+function ClientCard({ client, canEdit, onEdit }: { client: ClientOverview; canEdit: boolean; onEdit: () => void }) {
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
+        <div className="min-w-0">
+          <CardTitle className="text-base">
+            <h2>{client.name}</h2>
+          </CardTitle>
+          <CardDescription>
+            {client.sites.length} {client.sites.length === 1 ? "site" : "sites"} · {client.divisions.length} {client.divisions.length === 1 ? "division" : "divisions"} · {client.scribeCount}{" "}
+            {client.scribeCount === 1 ? "scribe" : "scribes"}
+          </CardDescription>
+        </div>
+        {canEdit && (
+          <Button variant="ghost" size="sm" onClick={onEdit} aria-label={`Edit ${client.name}`}>
+            Edit
+          </Button>
+        )}
+      </CardHeader>
+      <CardContent className="space-y-3 text-sm">
+        <div>
+          <div className="text-muted-foreground mb-1 text-xs font-medium">Sites</div>
+          {client.sites.length ? (
+            <div className="flex flex-wrap gap-1">
+              {client.sites.map((s) => (
+                <Badge key={s.id} variant="secondary">
+                  {s.name}
+                </Badge>
+              ))}
+            </div>
+          ) : (
+            <p className="text-muted-foreground">No sites yet</p>
+          )}
+        </div>
+        <div>
+          <div className="text-muted-foreground mb-1 text-xs font-medium">Divisions</div>
+          {client.divisions.length ? (
+            <ul className="space-y-0.5">
+              {client.divisions.map((d) => (
+                <li key={d.id}>
+                  <span className="font-medium">{d.name}</span>
+                  <span className="text-muted-foreground"> · {d.chiefs.length ? d.chiefs.join(", ") : "no chief scribe yet"}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-muted-foreground">No divisions yet</p>
+          )}
+        </div>
+        {client.chatChannelId && (
+          <Button asChild variant="outline" size="sm">
+            <Link to={`/chat/${client.chatChannelId}`}>
+              <MessageCircle /> Home chat
+            </Link>
+          </Button>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function Unplaced({ data }: { data: ClientsPageData }) {
+  const { unplacedSites: sites, unplacedDivisions: divisions, unplacedScribes: scribes } = data;
+  if (!sites.length && !divisions.length && !scribes.length) return null;
+  const list = (xs: { id: string; name: string }[]) => xs.map((x) => x.name).join(", ");
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">
+          <h2>Not in a client yet</h2>
+        </CardTitle>
+        <CardDescription>
+          Sites here stay open to every scribe. A scribe joins a client through their home division, a site they're trained for, or a provider they're assigned to.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-2 text-sm">
+        {sites.length > 0 && (
+          <p>
+            <span className="font-medium">Sites:</span> {list(sites)}
+          </p>
+        )}
+        {divisions.length > 0 && (
+          <p>
+            <span className="font-medium">Divisions:</span> {list(divisions)}
+          </p>
+        )}
+        {scribes.length > 0 && (
+          <p>
+            <span className="font-medium">Scribes:</span> {list(scribes.slice(0, 30))}
+            {scribes.length > 30 && ` and ${scribes.length - 30} more`}
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function SeniorChiefs({ data }: { data: ClientsPageData }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">
+          <h2>Senior Chief Scribes</h2>
+        </CardTitle>
+        <CardDescription>
+          Each Senior Chief Scribe sees only the clients ticked here. With none ticked they see every client. The Senior Account Manager always sees every client.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="divide-y px-0">
+        {data.seniorChiefs.map((s) => (
+          <SeniorRow key={s.userId} senior={s} clients={data.clients} canEdit={data.canAssignSeniors} />
+        ))}
+      </CardContent>
+    </Card>
+  );
+}
+
+function SeniorRow({ senior, clients, canEdit }: { senior: ClientsPageData["seniorChiefs"][number]; clients: ClientOverview[]; canEdit: boolean }) {
+  const toast = useToast();
+  const save = useAct((ids: string[]) => put(`/api/clients/seniors/${senior.userId}`, { clientIds: ids }), KEYS);
+  const set = new Set(senior.clientIds);
+  return (
+    <div className="flex flex-col gap-2 px-6 py-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="font-medium">{senior.name}</div>
+      <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+        {clients.map((c) => (
+          <label key={c.id} className="flex items-center gap-2 text-sm">
+            <Checkbox
+              checked={set.has(c.id)}
+              disabled={!canEdit || save.isPending}
+              aria-label={`${senior.name} looks after ${c.name}`}
+              onChange={(e) => {
+                const next = new Set(set);
+                if (e.target.checked) next.add(c.id);
+                else next.delete(c.id);
+                save.mutate([...next], { onError: (err) => toast(errText(err)) });
+              }}
+            />
+            {c.name}
+          </label>
+        ))}
+        {set.size === 0 && <Badge variant="secondary">Every client</Badge>}
+      </div>
+    </div>
+  );
+}
+
+function ClientEditor({
+  client,
+  sites,
+  siteOwner,
+  divisions,
+  onDone,
+}: {
+  client: ClientOverview | null;
+  sites: Site[];
+  siteOwner: Map<string, string>;
+  divisions: { id: string; name: string; client: string | null }[];
+  onDone: () => void;
+}) {
+  const [name, setName] = useState(client?.name ?? "");
+  const [pickedSites, setPickedSites] = useState<Set<string>>(new Set(client?.sites.map((s) => s.id) ?? []));
+  const [pickedDivs, setPickedDivs] = useState<Set<string>>(new Set(client?.divisions.map((d) => d.id) ?? []));
+  const toast = useToast();
+  const confirm = useConfirm();
+  const save = useAct(async () => {
+    const body = { name: name.trim(), siteIds: [...pickedSites] };
+    const id = client ? (await patch(`${BASE}/clients/${client.id}`, body), client.id) : (await post<{ id: string }>(`${BASE}/clients`, body)).id;
+    await put(`/api/clients/${id}/divisions`, { divisionIds: [...pickedDivs] });
+  }, KEYS);
+  const remove = useAct(() => del(`${BASE}/clients/${client!.id}`), KEYS);
+  const toggle = (set: Set<string>, id: string, on: boolean) => {
+    const next = new Set(set);
+    if (on) next.add(id);
+    else next.delete(id);
+    return next;
+  };
+  return (
+    <Card>
+      <CardContent className="space-y-4 pt-4">
+        <div className="grid gap-1.5 sm:max-w-sm">
+          <Label htmlFor="client-name">Client name</Label>
+          <Input id="client-name" autoFocus placeholder="e.g. University of Miami" value={name} onChange={(e) => setName(e.target.value)} />
+        </div>
+        <fieldset className="space-y-1.5">
+          <legend className="text-sm font-medium">Sites</legend>
+          {sites.length === 0 && <p className="text-muted-foreground text-sm">No sites yet. Add them on the Sites page.</p>}
+          <div className="grid gap-1.5 sm:grid-cols-2">
+            {sites.map((s) => {
+              const other = siteOwner.get(s.id);
+              const elsewhere = other && other !== client?.name;
+              return (
+                <label key={s.id} className="flex items-center gap-2 text-sm">
+                  <Checkbox checked={pickedSites.has(s.id)} onChange={(e) => setPickedSites(toggle(pickedSites, s.id, e.target.checked))} />
+                  {s.name}
+                  {elsewhere && !pickedSites.has(s.id) && <Badge variant="secondary">{other}</Badge>}
+                  {elsewhere && pickedSites.has(s.id) && <span className="text-warning-foreground text-xs">moves from {other}</span>}
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+        <fieldset className="space-y-1.5">
+          <legend className="text-sm font-medium">Divisions</legend>
+          {divisions.length === 0 && <p className="text-muted-foreground text-sm">No divisions yet. Add them in Settings, Team.</p>}
+          <div className="grid gap-1.5 sm:grid-cols-2">
+            {divisions.map((d) => {
+              const elsewhere = d.client && d.client !== client?.name;
+              return (
+                <label key={d.id} className="flex items-center gap-2 text-sm">
+                  <Checkbox checked={pickedDivs.has(d.id)} onChange={(e) => setPickedDivs(toggle(pickedDivs, d.id, e.target.checked))} />
+                  {d.name}
+                  {elsewhere && !pickedDivs.has(d.id) && <Badge variant="secondary">{d.client}</Badge>}
+                  {elsewhere && pickedDivs.has(d.id) && <span className="text-warning-foreground text-xs">moves from {d.client}</span>}
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+        <div className="flex flex-wrap gap-2">
+          <Button disabled={!name.trim()} loading={save.isPending} onClick={() => save.mutate(undefined, { onSuccess: () => (toast("Client saved"), onDone()), onError: (e) => toast(errText(e)) })}>
+            Save
+          </Button>
+          <Button variant="ghost" onClick={onDone}>
+            Cancel
+          </Button>
+          {client && (
+            <Button
+              variant="ghost"
+              className="text-destructive ml-auto"
+              onClick={async () =>
+                (await confirm({
+                  title: `Delete ${client.name}?`,
+                  description: "Its sites and divisions stay, just not grouped under this client, so its scribes can see every unplaced site again. Its home chat and coverage commitment are removed.",
+                  confirmLabel: "Delete client",
+                  destructive: true,
+                })) && remove.mutate(undefined, { onSuccess: () => (toast("Client deleted"), onDone()), onError: (e) => toast(errText(e)) })
+              }
+            >
+              <Trash2 /> Delete
+            </Button>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}

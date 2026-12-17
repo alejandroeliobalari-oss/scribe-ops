@@ -140,6 +140,20 @@ describe("exit survey (POR8)", () => {
     expect((await call("north", "GET", "/scribe-portal/exit-surveys")).status).toBe(403);
     const s = await call("senior", "GET", "/scribe-portal/exit-surveys");
     expect(s.json).toMatchObject({ answered: 1, declined: 0, averageRecommend: 4, reasons: [{ reason: "school", count: 1 }] });
+    // The client wall (docs/adr/0035): a Senior Chief limited to another Client doesn't see North's answers or photos.
+    await t.DB.batch([
+      t.DB.prepare(`INSERT INTO clients (id, org_id, name) VALUES ('cl_1', 'org_a', 'Uni'), ('cl_2', 'org_a', 'Health')`),
+      t.DB.prepare(`UPDATE divisions SET client_id = 'cl_1' WHERE id = 'div_n'`),
+      t.DB.prepare(`INSERT INTO manager_clients (user_id, client_id) VALUES ('usr_senior', 'cl_2')`),
+    ]);
+    expect((await call("senior", "GET", "/scribe-portal/exit-surveys")).json).toMatchObject({ answered: 0 });
+    expect((await call("senior", "GET", "/scribe-portal/pulse")).json[0].groups.map((g: { name: string }) => g.name)).toEqual(["Everyone"]);
+    expect((await call("senior", "GET", "/photos/scr_sam")).status).toBe(404);
+    await t.DB.batch([
+      t.DB.prepare(`DELETE FROM manager_clients`),
+      t.DB.prepare(`UPDATE divisions SET client_id = NULL`),
+      t.DB.prepare(`DELETE FROM clients`),
+    ]);
   });
 });
 

@@ -7,6 +7,7 @@
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { FOLLOWED_NOTICE_DAYS, pickupBlock, shiftPerks, wantsOpenShiftAlert } from "@scribe-ops/shared";
 import { subscribe } from "../events/bus";
+import { scribesForSite } from "../clients/wall";
 import { db, schema } from "../db/client";
 import { dateIn } from "../assistant/util";
 import { shiftLabel } from "../activity/record";
@@ -113,10 +114,13 @@ export async function notifyOpenShift(
     .where(and(eq(schema.scribes.orgId, orgId), isNotNull(schema.scribes.userId)));
   const followers = await followersOf(env, orgId, shift.providerId, shift.siteId);
   const daysAhead = ms / 86_400_000;
+  // The client wall (docs/adr/0035): only Scribes of the Site's Client hear about it.
+  const reach = await scribesForSite(d, orgId, shift.siteId);
   const eligible = scribes.filter(
     (s) =>
       s.id !== postedByScribeId &&
       !pickupBlock(s, today) &&
+      (reach === "all" || reach.has(s.id)) &&
       wantsOpenShiftAlert({ alerts: s.alerts, follows: followers.has(s.id), daysAhead, usualDays: OPEN_SHIFT_NOTICE_DAYS }),
   );
   if (!eligible.length) return;

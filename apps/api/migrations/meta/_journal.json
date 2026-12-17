@@ -229,8 +229,15 @@
     {
       "idx": 32,
       "version": "6",
-      "when": 1797544358345,
-      "tag": "0035_portal_round_two",
+      "when": 1797542796482,
+      "tag": "0035_client_wall",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1797548405848,
+      "tag": "0036_portal_round_two",
       "breakpoints": true
     }
   ]
