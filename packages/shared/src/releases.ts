@@ -14,7 +14,7 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
-    id: "2026-12-17.9.7",
+    id: "2026-12-17.9.9",
     title: "Approve from your phone",
     items: [
       { for: "managers", text: "Approvals: every pickup, swap, time card correction, time off and call-out waiting for you in one list. Swipe right to approve, left to decline, or tick several and approve them together." },
@@ -22,6 +22,14 @@ export const RELEASES: Release[] = [
       { for: "managers", text: "Every page has How this works, in Roster's own words." },
       { for: "everyone", text: "Long-press the Roster icon on your phone for Clock in, Pick up and Time off." },
       { for: "everyone", text: "Roster opens faster on phones, and the portal works with the largest text size." },
+    ],
+  },
+  {
+    id: "2026-12-17.9.7",
+    title: "Division review and QAA Evals",
+    items: [
+      { for: "managers", text: "Reports > Division review shows each division's weekly staffing and monthly numbers, ready to export to CSV or a Google Sheet." },
+      { for: "managers", text: "Chart audits are now QAA Evals: count each of the 22 infractions on a scribe's profile, and the total feeds the monthly review." },
     ],
   },
   {

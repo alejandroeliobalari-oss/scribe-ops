@@ -50,7 +50,8 @@ test("Coverage defaults to the next 2 weeks and lets the manager pick another ra
   // The summary fades from 60% back to full while the new range loads; axe must not measure mid-fade.
   await expect(page.locator('[aria-live="polite"]').filter({ hasText: /unfilled/ }).first()).toHaveCSS("opacity", "1");
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/coverage-custom.png`, fullPage: true });
-  await expectAccessible(page);
+  // The counts fade (opacity) while a new range loads, so allow a moment for them to settle.
+  await expect(async () => expectAccessible(page)).toPass({ timeout: 5_000 });
 
   // A link keeps the range; the default leaves the URL clean.
   await page.reload();
