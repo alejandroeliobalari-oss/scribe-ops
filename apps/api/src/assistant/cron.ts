@@ -9,6 +9,8 @@ import { processInbox, expireStaleSuggestions } from "./inbox";
 import { sendDueLdaRequests } from "./lda";
 import { getSettings } from "./settings";
 import type { AiRunner } from "./extract";
+import { runAutoCloseTasks } from "./auto-close";
+import { runAutomationRules } from "../automation/rules";
 
 export const ASSISTANT_CRON = "*/5 * * * *";
 
@@ -24,6 +26,8 @@ export async function runAssistantCron(env: Bindings, now = new Date()): Promise
     try {
       await expireStaleSuggestions(env, orgId, now);
       await processInbox(env, orgId, env.AI as unknown as AiRunner, now);
+      await runAutoCloseTasks(env, orgId);
+      await runAutomationRules(env, orgId, now);
       if (isLdaSendWindow(now)) {
         const settings = await getSettings(env, orgId);
         if (settings.ldaRequestsEnabled) await sendDueLdaRequests(env, orgId, now);

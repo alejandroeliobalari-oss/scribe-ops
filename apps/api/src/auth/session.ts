@@ -1,4 +1,7 @@
-import { eq } from "drizzle-orm";
+import { and, eq, gte, inArray, lte } from "drizzle-orm";
+import { HTTPException } from "hono/http-exception";
+import { VIEW_AS_HEADER } from "@scribe-ops/shared";
+import { dateIn } from "../assistant/util";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import type { Context, MiddlewareHandler } from "hono";
 import { db, schema } from "../db/client";
@@ -99,7 +102,8 @@ export async function loadUser(c: Context<AppEnv>): Promise<SessionUser | null> 
     divisionIds = rows.map((r) => r.id);
   }
   const { expiresAt: _e, removedAt: _r, sessionId, lastSeenAt, ...user } = row;
-  const result: SessionUser = { ...user, scribeId: scribe?.id ?? null, divisionIds };
+  const base: SessionUser = { ...user, scribeId: scribe?.id ?? null, divisionIds };
+  const result = await withCover(c, base);
   // Session controls: refresh "last seen" now and then, and end sessions idle past the limit.
   const now = Date.now();
   if (lastSeenAt == null || now - lastSeenAt > TOUCH_EVERY_MS) {
@@ -111,7 +115,66 @@ export async function loadUser(c: Context<AppEnv>): Promise<SessionUser | null> 
     }
     await d.update(schema.sessions).set({ lastSeenAt: now }).where(eq(schema.sessions.id, sessionId));
   }
+  const viewAs = c.req.header(VIEW_AS_HEADER);
+  if (viewAs && viewAs !== result.userId) return viewAsUser(c, result, viewAs);
   return result;
+}
+
+/**
+ * View as (ADM5, workstream 8): a senior manager sees Roster exactly as another user does. Only
+ * reads are allowed while viewing; any write answers 403 read_only. Starting is logged in the
+ * Activity Log by POST /api/admin-tools/view-as/:userId.
+ */
+async function viewAsUser(c: Context<AppEnv>, real: SessionUser, targetId: string): Promise<SessionUser> {
+  if (!seesAllDivisions(real.role) || !resolveFlag("view_as", await loadFlagOverrides(c.env, real.orgId), "all")) {
+    throw new HTTPException(403, { res: Response.json({ error: "forbidden" }, { status: 403 }) });
+  }
+  if (c.req.method !== "GET" && c.req.method !== "HEAD") {
+    throw new HTTPException(403, { res: Response.json({ error: "read_only", message: "You're viewing as someone else. Stop viewing to make changes." }, { status: 403 }) });
+  }
+  const target = await sessionUserFor(c, real.orgId, targetId);
+  if (!target) throw new HTTPException(404, { res: Response.json({ error: "not_found" }, { status: 404 }) });
+  return { ...target, viewAsBy: { userId: real.userId, name: real.name } };
+}
+
+/** The SessionUser another user would get, for View as. Null when not in the org or removed. */
+export async function sessionUserFor(c: Context<AppEnv>, orgId: string, userId: string): Promise<SessionUser | null> {
+  const d = db(c.env.DB);
+  const u = await d
+    .select({ userId: schema.users.id, orgId: schema.users.orgId, email: schema.users.email, name: schema.users.name, role: schema.users.role, removedAt: schema.users.removedAt })
+    .from(schema.users)
+    .where(and(eq(schema.users.id, userId), eq(schema.users.orgId, orgId)))
+    .get();
+  if (!u || u.removedAt) return null;
+  const scribe = await d.select({ id: schema.scribes.id }).from(schema.scribes).where(eq(schema.scribes.userId, u.userId)).get();
+  let divisionIds: string[] | null = null;
+  if (isManager(u.role) && !seesAllDivisions(u.role)) {
+    divisionIds = (await d.select({ id: schema.managerDivisions.divisionId }).from(schema.managerDivisions).where(eq(schema.managerDivisions.userId, u.userId))).map((r) => r.id);
+  }
+  const { removedAt: _r, ...rest } = u;
+  return withCover(c, { ...rest, scribeId: scribe?.id ?? null, divisionIds });
+}
+
+/**
+ * Cover when away (ADM6, workstream 8): while a Chief Scribe is away, the manager covering for
+ * them also gets their Divisions. Senior roles already see every Division. One indexed query.
+ */
+async function withCover(c: Context<AppEnv>, u: SessionUser): Promise<SessionUser> {
+  if (!isManager(u.role)) return u;
+  const today = dateIn(new Date());
+  const rows = await db(c.env.DB)
+    .select({ fromUserId: schema.delegations.fromUserId, name: schema.users.name })
+    .from(schema.delegations)
+    .innerJoin(schema.users, eq(schema.users.id, schema.delegations.fromUserId))
+    .where(and(eq(schema.delegations.toUserId, u.userId), lte(schema.delegations.startsOn, today), gte(schema.delegations.endsOn, today)));
+  if (!rows.length) return u;
+  const coveringFor = rows.map((r) => ({ userId: r.fromUserId, name: r.name }));
+  if (u.divisionIds === null) return { ...u, coveringFor };
+  const extra = await db(c.env.DB)
+    .select({ id: schema.managerDivisions.divisionId })
+    .from(schema.managerDivisions)
+    .where(inArray(schema.managerDivisions.userId, rows.map((r) => r.fromUserId)));
+  return { ...u, coveringFor, divisionIds: [...new Set([...u.divisionIds, ...extra.map((r) => r.id)])] };
 }
 
 /** The idle sign-out limit for this user in ms, or null when the "Idle sign-out" Feature Flag is off for them. */

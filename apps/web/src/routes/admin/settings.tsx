@@ -15,6 +15,10 @@ import { MessagingSettingsCard } from "@/features/notifications/messaging-settin
 import { useCan } from "@/lib/auth";
 import { FeatureFlagsCard } from "@/features/platform/flags-card";
 import { SecuritySettingsSection } from "@/features/platform/security-settings";
+import { ReportSettingsCard } from "@/features/reports/report-settings-card";
+import { CoverCard } from "@/features/admin-tools/cover-when-away";
+import { DivisionSettingsCard } from "@/features/admin-tools/division-settings-card";
+import { RulesCard } from "@/features/admin-tools/rules-card";
 import { AttendanceSettingsSection } from "@/features/attendance/settings-card";
 
 export function SettingsPage() {
@@ -27,10 +31,12 @@ export function SettingsPage() {
         description="Divisions and managers, overtime limits, your Google connection, which emails go out on their own, Booking Link hours, and the assistant."
       />
       {team && <TeamSettings />}
+      {team && <CoverCard />}
       {settings && (
         <section className="space-y-4">
           <h2 id="schedule" className="scroll-mt-6 text-base font-semibold">Schedule</h2>
           <ScheduleSettingsCard />
+          <DivisionSettingsCard />
           <CoverageSettingsCard />
           <TimeOffRulesCard />
           <CalendarSettingsCard />
@@ -42,6 +48,7 @@ export function SettingsPage() {
         <section className="space-y-4">
           <h2 id="features" className="scroll-mt-6 text-base font-semibold">Features</h2>
           <FeatureFlagsCard />
+          <RulesCard />
         </section>
       )}
       {settings && (
@@ -54,6 +61,12 @@ export function SettingsPage() {
         <section className="space-y-4">
           <h2 id="messaging" className="scroll-mt-6 text-base font-semibold">Notifications and messaging</h2>
           <MessagingSettingsCard />
+        </section>
+      )}
+      {settings && (
+        <section className="space-y-4">
+          <h2 id="reports" className="scroll-mt-6 text-base font-semibold">Reports</h2>
+          <ReportSettingsCard />
         </section>
       )}
       {settings && (

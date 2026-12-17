@@ -4,6 +4,7 @@
  */
 import { ExportButton } from "@/features/export/export-button";
 import { useEffect, useMemo, useState } from "react";
+import { useUrlSelection } from "@/features/admin-tools/use-url-selection";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Plus, Users, X } from "lucide-react";
 import type { DirectoryScribe, ScribeUpdate } from "@scribe-ops/shared";
@@ -26,6 +27,7 @@ import { useToast } from "@/components/toast";
 import { Checkbox } from "@/components/ui/checkbox";
 import { NativeSelect } from "@/components/ui/native-select";
 import { NotInSheetBadge, SheetButton, SheetProvenance, useSheetFlags } from "@/features/sheets/shared";
+import { ScribeSummaryButton } from "@/features/reports/scribe-summary";
 import { useCan } from "@/lib/auth";
 import { SuggestChangeButton } from "@/features/team/change-request";
 import { ScribePeoplePanel } from "@/features/people/scribe-panel";
@@ -40,6 +42,7 @@ export function ScribesPage() {
   const [q, setQ] = useState("");
   const [showInactive, setShowInactive] = useState(false);
   const [selection, setSelection] = useState<Selection>(null);
+  useUrlSelection((id) => setSelection({ mode: "edit", id }));
   const canEdit = useCan("edit_directory");
 
   const rows = useMemo(() => {
@@ -370,13 +373,19 @@ function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (cre
             </div>
           ) : (
             scribe && (
-              <div>
+              <div className="flex flex-wrap gap-2">
                 <SuggestChangeButton target={{ about: "scribe", scribeId: scribe.id, name: scribe.name }} />
+                <ScribeSummaryButton scribeId={scribe.id} name={scribe.name} />
               </div>
             )
           )}
         </form>
 
+        {scribe && canEdit && (
+          <div className="mt-3">
+            <ScribeSummaryButton scribeId={scribe.id} name={scribe.name} />
+          </div>
+        )}
         {scribe && <SheetProvenance kind="scribes" id={scribe.id} />}
         {scribe && (
           <>

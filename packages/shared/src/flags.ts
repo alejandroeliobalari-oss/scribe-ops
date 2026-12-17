@@ -29,6 +29,21 @@ export const FEATURE_FLAGS = [
   { key: "nightly_backups", label: "Nightly backups", description: "Copies the whole database to Cloudflare R2 every night and keeps 30 days. Needs R2 turned on in Cloudflare.", defaultOn: false, audience: "managers", orgOnly: true },
   { key: "session_controls", label: "Idle sign-out", description: "Signs people out after the idle time set in Settings > Security, for shared clinic computers.", defaultOn: false, audience: "everyone" },
   // Other workstreams: add your flags below this line.
+  // Workstream 8: reports, AI and admin tools
+  { key: "reports", label: "More reports", description: "Division comparison, coverage per provider, call-out patterns, overtime and incentive spend, headcount and hours saved on Metrics.", defaultOn: false, audience: "managers" },
+  { key: "coverage_forecast", label: "Coverage forecast", description: "Expected gaps for the next 8 weeks and open shifts likely to go unfilled, on Metrics and Coverage.", defaultOn: false, audience: "managers" },
+  { key: "briefing_email", label: "Monday briefing", description: "A short Monday email to each manager: gaps, departures, overtime risks and pending requests.", defaultOn: false, audience: "managers" },
+  { key: "leadership_report", label: "Monthly leadership report", description: "A monthly summary email to leadership on the 1st (recipients in Settings > Reports).", defaultOn: false, audience: "managers", orgOnly: true },
+  { key: "admin_search", label: "Search and command palette", description: "Find any scribe, provider, site, shift or task from one box, and press Cmd-K (Ctrl-K) to jump anywhere.", defaultOn: false, audience: "managers" },
+  { key: "view_as", label: "View as", description: "Senior managers can see Roster exactly as a scribe or chief sees it, read-only, to support them.", defaultOn: false, audience: "managers", orgOnly: true },
+  { key: "cover_when_away", label: "Cover when away", description: "Hand your notifications and Divisions to another manager for the dates you're off.", defaultOn: false, audience: "managers" },
+  { key: "division_settings", label: "Per-division settings", description: "Overtime limits and the WhatsApp group for Announcements can differ by Division.", defaultOn: false, audience: "managers", orgOnly: true },
+  { key: "restore_deleted", label: "Restore deleted records", description: "Deleted shifts, providers and tasks can be brought back from Activity for 90 days.", defaultOn: false, audience: "managers", orgOnly: true },
+  { key: "command_bar", label: "Command bar", description: "Type a change in plain English in Search (\"Move Sam's Tuesday shifts to Jordan\"); it becomes a suggestion to approve.", defaultOn: false, audience: "managers" },
+  { key: "clinic_schedule_emails", label: "Read clinic schedule emails", description: "When a provider emails a new regular schedule, the assistant proposes the change for review.", defaultOn: false, audience: "managers", orgOnly: true },
+  { key: "auto_close_tasks", label: "Auto-close linked tasks", description: "Tasks about a shift close on their own when the shift is filled or cancelled, or the request is decided.", defaultOn: false, audience: "managers", orgOnly: true },
+  { key: "automation_rules", label: "Automation rules", description: "Simple when-this-then-that rules, such as notifying a scribe's Chief Scribe when they go On Probation.", defaultOn: false, audience: "managers", orgOnly: true },
+  { key: "scribe_summary", label: "Scribe history summary", description: "One-paragraph AI summary of a scribe's record for reviews and references.", defaultOn: false, audience: "managers" },
   // Workstream 7: attendance, people and providers (docs/adr/0019)
   { key: "attendance", label: "Clock in and attendance", description: "Scribes clock in and out from the portal; managers see lateness, no-shows, the payroll timesheet and hours reconciliation.", defaultOn: false, audience: "everyone" },
   { key: "overtime_approval", label: "Overtime approval", description: "A shift assignment that goes over the overtime limit waits for a Senior Chief Scribe or Account Manager to approve it.", defaultOn: false, audience: "managers" },

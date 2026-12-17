@@ -369,6 +369,39 @@ Two Scribes, Providers or Sites that look like the same one: same email or phone
 **Export**:
 A download of a list as CSV, or a copy opened as a new Google Sheet. The Full Data Export is every table the organization owns, one CSV each, in a zip.
 
+
+**Coverage Forecast**:
+Expected gaps per week for the next weeks: Open Shifts now, plus Shifts of Scribes leaving before them and Shifts on approved time off.
+
+**Unfilled Risk**:
+The chance an Open Shift is still unfilled when it starts, judged from how similar Open Shifts (same Site and weekday, same lead time) went before. High, medium or low.
+_Avoid_: Prediction, AI score
+
+**Monday Briefing**:
+A short Monday email to each manager: this week's Open Shifts, the Coverage Forecast, departures, overtime risk and what's waiting on them.
+
+**Monthly Report**:
+A summary email to leadership on the 1st about the month before: coverage, call-outs, overtime and Shift Incentives, headcount and hours saved, by Division.
+
+**Hours Saved**:
+Admin time Roster's automation saved: each automated action times the minutes it takes by hand. An estimate.
+
+**View As**:
+A Senior manager looking at Roster exactly as another manager sees it. Read-only, and logged.
+
+**Cover When Away**:
+Dates when one manager gets another's notifications (and, for a Chief Scribe, their Divisions) while they're away.
+_Avoid_: Delegate, proxy
+
+**Recently Deleted**:
+Shifts, Providers and Tasks deleted in the last 90 days, which can be restored from Activity.
+
+**Command Bar**:
+Typing a change in plain English in Search ("Move Sam's Tuesday shifts to Jordan"). It becomes a Suggestion in the Review Queue; nothing changes until someone approves.
+
+**Automation Rule**:
+A "when this happens, do that" rule set up in Settings, e.g. "When a scribe goes On Probation, notify their Chief Scribe." Rules only notify or add a Task.
+
 ## Relationships
 
 - A **Site** has many **Providers**; a **Provider** may work at several **Sites**

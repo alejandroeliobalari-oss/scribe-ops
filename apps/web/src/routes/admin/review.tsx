@@ -33,6 +33,8 @@ const KIND_LABEL: Record<SuggestionView["kind"], string> = {
   provider_contact_update: "Provider contact",
   preference_note: "Preference note",
   new_scribe: "New scribe",
+  reassign_shifts: "Shift change",
+  schedule_change: "Regular schedule",
 };
 
 const TABS = ["pending", "approved", "rejected", "expired"] as const;
@@ -55,6 +57,16 @@ function describe(p: SuggestionPayload): string {
       return `Add a task to file this preference: ${p.note}`;
     case "new_scribe":
       return `Add scribe ${p.scribe.name} (${p.scribe.workEmail})`;
+    case "reassign_shifts": {
+      const n = p.shiftIds.length;
+      const what = `${n} shift${n === 1 ? "" : "s"}`;
+      const list = p.shiftLabels.length ? `: ${p.shiftLabels.join("; ")}` : "";
+      return p.toScribeId ? `Give ${what} to ${p.toScribeName ?? "another scribe"}${list}` : `Open ${what} for pickup${list}`;
+    }
+    case "schedule_change":
+      return p.replacesPatternId
+        ? `Replace the current regular schedule with ${p.label}. The regular scribe stays the same.`
+        : `Add a regular schedule: ${p.label}. New shifts start open.`;
   }
 }
 
@@ -180,7 +192,7 @@ export function ReviewPage() {
     <div className="space-y-4">
       <PageHeader
         title="Review"
-        description="Changes the assistant proposes from email. Nothing changes until you approve."
+        description="Changes the assistant proposes from email and the command bar. Nothing changes until you approve."
         actions={
           <Button
             variant="outline"

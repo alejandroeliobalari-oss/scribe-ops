@@ -36,6 +36,8 @@ import { ShiftWarnings } from "@/features/shifts/warnings";
 import { useLookups, todayLocal } from "@/features/calendar/lib";
 import { patch } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { useFlag } from "@/lib/flags";
+import { UnfilledRiskCard } from "@/features/reports/forecast-card";
 import {
   coverageError,
   useCoverageActions,
@@ -56,6 +58,7 @@ export function CoveragePage() {
   return (
     <div className="space-y-4">
       <PageHeader title="Coverage" description="Every shift that still needs a scribe in the next two weeks, call-outs and swaps to decide, and who should work with whom." />
+      <RiskOnCoverage />
       <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
         <TabsList aria-label="Coverage views">
           <TabsTrigger value="gaps">
@@ -547,4 +550,9 @@ function Pairings() {
       )}
     </div>
   );
+}
+
+/** Workstream 8: open shifts likely to go unfilled (AI6), when the Coverage forecast feature is on. */
+function RiskOnCoverage() {
+  return useFlag("coverage_forecast") ? <UnfilledRiskCard limit={5} /> : null;
 }

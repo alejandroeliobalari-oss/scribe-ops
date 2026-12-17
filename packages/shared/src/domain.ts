@@ -38,6 +38,8 @@ export const AUTOMATION_KINDS = [
   "task_from_whatsapp",
   "pickup_email",
   "provider_preview",
+  "task_auto_closed",
+  "rule_fired",
 ] as const;
 export const AutomationKind = z.enum(AUTOMATION_KINDS);
 export type AutomationKind = z.infer<typeof AutomationKind>;
@@ -213,6 +215,10 @@ export const Me = z.object({
   flags: z.record(z.string(), z.boolean()),
   /** Minutes of inactivity before sign-out, or null when Idle sign-out is off (docs/adr/0016). */
   idleTimeoutMinutes: z.number().nullable(),
+  /** View as (ADM5): the senior manager looking at Roster as this user, read-only. Absent normally. */
+  viewAsBy: z.object({ userId: id, name: z.string() }).optional(),
+  /** Cover when away (ADM6): managers this user is covering for today. */
+  coveringFor: z.array(z.object({ userId: id, name: z.string() })).optional(),
 });
 export type Me = z.infer<typeof Me>;
 
@@ -279,6 +285,27 @@ export const SuggestionPayload = z.discriminatedUnion("kind", [
     kind: z.literal("new_scribe"),
     scribe: ScribeInput.pick({ name: true, workEmail: true, personalEmail: true, phone: true, startDate: true }),
   }),
+  /** Command bar (AI2): give these Shifts to another Scribe, or open them (toScribeId null). Labels are for the Review Queue only. */
+  z.object({
+    kind: z.literal("reassign_shifts"),
+    shiftIds: z.array(id).min(1).max(40),
+    toScribeId: id.nullable(),
+    toScribeName: z.string().nullable(),
+    shiftLabels: z.array(z.string()).max(40),
+  }),
+  /** Clinic schedule email (AI3): a new Regular Schedule for a Provider, optionally ending one it replaces. */
+  z.object({
+    kind: z.literal("schedule_change"),
+    providerId: id,
+    siteId: id,
+    weekdays: z.array(Weekday).min(1),
+    startTime: hhmm,
+    endTime: hhmm,
+    validFrom: isoDate,
+    replacesPatternId: id.nullable(),
+    /** e.g. "Mon, Wed 08:00-17:00 at North Clinic from 2027-01-04" */
+    label: z.string(),
+  }),
 ]);
 export type SuggestionPayload = z.infer<typeof SuggestionPayload>;
 export const SUGGESTION_KINDS = SuggestionPayload.options.map((o) => o.shape.kind.value);
@@ -286,7 +313,7 @@ export const SUGGESTION_KINDS = SuggestionPayload.options.map((o) => o.shape.kin
 export const Suggestion = z.object({
   id,
   orgId: id,
-  kind: z.enum(["lda_update", "create_task", "drop_request", "shift_request", "provider_contact_update", "preference_note", "new_scribe"]),
+  kind: z.enum(["lda_update", "create_task", "drop_request", "shift_request", "provider_contact_update", "preference_note", "new_scribe", "reassign_shifts", "schedule_change"]),
   status: z.enum(["pending", "approved", "rejected", "expired"]),
   summary: z.string(),
   rationale: z.string().nullable(),

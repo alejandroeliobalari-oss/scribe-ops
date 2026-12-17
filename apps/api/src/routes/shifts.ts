@@ -3,6 +3,7 @@
  * Publishes shift.scribe_changed / shift.opened / shift.filled via events/bus when a Shift's Scribe changes.
  */
 import { Hono } from "hono";
+import { rememberDeleted } from "../admin/restore";
 import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { ShiftInput, ShiftPatch, ShiftQuery, localDate, type CalendarLookups } from "@scribe-ops/shared";
@@ -85,7 +86,7 @@ export const shiftRoutes = new Hono<AppEnv>()
           .get()
       : undefined;
     const needs = await needsOf(db(c.env.DB), orgId, q.providerId, own ?? {});
-    const candidate = { id, startsAt: toUtcIso(q.startsAt), endsAt: toUtcIso(q.endsAt), timezone: site.tz || ORG_TIMEZONE, siteId: q.siteId, needs };
+    const candidate = { id, startsAt: toUtcIso(q.startsAt), endsAt: toUtcIso(q.endsAt), timezone: site.tz || ORG_TIMEZONE, siteId: q.siteId, needs, providerId: q.providerId };
     const res = await warningsForCandidates(c.env, orgId, q.scribeId, [candidate]);
     return c.json([...(res.get(id) ?? []), ...(await closureWarnings(db(c.env.DB), orgId, { ...candidate, providerId: q.providerId }))]);
   })
@@ -161,6 +162,8 @@ export const shiftRoutes = new Hono<AppEnv>()
       await updateShift(d, orgId, id, { state: "cancelled" });
       c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "shift", id, op: "update" }));
     } else {
+      // Kept for Restore deleted records (ADM9, workstream 8).
+      await rememberDeleted(c, "shift", id, (await shiftLabel(d, orgId, id)) ?? "A shift", { row });
       await d.delete(t).where(and(eq(t.id, id), eq(t.orgId, orgId)));
       c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "shift", id, op: "delete" }));
     }

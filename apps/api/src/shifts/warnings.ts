@@ -5,6 +5,7 @@
 import { and, eq, gte, lte, ne, inArray } from "drizzle-orm";
 import {
   DEFAULT_SCHEDULE_SETTINGS,
+  limitsFor,
   closureCovers,
   describeClosure,
   effectiveNeeds,
@@ -21,6 +22,7 @@ import type { Bindings } from "../env";
 import { ORG_TIMEZONE } from "../assistant/util";
 import { shiftWhen } from "../activity/record";
 import { listClosures } from "./closures";
+import { orgFlagOn } from "../ops/flags";
 
 const { shifts, sites, providers, scribes, timeOffRequests: tor } = schema;
 const DAY_MS = 86_400_000;
@@ -29,7 +31,7 @@ const DAY_MS = 86_400_000;
  * A candidate Shift; siteId (when known) enables travel-time warnings, needs (the Shift's or
  * its Provider's language and gender preference) enables "needs" warnings.
  */
-type Candidate = WarningShift & { siteId?: string; needs?: ShiftNeeds };
+type Candidate = WarningShift & { siteId?: string; needs?: ShiftNeeds; /** Per-division overtime limits (ADM7) follow the Provider's Division. */ providerId?: string };
 
 /** A Provider's language and gender preference, with a Shift's own overrides when given. */
 export async function needsOf(d: DB, orgId: string, providerId: string | undefined, own: ShiftNeeds = {}): Promise<ShiftNeeds | undefined> {
@@ -82,6 +84,7 @@ async function loadShifts(d: DB, orgId: string, ids: string[]): Promise<Candidat
       endsAt: shifts.endsAt,
       tz: sites.timezone,
       siteId: shifts.siteId,
+      providerId: shifts.providerId,
       language: shifts.language,
       genderPreference: shifts.genderPreference,
       pLanguage: providers.language,
@@ -97,6 +100,7 @@ async function loadShifts(d: DB, orgId: string, ids: string[]): Promise<Candidat
     endsAt: r.endsAt,
     timezone: r.tz || ORG_TIMEZONE,
     siteId: r.siteId,
+    providerId: r.providerId,
     needs: effectiveNeeds(r, { language: r.pLanguage, genderPreference: r.pGender }),
   }));
 }
@@ -162,12 +166,13 @@ export async function warningsForCandidates(
     const timezone = s.tz || ORG_TIMEZONE;
     return { id: s.id, startsAt: s.startsAt, endsAt: s.endsAt, timezone, label: `${s.provider}, ${shiftWhen(s.startsAt, timezone)}`, siteId: s.siteId, siteName: s.siteName };
   });
+  const divisionLimits = await divisionLimitsFor(env, orgId, candidates, limits);
   for (const candidate of candidates) {
     out.set(
       candidate.id,
       [
         ...shiftWarnings({ candidate, otherShifts, timeOff: off, lastDayAvailable: scribe?.lda ?? null,
-          limits,
+          limits: divisionLimits.get(candidate.id) ?? limits,
           weeklyUnavailable: weekly,
           needs: candidate.needs,
           traits: { languages: scribe?.languages, gender: scribe?.gender },
@@ -195,4 +200,26 @@ export async function closureWarnings(
   return rows
     .filter((c) => closureCovers(c, { date, siteId: s.siteId, providerId: s.providerId ?? "" }) && (c.providerId === null || !!s.providerId))
     .map((c) => ({ kind: "closed" as const, message: `${describeClosure(c)} on this day` }));
+}
+
+/**
+ * Per-division settings (ADM7, workstream 8): a candidate whose Provider's Division has its own
+ * overtime limits uses them, when the "division_settings" feature is on. Empty map otherwise.
+ */
+async function divisionLimitsFor(env: Bindings, orgId: string, candidates: Candidate[], org: ScheduleSettings): Promise<Map<string, ScheduleSettings>> {
+  const out = new Map<string, ScheduleSettings>();
+  const providerIds = [...new Set(candidates.flatMap((c) => (c.providerId ? [c.providerId] : [])))];
+  if (!providerIds.length || !(await orgFlagOn(env, orgId, "division_settings"))) return out;
+  const d = db(env.DB);
+  const rows = await d
+    .select({ providerId: providers.id, weekly: schema.divisionSettings.weeklyHoursLimit, daily: schema.divisionSettings.dailyHoursLimit })
+    .from(providers)
+    .innerJoin(schema.divisionSettings, eq(schema.divisionSettings.divisionId, providers.divisionId))
+    .where(and(eq(providers.orgId, orgId), inArray(providers.id, providerIds)));
+  const byProvider = new Map(rows.map((r) => [r.providerId, { weeklyHoursLimit: r.weekly, dailyHoursLimit: r.daily }]));
+  for (const c of candidates) {
+    const own = c.providerId ? byProvider.get(c.providerId) : undefined;
+    if (own) out.set(c.id, limitsFor(org, own));
+  }
+  return out;
 }

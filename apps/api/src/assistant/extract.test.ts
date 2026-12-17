@@ -116,3 +116,43 @@ describe("readResponse", () => {
     expect(readResponse(null)).toBeNull();
   });
 });
+
+describe("clinic schedule emails (AI3)", () => {
+  const clinic: Sender = {
+    ...(provider as Extract<Sender, { type: "provider" }>),
+    schedule: {
+      sites: [{ id: "sit_north", name: "North Clinic" }],
+      patterns: [{ id: "pat_old", label: "Mon, Wed 08:00-17:00 at North Clinic, from 2026-06-01" }],
+    },
+  };
+  const mail = { ...email, subject: "New schedule", body: "Starting Jan 11 Dr. Lin works Tue and Thu 7am to 3:30pm instead." };
+
+  it("proposes the new regular schedule, replacing the current one, only from listed ids", async () => {
+    const ai = fakeAi({
+      suggestions: [
+        { kind: "schedule_change", summary: "Dr. Lin moves to Tue/Thu", confidence: 85, siteId: "sit_north", weekdays: [4, 2, 2], startTime: "7:00", endTime: "15:30", validFrom: "2027-01-11", replacesPatternId: "pat_old" },
+      ],
+    });
+    const [d] = await extractSuggestions(ai, clinic, mail, "scribeamerica.com");
+    expect(d!.payload).toEqual({
+      kind: "schedule_change",
+      providerId: "prv_1",
+      siteId: "sit_north",
+      weekdays: [2, 4],
+      startTime: "07:00",
+      endTime: "15:30",
+      validFrom: "2027-01-11",
+      replacesPatternId: "pat_old",
+      label: "Tue, Thu 07:00-15:30 at North Clinic from 2027-01-11",
+    });
+    expect(String((ai.calls[0]!.messages as { content: string }[])[0]!.content)).toContain("schedule_change");
+  });
+
+  it("drops a schedule with bad times and ignores the kind when the feature is off", async () => {
+    const bad = fakeAi({ suggestions: [{ kind: "schedule_change", summary: "x", confidence: 80, siteId: "sit_north", weekdays: [2], startTime: "7am", endTime: "15:30", validFrom: "2027-01-11" }] });
+    expect(await extractSuggestions(bad, clinic, mail, "scribeamerica.com")).toHaveLength(0);
+    const off = fakeAi({ suggestions: [{ kind: "schedule_change", summary: "x", confidence: 80, siteId: "sit_north", weekdays: [2], startTime: "07:00", endTime: "15:30", validFrom: "2027-01-11" }] });
+    expect(await extractSuggestions(off, provider, mail, "scribeamerica.com")).toHaveLength(0);
+    expect(String((off.calls[0]!.messages as { content: string }[])[0]!.content)).not.toContain("schedule_change:");
+  });
+});

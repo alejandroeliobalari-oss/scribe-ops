@@ -5,6 +5,7 @@ import { History, Search } from "lucide-react";
 import { ACTIVITY_ENTITIES, ACTIVITY_ENTITY_LABEL, type ActivityEntity, type ActivityPage as ActivityPageData, type ActivityView, type ActorType } from "@scribe-ops/shared";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { PageHeader } from "@/components/placeholder-page";
+import { DeletedCard } from "@/features/admin-tools/deleted-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -61,6 +62,7 @@ export function ActivityPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="Activity" description="Every change made in Roster, who made it and when, plus what Roster did on its own." />
+      <DeletedCard />
       <form
         className="flex flex-wrap items-end gap-3"
         onSubmit={(e) => {

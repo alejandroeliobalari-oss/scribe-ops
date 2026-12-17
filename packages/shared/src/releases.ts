@@ -14,6 +14,34 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-17.5",
+    title: "Type a change, and simple rules",
+    items: [
+      { for: "managers", text: "Type a change in Search, like “Give Sam's Tuesday shifts to Jordan”. It shows up in Review for you to approve." },
+      { for: "managers", text: "When a provider emails a new regular schedule, the assistant suggests the change in Review." },
+      { for: "managers", text: "Tasks about a shift close on their own once the shift is filled or cancelled." },
+      { for: "managers", text: "Set simple rules in Settings, like telling a scribe's Chief Scribe when they go On Probation." },
+    ],
+  },
+  {
+    id: "2026-12-17.4",
+    title: "Search, View as and restore",
+    items: [
+      { for: "managers", text: "Press Cmd-K (Ctrl-K) or Search to find any scribe, provider, site, shift or task." },
+      { for: "managers", text: "Going away? Set who covers for you in Settings; they get your notifications while you're out." },
+      { for: "managers", text: "Deleted something by mistake? Restore shifts, providers and tasks from Activity for 90 days." },
+    ],
+  },
+  {
+    id: "2026-12-17.3",
+    title: "Reports and a Monday briefing",
+    items: [
+      { for: "managers", text: "Metrics compares Divisions, shows coverage per provider, call-out patterns, overtime and incentive spend, headcount and hours saved." },
+      { for: "managers", text: "See expected gaps for the next 8 weeks and which open shifts are likely to go unfilled." },
+      { for: "managers", text: "A Monday briefing email and a monthly report for leadership (Settings > Reports)." },
+    ],
+  },
+  {
     id: "2026-12-17.2",
     title: "Time card corrections",
     items: [

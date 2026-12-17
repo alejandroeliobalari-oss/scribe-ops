@@ -5,10 +5,12 @@
  * TODO after the parallel workstreams merge: call their service functions instead of
  * writing rows here (drop/shift requests: open-shifts module; scribe/provider edits: directory).
  */
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, inArray } from "drizzle-orm";
 import type { z } from "zod";
-import { pickupBlock, type LiveEntity, type SuggestionPayload, type TaskInput } from "@scribe-ops/shared";
+import { pickupBlock, type DomainEvent, type LiveEntity, type SuggestionPayload, type TaskInput } from "@scribe-ops/shared";
 import { db, newId, nowIso, schema } from "../db/client";
+import { updateShift } from "../shifts/service";
+import { syncPattern } from "../shifts/generate";
 import { dateIn } from "./util";
 import type { Bindings } from "../env";
 
@@ -23,7 +25,12 @@ export interface Applied {
   changed: { entity: LiveEntity; id: string; op: "create" | "update" }[];
   /** Follow-up Task created alongside the change, if any. */
   followUpTaskId?: string;
+  /** Domain events to publish (Provider Notices, Open Shift announcements), as a manual edit would. */
+  events?: DomainEvent[];
 }
+
+/** The day before an ISO date. */
+const dayBefore = (iso: string) => new Date(Date.parse(`${iso}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 
 export async function createTask(
   env: Bindings,
@@ -175,6 +182,70 @@ export async function applySuggestion(
         startDate: payload.scribe.startDate ?? null,
       });
       return { changed: [{ entity: "scribe", id, op: "create" }] };
+    }
+
+    case "reassign_shifts": {
+      if (payload.toScribeId) {
+        const s = schema.scribes;
+        const to = await d.select({ active: s.active }).from(s).where(and(eq(s.id, payload.toScribeId), eq(s.orgId, orgId))).get();
+        if (!to?.active) throw new ApplyError("not_found", "That scribe is no longer active");
+      }
+      const sh = schema.shifts;
+      const rows = await d.select().from(sh).where(and(eq(sh.orgId, orgId), inArray(sh.id, payload.shiftIds)));
+      const live = rows.filter((r) => r.status !== "cancelled" && r.startsAt > nowIso());
+      if (!live.length) throw new ApplyError("stale", "Those shifts have passed, been cancelled or deleted");
+      const applied: Applied = { changed: [], events: [] };
+      for (const r of live) {
+        if (r.scribeId === payload.toScribeId) continue;
+        const res = await updateShift(d, orgId, r.id, { scribeId: payload.toScribeId });
+        if (!res) continue;
+        applied.changed.push({ entity: "shift", id: r.id, op: "update" });
+        applied.events!.push(...res.events);
+      }
+      return applied;
+    }
+
+    case "schedule_change": {
+      const pr = await d.select({ id: schema.providers.id }).from(schema.providers).where(and(eq(schema.providers.id, payload.providerId), eq(schema.providers.orgId, orgId))).get();
+      const site = await d.select({ id: schema.sites.id }).from(schema.sites).where(and(eq(schema.sites.id, payload.siteId), eq(schema.sites.orgId, orgId))).get();
+      if (!pr || !site) throw new ApplyError("not_found", "That provider or site no longer exists");
+      if (payload.startTime === payload.endTime) throw new ApplyError("invalid", "Start and end time can't be the same");
+      const wp = schema.weeklyPatterns;
+      const applied: Applied = { changed: [], events: [] };
+      let scribeId: string | null = null;
+      if (payload.replacesPatternId) {
+        const before = await d.select().from(wp).where(and(eq(wp.id, payload.replacesPatternId), eq(wp.orgId, orgId))).get();
+        if (!before || before.providerId !== payload.providerId) throw new ApplyError("stale", "The schedule it replaces no longer exists");
+        scribeId = before.scribeId;
+        const until = dayBefore(payload.validFrom);
+        if (until < before.validFrom) throw new ApplyError("stale", "The schedule it replaces starts after the new one");
+        if (!before.validUntil || before.validUntil > until) {
+          const [ended] = await d.update(wp).set({ validUntil: until }).where(eq(wp.id, before.id)).returning();
+          const r = await syncPattern(d, ended!, { previous: before });
+          applied.events!.push(...r.events);
+          applied.changed.push({ entity: "weekly_pattern", id: before.id, op: "update" });
+        }
+      }
+      const [row] = await d
+        .insert(wp)
+        .values({
+          id: newId("pat"),
+          orgId,
+          providerId: payload.providerId,
+          siteId: payload.siteId,
+          weekdays: payload.weekdays,
+          startTime: payload.startTime,
+          endTime: payload.endTime,
+          scribeId,
+          validFrom: payload.validFrom,
+          validUntil: null,
+        })
+        .returning();
+      const r = await syncPattern(d, row!);
+      applied.events!.push(...r.events);
+      applied.changed.push({ entity: "weekly_pattern", id: row!.id, op: "create" });
+      if (r.touchedIds[0]) applied.changed.push({ entity: "shift", id: r.touchedIds[0], op: "update" });
+      return applied;
     }
   }
 }

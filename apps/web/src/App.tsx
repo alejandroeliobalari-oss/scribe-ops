@@ -10,6 +10,7 @@ import { LoginPage } from "@/routes/login";
 import { BookingPage } from "@/routes/public/book";
 import { IdleSignOut } from "@/features/platform/idle-sign-out";
 import { WhatsNew } from "@/features/platform/whats-new";
+import { ViewAsBanner } from "@/features/admin-tools/view-as-banner";
 
 // Each page loads on first visit, so the first screen appears sooner.
 const CalendarPage = lazy(() => import("@/routes/admin/calendar").then((m) => ({ default: m.CalendarPage })));
@@ -90,7 +91,8 @@ export function App() {
       ) : (
         <MeProvider me={me.data}>
           <IdleSignOut />
-          <WhatsNew />
+          <ViewAsBanner />
+          {!me.data.viewAsBy && <WhatsNew />}
           {me.data.role === "scribe" ? (
             // Scribes only ever see the portal (docs/adr/0009); the API keeps every other route admin-only.
             <Suspense fallback={null}>

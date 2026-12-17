@@ -1,5 +1,6 @@
 /** Owned by workstream: AI assistant: LDA, inbox and Review Queue. Tasks CRUD. */
 import { Hono } from "hono";
+import { rememberDeleted } from "../admin/restore";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { ChangeRequestInput, TaskInput, TaskUpdate, type TaskView } from "@scribe-ops/shared";
@@ -179,6 +180,9 @@ export const taskRoutes = new Hono<AppEnv>()
     const id = c.req.param("id");
     const orgId = c.var.user.orgId;
     if (!(await editable(c, id))) return c.json({ error: "not_found" }, 404);
+    // Kept for Restore deleted records (ADM9, workstream 8).
+    const snapshot = await db(c.env.DB).select().from(t).where(and(eq(t.id, id), eq(t.orgId, orgId))).get();
+    if (snapshot) await rememberDeleted(c, "task", id, snapshot.title, { row: snapshot });
     const res = await db(c.env.DB).delete(t).where(and(eq(t.id, id), eq(t.orgId, orgId))).returning({ id: t.id });
     if (!res[0]) return c.json({ error: "not_found" }, 404);
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "task", id, op: "delete" }));

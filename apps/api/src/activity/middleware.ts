@@ -113,6 +113,17 @@ export const ACTIONS: Record<string, Action> = {
   "DELETE /api/portal/shifts/:id/post": ["portal.shift.unpost", "shift", "Took their shift back off the board"],
   "POST /api/portal/time-off": ["portal.time_off.request", "time_off", "Asked for time off"],
   "DELETE /api/portal/time-off/:id": ["portal.time_off.withdraw", "time_off", "Withdrew a time off request"],
+  // Admin tools (workstream 8)
+  "POST /api/admin-tools/rules": ["admin.rule_add", "settings", "Added an automation rule"],
+  "PATCH /api/admin-tools/rules/:id": ["admin.rule_toggle", "settings", "Turned an automation rule on or off"],
+  "DELETE /api/admin-tools/rules/:id": ["admin.rule_remove", "settings", "Removed an automation rule"],
+  "POST /api/admin-tools/command": ["assistant.command", "suggestion", "Used the command bar"],
+  "POST /api/admin-tools/view-as/:userId": ["admin.view_as", "session", "Started viewing as someone else"],
+  "POST /api/admin-tools/delegations": ["admin.cover_add", "settings", "Set cover while away"],
+  "DELETE /api/admin-tools/delegations/:id": ["admin.cover_remove", "settings", "Removed cover while away"],
+  "PUT /api/admin-tools/division-settings/:divisionId": ["admin.division_settings", "settings", "Changed a division's settings"],
+  "POST /api/admin-tools/deleted/:id/restore": ["admin.restore", "other", "Restored a deleted record"],
+  "PUT /api/metrics/report-settings": ["reports.settings", "settings", "Changed report emails"],
   // Notifications and messaging (workstream 6)
   "PUT /api/notifications/prefs": ["notifications.prefs", "settings", "Changed their notification settings"],
   "POST /api/notifications/push/subscribe": ["notifications.push_on", "settings", "Turned on notifications on a device"],

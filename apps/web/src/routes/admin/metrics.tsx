@@ -19,6 +19,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { get } from "@/lib/api";
 import { liveKey } from "@/lib/live";
 import { LeavingSoonCard } from "@/features/directory/departures";
+import { useFlag } from "@/lib/flags";
+import { ReportsSection } from "@/features/reports/reports-section";
+import { ForecastCard, UnfilledRiskCard } from "@/features/reports/forecast-card";
 import { errorMessage, formatDate, formatDateTime, todayLocal } from "@/features/directory/shared";
 
 const AUTOMATION_LABELS: Record<AutomationKind, string> = {
@@ -32,6 +35,8 @@ const AUTOMATION_LABELS: Record<AutomationKind, string> = {
   task_from_whatsapp: "Tasks from WhatsApp",
   pickup_email: "Pickup emails",
   provider_preview: "Provider weekly previews",
+  task_auto_closed: "Tasks closed automatically",
+  rule_fired: "Automation rules run",
 };
 
 const shiftDays = (date: string, n: number) => {
@@ -55,6 +60,8 @@ export function MetricsPage() {
     placeholderData: (prev) => prev,
   });
   const m = metrics.data;
+  const reportsOn = useFlag("reports");
+  const forecastOn = useFlag("coverage_forecast");
 
   return (
     <div className="space-y-4">
@@ -124,6 +131,13 @@ export function MetricsPage() {
       </div>
 
       <LeavingSoonCard />
+
+      {forecastOn && (
+        <div className="grid items-start gap-4">
+          <ForecastCard />
+          <UnfilledRiskCard />
+        </div>
+      )}
 
       <Card>
         <CardHeader>
@@ -210,6 +224,8 @@ export function MetricsPage() {
           </CardContent>
         </Card>
       </div>
+
+      {reportsOn && <ReportsSection range={range} />}
     </div>
   );
 }

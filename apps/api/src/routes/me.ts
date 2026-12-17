@@ -17,6 +17,8 @@ export const meRoutes = new Hono<AppEnv>().get("/", requireUser(), async (c) => 
     divisionIds: u.divisionIds,
     flags: await flagsFor(c),
     idleTimeoutMinutes: await idleLimitMs(c, u).then((ms) => (ms === null ? null : ms / 60_000)),
+    ...(u.viewAsBy ? { viewAsBy: u.viewAsBy } : {}),
+    ...(u.coveringFor?.length ? { coveringFor: u.coveringFor } : {}),
   };
   return c.json(me);
 });
