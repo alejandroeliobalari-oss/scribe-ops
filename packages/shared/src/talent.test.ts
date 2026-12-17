@@ -2,6 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   BulkScribeEdit,
   ChartAuditInput,
+  QAA_ITEMS,
+  QaaCounts,
+  monthlyReview,
+  monthlyReviewTable,
+  weeklyReview,
+  weeklyReviewTable,
+  qaaByCategory,
+  qaaTotal,
   cleanupDue,
   coachingDue,
   hiringNeed,
@@ -101,8 +109,8 @@ describe("chart quality", () => {
     expect(qualitySummary([], 90, "2026-12-17").average).toBeNull();
   });
   it("refuses patient information in audit notes", () => {
-    expect(ChartAuditInput.safeParse({ scribeId: "scr_1", auditedOn: "2026-12-10", score: 90, note: "MRN 12345678 missing ROS" }).success).toBe(false);
-    expect(ChartAuditInput.safeParse({ scribeId: "scr_1", auditedOn: "2026-12-10", score: 90, note: "Missed ROS twice; good HPI" }).success).toBe(true);
+    expect(ChartAuditInput.safeParse({ scribeId: "scr_1", auditedOn: "2026-12-10", score: 90, charts: 5, note: "MRN 12345678 missing ROS" }).success).toBe(false);
+    expect(ChartAuditInput.safeParse({ scribeId: "scr_1", auditedOn: "2026-12-10", score: 90, charts: 5, note: "Missed ROS twice; good HPI" }).success).toBe(true);
   });
 });
 
@@ -175,5 +183,104 @@ describe("bulk edit and cleanup", () => {
   it("mondayOfIso", () => {
     expect(mondayOfIso("2027-01-10")).toBe("2027-01-04");
     expect(mondayOfIso("2027-01-04")).toBe("2027-01-04");
+  });
+});
+
+describe("QAA Evals and the Monthly Review", () => {
+  it("lists the 22 sheet items in three categories and totals counts", () => {
+    expect(QAA_ITEMS).toHaveLength(22);
+    expect(QAA_ITEMS.filter((i) => i.category === "tjc").map((i) => i.n)).toEqual([11, 12, 13, 14, 15, 16, 17, 18]);
+    expect(qaaTotal({ hipaa_breach: 1, spelling_grammar: 3 })).toBe(4);
+    expect(qaaByCategory({ hipaa_breach: 1, spelling_grammar: 3, incomplete_exam: 2 })).toEqual({ completeness: 2, tjc: 1, professionalism: 3 });
+    expect(QaaCounts.safeParse({ made_up: 1 }).success).toBe(false);
+    expect(ChartAuditInput.parse({ scribeId: "s", auditedOn: "2026-12-01", charts: 10 }).counts).toEqual({});
+  });
+
+  it("counts staffing and QAA numbers per Division", () => {
+    const r = monthlyReview({
+      month: "2026-11",
+      today: "2026-12-17",
+      divisions: [
+        { id: "d1", name: "Division 1" },
+        { id: "d2", name: "Division 2" },
+      ],
+      shifts: [
+        { divisionId: "d1", status: "assigned" },
+        { divisionId: "d1", status: "assigned" },
+        { divisionId: "d1", status: "assigned" },
+        { divisionId: "d1", status: "open" },
+        { divisionId: "d1", status: "cancelled" },
+        { divisionId: "d2", status: "open" },
+      ],
+      scribes: [
+        { id: "a", divisionIds: ["d1"], active: true, startDate: "2025-01-01", soloFrom: null, lastDayAvailable: null },
+        { id: "b", divisionIds: ["d1"], active: true, startDate: "2026-11-10", soloFrom: "2026-12-05", lastDayAvailable: null },
+        { id: "c", divisionIds: ["d1", "d2"], active: false, startDate: "2024-01-01", soloFrom: null, lastDayAvailable: "2026-12-20" },
+        { id: "d", divisionIds: ["d2"], active: false, startDate: "2024-01-01", soloFrom: null, lastDayAvailable: "2026-10-01" },
+        { id: "e", divisionIds: ["d2"], active: true, startDate: "2026-12-10", soloFrom: null, lastDayAvailable: null },
+      ],
+      evals: [
+        { scribeId: "a", auditedOn: "2026-11-05", charts: 10, counts: {} },
+        { scribeId: "a", auditedOn: "2026-11-20", charts: 5, counts: { hipaa_breach: 1 } },
+        { scribeId: "c", auditedOn: "2026-11-15", charts: 8, counts: { spelling_grammar: 2 } },
+        { scribeId: "c", auditedOn: "2026-12-01", charts: 99, counts: { spelling_grammar: 9 } },
+      ],
+    });
+    expect(r.asOf).toBe("2026-11-30");
+    const [d1, d2, total] = r.columns;
+    expect(d1!.values).toEqual({ shifts: 4, openShifts: 1, coveragePct: 75, trained: 2, inTraining: 1, leaving: 1, chartsReviewed: 23, scribesEvaluated: 2, scribesWithDeficiencies: 2 });
+    expect(d1!.infractions).toEqual({ completeness: 0, tjc: 1, professionalism: 2 });
+    expect(d2!.values).toMatchObject({ shifts: 1, openShifts: 1, coveragePct: 0, trained: 1, inTraining: 0, leaving: 1, chartsReviewed: 8 });
+    expect(total!.id).toBe("total");
+    expect(total!.values).toMatchObject({ shifts: 5, openShifts: 2, trained: 2, inTraining: 1, leaving: 1, chartsReviewed: 23, scribesEvaluated: 2 });
+    expect(monthlyReviewTable(r).rows[2]).toEqual(["% scribe coverage", "75", "0", "60"]);
+  });
+
+  it("counts from today in the current month", () => {
+    const r = monthlyReview({ month: "2026-12", today: "2026-12-17", divisions: [{ id: "d1", name: "D1" }], shifts: [], scribes: [], evals: [] });
+    expect(r.asOf).toBe("2026-12-17");
+    expect(r.columns.map((c) => c.id)).toEqual(["d1"]);
+    expect(r.columns[0]!.values.coveragePct).toBeNull();
+  });
+});
+
+describe("Weekly Review", () => {
+  it("counts expected, worked and open Shifts per Division", () => {
+    const s = (providerId: string, date: string, status: "assigned" | "open" | "cancelled", noShow = false) => ({ providerId, divisionId: providerId === "p3" ? "d2" : "d1", date, status, noShow });
+    const r = weeklyReview({
+      weekStart: "2026-12-16",
+      today: "2026-12-17",
+      divisions: [
+        { id: "d1", name: "Division 1" },
+        { id: "d2", name: "Division 2" },
+      ],
+      providers: [
+        { id: "p1", name: "Dr. A" },
+        { id: "p2", name: "Dr. B" },
+        { id: "p3", name: "Dr. C" },
+      ],
+      shifts: [
+        s("p1", "2026-12-14", "assigned"),
+        s("p1", "2026-12-15", "assigned", true),
+        s("p1", "2026-12-16", "open"),
+        s("p2", "2026-12-17", "open"),
+        s("p2", "2026-12-18", "open"),
+        s("p2", "2026-12-19", "cancelled"),
+        s("p3", "2026-12-15", "assigned"),
+        s("p1", "2026-12-22", "open"),
+        s("p1", "2026-12-28", "open"),
+      ],
+      providersWithScribe: ["p1"],
+      scribes: [{ id: "a", divisionIds: ["d1"], active: true, startDate: null, soloFrom: "2026-12-20", lastDayAvailable: null }],
+      needToHire: { d1: 2 },
+    });
+    expect(r.weekStart).toBe("2026-12-14");
+    const [d1, d2, total] = r.columns;
+    expect(d1!.values).toEqual({ expectedAll: 5, expectedAssigned: 3, worked: 1, staffingPct: 20, openNextWeek: 1, trained: 0, inTraining: 1, needToHire: 2 });
+    expect(d1!.openProviders.map((l) => [l.name, l.dates.length])).toEqual([["Dr. B", 2], ["Dr. A", 1]]);
+    expect(d1!.openNext.map((l) => l.name)).toEqual(["Dr. A"]);
+    expect(d2!.values.staffingPct).toBe(100);
+    expect(total!.values).toMatchObject({ expectedAll: 6, worked: 2, needToHire: 2 });
+    expect(weeklyReviewTable(r).rows[8]![1]).toBe("Dr. B (2); Dr. A (1)");
   });
 });

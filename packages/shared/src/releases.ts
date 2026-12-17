@@ -14,6 +14,14 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-17.9.7",
+    title: "Division review and QAA Evals",
+    items: [
+      { for: "managers", text: "Reports > Division review shows each division's weekly staffing and monthly numbers, ready to export to CSV or a Google Sheet." },
+      { for: "managers", text: "Chart audits are now QAA Evals: count each of the 22 infractions on a scribe's profile, and the total feeds the monthly review." },
+    ],
+  },
+  {
     id: "2026-12-17.9.6",
     title: "Open shifts: follow, waitlist and running late",
     items: [
