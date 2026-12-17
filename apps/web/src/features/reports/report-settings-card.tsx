@@ -8,7 +8,6 @@ import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/componen
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
-import { useFlag } from "@/lib/flags";
 import { errorMessage } from "@/features/directory/shared";
 import { fetchBriefingPreview, fetchMonthlyPreview, useReportSettings, useSaveReportSettings } from "./api";
 
@@ -18,8 +17,6 @@ export function ReportSettingsCard() {
   const q = useReportSettings();
   const save = useSaveReportSettings();
   const toast = useToast();
-  const briefingFlag = useFlag("briefing_email");
-  const monthlyFlag = useFlag("leadership_report");
   const [v, setV] = useState<ReportSettings | null>(null);
   const [preview, setPreview] = useState<{ title: string; data?: BriefingPreview; error?: string } | null>(null);
   useEffect(() => {
@@ -43,13 +40,13 @@ export function ReportSettingsCard() {
       <CardHeader>
         <CardTitle>Report emails</CardTitle>
         <CardDescription>
-          Sent from your connected Google account. Each is also a Feature (Settings &gt; Features) and stays off until you turn it on there.
+          Sent from your connected Google account. Each stays off until you turn it on here.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-5">
         <div className="grid gap-2">
           <div className="flex items-center justify-between gap-3">
-            <Label htmlFor="rep-brief">Monday briefing to every manager {!briefingFlag && <span className="text-muted-foreground font-normal">(feature off)</span>}</Label>
+            <Label htmlFor="rep-brief">Monday briefing to every manager</Label>
             <Switch id="rep-brief" checked={v.briefingOn} onCheckedChange={(briefingOn) => set({ briefingOn })} />
           </div>
           <p className="text-muted-foreground text-xs">Gaps this week, expected gaps for 4 weeks, departures, overtime risk and what's waiting. Chief Scribes get only their Divisions.</p>
@@ -62,16 +59,14 @@ export function ReportSettingsCard() {
                 </NativeSelectOption>
               ))}
             </NativeSelect>
-            {briefingFlag && (
-              <Button variant="outline" size="sm" onClick={() => open("Your Monday briefing", fetchBriefingPreview)}>
-                Preview mine
-              </Button>
-            )}
+            <Button variant="outline" size="sm" onClick={() => open("Your Monday briefing", fetchBriefingPreview)}>
+              Preview mine
+            </Button>
           </div>
         </div>
         <div className="grid gap-2">
           <div className="flex items-center justify-between gap-3">
-            <Label htmlFor="rep-month">Monthly leadership report on the 1st {!monthlyFlag && <span className="text-muted-foreground font-normal">(feature off)</span>}</Label>
+            <Label htmlFor="rep-month">Monthly leadership report on the 1st</Label>
             <Switch id="rep-month" checked={v.monthlyReportOn} onCheckedChange={(monthlyReportOn) => set({ monthlyReportOn })} />
           </div>
           <p className="text-muted-foreground text-xs">Last month's coverage, call-outs, overtime and incentives, headcount and hours saved, by Division. Goes out an hour after the briefing time.</p>
@@ -88,6 +83,13 @@ export function ReportSettingsCard() {
               Preview
             </Button>
           </div>
+        </div>
+        <div className="grid gap-2">
+          <div className="flex items-center justify-between gap-3">
+            <Label htmlFor="rep-pulse">Monthly provider pulse on the 1st</Label>
+            <Switch id="rep-pulse" checked={v.providerPulseOn} onCheckedChange={(providerPulseOn) => set({ providerPulseOn })} />
+          </div>
+          <p className="text-muted-foreground text-xs">Emails every Provider with an email address a one-question rating link. You can still send one Provider a pulse by hand from their page.</p>
         </div>
       </CardContent>
       <Dialog open={!!preview} onOpenChange={(o) => !o && setPreview(null)} className="sm:max-w-2xl">

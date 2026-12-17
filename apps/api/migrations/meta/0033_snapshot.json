@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "89b91ca9-0729-4941-989a-af0627ae671f",
-  "prevId": "a31cccd9-7f10-4f5c-a5e6-f5a1953a898d",
+  "id": "e89b0d69-459a-4a72-a18b-5b36351365b9",
+  "prevId": "46102a09-e212-43d9-a2f7-6b2840cc7807",
   "tables": {
     "access_review_items": {
       "name": "access_review_items",
@@ -6296,6 +6296,14 @@
           "autoincrement": false,
           "default": "'account_managers_and_senior_chiefs'"
         },
+        "provider_pulse_on": {
+          "name": "provider_pulse_on",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "text",
@@ -7292,6 +7300,22 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "idle_sign_out_on": {
+          "name": "idle_sign_out_on",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "nightly_backups_on": {
+          "name": "nightly_backups_on",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         }
       },
       "indexes": {},

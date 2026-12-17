@@ -49,7 +49,6 @@ afterAll(() => t?.dispose());
 describe("settings history (ADM4)", () => {
   it("matches settings paths and diffs only real changes", () => {
     expect(matchArea("/api/coverage/settings")?.area.area).toBe("coverage");
-    expect(matchArea("/api/flags/attendance")?.filter).toEqual({ flag: "attendance" });
     expect(matchArea("/api/admin-tools/division-settings/div_north")?.filter).toEqual({ divisionId: "div_north" });
     expect(matchArea("/api/shifts/shf_1")).toBeNull();
     const a = { keys: [], ignore: ["updatedAt"] };

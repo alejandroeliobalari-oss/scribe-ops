@@ -10,10 +10,10 @@ export async function getSecuritySettings(d: DB, orgId: string): Promise<Securit
   const retention = Object.fromEntries(
     RETENTION_KINDS.map((k) => [k, k in saved ? (saved[k] ?? null) : DEFAULT_SECURITY_SETTINGS.retention[k]]),
   ) as SecuritySettings["retention"];
-  return { idleTimeoutMinutes: row.idleTimeoutMinutes, retention, alertEmail: row.alertEmail };
+  return { idleSignOutOn: row.idleSignOutOn, idleTimeoutMinutes: row.idleTimeoutMinutes, retention, alertEmail: row.alertEmail, nightlyBackupsOn: row.nightlyBackupsOn };
 }
 
 export async function saveSecuritySettings(d: DB, orgId: string, s: SecuritySettings): Promise<void> {
-  const values = { idleTimeoutMinutes: s.idleTimeoutMinutes, retention: s.retention, alertEmail: s.alertEmail };
+  const values = { idleSignOutOn: s.idleSignOutOn, idleTimeoutMinutes: s.idleTimeoutMinutes, retention: s.retention, alertEmail: s.alertEmail, nightlyBackupsOn: s.nightlyBackupsOn };
   await d.insert(schema.securitySettings).values({ orgId, ...values }).onConflictDoUpdate({ target: schema.securitySettings.orgId, set: values });
 }

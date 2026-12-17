@@ -8,7 +8,7 @@
 import { and, desc, eq, type SQL } from "drizzle-orm";
 import type { MiddlewareHandler } from "hono";
 import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
-import { can, FEATURE_FLAGS, type LiveEntity, type SettingsChangeView, type SettingsFieldChange } from "@scribe-ops/shared";
+import { can, type LiveEntity, type SettingsChangeView, type SettingsFieldChange } from "@scribe-ops/shared";
 import { loadUser } from "../auth/session";
 import { db, newId, schema, type DB } from "../db/client";
 import type { AppEnv, Bindings, SessionUser } from "../env";
@@ -42,7 +42,6 @@ export const AREAS: Area[] = [
   { area: "reports", label: "Reports", table: t.reportSettings as never, paths: [/^\/api\/metrics\/report-settings$/], keys: [], ignore: ["updatedAt"], live: "schedule_settings" },
   { area: "assistant", label: "Assistant", table: t.assistantSettings as never, paths: [/^\/api\/assistant\/settings$/], keys: [], ignore: ["inboxCursor", "lastInboxRunAt", "lastInboxError", "updatedAt"], live: "suggestion" },
   { area: "division", label: "Division settings", table: t.divisionSettings as never, paths: [/^\/api\/admin-tools\/division-settings\/(?<divisionId>[^/]+)$/], keys: ["divisionId"], ignore: ["updatedAt"], live: "division" },
-  { area: "feature", label: "Feature", table: t.featureFlags as never, paths: [/^\/api\/flags\/(?<flag>[^/]+)$/], keys: ["flag", "divisionId"], ignore: ["updatedAt", "updatedBy"], live: "feature_flag" },
 ];
 
 const areaOf = (key: string) => AREAS.find((a) => a.area === key);
@@ -142,11 +141,6 @@ function areaLabel(area: string, rowKey: string, divisionNames: Map<string, stri
   const a = areaOf(area);
   if (!a) return area;
   const key = JSON.parse(rowKey) as Record<string, string>;
-  if (area === "feature") {
-    const flag = FEATURE_FLAGS.find((f) => f.key === key.flag)?.label ?? key.flag;
-    const div = key.divisionId ? divisionNames.get(key.divisionId) : null;
-    return `Feature: ${flag}${div ? ` (${div})` : ""}`;
-  }
   if (area === "division") return `Division settings: ${divisionNames.get(key.divisionId ?? "") ?? "removed Division"}`;
   return a.label;
 }
@@ -234,6 +228,5 @@ export async function revertChange(env: Bindings, user: SessionUser, changeId: s
     .set({ revertedAt: new Date().toISOString(), revertedByName: user.name })
     .where(eq(schema.settingsChanges.id, ch.id));
   await emitLive(env, user.orgId, { entity: a.live, id: a.area, op: "update" });
-  if (a.area === "feature") await emitLive(env, user.orgId, { entity: "feature_flag", id: filter.flag ?? "", op: "update" });
   return { ok: true, id: id ?? ch.id };
 }

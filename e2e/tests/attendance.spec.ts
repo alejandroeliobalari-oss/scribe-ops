@@ -8,13 +8,6 @@ const shot = async (page: Page, name: string) => {
 
 test("an admin turns on attendance, people and provider tools and sees their pages", async ({ page }) => {
   await signIn(page, ADMIN);
-  for (const key of ["attendance", "people_tools", "provider_tools", "overtime_approval"]) {
-    const status = await page.evaluate(
-      async (k) => (await fetch(`/api/flags/${k}`, { method: "PUT", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ divisionId: null, enabled: true }) })).status,
-      key,
-    );
-    expect(status, key).toBe(200);
-  }
   await page.goto("/attendance");
   await expect(page.getByRole("heading", { name: "Attendance" })).toBeVisible();
   await page.waitForLoadState("networkidle");

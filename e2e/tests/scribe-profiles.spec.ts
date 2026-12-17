@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { ADMIN, CHIEF, SCRIBE, expectAccessible, signIn } from "./helpers";
 
 /** Screenshots for the PR go here when SHOTS is set (docs/adr/0023). */
@@ -6,32 +6,14 @@ const shot = async (page: Page, name: string) => {
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true });
 };
 
-const setFlag = (page: Page, enabled: boolean) =>
-  page.evaluate(
-    async (on) =>
-      (await fetch("/api/flags/scribe_profiles", { method: "PUT", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ divisionId: null, enabled: on }) }))
-        .status,
-    enabled,
-  );
-
 /** Signs in as someone else in the same tab. */
 const switchTo = async (page: Page, email: string) => {
   await page.context().clearCookies();
   await signIn(page, email);
 };
 
-/** Turns the flag on from a separate desktop window, so phone runs start signed out. */
-async function turnOn(browser: Browser) {
-  const ctx = await browser.newContext({ baseURL: "http://localhost:5174", viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
-  const admin = await ctx.newPage();
-  await signIn(admin, ADMIN);
-  expect(await setFlag(admin, true)).toBe(200);
-  await ctx.close();
-}
-
 test("chief scribes edit their own division's scribes and ask another division to change theirs", async ({ page }) => {
   await signIn(page, ADMIN);
-  expect(await setFlag(page, true)).toBe(200);
 
   // The demo chief runs North: Sam is theirs, Alex is in South (no chief, so the senior roles decide).
   await switchTo(page, CHIEF);
@@ -87,8 +69,7 @@ test("chief scribes edit their own division's scribes and ask another division t
   await shot(page, "scribe-profile");
 });
 
-test("scribes see a directory without personal details, and what's on file @phone", async ({ page, browser }) => {
-  await turnOn(browser);
+test("scribes see a directory without personal details, and what's on file @phone", async ({ page }) => {
   await signIn(page, SCRIBE);
   await page.getByRole("link", { name: "Scribes", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Scribes" })).toBeVisible();

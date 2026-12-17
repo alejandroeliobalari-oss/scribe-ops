@@ -31,7 +31,6 @@ import { activityRoutes } from "./routes/activity";
 import { notificationRoutes } from "./routes/notifications";
 import { scheduleRoutes } from "./routes/schedule";
 import { timeOffRoutes } from "./routes/time-off";
-import { flagRoutes } from "./routes/flags";
 import { patientInfoFromZod } from "./ops/patient-info";
 import { securityRoutes } from "./routes/security";
 import { reportError } from "./ops/errors";
@@ -144,7 +143,6 @@ const api = new Hono<AppEnv>()
   // Private calendar feeds (POR1): no sign-in, the token in the URL is the secret.
   .route("/feeds", feedRoutes)
   .route("/schedule", scheduleRoutes)
-  .route("/flags", flagRoutes)
   .route("/security", securityRoutes)
   .route("/calendar", calendarRoutes)
   .route("/coverage", coverageRoutes)
