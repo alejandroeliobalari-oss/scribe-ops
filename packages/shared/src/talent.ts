@@ -189,15 +189,63 @@ export function hiringNeed(input: HiringInput): HiringDivision[] {
 }
 
 // ---------------------------------------------------------------------------
-// PEO3 Chart quality scores
+// PEO3 Chart quality scores. A Chart Audit is a QAA Eval: charts reviewed, deficiencies found and
+// an optional score. The Monthly Review counts them per Division (Ale, 2026-12-17).
+
+export const QAA_CATEGORIES = ["completeness", "tjc", "professionalism"] as const;
+export type QaaCategory = (typeof QAA_CATEGORIES)[number];
+export const QAA_CATEGORY_LABELS: Record<QaaCategory, string> = {
+  completeness: "Charting Completeness",
+  tjc: "TJC Compliance",
+  professionalism: "Professionalism",
+};
+/** The 22 things a QAA Eval counts, from the team's QA Evaluations sheet (Ale, 2026-12-17). Ids never change. */
+export const QAA_ITEMS: readonly { id: string; n: number; category: QaaCategory; label: string }[] = [
+  ["incomplete_history", "Charts with an incomplete patient history (HPI/ROS/PMSFHx)"],
+  ["incomplete_exam", "Charts with an incomplete physical exam"],
+  ["missing_results", "Charts missing lab, EKG or imaging data (if applicable)"],
+  ["missing_culture", "Charts with missing culture results (if applicable)"],
+  ["missing_procedure", "Charts missing procedure documentation (if applicable)"],
+  ["missing_mcc_cc", "Charts missing documentation for an MCC/CC"],
+  ["incomplete_problem_list", "Charts with an incomplete problem list or missing diagnosis"],
+  ["missing_problem_update", "Charts missing an update to a problem (resolved, worsening, change in tx)"],
+  ["missing_discharge", "Charts with missing PPx and/or discharge planning documentation"],
+  ["missing_quality_measures", "Charts with missing Quality Measures (if applicable)"],
+  ["missing_scribe_attestation", "Charts missing scribe attestation"],
+  ["missing_provider_attestation", "Charts missing provider attestation"],
+  ["bad_authentication", "Instances of authentication occurring inappropriately"],
+  ["do_not_use_abbreviations", "Charts with Do Not Use abbreviations"],
+  ["another_login", "Instances of another person's login"],
+  ["order_entry", "Instances of scribe performing order entry"],
+  ["scope_breach", "Breaches of scope"],
+  ["hipaa_breach", "Breaches of HIPAA"],
+  ["spelling_grammar", "Charts with spelling/grammar errors"],
+  ["tardy_no_show", "Instances of tardiness or no show"],
+  ["improper_uniform", "Improper uniform"],
+  ["discourteous", "Instances of discourteous behavior"],
+].map(([id, label], i) => ({ id: id!, n: i + 1, label: label!, category: i < 10 ? "completeness" : i < 18 ? "tjc" : "professionalism" }));
+const QAA_IDS = new Set(QAA_ITEMS.map((i) => i.id));
+/** Infraction counts by QAA item id; missing = 0. */
+export const QaaCounts = z
+  .record(z.string(), z.number().int().min(0).max(500))
+  .refine((r) => Object.keys(r).every((k) => QAA_IDS.has(k)), "Unknown QAA item.");
+export type QaaCounts = z.infer<typeof QaaCounts>;
+export const qaaTotal = (counts: QaaCounts) => Object.values(counts).reduce((n, x) => n + x, 0);
+export const qaaByCategory = (counts: QaaCounts): Record<QaaCategory, number> => {
+  const out = { completeness: 0, tjc: 0, professionalism: 0 };
+  for (const i of QAA_ITEMS) out[i.category] += counts[i.id] ?? 0;
+  return out;
+};
 
 export const ChartAuditInput = z.object({
   scribeId: z.string().min(1),
   auditedOn: isoDate,
-  /** 0-100 (percent) or 1-5 (points), per Settings > People. */
-  score: z.number().min(0).max(100),
-  /** Charts reviewed in this audit (optional). */
-  charts: z.number().int().min(1).max(200).nullable().optional(),
+  /** Optional: 0-100 (percent) or 1-5 (points), per Settings > People. */
+  score: z.number().min(0).max(100).nullable().optional(),
+  /** Charts reviewed in this QAA Eval. */
+  charts: z.number().int().min(1).max(500),
+  /** Infractions ticked per QAA item; their total is the eval's deficiencies (0 = none). */
+  counts: QaaCounts.default({}),
   providerId: z.string().min(1).nullable().optional(),
   note: patientSafe(z.string().trim().max(280)).optional(),
 });
@@ -211,8 +259,11 @@ export interface ChartAuditView {
   id: string;
   scribeId: string;
   auditedOn: string;
-  score: number;
+  score: number | null;
   charts: number | null;
+  counts: QaaCounts;
+  /** Total infractions. */
+  deficiencies: number;
   providerId: string | null;
   providerName: string | null;
   note: string | null;
@@ -230,7 +281,8 @@ export interface QualitySummary {
   belowTarget: boolean;
 }
 
-export function qualitySummary(audits: { auditedOn: string; score: number }[], target: number, today: string): QualitySummary {
+export function qualitySummary(all: { auditedOn: string; score: number | null }[], target: number, today: string): QualitySummary {
+  const audits = all.filter((a): a is { auditedOn: string; score: number } => a.score !== null);
   const sorted = [...audits].sort((a, b) => b.auditedOn.localeCompare(a.auditedOn));
   if (!sorted.length) return { count: 0, average: null, latest: null, latestOn: null, trend: null, belowTarget: false };
   const avg = (xs: { score: number }[]) => xs.reduce((n, x) => n + x.score, 0) / xs.length;
@@ -577,4 +629,226 @@ export interface CleanupPreview {
   /** Coming up in the next 60 days. */
   upcoming: { scribeId: string; name: string; lastDayAvailable: string; on: string }[];
   done: { scribeId: string; name: string; removedAt: string }[];
+}
+
+// ---------------------------------------------------------------------------
+// Monthly Review: the staffing and QAA numbers each Division reviews every month (Ale, 2026-12-17)
+
+export const MONTHLY_METRICS = [
+  { key: "shifts", group: "Staffing", label: "Number of shifts per month" },
+  { key: "openShifts", group: "Staffing", label: "Total number of open shifts" },
+  { key: "coveragePct", group: "Staffing", label: "% scribe coverage" },
+  { key: "trained", group: "Staffing", label: "# fully trained scribes on staff" },
+  { key: "inTraining", group: "Staffing", label: "# scribes currently in training" },
+  { key: "leaving", group: "Staffing", label: "# upcoming resignation(s)/termination(s) in next 30 days" },
+  { key: "chartsReviewed", group: "QAA Evals", label: "Total number of charts reviewed during QAA Evals" },
+  { key: "scribesEvaluated", group: "QAA Evals", label: "Number of scribes who received a QAA Eval" },
+  { key: "scribesWithDeficiencies", group: "QAA Evals", label: "# scribes had deficiencies/demerits" },
+] as const;
+export type MonthlyMetricKey = (typeof MONTHLY_METRICS)[number]["key"];
+export type MonthlyNumbers = Record<MonthlyMetricKey, number | null>;
+
+export interface MonthlyReviewColumn {
+  /** Division id, "none" for Providers and Scribes with no Division, or "total". */
+  id: string;
+  name: string;
+  values: MonthlyNumbers;
+  /** QAA infractions found this month, by category. */
+  infractions: Record<QaaCategory, number>;
+}
+export interface MonthlyReview {
+  month: string;
+  /** The day staff and the next 30 days are counted from: the month's last day, or today in the current month. */
+  asOf: string;
+  columns: MonthlyReviewColumn[];
+}
+
+export interface MonthlyReviewInput {
+  month: string;
+  today: string;
+  divisions: { id: string; name: string }[];
+  /** Shifts that start in the month (local date), with their Provider's Division. */
+  shifts: { divisionId: string | null; status: "assigned" | "open" | "cancelled" }[];
+  scribes: { id: string; divisionIds: string[]; active: boolean; startDate: string | null; soloFrom: string | null; lastDayAvailable: string | null }[];
+  evals: { scribeId: string; auditedOn: string; charts: number | null; counts: QaaCounts }[];
+}
+
+const lastDayOfMonth = (ym: string) => addDaysIso(addMonthsIso(`${ym}-01`, 1), -1);
+
+export function monthlyReview(input: MonthlyReviewInput): MonthlyReview {
+  const first = `${input.month}-01`;
+  const last = lastDayOfMonth(input.month);
+  const asOf = input.today < first ? first : input.today > last ? last : input.today;
+  const horizon = addDaysIso(asOf, 30);
+  const onStaff = (s: MonthlyReviewInput["scribes"][number]) =>
+    (!s.startDate || s.startDate <= asOf) && (s.lastDayAvailable ? s.lastDayAvailable >= asOf : s.active);
+  const evals = input.evals.filter((e) => e.auditedOn >= first && e.auditedOn <= last);
+
+  const column = (id: string, name: string, inCol: (divisionIds: (string | null)[]) => boolean): MonthlyReviewColumn => {
+    const shifts = input.shifts.filter((s) => s.status !== "cancelled" && inCol([s.divisionId]));
+    const open = shifts.filter((s) => s.status === "open").length;
+    const people = input.scribes.filter((s) => inCol(s.divisionIds.length ? s.divisionIds : [null]));
+    const ids = new Set(people.map((p) => p.id));
+    const staff = people.filter(onStaff);
+    const mine = evals.filter((e) => ids.has(e.scribeId));
+    const infractions = { completeness: 0, tjc: 0, professionalism: 0 };
+    for (const e of mine) for (const [k, v] of Object.entries(qaaByCategory(e.counts))) infractions[k as QaaCategory] += v;
+    return {
+      id,
+      name,
+      infractions,
+      values: {
+        shifts: shifts.length,
+        openShifts: open,
+        coveragePct: shifts.length ? Math.round(((shifts.length - open) / shifts.length) * 1000) / 10 : null,
+        trained: staff.filter((s) => !s.soloFrom || s.soloFrom <= asOf).length,
+        inTraining: staff.filter((s) => s.soloFrom && s.soloFrom > asOf).length,
+        leaving: people.filter((s) => s.lastDayAvailable && s.lastDayAvailable > asOf && s.lastDayAvailable <= horizon).length,
+        chartsReviewed: mine.reduce((n, e) => n + (e.charts ?? 0), 0),
+        scribesEvaluated: new Set(mine.map((e) => e.scribeId)).size,
+        scribesWithDeficiencies: new Set(mine.filter((e) => qaaTotal(e.counts) > 0).map((e) => e.scribeId)).size,
+      },
+    };
+  };
+
+  const columns = input.divisions.map((d) => column(d.id, d.name, (ids) => ids.includes(d.id)));
+  const none = column("none", "No division", (ids) => ids.includes(null));
+  if (none.values.shifts || none.values.trained || none.values.inTraining || none.values.scribesEvaluated) columns.push(none);
+  const visible = new Set(columns.map((c) => c.id));
+  if (input.divisions.length > 1 || visible.has("none")) columns.push(column("total", "Total", (ids) => ids.some((x) => visible.has(x ?? "none"))));
+  return { month: input.month, asOf, columns };
+}
+
+export interface ReviewTable {
+  columns: string[];
+  rows: string[][];
+}
+
+/** The review as a table to download: one row per metric, one column per Division. */
+export function monthlyReviewTable(r: MonthlyReview): ReviewTable {
+  const rows: string[][] = [];
+  for (const m of MONTHLY_METRICS) rows.push([m.label, ...r.columns.map((c) => (c.values[m.key] === null ? "" : String(c.values[m.key])))]);
+  for (const k of QAA_CATEGORIES) rows.push([`${QAA_CATEGORY_LABELS[k]} infractions`, ...r.columns.map((c) => String(c.infractions[k]))]);
+  return { columns: ["Metric", ...r.columns.map((c) => c.name)], rows };
+}
+
+// ---------------------------------------------------------------------------
+// Weekly Review: the staffing numbers each Division reviews every week (Ale, 2026-12-17)
+
+export const WEEKLY_METRICS = [
+  { key: "expectedAll", label: "# of shifts expected to staff if every provider in division was assigned complete coverage" },
+  { key: "expectedAssigned", label: "# of shifts expected to fill based only on providers with current scribe assignments" },
+  { key: "worked", label: "# of shifts actually worked this week (taking into consideration scribe requests off, no shows, etc)" },
+  { key: "staffingPct", label: "Staffing Percentage (based on all providers in division)" },
+  { key: "openNextWeek", label: "Open Shifts for Next Week" },
+  { key: "trained", label: "Fully Trained Scribes" },
+  { key: "inTraining", label: "In Training" },
+  { key: "needToHire", label: "Need to Hire" },
+] as const;
+export type WeeklyMetricKey = (typeof WEEKLY_METRICS)[number]["key"];
+
+export interface OpenProviderLine {
+  providerId: string;
+  name: string;
+  /** Local dates of this week's open Shifts. */
+  dates: string[];
+}
+export interface WeeklyReviewColumn {
+  id: string;
+  name: string;
+  values: Record<WeeklyMetricKey, number | null>;
+  /** Providers with open Shifts this week. */
+  openProviders: OpenProviderLine[];
+  /** Providers with open Shifts next week. */
+  openNext: OpenProviderLine[];
+}
+export interface WeeklyReview {
+  weekStart: string;
+  weekEnd: string;
+  columns: WeeklyReviewColumn[];
+}
+
+export interface WeeklyShift {
+  providerId: string;
+  divisionId: string | null;
+  date: string;
+  status: "assigned" | "open" | "cancelled";
+  noShow: boolean;
+}
+export interface WeeklyReviewInput {
+  weekStart: string;
+  today: string;
+  divisions: { id: string; name: string }[];
+  providers: { id: string; name: string }[];
+  /** Shifts of this week and next week (not drafts). */
+  shifts: WeeklyShift[];
+  /** Providers with a Weekly Pattern that has a regular Scribe during this week. */
+  providersWithScribe: string[];
+  scribes: MonthlyReviewInput["scribes"];
+  /** Hires needed per Division from the hiring planner (PEO2); "none" for no Division. */
+  needToHire: Record<string, number>;
+}
+
+export function weeklyReview(input: WeeklyReviewInput): WeeklyReview {
+  const weekStart = mondayOfIso(input.weekStart);
+  const weekEnd = addDaysIso(weekStart, 6);
+  const nextEnd = addDaysIso(weekStart, 13);
+  const asOf = input.today < weekStart ? weekStart : input.today > weekEnd ? weekEnd : input.today;
+  const names = new Map(input.providers.map((p) => [p.id, p.name]));
+  const withScribe = new Set(input.providersWithScribe);
+  const live = input.shifts.filter((s) => s.status !== "cancelled");
+  const thisWeek = live.filter((s) => s.date >= weekStart && s.date <= weekEnd);
+  const nextWeek = live.filter((s) => s.date > weekEnd && s.date <= nextEnd);
+  const onStaff = (s: MonthlyReviewInput["scribes"][number]) =>
+    (!s.startDate || s.startDate <= asOf) && (s.lastDayAvailable ? s.lastDayAvailable >= asOf : s.active);
+  const lines = (xs: WeeklyShift[]): OpenProviderLine[] => {
+    const by = new Map<string, string[]>();
+    for (const s of xs.filter((x) => x.status === "open")) by.set(s.providerId, [...(by.get(s.providerId) ?? []), s.date]);
+    return [...by]
+      .map(([providerId, dates]) => ({ providerId, name: names.get(providerId) ?? "Provider", dates: dates.sort() }))
+      .sort((a, b) => b.dates.length - a.dates.length || a.name.localeCompare(b.name));
+  };
+
+  const column = (id: string, name: string, inCol: (ids: (string | null)[]) => boolean, hires: number): WeeklyReviewColumn => {
+    const week = thisWeek.filter((s) => inCol([s.divisionId]));
+    const next = nextWeek.filter((s) => inCol([s.divisionId]));
+    const staff = input.scribes.filter((s) => inCol(s.divisionIds.length ? s.divisionIds : [null])).filter(onStaff);
+    const worked = week.filter((s) => s.status === "assigned" && !s.noShow).length;
+    return {
+      id,
+      name,
+      openProviders: lines(week),
+      openNext: lines(next),
+      values: {
+        expectedAll: week.length,
+        expectedAssigned: week.filter((s) => withScribe.has(s.providerId)).length,
+        worked,
+        staffingPct: week.length ? Math.round((worked / week.length) * 1000) / 10 : null,
+        openNextWeek: next.filter((s) => s.status === "open").length,
+        trained: staff.filter((s) => !s.soloFrom || s.soloFrom <= asOf).length,
+        inTraining: staff.filter((s) => s.soloFrom && s.soloFrom > asOf).length,
+        needToHire: hires,
+      },
+    };
+  };
+
+  const columns = input.divisions.map((d) => column(d.id, d.name, (ids) => ids.includes(d.id), input.needToHire[d.id] ?? 0));
+  const none = column("none", "No division", (ids) => ids.includes(null), input.needToHire.none ?? 0);
+  if (none.values.expectedAll || none.values.openNextWeek || none.values.trained || none.values.inTraining) columns.push(none);
+  const visible = new Set(columns.map((c) => c.id));
+  if (columns.length > 1) {
+    const hires = columns.reduce((n, c) => n + (c.values.needToHire ?? 0), 0);
+    columns.push(column("total", "Total", (ids) => ids.some((x) => visible.has(x ?? "none")), hires));
+  }
+  return { weekStart, weekEnd, columns };
+}
+
+/** The weekly review as a table to download: one row per metric, then open Shift details. */
+export function weeklyReviewTable(r: WeeklyReview): ReviewTable {
+  const detail = (ls: OpenProviderLine[]) => ls.map((l) => `${l.name} (${l.dates.length})`).join("; ");
+  const rows: string[][] = [];
+  for (const m of WEEKLY_METRICS) rows.push([m.label, ...r.columns.map((c) => (c.values[m.key] === null ? "" : String(c.values[m.key])))]);
+  rows.push(["Details of providers with open shifts this week", ...r.columns.map((c) => detail(c.openProviders))]);
+  rows.push(["Providers with open shifts next week", ...r.columns.map((c) => detail(c.openNext))]);
+  return { columns: ["Metric", ...r.columns.map((c) => c.name)], rows };
 }

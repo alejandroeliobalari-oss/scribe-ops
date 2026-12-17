@@ -62,7 +62,7 @@ export function PeopleSettingsSection() {
       <Card>
         <CardHeader>
           <CardTitle>Quality, hiring and training</CardTitle>
-          <CardDescription>How chart audits are scored, the numbers behind the hiring planner, and what trainers tick after each training shift.</CardDescription>
+          <CardDescription>How QAA Eval scores work, the numbers behind the hiring planner, and what trainers tick after each training shift.</CardDescription>
         </CardHeader>
         <CardContent>
           <form
@@ -73,7 +73,7 @@ export function PeopleSettingsSection() {
             }}
           >
             <fieldset className="flex flex-wrap gap-4">
-              <legend className="mb-2 text-sm font-medium">Chart audits</legend>
+              <legend className="mb-2 text-sm font-medium">QAA Eval scores (optional)</legend>
               <div className="space-y-1">
                 <Label htmlFor="ps-scale">Score as</Label>
                 <NativeSelect

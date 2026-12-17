@@ -7,11 +7,16 @@ import { and, asc, desc, eq, gte, inArray, isNotNull, lt, lte, sql } from "drizz
 import {
   DEFAULT_PEOPLE_SETTINGS,
   addDaysIso,
+  addMonthsIso,
   canEditScribe,
   cleanupDue,
   cleanupOn,
   coachingDue,
   hiringNeed,
+  monthlyReview,
+  weeklyReview,
+  type MonthlyReview,
+  type WeeklyReview,
   localDate,
   mondayOfIso,
   parsePreferences,
@@ -185,6 +190,8 @@ export async function auditsFor(d: DB, orgId: string, scribeId: string): Promise
     auditedOn: a.auditedOn,
     score: a.score,
     charts: a.charts,
+    counts: a.counts,
+    deficiencies: a.deficiencies,
     providerId: a.providerId,
     providerName: providerName ?? null,
     note: a.note,
@@ -603,4 +610,95 @@ export async function runCleanup(env: Bindings, orgId: string, today: string, ac
     await recordActivity(env, { orgId, actor, action: "scribe.personal_data_removed", entityType: "scribe", entityId: s.scribeId, summary: `Removed ${s.fields.join(" and ").toLowerCase()} after the last day`, fields: s.fields });
   }
   return Math.min(due.length, 50);
+}
+
+// ---- Division review: weekly and monthly numbers per Division (Ale, 2026-12-17) ---------
+
+/** Divisions a manager reviews: "all" for senior roles, else their own. */
+export type DivisionScope = "all" | string[];
+
+async function reviewBase(d: DB, orgId: string, scope: DivisionScope) {
+  const [divs, people, divRows] = await Promise.all([
+    d.select({ id: schema.divisions.id, name: schema.divisions.name }).from(schema.divisions).where(eq(schema.divisions.orgId, orgId)).orderBy(asc(schema.divisions.name)),
+    d
+      .select({ id: scribes.id, active: scribes.active, startDate: scribes.startDate, soloFrom: scribes.soloFrom, lastDayAvailable: scribes.lastDayAvailable })
+      .from(scribes)
+      .where(eq(scribes.orgId, orgId)),
+    d.select({ scribeId: scribeDivisions.scribeId, divisionId: scribeDivisions.divisionId }).from(scribeDivisions).innerJoin(scribes, eq(scribes.id, scribeDivisions.scribeId)).where(eq(scribes.orgId, orgId)),
+  ]);
+  const divsOf = new Map<string, string[]>();
+  for (const r of divRows) divsOf.set(r.scribeId, [...(divsOf.get(r.scribeId) ?? []), r.divisionId]);
+  const inScope = (ids: (string | null)[]) => scope === "all" || ids.some((x) => x !== null && scope.includes(x));
+  const all = people.map((p) => ({ ...p, divisionIds: divsOf.get(p.id) ?? [] }));
+  return {
+    divisions: divs.filter((x) => inScope([x.id])),
+    scribes: all.filter((p) => inScope(p.divisionIds.length ? p.divisionIds : [null])),
+    inScope,
+  };
+}
+
+/** Shifts (not drafts) whose Site-local date falls in [from, to], with their Provider's Division. */
+async function reviewShifts(d: DB, orgId: string, from: string, to: string) {
+  const rows = await d
+    .select({ id: shifts.id, providerId: shifts.providerId, startsAt: shifts.startsAt, status: shifts.status, divisionId: providers.divisionId, tz: sites.timezone })
+    .from(shifts)
+    .innerJoin(providers, eq(providers.id, shifts.providerId))
+    .innerJoin(sites, eq(sites.id, shifts.siteId))
+    .where(and(eq(shifts.orgId, orgId), eq(shifts.draft, false), gte(shifts.startsAt, `${addDaysIso(from, -1)}T00:00:00Z`), lt(shifts.startsAt, `${addDaysIso(to, 2)}T00:00:00Z`)));
+  return rows.map((r) => ({ ...r, date: localDate(r.startsAt, r.tz || ORG_TIMEZONE) })).filter((r) => r.date >= from && r.date <= to);
+}
+
+export async function monthlyReviewFor(d: DB, orgId: string, month: string, today: string, scope: DivisionScope): Promise<MonthlyReview> {
+  const first = `${month}-01`;
+  const last = addDaysIso(addMonthsIso(first, 1), -1);
+  const [base, shiftRows, evals] = await Promise.all([
+    reviewBase(d, orgId, scope),
+    reviewShifts(d, orgId, first, last),
+    d.select({ scribeId: ca.scribeId, auditedOn: ca.auditedOn, charts: ca.charts, counts: ca.counts }).from(ca).where(and(eq(ca.orgId, orgId), gte(ca.auditedOn, first), lte(ca.auditedOn, last))),
+  ]);
+  return monthlyReview({
+    month,
+    today,
+    divisions: base.divisions,
+    shifts: shiftRows.filter((s) => base.inScope([s.divisionId])),
+    scribes: base.scribes,
+    evals,
+  });
+}
+
+export async function weeklyReviewFor(d: DB, orgId: string, weekStart: string, today: string, scope: DivisionScope): Promise<WeeklyReview> {
+  const monday = mondayOfIso(weekStart);
+  const sunday = addDaysIso(monday, 6);
+  const wp = schema.weeklyPatterns;
+  const [base, shiftRows, pats, provs, plan] = await Promise.all([
+    reviewBase(d, orgId, scope),
+    reviewShifts(d, orgId, monday, addDaysIso(monday, 13)),
+    d
+      .select({ providerId: wp.providerId, validFrom: wp.validFrom, validUntil: wp.validUntil })
+      .from(wp)
+      .where(and(eq(wp.orgId, orgId), isNotNull(wp.scribeId), lte(wp.validFrom, sunday))),
+    d.select({ id: providers.id, name: providers.name }).from(providers).where(eq(providers.orgId, orgId)),
+    hiringPlan(d, orgId, today, 12),
+  ]);
+  const mine = shiftRows.filter((s) => base.inScope([s.divisionId]));
+  const ids = mine.map((s) => s.id);
+  const noShows = new Set<string>();
+  const att = schema.attendanceRecords;
+  for (let i = 0; i < ids.length; i += 90) {
+    const part = ids.slice(i, i + 90);
+    const rows = await d.select({ shiftId: att.shiftId }).from(att).where(and(eq(att.orgId, orgId), inArray(att.shiftId, part), eq(att.status, "no_show")));
+    for (const r of rows) if (r.shiftId) noShows.add(r.shiftId);
+  }
+  const needToHire: Record<string, number> = {};
+  for (const h of plan) needToHire[h.divisionId ?? "none"] = h.hires;
+  return weeklyReview({
+    weekStart: monday,
+    today,
+    divisions: base.divisions,
+    providers: provs,
+    shifts: mine.map((s) => ({ providerId: s.providerId, divisionId: s.divisionId, date: s.date, status: s.status, noShow: noShows.has(s.id) })),
+    providersWithScribe: pats.filter((p) => !p.validUntil || p.validUntil >= monday).map((p) => p.providerId),
+    scribes: base.scribes,
+    needToHire,
+  });
 }

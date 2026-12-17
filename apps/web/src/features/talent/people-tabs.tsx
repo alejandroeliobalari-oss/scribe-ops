@@ -205,7 +205,7 @@ export function QualityTab() {
     <div className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <p className="text-muted-foreground max-w-2xl text-sm">
-          Chart audit scores (target {fmtScore(settings.qualityTarget, settings.qualityScale)}) and providers' ratings from their schedule link. Log an audit on the scribe's profile. Numbers and short notes only, never patient details.
+          QAA Eval scores (target {fmtScore(settings.qualityTarget, settings.qualityScale)}) and providers' ratings from their schedule link. Log a QAA Eval on the scribe's profile. Numbers and short notes only, never patient details.
         </p>
         <div className="space-y-1">
           <Label htmlFor="quality-filter">Show</Label>
@@ -219,7 +219,7 @@ export function QualityTab() {
       {!shown.length ? (
         <Card>
           <EmptyState icon={BadgeCheck} title={filter === "below" ? "Nobody is below target" : "No audits yet"}>
-            Open a scribe's profile and choose Log an audit.
+            Open a scribe's profile and choose Log a QAA Eval.
           </EmptyState>
         </Card>
       ) : (
