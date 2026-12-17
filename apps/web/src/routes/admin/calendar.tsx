@@ -29,6 +29,7 @@ import { BulkBar } from "@/features/calendar/bulk";
 import { CopyDialog, type CopyDialogState } from "@/features/calendar/copy";
 import { SavedViews } from "@/features/calendar/saved-views";
 import { PrintSchedule } from "@/features/calendar/print";
+import { overlayFor, TimeOffStrip, useTimeOffOverlay } from "@/features/availability/calendar-overlay";
 
 type View = "week" | "day" | "timeline";
 
@@ -63,6 +64,7 @@ function Calendar() {
   const lookups = useLookups();
   const shifts = useShifts(from, to, filters);
   const closures = useClosures(addDays(from, -1), addDays(to, 1));
+  const timeOff = useTimeOffOverlay(from, to);
   const [dialog, setDialog] = useState<ShiftDialogState>(null);
   const [closuresDialog, setClosuresDialog] = useState<ClosuresDialogState>(null);
   const [copyDialog, setCopyDialog] = useState<CopyDialogState>(null);
@@ -297,6 +299,7 @@ function Calendar() {
               onAdd={(d) => setDialog({ mode: "create", date: d })}
               onPickDay={(d) => update({ view: "day", date: d })}
               onDropShift={(id, d) => void moveShift(id, d)}
+              dayExtra={(d) => <TimeOffStrip day={d} overlay={timeOff.data} className="mt-1" />}
               busy={shifts.isFetching && shifts.isPlaceholderData}
             />
           ) : view === "day" ? (
@@ -308,6 +311,7 @@ function Calendar() {
               actions={actions}
               onAdd={() => setDialog({ mode: "create", date })}
               onDropSite={(id, siteId) => void moveToSite(id, siteId)}
+              extra={Object.values(overlayFor(date, timeOff.data)).some((l) => l.length) ? <TimeOffStrip day={date} overlay={timeOff.data} className="px-3 pt-1.5" /> : undefined}
               busy={shifts.isFetching && shifts.isPlaceholderData}
             />
           ) : (

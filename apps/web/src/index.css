@@ -18,7 +18,7 @@
   --card-foreground: oklch(21% 0.006 285.885);
   --popover: oklch(100% 0 0);
   --popover-foreground: oklch(21% 0.006 285.885);
-  --primary: oklch(0.5772 0.2324 260);    /* kumo-brand (action blue) */
+  --primary: oklch(0.53 0.2324 260);      /* kumo-brand (action blue), darkened from L 0.5772 to pass WCAG AA (4.5:1) with white text and on its 10% tint */
   --primary-foreground: oklch(98.5% 0 0);
   --secondary: oklch(97% 0 0);            /* kumo-tint */
   --secondary-foreground: oklch(21% 0.006 285.885);

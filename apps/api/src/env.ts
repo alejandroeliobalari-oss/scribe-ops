@@ -5,6 +5,8 @@ export interface Bindings {
   DB: D1Database;
   /** Preference Document files. Absent until R2 is enabled on the Cloudflare account; uploads then answer 503. */
   DOCS?: R2Bucket;
+  /** Nightly backups (ops/backup.ts). Optional: falls back to DOCS under _backups/, or skips when neither is bound. */
+  BACKUPS?: R2Bucket;
   /** Workers AI, used by the assistant to turn emails into Suggestions (docs/adr/0006). */
   AI: Ai;
   LIVE: DurableObjectNamespace<LiveHub>;

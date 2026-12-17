@@ -10,7 +10,7 @@
  */
 import { Hono } from "hono";
 import { z } from "zod";
-import { TranslateInput } from "@scribe-ops/shared";
+import { TranslateInput, patientSafe } from "@scribe-ops/shared";
 import { requireAdmin } from "../auth/session";
 import type { AiRunner } from "../assistant/extract";
 import type { AppEnv } from "../env";
@@ -19,7 +19,8 @@ import { replyDraft, translateAnnouncement } from "../whatsapp/assist";
 import { handleInbound, validSignature, whatsappConfigured } from "../whatsapp/business";
 
 export const WhatsAppTasksInput = z.object({
-  text: z.string().trim().min(1).max(20_000),
+  // Pasted messages are checked before the AI reads them (docs/adr/0015).
+  text: patientSafe(z.string().trim().min(1).max(20_000)),
   fromScribeId: z.string().nullable().optional(),
 });
 

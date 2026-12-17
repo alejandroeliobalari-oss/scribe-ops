@@ -14,6 +14,7 @@ import { assertProvider } from "../auth/scope";
 import { db, newId, schema, type DB } from "../db/client";
 import { emitLive } from "../live/hub";
 import type { AppEnv } from "../env";
+import { assertUploadHasNoPatientInfo } from "../ops/patient-info";
 
 const { preferenceDocuments: docs, providers } = schema;
 
@@ -61,6 +62,8 @@ export const documentRoutes = new Hono<AppEnv>()
     const file = body.file;
     if (!(file instanceof File)) return c.json({ error: "file_required" }, 400);
     if (file.size === 0) return c.json({ error: "empty_file" }, 400);
+    // Patient-info guard on the file name and any readable text (docs/adr/0015).
+    await assertUploadHasNoPatientInfo(file);
     if (file.size > PREFERENCE_DOCUMENT_MAX_BYTES) return c.json({ error: "file_too_large", maxBytes: PREFERENCE_DOCUMENT_MAX_BYTES }, 413);
     const contentType = file.type || "application/octet-stream";
     if (!(PREFERENCE_DOCUMENT_TYPES as readonly string[]).includes(contentType)) {

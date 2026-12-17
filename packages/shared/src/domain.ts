@@ -2,6 +2,7 @@
  * Domain vocabulary. Names follow GLOSSARY.md at the repo root:
  * use these terms in code and UI, and avoid the synonyms the glossary lists.
  */
+import { patientSafe } from "./patient-info";
 import { z } from "zod";
 
 /**
@@ -136,7 +137,7 @@ export type WeeklyPattern = z.infer<typeof WeeklyPattern>;
 
 /** Shift Incentive: extra pay in cents (up to $10,000). */
 export const IncentiveCents = z.number().int().min(1).max(1_000_000);
-export const IncentiveNote = z.string().trim().max(120);
+export const IncentiveNote = patientSafe(z.string().trim().max(120));
 
 /** "$50" or "$12.50". */
 export function formatIncentive(cents: number): string {
@@ -156,7 +157,7 @@ export const ShiftInput = z.object({
   startsAt: isoDateTime,
   endsAt: isoDateTime,
   fillMode: FillMode.default("request"),
-  notes: z.string().optional(),
+  notes: patientSafe(z.string()).optional(),
   incentiveCents: IncentiveCents.nullable().optional(),
   incentiveNote: IncentiveNote.nullable().optional(),
   precharted: z.boolean().optional(),
@@ -208,6 +209,10 @@ export const Me = z.object({
   permissions: z.array(z.enum(["schedule", "edit_directory", "settings", "team"])),
   /** Divisions a Chief Scribe manages; null = every Division (senior roles). */
   divisionIds: z.array(id).nullable(),
+  /** Feature flags resolved for this user (flags.ts). */
+  flags: z.record(z.string(), z.boolean()),
+  /** Minutes of inactivity before sign-out, or null when Idle sign-out is off (docs/adr/0016). */
+  idleTimeoutMinutes: z.number().nullable(),
 });
 export type Me = z.infer<typeof Me>;
 
@@ -235,8 +240,8 @@ export const EmailTemplate = EmailTemplateInput.extend({
 export type EmailTemplate = z.infer<typeof EmailTemplate>;
 
 export const TaskInput = z.object({
-  title: z.string().min(1),
-  details: z.string().optional(),
+  title: patientSafe(z.string().min(1)),
+  details: patientSafe(z.string()).optional(),
   dueDate: isoDate.nullable().optional(),
   providerId: id.nullable().optional(),
   scribeId: id.nullable().optional(),
@@ -269,7 +274,7 @@ export const SuggestionPayload = z.discriminatedUnion("kind", [
     email: z.string().email().optional(),
     phone: z.string().optional(),
   }),
-  z.object({ kind: z.literal("preference_note"), providerId: id, note: z.string().min(1) }),
+  z.object({ kind: z.literal("preference_note"), providerId: id, note: patientSafe(z.string().min(1)) }),
   z.object({
     kind: z.literal("new_scribe"),
     scribe: ScribeInput.pick({ name: true, workEmail: true, personalEmail: true, phone: true, startDate: true }),

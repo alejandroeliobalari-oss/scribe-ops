@@ -2,6 +2,7 @@
  * Paste (or share) WhatsApp messages and turn the shift requests in them into Tasks
  * (POST /api/whatsapp/tasks, docs/adr/0008). The message text is read once and not stored.
  */
+import { patientInfoMessage } from "@/lib/patient-info";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { MessageCircle } from "lucide-react";
@@ -40,11 +41,12 @@ export function WhatsAppImport({ initialText = "", onDone }: { initialText?: str
     },
   });
   const failed =
-    run.error instanceof ApiError && (run.error.body as { error?: string } | null)?.error === "ai_unavailable"
+    patientInfoMessage(run.error) ??
+    (run.error instanceof ApiError && (run.error.body as { error?: string } | null)?.error === "ai_unavailable"
       ? "The assistant couldn't read the messages just now. Try again in a minute, or add the task by hand."
       : run.isError
         ? "Couldn't read the messages. Try again."
-        : null;
+        : null);
 
   return (
     <Card>
@@ -64,7 +66,7 @@ export function WhatsAppImport({ initialText = "", onDone }: { initialText?: str
             if (text.trim()) run.mutate();
           }}
         >
-          <NoPatientInfo />
+          <NoPatientInfo value={text} />
           <div className="grid gap-1.5">
             <Label htmlFor="wa-text">Messages</Label>
             <Textarea

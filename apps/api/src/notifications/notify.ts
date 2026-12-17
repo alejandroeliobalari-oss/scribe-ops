@@ -1,7 +1,7 @@
 /**
  * notify(): the one way to tell a user something. Every notification lands in the bell; then
  * channels.ts sends it on as web push, email and (urgent only, opt-in) a text, per each
- * user's notification settings (docs/adr/0013). Recipients are resolved here, by role or by
+ * user's notification settings (docs/adr/0017). Recipients are resolved here, by role or by
  * Scribe, so role changes only touch recipients(). Never throws.
  */
 import { and, eq, inArray, isNull } from "drizzle-orm";

@@ -70,4 +70,14 @@ safe for the version still running. To publish by hand: `pnpm deploy:live`.
 6. Preference Documents need R2: enable it in the Cloudflare dashboard, `wrangler r2 bucket create roster-docs`, add a `DOCS`
    entry under `r2_buckets` in `env.production`, and deploy. Until then uploads say storage isn't turned on.
 7. Phone notifications (web push): generate a VAPID key pair once (`npx web-push generate-vapid-keys`) and run `wrangler secret put` for `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (e.g. `mailto:you@example.com`). Until then the bell works but "Notifications on this device" says it isn't set up.
-8. Texts and the WhatsApp Business number are off until switched on in Settings > Notifications and messaging, and each needs its own secrets: `TELNYX_API_KEY` (or `TWILIO_ACCOUNT_SID` + `TWILIO_AUTH_TOKEN`) and `SMS_FROM_NUMBER`; `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` (webhook `<API_URL>/webhooks/whatsapp`). See docs/adr/0015.
+8. Texts and the WhatsApp Business number are off until switched on in Settings > Notifications and messaging, and each needs its own secrets: `TELNYX_API_KEY` (or `TWILIO_ACCOUNT_SID` + `TWILIO_AUTH_TOKEN`) and `SMS_FROM_NUMBER`; `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` (webhook `<API_URL>/webhooks/whatsapp`). See docs/adr/0017.
+
+## Operations
+
+- Settings > Features turns new features on for one Division or everyone (docs/adr/0015).
+- Settings > Security: your devices, Idle Sign-Out, Retention, error alerts, Backups and the Activity Log export (docs/adr/0016).
+- Restoring data: [docs/runbooks/restore.md](docs/runbooks/restore.md). Nightly backups are off until R2 is enabled; D1 Time Travel covers the last 7 days.
+- Errors show in Cloudflare (Workers & Pages > roster > Logs) and under Settings > Security; senior managers get a bell notification and an email.
+- The free plan allows 5 Cron Triggers per account and Roster uses 3: add nightly jobs to `scheduled()` in `apps/api/src/index.ts`, never a new cron.
+- Staging: a second Worker and database for trying a change first, deployed by hand with `pnpm deploy:staging` ([docs/runbooks/staging.md](docs/runbooks/staging.md)).
+
