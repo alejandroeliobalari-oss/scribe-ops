@@ -138,7 +138,7 @@ function ActionRow({ n }: { n: NotificationView }) {
       await post(`/api/notifications/${n.id}/handled`);
       return a;
     },
-    onSuccess: (a) => toast(a.action === "approve" ? "Approved" : "Denied"),
+    onSuccess: (a) => toast(a.action === "approve" ? (a.title === "OK" ? "OK'd" : "Approved") : "Denied"),
     onError: async (e) => {
       // Someone else already handled it: drop the buttons so they don't linger.
       if (e instanceof ApiError && (e.status === 409 || e.status === 404)) {
@@ -147,8 +147,8 @@ function ActionRow({ n }: { n: NotificationView }) {
       } else toast("Couldn't do that. Try again.", "error");
     },
     onSettled: () => {
-      qc.invalidateQueries({ queryKey: ["notification"] });
-      qc.invalidateQueries({ queryKey: ["shift_request"] });
+      // Every list an approval can change (pickups, swaps, time cards, time off, call-outs).
+      for (const k of ["notification", "shift_request", "shift", "time_card", "time_off", "coverage"]) qc.invalidateQueries({ queryKey: [k] });
     },
   });
   return (

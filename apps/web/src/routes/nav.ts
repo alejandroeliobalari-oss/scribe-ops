@@ -1,6 +1,6 @@
 import {
   GraduationCap, HeartPulse, Timer, UserCheck, GitPullRequestArrow, FileChartColumn,
-  ArrowLeftRight, BarChart3, MessageCircle, Clock, Building2, MessagesSquare, LifeBuoy, CalendarX, History, CalendarDays, CalendarClock, Mail, Settings, Stethoscope, Users, Megaphone, Inbox, CheckSquare, FileSpreadsheet,
+  ArrowLeftRight, BadgeCheck, BarChart3, MessageCircle, Clock, Building2, MessagesSquare, LifeBuoy, CalendarX, History, CalendarDays, CalendarClock, Mail, Settings, Stethoscope, Users, Megaphone, Inbox, CheckSquare, FileSpreadsheet,
   type LucideIcon,
 } from "lucide-react";
 import type { FeatureFlagKey, Permission } from "@scribe-ops/shared";
@@ -31,6 +31,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
     items: [
       { to: "/", label: "Calendar", icon: CalendarDays, primary: true },
       { to: "/open-shifts", label: "Open Shifts", short: "Open", icon: Megaphone, primary: true },
+      { to: "/approvals", label: "Approvals", short: "Approve", icon: BadgeCheck, primary: true },
       { to: "/coverage", label: "Coverage", icon: LifeBuoy },
       { to: "/time-off", label: "Time off", icon: CalendarX },
       { to: "/attendance", label: "Attendance", icon: Timer, flag: "attendance" },

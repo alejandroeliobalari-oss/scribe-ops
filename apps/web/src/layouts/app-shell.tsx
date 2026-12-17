@@ -1,14 +1,12 @@
-import { clearOfflineData } from "@/lib/sw-register";
+import { useSignOut } from "@/lib/sign-out";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { LogOut, Menu, Search } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
 import { BrandMark } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useMe } from "@/lib/auth";
-import { post } from "@/lib/api";
 import { NotificationBell } from "@/features/notifications/bell";
 import { cn } from "@/lib/utils";
 import { navFor, type NavGroup, type NavItem } from "@/routes/nav";
@@ -17,6 +15,7 @@ import { ReviewBadge, ReviewDot } from "@/components/assistant/review-badge";
 import { CommandPalette, SearchButton, useCommandPaletteShortcut } from "@/features/admin-tools/command-palette";
 import { usePaletteExtras } from "@/features/admin-tools/palette-extras";
 import { useFlag } from "@/lib/flags";
+import { HelpProvider } from "@/features/help/help-drawer";
 
 const initials = (name: string) =>
   name
@@ -37,17 +36,8 @@ function Avatar({ name, className }: { name: string; className?: string }) {
   );
 }
 
-export function useSignOut() {
-  const qc = useQueryClient();
-  return async () => {
-    await post("/auth/logout").catch(() => undefined);
-    await clearOfflineData();
-    // Drop every cached list so the next person on this device sees nothing of the last one's data.
-    // (Keep the ["me"] query itself: clearing it detaches the App's observer, which then never sees the sign-out.)
-    qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" });
-    qc.setQueryData(["me"], null);
-  };
-}
+/** Moved to lib/sign-out.ts so the scribe portal doesn't download the admin shell (MOB3). */
+export { useSignOut };
 
 function SidebarLink({ item, isAdmin, onNavigate }: { item: NavItem; isAdmin: boolean; onNavigate?: () => void }) {
   return (
@@ -183,7 +173,9 @@ export function AppShell() {
               </div>
             }
           >
-            <Outlet />
+            <HelpProvider>
+              <Outlet />
+            </HelpProvider>
           </Suspense>
         </main>
         <nav

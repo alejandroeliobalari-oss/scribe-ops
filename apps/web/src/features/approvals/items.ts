@@ -1,0 +1,257 @@
+/**
+ * Everything waiting for a manager's yes or no, in one list (MOB1, MOB2, docs/adr/0033). Built
+ * from the lists the other pages already load, and decided with the same endpoints, so the
+ * Approvals page adds no rules of its own: scope, "already handled" and warnings all come from
+ * the API as before.
+ */
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  covered,
+  formatShiftWhen,
+  type CallOutView,
+  type OpenShiftView,
+  type OvertimeApprovalView,
+  type ShiftRequestView,
+  type ShiftWarning,
+  type SwapView,
+  type TimeCardCorrectionView,
+  type TimeOffView,
+} from "@scribe-ops/shared";
+import { get, post } from "@/lib/api";
+import { liveKey } from "@/lib/live";
+import { useMe } from "@/lib/auth";
+import { useOpenShifts, useShiftRequests } from "@/features/open-shifts/api";
+import { useManagerCallOuts, useManagerSwaps } from "@/features/open-shifts/coverage-api";
+import { useOvertime } from "@/features/attendance/api";
+
+export const APPROVAL_KINDS = ["call_out", "pickup", "swap", "time_card", "time_off", "overtime"] as const;
+export type ApprovalKind = (typeof APPROVAL_KINDS)[number];
+
+export const APPROVAL_KIND_LABEL: Record<ApprovalKind, string> = {
+  call_out: "Call-outs",
+  pickup: "Pickups",
+  swap: "Swaps",
+  time_card: "Time cards",
+  time_off: "Time off",
+  overtime: "Overtime",
+};
+
+export interface ApprovalItem {
+  /** `${kind}:${id}`: unique across kinds. */
+  key: string;
+  kind: ApprovalKind;
+  id: string;
+  /** Who is asking. */
+  who: string;
+  /** What they ask, in a few words. */
+  what: string;
+  /** Which Shift(s), Site-local. */
+  when: string;
+  /** Extra context: Provider and Site, hours, reason. */
+  detail: string | null;
+  warnings: ShiftWarning[];
+  createdAt: string;
+  /** Sent after the pay period cutoff, a same-day call-out, and so on. */
+  flag: string | null;
+  approveLabel: string;
+  denyLabel: string;
+  approvePath: string;
+  denyPath: string;
+  /** Pickups for the same Shift: approving one closes the others. */
+  group?: string;
+  /** Full page for the detail, when one tap isn't enough. */
+  link: string;
+}
+
+const isSenior = (role: string) => role === "senior_chief" || role === "account_manager";
+
+/** Time card corrections still waiting (the Time cards page shares this cache entry). */
+const useTimeCards = () =>
+  useQuery({ queryKey: liveKey("time_card", "list", "pending"), queryFn: () => get<TimeCardCorrectionView[]>("/api/time-cards?status=pending") });
+/** Time off, upcoming (the Time off page shares this cache entry). */
+const useTimeOff = () => useQuery({ queryKey: liveKey("time_off", "upcoming"), queryFn: () => get<TimeOffView[]>("/api/time-off") });
+
+function pickupItems(requests: ShiftRequestView[], open: OpenShiftView[]): ApprovalItem[] {
+  const byId = new Map(open.map((s) => [s.id, s]));
+  return requests
+    .filter((r) => r.status === "pending")
+    .map((r) => {
+      const s = byId.get(r.shiftId);
+      const first = r.scribeName.split(" ")[0];
+      return {
+        key: `pickup:${r.id}`,
+        kind: "pickup",
+        id: r.id,
+        who: r.scribeName,
+        what: r.part ? "wants part of a shift" : s?.postedBy ? `wants ${s.postedBy.name}'s shift` : "wants to pick up a shift",
+        when: s ? formatShiftWhen(r.part ? { ...s, ...r.part } : s) : "Open shift",
+        detail: s ? `${s.providerName} · ${s.siteName}` : null,
+        warnings: r.warnings,
+        createdAt: r.createdAt,
+        flag: r.part ? "Part of the shift" : null,
+        approveLabel: r.part ? "Approve part" : `Assign ${first}`,
+        denyLabel: "Decline",
+        approvePath: `/api/open-shifts/requests/${r.id}/approve`,
+        denyPath: `/api/open-shifts/requests/${r.id}/deny`,
+        group: r.shiftId,
+        link: "/open-shifts",
+      } satisfies ApprovalItem;
+    });
+}
+
+function timeCardItems(rows: TimeCardCorrectionView[]): ApprovalItem[] {
+  return rows
+    .filter((r) => r.status === "pending")
+    .map((r) => ({
+      key: `time_card:${r.id}`,
+      kind: "time_card",
+      id: r.id,
+      who: r.scribeName,
+      what: "corrected a time card",
+      when: `${r.workDate} · ${r.clockIn}–${r.clockOut}${r.breakMinutes ? `, ${r.breakMinutes} min break` : ""} (${r.hours} h)`,
+      detail: `${[r.providerName, r.siteName].filter(Boolean).join(" · ")}${r.providerName || r.siteName ? " · " : ""}scheduled ${r.scheduledStart}–${r.scheduledEnd}`,
+      warnings: [],
+      createdAt: r.periodEnd,
+      flag: r.late ? "Late: after the cutoff" : null,
+      approveLabel: "Approve",
+      denyLabel: "Deny",
+      approvePath: `/api/time-cards/${r.id}/approve`,
+      denyPath: `/api/time-cards/${r.id}/deny`,
+      link: "/time-cards",
+    }));
+}
+
+function swapItems(rows: SwapView[]): ApprovalItem[] {
+  return rows
+    .filter((s) => s.status === "awaiting_manager")
+    .map((s) => ({
+      key: `swap:${s.id}`,
+      kind: "swap",
+      id: s.id,
+      who: `${s.from.name} and ${s.to.name}`,
+      what: "want to swap shifts",
+      when: `${formatShiftWhen(s.from.shift)} ⇄ ${formatShiftWhen(s.to.shift)}`,
+      detail: `${s.from.shift.providerName} ⇄ ${s.to.shift.providerName}`,
+      warnings: [...(s.warnings?.from ?? []), ...(s.warnings?.to ?? [])],
+      createdAt: s.createdAt,
+      flag: null,
+      approveLabel: "Approve",
+      denyLabel: "Deny",
+      approvePath: `/api/coverage/swaps/${s.id}/approve`,
+      denyPath: `/api/coverage/swaps/${s.id}/deny`,
+      link: "/coverage",
+    }));
+}
+
+function timeOffItems(rows: TimeOffView[]): ApprovalItem[] {
+  // Only Short Notice requests ask a manager anything: Advance ones are approved at once,
+  // Call-outs come through the call-out flow, and a Leave of Absence is decided in Workday.
+  return rows
+    .filter((r) => r.notice === "short" && r.status === "finding_coverage" && !r.okayed)
+    .map((r) => {
+      const range = r.startDate === r.endDate ? r.startDate : `${r.startDate} to ${r.endDate}`;
+      const hours = r.startTime && r.endTime ? ` · ${r.startTime}–${r.endTime}` : "";
+      return {
+        key: `time_off:${r.id}`,
+        kind: "time_off",
+        id: r.id,
+        who: r.scribeName,
+        what: "asked for time off and is finding coverage",
+        when: range + hours,
+        detail: `${covered(r)} of ${r.shifts.length} shift${r.shifts.length === 1 ? "" : "s"} covered so far`,
+        warnings: [],
+        createdAt: r.createdAt,
+        flag: null,
+        approveLabel: "OK",
+        denyLabel: "Deny",
+        approvePath: `/api/time-off/${r.id}/approve`,
+        denyPath: `/api/time-off/${r.id}/deny`,
+        link: "/time-off",
+      } satisfies ApprovalItem;
+    });
+}
+
+function callOutItems(rows: CallOutView[]): ApprovalItem[] {
+  return rows
+    .filter((r) => r.status === "awaiting_chief")
+    .map((r) => ({
+      key: `call_out:${r.id}`,
+      kind: "call_out",
+      id: r.id,
+      who: r.scribeName,
+      what: "is calling out",
+      when: formatShiftWhen(r),
+      detail: `${r.providerName} · ${r.siteName}${r.reason ? ` · “${r.reason}”` : ""}`,
+      warnings: [],
+      createdAt: r.createdAt,
+      flag: "Urgent",
+      approveLabel: "Approve",
+      denyLabel: "Deny",
+      approvePath: `/api/coverage/call-outs/${r.id}/approve`,
+      denyPath: `/api/coverage/call-outs/${r.id}/deny`,
+      link: "/coverage",
+    }));
+}
+
+function overtimeItems(rows: OvertimeApprovalView[]): ApprovalItem[] {
+  return rows
+    .filter((r) => r.status === "pending")
+    .map((r) => ({
+      key: `overtime:${r.id}`,
+      kind: "overtime",
+      id: r.id,
+      who: r.scribeName,
+      what: "would go over their hours",
+      when: r.shiftLabel,
+      detail: r.reason,
+      warnings: [],
+      createdAt: r.startsAt,
+      flag: null,
+      approveLabel: "Approve",
+      denyLabel: "Deny",
+      approvePath: `/api/attendance/overtime/${r.id}/approve`,
+      denyPath: `/api/attendance/overtime/${r.id}/deny`,
+      link: "/attendance?tab=overtime",
+    }));
+}
+
+/** The whole list, urgent kinds first, oldest first inside each kind. */
+export function useApprovals() {
+  const me = useMe();
+  const open = useOpenShifts();
+  const requests = useShiftRequests();
+  const timeCards = useTimeCards();
+  const swaps = useManagerSwaps();
+  const timeOff = useTimeOff();
+  const callOuts = useManagerCallOuts();
+  const senior = isSenior(me.role);
+  const overtime = useOvertime(senior && !!me.flags?.overtime_approval);
+  const parts = [open, requests, timeCards, swaps, timeOff, callOuts];
+  const items: ApprovalItem[] = [
+    ...callOutItems(callOuts.data ?? []),
+    ...pickupItems(requests.data ?? [], open.data ?? []),
+    ...swapItems(swaps.data ?? []),
+    ...timeCardItems(timeCards.data ?? []),
+    ...timeOffItems(timeOff.data ?? []),
+    ...overtimeItems(overtime.data ?? []),
+  ];
+  return {
+    items,
+    // Show the list as soon as anything loaded; a failed source shows as a note, not a blank page.
+    isPending: parts.every((q) => q.isPending),
+    failed: [...parts, overtime].filter((q) => q.isError).length,
+    refetch: () => [...parts, overtime].forEach((q) => q.refetch()),
+  };
+}
+
+/** Refetches every list an approval can change. */
+export function useInvalidateApprovals() {
+  const qc = useQueryClient();
+  return () =>
+    Promise.all(["shift", "shift_request", "time_card", "time_off", "coverage", "notification"].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+}
+
+/** Approve or deny one item. Throws the ApiError (409 = someone already decided it). */
+export function decide(item: ApprovalItem, approve: boolean): Promise<unknown> {
+  return post(approve ? item.approvePath : item.denyPath);
+}

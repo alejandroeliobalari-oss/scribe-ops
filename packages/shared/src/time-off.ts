@@ -213,6 +213,8 @@ export const TimeOffView = z.object({
   reasonCategory: TimeOffReasonCategory.nullable().optional(),
   createdAt: z.string(),
   shifts: z.array(TimeOffShift),
+  /** A manager tapped OK on a Short Notice request still finding coverage (COM2, docs/adr/0033). */
+  okayed: z.boolean().optional(),
 });
 export type TimeOffView = z.infer<typeof TimeOffView>;
 

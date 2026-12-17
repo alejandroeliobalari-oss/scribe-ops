@@ -371,6 +371,10 @@ _Avoid_: Recommendation, AI action, draft change
 The list of pending Suggestions waiting for the Admin's approval.
 _Avoid_: Approval inbox, AI inbox
 
+**Approvals**:
+The manager page listing every request waiting for a yes or no from people: Shift Requests, Shift Swaps, Time Card Corrections, Short Notice Time Off Requests (OK or Deny), Call-outs and Overtime Approvals. Not the Review Queue, which holds the AI's Suggestions (docs/adr/0033).
+_Avoid_: Inbox, to-do list
+
 **Shared Message**:
 WhatsApp messages the Admin shares or pastes into Roster. The AI turns each shift request in them into a Task linked to the Scribe and Shift; the text itself isn't kept (docs/adr/0008).
 _Avoid_: WhatsApp import, forwarded message

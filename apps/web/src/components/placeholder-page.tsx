@@ -1,6 +1,7 @@
 import { Card, CardDescription, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { cn } from "@/lib/utils";
+import { HelpButton } from "@/features/help/help-drawer";
 
 /** Stand-in for a route a workstream has not built yet. */
 export function PlaceholderPage({ title, owner, children }: { title: string; owner: string; children?: React.ReactNode }) {
@@ -39,6 +40,7 @@ export function PageHeader({
       <div className="min-w-0">
         <h1 className="text-xl leading-tight font-semibold tracking-tight">{title}</h1>
         {description && <p className="text-muted-foreground mt-1 max-w-prose text-sm">{description}</p>}
+        <HelpButton />
       </div>
       {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </div>

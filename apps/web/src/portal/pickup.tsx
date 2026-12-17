@@ -100,7 +100,7 @@ function Row({ shift: s, actions, prefs }: { shift: PortalPickup; actions: Retur
         <PostNote note={s.postNote} />
         <ShiftWarnings warnings={s.warnings} className="mt-1.5" />
       </div>
-      <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
+      <div className="flex max-w-full shrink-0 flex-wrap items-center justify-end gap-1">
         <FollowProviderButton shift={s} />
         {!s.myRequest && <PartialPickupButton shift={s} disabled={s.warnings.some((w) => w.kind === "conflict" || w.kind === "needs")} />}
         <PickupAction shift={s} actions={actions} />
