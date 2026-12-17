@@ -43,6 +43,8 @@ import { importRoutes } from "./routes/import";
 import { exportRoutes } from "./routes/export";
 import { activityMiddleware } from "./activity/middleware";
 import { EMAIL_CRON, runEmailCron } from "./email/cron";
+import { runTimeCardReminders } from "./time-cards/service";
+import { portalTimeCardRoutes, timeCardRoutes } from "./routes/time-cards";
 import "./events/subscribers";
 import { ASSISTANT_CRON, runAssistantCron } from "./assistant/cron";
 import { GENERATOR_CRON } from "./shifts/generate";
@@ -100,11 +102,13 @@ const api = new Hono<AppEnv>()
   .route("/whatsapp", whatsappRoutes)
   // Before /portal so the portal's own routes don't shadow it (workstream 4).
   .route("/portal/coverage", coveragePortalRoutes)
+  .route("/portal/time-cards", portalTimeCardRoutes)
   .route("/portal", portalRoutes)
   .route("/team", teamRoutes)
   .route("/activity", activityRoutes)
   .route("/notifications", notificationRoutes)
   .route("/time-off", timeOffRoutes)
+  .route("/time-cards", timeCardRoutes)
   .route("/kudos", kudosRoutes)
   // Private calendar feeds (POR1): no sign-in, the token in the URL is the secret.
   .route("/feeds", feedRoutes)
@@ -133,6 +137,8 @@ export default {
     if (event.cron === GENERATOR_CRON) ctx.waitUntil(guarded(env, "cron shift generator", () => runGeneratorCron(env)));
     // Hourly Shift Reminders (email/cron.ts).
     if (event.cron === EMAIL_CRON) ctx.waitUntil(guarded(env, "cron shift reminders", () => runEmailCron(env)));
+    // Time card correction reminders before the pay period cutoff (time-cards/service.ts).
+    if (event.cron === EMAIL_CRON) ctx.waitUntil(guarded(env, "cron time card reminders", () => runTimeCardReminders(env, new Date(event.scheduledTime))));
     // Coverage: escalation ladder every 5 minutes, morning Open Shift Digest (coverage/cron.ts).
     if (event.cron === COVERAGE_CRON) ctx.waitUntil(guarded(env, "cron coverage", () => runCoverageCron(env, new Date(event.scheduledTime))));
   },

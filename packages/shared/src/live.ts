@@ -31,6 +31,8 @@ export const LIVE_ENTITIES = [
   "notification",
   /** Time Off Requests (portal and managers). */
   "time_off",
+  /** Time Card Corrections and their settings (docs/adr/0020). */
+  "time_card",
   /** Settings > Schedule (overtime limits). */
   "schedule_settings",
   /** Settings > Features: flags changed, so every client refetches /api/me. */

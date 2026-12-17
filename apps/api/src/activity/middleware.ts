@@ -122,6 +122,11 @@ export const ACTIONS: Record<string, Action> = {
   "POST /api/time-off/blackouts": ["time_off.blackout_add", "time_off", "Added blackout dates"],
   "DELETE /api/time-off/blackouts/:id": ["time_off.blackout_delete", "time_off", "Removed blackout dates"],
   "PUT /api/time-off/rules": ["time_off.rules", "settings", "Changed the time off rules"],
+  "POST /api/portal/time-cards": ["portal.time_card.request", "time_card", "Sent a time card correction"],
+  "DELETE /api/portal/time-cards/:id": ["portal.time_card.withdraw", "time_card", "Withdrew a time card correction"],
+  "POST /api/time-cards/:id/approve": ["time_card.approve", "time_card", "Approved a time card correction"],
+  "POST /api/time-cards/:id/deny": ["time_card.deny", "time_card", "Denied a time card correction"],
+  "PUT /api/time-cards/settings": ["time_card.settings", "settings", "Changed time card reminders"],
   "POST /api/kudos": ["kudos.send", "scribe", "Thanked a scribe"],
 };
 

@@ -21,3 +21,4 @@ export * from "./coverage";
 export * from "./export";
 export * from "./table-import";
 export * from "./releases";
+export * from "./time-cards";
