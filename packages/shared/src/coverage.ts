@@ -305,13 +305,19 @@ export const CoverageGap = z.object({
   suggestion: z.object({ cents: z.number().nullable(), reason: z.string() }).nullable(),
   /** Best eligible candidate, for a one-click assign. */
   best: z.object({ scribeId: id, name: z.string(), reasons: z.array(z.string()) }).nullable(),
+  /** Already over: it went unfilled (only in a custom range that reaches into the past). */
+  past: z.boolean().optional(),
 });
 export type CoverageGap = z.infer<typeof CoverageGap>;
 
 export const CoverageBoard = z.object({
   from: isoDate,
   to: isoDate,
+  /** How many days ahead the board looks (see COVERAGE_RANGE); null for a custom From–To range. */
+  days: z.number().int().nullable().optional(),
   gaps: z.array(CoverageGap),
+  /** More gaps exist in the range than the board lists (it lists the soonest first). */
+  truncated: z.boolean().optional(),
   /** Standby Scribes per date in the window. */
   standby: z.record(z.string(), z.array(z.object({ scribeId: id, name: z.string() }))),
   /** Shift Swaps waiting for a manager. */
@@ -420,4 +426,55 @@ export type CallOutView = z.infer<typeof CallOutView>;
 /** The next `days` dates from `today`, for the standby picker. */
 export function nextDates(today: string, days: number): string[] {
   return Array.from({ length: days }, (_, i) => addDays(today, i));
+}
+
+/** How far ahead the Coverage page looks: two weeks unless the manager picks another range. */
+export const COVERAGE_RANGE = { defaultDays: 14, minDays: 1, maxDays: 90 } as const;
+
+/** Ready-made ranges for the Coverage page's picker. */
+export const COVERAGE_RANGE_PRESETS = [
+  { days: 7, label: "Next week" },
+  { days: 14, label: "Next 2 weeks" },
+  { days: 28, label: "Next 4 weeks" },
+  { days: 56, label: "Next 8 weeks" },
+  { days: 90, label: "Next 3 months" },
+] as const;
+
+/** A days value from a query string or input, clamped to the allowed range; the default when missing or invalid. */
+export function coverageDays(raw: unknown): number {
+  const n = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() !== "" ? Number(raw) : NaN;
+  if (!Number.isFinite(n)) return COVERAGE_RANGE.defaultDays;
+  return Math.min(COVERAGE_RANGE.maxDays, Math.max(COVERAGE_RANGE.minDays, Math.round(n)));
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const validDate = (v: unknown): v is string => typeof v === "string" && ISO_DATE.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
+
+/** The dates the Coverage board covers, inclusive. `days` is null for a custom From–To range. */
+export interface CoverageWindow {
+  from: string;
+  to: string;
+  days: number | null;
+}
+
+/**
+ * The board's window: a custom From–To range (past or future, at most COVERAGE_RANGE.maxDays
+ * long, swapped if backwards) when both dates are valid, else `days` ahead from today.
+ */
+export function coverageWindow(q: { days?: unknown; from?: unknown; to?: unknown }, today: string): CoverageWindow {
+  if (validDate(q.from) && validDate(q.to)) {
+    let [from, to] = q.from <= q.to ? [q.from, q.to] : [q.to, q.from];
+    if (addDays(from, COVERAGE_RANGE.maxDays) < to) to = addDays(from, COVERAGE_RANGE.maxDays);
+    return { from, to, days: null };
+  }
+  const days = coverageDays(q.days);
+  return { from: today, to: addDays(today, days), days };
+}
+
+/** Plain words for a range, e.g. "the next 2 weeks", "the next 10 days", "the next 3 months". */
+export function coverageRangeWords(days: number): string {
+  if (days === 1) return "the next day";
+  if (days === 90) return "the next 3 months";
+  if (days % 7 === 0) return days === 7 ? "the next week" : `the next ${days / 7} weeks`;
+  return `the next ${days} days`;
 }

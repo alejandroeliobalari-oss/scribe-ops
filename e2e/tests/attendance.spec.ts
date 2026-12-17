@@ -54,7 +54,9 @@ test("a scribe clocks in for a staff meeting from the portal @phone", async ({ p
   await page.getByLabel("What for").selectOption({ label: "Staff meeting" });
   await shot(page, "portal-clock");
   await expectAccessible(page);
-  await page.getByRole("button", { name: "Clock in" }).click();
+  // Scoped to the "something else" section: when the seeded scribe's shift is in its clock-in
+  // window (depends on the time of day the suite runs), that shift has its own Clock in button.
+  await page.getByText("Clock in for something else").locator("..").getByRole("button", { name: "Clock in" }).click();
   await expect(page.getByRole("button", { name: "Clock out" })).toBeVisible();
   await page.getByRole("button", { name: "Clock out" }).click();
   await expect(page.getByText("Clock in for something else")).toBeVisible();
