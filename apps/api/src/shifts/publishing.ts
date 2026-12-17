@@ -1,0 +1,137 @@
+/**
+ * Draft schedules and publishing (docs/adr/0013). Owned by workstream 3: Calendar and scheduling.
+ *
+ * With draft schedules on, the org has a publishedThrough date: Shifts on Site-local dates
+ * after it start as drafts, visible only to managers. Publishing through a date makes every
+ * draft up to it visible at once and raises one schedule.published event, which sends one
+ * notification per Scribe instead of one per Shift.
+ */
+import { and, eq, inArray, isNotNull, lt, max, ne, sql } from "drizzle-orm";
+import { addDays, localDate, pickupBlock, type PublishResult, type PublishingState } from "@scribe-ops/shared";
+import { db, schema, type DB } from "../db/client";
+import type { Bindings } from "../env";
+import { dateIn } from "../assistant/util";
+import { notify } from "../notifications/notify";
+import { sendProviderNotice } from "../email/notices";
+import { subscribe } from "../events/bus";
+import { publishedThroughOf } from "./generate";
+
+const t = schema.shifts;
+/** D1 allows 100 bound parameters per statement. */
+const ID_CHUNK = 90;
+
+export async function publishingState(d: DB, orgId: string): Promise<PublishingState> {
+  const [through, drafts] = await Promise.all([
+    publishedThroughOf(d, orgId),
+    d
+      .select({ n: sql<number>`count(*)`, last: max(t.startsAt) })
+      .from(t)
+      .innerJoin(schema.sites, eq(schema.sites.id, t.siteId))
+      .where(and(eq(t.orgId, orgId), eq(t.draft, true), ne(t.status, "cancelled")))
+      .get(),
+  ]);
+  return { publishedThrough: through, draftCount: drafts?.n ?? 0, lastDraftDate: drafts?.last ? drafts.last.slice(0, 10) : null };
+}
+
+async function setPublishedThrough(d: DB, orgId: string, through: string | null): Promise<void> {
+  await d
+    .insert(schema.scheduleSettings)
+    .values({ orgId, publishedThrough: through })
+    .onConflictDoUpdate({ target: schema.scheduleSettings.orgId, set: { publishedThrough: through } });
+}
+
+/** Draft Shifts on Site-local dates up to `through` (all drafts when null). */
+async function draftsThrough(d: DB, orgId: string, through: string | null) {
+  const rows = await d
+    .select({ id: t.id, startsAt: t.startsAt, scribeId: t.scribeId, status: t.status, tz: schema.sites.timezone })
+    .from(t)
+    .innerJoin(schema.sites, eq(schema.sites.id, t.siteId))
+    .where(and(eq(t.orgId, orgId), eq(t.draft, true), through ? lt(t.startsAt, `${addDays(through, 2)}T00:00:00.000Z`) : undefined));
+  return through ? rows.filter((r) => localDate(r.startsAt, r.tz) <= through) : rows;
+}
+
+/** Sets the same columns on many Shifts, in one D1 batch. */
+export async function updateIds(d: DB, orgId: string, ids: string[], set: Partial<typeof t.$inferInsert>): Promise<void> {
+  const stmts = [];
+  for (let i = 0; i < ids.length; i += ID_CHUNK) {
+    stmts.push(d.update(t).set(set).where(and(eq(t.orgId, orgId), inArray(t.id, ids.slice(i, i + ID_CHUNK)))));
+  }
+  if (stmts.length) await d.batch(stmts as [(typeof stmts)[number], ...(typeof stmts)[number][]]);
+}
+
+/**
+ * Publishes every draft on or before `through`. With draft schedules on, later Shifts keep
+ * starting as drafts; `keepDrafting: false` (turning draft schedules off) publishes them all.
+ */
+export async function publishThrough(
+  d: DB,
+  orgId: string,
+  through: string | null,
+  opts: { keepDrafting: boolean },
+): Promise<{ result: PublishResult; event: { shiftIds: string[]; openShiftIds: string[]; scribeIds: string[] } }> {
+  const rows = await draftsThrough(d, orgId, through);
+  const ids = rows.map((r) => r.id);
+  await updateIds(d, orgId, ids, { draft: false });
+  const nextThrough = opts.keepDrafting ? through : null;
+  await setPublishedThrough(d, orgId, nextThrough);
+  const live = rows.filter((r) => r.status !== "cancelled");
+  const scribeIds = [...new Set(live.flatMap((r) => (r.scribeId ? [r.scribeId] : [])))];
+  return {
+    result: { published: ids.length, scribesNotified: scribeIds.length, publishedThrough: nextThrough },
+    event: { shiftIds: ids, openShiftIds: live.filter((r) => r.status === "open").map((r) => r.id), scribeIds },
+  };
+}
+
+/** Turns draft schedules on (from a date) without publishing anything. */
+export async function startDrafting(d: DB, orgId: string, publishedThrough: string): Promise<void> {
+  await setPublishedThrough(d, orgId, publishedThrough);
+}
+
+const longDate = (date: string) =>
+  new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+
+/** One notification per Scribe with Shifts in what was published, one about new Open Shifts, and Provider Notices for soon-unfilled ones. */
+export async function announcePublished(
+  env: Bindings,
+  orgId: string,
+  e: { through: string; openShiftIds: string[]; scribeIds: string[]; actorUserId?: string },
+): Promise<void> {
+  const when = e.through === "all" ? "" : ` through ${longDate(e.through)}`;
+  if (e.scribeIds.length) {
+    await notify(env, {
+      orgId,
+      to: { scribeIds: e.scribeIds },
+      kind: "schedule_published",
+      title: `Your schedule${when} is out`,
+      body: "New shifts were added to your schedule. Check them in Roster.",
+      link: "/",
+      dedupeKey: `published:${e.through}:${dateIn(new Date())}`,
+      exceptUserId: e.actorUserId,
+    });
+  }
+  if (e.openShiftIds.length) {
+    const d = db(env.DB);
+    const today = dateIn(new Date());
+    const scribes = await d
+      .select({ id: schema.scribes.id, active: schema.scribes.active, soloFrom: schema.scribes.soloFrom, onProbation: schema.scribes.onProbation })
+      .from(schema.scribes)
+      .where(and(eq(schema.scribes.orgId, orgId), isNotNull(schema.scribes.userId)));
+    const eligible = scribes.filter((s) => !pickupBlock(s, today)).map((s) => s.id);
+    if (eligible.length) {
+      const n = e.openShiftIds.length;
+      await notify(env, {
+        orgId,
+        to: { scribeIds: eligible },
+        kind: "open_shift",
+        title: `${n} new open ${n === 1 ? "shift" : "shifts"}${when}`,
+        body: "The new schedule has shifts with no scribe yet. Pick one up in Roster.",
+        link: "/open-shifts",
+        dedupeKey: `published-open:${e.through}:${today}`,
+      });
+    }
+    // Provider Notices only go out for soon-unfilled Shifts (the notice has its own window).
+    for (const id of e.openShiftIds) await sendProviderNotice(env, orgId, id).catch(() => undefined);
+  }
+}
+
+subscribe("schedule.published", async (e, { env, orgId }) => announcePublished(env, orgId, e));

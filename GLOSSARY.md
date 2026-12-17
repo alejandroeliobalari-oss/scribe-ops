@@ -77,6 +77,18 @@ It repeats every week, every N weeks (counted from its start date's week), or mo
 Shown in the app as "Regular schedule".
 _Avoid_: Template, recurring shift, rotation
 
+**Closure**:
+A day or days when no Shifts are made: a holiday (the whole org or one Site), a Site closure, or a Provider out of office. Adding one can cancel the Shifts already on those days; removing it restores them (docs/adr/0013).
+_Avoid_: Blackout, exception day
+
+**Draft Shift**:
+A Shift on a date after the schedule's "published through" date. Only managers see it until they Publish the schedule, which tells Scribes once (docs/adr/0013).
+_Avoid_: Tentative shift, hidden shift
+
+**Shift Preset**:
+A saved one-off Shift shape (name, times, optionally Site and Provider), such as "Half day AM", to add in one tap.
+_Avoid_: Template (that is an Email Template)
+
 ## Filling gaps
 
 **Open Shift**:

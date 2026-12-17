@@ -28,6 +28,7 @@ import { emitLive } from "../live/hub";
 import type { Bindings } from "../env";
 import { getTimeOffRules } from "../portal/rules";
 import { coverageFor } from "./impact";
+import { published } from "../shifts/published";
 
 const { shifts, providers, sites, scribes, users, timeOffRequests: tor } = schema;
 
@@ -75,6 +76,8 @@ async function shiftsInRange(d: DB, orgId: string, scribeId: string, startDate: 
         eq(shifts.orgId, orgId),
         eq(shifts.scribeId, scribeId),
         eq(shifts.status, "assigned"),
+        // Drafts aren't the Scribe's yet (docs/adr/0013): the manager edits them directly.
+        published(),
         // Padded a day either side; the exact local date is checked below.
         gte(shifts.startsAt, `${addDays(startDate, -1)}T00:00:00`),
         lt(shifts.startsAt, `${addDays(endDate, 2)}T00:00:00`),

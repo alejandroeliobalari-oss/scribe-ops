@@ -52,6 +52,7 @@ export function errorMessage(e: unknown): string {
       file_too_large: "That file is over 10 MB.",
       unsupported_type: "Upload a PDF, Word document, text file, PNG or JPEG.",
       no_patient_info_not_confirmed: "Confirm the file contains no patient information.",
+      documents_not_set_up: "Document storage isn't turned on for this site yet.",
       forbidden: "You don't have access to that.",
     };
     return (code && known[code]) || `That didn't work (error ${e.status}). Try again.`;

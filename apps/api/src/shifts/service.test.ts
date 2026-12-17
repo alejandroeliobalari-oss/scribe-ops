@@ -11,7 +11,7 @@ const row = {
     incentiveNote: null,
     precharted: false, notes: null, createdAt: "",
   language: null, genderPreference: null, personalIncentiveCents: null, postNote: null,
-  timeOffRequestId: null, coverageOwnerUserId: null,
+  timeOffRequestId: null, coverageOwnerUserId: null, draft: false, closureId: null as string | null,
 };
 
 describe("scribeChangeEvents", () => {

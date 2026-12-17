@@ -46,6 +46,7 @@ import { publish } from "../events/bus";
 import { setActivity } from "../activity/middleware";
 import { portalExtraRoutes } from "../portal/extras";
 import type { AppEnv } from "../env";
+import { published } from "../shifts/published";
 
 const { shifts, shiftRequests: reqs, sites, providers, scribes, users, timeOffRequests: tor } = schema;
 type C = Context<AppEnv>;
@@ -110,7 +111,7 @@ export const portalRoutes = new Hono<AppEnv>()
       .innerJoin(providers, eq(providers.id, shifts.providerId))
       .innerJoin(sites, eq(sites.id, shifts.siteId))
       .leftJoin(tor, eq(tor.id, shifts.timeOffRequestId))
-      .where(and(eq(shifts.orgId, c.var.user.orgId), eq(shifts.scribeId, scribeId), notOver))
+      .where(and(eq(shifts.orgId, c.var.user.orgId), eq(shifts.scribeId, scribeId), notOver, published()))
       .orderBy(byStart)
       .limit(120);
     const out: PortalShift[] = rows.map(({ timeOffStatus, ...r }) => ({
@@ -153,7 +154,7 @@ export const portalRoutes = new Hono<AppEnv>()
       .innerJoin(sites, eq(sites.id, shifts.siteId))
       .leftJoin(scribes, eq(scribes.id, shifts.scribeId))
       .leftJoin(users, eq(users.id, shifts.coverageOwnerUserId))
-      .where(and(eq(shifts.orgId, c.var.user.orgId), pickable(scribeId), notOver))
+      .where(and(eq(shifts.orgId, c.var.user.orgId), pickable(scribeId), notOver, published()))
       .orderBy(byStart)
       .limit(100);
     const ids = rows.map((r) => r.id);
@@ -194,7 +195,7 @@ export const portalRoutes = new Hono<AppEnv>()
         timeOffRequestId: shifts.timeOffRequestId,
       })
       .from(shifts)
-      .where(and(eq(shifts.id, shiftId), eq(shifts.orgId, orgId)))
+      .where(and(eq(shifts.id, shiftId), eq(shifts.orgId, orgId), published()))
       .get();
     if (!shift) return err(c, 404, "not_found");
     const posted = shift.status === "assigned" && !!shift.postedAt && shift.scribeId !== scribeId;
@@ -247,6 +248,7 @@ export const portalRoutes = new Hono<AppEnv>()
           eq(shifts.id, shiftId),
           eq(shifts.orgId, orgId),
           notOver,
+          published(),
           fromScribeId
             ? and(eq(shifts.status, "assigned"), eq(shifts.scribeId, fromScribeId), isNotNull(shifts.postedAt), isNotNull(shifts.timeOffRequestId))
             : and(eq(shifts.status, "open"), eq(shifts.fillMode, "first_claim")),
@@ -288,7 +290,7 @@ export const portalRoutes = new Hono<AppEnv>()
     const res = await db(c.env.DB)
       .update(shifts)
       .set({ postedAt: nowIso() })
-      .where(and(eq(shifts.id, id), eq(shifts.orgId, c.var.user.orgId), eq(shifts.scribeId, scribeId), eq(shifts.status, "assigned"), notOver))
+      .where(and(eq(shifts.id, id), eq(shifts.orgId, c.var.user.orgId), eq(shifts.scribeId, scribeId), eq(shifts.status, "assigned"), notOver, published()))
       .returning({ id: shifts.id });
     if (!res[0]) return err(c, 409, "not_your_shift");
     live(c, "shift", id);

@@ -10,6 +10,7 @@ import { Hono } from "hono";
 import { and, eq, gte, lte } from "drizzle-orm";
 import { db, schema } from "../db/client";
 import type { AppEnv } from "../env";
+import { published } from "../shifts/published";
 
 const { scribes, shifts, sites, providers } = schema;
 const DAY_MS = 86_400_000;
@@ -102,7 +103,7 @@ export const feedRoutes = new Hono<AppEnv>().get("/scribe/:file", async (c) => {
     .from(shifts)
     .innerJoin(providers, eq(providers.id, shifts.providerId))
     .innerJoin(sites, eq(sites.id, shifts.siteId))
-    .where(and(eq(shifts.orgId, scribe.orgId), eq(shifts.scribeId, scribe.id), gte(shifts.endsAt, from), lte(shifts.startsAt, to)))
+    .where(and(eq(shifts.orgId, scribe.orgId), eq(shifts.scribeId, scribe.id), published(), gte(shifts.endsAt, from), lte(shifts.startsAt, to)))
     .orderBy(shifts.startsAt)
     .limit(1000);
   return new Response(buildIcs(scribe.name, rows), {

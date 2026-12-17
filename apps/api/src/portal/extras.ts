@@ -50,6 +50,7 @@ import { getScheduleSettings } from "../shifts/warnings";
 import { previewTimeOff } from "../time-off/service";
 import { getTimeOffRules, listBlackouts } from "./rules";
 import type { AppEnv } from "../env";
+import { published } from "../shifts/published";
 
 const { scribes, shifts, sites, providers, preferenceDocuments: docs, kudos, recurringUnavailability: ru, timeOffRequests: tor, shiftRequests: reqs } = schema;
 type C = Context<AppEnv>;
@@ -92,6 +93,7 @@ async function myShiftsBetween(d: DB, orgId: string, scribeId: string, from: str
         eq(shifts.orgId, orgId),
         eq(shifts.scribeId, scribeId),
         eq(shifts.status, "assigned"),
+        published(),
         gte(shifts.startsAt, `${addDays(from, -1)}T00:00:00`),
         lt(shifts.startsAt, `${addDays(to, 2)}T00:00:00`),
       ),
@@ -190,7 +192,7 @@ export const portalExtraRoutes = new Hono<AppEnv>()
       .from(shifts)
       .innerJoin(providers, eq(providers.id, shifts.providerId))
       .innerJoin(sites, eq(sites.id, shifts.siteId))
-      .where(and(eq(shifts.orgId, c.var.user.orgId), eq(shifts.scribeId, scribeId), eq(shifts.status, "assigned"), sql`julianday(${shifts.endsAt}) > julianday('now')`))
+      .where(and(eq(shifts.orgId, c.var.user.orgId), eq(shifts.scribeId, scribeId), eq(shifts.status, "assigned"), published(), sql`julianday(${shifts.endsAt}) > julianday('now')`))
       .orderBy(sql`julianday(${shifts.startsAt})`)
       .limit(1)
       .get();
@@ -229,10 +231,10 @@ export const portalExtraRoutes = new Hono<AppEnv>()
     const works = await d
       .select({ id: shifts.id })
       .from(shifts)
-      .where(and(eq(shifts.orgId, orgId), eq(shifts.scribeId, scribeId), eq(shifts.providerId, doc.providerId), ne(shifts.status, "cancelled"), gte(shifts.endsAt, since)))
+      .where(and(eq(shifts.orgId, orgId), eq(shifts.scribeId, scribeId), eq(shifts.providerId, doc.providerId), ne(shifts.status, "cancelled"), published(), gte(shifts.endsAt, since)))
       .get();
     if (!works) return notFound(c);
-    const obj = await c.env.DOCS.get(doc.r2Key);
+    const obj = await c.env.DOCS?.get(doc.r2Key);
     if (!obj) return notFound(c);
     return new Response(obj.body, {
       headers: {
@@ -296,7 +298,7 @@ export const portalExtraRoutes = new Hono<AppEnv>()
       const before = await d
         .select({ endsAt: shifts.endsAt })
         .from(shifts)
-        .where(and(eq(shifts.orgId, orgId), eq(shifts.scribeId, scribeId), eq(shifts.status, "assigned"), lt(shifts.startsAt, `${s.soloFrom}T00:00:00`)));
+        .where(and(eq(shifts.orgId, orgId), eq(shifts.scribeId, scribeId), eq(shifts.status, "assigned"), published(), lt(shifts.startsAt, `${s.soloFrom}T00:00:00`)));
       const now = Date.now();
       shadowDone = before.filter((r) => Date.parse(r.endsAt) <= now).length;
       shadowScheduled = before.length - shadowDone;
@@ -323,7 +325,7 @@ export const portalExtraRoutes = new Hono<AppEnv>()
       d
         .select({ startsAt: shifts.startsAt, endsAt: shifts.endsAt })
         .from(shifts)
-        .where(and(eq(shifts.orgId, orgId), eq(shifts.scribeId, scribeId), eq(shifts.status, "assigned"), gte(shifts.startsAt, since), lt(shifts.endsAt, nowIso))),
+        .where(and(eq(shifts.orgId, orgId), eq(shifts.scribeId, scribeId), eq(shifts.status, "assigned"), published(), gte(shifts.startsAt, since), lt(shifts.endsAt, nowIso))),
       d
         .select({ n: sql<number>`count(*)` })
         .from(schema.activityLog)
