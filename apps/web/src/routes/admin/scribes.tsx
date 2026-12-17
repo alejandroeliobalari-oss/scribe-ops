@@ -179,7 +179,7 @@ const toForm = (s?: DirectoryScribe): FormState => ({
 });
 
 function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (createdId?: string) => void }) {
-  // Chief Scribes see the record read-only and suggest changes instead (docs/adr/0010).
+  // Chief Scribes see the record read-only and suggest changes instead (docs/adr/0011).
   const canEdit = useCan("edit_directory");
   const sites = useSites();
   const [form, setForm] = useState<FormState>(() => toForm(scribe));

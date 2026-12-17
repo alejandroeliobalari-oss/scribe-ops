@@ -1,7 +1,7 @@
 /**
  * "Suggest a change": Chief Scribes can't edit Sites, Providers or Scribes, so they describe
  * the change (e.g. "Dr. Patel now works Tue/Thu only") and it lands as a Task for the senior
- * roles (docs/adr/0010).
+ * roles (docs/adr/0011).
  */
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";

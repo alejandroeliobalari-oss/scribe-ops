@@ -4,7 +4,8 @@
  */
 import { Suspense } from "react";
 import { NavLink, Outlet } from "react-router";
-import { CalendarDays, LogOut, Megaphone } from "lucide-react";
+import { CalendarDays, CalendarX, LogOut, Megaphone } from "lucide-react";
+import { NotificationBell } from "@/features/notifications/bell";
 import { BrandMark } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -13,8 +14,9 @@ import { useMe } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
 const TABS = [
-  { to: "/", label: "My schedule", icon: CalendarDays },
-  { to: "/open-shifts", label: "Pick up shifts", icon: Megaphone },
+  { to: "/", label: "Schedule", icon: CalendarDays },
+  { to: "/open-shifts", label: "Pick up", icon: Megaphone },
+  { to: "/availability", label: "Availability", icon: CalendarX },
 ];
 
 export function PortalShell() {
@@ -27,6 +29,7 @@ export function PortalShell() {
           <BrandMark className="text-2xl" />
           <div className="flex min-w-0 items-center gap-2">
             <span className="text-muted-foreground truncate text-sm">{me.name}</span>
+            <NotificationBell />
             <Button variant="ghost" size="icon-sm" onClick={signOut} aria-label="Sign out" title="Sign out">
               <LogOut />
             </Button>

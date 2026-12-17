@@ -22,6 +22,10 @@ import { sheetRoutes } from "./routes/sheets";
 import { whatsappRoutes } from "./routes/whatsapp";
 import { portalRoutes } from "./routes/portal";
 import { teamRoutes } from "./routes/team";
+import { activityRoutes } from "./routes/activity";
+import { notificationRoutes } from "./routes/notifications";
+import { scheduleRoutes, unavailabilityRoutes } from "./routes/availability";
+import { activityMiddleware } from "./activity/middleware";
 import { EMAIL_CRON, runEmailCron } from "./email/cron";
 import "./events/subscribers";
 import { ASSISTANT_CRON, runAssistantCron } from "./assistant/cron";
@@ -51,6 +55,8 @@ app.route("/auth", authRoutes);
 app.get("/live", requireUser(), (c) => hubFor(c.env, c.var.user.orgId).fetch(c.req.raw));
 
 const api = new Hono<AppEnv>()
+  // Every write by a signed-in user lands in the Activity Log.
+  .use("*", activityMiddleware())
   .route("/me", meRoutes)
   .route("/sites", siteRoutes)
   .route("/shifts", shiftRoutes)
@@ -66,7 +72,11 @@ const api = new Hono<AppEnv>()
   .route("/sheets", sheetRoutes)
   .route("/whatsapp", whatsappRoutes)
   .route("/portal", portalRoutes)
-  .route("/team", teamRoutes);
+  .route("/team", teamRoutes)
+  .route("/activity", activityRoutes)
+  .route("/notifications", notificationRoutes)
+  .route("/unavailability", unavailabilityRoutes)
+  .route("/schedule", scheduleRoutes);
 app.route("/api", api);
 
 export type Api = typeof api;

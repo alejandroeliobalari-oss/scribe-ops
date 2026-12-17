@@ -19,6 +19,9 @@ const MeetingsPage = lazy(() => import("@/routes/admin/meetings").then((m) => ({
 const TemplatesPage = lazy(() => import("@/routes/admin/templates").then((m) => ({ default: m.TemplatesPage })));
 const MetricsPage = lazy(() => import("@/routes/admin/metrics").then((m) => ({ default: m.MetricsPage })));
 const SettingsPage = lazy(() => import("@/routes/admin/settings").then((m) => ({ default: m.SettingsPage })));
+const ActivityPage = lazy(() => import("@/routes/admin/activity").then((m) => ({ default: m.ActivityPage })));
+const AvailabilityPage = lazy(() => import("@/routes/admin/availability").then((m) => ({ default: m.AvailabilityPage })));
+const PortalAvailabilityPage = lazy(() => import("@/portal/availability").then((m) => ({ default: m.PortalAvailabilityPage })));
 const ReviewPage = lazy(() => import("@/routes/admin/review").then((m) => ({ default: m.ReviewPage })));
 const TasksPage = lazy(() => import("@/routes/admin/tasks").then((m) => ({ default: m.TasksPage })));
 const SharePage = lazy(() => import("@/routes/admin/share").then((m) => ({ default: m.SharePage })));
@@ -73,6 +76,7 @@ export function App() {
                 <Route element={<PortalShell />}>
                   <Route index element={<PortalSchedulePage />} />
                   <Route path="open-shifts" element={<PortalPickupPage />} />
+                  <Route path="availability" element={<PortalAvailabilityPage />} />
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </Route>
               </Routes>
@@ -91,6 +95,8 @@ export function App() {
                 <Route path="meetings" element={<MeetingsPage />} />
                 <Route path="templates" element={<TemplatesPage />} />
                 <Route path="metrics" element={<MetricsPage />} />
+                <Route path="activity" element={<ActivityPage />} />
+                <Route path="availability" element={<AvailabilityPage />} />
                 <Route path="settings" element={<SettingsPage />} />
                 <Route path="share" element={<SharePage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />

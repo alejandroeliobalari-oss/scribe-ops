@@ -1,5 +1,5 @@
 /**
- * Settings > Team: Divisions and the managers who run them (docs/adr/0010).
+ * Settings > Team: Divisions and the managers who run them (docs/adr/0011).
  * Senior roles add Divisions, invite Chief Scribes and pick their Divisions. Sites are put in
  * a Division on the Sites page.
  */

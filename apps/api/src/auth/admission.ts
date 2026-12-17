@@ -1,7 +1,7 @@
 /**
  * Who may sign in. Pure rules, kept apart from I/O so they are easy to test.
  * Any Google account may try (the @scribeamerica.com-only rule was dropped, 2026-12-16);
- * only existing users (managers are invited from Settings > Team, docs/adr/0010), the first
+ * only existing users (managers are invited from Settings > Team, docs/adr/0011), the first
  * manager (a Senior Chief Scribe) and invited Scribes get in. Scribes land in the
  * scribe portal, never the admin app (docs/adr/0009).
  */

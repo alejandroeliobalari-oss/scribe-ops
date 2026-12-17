@@ -9,6 +9,7 @@ import { getGoogleAccessToken, GoogleNotConnectedError } from "../google/token";
 import { db, newId, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { emitLive } from "../live/hub";
+import { MANAGERS, notify } from "../notifications/notify";
 import { extractSuggestions, type AiRunner, type Draft, type Sender, type ShiftRef } from "./extract";
 import { getBodyText, getHeaders, listMessageIds } from "./gmail";
 import { cleanOutput } from "./scrub";
@@ -227,6 +228,16 @@ export async function processInbox(env: Bindings, orgId: string, ai: AiRunner, n
       result.suggestions += saved.length;
       for (const sid of saved) await emitLive(env, orgId, { entity: "suggestion", id: sid, op: "create" });
     }
+
+    if (result.suggestions > 0)
+      await notify(env, {
+        orgId,
+        to: MANAGERS,
+        kind: "suggestions_ready",
+        title: result.suggestions === 1 ? "1 new AI suggestion to review" : `${result.suggestions} new AI suggestions to review`,
+        link: "/review",
+        dedupeKey: `suggestions:${runStartS}`,
+      });
 
     await updateSettings(env, orgId, {
       // Only move the cursor once everything up to now is handled.

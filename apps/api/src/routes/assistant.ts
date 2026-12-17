@@ -1,6 +1,6 @@
 /**
  * The Review Queue and sending LDA Requests change Scribe records, so they need edit_directory
- * (senior roles, docs/adr/0010); every manager can read who is due or leaving. Owned by workstream: AI assistant: LDA, inbox and Review Queue. Review Queue (suggestions), LDA requests, departures. */
+ * (senior roles, docs/adr/0011); every manager can read who is due or leaving. Owned by workstream: AI assistant: LDA, inbox and Review Queue. Review Queue (suggestions), LDA requests, departures. */
 import { Hono } from "hono";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";

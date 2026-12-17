@@ -13,15 +13,37 @@
  *   DELETE /shifts/:id/post          take my Shift back off the board
  *   POST   /shifts/:id/time-off      ask for time off (a Drop Request; same day = call-out)
  *   DELETE /time-off/:id             withdraw my pending Time-Off Request
+ *   GET    /unavailability           my upcoming unavailable days
+ *   POST   /unavailability           mark days I can't work
+ *   DELETE /unavailability/:id
+ *
+ * A pickup that would overlap one of my Shifts is refused (409 conflict); overtime and
+ * Unavailability only warn, and the managers see the warnings in their notification.
  */
 import { Hono, type Context } from "hono";
 import { and, asc, eq, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
-import { isSameDayCallOut, pickupBlock, TimeOffInput, type PortalPickup, type PortalPickups, type PortalShift } from "@scribe-ops/shared";
+import {
+  BLOCKING_WARNINGS,
+  isSameDayCallOut,
+  pickupBlock,
+  TimeOffInput,
+  UnavailabilityInput,
+  type PortalPickup,
+  type PortalPickups,
+  type PortalShift,
+  type ShiftWarning,
+} from "@scribe-ops/shared";
+import { warningsFor, warningsForScribe } from "../shifts/warnings";
+import { notify } from "../notifications/notify";
+import { notifyOpenShift } from "../notifications/subscribers";
+import { shiftLabel } from "../activity/record";
+import { addUnavailability, listUnavailability } from "./availability";
 import { dateIn } from "../assistant/util";
 import { requireUser } from "../auth/session";
 import { db, newId, nowIso, schema } from "../db/client";
 import { emitLive } from "../live/hub";
 import { publish } from "../events/bus";
+import { setActivity } from "../activity/middleware";
 import type { AppEnv } from "../env";
 
 const { shifts, shiftRequests: reqs, dropRequests: drops, sites, providers, scribes } = schema;
@@ -131,12 +153,14 @@ export const portalRoutes = new Hono<AppEnv>()
           .orderBy(asc(reqs.createdAt))
       : [];
     const myReq = new Map(mine.map((r) => [r.shiftId, { id: r.id, status: r.status }]));
+    const warnings = await warningsForScribe(c.env, c.var.user.orgId, scribeId, ids);
     const out: PortalPickup[] = rows.map(({ status, postedById, postedByName, ...r }) => ({
       ...r,
       // A Posted Shift is always asked for, never claimed: the Admin approves handoffs.
       fillMode: status === "assigned" ? "request" : r.fillMode,
       postedBy: status === "assigned" && postedById ? { scribeId: postedById, name: postedByName ?? "A scribe" } : null,
       myRequest: myReq.get(r.id) ?? null,
+      warnings: warnings.get(r.id) ?? [],
     }));
     return c.json({ blocked: null, soloFrom, shifts: out } satisfies PortalPickups);
   })
@@ -171,9 +195,12 @@ export const portalRoutes = new Hono<AppEnv>()
       .where(and(eq(reqs.shiftId, shiftId), eq(reqs.scribeId, scribeId), eq(reqs.status, "pending")))
       .get();
     if (existing) return c.json({ id: existing.id, status: "pending" });
+    const warnings = await warningsFor(c.env, orgId, scribeId, shiftId);
+    if (warnings.some((w) => BLOCKING_WARNINGS.includes(w.kind))) return err(c, 409, "conflict");
     const row = { id: newId("srq"), orgId, shiftId, scribeId, status: "pending" as const };
     await d.insert(reqs).values(row);
     live(c, "shift_request", row.id, "create");
+    tellManagers(c, "pickup_requested", `${c.var.user.name} asked to pick up a shift`, shiftId, warnings);
     return c.json({ id: row.id, status: row.status }, 201);
   })
 
@@ -185,6 +212,8 @@ export const portalRoutes = new Hono<AppEnv>()
     const d = db(c.env.DB);
     const { block } = await blockFor(c, scribeId);
     if (block) return err(c, 403, block);
+    const warnings = await warningsFor(c.env, orgId, scribeId, shiftId);
+    if (warnings.some((w) => BLOCKING_WARNINGS.includes(w.kind))) return err(c, 409, "conflict");
     // One statement: open + First Claim + not over. The first claim wins; later ones match no row.
     const claimed = await d
       .update(shifts)
@@ -204,10 +233,11 @@ export const portalRoutes = new Hono<AppEnv>()
     }
     await d.update(reqs).set({ status: "denied" }).where(and(eq(reqs.shiftId, shiftId), eq(reqs.status, "pending")));
     const ev = { env: c.env, orgId };
-    publish(c.executionCtx, ev, { type: "shift.scribe_changed", shiftId, fromScribeId: null, toScribeId: scribeId });
+    publish(c.executionCtx, ev, { type: "shift.scribe_changed", shiftId, fromScribeId: null, toScribeId: scribeId, actorUserId: c.var.user.userId });
     publish(c.executionCtx, ev, { type: "shift.filled", shiftId, scribeId });
     publish(c.executionCtx, ev, { type: "shift.picked_up", shiftId, scribeId, fromScribeId: null });
     live(c, "shift", shiftId);
+    tellManagers(c, "shift_claimed", `${c.var.user.name} picked up an open shift`, shiftId, warnings);
     return c.json({ shiftId, scribeId });
   })
 
@@ -235,6 +265,8 @@ export const portalRoutes = new Hono<AppEnv>()
       .returning({ id: shifts.id });
     if (!res[0]) return err(c, 409, "not_your_shift");
     live(c, "shift", id);
+    tellManagers(c, "shift_posted", `${c.var.user.name} posted a shift for pickup`, id, []);
+    c.executionCtx.waitUntil(notifyOpenShift(c.env, c.var.user.orgId, id, scribeId));
     return c.json({ id, posted: true });
   })
 
@@ -289,6 +321,13 @@ export const portalRoutes = new Hono<AppEnv>()
     };
     await d.insert(drops).values(row);
     live(c, "drop_request", row.id, "create");
+    tellManagers(
+      c,
+      "time_off_requested",
+      row.isCallOut ? `${c.var.user.name} called out for today` : `${c.var.user.name} asked for time off`,
+      shift.id,
+      [],
+    );
     return c.json({ id: row.id, status: row.status, isCallOut: row.isCallOut }, 201);
   })
 
@@ -302,4 +341,54 @@ export const portalRoutes = new Hono<AppEnv>()
     if (!res[0]) return err(c, 404, "not_found");
     live(c, "drop_request", id);
     return c.body(null, 204);
+  })
+
+  // ---- Unavailability -----------------------------------------------------
+  .get("/unavailability", async (c) => {
+    const scribeId = me(c);
+    if (!scribeId) return c.json([]);
+    return c.json(await listUnavailability(db(c.env.DB), c.var.user.orgId, { scribeId, from: dateIn(new Date()) }));
+  })
+  .post("/unavailability", async (c) => {
+    const scribeId = me(c);
+    if (!scribeId) return err(c, 403, "not_a_scribe");
+    const input = UnavailabilityInput.parse(await c.req.json());
+    if (input.endDate < dateIn(new Date())) return err(c, 400, "in_the_past");
+    const id = await addUnavailability(db(c.env.DB), c.var.user.orgId, scribeId, input);
+    setActivity(c, { entityId: id });
+    c.executionCtx.waitUntil(emitLive(c.env, c.var.user.orgId, { entity: "unavailability", id, op: "create" }));
+    return c.json({ id }, 201);
+  })
+  .delete("/unavailability/:id", async (c) => {
+    const scribeId = me(c);
+    const id = c.req.param("id");
+    const u = schema.unavailability;
+    const res = await db(c.env.DB)
+      .delete(u)
+      .where(and(eq(u.id, id), eq(u.orgId, c.var.user.orgId), eq(u.scribeId, scribeId ?? "")))
+      .returning({ id: u.id, startDate: u.startDate, endDate: u.endDate });
+    if (!res[0]) return err(c, 404, "not_found");
+    const r = res[0];
+    setActivity(c, { subject: `${c.var.user.name}: ${r.startDate === r.endDate ? r.startDate : `${r.startDate} to ${r.endDate}`}` });
+    c.executionCtx.waitUntil(emitLive(c.env, c.var.user.orgId, { entity: "unavailability", id, op: "delete" }));
+    return c.body(null, 204);
   });
+
+/** Tells the managers what a Scribe did, with any Shift Warnings (e.g. overtime). */
+function tellManagers(
+  c: C,
+  kind: "pickup_requested" | "shift_claimed" | "shift_posted" | "time_off_requested",
+  title: string,
+  shiftId: string,
+  warnings: ShiftWarning[],
+) {
+  const { orgId } = c.var.user;
+  const link = kind === "shift_claimed" ? "/" : "/open-shifts";
+  c.executionCtx.waitUntil(
+    (async () => {
+      const label = ((await shiftLabel(db(c.env.DB), orgId, shiftId)) ?? "").replace(/ · [^·]+$/, "");
+      const warn = warnings.length ? ` ⚠ ${warnings.map((w) => w.message).join("; ")}` : "";
+      await notify(c.env, { orgId, to: { managersOfShift: shiftId }, kind, title, body: `${label}${warn}`, link, dedupeKey: `${kind}:${shiftId}:${c.var.user.userId}:${Date.now()}` });
+    })(),
+  );
+}

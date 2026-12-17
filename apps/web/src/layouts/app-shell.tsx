@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useMe } from "@/lib/auth";
 import { post } from "@/lib/api";
+import { NotificationBell } from "@/features/notifications/bell";
 import { cn } from "@/lib/utils";
 import { navFor, type NavGroup, type NavItem } from "@/routes/nav";
 import { ROLE_LABELS } from "@scribe-ops/shared";
@@ -83,7 +84,7 @@ function NavGroups({ groups, isAdmin, onNavigate }: { groups: NavGroup[]; isAdmi
 export function AppShell() {
   const me = useMe();
   // Only managers get this shell; Scribes get the scribe portal (portal/portal-shell.tsx).
-  // Each manager sees the pages their role allows (docs/adr/0010).
+  // Each manager sees the pages their role allows (docs/adr/0011).
   const isAdmin = true;
   const { groups, settings } = navFor(me.permissions);
   const all = [...groups.flatMap((g) => g.items), ...(settings ? [settings] : [])];
@@ -110,8 +111,9 @@ export function AppShell() {
       </a>
 
       <aside className="bg-sidebar border-sidebar-border sticky top-0 hidden h-svh w-56 shrink-0 flex-col border-r md:flex">
-        <div className="flex h-16 shrink-0 items-center px-5">
+        <div className="flex h-16 shrink-0 items-center justify-between pr-3 pl-5">
           <BrandMark className="text-[1.75rem]" />
+          <NotificationBell />
         </div>
         <nav aria-label="Main" className="flex-1 overflow-y-auto px-2 pb-2">
           <NavGroups groups={groups} isAdmin={isAdmin} />
@@ -136,6 +138,8 @@ export function AppShell() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="bg-card/95 supports-[backdrop-filter]:bg-card/80 sticky top-0 z-30 flex h-14 items-center justify-between border-b px-4 pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
           <BrandMark className="text-2xl" />
+          <div className="flex items-center gap-2">
+          <NotificationBell />
           <button
             type="button"
             onClick={() => setSheet(true)}
@@ -144,6 +148,7 @@ export function AppShell() {
           >
             <Avatar name={me.name} />
           </button>
+          </div>
         </header>
         <main
           id="main"

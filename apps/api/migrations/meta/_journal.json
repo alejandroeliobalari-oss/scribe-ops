@@ -57,6 +57,20 @@
       "when": 1797466105515,
       "tag": "0007_scribe_portal",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1797466648676,
+      "tag": "0008_activity_notifications_availability",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1797467407437,
+      "tag": "0009_divisions_manager_roles",
+      "breakpoints": true
     }
   ]
 }

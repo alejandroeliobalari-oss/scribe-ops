@@ -8,6 +8,7 @@ import { db, newId, schema } from "../db/client";
 import type { AppEnv } from "../env";
 import { decideAdmission } from "./admission";
 import { createSession, destroySession } from "./session";
+import { recordActivity } from "../activity/record";
 
 const STATE_COOKIE = "so_oauth_state";
 const VERIFIER_COOKIE = "so_oauth_verifier";
@@ -110,6 +111,7 @@ export const authRoutes = new Hono<AppEnv>()
     });
     if (!result.ok) return c.redirect(`${c.env.APP_URL}/login?error=${result.reason}`);
     await createSession(c, result.userId);
+    c.executionCtx.waitUntil(logSignIn(c, result.userId));
     return c.redirect(c.env.APP_URL);
   })
   /** Local development only: sign in as an email without Google. Disabled unless DEV_LOGIN=1. */
@@ -124,9 +126,25 @@ export const authRoutes = new Hono<AppEnv>()
     });
     if (!result.ok) return c.json({ error: result.reason }, 403);
     const token = await createSession(c, result.userId);
+    c.executionCtx.waitUntil(logSignIn(c, result.userId));
     return c.json({ ok: true, token });
   })
   .post("/logout", async (c) => {
     await destroySession(c);
     return c.json({ ok: true });
   });
+
+/** Sign-ins go in the Activity Log too. */
+async function logSignIn(c: Context<AppEnv>, userId: string) {
+  const u = await db(c.env.DB).select().from(schema.users).where(eq(schema.users.id, userId)).get();
+  if (!u) return;
+  await recordActivity(c.env, {
+    orgId: u.orgId,
+    actor: { type: u.role === "scribe" ? "scribe" : "admin", userId: u.id, name: u.name },
+    action: "session.sign_in",
+    entityType: "session",
+    entityId: null,
+    summary: "Signed in",
+    subject: null,
+  });
+}

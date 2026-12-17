@@ -1,5 +1,5 @@
 /**
- * Manager roles and what each may do (docs/adr/0010). Pure rules shared by the API
+ * Manager roles and what each may do (docs/adr/0011). Pure rules shared by the API
  * (which enforces them) and the web app (which hides what a user can't use).
  *
  * - Senior Account Manager: oversees everything; full access.

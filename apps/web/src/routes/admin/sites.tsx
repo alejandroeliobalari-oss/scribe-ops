@@ -34,7 +34,7 @@ export function SitesPage() {
   const canEdit = useCan("edit_directory");
   const divisions = useDivisions();
   const divisionName = new Map((divisions.data ?? []).map((d) => [d.id, d.name]));
-  // Sites grouped by Division (docs/adr/0010), Divisions in name order, then Sites with none.
+  // Sites grouped by Division (docs/adr/0011), Divisions in name order, then Sites with none.
   const grouped = [
     ...(divisions.data ?? []).map((d) => ({ key: d.id, label: d.name, sites: (sites.data ?? []).filter((s) => s.divisionId === d.id) })),
     { key: "none", label: "Not in a division", sites: (sites.data ?? []).filter((s) => !s.divisionId || !divisionName.has(s.divisionId)) },

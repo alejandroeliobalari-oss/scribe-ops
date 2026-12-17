@@ -165,7 +165,7 @@ export function ProvidersPage() {
 
 function ProviderForm({ provider, onDone }: { provider?: DirectoryProvider; onDone: (createdId?: string) => void }) {
   const sites = useSites();
-  // Chief Scribes see the record read-only and suggest changes instead (docs/adr/0010).
+  // Chief Scribes see the record read-only and suggest changes instead (docs/adr/0011).
   const canEdit = useCan("edit_directory");
   const [form, setForm] = useState({
     name: provider?.name ?? "",

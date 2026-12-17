@@ -1,5 +1,5 @@
 /**
- * Divisions and the management team (docs/adr/0010). Mounted at /api/team:
+ * Divisions and the management team (docs/adr/0011). Mounted at /api/team:
  *   GET    /divisions             every manager: Divisions with their Sites and Chief Scribes
  *   POST   /divisions             team: { name }
  *   PATCH  /divisions/:id         team: { name }

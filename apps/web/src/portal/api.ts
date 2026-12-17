@@ -39,6 +39,8 @@ const MESSAGES: Record<string, string> = {
   not_your_shift: "This shift isn't yours anymore.",
   shift_over: "This shift has already ended.",
   not_found: "Not found. It may have been removed.",
+  conflict: "This overlaps another shift you're on.",
+  in_the_past: "Pick today or a later day.",
 };
 
 export function portalError(e: unknown): string | null {

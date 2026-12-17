@@ -1,5 +1,5 @@
 /**
- * Division scoping (docs/adr/0010). Senior roles see every Site; a Chief Scribe only the
+ * Division scoping (docs/adr/0011). Senior roles see every Site; a Chief Scribe only the
  * Sites in the Divisions they manage. Every admin route that reads or changes Site-bound data
  * (Shifts, Weekly Patterns, Open Shifts, requests, Tasks, Providers) filters with these.
  * Out-of-scope rows answer 404, so a Chief Scribe can't probe other Divisions.

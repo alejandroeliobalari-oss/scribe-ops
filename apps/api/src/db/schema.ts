@@ -42,7 +42,7 @@ export const sessions = sqliteTable("sessions", {
   expiresAt: integer("expires_at").notNull(),
 });
 
-/** A group of Sites run by one or more Chief Scribes (docs/adr/0010). */
+/** A group of Sites run by one or more Chief Scribes (docs/adr/0011). */
 export const divisions = sqliteTable("divisions", {
   id: id(),
   orgId: orgId(),
@@ -251,7 +251,7 @@ export const tasks = sqliteTable(
     details: text("details"),
     status: text("status", { enum: ["open", "done", "dismissed"] }).notNull().default("open"),
     dueDate: text("due_date"),
-    /** change_request: a Chief Scribe asked a senior role to update Sites, Providers or Scribes (docs/adr/0010). */
+    /** change_request: a Chief Scribe asked a senior role to update Sites, Providers or Scribes (docs/adr/0011). */
     source: text("source", { enum: ["manual", "email", "whatsapp", "change_request"] }).notNull().default("manual"),
     /** The manager who created it by hand or as a Change Request; null for automatic Tasks. */
     createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
@@ -486,3 +486,79 @@ export const sheetProvenance = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.target, t.entityId, t.field] }), index("sheet_provenance_org_idx").on(t.orgId)],
 );
+
+/**
+ * Activity Log: every change anyone makes, and what the system does on its own
+ * (emails, automations). Written by activity/middleware.ts for API writes and by
+ * activity/record.ts elsewhere. Stores names of changed fields, never their values,
+ * and never patient information (docs/adr/0004).
+ */
+export const activityLog = sqliteTable(
+  "activity_log",
+  {
+    id: id(),
+    orgId: orgId(),
+    actorType: text("actor_type", { enum: ["admin", "scribe", "system", "public"] }).notNull(),
+    /** The signed-in user who acted; null for the system and public pages. */
+    actorUserId: text("actor_user_id").references(() => users.id, { onDelete: "set null" }),
+    /** Name at the time, so the entry still reads right if the user is renamed or removed. */
+    actorName: text("actor_name").notNull(),
+    /** Stable key, e.g. "shift.update" or "portal.pickup.claim". */
+    action: text("action").notNull(),
+    entityType: text("entity_type").notNull(),
+    entityId: text("entity_id"),
+    summary: text("summary").notNull(),
+    /** What it was about, resolved at write time, e.g. "Dr. Lee · Mon Dec 18 · Sam Rivera". */
+    subject: text("subject"),
+    fields: text("fields", { mode: "json" }).$type<string[]>().notNull().default(sql`'[]'`),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("activity_org_created_idx").on(t.orgId, t.createdAt),
+    index("activity_entity_idx").on(t.orgId, t.entityType, t.entityId),
+  ],
+);
+
+/** In-app notifications, one row per recipient (the bell). */
+export const notifications = sqliteTable(
+  "notifications",
+  {
+    id: id(),
+    orgId: orgId(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    title: text("title").notNull(),
+    body: text("body"),
+    link: text("link"),
+    /** Same key for the same user = one notification, even if two code paths raise it. */
+    dedupeKey: text("dedupe_key"),
+    readAt: text("read_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("notifications_user_created_idx").on(t.userId, t.createdAt),
+    uniqueIndex("notifications_user_dedupe_uq").on(t.userId, t.dedupeKey),
+  ],
+);
+
+/** Days a Scribe can't work (Unavailability). Warned about when they're given a Shift. */
+export const unavailability = sqliteTable(
+  "unavailability",
+  {
+    id: id(),
+    orgId: orgId(),
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    startDate: text("start_date").notNull(),
+    endDate: text("end_date").notNull(),
+    note: text("note"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("unavailability_scribe_idx").on(t.scribeId, t.startDate)],
+);
+
+/** Settings > Schedule: overtime limits for Shift Warnings. One row per org, created on first save. */
+export const scheduleSettings = sqliteTable("schedule_settings", {
+  orgId: text("org_id").primaryKey().references(() => orgs.id),
+  weeklyHoursLimit: integer("weekly_hours_limit").notNull().default(40),
+  dailyHoursLimit: integer("daily_hours_limit"),
+});

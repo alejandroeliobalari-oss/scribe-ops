@@ -6,7 +6,7 @@ import { z } from "zod";
 
 /**
  * Who a user is in Roster. Scribes only use the scribe portal (docs/adr/0009); the three
- * manager roles use the admin app, with what they may do and see set in access.ts (docs/adr/0010).
+ * manager roles use the admin app, with what they may do and see set in access.ts (docs/adr/0011).
  */
 export const ROLES = ["account_manager", "senior_chief", "chief_scribe", "scribe"] as const;
 export const Role = z.enum(ROLES);

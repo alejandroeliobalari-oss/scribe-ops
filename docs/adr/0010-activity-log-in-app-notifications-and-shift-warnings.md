@@ -1,0 +1,9 @@
+# One Activity Log for every write, in-app notifications, and Shift Warnings
+
+To replace Humanity, Ale asked (2026-12-17) for an audit log of everything, notifications, availability dates, and overtime and conflict warnings.
+
+**Activity Log.** An API middleware records every successful POST, PUT, PATCH or DELETE by a signed-in user, so a new route is logged without anyone remembering to. A route can make its entry more specific with setActivity(); otherwise the entry comes from a table of route patterns, and an unknown route is still logged as "other". Things no signed-in user did (automatic emails, public booking pages, sign-ins) call recordActivity() directly. Each entry stores who acted (user id plus the name at the time), a readable summary, what it was about resolved to names at write time, and the names of the fields an edit sent, never their values (docs/adr/0004). Admins read it on the Activity page.
+
+**Notifications.** In-app only for now (Ale's choice), as a bell with an unread count for Admins and Scribes; phone push comes with the iOS and Android apps. notify() resolves recipients by role or by Scribe in one place, so new manager roles only change that function. A unique (user, dedupe key) index stops two code paths from raising the same notification twice. Schedule changes come from domain events; requests, denials and posts come from the routes that make them. A user is never notified about their own action.
+
+**Shift Warnings.** One pure function, shiftWarnings(), checks a Shift against the Scribe's other Shifts (conflict), their Unavailability, their Last Day Available, and the overtime limits in Settings > Schedule (40 hours a Sunday-to-Saturday week by default, optional daily limit; Ale chose a setting). A conflict blocks a portal pickup; everything else only warns, in the shift dialog, on pickup requests the Admin approves, in the portal, and in the managers' notification when a Scribe picks something up.

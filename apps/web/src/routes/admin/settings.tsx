@@ -1,11 +1,12 @@
 /**
  * Owned by workstream: Email automation and intro meetings.
  * Settings page. Each module adds its own section component below; each shows only to
- * managers with the matching permission (docs/adr/0010).
+ * managers with the matching permission (docs/adr/0011).
  */
 import { PageHeader } from "@/components/placeholder-page";
 import { EmailSettingsSection } from "@/components/email/email-settings";
 import { AssistantSettingsCard } from "@/components/assistant/assistant-settings-card";
+import { ScheduleSettingsCard } from "@/features/availability/schedule-settings-card";
 import { TeamSettings } from "@/features/team/team-settings";
 import { useCan } from "@/lib/auth";
 
@@ -14,8 +15,17 @@ export function SettingsPage() {
   const team = useCan("team");
   return (
     <div className="space-y-6">
-      <PageHeader title="Settings" description="Divisions and managers, your Google connection, which emails go out on their own, Booking Link hours, and the assistant." />
+      <PageHeader
+        title="Settings"
+        description="Divisions and managers, overtime limits, your Google connection, which emails go out on their own, Booking Link hours, and the assistant."
+      />
       {team && <TeamSettings />}
+      {settings && (
+        <section className="space-y-4">
+          <h2 id="schedule" className="scroll-mt-6 text-base font-semibold">Schedule</h2>
+          <ScheduleSettingsCard />
+        </section>
+      )}
       {settings && <EmailSettingsSection />}
       {settings && (
         <section className="space-y-4">

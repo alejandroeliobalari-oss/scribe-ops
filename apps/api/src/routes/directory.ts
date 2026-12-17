@@ -1,7 +1,7 @@
 /**
  * Owned by workstream: Directories, documents and metrics. Scribe and Provider directories, Site Training.
  * Every manager can read them (Chief Scribes see only Providers at their Sites); changing them
- * needs edit_directory (senior roles, docs/adr/0010). Chief Scribes send Change Requests instead.
+ * needs edit_directory (senior roles, docs/adr/0011). Chief Scribes send Change Requests instead.
  */
 import { Hono } from "hono";
 import { and, asc, count, eq, inArray } from "drizzle-orm";

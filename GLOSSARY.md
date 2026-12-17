@@ -5,8 +5,28 @@ The admin side of running a team of medical scribes across several sites: who wo
 ## People
 
 **Admin**:
-A person who manages scribes, shifts and providers in the app (today: the scribe manager).
-_Avoid_: Manager, lead, user
+Any of the three manager roles below, when the role doesn't matter: someone who uses the admin app rather than the Scribe Portal (docs/adr/0011).
+_Avoid_: Lead, user
+
+**Senior Account Manager**:
+Oversees everything. Sees every Division and can do everything in the app.
+_Avoid_: Account manager, owner, super admin
+
+**Senior Chief Scribe**:
+Manages the Chief Scribes, Sites, the Scribe roster, Site Training and Provider assignments, settings and the team. Sees every Division.
+_Avoid_: Head scribe, lead chief
+
+**Chief Scribe**:
+Runs scheduling for the Divisions they manage (one person may manage several). Sees directories read-only and sends Change Requests.
+_Avoid_: Division lead, supervisor
+
+**Division**:
+A group of Sites run by one or more Chief Scribes. ScribeAmerica has six.
+_Avoid_: Region, area, group
+
+**Change Request**:
+A Chief Scribe's note that a Site, Provider or Scribe needs updating (e.g. a provider's schedule changed). Becomes a Task for the senior roles.
+_Avoid_: Ticket, edit request
 
 **Scribe**:
 A ScribeAmerica employee who documents for a Provider during a Shift. Signs in with Google to the Scribe Portal only (docs/adr/0009); reached at a personal email and on WhatsApp.
@@ -144,6 +164,22 @@ The tab and cell a value came from, e.g. "Active Scribes!G3". Every value in a S
 **Sheet Preview**:
 The new and changed Sites, Providers and Scribes the Sheet Sources would bring in, each value with its Provenance. Nothing changes until the Admin applies it.
 _Avoid_: Sync, auto-import
+
+**Activity Log**:
+Every change anyone made in Roster (who, when, what it was about, which fields), plus what Roster did on its own, such as automatic emails. Never stores field values or patient information.
+_Avoid_: Audit trail, history, event log
+
+**Notification**:
+An in-app message under the bell, for one user. Admins hear about pickup requests, claims, Posted Shifts and time-off requests; Scribes hear about shifts added to or taken off their schedule, new Open Shifts, and denied requests.
+_Avoid_: Alert, push
+
+**Unavailability**:
+Days a Scribe can't work, entered by the Scribe in the portal or by the Admin. Shown as a Shift Warning, never a block.
+_Avoid_: Availability, blackout dates, time off (time off is a Drop Request on a Shift they already have)
+
+**Shift Warning**:
+What giving a Shift to a Scribe would mean: a conflict with another of their Shifts, Unavailability, a date after their Last Day Available, or overtime past the limits in Settings > Schedule. A conflict blocks a portal pickup; the rest only warn.
+_Avoid_: Validation, error
 
 **Not in Sheet**:
 Flag on a Site, Provider or Scribe that was matched to a Sheet Source before and is missing from it now. Never deactivated automatically.

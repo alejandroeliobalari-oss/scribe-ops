@@ -29,6 +29,9 @@ import { db, newId, nowIso, schema } from "../db/client";
 import { emitLive } from "../live/hub";
 import { publish } from "../events/bus";
 import type { AppEnv } from "../env";
+import { warningsForScribe } from "../shifts/warnings";
+import { notify } from "../notifications/notify";
+import { shiftLabel } from "../activity/record";
 
 const { shifts, shiftRequests: reqs, dropRequests: drops, sites, providers, scribes, automationLog } = schema;
 
@@ -92,7 +95,7 @@ export const openShiftRoutes = new Hono<AppEnv>()
   })
 
   .get("/requests", requireAdmin(), async (c) => {
-    const rows: ShiftRequestView[] = await db(c.env.DB)
+    const rows = await db(c.env.DB)
       .select({
         id: reqs.id,
         shiftId: reqs.shiftId,
@@ -106,7 +109,15 @@ export const openShiftRoutes = new Hono<AppEnv>()
       .innerJoin(shifts, eq(shifts.id, reqs.shiftId))
       .where(and(eq(reqs.orgId, c.var.user.orgId), eq(reqs.status, "pending"), openOrPosted, notOver, await siteFilter(c, shifts.siteId)))
       .orderBy(asc(reqs.createdAt));
-    return c.json(rows);
+    // Shift Warnings per request, loading each Scribe's schedule once.
+    const byScribe = new Map<string, string[]>();
+    for (const r of rows) byScribe.set(r.scribeId, [...(byScribe.get(r.scribeId) ?? []), r.shiftId]);
+    const warnings = new Map<string, Map<string, ShiftRequestView["warnings"]>>();
+    await Promise.all(
+      [...byScribe].map(async ([scribeId, ids]) => warnings.set(scribeId, await warningsForScribe(c.env, c.var.user.orgId, scribeId, ids))),
+    );
+    const body: ShiftRequestView[] = rows.map((r) => ({ ...r, warnings: warnings.get(r.scribeId)?.get(r.shiftId) ?? [] }));
+    return c.json(body);
   })
 
   .patch("/:id/fill-mode", requireAdmin(), async (c) => {
@@ -160,13 +171,15 @@ export const openShiftRoutes = new Hono<AppEnv>()
       .returning({ id: shifts.id });
     if (!filled[0]) return err(c, 409, "already_filled");
 
-    await d.batch([
+    const [, declined] = await d.batch([
       d.update(reqs).set({ status: "approved" }).where(eq(reqs.id, req.id)),
       d
         .update(reqs)
         .set({ status: "denied" })
-        .where(and(eq(reqs.shiftId, req.shiftId), eq(reqs.status, "pending"), ne(reqs.id, req.id))),
+        .where(and(eq(reqs.shiftId, req.shiftId), eq(reqs.status, "pending"), ne(reqs.id, req.id)))
+        .returning({ scribeId: reqs.scribeId }),
     ]);
+    if (declined.length) tellDenied(c, declined.map((r) => r.scribeId), req.shiftId, "request_denied", "Your pickup request went to another scribe");
     afterFilled(c, req.shiftId, req.scribeId, fromScribeId);
     live(c, "shift_request", req.id);
     return c.json({ shiftId: req.shiftId, scribeId: req.scribeId });
@@ -181,8 +194,9 @@ export const openShiftRoutes = new Hono<AppEnv>()
       .update(reqs)
       .set({ status: "denied" })
       .where(and(eq(reqs.id, id), eq(reqs.orgId, c.var.user.orgId), eq(reqs.status, "pending")))
-      .returning({ id: reqs.id });
+      .returning({ id: reqs.id, scribeId: reqs.scribeId, shiftId: reqs.shiftId });
     if (!res[0]) return err(c, 404, "not_found");
+    tellDenied(c, [res[0].scribeId], res[0].shiftId, "request_denied", "Your pickup request was not approved");
     live(c, "shift_request", id);
     return c.body(null, 204);
   })
@@ -255,8 +269,9 @@ export const openShiftRoutes = new Hono<AppEnv>()
       .update(drops)
       .set({ status: "denied" })
       .where(and(eq(drops.id, id), eq(drops.orgId, c.var.user.orgId), eq(drops.status, "pending")))
-      .returning({ id: drops.id });
+      .returning({ id: drops.id, scribeId: drops.scribeId, shiftId: drops.shiftId });
     if (!res[0]) return err(c, 404, "not_found");
+    tellDenied(c, [res[0].scribeId], res[0].shiftId, "time_off_denied", "Your time-off request was not approved");
     live(c, "drop_request", id);
     return c.body(null, 204);
   })
@@ -284,4 +299,15 @@ function afterFilled(c: C, shiftId: string, scribeId: string, fromScribeId: stri
   // The Scribe asked for this Shift: confirmation to them, and a note to whoever Posted it.
   publish(c.executionCtx, ev, { type: "shift.picked_up", shiftId, scribeId, fromScribeId });
   live(c, "shift", shiftId);
+}
+
+/** Tells Scribes their request was turned down. */
+function tellDenied(c: C, scribeIds: string[], shiftId: string, kind: "request_denied" | "time_off_denied", title: string) {
+  const { orgId } = c.var.user;
+  c.executionCtx.waitUntil(
+    (async () => {
+      const label = ((await shiftLabel(db(c.env.DB), orgId, shiftId)) ?? "").replace(/ · [^·]+$/, "");
+      await notify(c.env, { orgId, to: { scribeIds }, kind, title, body: label, link: kind === "request_denied" ? "/open-shifts" : "/", dedupeKey: `${kind}:${shiftId}:${Date.now()}` });
+    })(),
+  );
 }

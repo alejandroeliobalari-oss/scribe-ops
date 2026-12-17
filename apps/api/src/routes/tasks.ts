@@ -10,6 +10,7 @@ import { db, nowIso, schema } from "../db/client";
 import { emitLive } from "../live/hub";
 import type { AppEnv, Bindings } from "../env";
 import { createTask } from "../assistant/apply";
+import { SENIOR_MANAGERS, notify } from "../notifications/notify";
 
 const t = schema.tasks;
 
@@ -32,7 +33,7 @@ async function checkLinks(env: Bindings, orgId: string, input: { scribeId?: stri
 type TaskRow = typeof t.$inferSelect;
 
 /**
- * Which Tasks a manager sees (docs/adr/0010). Senior roles see all. A Chief Scribe sees the
+ * Which Tasks a manager sees (docs/adr/0011). Senior roles see all. A Chief Scribe sees the
  * Tasks they created, and Tasks linked to a Shift at one of their Sites or (with no Shift)
  * to a Provider who works at one of their Sites.
  */
@@ -157,6 +158,18 @@ export const taskRoutes = new Hono<AppEnv>()
       c.var.user.userId,
     );
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "task", id: row.id, op: "create" }));
+    c.executionCtx.waitUntil(
+      notify(c.env, {
+        orgId,
+        to: SENIOR_MANAGERS,
+        kind: "change_requested",
+        title: `${c.var.user.name} suggested a change`,
+        body: row.title,
+        link: "/tasks",
+        dedupeKey: `change_requested:${row.id}`,
+        exceptUserId: c.var.user.userId,
+      }),
+    );
     return c.json(row, 201);
   })
   .patch("/:id", requireAdmin(), async (c) => {
