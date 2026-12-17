@@ -7,6 +7,7 @@
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { pickupBlock, shiftPerks } from "@scribe-ops/shared";
 import { subscribe } from "../events/bus";
+import { scribesForSite } from "../clients/wall";
 import { db, schema } from "../db/client";
 import { dateIn } from "../assistant/util";
 import { shiftLabel } from "../activity/record";
@@ -72,6 +73,7 @@ export async function notifyOpenShift(env: Bindings, orgId: string, shiftId: str
       language: sql<string | null>`coalesce(${schema.shifts.language}, ${schema.providers.language})`,
       genderPreference: sql<"female" | "male" | null>`coalesce(${schema.shifts.genderPreference}, ${schema.providers.genderPreference})`,
       forTimeOff: schema.shifts.timeOffRequestId,
+      siteId: schema.shifts.siteId,
     })
     .from(schema.shifts)
     .innerJoin(schema.providers, eq(schema.providers.id, schema.shifts.providerId))
@@ -85,7 +87,9 @@ export async function notifyOpenShift(env: Bindings, orgId: string, shiftId: str
     .select({ id: schema.scribes.id, active: schema.scribes.active, soloFrom: schema.scribes.soloFrom, onProbation: schema.scribes.onProbation })
     .from(schema.scribes)
     .where(and(eq(schema.scribes.orgId, orgId), isNotNull(schema.scribes.userId)));
-  const eligible = scribes.filter((s) => s.id !== postedByScribeId && !pickupBlock(s, today)).map((s) => s.id);
+  // The client wall (docs/adr/0035): only Scribes of the Site's Client hear about it.
+  const reach = await scribesForSite(d, orgId, shift.siteId);
+  const eligible = scribes.filter((s) => s.id !== postedByScribeId && !pickupBlock(s, today) && (reach === "all" || reach.has(s.id))).map((s) => s.id);
   if (!eligible.length) return;
   const label = ((await shiftLabel(d, orgId, shiftId)) ?? "").replace(/ · [^·]+$/, "");
   const poster = postedByScribeId

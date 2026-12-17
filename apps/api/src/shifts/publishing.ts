@@ -8,6 +8,7 @@
  */
 import { and, eq, inArray, isNotNull, lt, max, ne, sql } from "drizzle-orm";
 import { addDays, localDate, pickupBlock, type PublishResult, type PublishingState } from "@scribe-ops/shared";
+import { scribesForSite } from "../clients/wall";
 import { db, schema, type DB } from "../db/client";
 import type { Bindings } from "../env";
 import { dateIn } from "../assistant/util";
@@ -116,7 +117,11 @@ export async function announcePublished(
       .select({ id: schema.scribes.id, active: schema.scribes.active, soloFrom: schema.scribes.soloFrom, onProbation: schema.scribes.onProbation })
       .from(schema.scribes)
       .where(and(eq(schema.scribes.orgId, orgId), isNotNull(schema.scribes.userId)));
-    const eligible = scribes.filter((s) => !pickupBlock(s, today)).map((s) => s.id);
+    // The client wall (docs/adr/0035): only Scribes who can see at least one of the new Open Shifts.
+    const openSites = [...new Set((await d.select({ siteId: schema.shifts.siteId }).from(schema.shifts).where(inArray(schema.shifts.id, e.openShiftIds.slice(0, 90)))).map((r) => r.siteId))];
+    const reaches = await Promise.all(openSites.map((siteId) => scribesForSite(d, orgId, siteId)));
+    const reach = reaches.some((r) => r === "all") ? "all" : new Set(reaches.flatMap((r) => (r === "all" ? [] : [...r])));
+    const eligible = scribes.filter((s) => !pickupBlock(s, today) && (reach === "all" || reach.has(s.id))).map((s) => s.id);
     if (eligible.length) {
       const n = e.openShiftIds.length;
       await notify(env, {

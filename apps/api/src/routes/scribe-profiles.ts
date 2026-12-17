@@ -17,6 +17,7 @@ import { requireAdmin } from "../auth/session";
 import { requireFlag } from "../ops/flags";
 import { setActivity } from "../activity/middleware";
 import type { AppEnv } from "../env";
+import { visibleScribeIds } from "../clients/wall";
 import { createChangeRequest, decideChangeRequest, listChangeRequests, mayEditScribe, scribeProfile, withdrawChangeRequest } from "../scribe-profiles/service";
 import { db } from "../db/client";
 import { divisionIdsOf, loadScribe } from "../scribe-profiles/service";
@@ -62,6 +63,8 @@ export const scribeProfileRoutes = new Hono<AppEnv>()
     return ok ? c.body(null, 204) : c.json({ error: "not_found" }, 404);
   })
   .get("/:id", async (c) => {
+    const seen = await visibleScribeIds(db(c.env.DB), c.var.user); // the client wall (docs/adr/0035)
+    if (seen !== "all" && !seen.has(c.req.param("id"))) return c.json({ error: "not_found" }, 404);
     const p = await scribeProfile(c, c.req.param("id"));
     return p ? c.json(p) : c.json({ error: "not_found" }, 404);
   });

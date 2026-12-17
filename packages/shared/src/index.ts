@@ -30,6 +30,7 @@ export * from "./time-cards";
 export * from "./admin-tools";
 export * from "./client-reports";
 export * from "./payroll";
+export * from "./client-wall";
 export * from "./scribe-profiles";
 export * from "./chat";
 export * from "./talent";

@@ -76,13 +76,15 @@ describe("scribe profiles and change requests", () => {
     expect((await call("senior", "PATCH", "/directory/scribes/scr_none", { divisionIds: [] })).json.divisionIds).toEqual([]);
   });
 
-  it("shows a profile to every manager, with whether they may edit", async () => {
-    const north = await call("north", "GET", "/scribe-profiles/scr_kim");
-    expect(north.status).toBe(200);
-    expect(north.json).toMatchObject({ name: "Taylor Kim", divisions: [{ id: "div_s", name: "South" }], canEdit: false, canSetDivision: false });
-    expect(north.json.divisionChiefs).toEqual([{ userId: "usr_south", name: "Chief South" }]);
-    expect(north.json.sites.map((s: { name: string }) => s.name)).toEqual(["North Clinic"]);
-    expect((await call("south", "GET", "/scribe-profiles/scr_kim")).json.canEdit).toBe(true);
+  it("shows a profile to the managers of the scribe's divisions, with whether they may edit", async () => {
+    // Chief Scribes only see their own Divisions' Scribes (Ale, 2026-12-17; docs/adr/0035).
+    expect((await call("north", "GET", "/scribe-profiles/scr_kim")).status).toBe(404);
+    expect((await call("north", "GET", "/directory/scribes")).json.map((s: { id: string }) => s.id).sort()).toEqual(["scr_both", "scr_sam"]);
+    const south = await call("south", "GET", "/scribe-profiles/scr_kim");
+    expect(south.status).toBe(200);
+    expect(south.json).toMatchObject({ name: "Taylor Kim", divisions: [{ id: "div_s", name: "South" }], canEdit: true, canSetDivision: false });
+    expect(south.json.divisionChiefs).toEqual([{ userId: "usr_south", name: "Chief South" }]);
+    expect(south.json.sites.map((s: { name: string }) => s.name)).toEqual(["North Clinic"]);
     expect((await call("senior", "GET", "/scribe-profiles/scr_kim")).json).toMatchObject({ canEdit: true, canSetDivision: true });
     expect((await call("sam", "GET", "/scribe-profiles/scr_kim")).status).toBe(403);
   });
