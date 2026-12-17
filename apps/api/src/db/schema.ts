@@ -83,9 +83,9 @@ export const providers = sqliteTable("providers", {
   email: text("email"),
   phone: text("phone"),
   specialty: text("specialty"),
-  /** Language the Provider needs the Scribe to speak, e.g. "Spanish". Information only. */
+  /** Language the Provider needs the Scribe to speak, e.g. "Spanish". Limits portal pickups (docs/adr/0014). */
   language: text("language"),
-  /** Scribe gender the Provider prefers. Information only, never a pickup block (see docs/adr/0012). */
+  /** Scribe gender the Provider prefers. Scribes who don't match can't pick up in the portal (docs/adr/0014). */
   genderPreference: text("gender_preference", { enum: ["female", "male"] }),
   createdAt: createdAt(),
 });

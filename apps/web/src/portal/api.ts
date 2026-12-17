@@ -107,6 +107,7 @@ const MESSAGES: Record<string, string> = {
   shift_over: "This shift has already ended.",
   not_found: "Not found. It may have been removed.",
   conflict: "This overlaps another shift you're on.",
+  needs: "This provider needs a scribe with a language or gender that isn't on your record. Ask your chief scribe if that's wrong.",
   in_the_past: "Pick today or a later day.",
   end_before_start: "The last day is before the first day.",
   loa_required: "Time off of 30 days or more is a leave of absence. Please complete a LOA request in Workday.",

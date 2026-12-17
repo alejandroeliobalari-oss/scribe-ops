@@ -69,9 +69,9 @@ export const ProviderInput = z.object({
   siteIds: z.array(id).default([]),
   /** The Division whose Chief Scribes run this Provider's Shifts; null = senior roles only (docs/adr/0011). */
   divisionId: id.nullable().optional(),
-  /** Language the Scribe should speak, e.g. "Spanish". Information only. */
+  /** Language the Scribe should speak, e.g. "Spanish". Limits portal pickups (docs/adr/0014). */
   language: z.string().trim().max(40).nullable().optional(),
-  /** Scribe gender the Provider prefers. Information only, never a pickup block (docs/adr/0012). */
+  /** Scribe gender the Provider prefers. Limits portal pickups (docs/adr/0014). */
   genderPreference: z.enum(["female", "male"]).nullable().optional(),
 });
 export const Provider = ProviderInput.extend({ id, orgId: id });

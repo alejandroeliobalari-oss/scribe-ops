@@ -199,6 +199,8 @@ export const ES: Record<string, string> = {
   "This shift has already ended.": "Este turno ya terminó.",
   "Not found. It may have been removed.": "No se encontró. Puede que lo hayan quitado.",
   "This overlaps another shift you're on.": "Se cruza con otro turno que ya tienes.",
+  "This provider needs a scribe with a language or gender that isn't on your record. Ask your chief scribe if that's wrong.":
+    "Este proveedor necesita un scribe con un idioma o género que no está en tu registro. Si es un error, avisa a tu chief scribe.",
   "Pick today or a later day.": "Elige hoy o un día posterior.",
   "The last day is before the first day.": "El último día es anterior al primero.",
   "Time off of 30 days or more is a leave of absence. Please complete a LOA request in Workday.": "Una ausencia de 30 días o más es una licencia. Completa una solicitud de LOA en Workday.",

@@ -326,7 +326,7 @@ function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (cre
               </NativeSelect>
             </Field>
             <p id="s-match-hint" className="text-muted-foreground col-span-2 -mt-1 text-xs">
-              Used only to match providers who need a language or prefer a scribe's gender. A mismatch shows a warning; it never blocks.
+              Used only to match providers who need a language or prefer a scribe's gender. Scribes who don't match can't pick up those shifts in the portal; you can still assign them.
             </p>
           </div>
           <label className="flex items-start gap-2 text-sm">

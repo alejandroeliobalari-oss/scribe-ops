@@ -18,7 +18,8 @@
  *                                    weekly unavailability, time off preview: see portal/extras.ts
  *
  * A Shift Posted for a Short Notice Time Off Request is taken with /claim, no approval.
- * A pickup that would overlap one of my Shifts is refused (409 conflict); overtime and
+ * A pickup that would overlap one of my Shifts is refused (409 conflict), and so is one whose
+ * Provider needs a language or gender I don't match (409 needs, ADR 0014); overtime and
  * time off only warn, and the managers see the warnings in their notification.
  */
 import { Hono, type Context } from "hono";
@@ -213,6 +214,9 @@ export const portalRoutes = new Hono<AppEnv>()
     if (existing) return c.json({ id: existing.id, status: "pending" });
     const warnings = await warningsFor(c.env, orgId, scribeId, shiftId);
     if (warnings.some((w) => BLOCKING_WARNINGS.includes(w.kind))) return err(c, 409, "conflict");
+    // Provider needs (Spanish speaker, gender preference) limit portal pickups; admins can still assign anyone.
+    const need = warnings.find((w) => w.kind === "needs");
+    if (need) return err(c, 409, "needs", need.message);
     const row = { id: newId("srq"), orgId, shiftId, scribeId, status: "pending" as const };
     await d.insert(reqs).values(row);
     live(c, "shift_request", row.id, "create");
@@ -230,6 +234,9 @@ export const portalRoutes = new Hono<AppEnv>()
     if (block) return err(c, 403, block);
     const warnings = await warningsFor(c.env, orgId, scribeId, shiftId);
     if (warnings.some((w) => BLOCKING_WARNINGS.includes(w.kind))) return err(c, 409, "conflict");
+    // Provider needs (Spanish speaker, gender preference) limit portal pickups; admins can still assign anyone.
+    const need = warnings.find((w) => w.kind === "needs");
+    if (need) return err(c, 409, "needs", need.message);
     const target = await d
       .select({ status: shifts.status, fillMode: shifts.fillMode, scribeId: shifts.scribeId, postedAt: shifts.postedAt, torId: shifts.timeOffRequestId })
       .from(shifts)

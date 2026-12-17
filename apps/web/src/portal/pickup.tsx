@@ -62,7 +62,8 @@ function Row({ shift: s, actions, prefs }: { shift: PortalPickup; actions: Retur
   const t = useT();
   const locale = useLocale();
   const req = s.myRequest;
-  const conflict = s.warnings.some((w) => w.kind === "conflict");
+  // Overlaps and unmet provider needs (language, gender) can't be picked up here.
+  const conflict = s.warnings.some((w) => w.kind === "conflict" || w.kind === "needs");
   const fit = prefs ? preferenceFit(prefs, s) : null;
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
