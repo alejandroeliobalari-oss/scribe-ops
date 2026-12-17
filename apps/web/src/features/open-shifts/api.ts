@@ -1,6 +1,6 @@
 /** Owned by workstream: Open shifts, requests and WhatsApp. Queries and mutations for /api/open-shifts. */
 import { useMutation as useMutationBase, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { DropRequestView, OpenShiftView, ShiftRequestView } from "@scribe-ops/shared";
+import type { DropRequestView, FillMode, OpenShiftView, ShiftRequestView } from "@scribe-ops/shared";
 import { ApiError, get, patch, post } from "@/lib/api";
 import { liveKey } from "@/lib/live";
 
@@ -29,6 +29,7 @@ export function useOpenShiftActions() {
         Promise.all(["shift", "shift_request", "drop_request"].map((k) => qc.invalidateQueries({ queryKey: [k] }))),
     });
   return {
+    setFillMode: useMutation({ mutationFn: (v: { id: string; fillMode: FillMode }) => patch(`${base}/${v.id}/fill-mode`, { fillMode: v.fillMode }) }),
     assign: useMutation({ mutationFn: (v: { shiftId: string; scribeId: string }) => patch(`/api/shifts/${v.shiftId}`, { scribeId: v.scribeId }) }),
     approveRequest: useMutation({ mutationFn: (requestId: string) => post(`${base}/requests/${requestId}/approve`) }),
     denyRequest: useMutation({ mutationFn: (requestId: string) => post(`${base}/requests/${requestId}/deny`) }),

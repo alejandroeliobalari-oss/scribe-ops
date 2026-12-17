@@ -85,10 +85,6 @@ async function senderContext(env: Bindings, orgId: string, dir: Directory, email
   const scribe = dir.scribesByEmail.get(email);
   if (scribe) {
     const d = db(env.DB);
-    const trained = await d
-      .select({ siteId: schema.siteTrainings.siteId })
-      .from(schema.siteTrainings)
-      .where(eq(schema.siteTrainings.scribeId, scribe.id));
     const log = schema.automationLog;
     const lastRequest = await d
       .select({ createdAt: log.createdAt })
@@ -102,7 +98,8 @@ async function senderContext(env: Bindings, orgId: string, dir: Directory, email
       name: scribe.name,
       lastDayAvailable: scribe.lastDayAvailable,
       myShifts: await shiftRefs(env, orgId, { scribeId: scribe.id, status: "assigned" }, now),
-      openShifts: await shiftRefs(env, orgId, { status: "open", siteIds: trained.map((t) => t.siteId) }, now),
+      // Any Site: Site Training no longer limits pickups (approval checks In Training / On Probation).
+      openShifts: await shiftRefs(env, orgId, { status: "open" }, now),
       ldaRequestSentRecently: !!lastRequest && now.getTime() - Date.parse(lastRequest.createdAt) < 21 * 86_400_000,
     };
   }

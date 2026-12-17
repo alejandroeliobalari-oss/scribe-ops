@@ -1,4 +1,4 @@
-import { lazy } from "react";
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { BrandMark } from "@/components/brand";
 import { ConfirmProvider } from "@/components/confirm";
@@ -22,6 +22,9 @@ const SettingsPage = lazy(() => import("@/routes/admin/settings").then((m) => ({
 const ReviewPage = lazy(() => import("@/routes/admin/review").then((m) => ({ default: m.ReviewPage })));
 const TasksPage = lazy(() => import("@/routes/admin/tasks").then((m) => ({ default: m.TasksPage })));
 const SharePage = lazy(() => import("@/routes/admin/share").then((m) => ({ default: m.SharePage })));
+const PortalShell = lazy(() => import("@/portal/portal-shell").then((m) => ({ default: m.PortalShell })));
+const PortalSchedulePage = lazy(() => import("@/portal/schedule").then((m) => ({ default: m.SchedulePage })));
+const PortalPickupPage = lazy(() => import("@/portal/pickup").then((m) => ({ default: m.PickupPage })));
 const SheetsPage = lazy(() => import("@/routes/admin/sheets").then((m) => ({ default: m.SheetsPage })));
 
 export function App() {
@@ -63,25 +66,37 @@ export function App() {
         </Routes>
       ) : (
         <MeProvider me={me.data}>
-          <Routes>
-            <Route element={<AppShell />}>
-              {/* Roster is admin-only for now; the API never signs a Scribe in. */}
-              <Route index element={<CalendarPage />} />
-              <Route path="open-shifts" element={<AdminOpenShiftsPage />} />
-              <Route path="review" element={<ReviewPage />} />
-              <Route path="tasks" element={<TasksPage />} />
-              <Route path="scribes" element={<ScribesPage />} />
-              <Route path="providers" element={<ProvidersPage />} />
-              <Route path="sheets" element={<SheetsPage />} />
-              <Route path="sites" element={<SitesPage />} />
-              <Route path="meetings" element={<MeetingsPage />} />
-              <Route path="templates" element={<TemplatesPage />} />
-              <Route path="metrics" element={<MetricsPage />} />
-              <Route path="settings" element={<SettingsPage />} />
-              <Route path="share" element={<SharePage />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Route>
-          </Routes>
+          {me.data.role === "scribe" ? (
+            // Scribes only ever see the portal (docs/adr/0009); the API keeps every other route admin-only.
+            <Suspense fallback={null}>
+              <Routes>
+                <Route element={<PortalShell />}>
+                  <Route index element={<PortalSchedulePage />} />
+                  <Route path="open-shifts" element={<PortalPickupPage />} />
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Route>
+              </Routes>
+            </Suspense>
+          ) : (
+            <Routes>
+              <Route element={<AppShell />}>
+                <Route index element={<CalendarPage />} />
+                <Route path="open-shifts" element={<AdminOpenShiftsPage />} />
+                <Route path="review" element={<ReviewPage />} />
+                <Route path="tasks" element={<TasksPage />} />
+                <Route path="scribes" element={<ScribesPage />} />
+                <Route path="providers" element={<ProvidersPage />} />
+                <Route path="sheets" element={<SheetsPage />} />
+                <Route path="sites" element={<SitesPage />} />
+                <Route path="meetings" element={<MeetingsPage />} />
+                <Route path="templates" element={<TemplatesPage />} />
+                <Route path="metrics" element={<MetricsPage />} />
+                <Route path="settings" element={<SettingsPage />} />
+                <Route path="share" element={<SharePage />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Route>
+            </Routes>
+          )}
         </MeProvider>
       )}
     </BrowserRouter>

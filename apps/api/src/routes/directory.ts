@@ -1,6 +1,6 @@
 /**
  * Owned by workstream: Directories, documents and metrics. Scribe and Provider directories, Site Training.
- * Directories are admin-only; scribes only get /my-providers (providers they have shifts with).
+ * Directories are admin-only.
  */
 import { Hono } from "hono";
 import { and, asc, count, eq, inArray } from "drizzle-orm";

@@ -50,6 +50,13 @@
       "when": 1797463702393,
       "tag": "0006_sheet_sources_ai",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1797466105515,
+      "tag": "0007_scribe_portal",
+      "breakpoints": true
     }
   ]
 }

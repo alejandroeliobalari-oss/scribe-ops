@@ -1,3 +1,0 @@
-# Roster is admin-only for now
-
-Ale decided (2026-12-16) that Roster stays a tool for the Admin alone: Scribes no longer sign in, see their shifts, claim or request Open Shifts, ask to drop shifts or read Preference Documents in the app. The Admin assigns every Open Shift, and Scribes' requests arrive by email (Suggestions) or WhatsApp (Tasks, see 0008). Scribe sign-in is refused and any older Scribe session reads as signed out, but Scribe records, Site Training, Fill Mode, Shift Request and Drop Request tables all stay, so Scribe access can come back without a migration. Scribes still get emails from the app (Shift Reminders, LDA Requests, Booking Links): those don't need a sign-in.

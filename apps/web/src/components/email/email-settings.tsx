@@ -158,6 +158,12 @@ function EmailPreferencesCard() {
             checked={form.shiftRemindersOn}
             onChange={(v) => set("shiftRemindersOn", v)}
           />
+          <ToggleRow
+            label="Pickup emails"
+            hint="When a Scribe gets a shift they picked up in the scribe portal, confirm it to them and tell the Scribe who posted it."
+            checked={form.pickupEmailsOn}
+            onChange={(v) => set("pickupEmailsOn", v)}
+          />
           {form.shiftRemindersOn && (
             <div className="flex flex-wrap items-center gap-2 pl-1 text-sm">
               <Label htmlFor="reminder-hour">Send reminders from</Label>
@@ -270,6 +276,7 @@ const KIND_LABEL: Record<OutboxEmail["kind"], string> = {
   provider_notice: "Provider Notice",
   shift_reminder: "Shift Reminder",
   booking_invite: "Booking Link",
+  pickup_email: "Pickup email",
 };
 const STATUS_BADGE: Record<OutboxEmail["status"], { label: string; variant: "success" | "warning" | "destructive" | "secondary" | "outline" }> = {
   sent: { label: "Sent", variant: "success" },

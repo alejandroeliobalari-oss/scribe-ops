@@ -1,6 +1,6 @@
 /**
  * Owned by workstream: Directories, documents and metrics. Preference Document upload/download via the DOCS R2 bucket.
- * Admin only (Roster is admin-only for now; Scribes no longer sign in). No patient information (docs/adr/0004).
+ * Admin only: the scribe portal does not show Preference Documents (docs/adr/0009). No patient information (docs/adr/0004).
  */
 import { Hono } from "hono";
 import { and, desc, eq, inArray } from "drizzle-orm";

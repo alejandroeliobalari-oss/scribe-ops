@@ -7,6 +7,7 @@ import type { Bindings } from "../env";
 export const DEFAULT_EMAIL_SETTINGS: EmailSettingsInput = {
   providerNoticesOn: true,
   shiftRemindersOn: true,
+  pickupEmailsOn: true,
   reminderHour: 17,
   bookingWeekdays: [1, 2, 3, 4, 5],
   bookingStartTime: "09:00",

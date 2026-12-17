@@ -31,7 +31,7 @@ function Avatar({ name, className }: { name: string; className?: string }) {
   );
 }
 
-function useSignOut() {
+export function useSignOut() {
   const qc = useQueryClient();
   return async () => {
     await post("/auth/logout").catch(() => undefined);
@@ -81,7 +81,7 @@ function NavGroups({ groups, isAdmin, onNavigate }: { groups: NavGroup[]; isAdmi
 /** Sidebar on desktop, a tab bar with a "More" sheet on phones. */
 export function AppShell() {
   const me = useMe();
-  // Roster is admin-only for now, so every signed-in user gets the Admin navigation.
+  // Only Admins get this shell; Scribes get the scribe portal (portal/portal-shell.tsx).
   const isAdmin = true;
   const groups = ADMIN_NAV_GROUPS;
   const all = [...groups.flatMap((g) => g.items), ADMIN_SETTINGS];

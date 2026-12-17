@@ -20,6 +20,7 @@ import { assistantRoutes } from "./routes/assistant";
 import { taskRoutes } from "./routes/tasks";
 import { sheetRoutes } from "./routes/sheets";
 import { whatsappRoutes } from "./routes/whatsapp";
+import { portalRoutes } from "./routes/portal";
 import { EMAIL_CRON, runEmailCron } from "./email/cron";
 import "./events/subscribers";
 import { ASSISTANT_CRON, runAssistantCron } from "./assistant/cron";
@@ -62,7 +63,8 @@ const api = new Hono<AppEnv>()
   .route("/assistant", assistantRoutes)
   .route("/tasks", taskRoutes)
   .route("/sheets", sheetRoutes)
-  .route("/whatsapp", whatsappRoutes);
+  .route("/whatsapp", whatsappRoutes)
+  .route("/portal", portalRoutes);
 app.route("/api", api);
 
 export type Api = typeof api;

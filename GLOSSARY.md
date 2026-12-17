@@ -9,12 +9,24 @@ A person who manages scribes, shifts and providers in the app (today: the scribe
 _Avoid_: Manager, lead, user
 
 **Scribe**:
-A ScribeAmerica employee who documents for a Provider during a Shift. Doesn't sign in to the app for now (Roster is admin-only, docs/adr/0009); reached at a personal email and on WhatsApp.
+A ScribeAmerica employee who documents for a Provider during a Shift. Signs in with Google to the Scribe Portal only (docs/adr/0009); reached at a personal email and on WhatsApp.
 _Avoid_: Employee, staff, user
 
 **Provider**:
 A clinician a Scribe works for. Never signs in to the app.
 _Avoid_: Doctor, physician, client
+
+**Scribe Portal**:
+The small part of the app a Scribe sees: their schedule, and shifts to pick up. They request or claim Open Shifts, Post their own Shifts and ask for time off there.
+_Avoid_: Scribe app, scribe view, self-service
+
+**In Training**:
+A Scribe before their Solo From date (first day working solo). Can't pick up shifts.
+_Avoid_: Trainee, new hire
+
+**On Probation**:
+A Scribe the Admin has barred from picking up shifts.
+_Avoid_: Suspended, flagged
 
 **Last Day Available (LDA)**:
 The last day a departing Scribe can work. Unknown until the Scribe confirms it.
@@ -45,19 +57,23 @@ _Avoid_: Template, recurring shift, rotation
 ## Filling gaps
 
 **Open Shift**:
-A Shift with no Scribe assigned. The Admin assigns every one, often after announcing it on WhatsApp.
+A Shift with no Scribe assigned. The Admin assigns it, or Scribes ask for or claim it in the Scribe Portal.
 _Avoid_: Unfilled shift, vacancy, gap
 
 **Fill Mode**:
-How an Open Shift gets filled: **Request** (Scribes ask, the Admin picks) or **First Claim** (first trained Scribe to claim gets it). Not used while Roster is admin-only; kept in the data for when Scribes sign in again.
+How an Open Shift gets filled: **Request** (Scribes ask, the Admin picks) or **First Claim** (first trained Scribe to claim gets it). First Claim goes to the first eligible Scribe (not In Training or On Probation).
 _Avoid_: Claim type
 
+**Posted Shift**:
+A Shift its Scribe has offered in the Scribe Portal for another Scribe to take. The poster keeps it until the Admin approves someone else.
+_Avoid_: Trade, swap board, giveaway
+
 **Shift Request**:
-A Scribe's ask to be assigned an Open Shift. Arrives by email (as a Suggestion) or on WhatsApp (as a Task, via a Shared Message); the Admin decides and assigns.
+A Scribe's ask to be given an Open Shift or a Posted Shift. Made in the Scribe Portal, or arrives by email (as a Suggestion) or WhatsApp (as a Task, via a Shared Message); the Admin decides.
 _Avoid_: Bid, application
 
 **Drop Request**:
-A Scribe's ask to be removed from their Shift, including a same-day call-out. Arrives by email or WhatsApp, never in the app; on Admin approval the Shift becomes an Open Shift.
+A Scribe's ask to be removed from their Shift, including a same-day call-out; called a time-off request in the Scribe Portal. On Admin approval the Shift becomes an Open Shift.
 _Avoid_: Call-out, cancellation, swap
 
 ## Communication
@@ -69,6 +85,10 @@ _Avoid_: Broadcast, post
 **Provider Notice**:
 An automatic email telling a Provider that their Scribe changed or their Shift is unfilled.
 _Avoid_: Provider update, alert
+
+**Pickup Email**:
+An automatic email when a Scribe gets a shift they picked up: a confirmation to them, and a note to the Scribe who Posted it.
+_Avoid_: Pickup notification
 
 **Shift Reminder**:
 An automatic email to a Scribe's personal email the day before their Shift.
@@ -133,6 +153,6 @@ Flag on a Site, Provider or Scribe that was matched to a Sheet Source before and
 - A **Site** has many **Providers**; a **Provider** may work at several **Sites**
 - A **Weekly Pattern** generates many **Shifts**; the **Admin** edits individual **Shifts** as exceptions
 - A **Shift** becomes an **Open Shift** when it has no **Scribe**, including after an approved **Drop Request**
-- When the **Admin** assigns a **Shift**, **Scribes** with **Site Training** for its **Site** are listed first
+- Any **Scribe** not **In Training** or **On Probation** can ask for any **Open Shift** or **Posted Shift**; **Site Training** only orders the **Admin**'s assign list
 - A **Suggestion** becomes a real change (an LDA, a **Task**, a **Drop Request**...) only when the **Admin** approves it in the **Review Queue**
 - An **Open Shift** feeds an **Announcement** and may trigger a **Provider Notice**

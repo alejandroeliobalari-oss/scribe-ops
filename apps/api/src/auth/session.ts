@@ -68,8 +68,6 @@ export async function loadUser(c: Context<AppEnv>): Promise<SessionUser | null> 
     .where(eq(schema.sessions.id, await sha256Hex(token)))
     .get();
   if (!row || row.expiresAt < Date.now()) return null;
-  // Roster is admin-only for now: a Scribe session left from before is treated as signed out.
-  if (row.role !== "admin") return null;
   const scribe = await d
     .select({ id: schema.scribes.id })
     .from(schema.scribes)

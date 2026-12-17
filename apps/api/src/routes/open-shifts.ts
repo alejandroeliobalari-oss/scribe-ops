@@ -1,22 +1,21 @@
 /**
- * Owned by workstream: Open shifts, requests and WhatsApp. Open Shifts, Shift Requests, Drop Requests, Announcement drafts.
- * Roster is admin-only (Ale, 2026-12-16): Scribes no longer request, claim or drop shifts in the app.
- * Shift Requests and Drop Requests now only arrive as approved Suggestions from the assistant
- * (an email from a Scribe), and the Admin assigns every Open Shift.
+ * Owned by workstream: Open shifts, requests and WhatsApp. The Admin's side of Open Shifts,
+ * Posted Shifts, Shift Requests, Drop Requests (incl. Time-Off Requests), Fill Modes and
+ * Announcement drafts. Scribes act through the scribe portal (routes/portal.ts).
  *
  * Mounted at /api/open-shifts (all admin):
- *   GET    /                         upcoming Open Shifts
- *   GET    /requests                 pending Shift Requests on upcoming Open Shifts
- *   PATCH  /:id/fill-mode            set Fill Mode (kept for the data model; no longer shown)
- *   POST   /requests/:id/approve     assign the Scribe; other pending requests are auto-declined
+ *   GET    /                         upcoming Open Shifts and Posted Shifts (postedBy set)
+ *   GET    /requests                 pending Shift Requests on those
+ *   PATCH  /:id/fill-mode            set Fill Mode
+ *   POST   /requests/:id/approve     assign the Scribe (a Posted Shift moves from its poster); other pending requests are declined
  *   POST   /requests/:id/deny
- *   GET    /drops                    pending Drop Requests
+ *   GET    /drops                    pending Drop Requests (Time-Off Requests from the portal)
  *   POST   /drops/:id/approve        unassign the Scribe; the Shift becomes an Open Shift
  *   POST   /drops/:id/deny
  *   POST   /announcements            record that an Announcement was drafted (metrics)
  */
 import { Hono, type Context } from "hono";
-import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import {
   AnnouncementInput,
   FillModeInput,
@@ -52,12 +51,14 @@ const S = (col: string) => sql.raw(`"shifts"."${col}"`);
  */
 const notOver = sql`julianday(${S("ends_at")}) > julianday('now')`;
 const byStart = sql`julianday(${S("starts_at")})`;
+/** Open, or Posted for pickup by its Scribe (scribe portal). */
+const openOrPosted = or(eq(shifts.status, "open"), and(eq(shifts.status, "assigned"), isNotNull(shifts.postedAt)))!;
 
 export const openShiftRoutes = new Hono<AppEnv>()
   // ---- Open Shifts --------------------------------------------------------
   .get("/", requireAdmin(), async (c) => {
     const d = db(c.env.DB);
-    const conds = [eq(shifts.orgId, c.var.user.orgId), eq(shifts.status, "open"), notOver];
+    const conds = [eq(shifts.orgId, c.var.user.orgId), openOrPosted, notOver];
 
     const rows = await d
       .select({
@@ -71,14 +72,22 @@ export const openShiftRoutes = new Hono<AppEnv>()
         endsAt: shifts.endsAt,
         fillMode: shifts.fillMode,
         openedAt: shifts.openedAt,
+        status: shifts.status,
+        postedById: shifts.scribeId,
+        postedByName: scribes.name,
       })
       .from(shifts)
       .innerJoin(providers, eq(providers.id, shifts.providerId))
       .innerJoin(sites, eq(sites.id, shifts.siteId))
+      .leftJoin(scribes, eq(scribes.id, shifts.scribeId))
       .where(and(...conds))
       .orderBy(byStart);
 
-    return c.json(rows satisfies OpenShiftView[]);
+    const out: OpenShiftView[] = rows.map(({ status, postedById, postedByName, ...r }) => ({
+      ...r,
+      postedBy: status === "assigned" && postedById ? { scribeId: postedById, name: postedByName ?? "A scribe" } : null,
+    }));
+    return c.json(out);
   })
 
   .get("/requests", requireAdmin(), async (c) => {
@@ -94,7 +103,7 @@ export const openShiftRoutes = new Hono<AppEnv>()
       .from(reqs)
       .innerJoin(scribes, eq(scribes.id, reqs.scribeId))
       .innerJoin(shifts, eq(shifts.id, reqs.shiftId))
-      .where(and(eq(reqs.orgId, c.var.user.orgId), eq(reqs.status, "pending"), eq(shifts.status, "open"), notOver))
+      .where(and(eq(reqs.orgId, c.var.user.orgId), eq(reqs.status, "pending"), openOrPosted, notOver))
       .orderBy(asc(reqs.createdAt));
     return c.json(rows);
   })
@@ -123,12 +132,28 @@ export const openShiftRoutes = new Hono<AppEnv>()
     if (!req) return err(c, 404, "not_found");
     if (req.status !== "pending") return err(c, 409, "not_pending");
 
+    const before = await d
+      .select({ status: shifts.status, scribeId: shifts.scribeId, postedAt: shifts.postedAt })
+      .from(shifts)
+      .where(and(eq(shifts.id, req.shiftId), eq(shifts.orgId, orgId)))
+      .get();
+    // A Posted Shift moves from the Scribe who posted it; an Open Shift has nobody to move from.
+    const fromScribeId = before?.status === "assigned" && before.postedAt ? before.scribeId : null;
     const now = nowIso();
-    // Conditional update: only one approval (or claim) can fill the Shift.
+    // Conditional update: only one approval (or claim) can fill the Shift, and a Posted Shift
+    // only while its Scribe still holds and posts it.
     const filled = await d
       .update(shifts)
-      .set({ scribeId: req.scribeId, status: "assigned", filledAt: now })
-      .where(and(eq(shifts.id, req.shiftId), eq(shifts.orgId, orgId), eq(shifts.status, "open")))
+      .set({ scribeId: req.scribeId, status: "assigned", filledAt: now, postedAt: null })
+      .where(
+        and(
+          eq(shifts.id, req.shiftId),
+          eq(shifts.orgId, orgId),
+          fromScribeId
+            ? and(eq(shifts.status, "assigned"), eq(shifts.scribeId, fromScribeId), isNotNull(shifts.postedAt))
+            : eq(shifts.status, "open"),
+        ),
+      )
       .returning({ id: shifts.id });
     if (!filled[0]) return err(c, 409, "already_filled");
 
@@ -139,7 +164,7 @@ export const openShiftRoutes = new Hono<AppEnv>()
         .set({ status: "denied" })
         .where(and(eq(reqs.shiftId, req.shiftId), eq(reqs.status, "pending"), ne(reqs.id, req.id))),
     ]);
-    afterFilled(c, req.shiftId, req.scribeId);
+    afterFilled(c, req.shiftId, req.scribeId, fromScribeId);
     live(c, "shift_request", req.id);
     return c.json({ shiftId: req.shiftId, scribeId: req.scribeId });
   })
@@ -199,7 +224,7 @@ export const openShiftRoutes = new Hono<AppEnv>()
     // Only unassign if the Scribe still holds the Shift.
     const opened = await d
       .update(shifts)
-      .set({ scribeId: null, status: "open", openedAt: nowIso(), filledAt: null })
+      .set({ scribeId: null, status: "open", openedAt: nowIso(), filledAt: null, postedAt: null })
       .where(and(eq(shifts.id, drop.shiftId), eq(shifts.orgId, orgId), eq(shifts.scribeId, drop.scribeId), eq(shifts.status, "assigned")))
       .returning({ id: shifts.id });
 
@@ -242,9 +267,11 @@ export const openShiftRoutes = new Hono<AppEnv>()
   });
 
 /** After a Shift is filled from an Open Shift: domain events for Provider Notices, and live updates. */
-function afterFilled(c: C, shiftId: string, scribeId: string) {
+function afterFilled(c: C, shiftId: string, scribeId: string, fromScribeId: string | null) {
   const ev = { env: c.env, orgId: c.var.user.orgId };
-  publish(c.executionCtx, ev, { type: "shift.scribe_changed", shiftId, fromScribeId: null, toScribeId: scribeId });
-  publish(c.executionCtx, ev, { type: "shift.filled", shiftId, scribeId });
+  publish(c.executionCtx, ev, { type: "shift.scribe_changed", shiftId, fromScribeId, toScribeId: scribeId });
+  if (!fromScribeId) publish(c.executionCtx, ev, { type: "shift.filled", shiftId, scribeId });
+  // The Scribe asked for this Shift: confirmation to them, and a note to whoever Posted it.
+  publish(c.executionCtx, ev, { type: "shift.picked_up", shiftId, scribeId, fromScribeId });
   live(c, "shift", shiftId);
 }

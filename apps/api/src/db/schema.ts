@@ -81,6 +81,10 @@ export const scribes = sqliteTable(
     /** When the scribe last confirmed their LDA (directly or via an approved Suggestion). */
     ldaConfirmedAt: text("lda_confirmed_at"),
     active: integer("active", { mode: "boolean" }).notNull().default(true),
+    /** First solo day. Before it the Scribe is In Training and can't pick up shifts; null = not in training. */
+    soloFrom: text("solo_from"),
+    /** On Probation: can't pick up shifts in the scribe portal. */
+    onProbation: integer("on_probation", { mode: "boolean" }).notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("scribes_work_email_uq").on(t.workEmail)],
@@ -129,6 +133,8 @@ export const shifts = sqliteTable(
     isException: integer("is_exception", { mode: "boolean" }).notNull().default(false),
     openedAt: text("opened_at"),
     filledAt: text("filled_at"),
+    /** Set while the assigned Scribe has Posted the Shift for another Scribe to take (scribe portal). */
+    postedAt: text("posted_at"),
     notes: text("notes"),
     createdAt: createdAt(),
   },
@@ -198,7 +204,7 @@ export const emailTemplates = sqliteTable(
     id: id(),
     orgId: orgId(),
     /** Fixed key for templates the app sends automatically; null for custom ones. */
-    systemKey: text("system_key", { enum: ["provider_notice", "provider_unfilled", "shift_reminder", "booking_invite", "lda_request"] }),
+    systemKey: text("system_key", { enum: ["provider_notice", "provider_unfilled", "shift_reminder", "booking_invite", "lda_request", "pickup_confirmation", "posted_shift_taken"] }),
     name: text("name").notNull(),
     subject: text("subject").notNull(),
     /** Body with {{placeholders}}, e.g. {{provider.name}}, {{shift.date}}. */
@@ -277,7 +283,7 @@ export const automationLog = sqliteTable(
   {
     id: id(),
     orgId: orgId(),
-    kind: text("kind", { enum: ["provider_notice", "shift_reminder", "announcement", "booking_invite", "lda_request", "suggestion_approved", "task_from_email", "task_from_whatsapp"] }).notNull(),
+    kind: text("kind", { enum: ["provider_notice", "shift_reminder", "announcement", "booking_invite", "lda_request", "suggestion_approved", "task_from_email", "task_from_whatsapp", "pickup_email"] }).notNull(),
     /** Shift, scribe or meeting the automation was about. */
     subjectId: text("subject_id"),
     createdAt: createdAt(),
@@ -327,6 +333,7 @@ export const emailSettings = sqliteTable("email_settings", {
   orgId: text("org_id").primaryKey().references(() => orgs.id),
   providerNoticesOn: integer("provider_notices_on", { mode: "boolean" }).notNull().default(true),
   shiftRemindersOn: integer("shift_reminders_on", { mode: "boolean" }).notNull().default(true),
+  pickupEmailsOn: integer("pickup_emails_on", { mode: "boolean" }).notNull().default(true),
   /** Local hour (site time zone) on the day before a Shift when its Shift Reminder goes out. */
   reminderHour: integer("reminder_hour").notNull().default(17),
   /** Booking Link availability, in bookingTimezone. JSON weekday numbers, 0 = Sunday. */
@@ -352,7 +359,7 @@ export const emailOutbox = sqliteTable(
   {
     id: id(),
     orgId: orgId(),
-    kind: text("kind", { enum: ["manual", "provider_notice", "shift_reminder", "booking_invite"] }).notNull(),
+    kind: text("kind", { enum: ["manual", "provider_notice", "shift_reminder", "booking_invite", "pickup_email"] }).notNull(),
     toEmail: text("to_email").notNull(),
     toName: text("to_name"),
     subject: text("subject").notNull(),

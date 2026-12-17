@@ -1,12 +1,12 @@
 /**
  * Owned by workstream: Open shifts, requests and WhatsApp.
- * Admin Open Shifts board: the Admin assigns every Open Shift (Roster is admin-only; scribes
- * don't claim or request in the app). Shift and Drop Requests appear only when an approved
- * assistant Suggestion created one. Also the WhatsApp Announcement composer.
+ * Admin Open Shifts board: Time-Off (Drop) Requests to decide, Open Shifts with Fill Mode,
+ * Shifts that Scribes Posted for pickup, the Shift Requests on both, a quick "Assign scribe"
+ * picker, and the WhatsApp Announcement composer. Scribes act in the scribe portal.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Megaphone, PhoneOff } from "lucide-react";
-import { formatShiftWhen, type CalendarLookups, type OpenShiftView, type ShiftRequestView } from "@scribe-ops/shared";
+import { FILL_MODE_LABEL, FILL_MODES, formatShiftWhen, type CalendarLookups, type FillMode, type OpenShiftView, type ShiftRequestView } from "@scribe-ops/shared";
 import { PageHeader, SectionHeader } from "@/components/placeholder-page";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { useToast } from "@/components/toast";
@@ -61,13 +61,14 @@ export function AdminOpenShiftsPage() {
     errorMessage(actions.approveDrop.error) ??
     errorMessage(actions.denyRequest.error) ??
     errorMessage(actions.denyDrop.error) ??
-    errorMessage(actions.assign.error);
+    errorMessage(actions.assign.error) ??
+    errorMessage(actions.setFillMode.error);
 
   return (
     <div className="space-y-4">
       <PageHeader
         title="Open Shifts"
-        description="Shifts with no scribe. Pick who gets each one, or announce them on WhatsApp first."
+        description="Shifts with no scribe, and shifts scribes posted for someone else to take. Pick who gets each one, or let scribes ask in the portal."
         actions={
           <>
             {shifts.length > 0 && chosen.length === 0 && (
@@ -94,7 +95,7 @@ export function AdminOpenShiftsPage() {
 
       {(drops.data?.length ?? 0) > 0 && (
         <section className="space-y-2">
-          <SectionHeader title="Drop Requests" description="Scribes asking to come off a shift. Approving opens the shift." />
+          <SectionHeader title="Time-off requests" description="Scribes asking to come off a shift. Approving opens the shift." />
           <Card className="py-0">
             <CardContent className="divide-y px-0">
               {drops.data?.map((d) => (
@@ -118,7 +119,7 @@ export function AdminOpenShiftsPage() {
                       size="sm"
                       variant="outline"
                       loading={actions.denyDrop.isPending && actions.denyDrop.variables === d.id}
-                      onClick={() => actions.denyDrop.mutate(d.id, { onSuccess: () => toast(`Drop Request denied. ${d.scribeName} keeps the shift.`) })}
+                      onClick={() => actions.denyDrop.mutate(d.id, { onSuccess: () => toast(`Time off denied. ${d.scribeName} keeps the shift.`) })}
                     >
                       Deny
                     </Button>
@@ -156,7 +157,7 @@ export function AdminOpenShiftsPage() {
             {open.isError && <QueryError message="Couldn't load Open Shifts." onRetry={() => open.refetch()} />}
             {open.data?.length === 0 && (
               <EmptyState icon={CheckCircle2} title="Every shift has a scribe">
-                Shifts show up here when they have no scribe, for example after you approve a Drop Request.
+                Shifts show up here when they have no scribe, or when a scribe posts one for pickup.
               </EmptyState>
             )}
             {shifts.map((s) => (
@@ -205,10 +206,29 @@ function OpenShiftRow({
             {s.providerName} · {s.siteName}
           </div>
         </div>
-        {requests.length > 0 && (
-          <Badge variant="info">
-            {requests.length} {requests.length === 1 ? "request" : "requests"}
-          </Badge>
+        {s.postedBy && <Badge variant="warning">Posted by {s.postedBy.name}</Badge>}
+        {(s.postedBy || s.fillMode === "request") &&
+          (requests.length ? (
+            <Badge variant="info">
+              {requests.length} {requests.length === 1 ? "request" : "requests"}
+            </Badge>
+          ) : (
+            <span className="text-muted-foreground text-xs">No requests yet</span>
+          ))}
+        {!s.postedBy && (
+          <NativeSelect
+            aria-label={`Fill Mode for ${formatShiftWhen(s)}`}
+            title="Fill Mode"
+            value={s.fillMode}
+            disabled={actions.setFillMode.isPending}
+            onChange={(e) => actions.setFillMode.mutate({ id: s.id, fillMode: e.target.value as FillMode })}
+          >
+            {FILL_MODES.map((m) => (
+              <option key={m} value={m}>
+                {FILL_MODE_LABEL[m]}
+              </option>
+            ))}
+          </NativeSelect>
         )}
         <NativeSelect
           aria-label={`Assign a scribe to ${formatShiftWhen(s)}`}
@@ -221,9 +241,15 @@ function OpenShiftRow({
           }}
         >
           <NativeSelectOption value="">Assign scribe…</NativeSelectOption>
-          <ScribeOptions scribes={scribes} siteId={s.siteId} />
+          <ScribeOptions scribes={scribes.filter((x) => x.id !== s.postedBy?.scribeId)} siteId={s.siteId} />
         </NativeSelect>
       </div>
+      {s.postedBy && (
+        <p className="text-muted-foreground mt-1 text-xs sm:ml-7">{s.postedBy.name} keeps this shift until you give it to someone else.</p>
+      )}
+      {!s.postedBy && s.fillMode === "first_claim" && (
+        <p className="text-muted-foreground mt-1 text-xs sm:ml-7">The first scribe trained for {s.siteName} to claim it in the portal gets it.</p>
+      )}
       {requests.length > 0 && (
         <ul className="mt-2 space-y-1.5 sm:ml-7" aria-label="Shift Requests">
           {requests.map((r) => (

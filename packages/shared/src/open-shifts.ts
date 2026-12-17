@@ -19,6 +19,8 @@ export const OpenShiftView = z.object({
   endsAt: z.string(),
   fillMode: FillMode,
   openedAt: z.string().nullable(),
+  /** Set for a Posted Shift: still assigned to this Scribe until someone takes it. */
+  postedBy: z.object({ scribeId: id, name: z.string() }).nullable(),
 });
 export type OpenShiftView = z.infer<typeof OpenShiftView>;
 
@@ -32,17 +34,6 @@ export const ShiftRequestView = z.object({
   createdAt: z.string(),
 });
 export type ShiftRequestView = z.infer<typeof ShiftRequestView>;
-
-/** The signed-in Scribe's own Shift Request. */
-export const MyShiftRequest = z.object({ id, shiftId: id, status: RequestStatus });
-export type MyShiftRequest = z.infer<typeof MyShiftRequest>;
-
-export const DropRequestInput = z.object({
-  shiftId: id,
-  /** Optional short reason. Never patient information (docs/adr/0004). */
-  reason: z.string().trim().max(500).optional(),
-});
-export type DropRequestInput = z.infer<typeof DropRequestInput>;
 
 export const DropRequestView = z.object({
   id,
@@ -61,17 +52,51 @@ export const DropRequestView = z.object({
 });
 export type DropRequestView = z.infer<typeof DropRequestView>;
 
-/** A Scribe's upcoming assigned Shift, with any pending Drop Request on it. */
-export const MyDroppableShift = z.object({
+/** Scribe portal: one of the signed-in Scribe's own Shifts. */
+export const PortalShift = z.object({
   id,
   providerName: z.string(),
   siteName: z.string(),
   siteTimezone: z.string(),
   startsAt: z.string(),
   endsAt: z.string(),
-  pendingDropId: z.string().nullable(),
+  status: z.enum(["assigned", "open", "cancelled"]),
+  /** Set while the Scribe has Posted this Shift for others to take. */
+  postedAt: z.string().nullable(),
+  /** Pending Time-Off Request (a Drop Request) on this Shift, if any. */
+  timeOff: z.object({ id, isCallOut: z.boolean() }).nullable(),
 });
-export type MyDroppableShift = z.infer<typeof MyDroppableShift>;
+export type PortalShift = z.infer<typeof PortalShift>;
+
+/** Scribe portal: a Shift the Scribe could take, either an Open Shift or another Scribe's Posted Shift. */
+export const PortalPickup = OpenShiftView.extend({
+  myRequest: z.object({ id, status: RequestStatus }).nullable(),
+});
+export type PortalPickup = z.infer<typeof PortalPickup>;
+
+export const TimeOffInput = z.object({
+  /** Optional short reason. Never patient or health details (docs/adr/0004). */
+  reason: z.string().trim().max(500).optional(),
+});
+export type TimeOffInput = z.infer<typeof TimeOffInput>;
+
+/** Why a Scribe can't pick up shifts right now, or null when they can (scribe portal). */
+export type PickupBlock = "in_training" | "on_probation" | "inactive";
+export function pickupBlock(s: { active: boolean; soloFrom: string | null; onProbation: boolean }, today: string): PickupBlock | null {
+  if (!s.active) return "inactive";
+  if (s.onProbation) return "on_probation";
+  if (s.soloFrom && s.soloFrom > today) return "in_training";
+  return null;
+}
+
+export const PortalPickups = z.object({
+  /** Set when the Scribe can't pick up shifts; the list is then empty. */
+  blocked: z.enum(["in_training", "on_probation", "inactive"]).nullable(),
+  /** First solo day, shown to a Scribe In Training. */
+  soloFrom: z.string().nullable(),
+  shifts: z.array(PortalPickup),
+});
+export type PortalPickups = z.infer<typeof PortalPickups>;
 
 export const FillModeInput = z.object({ fillMode: FillMode });
 export const AnnouncementInput = z.object({ shiftIds: z.array(id).min(1).max(50) });

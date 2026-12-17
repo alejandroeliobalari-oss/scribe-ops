@@ -120,6 +120,8 @@ export async function updateShift(
   };
   if (status === "open" && before.status !== "open") set.openedAt = now;
   if (status === "assigned" && before.status !== "assigned") set.filledAt = now;
+  // A Posted Shift stops being posted once someone else holds it (or nobody does).
+  if (scribeId !== before.scribeId || status !== "assigned") set.postedAt = null;
 
   const [row] = await d.update(t).set(set).where(and(eq(t.id, id), eq(t.orgId, orgId))).returning();
   const events: DomainEvent[] = [];

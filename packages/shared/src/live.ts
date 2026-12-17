@@ -47,5 +47,7 @@ export const DomainEvent = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("shift.opened"), shiftId: z.string() }),
   z.object({ type: z.literal("shift.filled"), shiftId: z.string(), scribeId: z.string() }),
+  /** A Scribe got a Shift they asked for in the scribe portal; fromScribeId is set when it was a Posted Shift. */
+  z.object({ type: z.literal("shift.picked_up"), shiftId: z.string(), scribeId: z.string(), fromScribeId: z.string().nullable() }),
 ]);
 export type DomainEvent = z.infer<typeof DomainEvent>;

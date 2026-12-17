@@ -2,8 +2,8 @@
 
 An app for managing medical scribes across several sites: shifts, open shifts, provider updates,
 WhatsApp announcements, intro meetings, directories, metrics, and an AI assistant that proposes
-changes from email for approval and turns WhatsApp shift requests you share into Tasks. For the Admin
-only, for now (docs/adr/0009). One web app (shadcn/ui, themed after Cloudflare Kumo), installable
+changes from email for approval and turns WhatsApp shift requests you share into Tasks. Scribes get a
+small portal of their own: their schedule, picking up shifts, posting shifts and time off (docs/adr/0009). One web app (shadcn/ui, themed after Cloudflare Kumo), installable
 from the browser on Mac and Android, with live sync everywhere.
 
 - Vocabulary: [GLOSSARY.md](GLOSSARY.md). Use these terms in code and UI.
@@ -29,7 +29,7 @@ pnpm dev                     # api on :8787 (local mode), web on :5173
 ```
 
 Open http://localhost:5173 and use the dev login box (local only):
-`admin@scribeamerica.com` signs in as the Admin. Roster is admin-only for now (docs/adr/0009), so scribe emails are refused.
+`admin@scribeamerica.com` signs in as the Admin, `sam.rivera@scribeamerica.com` as a Scribe (who lands in the scribe portal).
 Local mode has no Workers AI; features that need it must degrade gracefully when `env.AI` calls fail (Sheets then reads tabs by header names). To use the real AI locally: `npx wrangler login` once, then start the API without `--local` (`cd apps/api && npx wrangler dev --port 8787`, web with `pnpm --filter @scribe-ops/web dev`). Workers AI runs on your Cloudflare account and counts against its usage.
 
 ## Install on Mac and Android

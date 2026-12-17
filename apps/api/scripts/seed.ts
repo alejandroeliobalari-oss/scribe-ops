@@ -39,6 +39,9 @@ scribes.forEach((name, i) => {
     insert("scribes", {
       id, org_id: org, name, work_email: `${handle}@scribeamerica.com`,
       personal_email: `${handle}@example.com`, phone: `555-010${i}`, active: true,
+      // Demo the pickup rules: Taylor is still in training, Jamie is on probation.
+      ...(i === 1 ? { solo_from: "2099-01-01" } : {}),
+      ...(i === 2 ? { on_probation: true } : {}),
     }),
   );
   out.push(insert("site_trainings", { scribe_id: id, site_id: sites[i % 3]![0] }));

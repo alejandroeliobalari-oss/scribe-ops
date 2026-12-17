@@ -30,6 +30,8 @@ export const AUTOMATION_KINDS = [
   "lda_request",
   "suggestion_approved",
   "task_from_email",
+  "task_from_whatsapp",
+  "pickup_email",
 ] as const;
 export const AutomationKind = z.enum(AUTOMATION_KINDS);
 export type AutomationKind = z.infer<typeof AutomationKind>;
@@ -71,6 +73,10 @@ export const ScribeInput = z.object({
   /** Last Day Available (LDA): last day before the scribe leaves. */
   lastDayAvailable: isoDate.nullable().optional(),
   active: z.boolean().default(true),
+  /** First solo day; before it the Scribe is In Training and can't pick up shifts. Null = not in training. */
+  soloFrom: isoDate.nullable().optional(),
+  /** On Probation: can't pick up shifts. */
+  onProbation: z.boolean().default(false),
 });
 export const Scribe = ScribeInput.extend({ id, orgId: id, userId: id.nullable(), ldaConfirmedAt: isoDateTime.nullable() });
 export type Scribe = z.infer<typeof Scribe>;
@@ -148,7 +154,7 @@ export type Me = z.infer<typeof Me>;
  * Email Templates the app sends automatically. provider_notice and provider_unfilled are both
  * Provider Notices (scribe changed / shift unfilled).
  */
-export const EMAIL_TEMPLATE_SYSTEM_KEYS = ["provider_notice", "provider_unfilled", "shift_reminder", "booking_invite", "lda_request"] as const;
+export const EMAIL_TEMPLATE_SYSTEM_KEYS = ["provider_notice", "provider_unfilled", "shift_reminder", "booking_invite", "lda_request", "pickup_confirmation", "posted_shift_taken"] as const;
 export const EmailTemplateSystemKey = z.enum(EMAIL_TEMPLATE_SYSTEM_KEYS);
 export type EmailTemplateSystemKey = z.infer<typeof EmailTemplateSystemKey>;
 

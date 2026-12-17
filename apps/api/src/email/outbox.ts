@@ -12,7 +12,7 @@ import { GoogleNotConnectedError } from "../google/token";
 import { emitLive } from "../live/hub";
 import { sendEmail } from "./gmail";
 
-export type OutboxKind = "manual" | "provider_notice" | "shift_reminder" | "booking_invite";
+export type OutboxKind = "manual" | "provider_notice" | "shift_reminder" | "booking_invite" | "pickup_email";
 
 export interface DeliverInput {
   orgId: string;
@@ -38,6 +38,7 @@ export interface DeliverResult {
 const AUTOMATION_KIND: Partial<Record<OutboxKind, AutomationKind>> = {
   provider_notice: "provider_notice",
   shift_reminder: "shift_reminder",
+  pickup_email: "pickup_email",
   // booking_invite is logged when the Scribe books (routes/booking.ts), not when the link is emailed.
 };
 

@@ -109,6 +109,8 @@ export function ScribesPage() {
                         <div className="flex items-center gap-2 font-medium">
                           {s.name}
                           {!s.active && <Badge variant="secondary">Inactive</Badge>}
+                          {s.onProbation && <Badge variant="warning">Probation</Badge>}
+                          {s.soloFrom && s.soloFrom > todayIso() && <Badge variant="info">In training</Badge>}
                           {notInSheet.data?.has(s.id) && <NotInSheetBadge />}
                         </div>
                         <div className="text-muted-foreground text-xs">{s.workEmail}</div>
@@ -151,6 +153,8 @@ interface FormState {
   startDate: string;
   lastDayAvailable: string;
   active: boolean;
+  soloFrom: string;
+  onProbation: boolean;
 }
 
 const toForm = (s?: DirectoryScribe): FormState => ({
@@ -161,6 +165,8 @@ const toForm = (s?: DirectoryScribe): FormState => ({
   startDate: s?.startDate ?? "",
   lastDayAvailable: s?.lastDayAvailable ?? "",
   active: s?.active ?? true,
+  soloFrom: s?.soloFrom ?? "",
+  onProbation: s?.onProbation ?? false,
 });
 
 function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (createdId?: string) => void }) {
@@ -181,6 +187,8 @@ function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (cre
         startDate: form.startDate || null,
         lastDayAvailable: form.lastDayAvailable || null,
         active: form.active,
+        soloFrom: form.soloFrom || null,
+        onProbation: form.onProbation,
       };
       if (scribe) return patch<DirectoryScribe>(`/api/directory/scribes/${scribe.id}`, body);
       const created = await post<DirectoryScribe>("/api/directory/scribes", {
@@ -217,6 +225,7 @@ function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (cre
           {scribe && (
             <div className="flex items-center gap-2">
               <LdaBadge lastDayAvailable={scribe.lastDayAvailable} />
+              {!scribe.userId && <span className="text-muted-foreground text-xs">Hasn't signed in yet</span>}
             </div>
           )}
         </div>
@@ -235,7 +244,7 @@ function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (cre
           <Field label="Name" htmlFor="s-name">
             <Input id="s-name" required autoFocus={!scribe} autoComplete="off" value={form.name} onChange={(e) => set("name", e.target.value)} />
           </Field>
-          <Field label="Work email" htmlFor="s-work">
+          <Field label="Work email (sign-in)" htmlFor="s-work">
             <Input id="s-work" type="email" required placeholder="name@scribeamerica.com" value={form.workEmail} onChange={(e) => set("workEmail", e.target.value)} />
           </Field>
           <Field label="Personal email" htmlFor="s-personal">
@@ -261,6 +270,17 @@ function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (cre
             </div>
             {scribe && <LdaConfirmation lastDayAvailable={scribe.lastDayAvailable} ldaConfirmedAt={scribe.ldaConfirmedAt} />}
           </Field>
+          <Field label="Solo from" htmlFor="s-solo">
+            <Input id="s-solo" type="date" aria-describedby="s-solo-hint" value={form.soloFrom} onChange={(e) => set("soloFrom", e.target.value)} />
+            <p id="s-solo-hint" className="text-muted-foreground text-xs">First day working solo. Until then they're in training and can't pick up shifts. Leave empty if they're past training.</p>
+          </Field>
+          <label className="flex items-start gap-2 text-sm">
+            <Checkbox className="mt-0.5" checked={form.onProbation} onChange={(e) => set("onProbation", e.target.checked)} />
+            <span>
+              On probation
+              <span className="text-muted-foreground block text-xs">Can't pick up open or posted shifts in the portal.</span>
+            </span>
+          </label>
           <label className="flex items-start gap-2 text-sm">
             <Checkbox className="mt-0.5" checked={form.active} onChange={(e) => set("active", e.target.checked)} />
             <span>
@@ -309,4 +329,10 @@ function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (cre
       </CardContent>
     </Card>
   );
+}
+
+/** Today's date (YYYY-MM-DD) on this device, for the "In training" badge. */
+function todayIso() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
