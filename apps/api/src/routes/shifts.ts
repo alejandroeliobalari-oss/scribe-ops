@@ -10,7 +10,7 @@ import { publishedThroughOf } from "../shifts/generate";
 import { startsAsDraft } from "../shifts/published";
 import { setActivity } from "../activity/middleware";
 import { shiftLabel } from "../activity/record";
-import { closureWarnings, warningsForCandidates } from "../shifts/warnings";
+import { closureWarnings, needsOf, warningsForCandidates } from "../shifts/warnings";
 import { ORG_TIMEZONE } from "../assistant/util";
 import { requireAdmin } from "../auth/session";
 import { assertProvider, assertShift, providerFilter } from "../auth/scope";
@@ -76,7 +76,16 @@ export const shiftRoutes = new Hono<AppEnv>()
       .get();
     if (!site) return c.json({ error: "not_found" }, 404);
     const id = q.shiftId ?? "new";
-    const candidate = { id, startsAt: toUtcIso(q.startsAt), endsAt: toUtcIso(q.endsAt), timezone: site.tz || ORG_TIMEZONE, siteId: q.siteId };
+    // A saved Shift's own language/gender override wins over its Provider's.
+    const own = q.shiftId
+      ? await db(c.env.DB)
+          .select({ language: schema.shifts.language, genderPreference: schema.shifts.genderPreference })
+          .from(schema.shifts)
+          .where(and(eq(schema.shifts.id, q.shiftId), eq(schema.shifts.orgId, orgId)))
+          .get()
+      : undefined;
+    const needs = await needsOf(db(c.env.DB), orgId, q.providerId, own ?? {});
+    const candidate = { id, startsAt: toUtcIso(q.startsAt), endsAt: toUtcIso(q.endsAt), timezone: site.tz || ORG_TIMEZONE, siteId: q.siteId, needs };
     const res = await warningsForCandidates(c.env, orgId, q.scribeId, [candidate]);
     return c.json([...(res.get(id) ?? []), ...(await closureWarnings(db(c.env.DB), orgId, { ...candidate, providerId: q.providerId }))]);
   })

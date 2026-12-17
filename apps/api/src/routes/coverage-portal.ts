@@ -1,5 +1,5 @@
 /**
- * Owned by workstream 4: Open shifts and coverage (docs/adr/0014). The scribe portal's coverage
+ * Owned by workstream 4: Open shifts and coverage (docs/adr/0015). The scribe portal's coverage
  * actions, JSON-only like the rest of /api/portal (docs/adr/0009).
  *
  * Mounted at /api/portal/coverage (Scribes only):

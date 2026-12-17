@@ -1,11 +1,11 @@
 /**
- * Humanity import (ADM1): pick Employees or Shifts, map columns, preview, then import.
- * Nothing changes until the Import button; existing details are never overwritten.
+ * Import (ADM1): pick Scribes or Shifts, choose a CSV, Excel file or Google Sheet, map columns,
+ * preview, then import. Nothing changes until the Import button; existing details are never overwritten.
  */
 import { useMemo, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { CheckCircle2 } from "lucide-react";
-import type { HumanityKind, ImportAction, ImportPlan } from "@scribe-ops/shared";
+import type { ImportAction, ImportKind, ImportPlan } from "@scribe-ops/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,7 +20,7 @@ import { useToast } from "@/components/toast";
 import { post } from "@/lib/api";
 import { tzLabel, tzOptions } from "@/lib/timezones";
 import { errorMessage, todayLocal } from "@/features/directory/shared";
-import { CsvPicker, MappingEditor, useCsvMapping } from "./csv-mapping";
+import { MappingEditor, SourcePicker, TabPicker, useTableMapping } from "./file-mapping";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -39,21 +39,21 @@ const ACTION_VARIANT: Record<ImportAction, "success" | "info" | "secondary" | "w
   problem: "warning",
 };
 
-export function HumanityImport() {
-  const [kind, setKind] = useState<HumanityKind>("employees");
+export function TableImport() {
+  const [kind, setKind] = useState<ImportKind>("employees");
   return (
     <div className="space-y-4">
       <Card>
         <CardHeader>
-          <CardTitle>Import from Humanity</CardTitle>
+          <CardTitle>Import scribes and shifts</CardTitle>
           <CardDescription>
-            Bring your scribes and future shifts across in one go. Import Employees first, then Shifts. You see everything that would change before anything does, and
+            From a CSV file, an Excel workbook or a Google Sheet. Import scribes first, then shifts. You see everything that would change before anything does, and
             details already in Roster are never overwritten.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <ToggleGroup aria-label="What to import">
-            <ToggleGroupItem pressed={kind === "employees"} onClick={() => setKind("employees")}>1. Employees</ToggleGroupItem>
+            <ToggleGroupItem pressed={kind === "employees"} onClick={() => setKind("employees")}>1. Scribes</ToggleGroupItem>
             <ToggleGroupItem pressed={kind === "shifts"} onClick={() => setKind("shifts")}>2. Shifts</ToggleGroupItem>
           </ToggleGroup>
         </CardContent>
@@ -64,8 +64,8 @@ export function HumanityImport() {
   );
 }
 
-function ImportFlow({ kind }: { kind: HumanityKind }) {
-  const csv = useCsvMapping(kind);
+function ImportFlow({ kind }: { kind: ImportKind }) {
+  const csv = useTableMapping(kind);
   const toast = useToast();
   const confirm = useConfirm();
   const [createMissing, setCreateMissing] = useState(true);
@@ -73,11 +73,11 @@ function ImportFlow({ kind }: { kind: HumanityKind }) {
   const [from, setFrom] = useState(todayLocal());
   const [plan, setPlan] = useState<ImportPlan | null>(null);
   const [done, setDone] = useState<ImportPlan | null>(null);
-  const body = () => ({ kind, csv: csv.file!.text, mapping: csv.mapping, createMissing, timezone, from: kind === "shifts" ? from : undefined });
+  const body = () => ({ kind, source: csv.table!.source, rows: csv.table!.rows, mapping: csv.mapping, createMissing, timezone, from: kind === "shifts" ? from : undefined });
 
-  const preview = useMutation({ mutationFn: () => post<ImportPlan>("/api/import/humanity/preview", body()), onSuccess: (p) => (setPlan(p), setDone(null)) });
+  const preview = useMutation({ mutationFn: () => post<ImportPlan>("/api/import/preview", body()), onSuccess: (p) => (setPlan(p), setDone(null)) });
   const apply = useMutation({
-    mutationFn: () => post<ImportPlan>("/api/import/humanity", body()),
+    mutationFn: () => post<ImportPlan>("/api/import", body()),
     onSuccess: (p) => {
       setDone(p);
       setPlan(null);
@@ -115,26 +115,33 @@ function ImportFlow({ kind }: { kind: HumanityKind }) {
 
   return (
     <div className="space-y-4">
-      {!csv.file ? (
-        <CsvPicker
-          label={kind === "employees" ? "Choose the Humanity Staff export (CSV)" : "Choose the Humanity Shifts export (CSV)"}
-          help={kind === "employees" ? "In Humanity: Staff, then Export. Names, emails, phones and locations." : "In Humanity: Reports, then Shifts Scheduled, export as CSV from today onward."}
-          onFile={(f) => (setPlan(null), csv.load(f))}
-          error={csv.error}
+      {!csv.table ? (
+        <SourcePicker
+          label={kind === "employees" ? "Choose a scribe list (CSV or Excel)" : "Choose a shift list (CSV or Excel)"}
+          help={
+            kind === "employees"
+              ? "One row per scribe: name, work email, and optionally phone, sites and start date."
+              : "One row per shift: date, start, end, provider, site and scribe (empty for open shifts)."
+          }
+          t={csv}
+          onChange={() => setPlan(null)}
         />
       ) : (
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Match the columns</CardTitle>
             <CardDescription>
-              {csv.file.name} · {csv.file.rowCount} rows.{" "}
+              {csv.table.name}
+              {csv.table.tab && csv.table.tabs.length > 1 ? ` · ${csv.table.tab}` : ""} · {Math.max(0, csv.table.rows.length - 1)} rows.{" "}
               <button type="button" className="text-primary underline-offset-4 hover:underline" onClick={() => (csv.reset(), setPlan(null))}>
                 Choose another file
               </button>
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <MappingEditor kind={kind} file={csv.file} mapping={csv.mapping} onChange={(k, c) => (csv.set(k, c), setPlan(null))} />
+            <TabPicker t={csv} onChange={() => setPlan(null)} />
+            {csv.error && <p role="alert" className="text-destructive text-sm">{csv.error}</p>}
+            {csv.ready && <MappingEditor kind={kind} table={csv.table} mapping={csv.mapping} onChange={(k, c) => (csv.set(k, c), setPlan(null))} />}
             <div className="flex flex-wrap items-end gap-4 border-t pt-4">
               {kind === "shifts" && (
                 <div className="grid gap-1.5">
@@ -159,7 +166,7 @@ function ImportFlow({ kind }: { kind: HumanityKind }) {
               </ul>
             )}
             {preview.isError && <p role="alert" className="text-destructive text-sm">{errorMessage(preview.error)}</p>}
-            <Button onClick={() => preview.mutate()} disabled={csv.problems.length > 0 || preview.isPending} aria-busy={preview.isPending}>
+            <Button onClick={() => preview.mutate()} disabled={!csv.ready || csv.problems.length > 0 || preview.isPending} aria-busy={preview.isPending}>
               {preview.isPending ? "Checking…" : "Preview import"}
             </Button>
           </CardContent>

@@ -52,6 +52,11 @@ export const SiteInput = z.object({
   name: z.string().min(1),
   address: z.string().optional(),
   timezone: z.string().default("America/New_York"),
+  /** Site info for Scribes (POR9). Never patient information. */
+  entrance: z.string().trim().max(300).nullable().optional(),
+  parking: z.string().trim().max(300).nullable().optional(),
+  clinicContact: z.string().trim().max(200).nullable().optional(),
+  ehr: z.string().trim().max(60).nullable().optional(),
 });
 export const Site = SiteInput.extend({ id, orgId: id });
 export type Site = z.infer<typeof Site>;
@@ -64,9 +69,9 @@ export const ProviderInput = z.object({
   siteIds: z.array(id).default([]),
   /** The Division whose Chief Scribes run this Provider's Shifts; null = senior roles only (docs/adr/0011). */
   divisionId: id.nullable().optional(),
-  /** Language the Scribe should speak, e.g. "Spanish". Information only. */
+  /** Language the Scribe should speak, e.g. "Spanish". Limits portal pickups (docs/adr/0014). */
   language: z.string().trim().max(40).nullable().optional(),
-  /** Scribe gender the Provider prefers. Information only, never a pickup block (docs/adr/0012). */
+  /** Scribe gender the Provider prefers. Limits portal pickups (docs/adr/0014). */
   genderPreference: z.enum(["female", "male"]).nullable().optional(),
 });
 export const Provider = ProviderInput.extend({ id, orgId: id });
@@ -87,6 +92,10 @@ export const ScribeInput = z.object({
   soloFrom: isoDate.nullable().optional(),
   /** On Probation: can't pick up shifts. */
   onProbation: z.boolean().default(false),
+  /** Languages spoken besides English, e.g. ["Spanish"]; matched to Provider language needs. */
+  languages: z.array(z.string().trim().min(1).max(40)).max(10).optional(),
+  /** Only to match a Provider's gender preference; null = not on file. */
+  gender: z.enum(["female", "male"]).nullable().optional(),
 });
 export const Scribe = ScribeInput.extend({ id, orgId: id, userId: id.nullable(), ldaConfirmedAt: isoDateTime.nullable() });
 export type Scribe = z.infer<typeof Scribe>;

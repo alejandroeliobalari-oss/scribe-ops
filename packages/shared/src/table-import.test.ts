@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { csvCell, exportFileName, parseCsv, toCsv } from "./export";
-import { findDuplicates, guessHumanityMapping, mappingProblems, nameTokensKey, personKey } from "./humanity";
+import { findDuplicates, guessImportMapping, mappingProblems, nameTokensKey, personKey } from "./table-import";
 
 describe("CSV", () => {
   it("parses quotes, doubled quotes, CRLF, a BOM and blank lines", () => {
@@ -15,20 +15,20 @@ describe("CSV", () => {
   });
 });
 
-describe("Humanity column mapping", () => {
+describe("column mapping", () => {
   it("guesses Humanity's staff export columns", () => {
-    const m = guessHumanityMapping("employees", ["Employee ID", "First Name", "Last Name", "Email", "Mobile Phone", "Locations", "Hire Date"]);
+    const m = guessImportMapping("employees", ["Employee ID", "First Name", "Last Name", "Email", "Mobile Phone", "Locations", "Hire Date"]);
     expect(m).toMatchObject({ firstName: 1, lastName: 2, email: 3, phone: 4, sites: 5, startDate: 6, name: null });
     expect(mappingProblems("employees", m)).toEqual([]);
   });
   it("guesses shift export columns and never maps patient or notes columns", () => {
-    const m = guessHumanityMapping("shifts", ["Date", "Start Time", "End Time", "Employee", "Position", "Schedule", "Patient", "Notes"]);
+    const m = guessImportMapping("shifts", ["Date", "Start Time", "End Time", "Employee", "Position", "Schedule", "Patient", "Notes"]);
     expect(m).toMatchObject({ date: 0, start: 1, end: 2, employee: 3, provider: 4, site: 5 });
     expect(Object.values(m)).not.toContain(6);
     expect(Object.values(m)).not.toContain(7);
   });
   it("reads Start Date/End Date as date-time columns", () => {
-    const m = guessHumanityMapping("shifts", ["Start Date", "End Date", "Position"]);
+    const m = guessImportMapping("shifts", ["Start Date", "End Date", "Position"]);
     expect(m).toMatchObject({ date: null, start: 0, end: 1, provider: 2 });
   });
   it("says what's missing", () => {

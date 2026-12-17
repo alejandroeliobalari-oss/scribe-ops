@@ -1,4 +1,4 @@
-/** Settings > Coverage (docs/adr/0014). One row per org, created on first save; defaults until then. */
+/** Settings > Coverage (docs/adr/0015). One row per org, created on first save; defaults until then. */
 import { eq } from "drizzle-orm";
 import { DEFAULT_COVERAGE_SETTINGS, type CoverageSettings } from "@scribe-ops/shared";
 import { schema, type DB } from "../db/client";

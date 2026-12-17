@@ -26,6 +26,8 @@ import { activityRoutes } from "./routes/activity";
 import { notificationRoutes } from "./routes/notifications";
 import { scheduleRoutes } from "./routes/schedule";
 import { timeOffRoutes } from "./routes/time-off";
+import { kudosRoutes } from "./routes/kudos";
+import { feedRoutes } from "./portal/feed";
 import { calendarRoutes } from "./routes/calendar";
 import { coverageRoutes } from "./routes/coverage";
 import { coveragePortalRoutes } from "./routes/coverage-portal";
@@ -85,6 +87,9 @@ const api = new Hono<AppEnv>()
   .route("/activity", activityRoutes)
   .route("/notifications", notificationRoutes)
   .route("/time-off", timeOffRoutes)
+  .route("/kudos", kudosRoutes)
+  // Private calendar feeds (POR1): no sign-in, the token in the URL is the secret.
+  .route("/feeds", feedRoutes)
   .route("/schedule", scheduleRoutes)
   .route("/calendar", calendarRoutes)
   .route("/coverage", coverageRoutes)

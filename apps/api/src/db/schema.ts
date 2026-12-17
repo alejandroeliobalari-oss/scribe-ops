@@ -66,6 +66,11 @@ export const sites = sqliteTable("sites", {
   name: text("name").notNull(),
   address: text("address"),
   timezone: text("timezone").notNull().default("America/New_York"),
+  /** Site info shown to Scribes (POR9): which door, where to park, who to call, which EHR. */
+  entrance: text("entrance"),
+  parking: text("parking"),
+  clinicContact: text("clinic_contact"),
+  ehr: text("ehr"),
   createdAt: createdAt(),
 });
 
@@ -78,9 +83,9 @@ export const providers = sqliteTable("providers", {
   email: text("email"),
   phone: text("phone"),
   specialty: text("specialty"),
-  /** Language the Provider needs the Scribe to speak, e.g. "Spanish". Information only. */
+  /** Language the Provider needs the Scribe to speak, e.g. "Spanish". Limits portal pickups (docs/adr/0014). */
   language: text("language"),
-  /** Scribe gender the Provider prefers. Information only, never a pickup block (see docs/adr/0012). */
+  /** Scribe gender the Provider prefers. Scribes who don't match can't pick up in the portal (docs/adr/0014). */
   genderPreference: text("gender_preference", { enum: ["female", "male"] }),
   createdAt: createdAt(),
 });
@@ -114,9 +119,17 @@ export const scribes = sqliteTable(
     soloFrom: text("solo_from"),
     /** On Probation: can't pick up shifts in the scribe portal. */
     onProbation: integer("on_probation", { mode: "boolean" }).notNull().default(false),
+    /** Preferred days, sites and hours, as JSON (ScribePreferences, POR3). Null = none stated. */
+    preferences: text("preferences"),
+    /** Secret token of the Scribe's private calendar feed (POR1); null = off. Reset to revoke. */
+    calendarFeedToken: text("calendar_feed_token"),
+    /** Languages the Scribe speaks besides English, e.g. ["Spanish"]; matched to Provider and Shift language needs. */
+    languages: text("languages", { mode: "json" }).$type<string[]>().notNull().default([]),
+    /** Recorded only to match a Provider's gender preference; null = not on file. */
+    gender: text("gender", { enum: ["female", "male"] }),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("scribes_work_email_uq").on(t.workEmail)],
+  (t) => [uniqueIndex("scribes_work_email_uq").on(t.workEmail), uniqueIndex("scribes_calendar_feed_uq").on(t.calendarFeedToken)],
 );
 
 export const siteTrainings = sqliteTable(
@@ -589,7 +602,7 @@ export const timeOffRequests = sqliteTable(
     scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
     startDate: text("start_date").notNull(),
     endDate: text("end_date").notNull(),
-    notice: text("notice", { enum: ["advance", "short"] }).notNull(),
+    notice: text("notice", { enum: ["advance", "short", "call_out"] }).notNull(),
     status: text("status", { enum: ["finding_coverage", "approved", "withdrawn", "denied"] }).notNull(),
     /** Optional short reason. Never health details (docs/adr/0004). */
     reason: text("reason"),
@@ -660,8 +673,68 @@ export const savedViews = sqliteTable(
   (t) => [index("saved_views_user_idx").on(t.userId)],
 );
 
+/** Recurring Unavailability (OFF6): "every Tuesday after 3 pm". Information only, never blocks. */
+export const recurringUnavailability = sqliteTable(
+  "recurring_unavailability",
+  {
+    id: id(),
+    orgId: orgId(),
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    /** 0 = Sunday. */
+    weekday: integer("weekday").notNull(),
+    /** Site-local "HH:MM"; both null = all day. */
+    startTime: text("start_time"),
+    endTime: text("end_time"),
+    note: text("note"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("recurring_unavailability_scribe_idx").on(t.scribeId)],
+);
+
+/** Blackout Dates (OFF3): planned time off can't be requested on these days. */
+export const blackoutDates = sqliteTable(
+  "blackout_dates",
+  {
+    id: id(),
+    orgId: orgId(),
+    startDate: text("start_date").notNull(),
+    endDate: text("end_date").notNull(),
+    label: text("label").notNull(),
+    /** Only this Division's Providers; null = everyone. */
+    divisionId: text("division_id").references(() => divisions.id, { onDelete: "cascade" }),
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("blackout_org_idx").on(t.orgId, t.startDate)],
+);
+
+/** Settings > Time off: notice and Call-out windows, pay period. One row per org, created on first save. */
+export const timeOffRules = sqliteTable("time_off_rules", {
+  orgId: text("org_id").primaryKey().references(() => orgs.id),
+  advanceNoticeMonths: integer("advance_notice_months").notNull().default(2),
+  callOutDays: integer("call_out_days").notNull().default(1),
+  payPeriodDays: integer("pay_period_days").notNull().default(14),
+  payPeriodAnchor: text("pay_period_anchor").notNull().default("2026-01-04"),
+});
+
+/** Kudos (POR11): a manager's thank-you to a Scribe, usually for covering a Shift. */
+export const kudos = sqliteTable(
+  "kudos",
+  {
+    id: id(),
+    orgId: orgId(),
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    shiftId: text("shift_id").references(() => shifts.id, { onDelete: "set null" }),
+    fromUserId: text("from_user_id").references(() => users.id, { onDelete: "set null" }),
+    fromName: text("from_name").notNull(),
+    message: text("message").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("kudos_scribe_idx").on(t.scribeId, t.createdAt)],
+);
+
 // ---------------------------------------------------------------------------
-// Coverage (workstream 4: open shifts and coverage, docs/adr/0014).
+// Coverage (workstream 4: open shifts and coverage, docs/adr/0015).
 
 /** Settings > Coverage: escalation timings, Fair First Claim, the morning digest and on/off switches. One row per org. */
 export const coverageSettings = sqliteTable("coverage_settings", {

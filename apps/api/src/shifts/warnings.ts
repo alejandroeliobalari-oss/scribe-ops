@@ -7,10 +7,12 @@ import {
   DEFAULT_SCHEDULE_SETTINGS,
   closureCovers,
   describeClosure,
+  effectiveNeeds,
   gapMinutes,
   localDate,
   shiftWarnings,
   type ScheduleSettings,
+  type ShiftNeeds,
   type ShiftWarning,
   type WarningShift,
 } from "@scribe-ops/shared";
@@ -23,8 +25,22 @@ import { listClosures } from "./closures";
 const { shifts, sites, providers, scribes, timeOffRequests: tor } = schema;
 const DAY_MS = 86_400_000;
 
-/** A candidate Shift; siteId (when known) enables travel-time warnings. */
-type Candidate = WarningShift & { siteId?: string };
+/**
+ * A candidate Shift; siteId (when known) enables travel-time warnings, needs (the Shift's or
+ * its Provider's language and gender preference) enables "needs" warnings.
+ */
+type Candidate = WarningShift & { siteId?: string; needs?: ShiftNeeds };
+
+/** A Provider's language and gender preference, with a Shift's own overrides when given. */
+export async function needsOf(d: DB, orgId: string, providerId: string | undefined, own: ShiftNeeds = {}): Promise<ShiftNeeds | undefined> {
+  if (!providerId) return own.language || own.genderPreference ? own : undefined;
+  const p = await d
+    .select({ language: providers.language, genderPreference: providers.genderPreference })
+    .from(providers)
+    .where(and(eq(providers.id, providerId), eq(providers.orgId, orgId)))
+    .get();
+  return effectiveNeeds(own, p ?? {});
+}
 
 /** Settings > Schedule travel minutes between Sites (PRO7); null = off. */
 async function travelMinutesOf(d: DB, orgId: string): Promise<number | null> {
@@ -60,11 +76,29 @@ export async function getScheduleSettings(d: DB, orgId: string): Promise<Schedul
 async function loadShifts(d: DB, orgId: string, ids: string[]): Promise<Candidate[]> {
   if (!ids.length) return [];
   const rows = await d
-    .select({ id: shifts.id, startsAt: shifts.startsAt, endsAt: shifts.endsAt, tz: sites.timezone, siteId: shifts.siteId })
+    .select({
+      id: shifts.id,
+      startsAt: shifts.startsAt,
+      endsAt: shifts.endsAt,
+      tz: sites.timezone,
+      siteId: shifts.siteId,
+      language: shifts.language,
+      genderPreference: shifts.genderPreference,
+      pLanguage: providers.language,
+      pGender: providers.genderPreference,
+    })
     .from(shifts)
     .innerJoin(sites, eq(sites.id, shifts.siteId))
+    .innerJoin(providers, eq(providers.id, shifts.providerId))
     .where(and(eq(shifts.orgId, orgId), inArray(shifts.id, ids)));
-  return rows.map((r) => ({ id: r.id, startsAt: r.startsAt, endsAt: r.endsAt, timezone: r.tz || ORG_TIMEZONE, siteId: r.siteId }));
+  return rows.map((r) => ({
+    id: r.id,
+    startsAt: r.startsAt,
+    endsAt: r.endsAt,
+    timezone: r.tz || ORG_TIMEZONE,
+    siteId: r.siteId,
+    needs: effectiveNeeds(r, { language: r.pLanguage, genderPreference: r.pGender }),
+  }));
 }
 
 /**
@@ -96,8 +130,8 @@ export async function warningsForCandidates(
   const from = new Date(first - 8 * DAY_MS).toISOString();
   const to = new Date(last + 8 * DAY_MS).toISOString();
 
-  const [scribe, mine, off, limits, travel] = await Promise.all([
-    d.select({ lda: scribes.lastDayAvailable }).from(scribes).where(and(eq(scribes.id, scribeId), eq(scribes.orgId, orgId))).get(),
+  const [scribe, mine, off, limits, travel, weekly] = await Promise.all([
+    d.select({ lda: scribes.lastDayAvailable, languages: scribes.languages, gender: scribes.gender }).from(scribes).where(and(eq(scribes.id, scribeId), eq(scribes.orgId, orgId))).get(),
     d
       .select({ id: shifts.id, startsAt: shifts.startsAt, endsAt: shifts.endsAt, tz: sites.timezone, provider: providers.name, siteId: shifts.siteId, siteName: sites.name })
       .from(shifts)
@@ -118,6 +152,11 @@ export async function warningsForCandidates(
       ),
     getScheduleSettings(d, orgId),
     travelMinutesOf(d, orgId),
+    // Recurring Unavailability (OFF6): information only.
+    d
+      .select({ weekday: schema.recurringUnavailability.weekday, startTime: schema.recurringUnavailability.startTime, endTime: schema.recurringUnavailability.endTime })
+      .from(schema.recurringUnavailability)
+      .where(and(eq(schema.recurringUnavailability.orgId, orgId), eq(schema.recurringUnavailability.scribeId, scribeId))),
   ]);
   const otherShifts = mine.map((s) => {
     const timezone = s.tz || ORG_TIMEZONE;
@@ -127,7 +166,12 @@ export async function warningsForCandidates(
     out.set(
       candidate.id,
       [
-        ...shiftWarnings({ candidate, otherShifts, timeOff: off, lastDayAvailable: scribe?.lda ?? null, limits }),
+        ...shiftWarnings({ candidate, otherShifts, timeOff: off, lastDayAvailable: scribe?.lda ?? null,
+          limits,
+          weeklyUnavailable: weekly,
+          needs: candidate.needs,
+          traits: { languages: scribe?.languages, gender: scribe?.gender },
+        }),
         ...travelWarnings(candidate, otherShifts, travel),
       ],
     );

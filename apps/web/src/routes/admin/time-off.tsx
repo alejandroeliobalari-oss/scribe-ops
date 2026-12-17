@@ -1,13 +1,16 @@
 /**
  * Time off: every Time Off Request touching the manager's Providers (docs/adr/0012). Advance
  * requests are approved on arrival and the Coverage Owner fills the Shifts from Open Shifts;
- * Short Notice requests show coverage progress and can be denied while still open.
+ * Short Notice requests show coverage progress and can be denied while still open. Call-outs
+ * (today or tomorrow) can't be denied; the Chief Scribe helps cover them. Each request shows who
+ * could cover (OFF1), and covered shifts get a "Say thanks" (POR11). Blackout Dates at the end.
  */
 import { useState } from "react";
 import { Link } from "react-router";
 import { CalendarX } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { covered, formatShiftWhen, TIME_OFF_STATUS_LABEL, type TimeOffView } from "@scribe-ops/shared";
+import { covered, formatShiftWhen, TIME_OFF_KIND_LABEL, TIME_OFF_STATUS_LABEL, type TimeOffView } from "@scribe-ops/shared";
+import { BlackoutPanel, ImpactPanel, ThanksButton } from "@/features/availability/time-off-admin";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { PageHeader } from "@/components/placeholder-page";
 import { useToast } from "@/components/toast";
@@ -22,7 +25,7 @@ import { liveKey } from "@/lib/live";
 
 const day = (d: string) => formatDay(d, { weekday: "short", month: "short", day: "numeric" });
 const range = (a: string, b: string) => (a === b ? day(a) : `${day(a)} to ${day(b)}`);
-type Filter = "open" | "upcoming" | "all";
+type Filter = "open" | "call_outs" | "upcoming" | "all";
 
 export function TimeOffPage() {
   const [filter, setFilter] = useState<Filter>("open");
@@ -30,17 +33,19 @@ export function TimeOffPage() {
     queryKey: liveKey("time_off", filter === "all" ? "all" : "upcoming"),
     queryFn: () => get<TimeOffView[]>(`/api/time-off${filter === "all" ? "?all=1" : ""}`),
   });
-  const rows = (q.data ?? []).filter((r) => filter !== "open" || r.status === "finding_coverage" || (r.notice === "advance" && covered(r) < r.shifts.length && r.status === "approved"));
+  const needsCoverage = (r: TimeOffView) => r.status === "finding_coverage" || (r.notice === "advance" && covered(r) < r.shifts.length && r.status === "approved");
+  const rows = (q.data ?? []).filter((r) => (filter === "open" ? needsCoverage(r) : filter === "call_outs" ? r.notice === "call_out" : true));
   return (
     <div className="space-y-4">
       <PageHeader
         title="Time off"
-        description="Requests under 30 days go to the chief scribe for the provider. With 2 months' notice they're approved and you find coverage; with less, the scribe finds it and it's approved once every shift is picked up."
+        description="Requests under 30 days go to the chief scribe for the provider. With enough notice (2 months unless changed in Settings) they're approved and you find coverage; with less, the scribe finds it and it's approved once every shift is picked up. Call-outs for today or tomorrow come to you at once."
       />
       <ToggleGroup aria-label="Show">
         {(
           [
             ["open", "Needs coverage"],
+            ["call_outs", "Call-outs"],
             ["upcoming", "Upcoming"],
             ["all", "All"],
           ] as const
@@ -69,6 +74,7 @@ export function TimeOffPage() {
           ))}
         </div>
       )}
+      <BlackoutPanel />
     </div>
   );
 }
@@ -82,6 +88,7 @@ function Request({ r }: { r: TimeOffView }) {
     onSettled: () => Promise.all(["time_off", "shift"].map((k) => qc.invalidateQueries({ queryKey: [k] }))),
   });
   const done = covered(r);
+  const [showImpact, setShowImpact] = useState(false);
   return (
     <Card className="py-0">
       <CardContent className="space-y-2 px-4 py-3">
@@ -93,7 +100,7 @@ function Request({ r }: { r: TimeOffView }) {
             {r.reason && <div className="text-muted-foreground text-sm">“{r.reason}”</div>}
           </div>
           <div className="flex flex-wrap gap-1.5">
-            <Badge variant="secondary">{r.notice === "advance" ? "Advance notice" : "Short notice"}</Badge>
+            <Badge variant={r.notice === "call_out" ? "warning" : "secondary"}>{TIME_OFF_KIND_LABEL[r.notice]}</Badge>
             <Badge variant={r.status === "approved" ? "success" : r.status === "finding_coverage" ? "warning" : "secondary"}>{TIME_OFF_STATUS_LABEL[r.status]}</Badge>
             {r.shifts.length > 0 && (
               <Badge variant="outline">
@@ -113,9 +120,16 @@ function Request({ r }: { r: TimeOffView }) {
                   </span>
                 </span>
                 {s.coveredBy ? (
-                  <Badge variant="success">Covered by {s.coveredBy}</Badge>
+                  <span className="flex items-center gap-1">
+                    <Badge variant="success">Covered by {s.coveredBy}</Badge>
+                    {s.coveredById && <ThanksButton scribeId={s.coveredById} scribeName={s.coveredBy} shiftId={s.id} />}
+                  </span>
                 ) : r.notice === "advance" ? (
                   <Badge variant="warning">{s.coverageOwner} finding coverage</Badge>
+                ) : r.notice === "call_out" && s.coverageOwner ? (
+                  <Badge variant="warning">
+                    {r.scribeName} and {s.coverageOwner} finding coverage
+                  </Badge>
                 ) : (
                   <Badge variant="warning">{r.scribeName} finding coverage</Badge>
                 )}
@@ -123,13 +137,19 @@ function Request({ r }: { r: TimeOffView }) {
             ))}
           </ul>
         )}
+        {showImpact && <ImpactPanel requestId={r.id} />}
         <div className="flex flex-wrap gap-2">
+          {done < r.shifts.length && (r.status === "finding_coverage" || r.status === "approved") && (
+            <Button size="sm" variant="outline" aria-expanded={showImpact} onClick={() => setShowImpact((v) => !v)}>
+              {showImpact ? "Hide who could cover" : "Who could cover?"}
+            </Button>
+          )}
           {r.notice === "advance" && done < r.shifts.length && (
             <Button size="sm" variant="outline" asChild>
               <Link to="/open-shifts">Fill on Open Shifts</Link>
             </Button>
           )}
-          {r.status === "finding_coverage" && (
+          {r.status === "finding_coverage" && r.notice !== "call_out" && (
             <Button size="sm" variant="ghost" loading={deny.isPending} onClick={() => deny.mutate()}>
               Deny
             </Button>

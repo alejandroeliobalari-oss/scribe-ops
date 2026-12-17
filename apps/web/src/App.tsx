@@ -27,6 +27,8 @@ const TasksPage = lazy(() => import("@/routes/admin/tasks").then((m) => ({ defau
 const SharePage = lazy(() => import("@/routes/admin/share").then((m) => ({ default: m.SharePage })));
 const PortalShell = lazy(() => import("@/portal/portal-shell").then((m) => ({ default: m.PortalShell })));
 const PortalSchedulePage = lazy(() => import("@/portal/schedule").then((m) => ({ default: m.SchedulePage })));
+const PortalMePage = lazy(() => import("@/portal/me").then((m) => ({ default: m.MePage })));
+const PortalInstallPage = lazy(() => import("@/portal/install").then((m) => ({ default: m.InstallPage })));
 const PortalPickupPage = lazy(() => import("@/portal/pickup").then((m) => ({ default: m.PickupPage })));
 const CoveragePage = lazy(() => import("@/routes/admin/coverage").then((m) => ({ default: m.CoveragePage })));
 const ImportPage = lazy(() => import("@/routes/admin/import").then((m) => ({ default: m.ImportPage })));
@@ -79,6 +81,8 @@ export function App() {
                   <Route index element={<PortalSchedulePage />} />
                   <Route path="open-shifts" element={<PortalPickupPage />} />
                   <Route path="time-off" element={<PortalTimeOffPage />} />
+                  <Route path="me" element={<PortalMePage />} />
+                  <Route path="install" element={<PortalInstallPage />} />
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </Route>
               </Routes>

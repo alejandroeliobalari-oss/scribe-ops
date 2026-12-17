@@ -1,5 +1,5 @@
 /**
- * Coverage: tools for filling Open Shifts (workstream 4, docs/adr/0014). Smart Assign ranking,
+ * Coverage: tools for filling Open Shifts (workstream 4, docs/adr/0015). Smart Assign ranking,
  * the escalation ladder, incentive suggestions, Fair First Claim, Shift Swaps, the Standby list
  * and pairing preferences. Pure code shared by web and api; the API loads the facts.
  */

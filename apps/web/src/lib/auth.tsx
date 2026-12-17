@@ -17,6 +17,8 @@ export function useMeQuery() {
       }
     },
     staleTime: 5 * 60_000,
+    // Offline, the service worker answers from its copy (MOB2) instead of the query pausing.
+    networkMode: "offlineFirst",
   });
 }
 

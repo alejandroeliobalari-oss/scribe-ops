@@ -39,7 +39,8 @@ async function scribeRows(d: DB, orgId: string, id?: string): Promise<DirectoryS
     .select({ scribeId: siteTrainings.scribeId, siteId: siteTrainings.siteId })
     .from(siteTrainings)
     .where(inArray(siteTrainings.scribeId, rows.map((r) => r.id)));
-  return rows.map(({ orgId: _o, createdAt: _c, ...r }) => ({
+  // The calendar feed token is the scribe's own secret (POR1): never send it to admins.
+  return rows.map(({ orgId: _o, createdAt: _c, calendarFeedToken: _t, ...r }) => ({
     ...r,
     siteIds: trainings.filter((t) => t.scribeId === r.id).map((t) => t.siteId),
   }));
