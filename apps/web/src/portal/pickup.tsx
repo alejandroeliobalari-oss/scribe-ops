@@ -1,7 +1,6 @@
 /** Scribe portal: Open Shifts and other Scribes' Posted Shifts at my sites. */
-import { GraduationCap, Inbox, Lock, Zap } from "lucide-react";
-import { formatShiftWhen, type PortalPickup } from "@scribe-ops/shared";
-import { formatDay } from "@/features/calendar/lib";
+import { GraduationCap, Heart, Inbox, Lock, Zap } from "lucide-react";
+import { preferenceFit, type PortalPickup, type ScribePreferences } from "@scribe-ops/shared";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { PageHeader } from "@/components/placeholder-page";
 import { ShiftWarnings } from "@/features/shifts/warnings";
@@ -12,69 +11,84 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { portalError, usePickups, usePortalActions } from "./api";
+import { fmtDay, fmtShiftWhen, useLocale, useT } from "@/lib/i18n";
+import { useDocumentTitle } from "@/lib/use-document-title";
+import { portalError, usePickups, usePortalActions, useProfile } from "./api";
 
 export function PickupPage() {
+  const t = useT();
+  const locale = useLocale();
+  useDocumentTitle(t("Pick up"));
   const pickups = usePickups();
+  const profile = useProfile();
   const actions = usePortalActions();
   const error = portalError(actions.claim.error ?? actions.request.error ?? actions.withdrawRequest.error);
   return (
     <div className="space-y-4">
-      <PageHeader title="Pick up shifts" description="Open shifts, and shifts other scribes posted for someone to take." />
+      <PageHeader title={t("Pick up shifts")} description={t("Open shifts, and shifts other scribes posted for someone to take.")} />
       {error && (
         <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
+          <AlertDescription>{t(error)}</AlertDescription>
         </Alert>
       )}
       <Card className="py-0">
         <CardContent className="divide-y px-0">
           {pickups.isPending && <Skeleton className="m-4 h-6" />}
-          {pickups.isError && <QueryError message="Couldn't load shifts." onRetry={() => pickups.refetch()} />}
+          {pickups.isError && <QueryError message={t("Couldn't load shifts.")} onRetry={() => pickups.refetch()} />}
           {pickups.data?.blocked === "in_training" && (
-            <EmptyState icon={GraduationCap} title="You can pick up shifts once you start solo">
-              {pickups.data.soloFrom ? `That's ${formatDay(pickups.data.soloFrom, { weekday: "long", month: "short", day: "numeric" })}.` : undefined}
+            <EmptyState icon={GraduationCap} title={t("You can pick up shifts once you start solo")}>
+              {pickups.data.soloFrom ? t("That's {date}.", { date: fmtDay(locale, pickups.data.soloFrom, { weekday: "long", month: "short", day: "numeric" }) }) : undefined}
             </EmptyState>
           )}
           {(pickups.data?.blocked === "on_probation" || pickups.data?.blocked === "inactive") && (
-            <EmptyState icon={Lock} title="Picking up shifts is paused for you">
-              Talk to your admin if you have questions.
+            <EmptyState icon={Lock} title={t("Picking up shifts is paused for you")}>
+              {t("Talk to your admin if you have questions.")}
             </EmptyState>
           )}
           {pickups.data && !pickups.data.blocked && pickups.data.shifts.length === 0 && (
-            <EmptyState icon={Inbox} title="Nothing to pick up right now">
-              New shifts show up here as soon as they open.
+            <EmptyState icon={Inbox} title={t("Nothing to pick up right now")}>
+              {t("New shifts show up here as soon as they open.")}
             </EmptyState>
           )}
-          {pickups.data?.shifts.map((s) => <Row key={s.id} shift={s} actions={actions} />)}
+          {pickups.data?.shifts.map((s) => <Row key={s.id} shift={s} actions={actions} prefs={profile.data?.preferences} />)}
         </CardContent>
       </Card>
     </div>
   );
 }
 
-function Row({ shift: s, actions }: { shift: PortalPickup; actions: ReturnType<typeof usePortalActions> }) {
+function Row({ shift: s, actions, prefs }: { shift: PortalPickup; actions: ReturnType<typeof usePortalActions>; prefs?: ScribePreferences }) {
   const toast = useToast();
+  const t = useT();
+  const locale = useLocale();
   const req = s.myRequest;
-  const conflict = s.warnings.some((w) => w.kind === "conflict");
+  // Overlaps and unmet provider needs (language, gender) can't be picked up here.
+  const conflict = s.warnings.some((w) => w.kind === "conflict" || w.kind === "needs");
+  const fit = prefs ? preferenceFit(prefs, s) : null;
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2 font-medium tabular-nums">
-          {formatShiftWhen(s)}
+          {fmtShiftWhen(locale, s)}
           {s.postedBy ? (
             s.forTimeOff ? (
               <Badge variant="warning">
-                <Zap /> Covering for {s.postedBy.name}
+                <Zap /> {t("Covering for {name}", { name: s.postedBy.name })}
               </Badge>
             ) : (
-              <Badge variant="info">Posted by {s.postedBy.name}</Badge>
+              <Badge variant="info">{t("Posted by {name}", { name: s.postedBy.name })}</Badge>
             )
           ) : (
             s.fillMode === "first_claim" && (
               <Badge variant="secondary">
-                <Zap /> First to claim
+                <Zap /> {t("First to claim")}
               </Badge>
             )
+          )}
+          {fit?.stated && fit.score === 1 && (
+            <Badge variant="success" title={t("Matches the days, sites and hours you prefer")}>
+              <Heart /> {t("Fits your preferences")}
+            </Badge>
           )}
         </div>
         <div className="text-muted-foreground text-xs">
@@ -93,28 +107,30 @@ function Row({ shift: s, actions }: { shift: PortalPickup; actions: ReturnType<t
           size="sm"
           disabled={conflict}
           loading={actions.claim.isPending && actions.claim.variables === s.id}
-          onClick={() => actions.claim.mutate(s.id, { onSuccess: () => toast("It's yours. Check your email for the confirmation.") })}
+          onClick={() => actions.claim.mutate(s.id, { onSuccess: () => toast(t("It's yours. Check your email for the confirmation.")) })}
         >
-          {s.forTimeOff ? "Take shift" : "Claim shift"}
+          {s.forTimeOff ? t("Take shift") : t("Claim shift")}
         </Button>
       ) : req?.status === "pending" ? (
         <div className="flex items-center gap-2">
-          <Badge variant="info">Requested</Badge>
+          <Badge variant="info">{t("Requested")}</Badge>
           <Button size="sm" variant="ghost" loading={actions.withdrawRequest.isPending && actions.withdrawRequest.variables === req.id} onClick={() => actions.withdrawRequest.mutate(req.id)}>
-            Withdraw
+            {t("Withdraw")}
           </Button>
         </div>
       ) : req?.status === "denied" ? (
-        <Badge variant="secondary" title="Your admin gave this shift to someone else">Not picked</Badge>
+        <Badge variant="secondary" title={t("Your admin gave this shift to someone else")}>
+          {t("Not picked")}
+        </Badge>
       ) : (
         <Button
           size="sm"
           variant="outline"
           disabled={conflict}
           loading={actions.request.isPending && actions.request.variables === s.id}
-          onClick={() => actions.request.mutate(s.id, { onSuccess: () => toast("Requested. You'll get an email if your admin gives it to you.") })}
+          onClick={() => actions.request.mutate(s.id, { onSuccess: () => toast(t("Requested. You'll get an email if your admin gives it to you.")) })}
         >
-          Request shift
+          {t("Request shift")}
         </Button>
       )}
     </div>

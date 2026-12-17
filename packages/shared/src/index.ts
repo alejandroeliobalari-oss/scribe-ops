@@ -12,6 +12,7 @@ export * from "./sheets";
 export * from "./access";
 export * from "./activity";
 export * from "./time-off";
+export * from "./portal";
 export * from "./calendar";
 export * from "./export";
 export * from "./table-import";

@@ -79,7 +79,7 @@ _Avoid_: Template, recurring shift, rotation
 
 **Closure**:
 A day or days when no Shifts are made: a holiday (the whole org or one Site), a Site closure, or a Provider out of office. Adding one can cancel the Shifts already on those days; removing it restores them (docs/adr/0013).
-_Avoid_: Blackout, exception day
+_Avoid_: Blackout (that is a Blackout Date, when time off can't be planned), exception day
 
 **Draft Shift**:
 A Shift on a date after the schedule's "published through" date. Only managers see it until they Publish the schedule, which tells Scribes once (docs/adr/0013).
@@ -109,15 +109,39 @@ _Avoid_: Bid, application
 
 **Drop Request**:
 An older, per-Shift ask to come off a Shift, sent before Time Off Requests existed. Only already-pending ones remain; on Admin approval the Shift becomes an Open Shift.
-_Avoid_: Call-out, cancellation, swap
+_Avoid_: Cancellation, swap
 
 **Time Off Request**:
 A Scribe's ask for days off, under 30 days (longer is a leave of absence in Workday). Goes to the Chief Scribe of each affected Provider. **Advance** (at least 2 months' notice) is approved at once and its Shifts open for the Coverage Owner to fill; **Short Notice** (less, including same-day call-outs) posts the Shifts and is approved once other Scribes have taken them all (docs/adr/0012).
 _Avoid_: Drop, PTO, availability
 
+**Call-out**:
+A Time Off Request that starts today or tomorrow (Settings > Time off rules sets the window). It follows the Short Notice rules, but the Chief Scribe is told at once and helps cover as Coverage Owner, managers can't deny it, and Blackout Dates don't stop it (docs/adr/0014).
+_Avoid_: Sick call, no-show, drop
+
+**Blackout Date**:
+A day when Scribes can't plan time off (e.g. a holiday weekend or a go-live), for everyone or one Division. Call-outs still go through. Not a Closure: Shifts still happen on a Blackout Date (docs/adr/0014).
+_Avoid_: Closure, freeze
+
+**Recurring Unavailability**:
+A weekly time a Scribe is usually not free, e.g. "Tuesdays after 15:00", set in the Scribe Portal. Information only: it shows on the calendar and as a Shift Warning, never blocks (Ale, docs/adr/0014).
+_Avoid_: Availability, unavailability (the old date-based feature)
+
+**Impact Preview**:
+For a Time Off Request, the Shifts it takes and how many Scribes are free to cover each (no clash, no time off, allowed to pick up), shown to the Scribe before sending and to managers after.
+_Avoid_: Forecast
+
 **Coverage Owner**:
-The Chief Scribe responsible for filling the Shifts of an Advance Time Off Request.
+The Chief Scribe responsible for filling the Shifts of an Advance Time Off Request, or helping with a Call-out.
 _Avoid_: Assignee
+
+**Scribe Preferences**:
+The days, Sites and hours a Scribe likes to work and a weekly hours wish, set in the Scribe Portal. Used to rank who to offer a Shift and to badge shifts that fit; never a rule.
+_Avoid_: Availability, restrictions
+
+**Kudos**:
+A manager's short thank-you to a Scribe, usually for covering a Shift, shown in the Scribe Portal.
+_Avoid_: Rating, review
 
 **Personal Incentive**:
 Money a Scribe offers, from their own pocket, to whoever covers their Shift for time off. Never a company bonus (that is a Shift Incentive).
@@ -126,6 +150,18 @@ _Avoid_: Bonus, tip
 **Language** and **Gender Preference**:
 What a Provider needs or prefers in a Scribe (e.g. Spanish; prefers a female scribe), overridable per Shift. Information only, never a pickup block.
 _Avoid_: Requirement, restriction
+
+**Site Info**:
+Entrance, parking, clinic contact and EHR for a Site, written once and shown to Scribes on the Prep Card.
+_Avoid_: Site notes
+
+**Prep Card**:
+The portal card for a Scribe's next Shift: Provider, Site Info, preferences and Preference Documents.
+_Avoid_: Briefing
+
+**Calendar Link**:
+A Scribe's private iCalendar feed URL that Google or Apple Calendar subscribes to. Anyone with the link can read it; resetting it revokes the old one.
+_Avoid_: Calendar sync, export
 
 ## Communication
 

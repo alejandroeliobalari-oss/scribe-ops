@@ -22,6 +22,13 @@ export const ADVANCE_NOTICE_MONTHS = 2;
 export const LOA_MESSAGE = "Time off of 30 days or more is a leave of absence. Please complete a LOA request in Workday.";
 
 export type TimeOffNotice = "advance" | "short";
+/** How a request is handled: Advance, Short Notice, or a Call-out (starts today or tomorrow by default). */
+export type TimeOffKind = TimeOffNotice | "call_out";
+export const TIME_OFF_KIND_LABEL: Record<TimeOffKind, string> = {
+  advance: "Advance notice",
+  short: "Short notice",
+  call_out: "Call-out",
+};
 export type TimeOffStatus = "finding_coverage" | "approved" | "withdrawn" | "denied";
 
 /** Inclusive number of days from start to end. */
@@ -39,8 +46,22 @@ export function addMonths(date: string, months: number): string {
 }
 
 /** Advance when the first day off is at least 2 calendar months from today. */
-export function timeOffNotice(startDate: string, today: string): TimeOffNotice {
-  return startDate >= addMonths(today, ADVANCE_NOTICE_MONTHS) ? "advance" : "short";
+export function timeOffNotice(startDate: string, today: string, months: number = ADVANCE_NOTICE_MONTHS): TimeOffNotice {
+  return startDate >= addMonths(today, months) ? "advance" : "short";
+}
+
+/**
+ * Planned versus last-minute (OFF2): a Short Notice request starting within the Call-out
+ * window is a Call-out. Call-outs follow the Short Notice coverage rules (Ale), but skip
+ * blackout dates, can't be denied, and the Chief Scribe is told at once to help cover.
+ */
+export function timeOffKind(
+  startDate: string,
+  today: string,
+  rules: { advanceNoticeMonths: number; callOutDays: number } = { advanceNoticeMonths: ADVANCE_NOTICE_MONTHS, callOutDays: 1 },
+): TimeOffKind {
+  if (timeOffNotice(startDate, today, rules.advanceNoticeMonths) === "advance") return "advance";
+  return startDate <= addDays(today, rules.callOutDays) ? "call_out" : "short";
 }
 
 export type TimeOffProblem = "end_before_start" | "in_the_past" | "loa_required";
@@ -82,6 +103,7 @@ export const TimeOffShift = z.object({
   endsAt: z.string(),
   /** Who took it; null while it still needs coverage. */
   coveredBy: z.string().nullable(),
+  coveredById: z.string().nullable().optional(),
   /** Advance: the Chief Scribe finding coverage. */
   coverageOwner: z.string().nullable(),
 });
@@ -93,7 +115,7 @@ export const TimeOffView = z.object({
   scribeName: z.string(),
   startDate: isoDate,
   endDate: isoDate,
-  notice: z.enum(["advance", "short"]),
+  notice: z.enum(["advance", "short", "call_out"]),
   status: z.enum(["finding_coverage", "approved", "withdrawn", "denied"]),
   reason: z.string().nullable(),
   createdAt: z.string(),

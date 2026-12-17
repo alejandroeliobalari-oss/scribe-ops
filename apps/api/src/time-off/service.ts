@@ -10,9 +10,12 @@
  */
 import { and, asc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import {
+  blackoutFor,
   checkTimeOff,
-  timeOffNotice,
+  timeOffKind,
   type ShiftDetails,
+  type TimeOffImpact,
+  type TimeOffKind,
   type TimeOffInput,
   type TimeOffProblem,
   type TimeOffView,
@@ -23,6 +26,9 @@ import { notify } from "../notifications/notify";
 import { shiftLabel } from "../activity/record";
 import { emitLive } from "../live/hub";
 import type { Bindings } from "../env";
+import { getTimeOffRules } from "../portal/rules";
+import { coverageFor } from "./impact";
+import { published } from "../shifts/published";
 
 const { shifts, providers, sites, scribes, users, timeOffRequests: tor } = schema;
 
@@ -70,6 +76,8 @@ async function shiftsInRange(d: DB, orgId: string, scribeId: string, startDate: 
         eq(shifts.orgId, orgId),
         eq(shifts.scribeId, scribeId),
         eq(shifts.status, "assigned"),
+        // Drafts aren't the Scribe's yet (docs/adr/0013): the manager edits them directly.
+        published(),
         // Padded a day either side; the exact local date is checked below.
         gte(shifts.startsAt, `${addDays(startDate, -1)}T00:00:00`),
         lt(shifts.startsAt, `${addDays(endDate, 2)}T00:00:00`),
@@ -96,9 +104,41 @@ async function chiefFor(d: DB, orgId: string, providerId: string): Promise<strin
   return row?.id ?? null;
 }
 
+export type BlackoutHit = { label: string; startDate: string; endDate: string };
 export type CreateResult =
-  | { ok: true; id: string; notice: "advance" | "short"; status: "approved" | "finding_coverage"; shiftIds: string[] }
-  | { ok: false; error: TimeOffProblem | "overlaps_time_off" | "unknown_shift" };
+  | { ok: true; id: string; notice: TimeOffKind; status: "approved" | "finding_coverage"; shiftIds: string[] }
+  | { ok: false; error: TimeOffProblem | "overlaps_time_off" | "unknown_shift" | "blackout"; blackout?: BlackoutHit };
+
+/** Blackout Dates (OFF3) that block a planned request touching these Providers' Divisions. */
+async function blackoutHit(d: DB, orgId: string, startDate: string, endDate: string, providerIds: string[]): Promise<BlackoutHit | null> {
+  const rows = await d
+    .select({ startDate: schema.blackoutDates.startDate, endDate: schema.blackoutDates.endDate, label: schema.blackoutDates.label, divisionId: schema.blackoutDates.divisionId })
+    .from(schema.blackoutDates)
+    .where(and(eq(schema.blackoutDates.orgId, orgId), sql`${schema.blackoutDates.startDate} <= ${endDate} and ${schema.blackoutDates.endDate} >= ${startDate}`));
+  if (!rows.length) return null;
+  const divs = providerIds.length
+    ? (await d.select({ divisionId: providers.divisionId }).from(providers).where(and(eq(providers.orgId, orgId), inArray(providers.id, providerIds)))).map((r) => r.divisionId)
+    : [];
+  const hit = blackoutFor(rows, startDate, endDate, divs);
+  return hit ? { label: hit.label, startDate: hit.startDate, endDate: hit.endDate } : null;
+}
+
+/**
+ * What a request for these days would do (OFF1), before the Scribe sends it: its kind, any
+ * problem (e.g. a blackout), the Shifts it takes and who could cover each.
+ */
+export async function previewTimeOff(env: Bindings, orgId: string, scribeId: string, startDate: string, endDate: string): Promise<TimeOffImpact> {
+  const d = db(env.DB);
+  const today = dateIn(new Date());
+  const rules = await getTimeOffRules(d, orgId);
+  const kind = timeOffKind(startDate, today, rules);
+  const problem = checkTimeOff({ startDate, endDate }, today);
+  if (problem) return { kind, problem, blackout: null, shifts: [], uncoverable: 0 };
+  const held = await shiftsInRange(d, orgId, scribeId, startDate, endDate);
+  const blackout = kind === "call_out" ? null : await blackoutHit(d, orgId, startDate, endDate, [...new Set(held.map((h) => h.providerId))]);
+  const shifts = await coverageFor(d, orgId, held.map((h) => h.id), scribeId);
+  return { kind, problem: blackout ? "blackout" : null, blackout, shifts, uncoverable: shifts.filter((s) => !s.coveredBy && !s.candidates).length };
+}
 
 export interface Actor {
   orgId: string;
@@ -138,7 +178,13 @@ export async function createTimeOff(
   const details = new Map(input.shifts.map((s) => [s.shiftId, s]));
   if ([...details.keys()].some((id) => !held.some((h) => h.id === id))) return { ok: false, error: "unknown_shift" };
 
-  const notice = timeOffNotice(input.startDate, today);
+  const rules = await getTimeOffRules(d, orgId);
+  const notice = timeOffKind(input.startDate, today, rules);
+  // Blackout Dates stop planned requests; a Call-out (someone is sick today) is never refused.
+  if (notice !== "call_out") {
+    const blackout = await blackoutHit(d, orgId, input.startDate, input.endDate, [...new Set(held.map((h) => h.providerId))]);
+    if (blackout) return { ok: false, error: "blackout", blackout };
+  }
   // Advance is approved at once; so is a request with no Shifts to cover.
   const status = notice === "advance" || !held.length ? "approved" : "finding_coverage";
   const id = newId("tor");
@@ -167,6 +213,8 @@ export async function createTimeOff(
       if (res[0]) taken.push(s.id);
     } else {
       const det = details.get(s.id);
+      // A Call-out: the Chief Scribe helps cover from the start (OFF2).
+      const owner = notice === "call_out" ? await chiefFor(d, orgId, s.providerId) : null;
       const res = await d
         .update(shifts)
         .set({
@@ -174,6 +222,7 @@ export async function createTimeOff(
           timeOffRequestId: id,
           personalIncentiveCents: det?.personalIncentiveCents ?? null,
           postNote: det?.note || null,
+          coverageOwnerUserId: owner,
           ...(det?.precharted !== undefined ? { precharted: det.precharted } : {}),
         })
         .where(and(eq(shifts.id, s.id), eq(shifts.scribeId, scribeId), eq(shifts.status, "assigned")))
@@ -190,7 +239,9 @@ export async function createTimeOff(
   const title =
     notice === "advance"
       ? `${actor.name} has time off ${range}: find coverage`
-      : `${actor.name} asked for time off ${range} and is finding coverage`;
+      : notice === "call_out"
+        ? `Call-out: ${actor.name} is out ${range}. Help find coverage`
+        : `${actor.name} asked for time off ${range} and is finding coverage`;
   waitUntil(
     (async () => {
       for (const shiftId of taken) {
@@ -198,7 +249,7 @@ export async function createTimeOff(
         await notify(env, {
           orgId,
           to: { managersOfShift: shiftId },
-          kind: notice === "advance" ? "coverage_needed" : "time_off_requested",
+          kind: notice === "advance" ? "coverage_needed" : notice === "call_out" ? "call_out" : "time_off_requested",
           title,
           body: `${taken.length} shift${taken.length === 1 ? "" : "s"}, e.g. ${label}`,
           link: "/time-off",
@@ -215,7 +266,7 @@ export async function createTimeOff(
 async function release(d: DB, orgId: string, id: string, scribeId: string): Promise<string[]> {
   const res = await d
     .update(shifts)
-    .set({ postedAt: null, timeOffRequestId: null, personalIncentiveCents: null, postNote: null })
+    .set({ postedAt: null, timeOffRequestId: null, personalIncentiveCents: null, postNote: null, coverageOwnerUserId: null })
     .where(and(eq(shifts.orgId, orgId), eq(shifts.timeOffRequestId, id), eq(shifts.scribeId, scribeId)))
     .returning({ id: shifts.id });
   const ids = res.map((r) => r.id);
@@ -366,7 +417,8 @@ export async function listTimeOff(
         startsAt: s.startsAt,
         endsAt: s.endsAt,
         coveredBy: s.scribeId && s.scribeId !== r.scribeId ? (s.scribeName ?? "A scribe") : null,
-        coverageOwner: r.notice === "advance" ? (s.ownerName ?? "Senior chief scribe") : null,
+        coveredById: s.scribeId && s.scribeId !== r.scribeId ? s.scribeId : null,
+        coverageOwner: r.notice === "advance" ? (s.ownerName ?? "Senior chief scribe") : r.notice === "call_out" ? (s.ownerName ?? null) : null,
       })),
   }));
 }
