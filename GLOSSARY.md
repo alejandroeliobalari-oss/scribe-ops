@@ -144,6 +144,14 @@ A Scribe's corrected in and out times (and unpaid break) for a past Shift, sent 
 A Scribe's ask for days off, under 30 days (longer is a leave of absence in Workday). Goes to the Chief Scribe of each affected Provider. **Advance** (at least 2 months' notice) is approved at once and its Shifts open for the Coverage Owner to fill; **Short Notice** (less, including same-day call-outs) posts the Shifts and is approved once other Scribes have taken them all (docs/adr/0012).
 _Avoid_: Drop, PTO, availability
 
+**Partial-day Time Off**:
+A Time Off Request for part of one day, with a start and end time. Only the part of each Shift inside those hours opens; the Shift is split and the Scribe keeps the rest (docs/adr/0028).
+_Avoid_: Half day, early leave
+
+**Leave of Absence**:
+Time off of 30 days or more. Roster doesn't approve it: the Scribe sends a notice with the Workday steps, their Shifts show **Pending leave**, and a manager records whether Workday approved it, which opens the Shifts or keeps them (docs/adr/0028).
+_Avoid_: LOA (in screens), long time off
+
 **Shift Swap**:
 Two Scribes trading Shifts with each other: one proposes, the other agrees, then a manager approves and both Shifts change hands. A Posted Shift is a giveaway; a swap is a trade (docs/adr/0015).
 _Avoid_: Trade, exchange
@@ -336,6 +344,21 @@ _Avoid_: Shadow shift (in code)
 
 **Overtime Approval**:
 A senior role's yes or no on an assignment that would take a Scribe past an overtime limit. No takes the Scribe off the Shift.
+
+**Early Clock-in**:
+A clock-in more than the set minutes before a Shift starts. Settings > Attendance either refuses it or lets it through flagged for the Chief Scribe (docs/adr/0028).
+
+**Pay Holiday**:
+A day whose hours are flagged Holiday on the timesheet, set in Settings > Attendance (US federal holidays can be added in one tap). Saturday and Sunday hours are flagged Weekend without a list.
+_Avoid_: Closure (a Closure stops Shifts; a Pay Holiday doesn't)
+
+**Attendance Points**:
+Optional points per late arrival, no-show and call-out that roll off after a set number of months. Off unless turned on in Settings > Attendance; managers only.
+_Avoid_: Strikes, occurrences
+
+**Pay Period Close**:
+A Chief Scribe's checklist before a pay period ends: Time Card Corrections waiting, missing punches and overtime to approve for their Divisions, then a sign-off with their name and time.
+_Avoid_: Payroll run, lock
 
 **Requirement**:
 Something a Scribe must keep current, such as a site badge or HIPAA training: a name, a completed date and an expiry date. Never results or health details.

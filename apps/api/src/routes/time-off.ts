@@ -12,10 +12,22 @@
  *   DELETE /blackouts/:id
  *   GET    /rules            notice and Call-out windows, pay period (OFF2, OFF5, POR4)
  *   PUT    /rules            senior roles only
+ *   GET    /planning         advance-notice reminders and Workday leave steps (OFF3, OFF4)
+ *   PUT    /planning         senior roles only
+ *   POST   /:id/leave        record Workday's answer on a Leave of Absence { approved } (OFF4)
+ *   GET    /reasons          ?from=&to= requests and days off by reason category, senior roles (OFF5)
  */
 import { Hono } from "hono";
 import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
-import { BlackoutInput, TimeOffRules, type CalendarTimeOff } from "@scribe-ops/shared";
+import {
+  BlackoutInput,
+  daysInclusive,
+  LeaveDecisionInput,
+  TimeOffPlanning,
+  TimeOffRules,
+  type CalendarTimeOff,
+  type TimeOffReasonRow,
+} from "@scribe-ops/shared";
 import { db, newId, schema } from "../db/client";
 import { requireAdmin, requireManager } from "../auth/session";
 import { providerScope } from "../auth/scope";
@@ -23,7 +35,8 @@ import { dateIn } from "../assistant/util";
 import { setActivity } from "../activity/middleware";
 import { notify } from "../notifications/notify";
 import { emitLive } from "../live/hub";
-import { closeTimeOff, listTimeOff } from "../time-off/service";
+import { closeTimeOff, decideLeave, leaveSteps, listTimeOff } from "../time-off/service";
+import { publish } from "../events/bus";
 import { coverageFor } from "../time-off/impact";
 import { getTimeOffRules, listBlackouts } from "../portal/rules";
 import type { AppEnv } from "../env";
@@ -54,7 +67,7 @@ export const timeOffRoutes = new Hono<AppEnv>()
         .select({ id: tor.id, scribeId: tor.scribeId, scribeName: scribes.name, startDate: tor.startDate, endDate: tor.endDate, kind: tor.notice, status: tor.status })
         .from(tor)
         .innerJoin(scribes, eq(scribes.id, tor.scribeId))
-        .where(and(eq(tor.orgId, orgId), inArray(tor.status, ["finding_coverage", "approved"]), lte(tor.startDate, to), gte(tor.endDate, from)))
+        .where(and(eq(tor.orgId, orgId), inArray(tor.status, ["finding_coverage", "pending_leave", "approved"]), lte(tor.startDate, to), gte(tor.endDate, from)))
         .orderBy(asc(tor.startDate)),
       d
         .select({ id: ru.id, scribeId: ru.scribeId, scribeName: scribes.name, weekday: ru.weekday, startTime: ru.startTime, endTime: ru.endTime, note: ru.note })
@@ -67,7 +80,7 @@ export const timeOffRoutes = new Hono<AppEnv>()
     // Scribes are shared by every Division (docs/adr/0011), so everyone's time off shows:
     // that is what a Chief Scribe needs to see who is free.
     const out: CalendarTimeOff = {
-      timeOff: rows.map((r) => ({ ...r, status: r.status as "finding_coverage" | "approved" })),
+      timeOff: rows.map((r) => ({ ...r, status: r.status as "finding_coverage" | "pending_leave" | "approved" })),
       unavailable: weekly,
       blackouts,
     };
@@ -114,7 +127,64 @@ export const timeOffRoutes = new Hono<AppEnv>()
     return c.json(input);
   })
 
+  // ---- Planning: advance reminders and leave steps (OFF3, OFF4) ---------------
+  .get("/planning", async (c) => {
+    const d = db(c.env.DB);
+    const { orgId } = c.var.user;
+    const row = await d.select({ days: schema.timeOffRules.advanceReminderDays }).from(schema.timeOffRules).where(eq(schema.timeOffRules.orgId, orgId)).get();
+    const out: TimeOffPlanning = { advanceReminderDays: row?.days ?? 7, leaveSteps: await leaveSteps(d, orgId) };
+    return c.json(out);
+  })
+  .put("/planning", requireManager("settings"), async (c) => {
+    const input = TimeOffPlanning.parse(await c.req.json());
+    const { orgId } = c.var.user;
+    const set = { advanceReminderDays: input.advanceReminderDays, leaveSteps: input.leaveSteps };
+    await db(c.env.DB).insert(schema.timeOffRules).values({ orgId, ...set }).onConflictDoUpdate({ target: schema.timeOffRules.orgId, set });
+    c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "time_off", id: orgId, op: "update" }));
+    return c.json(input);
+  })
+
+  // ---- Reason categories report (OFF5): senior roles, counts only -------------
+  .get("/reasons", requireManager("settings"), async (c) => {
+    const from = c.req.query("from") ?? "";
+    const to = c.req.query("to") ?? "";
+    if (!isoDate.test(from) || !isoDate.test(to) || to < from) return c.json({ error: "invalid_range" }, 400);
+    const rows = await db(c.env.DB)
+      .select({ startDate: tor.startDate, endDate: tor.endDate, category: tor.reasonCategory })
+      .from(tor)
+      .where(and(eq(tor.orgId, c.var.user.orgId), inArray(tor.status, ["finding_coverage", "pending_leave", "approved"]), gte(tor.startDate, from), lte(tor.startDate, to)));
+    const m = new Map<string, TimeOffReasonRow>();
+    for (const r of rows) {
+      const month = r.startDate.slice(0, 7);
+      const category = r.category ?? "none";
+      const key = `${month}|${category}`;
+      const x = m.get(key) ?? { month, category, requests: 0, days: 0 };
+      x.requests += 1;
+      x.days += daysInclusive(r.startDate, r.endDate);
+      m.set(key, x);
+    }
+    return c.json([...m.values()].sort((a, b) => a.month.localeCompare(b.month) || b.days - a.days));
+  })
+
   // ---- One request ------------------------------------------------------------
+  .post("/:id/leave", async (c) => {
+    const id = c.req.param("id");
+    const { orgId, userId } = c.var.user;
+    const { approved } = LeaveDecisionInput.parse(await c.req.json());
+    const [row] = await listTimeOff(db(c.env.DB), orgId, { ids: [id] });
+    if (!row || row.notice !== "leave") return c.json({ error: "not_found" }, 404);
+    const scope = await providerScope(c);
+    if (scope !== "all" && row.shifts.length && !row.shifts.some((s) => scope.includes(s.providerId))) return c.json({ error: "not_found" }, 404);
+    const res = await decideLeave(c.env, (p) => c.executionCtx.waitUntil(p), orgId, id, approved, userId);
+    if (!res) return c.json({ error: "not_pending" }, 409);
+    setActivity(c, { entityId: id });
+    const ev = { env: c.env, orgId };
+    for (const shiftId of res.opened) {
+      publish(c.executionCtx, ev, { type: "shift.scribe_changed", shiftId, fromScribeId: res.scribeId, toScribeId: null, actorUserId: userId });
+      publish(c.executionCtx, ev, { type: "shift.opened", shiftId });
+    }
+    return c.json({ opened: res.opened.length, released: res.released.length });
+  })
   .get("/:id/impact", async (c) => {
     const id = c.req.param("id");
     const { orgId } = c.var.user;
@@ -137,6 +207,8 @@ export const timeOffRoutes = new Hono<AppEnv>()
     }
     // Someone calling out sick today isn't asking permission (OFF2).
     if (row.notice === "call_out") return c.json({ error: "call_out_not_deniable" }, 409);
+    // A leave is decided in Workday: record that answer with POST /:id/leave.
+    if (row.notice === "leave") return c.json({ error: "use_leave_decision" }, 409);
     const res = await closeTimeOff(c.env, (p) => c.executionCtx.waitUntil(p), orgId, id, "denied");
     if (!res) return c.json({ error: "not_pending" }, 409);
     setActivity(c, { entityId: id });

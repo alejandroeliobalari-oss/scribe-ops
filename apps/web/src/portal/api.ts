@@ -47,14 +47,19 @@ export const useUnavailability = () =>
 export const useTimeOffRules = () =>
   useQuery({
     queryKey: liveKey("time_off", "portal-rules"),
-    queryFn: () => get<{ advanceNoticeMonths: number; callOutDays: number; blackouts: Blackout[] }>(`${base}/time-off/rules`),
+    queryFn: () => get<{ advanceNoticeMonths: number; callOutDays: number; blackouts: Blackout[]; leaveSteps?: string }>(`${base}/time-off/rules`),
     staleTime: 5 * 60_000,
   });
 /** What a request for these days would do (OFF1). */
-export const useTimeOffPreview = (startDate: string, endDate: string, enabled: boolean) =>
+export const useTimeOffPreview = (
+  startDate: string,
+  endDate: string,
+  enabled: boolean,
+  extra: { startTime?: string | null; endTime?: string | null; leave?: boolean } = {},
+) =>
   useQuery({
-    queryKey: liveKey("shift", "portal-time-off-preview", startDate, endDate),
-    queryFn: () => post<TimeOffImpact>(`${base}/time-off/preview`, { startDate, endDate }),
+    queryKey: liveKey("shift", "portal-time-off-preview", startDate, endDate, extra.startTime ?? "", extra.endTime ?? "", !!extra.leave),
+    queryFn: () => post<TimeOffImpact>(`${base}/time-off/preview`, { startDate, endDate, ...extra }),
     enabled,
     staleTime: 30_000,
   });
@@ -96,7 +101,7 @@ export function usePortalActions() {
     unpost: useMutation({ mutationFn: (shiftId: string) => del(`${base}/shifts/${shiftId}/post`) }),
     timeOff: useMutation({
       mutationFn: (v: TimeOffInput) =>
-        post<{ id: string; notice: "advance" | "short" | "call_out"; status: "approved" | "finding_coverage" | "awaiting_chief"; shiftIds: string[] }>(`${base}/time-off`, v),
+        post<{ id: string; notice: "advance" | "short" | "call_out" | "leave"; status: "approved" | "finding_coverage" | "awaiting_chief" | "pending_leave"; shiftIds: string[] }>(`${base}/time-off`, v),
     }),
     withdrawTimeOff: useMutation({ mutationFn: (id: string) => del(`${base}/time-off/${id}`) }),
   };
@@ -115,6 +120,9 @@ const MESSAGES: Record<string, string> = {
   needs: "This provider needs a scribe with a language or gender that isn't on your record. Ask your chief scribe if that's wrong.",
   in_the_past: "Pick today or a later day.",
   end_before_start: "The last day is before the first day.",
+  not_a_leave: "A leave of absence is 30 days or more, up to a year.",
+  partial_needs_one_day: "Part of a day off is for one day only.",
+  bad_times: "Pick a start time before the end time.",
   loa_required: "Time off of 30 days or more is a leave of absence. Please complete a LOA request in Workday.",
   overlaps_time_off: "You already asked for time off on some of these days.",
   unknown_shift: "Your shifts changed. Refresh and try again.",

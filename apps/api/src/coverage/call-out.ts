@@ -9,12 +9,12 @@
  *    notice. Scribes on standby that day are asked too.
  */
 import { and, desc, eq, gte, inArray, isNull, lte, or, type SQL } from "drizzle-orm";
-import { zonedParts, type CallOutView } from "@scribe-ops/shared";
+import { zonedParts, type CallOutView, type TimeOffInput } from "@scribe-ops/shared";
 import { db, newId, nowIso, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { ORG_TIMEZONE, addDays, dateIn } from "../assistant/util";
 import { shiftLabel } from "../activity/record";
-import { createTimeOff, shiftsInRange } from "../time-off/service";
+import { createTimeOff, partialHeld, shiftsInRange } from "../time-off/service";
 import { getTimeOffRules } from "../portal/rules";
 import { notify } from "../notifications/notify";
 import { notifyOpenShift } from "../notifications/subscribers";
@@ -38,6 +38,8 @@ export async function requestCallOut(
   scribeId: string,
   shiftId: string,
   reason?: string,
+  /** Partial-day call-out (OFF2) and reason category (OFF5), carried to the Time Off Request. */
+  extra: { startTime?: string | null; endTime?: string | null; reasonCategory?: string | null } = {},
 ): Promise<{ ok: true; id: string } | { ok: false; error: CallOutError }> {
   const d = db(env.DB);
   const { orgId } = actor;
@@ -60,7 +62,18 @@ export async function requestCallOut(
   if (open) return { ok: false, error: "already_called_out" };
 
   const id = newId("cot");
-  await d.insert(callOuts).values({ id, orgId, scribeId, shiftId, date, reason: reason?.trim() || null, status: "awaiting_chief" });
+  await d.insert(callOuts).values({
+    id,
+    orgId,
+    scribeId,
+    shiftId,
+    date,
+    reason: reason?.trim() || null,
+    startTime: extra.startTime ?? null,
+    endTime: extra.endTime ?? null,
+    reasonCategory: extra.reasonCategory ?? null,
+    status: "awaiting_chief",
+  });
   waitUntil(
     (async () => {
       await notify(env, {
@@ -93,11 +106,11 @@ export async function callOutsFromTimeOff(
   waitUntil: WaitUntil,
   actor: { orgId: string; userId: string; name: string },
   scribeId: string,
-  input: { startDate: string; endDate: string; reason?: string },
+  input: { startDate: string; endDate: string; reason?: string; startTime?: string | null; endTime?: string | null; reasonCategory?: string | null },
 ): Promise<{ ok: true; ids: string[]; shiftIds: string[] } | { ok: false; error: CallOutError } | null> {
   const d = db(env.DB);
   if (!(await getCoverageSettings(d, actor.orgId)).callOutsOn) return null;
-  const held = await shiftsInRange(d, actor.orgId, scribeId, input.startDate, input.endDate);
+  const held = partialHeld(await shiftsInRange(d, actor.orgId, scribeId, input.startDate, input.endDate), input);
   if (!held.length) return null;
   const firstPerDay = new Map<string, string>();
   for (const s of held) {
@@ -106,7 +119,7 @@ export async function callOutsFromTimeOff(
   }
   const ids: string[] = [];
   for (const shiftId of firstPerDay.values()) {
-    const res = await requestCallOut(env, waitUntil, actor, scribeId, shiftId, input.reason);
+    const res = await requestCallOut(env, waitUntil, actor, scribeId, shiftId, input.reason, input);
     if (res.ok) ids.push(res.id);
     else if (res.error !== "already_called_out") return ids.length ? { ok: true, ids, shiftIds: held.map((h) => h.id) } : res;
   }
@@ -135,6 +148,9 @@ async function post(env: Bindings, waitUntil: WaitUntil, c: Row, how: "approved"
     startDate: c.date,
     endDate: c.date,
     reason: c.reason ?? "Call-out",
+    startTime: c.startTime,
+    endTime: c.endTime,
+    reasonCategory: (c.reasonCategory as TimeOffInput["reasonCategory"]) ?? null,
     shifts: [],
   });
   if (!res.ok) {
