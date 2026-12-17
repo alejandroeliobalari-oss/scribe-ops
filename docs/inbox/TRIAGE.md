@@ -44,7 +44,10 @@ Exactly one `status:` label at a time. Also set one `kind:` label (`bug`, `chang
      thread as a decision card (2 to 4 options, one recommended), label `status: needs answer`.
    - **Refine before building.** Stress-test the spec in the style of the `supermatt:grilling` skill: edge cases,
      who sees it (admin / chief / scribe), phone layout, what happens to existing data, conflicts with ADRs.
-     Fold the answers you can find in the code into the spec; turn the rest into questions.
+     Fold the answers you can find in the code into the spec; turn the rest into questions. Fill in **Gaps** and
+     **Suggested improvements** (look at nearby screens, open issues and the round-two ideas for related work).
+     Ask about improvements on the same card as the spec (or a card of their own for a small change); build only
+     the ones Ale picks or ticks on the issue.
    - **Size gate (Ale's choice):** *small* = text, labels, layout/styling, a bug fix, or a tweak inside one screen
      with no new table, route or permission. Small and no questions -> `status: ready`. Anything bigger (new
      feature, new screen, migration, permission or notification change) -> `status: awaiting OK` and an
@@ -82,6 +85,10 @@ Exactly one `status:` label at a time. Also set one `kind:` label (`bug`, `chang
 **Done when:**
 - [ ] testable check
 - [ ] works at phone width (390px)
+**Gaps:** things the request didn't mention but the change needs to work well (empty states, phone layout,
+who can see it, what happens to existing data, error messages). These are built as part of the change.
+**Suggested improvements:** (up to 3) related ideas that would make it better. Not built unless Ale picks them:
+- [ ] improvement 1 (why it helps)
 **Out of scope:** ...
 **Questions:** (or "None")
 **Grouped with:** #... (or "None")
