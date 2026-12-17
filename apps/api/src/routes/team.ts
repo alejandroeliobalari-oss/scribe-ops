@@ -1,0 +1,188 @@
+/**
+ * Divisions and the management team (docs/adr/0010). Mounted at /api/team:
+ *   GET    /divisions             every manager: Divisions with their Sites and Chief Scribes
+ *   POST   /divisions             team: { name }
+ *   PATCH  /divisions/:id         team: { name }
+ *   DELETE /divisions/:id         team: its Sites become unassigned
+ *   GET    /members               team: managers (not Scribes)
+ *   POST   /members               team: invite a manager by email; they sign in with Google
+ *   PATCH  /members/:id           team: role, name, Divisions
+ *   DELETE /members/:id           team: removes their access (signs them out; the account is kept, marked removed)
+ * Nobody can change their own role or remove themselves. Anyone on the team can add a Senior
+ * Account Manager; only a Senior Account Manager can change or remove one (canAssignRole).
+ */
+import { Hono, type Context } from "hono";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import {
+  DivisionInput,
+  MANAGER_ROLES,
+  TeamMemberInput,
+  TeamMemberPatch,
+  canAssignRole,
+  seesAllDivisions,
+  type DivisionView,
+  type ManagerRole,
+  type TeamMemberView,
+} from "@scribe-ops/shared";
+import { requireAdmin, requireManager } from "../auth/session";
+import { db, newId, schema, type DB } from "../db/client";
+import { emitLive } from "../live/hub";
+import type { AppEnv } from "../env";
+
+type C = Context<AppEnv>;
+const { divisions, managerDivisions: md, users, sites, sessions } = schema;
+
+const live = (c: C, entity: "division" | "team" | "site", id: string, op: "create" | "update" | "delete" = "update") =>
+  c.executionCtx.waitUntil(emitLive(c.env, c.var.user.orgId, { entity, id, op }));
+
+/** Division ids that exist in the org, in the order given. */
+async function ownDivisionIds(d: DB, orgId: string, ids: string[]): Promise<string[]> {
+  if (!ids.length) return [];
+  const rows = await d.select({ id: divisions.id }).from(divisions).where(and(eq(divisions.orgId, orgId), inArray(divisions.id, ids)));
+  const ok = new Set(rows.map((r) => r.id));
+  return [...new Set(ids)].filter((id) => ok.has(id));
+}
+
+/** Senior roles see every Division, so only Chief Scribes keep Division links. */
+async function setDivisions(d: DB, userId: string, role: ManagerRole, divisionIds: string[]) {
+  await d.delete(md).where(eq(md.userId, userId));
+  if (!seesAllDivisions(role) && divisionIds.length) await d.insert(md).values(divisionIds.map((divisionId) => ({ userId, divisionId })));
+}
+
+async function memberViews(d: DB, orgId: string): Promise<TeamMemberView[]> {
+  const rows = await d
+    .select({ userId: users.id, name: users.name, email: users.email, role: users.role, googleSub: users.googleSub })
+    .from(users)
+    .where(and(eq(users.orgId, orgId), inArray(users.role, [...MANAGER_ROLES]), isNull(users.removedAt)))
+    .orderBy(asc(users.name));
+  const links = rows.length ? await d.select().from(md).where(inArray(md.userId, rows.map((r) => r.userId))) : [];
+  return rows.map((r) => ({
+    userId: r.userId,
+    name: r.name,
+    email: r.email,
+    role: r.role as ManagerRole,
+    divisionIds: links.filter((l) => l.userId === r.userId).map((l) => l.divisionId),
+    hasSignedIn: !!r.googleSub,
+  }));
+}
+
+const forbidden = (c: C, message: string) => c.json({ error: "forbidden", message }, 403);
+
+export const teamRoutes = new Hono<AppEnv>()
+  // ---- Divisions ------------------------------------------------------------
+  .get("/divisions", requireAdmin(), async (c) => {
+    const d = db(c.env.DB);
+    const orgId = c.var.user.orgId;
+    const [divs, siteRows, chiefRows] = await Promise.all([
+      d.select({ id: divisions.id, name: divisions.name }).from(divisions).where(eq(divisions.orgId, orgId)).orderBy(asc(divisions.name)),
+      d.select({ id: sites.id, divisionId: sites.divisionId }).from(sites).where(eq(sites.orgId, orgId)),
+      d
+        .select({ userId: users.id, name: users.name, divisionId: md.divisionId })
+        .from(md)
+        .innerJoin(users, eq(users.id, md.userId))
+        .where(and(eq(users.orgId, orgId), eq(users.role, "chief_scribe")))
+        .orderBy(asc(users.name)),
+    ]);
+    const body: DivisionView[] = divs.map((v) => ({
+      ...v,
+      siteIds: siteRows.filter((s) => s.divisionId === v.id).map((s) => s.id),
+      chiefs: chiefRows.filter((r) => r.divisionId === v.id).map(({ userId, name }) => ({ userId, name })),
+    }));
+    return c.json(body);
+  })
+  .post("/divisions", requireManager("team"), async (c) => {
+    const { name } = DivisionInput.parse(await c.req.json());
+    const row = { id: newId("div"), orgId: c.var.user.orgId, name };
+    await db(c.env.DB).insert(divisions).values(row);
+    live(c, "division", row.id, "create");
+    return c.json(row, 201);
+  })
+  .patch("/divisions/:id", requireManager("team"), async (c) => {
+    const { name } = DivisionInput.parse(await c.req.json());
+    const id = c.req.param("id");
+    const res = await db(c.env.DB)
+      .update(divisions)
+      .set({ name })
+      .where(and(eq(divisions.id, id), eq(divisions.orgId, c.var.user.orgId)))
+      .returning();
+    if (!res[0]) return c.json({ error: "not_found" }, 404);
+    live(c, "division", id);
+    return c.json(res[0]);
+  })
+  .delete("/divisions/:id", requireManager("team"), async (c) => {
+    const id = c.req.param("id");
+    const d = db(c.env.DB);
+    const orgId = c.var.user.orgId;
+    const row = await d.select({ id: divisions.id }).from(divisions).where(and(eq(divisions.id, id), eq(divisions.orgId, orgId))).get();
+    if (!row) return c.json({ error: "not_found" }, 404);
+    // D1 doesn't enforce ON DELETE actions unless foreign keys are on, so clear links explicitly.
+    await d.batch([
+      d.update(sites).set({ divisionId: null }).where(and(eq(sites.divisionId, id), eq(sites.orgId, orgId))),
+      d.delete(md).where(eq(md.divisionId, id)),
+      d.delete(divisions).where(eq(divisions.id, id)),
+    ]);
+    live(c, "division", id, "delete");
+    live(c, "site", id);
+    return c.body(null, 204);
+  })
+
+  // ---- Team members ---------------------------------------------------------
+  .get("/members", requireManager("team"), async (c) => c.json(await memberViews(db(c.env.DB), c.var.user.orgId)))
+  .post("/members", requireManager("team"), async (c) => {
+    const input = TeamMemberInput.parse(await c.req.json());
+    const me = c.var.user;
+    if (!canAssignRole(me, { to: input.role })) return forbidden(c, "You can't add a manager with that role.");
+    const d = db(c.env.DB);
+    const taken = await d.select({ id: users.id, orgId: users.orgId, removedAt: users.removedAt }).from(users).where(eq(users.email, input.email)).get();
+    if (taken && !(taken.removedAt && taken.orgId === me.orgId)) {
+      return c.json({ error: "email_taken", message: "Someone already signs in with that email." }, 409);
+    }
+    const scribe = await d.select({ id: schema.scribes.id }).from(schema.scribes).where(eq(schema.scribes.workEmail, input.email)).get();
+    if (scribe) return c.json({ error: "email_taken", message: "That email belongs to a Scribe. Use a different email for the manager account." }, 409);
+    // Re-inviting someone who was removed brings their old account back.
+    const userId = taken?.id ?? newId("usr");
+    if (taken) await d.update(users).set({ name: input.name, role: input.role, removedAt: null }).where(eq(users.id, userId));
+    else await d.insert(users).values({ id: userId, orgId: me.orgId, email: input.email, name: input.name, role: input.role, googleSub: null });
+    await setDivisions(d, userId, input.role, await ownDivisionIds(d, me.orgId, input.divisionIds));
+    live(c, "team", userId, "create");
+    return c.json((await memberViews(d, me.orgId)).find((m) => m.userId === userId), 201);
+  })
+  .patch("/members/:id", requireManager("team"), async (c) => {
+    const input = TeamMemberPatch.parse(await c.req.json());
+    const me = c.var.user;
+    const id = c.req.param("id");
+    const d = db(c.env.DB);
+    const target = await d.select().from(users).where(and(eq(users.id, id), eq(users.orgId, me.orgId))).get();
+    if (!target || target.role === "scribe" || target.removedAt) return c.json({ error: "not_found" }, 404);
+    const from = target.role as ManagerRole;
+    const to = input.role ?? from;
+    if (input.role && input.role !== from && !canAssignRole(me, { userId: id, from, to })) {
+      return forbidden(c, id === me.userId ? "You can't change your own role." : "Only a Senior Account Manager can change that role.");
+    }
+    if (from === "account_manager" && me.role !== "account_manager") return forbidden(c, "Only a Senior Account Manager can edit a Senior Account Manager.");
+    if (input.name || input.role) await d.update(users).set({ ...(input.name ? { name: input.name } : {}), role: to }).where(eq(users.id, id));
+    if (input.divisionIds || input.role) {
+      const current = input.divisionIds ?? (await d.select({ id: md.divisionId }).from(md).where(eq(md.userId, id))).map((r) => r.id);
+      await setDivisions(d, id, to, await ownDivisionIds(d, me.orgId, current));
+    }
+    live(c, "team", id);
+    return c.json((await memberViews(d, me.orgId)).find((m) => m.userId === id));
+  })
+  .delete("/members/:id", requireManager("team"), async (c) => {
+    const me = c.var.user;
+    const id = c.req.param("id");
+    if (id === me.userId) return forbidden(c, "You can't remove yourself.");
+    const d = db(c.env.DB);
+    const target = await d.select().from(users).where(and(eq(users.id, id), eq(users.orgId, me.orgId))).get();
+    if (!target || target.role === "scribe" || target.removedAt) return c.json({ error: "not_found" }, 404);
+    if (target.role === "account_manager" && me.role !== "account_manager") return forbidden(c, "Only a Senior Account Manager can remove a Senior Account Manager.");
+    // Sign them out everywhere and mark the account removed; the row stays because uploads,
+    // sent emails and Tasks point at it.
+    await d.batch([
+      d.delete(sessions).where(eq(sessions.userId, id)),
+      d.delete(md).where(eq(md.userId, id)),
+      d.update(users).set({ removedAt: new Date().toISOString() }).where(eq(users.id, id)),
+    ]);
+    live(c, "team", id, "delete");
+    return c.body(null, 204);
+  });

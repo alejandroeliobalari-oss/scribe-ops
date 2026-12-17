@@ -4,7 +4,11 @@
  */
 import { z } from "zod";
 
-export const ROLES = ["admin", "scribe"] as const;
+/**
+ * Who a user is in Roster. Scribes only use the scribe portal (docs/adr/0009); the three
+ * manager roles use the admin app, with what they may do and see set in access.ts (docs/adr/0010).
+ */
+export const ROLES = ["account_manager", "senior_chief", "chief_scribe", "scribe"] as const;
 export const Role = z.enum(ROLES);
 export type Role = z.infer<typeof Role>;
 
@@ -46,6 +50,8 @@ const isoDateTime = z.string().datetime({ offset: true });
 
 export const SiteInput = z.object({
   name: z.string().min(1),
+  /** The Division this Site belongs to; null until one is chosen (then only senior roles see it). */
+  divisionId: z.string().min(1).nullable().optional(),
   address: z.string().optional(),
   timezone: z.string().default("America/New_York"),
 });
@@ -147,6 +153,10 @@ export const Me = z.object({
   name: z.string(),
   role: Role,
   scribeId: id.nullable(),
+  /** What this user may do in the admin app (access.ts). Empty for Scribes. */
+  permissions: z.array(z.enum(["schedule", "edit_directory", "settings", "team"])),
+  /** Divisions a Chief Scribe manages; null = every Division (senior roles). */
+  divisionIds: z.array(id).nullable(),
 });
 export type Me = z.infer<typeof Me>;
 
@@ -185,7 +195,8 @@ export const Task = TaskInput.extend({
   id,
   orgId: id,
   status: z.enum(["open", "done", "dismissed"]),
-  source: z.enum(["manual", "email", "whatsapp"]),
+  source: z.enum(["manual", "email", "whatsapp", "change_request"]),
+  createdBy: id.nullable(),
   gmailMessageId: z.string().nullable(),
   completedAt: isoDateTime.nullable(),
   createdAt: isoDateTime,

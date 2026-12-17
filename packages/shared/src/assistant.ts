@@ -50,7 +50,23 @@ export type TaskUpdate = z.infer<typeof TaskUpdate>;
 export const TaskView = Task.extend({
   providerName: z.string().nullable(),
   scribeName: z.string().nullable(),
+  /** Who created it (Change Requests show "From <name>"). */
+  createdByName: z.string().nullable(),
 });
+
+/**
+ * A Change Request: a Chief Scribe can't edit Sites, Providers or Scribes, so they ask a
+ * senior role to, e.g. "Dr. Patel now works Tue/Thu only". It becomes an open Task with
+ * source change_request for whoever has the edit_directory permission.
+ */
+export const ChangeRequestInput = z.object({
+  about: z.enum(["provider", "scribe", "site", "other"]),
+  providerId: z.string().min(1).nullable().optional(),
+  scribeId: z.string().min(1).nullable().optional(),
+  siteId: z.string().min(1).nullable().optional(),
+  details: z.string().trim().min(1).max(2000),
+});
+export type ChangeRequestInput = z.infer<typeof ChangeRequestInput>;
 export type TaskView = z.infer<typeof TaskView>;
 
 /** A Scribe due an LDA Request, and why. */

@@ -54,7 +54,7 @@ export async function adminName(env: Bindings, orgId: string): Promise<string> {
   const admin = await d
     .select({ name: schema.users.name })
     .from(schema.users)
-    .where(and(eq(schema.users.orgId, orgId), eq(schema.users.role, "admin")))
+    .where(and(eq(schema.users.orgId, orgId), eq(schema.users.role, "senior_chief")))
     .orderBy(asc(schema.users.createdAt))
     .get();
   return admin?.name ?? "";

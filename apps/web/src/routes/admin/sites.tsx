@@ -21,6 +21,9 @@ import { liveKey } from "@/lib/live";
 import { errorMessage } from "@/features/directory/shared";
 import { tzLabel, tzOptions } from "@/lib/timezones";
 import { NotInSheetBadge, useSheetFlags } from "@/features/sheets/shared";
+import { useCan } from "@/lib/auth";
+import { SuggestChangeButton } from "@/features/team/change-request";
+import { useDivisions } from "@/features/team/team-settings";
 
 
 export function SitesPage() {
@@ -28,6 +31,14 @@ export function SitesPage() {
   const providers = useQuery({ queryKey: liveKey("provider"), queryFn: () => get<DirectoryProvider[]>("/api/directory/providers") });
   const scribes = useQuery({ queryKey: liveKey("scribe"), queryFn: () => get<DirectoryScribe[]>("/api/directory/scribes") });
   const notInSheet = useSheetFlags("sites");
+  const canEdit = useCan("edit_directory");
+  const divisions = useDivisions();
+  const divisionName = new Map((divisions.data ?? []).map((d) => [d.id, d.name]));
+  // Sites grouped by Division (docs/adr/0010), Divisions in name order, then Sites with none.
+  const grouped = [
+    ...(divisions.data ?? []).map((d) => ({ key: d.id, label: d.name, sites: (sites.data ?? []).filter((s) => s.divisionId === d.id) })),
+    { key: "none", label: "Not in a division", sites: (sites.data ?? []).filter((s) => !s.divisionId || !divisionName.has(s.divisionId)) },
+  ].filter((g) => g.sites.length);
   const [name, setName] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   // No onSuccess refetch needed: the live event from the API invalidates liveKey("site").
@@ -49,8 +60,16 @@ export function SitesPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Sites" description="Clinics and hospitals where shifts happen. Each site's time zone sets its shift times." />
-      <form
+      <PageHeader
+        title="Sites"
+        description={
+          canEdit
+            ? "Clinics and hospitals where shifts happen, by division. Each site's time zone sets its shift times."
+            : "The clinics and hospitals in your divisions. To change one, suggest a change and the Senior Chief Scribe gets a task."
+        }
+        actions={canEdit ? undefined : <SuggestChangeButton target={{ about: "other" }} />}
+      />
+      {canEdit && <form
         className="flex flex-wrap gap-2"
         onSubmit={(e) => {
           e.preventDefault();
@@ -61,7 +80,7 @@ export function SitesPage() {
         <Button type="submit" disabled={!name.trim()} loading={create.isPending}>
           <Plus /> Add site
         </Button>
-      </form>
+      </form>}
       {create.isError && <p role="alert" className="text-destructive text-sm">{errorMessage(create.error)}</p>}
       {remove.isError && <p role="alert" className="text-destructive text-sm">That site still has shifts or weekly patterns, so it can't be deleted. Move or delete those first.</p>}
       <Card className="py-0">
@@ -71,7 +90,11 @@ export function SitesPage() {
           {sites.data?.length === 0 && (
             <EmptyState icon={Building2} title="No sites yet">Add the first clinic or hospital above. Shifts, providers and Site Training all hang off a site.</EmptyState>
           )}
-          {sites.data?.map((s) =>
+          {grouped.map((g) => [
+            divisions.data?.length ? (
+              <div key={`h-${g.key}`} className="bg-muted/40 text-muted-foreground px-4 py-1.5 text-xs font-medium">{g.label}</div>
+            ) : null,
+            ...g.sites.map((s) =>
             editing === s.id ? (
               <SiteEditor key={s.id} site={s} onDone={() => setEditing(null)} />
             ) : (
@@ -90,7 +113,8 @@ export function SitesPage() {
                     {counts(s.id).providers} {counts(s.id).providers === 1 ? "provider" : "providers"}, {counts(s.id).trained} trained{" "}
                     {counts(s.id).trained === 1 ? "scribe" : "scribes"}
                   </div>
-                  <div className="flex">
+                  {!canEdit && <SuggestChangeButton target={{ about: "site", siteId: s.id, name: s.name }} size="sm" variant="ghost" />}
+                  {canEdit && <div className="flex">
                     <Button variant="ghost" size="icon" aria-label={`Edit ${s.name}`} onClick={() => setEditing(s.id)}>
                       <Pencil />
                     </Button>
@@ -109,11 +133,12 @@ export function SitesPage() {
                     >
                       <Trash2 />
                     </Button>
-                  </div>
+                  </div>}
                 </div>
               </div>
             ),
-          )}
+            ),
+          ])}
         </CardContent>
       </Card>
     </div>
@@ -121,10 +146,16 @@ export function SitesPage() {
 }
 
 function SiteEditor({ site, onDone }: { site: Site; onDone: () => void }) {
-  const [form, setForm] = useState({ name: site.name, address: site.address ?? "", timezone: site.timezone });
+  const [form, setForm] = useState({ name: site.name, address: site.address ?? "", timezone: site.timezone, divisionId: site.divisionId ?? "" });
+  const divisions = useDivisions();
   const toast = useToast();
   const save = useMutation({
-    mutationFn: () => patch<Site>(`/api/sites/${site.id}`, { name: form.name.trim(), address: form.address.trim() || undefined, timezone: form.timezone }),
+    mutationFn: () => patch<Site>(`/api/sites/${site.id}`, {
+        name: form.name.trim(),
+        address: form.address.trim() || undefined,
+        timezone: form.timezone,
+        divisionId: form.divisionId || null,
+      }),
     onSuccess: () => {
       toast("Site saved");
       onDone();
@@ -132,7 +163,7 @@ function SiteEditor({ site, onDone }: { site: Site; onDone: () => void }) {
   });
   return (
     <form
-      className="grid gap-2 px-4 py-3 sm:grid-cols-[1fr_1.5fr_auto_auto]"
+      className="grid gap-2 px-4 py-3 sm:grid-cols-[1fr_1.5fr_auto_auto_auto]"
       onSubmit={(e) => {
         e.preventDefault();
         save.mutate();
@@ -147,11 +178,17 @@ function SiteEditor({ site, onDone }: { site: Site; onDone: () => void }) {
           </option>
         ))}
       </NativeSelect>
+      <NativeSelect aria-label="Division" className="w-full" value={form.divisionId} onChange={(e) => setForm({ ...form, divisionId: e.target.value })}>
+        <option value="">No division</option>
+        {divisions.data?.map((d) => (
+          <option key={d.id} value={d.id}>{d.name}</option>
+        ))}
+      </NativeSelect>
       <div className="flex gap-1">
         <Button type="submit" loading={save.isPending}>Save</Button>
         <Button type="button" variant="ghost" onClick={onDone}>Cancel</Button>
       </div>
-      {save.isError && <p className="text-destructive text-xs sm:col-span-4">{errorMessage(save.error)}</p>}
+      {save.isError && <p className="text-destructive text-xs sm:col-span-5">{errorMessage(save.error)}</p>}
     </form>
   );
 }

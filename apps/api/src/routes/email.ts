@@ -24,7 +24,8 @@ import {
   type RenderedEmail,
   type SendEmailResult,
 } from "@scribe-ops/shared";
-import { requireAdmin } from "../auth/session";
+import { requireAdmin, requireManager } from "../auth/session";
+import { siteFilter } from "../auth/scope";
 import { db, newId, nowIso, schema } from "../db/client";
 import type { AppEnv, Bindings } from "../env";
 import { emitLive } from "../live/hub";
@@ -122,7 +123,7 @@ export const emailRoutes = new Hono<AppEnv>()
     };
     return c.json(body);
   })
-  .put("/settings", requireAdmin(), async (c) => {
+  .put("/settings", requireManager("settings"), async (c) => {
     const input = EmailSettingsInput.parse(await c.req.json());
     if (input.bookingStartTime >= input.bookingEndTime) return c.json({ error: "booking_hours_invalid" }, 400);
     try {
@@ -135,7 +136,7 @@ export const emailRoutes = new Hono<AppEnv>()
     return c.json(input);
   })
   /** Full-page navigation from Settings > Email. Starts Google consent for Gmail + Calendar. */
-  .get("/google/connect", requireAdmin(), (c) => {
+  .get("/google/connect", requireManager("settings"), (c) => {
     const state = generateState();
     const verifier = generateCodeVerifier();
     const url = googleClient(c.env).createAuthorizationURL(state, verifier, [...GOOGLE_SCOPES]);
@@ -149,7 +150,7 @@ export const emailRoutes = new Hono<AppEnv>()
     setCookie(c, VERIFIER_COOKIE, verifier, opts);
     return c.redirect(url.toString());
   })
-  .get("/google/callback", requireAdmin(), async (c) => {
+  .get("/google/callback", requireManager("settings"), async (c) => {
     const back = (q: string) => c.redirect(`${c.env.APP_URL}/settings?google=${q}`);
     const { code, state, error } = c.req.query();
     const expected = getCookie(c, STATE_COOKIE);
@@ -179,7 +180,7 @@ export const emailRoutes = new Hono<AppEnv>()
     live(c, c.var.user.orgId, "email", "google", "update");
     return back("connected");
   })
-  .delete("/google", requireAdmin(), async (c) => {
+  .delete("/google", requireManager("settings"), async (c) => {
     await deleteGoogleConnection(c.env, c.var.user.orgId);
     live(c, c.var.user.orgId, "email", "google", "delete");
     return c.body(null, 204);
@@ -199,14 +200,14 @@ export const emailRoutes = new Hono<AppEnv>()
     });
     return c.json(rows);
   })
-  .post("/templates", requireAdmin(), async (c) => {
+  .post("/templates", requireManager("settings"), async (c) => {
     const input = EmailTemplateInput.parse(await c.req.json());
     const row = { id: newId("tpl"), orgId: c.var.user.orgId, systemKey: null, ...input, updatedAt: nowIso() };
     await db(c.env.DB).insert(t).values(row);
     live(c, row.orgId, "email_template", row.id, "create");
     return c.json(row, 201);
   })
-  .patch("/templates/:id", requireAdmin(), async (c) => {
+  .patch("/templates/:id", requireManager("settings"), async (c) => {
     const input = EmailTemplateInput.partial().parse(await c.req.json());
     const id = c.req.param("id");
     const orgId = c.var.user.orgId;
@@ -215,7 +216,7 @@ export const emailRoutes = new Hono<AppEnv>()
     live(c, orgId, "email_template", id, "update");
     return c.json(res[0]);
   })
-  .post("/templates/:id/duplicate", requireAdmin(), async (c) => {
+  .post("/templates/:id/duplicate", requireManager("settings"), async (c) => {
     const orgId = c.var.user.orgId;
     const src = await db(c.env.DB).select().from(t).where(and(eq(t.id, c.req.param("id")), eq(t.orgId, orgId))).get();
     if (!src) return c.json({ error: "not_found" }, 404);
@@ -225,7 +226,7 @@ export const emailRoutes = new Hono<AppEnv>()
     return c.json(row, 201);
   })
   /** Puts a system template back to the app's default text. */
-  .post("/templates/:id/reset", requireAdmin(), async (c) => {
+  .post("/templates/:id/reset", requireManager("settings"), async (c) => {
     const id = c.req.param("id");
     const orgId = c.var.user.orgId;
     const src = await db(c.env.DB).select().from(t).where(and(eq(t.id, id), eq(t.orgId, orgId))).get();
@@ -240,7 +241,7 @@ export const emailRoutes = new Hono<AppEnv>()
     live(c, orgId, "email_template", id, "update");
     return c.json(res[0]);
   })
-  .delete("/templates/:id", requireAdmin(), async (c) => {
+  .delete("/templates/:id", requireManager("settings"), async (c) => {
     const id = c.req.param("id");
     const orgId = c.var.user.orgId;
     const src = await db(c.env.DB).select({ systemKey: t.systemKey }).from(t).where(and(eq(t.id, id), eq(t.orgId, orgId))).get();
@@ -292,6 +293,7 @@ export const emailRoutes = new Hono<AppEnv>()
           eq(s.shifts.orgId, orgId),
           gt(s.shifts.startsAt, new Date(now - 86_400_000).toISOString()),
           lt(s.shifts.startsAt, new Date(now + 45 * 86_400_000).toISOString()),
+          await siteFilter(c, s.shifts.siteId),
         ),
       )
       .orderBy(asc(s.shifts.startsAt))

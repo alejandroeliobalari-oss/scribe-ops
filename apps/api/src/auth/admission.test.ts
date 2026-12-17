@@ -21,6 +21,9 @@ describe("decideAdmission", () => {
     expect(decideAdmission({ ...base, email: "ale@gmail.com", firstAdminEmail: "ale@gmail.com" })).toEqual({ ok: true, action: "bootstrap_admin" });
     expect(decideAdmission({ ...base, email: "stranger@gmail.com", anyAdminExists: true })).toEqual({ ok: false, reason: "not_invited" });
   });
+  it("keeps a removed manager out", () => {
+    expect(decideAdmission({ ...base, existingUser: true, removedUser: true, anyAdminExists: true })).toEqual({ ok: false, reason: "not_invited" });
+  });
   it("links an invited scribe", () => {
     expect(
       decideAdmission({ ...base, email: "sam@scribeamerica.com", anyAdminExists: true, invitedScribe: true }),

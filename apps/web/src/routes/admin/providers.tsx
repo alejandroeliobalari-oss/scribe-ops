@@ -24,10 +24,13 @@ import { useToast } from "@/components/toast";
 import { Checkbox } from "@/components/ui/checkbox";
 import { NativeSelect } from "@/components/ui/native-select";
 import { NotInSheetBadge, SheetButton, SheetProvenance, useSheetFlags } from "@/features/sheets/shared";
+import { useCan } from "@/lib/auth";
+import { SuggestChangeButton } from "@/features/team/change-request";
 
 type Selection = { mode: "new" } | { mode: "edit"; id: string } | null;
 
 export function ProvidersPage() {
+  const canEdit = useCan("edit_directory");
   const providers = useQuery({ queryKey: liveKey("provider"), queryFn: () => get<DirectoryProvider[]>("/api/directory/providers") });
   const sites = useSites();
   const notInSheet = useSheetFlags("providers");
@@ -49,14 +52,22 @@ export function ProvidersPage() {
     <div className="space-y-4">
       <PageHeader
         title="Providers"
-        description="Clinicians your scribes work for, and their Preference Documents."
+        description={
+          canEdit
+            ? "Clinicians your scribes work for, and their Preference Documents."
+            : "Clinicians at your sites, and their Preference Documents. If a provider's schedule or details change, open them and suggest a change."
+        }
         actions={
-          <div className="flex gap-2">
-            <SheetButton />
-            <Button onClick={() => (setSelection({ mode: "new" }), revealEditor())}>
-              <Plus /> Add provider
-            </Button>
-          </div>
+          canEdit ? (
+            <div className="flex gap-2">
+              <SheetButton />
+              <Button onClick={() => (setSelection({ mode: "new" }), revealEditor())}>
+                <Plus /> Add provider
+              </Button>
+            </div>
+          ) : (
+            <SuggestChangeButton target={{ about: "other" }} />
+          )
         }
       />
       <div className="flex flex-wrap items-center gap-3">
@@ -154,6 +165,8 @@ export function ProvidersPage() {
 
 function ProviderForm({ provider, onDone }: { provider?: DirectoryProvider; onDone: (createdId?: string) => void }) {
   const sites = useSites();
+  // Chief Scribes see the record read-only and suggest changes instead (docs/adr/0010).
+  const canEdit = useCan("edit_directory");
   const [form, setForm] = useState({
     name: provider?.name ?? "",
     email: provider?.email ?? "",
@@ -220,6 +233,7 @@ function ProviderForm({ provider, onDone }: { provider?: DirectoryProvider; onDo
             save.mutate();
           }}
         >
+          <fieldset disabled={!canEdit} className="grid gap-3">
           <Field label="Name" htmlFor="p-name">
             <Input id="p-name" required autoFocus={!provider} autoComplete="off" placeholder="Dr. Avery Lin" value={form.name} onChange={(e) => set("name", e.target.value)} />
           </Field>
@@ -236,14 +250,20 @@ function ProviderForm({ provider, onDone }: { provider?: DirectoryProvider; onDo
             </Field>
           </div>
           <Field label="Sites">
-            <SiteChecklist sites={sites.data ?? []} value={form.siteIds} onChange={(v) => set("siteIds", v)} />
+            <SiteChecklist sites={sites.data ?? []} value={form.siteIds} onChange={(v) => set("siteIds", v)} disabled={!canEdit} />
           </Field>
+          </fieldset>
           {(save.isError || remove.isError) && (
             <Alert variant="destructive">
               <AlertDescription>{errorMessage(save.error ?? remove.error)}</AlertDescription>
             </Alert>
           )}
-          <div className="flex items-center gap-2">
+          {!canEdit && provider && (
+            <div>
+              <SuggestChangeButton target={{ about: "provider", providerId: provider.id, name: provider.name }} />
+            </div>
+          )}
+          {canEdit && <div className="flex items-center gap-2">
             <Button type="submit" loading={save.isPending}>
               {provider ? "Save changes" : "Add provider"}
             </Button>
@@ -267,7 +287,7 @@ function ProviderForm({ provider, onDone }: { provider?: DirectoryProvider; onDo
                 <Trash2 /> Delete
               </Button>
             )}
-          </div>
+          </div>}
         </form>
 
         {provider && <SheetProvenance kind="providers" id={provider.id} />}
@@ -279,8 +299,8 @@ function ProviderForm({ provider, onDone }: { provider?: DirectoryProvider; onDo
                 <div className="text-sm font-medium">Preference Documents</div>
                 <p className="text-muted-foreground text-xs">Scribes with shifts for this provider can view these.</p>
               </div>
-              {docs.isPending ? <Skeleton className="h-6" /> : <DocumentList documents={docs.data ?? []} canDelete />}
-              <DocumentUpload providerId={provider.id} />
+              {docs.isPending ? <Skeleton className="h-6" /> : <DocumentList documents={docs.data ?? []} canDelete={canEdit} />}
+              {canEdit && <DocumentUpload providerId={provider.id} />}
             </div>
           </>
         )}

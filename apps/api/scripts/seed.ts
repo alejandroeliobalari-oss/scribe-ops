@@ -1,6 +1,7 @@
 /**
  * Prints SQL that fills a local database with fake data (no real people, no patient info).
- * Usage: pnpm db:seed:local. Sign in locally as admin@scribeamerica.com via /auth/dev-login.
+ * Usage: pnpm db:seed:local. Sign in locally via /auth/dev-login as admin@scribeamerica.com
+ * (Senior Chief Scribe) or chief@scribeamerica.com (Chief Scribe for the North division only).
  */
 const q = (v: string | number | boolean | null) =>
   v === null ? "NULL" : typeof v === "number" ? String(v) : typeof v === "boolean" ? (v ? "1" : "0") : `'${String(v).replace(/'/g, "''")}'`;
@@ -10,14 +11,18 @@ const insert = (table: string, row: Record<string, string | number | boolean | n
 const org = "org_demo";
 const out: string[] = [];
 out.push(insert("orgs", { id: org, name: "Demo scribe team" }));
-out.push(insert("users", { id: "usr_admin", org_id: org, email: "admin@scribeamerica.com", name: "Demo Admin", role: "admin" }));
+out.push(insert("users", { id: "usr_admin", org_id: org, email: "admin@scribeamerica.com", name: "Demo Senior Chief", role: "senior_chief" }));
+out.push(insert("users", { id: "usr_chief", org_id: org, email: "chief@scribeamerica.com", name: "Demo Chief Scribe", role: "chief_scribe" }));
+out.push(insert("divisions", { id: "div_north", org_id: org, name: "North" }));
+out.push(insert("divisions", { id: "div_south", org_id: org, name: "South" }));
+out.push(insert("manager_divisions", { user_id: "usr_chief", division_id: "div_north" }));
 
 const sites = [
-  ["site_north", "North Clinic"],
-  ["site_central", "Central Hospital ED"],
-  ["site_east", "East Urgent Care"],
+  ["site_north", "North Clinic", "div_north"],
+  ["site_central", "Central Hospital ED", "div_south"],
+  ["site_east", "East Urgent Care", "div_north"],
 ] as const;
-for (const [id, name] of sites) out.push(insert("sites", { id, org_id: org, name, timezone: "America/New_York" }));
+for (const [id, name, division] of sites) out.push(insert("sites", { id, org_id: org, name, timezone: "America/New_York", division_id: division }));
 
 const providers = [
   ["prv_1", "Dr. Avery Lin", "Family Medicine", "site_north"],

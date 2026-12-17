@@ -9,7 +9,8 @@ import {
   PREFERENCE_DOCUMENT_TYPES,
   type PreferenceDocument,
 } from "@scribe-ops/shared";
-import { requireAdmin } from "../auth/session";
+import { requireAdmin, requireManager } from "../auth/session";
+import { assertProvider } from "../auth/scope";
 import { db, newId, schema, type DB } from "../db/client";
 import { emitLive } from "../live/hub";
 import type { AppEnv } from "../env";
@@ -42,9 +43,10 @@ export function cleanFileName(name: string): string {
 
 export const documentRoutes = new Hono<AppEnv>()
   .get("/providers/:providerId", requireAdmin(), async (c) => {
+    await assertProvider(c, c.req.param("providerId"));
     return c.json(await listDocuments(db(c.env.DB), c.var.user.orgId, [c.req.param("providerId")]));
   })
-  .post("/providers/:providerId", requireAdmin(), async (c) => {
+  .post("/providers/:providerId", requireManager("edit_directory"), async (c) => {
     const providerId = c.req.param("providerId");
     const { orgId, userId } = c.var.user;
     const d = db(c.env.DB);
@@ -85,6 +87,7 @@ export const documentRoutes = new Hono<AppEnv>()
     const d = db(c.env.DB);
     const doc = await d.select().from(docs).where(and(eq(docs.id, id), eq(docs.orgId, c.var.user.orgId))).get();
     if (!doc) return c.json({ error: "not_found" }, 404);
+    await assertProvider(c, doc.providerId);
     const obj = await c.env.DOCS.get(doc.r2Key);
     if (!obj) return c.json({ error: "not_found" }, 404);
     const inline = c.req.query("inline") === "1";
@@ -98,7 +101,7 @@ export const documentRoutes = new Hono<AppEnv>()
       },
     });
   })
-  .delete("/:id", requireAdmin(), async (c) => {
+  .delete("/:id", requireManager("edit_directory"), async (c) => {
     const id = c.req.param("id");
     const orgId = c.var.user.orgId;
     const d = db(c.env.DB);

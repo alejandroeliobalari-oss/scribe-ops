@@ -6,6 +6,9 @@
 import { sql } from "drizzle-orm";
 import { integer, primaryKey, sqliteTable, text, index, uniqueIndex } from "drizzle-orm/sqlite-core";
 
+/** Keep in step with ROLES in packages/shared/src/domain.ts. */
+const ROLES = ["account_manager", "senior_chief", "chief_scribe", "scribe"] as const;
+
 const id = () => text("id").primaryKey();
 const orgId = () => text("org_id").notNull().references(() => orgs.id);
 const createdAt = () => text("created_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`);
@@ -23,8 +26,10 @@ export const users = sqliteTable(
     orgId: orgId(),
     email: text("email").notNull(),
     name: text("name").notNull(),
-    role: text("role", { enum: ["admin", "scribe"] }).notNull(),
+    role: text("role", { enum: ROLES }).notNull(),
     googleSub: text("google_sub"),
+    /** Set when a manager is removed from the team: they can no longer sign in. Rows stay for history. */
+    removedAt: text("removed_at"),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("users_email_uq").on(t.email)],
@@ -37,10 +42,30 @@ export const sessions = sqliteTable("sessions", {
   expiresAt: integer("expires_at").notNull(),
 });
 
+/** A group of Sites run by one or more Chief Scribes (docs/adr/0010). */
+export const divisions = sqliteTable("divisions", {
+  id: id(),
+  orgId: orgId(),
+  name: text("name").notNull(),
+  createdAt: createdAt(),
+});
+
+/** Which Divisions a Chief Scribe manages. One person may manage several. */
+export const managerDivisions = sqliteTable(
+  "manager_divisions",
+  {
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    divisionId: text("division_id").notNull().references(() => divisions.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.divisionId] })],
+);
+
 export const sites = sqliteTable("sites", {
   id: id(),
   orgId: orgId(),
   name: text("name").notNull(),
+  /** Null = not in a Division yet; only senior roles see such a Site. */
+  divisionId: text("division_id").references(() => divisions.id, { onDelete: "set null" }),
   address: text("address"),
   timezone: text("timezone").notNull().default("America/New_York"),
   createdAt: createdAt(),
@@ -226,7 +251,10 @@ export const tasks = sqliteTable(
     details: text("details"),
     status: text("status", { enum: ["open", "done", "dismissed"] }).notNull().default("open"),
     dueDate: text("due_date"),
-    source: text("source", { enum: ["manual", "email", "whatsapp"] }).notNull().default("manual"),
+    /** change_request: a Chief Scribe asked a senior role to update Sites, Providers or Scribes (docs/adr/0010). */
+    source: text("source", { enum: ["manual", "email", "whatsapp", "change_request"] }).notNull().default("manual"),
+    /** The manager who created it by hand or as a Change Request; null for automatic Tasks. */
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
     providerId: text("provider_id").references(() => providers.id),
     scribeId: text("scribe_id").references(() => scribes.id),
     shiftId: text("shift_id").references(() => shifts.id),

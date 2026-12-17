@@ -22,6 +22,9 @@ export const LIVE_ENTITIES = [
   "suggestion",
   /** Google Sheet sources for the directories (Sheet sync). */
   "sheet_source",
+  /** Divisions and the managers on the team (Settings > Team). */
+  "division",
+  "team",
 ] as const;
 export const LiveEntity = z.enum(LIVE_ENTITIES);
 export type LiveEntity = z.infer<typeof LiveEntity>;

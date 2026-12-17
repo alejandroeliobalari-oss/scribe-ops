@@ -7,6 +7,7 @@ import { Hono } from "hono";
 import { and, eq, gte, lt } from "drizzle-orm";
 import { AutomationKind, MetricsQuery } from "@scribe-ops/shared";
 import { requireAdmin } from "../auth/session";
+import { siteFilter } from "../auth/scope";
 import { db, schema } from "../db/client";
 import { computeMetrics } from "../metrics/compute";
 import type { AppEnv } from "../env";
@@ -40,7 +41,8 @@ export const metricsRoutes = new Hono<AppEnv>().get("/", requireAdmin(), async (
         filledAt: shifts.filledAt,
       })
       .from(shifts)
-      .where(and(eq(shifts.orgId, orgId), gte(shifts.startsAt, lo), lt(shifts.startsAt, hi))),
+      // Chief Scribes see metrics for their Divisions' Sites only.
+      .where(and(eq(shifts.orgId, orgId), gte(shifts.startsAt, lo), lt(shifts.startsAt, hi), await siteFilter(c, shifts.siteId))),
     d.select({ id: scribes.id, name: scribes.name }).from(scribes).where(eq(scribes.orgId, orgId)),
     d.select({ id: sites.id, name: sites.name }).from(sites).where(eq(sites.orgId, orgId)),
     d.select({ id: providers.id, name: providers.name }).from(providers).where(eq(providers.orgId, orgId)),
