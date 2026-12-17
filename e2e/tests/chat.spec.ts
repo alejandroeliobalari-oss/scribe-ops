@@ -14,11 +14,6 @@ async function turnOn(browser: Browser, providerId: string, days: number) {
   const ctx = await browser.newContext({ baseURL: "http://localhost:5174", viewport: { width: 1280, height: 800 } });
   const admin = await ctx.newPage();
   await signIn(admin, ADMIN);
-  const status = await admin.evaluate(
-    async () =>
-      (await fetch("/api/flags/chat", { method: "PUT", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ divisionId: null, enabled: true }) })).status,
-  );
-  expect(status).toBe(200);
   const start = new Date(Date.now() + days * 86_400_000);
   start.setUTCHours(23, 0, 0, 0);
   const shift = {

@@ -20,7 +20,6 @@ async function call(who: keyof typeof WHO, method: string, path: string, body?: 
 }
 const notes = async (userId: string) =>
   (await t.DB.prepare("SELECT kind, title FROM notifications WHERE user_id = ? ORDER BY created_at").bind(userId).all<{ kind: string; title: string }>()).results;
-const flag = (on: boolean) => t.DB.prepare("INSERT OR REPLACE INTO feature_flags (org_id, flag, division_id, enabled) VALUES ('org_a', 'scribe_profiles', '', ?)").bind(on ? 1 : 0).run();
 
 beforeAll(async () => {
   t = await testD1();
@@ -52,14 +51,6 @@ beforeAll(async () => {
 afterAll(async () => t?.dispose());
 
 describe("scribe profiles and change requests", () => {
-  it("is off until the flag is turned on: chiefs stay read-only", async () => {
-    await flag(false);
-    expect((await call("north", "PATCH", "/directory/scribes/scr_sam", { phone: "1" })).status).toBe(403);
-    expect((await call("north", "GET", "/scribe-profiles/scr_sam")).status).toBe(404);
-    expect((await call("sam", "GET", "/portal/directory")).status).toBe(404);
-    await flag(true);
-  });
-
   it("lets a Chief Scribe edit their own division's scribes but not others", async () => {
     const own = await call("north", "PATCH", "/directory/scribes/scr_sam", { phone: "555-0199" });
     expect(own.status).toBe(200);

@@ -4,16 +4,18 @@ import type { ReportSettings } from "@scribe-ops/shared";
 import { schema, type DB } from "../db/client";
 
 export const DEFAULT_REPORT_SETTINGS: ReportSettings = {
-  briefingOn: true,
+  // Off until someone turns them on: they email people (Settings > Features used to hold this back).
+  briefingOn: false,
   briefingHour: 7,
-  monthlyReportOn: true,
+  monthlyReportOn: false,
   monthlyRecipients: "account_managers_and_senior_chiefs",
+  providerPulseOn: false,
 };
 
 export async function getReportSettings(d: DB, orgId: string): Promise<ReportSettings> {
   const row = await d.select().from(schema.reportSettings).where(eq(schema.reportSettings.orgId, orgId)).get();
   if (!row) return DEFAULT_REPORT_SETTINGS;
-  return { briefingOn: row.briefingOn, briefingHour: row.briefingHour, monthlyReportOn: row.monthlyReportOn, monthlyRecipients: row.monthlyRecipients };
+  return { briefingOn: row.briefingOn, briefingHour: row.briefingHour, monthlyReportOn: row.monthlyReportOn, monthlyRecipients: row.monthlyRecipients, providerPulseOn: row.providerPulseOn };
 }
 
 export async function saveReportSettings(d: DB, orgId: string, s: ReportSettings): Promise<void> {
