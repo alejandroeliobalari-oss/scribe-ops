@@ -5,13 +5,15 @@
  * that route instead.
  */
 import { and, eq, isNotNull, sql } from "drizzle-orm";
-import { pickupBlock, shiftPerks } from "@scribe-ops/shared";
+import { FOLLOWED_NOTICE_DAYS, pickupBlock, shiftPerks, wantsOpenShiftAlert } from "@scribe-ops/shared";
 import { subscribe } from "../events/bus";
 import { db, schema } from "../db/client";
 import { dateIn } from "../assistant/util";
 import { shiftLabel } from "../activity/record";
 import { notify } from "./notify";
 import type { Bindings } from "../env";
+import { offerWaitlist } from "../shift-tools/waitlist";
+import { followersOf } from "../shift-tools/follows";
 
 /** Open Shifts further out than this don't ping every Scribe (the generator opens weeks ahead). */
 const OPEN_SHIFT_NOTICE_DAYS = 21;
@@ -55,13 +57,28 @@ subscribe("shift.opened", async (e, { env, orgId }) => {
   await notifyOpenShift(env, orgId, e.shiftId, null);
 });
 
-/** Tells every Scribe who could pick it up about an Open Shift or a Posted Shift. */
-export async function notifyOpenShift(env: Bindings, orgId: string, shiftId: string, postedByScribeId: string | null): Promise<void> {
+/**
+ * Tells every Scribe who could pick it up about an Open Shift or a Posted Shift. Scribes on the
+ * Pickup Waitlist hear first and alone (shift-tools/waitlist.ts); followers of its Provider or
+ * Site hear further ahead, and Scribes who chose "only what I follow" hear nothing else
+ * (shift-tools/follows.ts, docs/adr/0026).
+ */
+export async function notifyOpenShift(
+  env: Bindings,
+  orgId: string,
+  shiftId: string,
+  postedByScribeId: string | null,
+  opts: { skipWaitlist?: boolean } = {},
+): Promise<void> {
   const d = db(env.DB);
   const shift = await d
     .select({
       startsAt: schema.shifts.startsAt,
       status: schema.shifts.status,
+      draft: schema.shifts.draft,
+      providerId: schema.shifts.providerId,
+      providerName: schema.providers.name,
+      siteId: schema.shifts.siteId,
       incentiveCents: schema.shifts.incentiveCents,
       incentiveNote: schema.shifts.incentiveNote,
       precharted: schema.shifts.precharted,
@@ -74,32 +91,50 @@ export async function notifyOpenShift(env: Bindings, orgId: string, shiftId: str
     .innerJoin(schema.providers, eq(schema.providers.id, schema.shifts.providerId))
     .where(and(eq(schema.shifts.id, shiftId), eq(schema.shifts.orgId, orgId)))
     .get();
-  if (!shift || shift.status === "cancelled") return;
+  if (!shift || shift.status === "cancelled" || shift.draft) return;
   const ms = Date.parse(shift.startsAt) - Date.now();
-  if (ms < 0 || ms > OPEN_SHIFT_NOTICE_DAYS * 86_400_000) return;
+  if (ms < 0 || ms > FOLLOWED_NOTICE_DAYS * 86_400_000) return;
+  // Waitlisted Scribes get the first chance; everyone else hears once their hold ends.
+  if (!opts.skipWaitlist && (await offerWaitlist(env, orgId, shiftId, postedByScribeId))) return;
   const today = dateIn(new Date());
   const scribes = await d
-    .select({ id: schema.scribes.id, active: schema.scribes.active, soloFrom: schema.scribes.soloFrom, onProbation: schema.scribes.onProbation })
+    .select({
+      id: schema.scribes.id,
+      active: schema.scribes.active,
+      soloFrom: schema.scribes.soloFrom,
+      onProbation: schema.scribes.onProbation,
+      alerts: schema.scribes.openShiftAlerts,
+    })
     .from(schema.scribes)
     .where(and(eq(schema.scribes.orgId, orgId), isNotNull(schema.scribes.userId)));
-  const eligible = scribes.filter((s) => s.id !== postedByScribeId && !pickupBlock(s, today)).map((s) => s.id);
+  const followers = await followersOf(env, orgId, shift.providerId, shift.siteId);
+  const daysAhead = ms / 86_400_000;
+  const eligible = scribes.filter(
+    (s) =>
+      s.id !== postedByScribeId &&
+      !pickupBlock(s, today) &&
+      wantsOpenShiftAlert({ alerts: s.alerts, follows: followers.has(s.id), daysAhead, usualDays: OPEN_SHIFT_NOTICE_DAYS }),
+  );
   if (!eligible.length) return;
   const label = ((await shiftLabel(d, orgId, shiftId)) ?? "").replace(/ · [^·]+$/, "");
   const poster = postedByScribeId
     ? (await d.select({ name: schema.scribes.name }).from(schema.scribes).where(eq(schema.scribes.id, postedByScribeId)).get())?.name
     : null;
-  await notify(env, {
+  const title = postedByScribeId
+    ? shift.forTimeOff
+      ? `${poster ?? "A scribe"} needs coverage: take it right away`
+      : "A shift was posted for pickup"
+    : "New open shift";
+  const base = {
     orgId,
-    to: { scribeIds: eligible },
-    kind: "open_shift",
-    title: postedByScribeId
-      ? shift.forTimeOff
-        ? `${poster ?? "A scribe"} needs coverage: take it right away`
-        : "A shift was posted for pickup"
-      : "New open shift",
+    kind: "open_shift" as const,
     body: `${label}${shiftPerks({ ...shift, personalFrom: poster })}`,
     link: "/open-shifts",
     dedupeKey: `open:${shiftId}:${today}`,
     urgent: ms <= URGENT_WITHIN_HOURS * 3_600_000,
-  });
+  };
+  const fans = eligible.filter((s) => followers.has(s.id)).map((s) => s.id);
+  const others = eligible.filter((s) => !followers.has(s.id)).map((s) => s.id);
+  if (fans.length) await notify(env, { ...base, to: { scribeIds: fans }, title: `You follow ${shift.providerName}: ${title.charAt(0).toLowerCase()}${title.slice(1)}` });
+  if (others.length) await notify(env, { ...base, to: { scribeIds: others }, title });
 }

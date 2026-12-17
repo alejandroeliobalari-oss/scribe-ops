@@ -23,6 +23,7 @@ import { useDocumentTitle } from "@/lib/use-document-title";
 import { useMe } from "@/lib/auth";
 import { portalError, useKudos, usePortalSites, useProfile, useProfileActions, useStats, useUnavailability } from "./api";
 import { showTour } from "./tour";
+import { FollowSection, HomeZipField } from "./shift-tools";
 
 const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
 const WEEKDAY_PLURAL = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
@@ -69,6 +70,12 @@ export function MePage() {
       <LanguageSection />
       <CalendarSection />
       <PreferencesSection />
+      <Section title={t("Open shift alerts")} description={t("Follow the providers and sites you like working with.")}>
+        <FollowSection />
+      </Section>
+      <Section title={t("Shifts near you")}>
+        <HomeZipField />
+      </Section>
       <UnavailableSection />
       <RecordSection />
       <Section title={t("Help")}>

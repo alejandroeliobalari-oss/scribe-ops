@@ -34,6 +34,9 @@ import { notify } from "../notifications/notify";
 import { shiftLabel } from "../activity/record";
 import { detailColumns, shiftDetails } from "../time-off/service";
 import { logCoverage } from "../coverage/board";
+import { splitShift } from "../shifts/split";
+import { openReasons } from "../shift-tools/open-reason";
+import { addToWaitlist, waitingCounts } from "../shift-tools/waitlist";
 
 const { shifts, shiftRequests: reqs, dropRequests: drops, sites, providers, scribes, automationLog } = schema;
 
@@ -95,9 +98,14 @@ export const openShiftRoutes = new Hono<AppEnv>()
       .where(and(...conds))
       .orderBy(byStart);
 
+    // Why it's open (OPE7) and Pickup Waitlist sizes (OPE6), docs/adr/0026.
+    const ids = rows.map((r) => r.id);
+    const [reasons, waiting] = await Promise.all([openReasons(c.env, c.var.user.orgId, ids), waitingCounts(c.env, c.var.user.orgId, ids)]);
     const out: OpenShiftView[] = rows.map(({ status, postedById, postedByName, ...r }) => ({
       ...shiftDetails(r),
       postedBy: status === "assigned" && postedById ? { scribeId: postedById, name: postedByName ?? "A scribe" } : null,
+      openReason: status === "open" ? reasons.get(r.id) : undefined,
+      waitlist: waiting.get(r.id) ?? 0,
     }));
     return c.json(out);
   })
@@ -111,6 +119,8 @@ export const openShiftRoutes = new Hono<AppEnv>()
         scribeName: scribes.name,
         status: reqs.status,
         createdAt: reqs.createdAt,
+        partStartsAt: reqs.partStartsAt,
+        partEndsAt: reqs.partEndsAt,
       })
       .from(reqs)
       .innerJoin(scribes, eq(scribes.id, reqs.scribeId))
@@ -124,7 +134,11 @@ export const openShiftRoutes = new Hono<AppEnv>()
     await Promise.all(
       [...byScribe].map(async ([scribeId, ids]) => warnings.set(scribeId, await warningsForScribe(c.env, c.var.user.orgId, scribeId, ids))),
     );
-    const body: ShiftRequestView[] = rows.map((r) => ({ ...r, warnings: warnings.get(r.scribeId)?.get(r.shiftId) ?? [] }));
+    const body: ShiftRequestView[] = rows.map(({ partStartsAt, partEndsAt, ...r }) => ({
+      ...r,
+      warnings: warnings.get(r.scribeId)?.get(r.shiftId) ?? [],
+      part: partStartsAt && partEndsAt ? { startsAt: partStartsAt, endsAt: partEndsAt } : null,
+    }));
     return c.json(body);
   })
 
@@ -145,14 +159,28 @@ export const openShiftRoutes = new Hono<AppEnv>()
   .post("/requests/:id/approve", requireAdmin(), async (c) => {
     const { orgId } = c.var.user;
     const d = db(c.env.DB);
-    const req = await d
-      .select({ id: reqs.id, shiftId: reqs.shiftId, scribeId: reqs.scribeId, status: reqs.status })
+    const found = await d
+      .select({ id: reqs.id, shiftId: reqs.shiftId, scribeId: reqs.scribeId, status: reqs.status, partStartsAt: reqs.partStartsAt, partEndsAt: reqs.partEndsAt })
       .from(reqs)
       .where(and(eq(reqs.id, c.req.param("id")), eq(reqs.orgId, orgId)))
       .get();
-    if (!req) return err(c, 404, "not_found");
-    await assertShift(c, req.shiftId);
-    if (req.status !== "pending") return err(c, 409, "not_pending");
+    if (!found) return err(c, 404, "not_found");
+    await assertShift(c, found.shiftId);
+    if (found.status !== "pending") return err(c, 409, "not_pending");
+    const req = { ...found };
+
+    // Partial Pickup (OPE11, docs/adr/0026): split the Open Shift and give the Scribe their part;
+    // the rest stays open. Other requests were for the whole Shift, so they are turned down.
+    let rest: string[] = [];
+    if (found.partStartsAt && found.partEndsAt) {
+      const open = await d.select({ status: shifts.status }).from(shifts).where(and(eq(shifts.id, found.shiftId), eq(shifts.orgId, orgId))).get();
+      if (open?.status !== "open") return err(c, 409, "already_filled");
+      const split = await splitShift(d, orgId, found.shiftId, { startsAt: found.partStartsAt, endsAt: found.partEndsAt });
+      if (!split.ok) return err(c, 409, `part_${split.error}`);
+      rest = [split.before, split.after].filter((x): x is string => !!x);
+      req.shiftId = split.part;
+      if (split.part !== found.shiftId) await d.update(reqs).set({ shiftId: split.part }).where(eq(reqs.id, found.id));
+    }
 
     const before = await d
       .select({ status: shifts.status, scribeId: shifts.scribeId, postedAt: shifts.postedAt })
@@ -187,8 +215,22 @@ export const openShiftRoutes = new Hono<AppEnv>()
         .where(and(eq(reqs.shiftId, req.shiftId), eq(reqs.status, "pending"), ne(reqs.id, req.id)))
         .returning({ scribeId: reqs.scribeId }),
     ]);
-    if (declined.length) tellDenied(c, declined.map((r) => r.scribeId), req.shiftId, "request_denied", "Your pickup request went to another scribe");
+    // Requests for the whole Shift that was just split: turned down, and they can ask for what's left.
+    const splitDeclined = rest.length
+      ? await d.update(reqs).set({ status: "denied" }).where(and(eq(reqs.shiftId, found.shiftId), eq(reqs.status, "pending"))).returning({ scribeId: reqs.scribeId })
+      : [];
+    if (splitDeclined.length) tellDenied(c, splitDeclined.map((r) => r.scribeId), rest[0]!, "request_denied", "Part of that shift went to another scribe: the rest is still open");
+    if (declined.length) {
+      // Pickup Waitlist (OPE6): the others get the first chance if it opens again.
+      c.executionCtx.waitUntil(addToWaitlist(c.env, orgId, req.shiftId, declined.map((r) => r.scribeId)));
+      tellDenied(c, declined.map((r) => r.scribeId), req.shiftId, "request_denied", "Your pickup request went to another scribe. You're on the waitlist if it opens again");
+    }
     afterFilled(c, req.shiftId, req.scribeId, fromScribeId);
+    // The parts of a split Shift nobody took are Open Shifts in their own right.
+    for (const id of rest) {
+      publish(c.executionCtx, { env: c.env, orgId }, { type: "shift.opened", shiftId: id });
+      live(c, "shift", id);
+    }
     live(c, "shift_request", req.id);
     return c.json({ shiftId: req.shiftId, scribeId: req.scribeId });
   })

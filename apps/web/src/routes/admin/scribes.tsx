@@ -31,6 +31,7 @@ import { ScribeSummaryButton } from "@/features/reports/scribe-summary";
 import { useCan } from "@/lib/auth";
 import { SuggestChangeButton } from "@/features/team/change-request";
 import { ScribePeoplePanel } from "@/features/people/scribe-panel";
+import { FloatBadge, ScribeCoverageFields, useScribeCoverage } from "@/features/open-shifts/shift-tools";
 
 type Selection = { mode: "new" } | { mode: "edit"; id: string } | null;
 
@@ -44,6 +45,8 @@ export function ScribesPage() {
   const [selection, setSelection] = useState<Selection>(null);
   useUrlSelection((id) => setSelection({ mode: "edit", id }));
   const canEdit = useCan("edit_directory");
+  const coverage = useScribeCoverage();
+  const floats = useMemo(() => new Set((coverage.data ?? []).filter((x) => x.isFloat).map((x) => x.id)), [coverage.data]);
 
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -127,6 +130,7 @@ export function ScribesPage() {
                           {s.name}
                           {!s.active && <Badge variant="secondary">Inactive</Badge>}
                           {s.onProbation && <Badge variant="warning">Probation</Badge>}
+                          <FloatBadge isFloat={floats.has(s.id)} />
                           {s.soloFrom && s.soloFrom > todayIso() && <Badge variant="info">In training</Badge>}
                           {s.languages?.map((l) => (
                             <Badge key={l} variant="secondary">
@@ -353,6 +357,7 @@ function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (cre
               <span className="text-muted-foreground block text-xs">Inactive scribes are hidden from scheduling lists.</span>
             </span>
           </label>
+          {scribe && <ScribeCoverageFields scribeId={scribe.id} />}
           {!scribe && (
             <Field label="Site Training">
               <SiteChecklist sites={sites.data ?? []} value={trainings} onChange={setTrainings} />

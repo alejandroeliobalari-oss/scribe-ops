@@ -23,6 +23,7 @@ import {
   type PairPref,
 } from "@scribe-ops/shared";
 import { PageHeader, SectionHeader } from "@/components/placeholder-page";
+import { OpenReasonsCard, SiteEmergencies, SiteEmergencyButton } from "@/features/open-shifts/shift-tools";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { useToast } from "@/components/toast";
 import { timeAgo } from "@/components/assistant/api";
@@ -87,7 +88,12 @@ export function CoveragePage() {
   const drafts = useDrafts();
   return (
     <div className="space-y-4">
-      <PageHeader title="Coverage" description="Every shift that still needs a scribe, call-outs and swaps to decide, and who should work with whom." />
+      <PageHeader
+        title="Coverage"
+        description="Every shift that still needs a scribe, call-outs and swaps to decide, and who should work with whom."
+        actions={<SiteEmergencyButton />}
+      />
+      <SiteEmergencies />
       <RiskOnCoverage />
       <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
         <TabsList aria-label="Coverage views">
@@ -103,6 +109,7 @@ export function CoveragePage() {
           <CallOutsWaiting />
           <SwapsWaiting />
           <Gaps range={range} onRangeChange={setRange} />
+          <OpenReasonsCard />
         </TabsContent>
         <TabsContent value="draft" className="pt-3">
           <DraftWeek />

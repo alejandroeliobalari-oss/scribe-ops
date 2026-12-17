@@ -7,6 +7,7 @@ import { z } from "zod";
 import { ShiftWarning, type ShiftWarningKind } from "./activity";
 import { formatIncentive } from "./domain";
 import { addDays, weekdayOf } from "./schedule";
+import { commutePoints, FLOAT_BOOST } from "./shift-tools";
 
 const id = z.string().min(1);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -31,6 +32,8 @@ export const CoverageSettings = z.object({
   callOutsOn: z.boolean(),
   /** Minutes the Chief Scribe has to answer a call-out before the Scribe attests and it posts. */
   callOutPromptMinutes: z.number().int().min(5).max(720),
+  /** Pickup Waitlist (OPE6): minutes waitlisted Scribes have a reopened Shift to themselves. */
+  waitlistHoldMinutes: z.number().int().min(5).max(720).default(60),
 });
 export type CoverageSettings = z.infer<typeof CoverageSettings>;
 
@@ -48,6 +51,7 @@ export const DEFAULT_COVERAGE_SETTINGS: CoverageSettings = {
   swapsOn: true,
   callOutsOn: true,
   callOutPromptMinutes: 30,
+  waitlistHoldMinutes: 60,
 };
 
 // ---------------------------------------------------------------------------
@@ -79,6 +83,18 @@ export interface CandidateFacts {
   preferenceFit?: number | null;
   /** Has a pending Shift Request for this Shift. */
   requested: boolean;
+  /** Float Scribe (OPE8): works across Divisions. */
+  isFloat?: boolean;
+  /** Miles from home ZIP centre to the Site (PRO7); null = unknown. */
+  commuteMiles?: number | null;
+}
+
+/** What Smart Assign knows about the Shift being filled. */
+export interface RankContext {
+  providerName: string;
+  divisionId: string | null;
+  /** Starts within COMMUTE_SAME_DAY_HOURS: distance from home counts (PRO7). */
+  sameDay?: boolean;
 }
 
 export const Candidate = z.object({
@@ -102,7 +118,7 @@ export type Candidate = z.infer<typeof Candidate>;
 const BLOCK_TEXT = { in_training: "In training", on_probation: "On probation", inactive: "Inactive" } as const;
 
 /** Score one Scribe for a Shift. Higher is better; ineligible Scribes still get a score so the list can show them last. */
-export function scoreCandidate(f: CandidateFacts, ctx: { providerName: string; divisionId: string | null }): Candidate {
+export function scoreCandidate(f: CandidateFacts, ctx: RankContext): Candidate {
   const reasons: [number, string][] = [];
   let why: string | null = null;
   if (f.blocked) why = BLOCK_TEXT[f.blocked];
@@ -122,6 +138,9 @@ export function scoreCandidate(f: CandidateFacts, ctx: { providerName: string; d
   if (f.weekHours > 0) reasons.push([-Math.round(f.weekHours / 4), `${Math.round(f.weekHours)} h that week`]);
   const otherDivision = !!ctx.divisionId && !!f.homeDivisionId && f.homeDivisionId !== ctx.divisionId;
   if (ctx.divisionId && f.homeDivisionId === ctx.divisionId) reasons.push([5, "Usually works this division"]);
+  const commute = commutePoints(f.commuteMiles, !!ctx.sameDay);
+  if (commute) reasons.push(commute);
+  if (f.isFloat) reasons.push([0, "Float scribe"]);
   const score = reasons.reduce((s, [n]) => s + n, 0);
   return {
     scribeId: f.scribeId,
@@ -138,10 +157,21 @@ export function scoreCandidate(f: CandidateFacts, ctx: { providerName: string; d
   };
 }
 
-/** Eligible Scribes first, best score first; ties by name. */
-export function rankCandidates(facts: CandidateFacts[], ctx: { providerName: string; divisionId: string | null }): Candidate[] {
-  return facts
-    .map((f) => scoreCandidate(f, ctx))
+/**
+ * Eligible Scribes first, best score first; ties by name. Float Scribes (OPE8) jump ahead when
+ * none of the Division's own Scribes (those who usually work it) can take the Shift.
+ */
+export function rankCandidates(facts: CandidateFacts[], ctx: RankContext): Candidate[] {
+  const scored = facts.map((f) => scoreCandidate(f, ctx));
+  const ownPoolFree = scored.some((c, i) => c.eligible && !facts[i]!.isFloat && !!ctx.divisionId && facts[i]!.homeDivisionId === ctx.divisionId);
+  if (ctx.divisionId && !ownPoolFree) {
+    scored.forEach((c, i) => {
+      if (!facts[i]!.isFloat || !c.eligible) return;
+      c.score += FLOAT_BOOST;
+      c.reasons = ["Float scribe: this division's own scribes can't take it", ...c.reasons.filter((r) => r !== "Float scribe")];
+    });
+  }
+  return scored
     .sort((a, b) => Number(b.eligible) - Number(a.eligible) || b.score - a.score || a.name.localeCompare(b.name));
 }
 

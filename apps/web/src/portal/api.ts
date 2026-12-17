@@ -128,6 +128,12 @@ const MESSAGES: Record<string, string> = {
   too_old: "That shift is too long ago to correct here. Ask your chief scribe.",
   too_long: "That's more than 18 hours. Check the times; an out time earlier than the in time counts as the next day.",
   break_too_long: "The break is longer than the time worked.",
+  // Open shift and coverage tools, round two (docs/adr/0026)
+  waitlist_hold: "Scribes on the waitlist have this shift for a little while. Try again soon.",
+  part_too_short: "Pick at least 2 hours, and leave at least 30 minutes on either side.",
+  part_outside_shift: "Pick hours inside the shift.",
+  part_whole_shift: "That's the whole shift. Use Request shift instead.",
+  not_now: "You can say you're running late from 3 hours before the shift until it ends.",
 };
 
 /** The message for a failed portal call, in English; pass it through t() to show it. */

@@ -21,6 +21,8 @@ import { assistantRoutes } from "./routes/assistant";
 import { taskRoutes } from "./routes/tasks";
 import { sheetRoutes } from "./routes/sheets";
 import { whatsappRoutes, whatsappWebhook } from "./routes/whatsapp";
+import { portalShiftToolRoutes, publicEmergencyRoutes, shiftToolRoutes, smsWebhook } from "./routes/shift-tools";
+import "./shift-tools/subscribers";
 import { messageRoutes, myNoticeRoutes } from "./routes/messages";
 import { shiftCommentRoutes } from "./routes/shift-comments";
 import { portalRoutes } from "./routes/portal";
@@ -95,6 +97,8 @@ app.post("/api/public/*", rateLimit(BOOKING_WRITE));
 app.route("/auth", authRoutes);
 /** WhatsApp Business number webhook (public, signed by Meta; off until configured). */
 app.route("/webhooks/whatsapp", whatsappWebhook);
+/** Inbound texts for Reply YES (public, signed by Twilio or Telnyx; 404 until texts are configured, docs/adr/0026). */
+app.route("/webhooks/sms", smsWebhook);
 
 /** Live sync: one WebSocket per client, fanned out by the org's LiveHub. */
 app.get("/live", requireUser(), (c) => hubFor(c.env, c.var.user.orgId).fetch(c.req.raw));
@@ -120,6 +124,7 @@ const api = new Hono<AppEnv>()
   .route("/whatsapp", whatsappRoutes)
   // Before /portal so the portal's own routes don't shadow it (workstream 4).
   .route("/portal/coverage", coveragePortalRoutes)
+  .route("/portal/shift-tools", portalShiftToolRoutes)
   .route("/portal/clock", portalClockRoutes)
   .route("/portal/time-cards", portalTimeCardRoutes)
   .route("/portal", portalRoutes)
@@ -145,6 +150,8 @@ const api = new Hono<AppEnv>()
   .route("/attendance", attendanceRoutes)
   .route("/people", peopleRoutes)
   .route("/provider-tools", providerToolRoutes)
+  .route("/shift-tools", shiftToolRoutes)
+  .route("/public/emergency", publicEmergencyRoutes)
   .route("/public", publicProviderRoutes);
 app.route("/api", api);
 
