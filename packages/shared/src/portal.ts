@@ -87,6 +87,8 @@ export function preferenceFit(p: ScribePreferences, s: FitShift): PreferenceFit 
 export const PortalProfileInput = z.object({
   phone: z.string().trim().max(40).nullable(),
   personalEmail: z.string().trim().email().max(200).nullable(),
+  /** Hide my phone from other Scribes in the portal directory (docs/adr/0023). Left out = unchanged. */
+  phoneHidden: z.boolean().optional(),
 });
 export type PortalProfileInput = z.infer<typeof PortalProfileInput>;
 

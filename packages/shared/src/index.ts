@@ -29,3 +29,5 @@ export * from "./people";
 export * from "./time-cards";
 export * from "./admin-tools";
 export * from "./planning";
+export * from "./scribe-profiles";
+export * from "./chat";

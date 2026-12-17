@@ -1,12 +1,15 @@
 /**
  * The scribe portal (docs/adr/0009): a deliberately small, phone-first surface, kept apart
- * from the admin app so it can later become simple iOS and Android apps. Five tabs: schedule,
- * pick up, time off, time card (docs/adr/0018) and me. Text goes through t() (POR6); it works offline from the service
+ * from the admin app so it can later become simple iOS and Android apps. Tabs: schedule,
+ * pick up, chat (docs/adr/0024, flag), time off, time card (docs/adr/0018), scribes (docs/adr/0023, flag) and me. Text goes through t() (POR6); it works offline from the service
  * worker's copy of the schedule (MOB2), and first-time visitors get a short tour (POR12).
  */
 import { Suspense, useEffect, useState } from "react";
 import { NavLink, Outlet } from "react-router";
-import { CalendarDays, CalendarX, CircleUser, Clock, LogOut, Megaphone, WifiOff } from "lucide-react";
+import { CalendarDays, CalendarX, CircleUser, Clock, LogOut, Megaphone, MessageCircle, Users, WifiOff } from "lucide-react";
+import { useChatUnread } from "@/features/chat/api";
+import type { FeatureFlagKey } from "@scribe-ops/shared";
+import { useFlag } from "@/lib/flags";
 import { NotificationBell } from "@/features/notifications/bell";
 import { PortalNotices } from "@/features/notifications/portal-notices";
 import { BrandMark } from "@/components/brand";
@@ -18,11 +21,13 @@ import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { PortalTour } from "./tour";
 
-const TABS = [
+const TABS: { to: string; label: string; icon: typeof CalendarDays; flag?: FeatureFlagKey }[] = [
   { to: "/", label: "Schedule", icon: CalendarDays },
   { to: "/open-shifts", label: "Pick up", icon: Megaphone },
+  { to: "/chat", label: "Chat", icon: MessageCircle, flag: "chat" },
   { to: "/time-off", label: "Time off", icon: CalendarX },
   { to: "/time-card", label: "Time card", icon: Clock },
+  { to: "/scribes", label: "Scribes", icon: Users, flag: "scribe_profiles" },
   { to: "/me", label: "Me", icon: CircleUser },
 ];
 
@@ -46,6 +51,10 @@ export function PortalShell() {
   const signOut = useSignOut();
   const t = useT();
   const online = useOnline();
+  const directoryOn = useFlag("scribe_profiles");
+  const chatOn = useFlag("chat");
+  const unread = useChatUnread(chatOn);
+  const tabs = TABS.filter((tab) => !tab.flag || (tab.flag === "scribe_profiles" && directoryOn) || (tab.flag === "chat" && chatOn));
   return (
     <div className="flex min-h-svh flex-col">
       <header className="bg-card/95 supports-[backdrop-filter]:bg-card/80 sticky top-0 z-30 border-b pt-[env(safe-area-inset-top)] backdrop-blur">
@@ -60,7 +69,7 @@ export function PortalShell() {
           </div>
         </div>
         <nav aria-label={t("Main")} className="mx-auto flex max-w-xl px-2">
-          {TABS.map((tab) => (
+          {tabs.map((tab) => (
             <NavLink
               key={tab.to}
               to={tab.to}
@@ -72,7 +81,16 @@ export function PortalShell() {
                 )
               }
             >
-              <tab.icon className="size-4" aria-hidden /> {t(tab.label)}
+              <span className="relative">
+                <tab.icon className="size-4" aria-hidden />
+                {tab.to === "/chat" && unread > 0 && (
+                  <span aria-hidden className="bg-primary text-primary-foreground absolute -top-1.5 -right-2.5 min-w-4 rounded-full px-1 text-center text-[0.625rem] leading-4 font-semibold tabular-nums">
+                    {unread > 99 ? "99+" : unread}
+                  </span>
+                )}
+              </span>{" "}
+              {t(tab.label)}
+              {tab.to === "/chat" && unread > 0 && <span className="sr-only">{t("{n} unread", { n: unread })}</span>}
             </NavLink>
           ))}
         </nav>

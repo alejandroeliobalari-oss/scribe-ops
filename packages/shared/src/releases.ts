@@ -14,7 +14,7 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
-    id: "2026-12-17.6",
+    id: "2026-12-17.8",
     title: "Smarter publishing and planning",
     items: [
       { for: "managers", text: "Before you publish, a check lists double bookings, time off, untrained sites, overtime and do-not-pair across the drafts." },
@@ -22,6 +22,23 @@ export const RELEASES: Release[] = [
       { for: "managers", text: "Calendar > Planning: regular schedules at risk, a replacement for each schedule of a scribe who is leaving, and one-off shifts that could become regular." },
       { for: "managers", text: "Add a note to any day, keep a daily ops log per Division, and see a whole year of coverage in Calendar > Year." },
       { for: "everyone", text: "Shifts can be virtual (remote): no site travel and no clock-in location check." },
+    ],
+  },
+  {
+    id: "2026-12-17.7",
+    title: "Every feature is on",
+    items: [
+      { for: "managers", text: "Settings > Features is gone: everything Roster can do is now on for everyone." },
+      { for: "managers", text: "Emails to providers and leadership, nightly backups and idle sign-out each have their own switch in Settings, and start off." },
+    ],
+  },
+  {
+    id: "2026-12-17.6",
+    title: "Scribe profiles and change requests",
+    items: [
+      { for: "managers", text: "Open any scribe's profile to see everything on file in one place: contact, divisions, training, shifts and record." },
+      { for: "managers", text: "Scribes can belong to several divisions. Chief Scribes edit the scribes in their divisions; for anyone else, edit them and send the change to their Chief Scribe to approve." },
+      { for: "scribes", text: "See who works where in the new Scribes tab, with phone numbers (hide yours under Me), and what's on file about you." },
     ],
   },
   {

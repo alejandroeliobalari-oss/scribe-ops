@@ -151,6 +151,8 @@ export const scribes = sqliteTable(
     onboardingStageAt: text("onboarding_stage_at"),
     probationReason: text("probation_reason"),
     probationReviewOn: text("probation_review_on"),
+    /** The Scribe hid their phone from other Scribes in the portal directory (docs/adr/0023). */
+    phoneHidden: integer("phone_hidden", { mode: "boolean" }).notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("scribes_work_email_uq").on(t.workEmail), uniqueIndex("scribes_calendar_feed_uq").on(t.calendarFeedToken)],
@@ -164,6 +166,16 @@ export const siteTrainings = sqliteTable(
     trainedOn: text("trained_on"),
   },
   (t) => [primaryKey({ columns: [t.scribeId, t.siteId] })],
+);
+
+/** A Scribe's Divisions (docs/adr/0023): their Chief Scribes manage the Scribe. None = senior roles only. */
+export const scribeDivisions = sqliteTable(
+  "scribe_divisions",
+  {
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    divisionId: text("division_id").notNull().references(() => divisions.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.scribeId, t.divisionId] }), index("scribe_divisions_division_idx").on(t.divisionId)],
 );
 
 export const weeklyPatterns = sqliteTable("weekly_patterns", {
@@ -688,6 +700,10 @@ export const securitySettings = sqliteTable("security_settings", {
   /** Days to keep each kind of record (null = forever); see RETENTION_KINDS in packages/shared/src/security.ts. */
   retention: text("retention", { mode: "json" }).$type<Record<string, number | null>>().notNull().default(sql`'{}'`),
   alertEmail: text("alert_email"),
+  /** Idle sign-out is on (was the "Idle sign-out" feature until Settings > Features was removed). */
+  idleSignOutOn: integer("idle_sign_out_on", { mode: "boolean" }).notNull().default(false),
+  /** Nightly copies to Cloudflare R2 (was the "Nightly backups" feature). Off until Roster is paid for. */
+  nightlyBackupsOn: integer("nightly_backups_on", { mode: "boolean" }).notNull().default(false),
 });
 
 /**
@@ -1219,6 +1235,8 @@ export const reportSettings = sqliteTable("report_settings", {
   monthlyRecipients: text("monthly_recipients", { enum: ["account_managers", "account_managers_and_senior_chiefs", "senior_chiefs"] })
     .notNull()
     .default("account_managers_and_senior_chiefs"),
+  /** Monthly one-question rating email to every Provider on the 1st (was the "Provider pulse" feature). */
+  providerPulseOn: integer("provider_pulse_on", { mode: "boolean" }).notNull().default(false),
   updatedAt: text("updated_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
 });
 
@@ -1545,4 +1563,112 @@ export const patternSuggestionDismissals = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [primaryKey({ columns: [t.orgId, t.key] })],
+);
+
+/**
+ * Scribe Change Requests (docs/adr/0023): a Chief Scribe asks the Chief Scribes of another
+ * Scribe's Divisions (or the senior roles) to change that Scribe. `changes` holds only the
+ * fields that differ (ScribeChangeSet); `before` the values at the time of asking, for the diff.
+ * Approving applies `changes`. Who decides follows the Scribe's Divisions at the time of deciding.
+ */
+export const scribeChangeRequests = sqliteTable(
+  "scribe_change_requests",
+  {
+    id: id(),
+    orgId: orgId(),
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    requestedBy: text("requested_by").notNull().references(() => users.id),
+    changes: text("changes", { mode: "json" }).$type<Record<string, unknown>>().notNull(),
+    before: text("before", { mode: "json" }).$type<Record<string, unknown>>().notNull(),
+    note: text("note").notNull().default(""),
+    status: text("status", { enum: ["pending", "approved", "declined", "withdrawn"] }).notNull().default("pending"),
+    decidedBy: text("decided_by").references(() => users.id),
+    decidedAt: text("decided_at"),
+    decisionNote: text("decision_note"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("scribe_change_requests_org_status_idx").on(t.orgId, t.status), index("scribe_change_requests_scribe_idx").on(t.scribeId)],
+);
+
+// ---------------------------------------------------------------------------
+// Chat (docs/adr/0024). No patient information (docs/adr/0004).
+
+/**
+ * A chat channel. The Main chat ("everyone") and Announcements exist once per org; one
+ * "division" channel per Division; "topic" channels are made by managers; "direct" is two people.
+ */
+export const chatChannels = sqliteTable(
+  "chat_channels",
+  {
+    id: id(),
+    orgId: orgId(),
+    kind: text("kind", { enum: ["everyone", "announcements", "division", "topic", "direct"] }).notNull(),
+    name: text("name").notNull(),
+    description: text("description"),
+    divisionId: text("division_id").references(() => divisions.id, { onDelete: "cascade" }),
+    /** Topic channels: only managers post. */
+    managersOnly: integer("managers_only", { mode: "boolean" }).notNull().default(false),
+    /** Makes Main, Announcements, each Division channel and each pair's direct channel unique. */
+    uniqueKey: text("unique_key"),
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+    archivedAt: text("archived_at"),
+    /** Denormalised from the newest message, for the channel list. */
+    lastMessageAt: text("last_message_at"),
+    lastMessagePreview: text("last_message_preview"),
+    lastMessageAuthor: text("last_message_author"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("chat_channels_key_uq").on(t.orgId, t.uniqueKey), index("chat_channels_org_idx").on(t.orgId, t.kind)],
+);
+
+/** The two people in a direct channel. */
+export const chatMembers = sqliteTable(
+  "chat_members",
+  {
+    channelId: text("channel_id").notNull().references(() => chatChannels.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.channelId, t.userId] }), index("chat_members_user_idx").on(t.userId)],
+);
+
+/** Each person's place in a channel: read up to, muted, and whether an unread alert already went out. */
+export const chatReads = sqliteTable(
+  "chat_reads",
+  {
+    channelId: text("channel_id").notNull().references(() => chatChannels.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    lastReadAt: text("last_read_at"),
+    muted: integer("muted", { mode: "boolean" }).notNull().default(false),
+    /** Set when an alert went out; cleared when they open the channel. One alert per channel until then. */
+    alertPending: integer("alert_pending", { mode: "boolean" }).notNull().default(false),
+  },
+  (t) => [primaryKey({ columns: [t.channelId, t.userId] })],
+);
+
+export const chatMessages = sqliteTable(
+  "chat_messages",
+  {
+    id: id(),
+    orgId: orgId(),
+    channelId: text("channel_id").notNull().references(() => chatChannels.id, { onDelete: "cascade" }),
+    /** Null for cards Roster posts itself (new open shifts). */
+    authorUserId: text("author_user_id").references(() => users.id, { onDelete: "set null" }),
+    authorName: text("author_name").notNull(),
+    authorRole: text("author_role", { enum: ["manager", "scribe", "system"] }).notNull(),
+    body: text("body"),
+    /** An Open Shift (or Posted Shift) card. */
+    shiftId: text("shift_id").references(() => shifts.id, { onDelete: "set null" }),
+    /** Stops the same automatic card being posted twice. */
+    dedupeKey: text("dedupe_key"),
+    pinnedAt: text("pinned_at"),
+    pinnedBy: text("pinned_by").references(() => users.id, { onDelete: "set null" }),
+    /** Removed messages keep their row (so the thread reads right) but lose their words. */
+    removedAt: text("removed_at"),
+    removedBy: text("removed_by", { enum: ["author", "manager"] }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("chat_messages_channel_idx").on(t.channelId, t.createdAt),
+    uniqueIndex("chat_messages_dedupe_uq").on(t.orgId, t.dedupeKey),
+  ],
 );

@@ -4,11 +4,10 @@
  * every number is exactly what Metrics shows. Run from the hourly trigger (no new cron).
  */
 import { and, eq, gte, inArray, isNull, lt, lte } from "drizzle-orm";
-import { NO_DIVISION, providersInScope, resolveFlag, seesAllDivisions, isManager, WEEKDAY_NAMES, type Role } from "@scribe-ops/shared";
+import { NO_DIVISION, providersInScope, seesAllDivisions, isManager, WEEKDAY_NAMES, type Role } from "@scribe-ops/shared";
 import { db, schema, type DB } from "../db/client";
 import type { Bindings } from "../env";
 import { deliver } from "../email/outbox";
-import { loadFlagOverrides } from "../ops/flags";
 import { published } from "../shifts/published";
 import { ORG_TIMEZONE, addDays, dateIn, shiftLabel } from "./util";
 import { loadForecast, loadReports, loadRoi, type Scope } from "../metrics/load";
@@ -58,15 +57,13 @@ export async function runReportEmails(env: Bindings, at = new Date()): Promise<{
     if (!(set.briefingOn && isMonday && hour === set.briefingHour) && !(set.monthlyReportOn && isFirst && hour === (set.briefingHour + 1) % 24)) continue;
     // Without Google every email would wait in the outbox to be sent by hand: skip.
     if (!(await googleConnected(d, orgId))) continue;
-    const flags = await loadFlagOverrides(env, orgId);
     if (set.briefingOn && isMonday && hour === set.briefingHour) {
       for (const m of await managers(d, orgId)) {
         const scope = seesAllDivisions(m.role) ? "all" : m.scope === "all" ? [] : m.scope;
-        if (!resolveFlag("briefing_email", flags, seesAllDivisions(m.role) ? "all" : await divisionsOf(d, m.id))) continue;
         if ((await sendBriefing(env, orgId, m, at, scope)) === "sent") briefings++;
       }
     }
-    if (set.monthlyReportOn && isFirst && hour === (set.briefingHour + 1) % 24 && resolveFlag("leadership_report", flags, [])) {
+    if (set.monthlyReportOn && isFirst && hour === (set.briefingHour + 1) % 24) {
       const roles: Role[] =
         set.monthlyRecipients === "account_managers" ? ["account_manager"] : set.monthlyRecipients === "senior_chiefs" ? ["senior_chief"] : ["account_manager", "senior_chief"];
       const to = (await managers(d, orgId)).filter((m) => roles.includes(m.role));
@@ -74,10 +71,6 @@ export async function runReportEmails(env: Bindings, at = new Date()): Promise<{
     }
   }
   return { briefings, reports };
-}
-
-async function divisionsOf(d: DB, userId: string): Promise<string[]> {
-  return (await d.select({ id: managerDivisions.divisionId }).from(managerDivisions).where(eq(managerDivisions.userId, userId))).map((r) => r.id);
 }
 
 /** The facts behind one manager's briefing. Exported for the preview route and tests. */

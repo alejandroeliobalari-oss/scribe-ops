@@ -50,6 +50,10 @@ export const LIVE_ENTITIES = [
   "coverage",
   /** Day Notes and the Daily Ops Log (round two, workstream 1). */
   "day_note",
+  /** Scribe Change Requests (docs/adr/0023). */
+  "scribe_change",
+  /** Chat (docs/adr/0024): id is the channel that changed; clients refetch only channels they have. */
+  "chat",
 ] as const;
 export const LiveEntity = z.enum(LIVE_ENTITIES);
 export type LiveEntity = z.infer<typeof LiveEntity>;

@@ -67,6 +67,9 @@ test("Publishing runs a pre-publish check and tells the scribe only what changed
     ((await call(scribe, "GET", "/api/notifications")).json.items as { kind: string; title: string }[]).filter((n) => n.kind === "schedule_changed");
   await expect.poll(async () => (await changes()).length).toBe(1);
   expect((await changes())[0]!.title).toMatch(/new shifts? on your schedule/);
+
+  // Turn draft schedules back off so later flows (and the phone run) see published shifts.
+  expect((await call(page, "PUT", "/api/calendar/publishing", { enabled: false })).status).toBe(200);
 });
 
 test("Day notes and the ops log on the calendar", async ({ page }) => {

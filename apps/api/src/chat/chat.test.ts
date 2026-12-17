@@ -1,0 +1,168 @@
+import { vi } from "vitest";
+vi.mock("../live/hub", () => ({ emitLive: async () => undefined, hubFor: () => ({ fetch: async () => new Response(null, { status: 426 }) }), LiveHub: class {} }));
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { sha256Hex } from "../auth/session";
+import { app } from "../index";
+import type { Bindings } from "../env";
+import { testD1 } from "../test/d1";
+import { postShiftCard } from "./cards";
+
+let t: Awaited<ReturnType<typeof testD1>>;
+let env: Bindings;
+let pending: Promise<unknown>[] = [];
+const ctx = { waitUntil: (p: Promise<unknown>) => pending.push(p), passThroughOnException: () => undefined, props: {} } as unknown as ExecutionContext;
+const WHO = { senior: "usr_senior", north: "usr_north", sam: "usr_sam", kim: "usr_kim" } as const;
+
+async function call(who: keyof typeof WHO, method: string, path: string, body?: unknown) {
+  const init: RequestInit = { method, headers: { authorization: `Bearer tok-${who}`, "content-type": "application/json" } };
+  if (body !== undefined) init.body = JSON.stringify(body);
+  const res = await app.fetch(new Request(`http://localhost:8787/api${path}`, init), env, ctx);
+  await Promise.allSettled(pending);
+  pending = [];
+  const text = await res.text();
+  return { status: res.status, json: text ? JSON.parse(text) : null };
+}
+const chatNotes = async (userId: string) =>
+  (await t.DB.prepare("SELECT title, body, read_at FROM notifications WHERE user_id = ? AND kind = 'chat_message' ORDER BY created_at").bind(userId).all<{ title: string; body: string; read_at: string | null }>()).results;
+type Channel = { id: string; kind: string; name: string; canPost: boolean; canModerate: boolean; unread: number; divisionId: string | null; pinned: number };
+const channels = async (who: keyof typeof WHO, base = "/chat") => (await call(who, "GET", `${base}/channels`)).json as Channel[];
+const inFuture = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
+
+beforeAll(async () => {
+  t = await testD1();
+  env = { DB: t.DB, APP_URL: "http://localhost:5173", API_URL: "http://localhost:8787", DEV_LOGIN: "0", FIRST_ADMIN_EMAIL: "", GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "", ALLOWED_EMAIL_DOMAIN: "" } as unknown as Bindings;
+  const rows = [
+    `INSERT INTO orgs (id, name) VALUES ('org_a', 'A')`,
+    `INSERT INTO orgs (id, name) VALUES ('org_b', 'B')`,
+    `INSERT INTO users (id, org_id, email, name, role) VALUES ('usr_senior', 'org_a', 's@x.test', 'Senior', 'senior_chief')`,
+    `INSERT INTO users (id, org_id, email, name, role) VALUES ('usr_north', 'org_a', 'n@x.test', 'Chief North', 'chief_scribe')`,
+    `INSERT INTO users (id, org_id, email, name, role) VALUES ('usr_sam', 'org_a', 'sam@x.test', 'Sam Rivera', 'scribe')`,
+    `INSERT INTO users (id, org_id, email, name, role) VALUES ('usr_kim', 'org_a', 'kim@x.test', 'Taylor Kim', 'scribe')`,
+    `INSERT INTO users (id, org_id, email, name, role) VALUES ('usr_other', 'org_b', 'o@x.test', 'Other Org', 'scribe')`,
+    `INSERT INTO divisions (id, org_id, name) VALUES ('div_n', 'org_a', 'North')`,
+    `INSERT INTO divisions (id, org_id, name) VALUES ('div_s', 'org_a', 'South')`,
+    `INSERT INTO manager_divisions (user_id, division_id) VALUES ('usr_north', 'div_n')`,
+    `INSERT INTO sites (id, org_id, name, timezone) VALUES ('site_1', 'org_a', 'North Clinic', 'America/New_York')`,
+    `INSERT INTO providers (id, org_id, name, division_id) VALUES ('prv_n', 'org_a', 'Dr. Lin', 'div_n')`,
+    `INSERT INTO providers (id, org_id, name, division_id) VALUES ('prv_s', 'org_a', 'Dr. Patel', 'div_s')`,
+    `INSERT INTO scribes (id, org_id, name, work_email, active, user_id) VALUES ('scr_sam', 'org_a', 'Sam Rivera', 'sam@w.test', 1, 'usr_sam')`,
+    `INSERT INTO scribes (id, org_id, name, work_email, active, user_id) VALUES ('scr_kim', 'org_a', 'Taylor Kim', 'kim@w.test', 1, 'usr_kim')`,
+    `INSERT INTO scribe_divisions (scribe_id, division_id) VALUES ('scr_sam', 'div_n'), ('scr_kim', 'div_s')`,
+    `INSERT INTO shifts (id, org_id, provider_id, site_id, starts_at, ends_at, status, opened_at) VALUES ('shf_open', 'org_a', 'prv_n', 'site_1', '${inFuture(48)}', '${inFuture(56)}', 'open', '${new Date().toISOString()}')`,
+    `INSERT INTO shifts (id, org_id, provider_id, site_id, starts_at, ends_at, status, opened_at) VALUES ('shf_far', 'org_a', 'prv_n', 'site_1', '${inFuture(24 * 40)}', '${inFuture(24 * 40 + 8)}', 'open', '${new Date().toISOString()}')`,
+    `INSERT INTO shifts (id, org_id, provider_id, site_id, scribe_id, starts_at, ends_at, status) VALUES ('shf_kim', 'org_a', 'prv_s', 'site_1', 'scr_kim', '${inFuture(72)}', '${inFuture(80)}', 'assigned')`,
+  ];
+  for (const r of rows) await t.DB.prepare(r).run();
+  for (const [who, userId] of Object.entries(WHO)) {
+    await t.DB.prepare("INSERT INTO sessions (id, user_id, expires_at, last_seen_at) VALUES (?, ?, ?, ?)").bind(await sha256Hex(`tok-${who}`), userId, Date.now() + 86_400_000, Date.now()).run();
+  }
+}, 120_000);
+afterAll(async () => t?.dispose());
+
+describe("chat", () => {
+  it("gives everyone Main and Announcements, and scribes only their Home Divisions", async () => {
+    const sam = await channels("sam", "/portal/chat");
+    expect(sam.map((c) => c.name)).toEqual(["Announcements", "Main chat", "North"]);
+    expect(sam.find((c) => c.kind === "announcements")!.canPost).toBe(false);
+    expect(sam.find((c) => c.kind === "everyone")!.canPost).toBe(true);
+    expect((await channels("kim")).map((c) => c.name)).toEqual(["Announcements", "Main chat", "South"]);
+    expect((await channels("north")).filter((c) => c.kind === "division").map((c) => c.name)).toEqual(["North"]);
+    expect((await channels("senior")).filter((c) => c.kind === "division").map((c) => c.name)).toEqual(["North", "South"]);
+  });
+
+  it("keeps another division's channel private", async () => {
+    const south = (await channels("senior")).find((c) => c.name === "South")!;
+    expect((await call("sam", "GET", `/portal/chat/channels/${south.id}/messages`)).status).toBe(404);
+    expect((await call("sam", "POST", `/portal/chat/channels/${south.id}/messages`, { body: "hi" })).status).toBe(404);
+    expect((await call("north", "GET", `/chat/channels/${south.id}/messages`)).status).toBe(404);
+  });
+
+  it("lets only managers post Announcements, and alerts everyone each time", async () => {
+    const ann = (await channels("senior")).find((c) => c.kind === "announcements")!;
+    expect((await call("sam", "POST", `/portal/chat/channels/${ann.id}/messages`, { body: "Hello" })).status).toBe(403);
+    expect((await call("north", "POST", `/chat/channels/${ann.id}/messages`, { body: "Holiday party Friday" })).status).toBe(201);
+    expect((await call("north", "POST", `/chat/channels/${ann.id}/messages`, { body: "Bring snacks" })).status).toBe(201);
+    expect((await chatNotes("usr_sam")).filter((n) => n.title.startsWith("Announcement"))).toHaveLength(2);
+  });
+
+  it("alerts once per channel until it's read, then again", async () => {
+    const main = (await channels("sam", "/portal/chat")).find((c) => c.kind === "everyone")!;
+    await call("sam", "POST", `/portal/chat/channels/${main.id}/messages`, { body: "Anyone free Tuesday?" });
+    await call("sam", "POST", `/portal/chat/channels/${main.id}/messages`, { body: "Morning shift" });
+    const mainAlerts = () => chatNotes("usr_kim").then((n) => n.filter((x) => x.title === "New messages in Main chat"));
+    expect(await mainAlerts()).toHaveLength(1);
+    expect((await channels("kim")).find((c) => c.id === main.id)!.unread).toBe(2);
+    await call("kim", "POST", `/portal/chat/channels/${main.id}/read`);
+    expect((await channels("kim")).find((c) => c.id === main.id)!.unread).toBe(0);
+    expect((await mainAlerts()).every((n) => n.read_at)).toBe(true);
+    await call("sam", "POST", `/portal/chat/channels/${main.id}/messages`, { body: "Still need someone" });
+    expect(await mainAlerts()).toHaveLength(2);
+  });
+
+  it("refuses patient information", async () => {
+    const main = (await channels("sam", "/portal/chat")).find((c) => c.kind === "everyone")!;
+    const res = await call("sam", "POST", `/portal/chat/channels/${main.id}/messages`, { body: "Pt John Smith DOB 01/02/1960 MRN 1234567" });
+    expect(res.status).toBe(422);
+  });
+
+  it("sends direct messages only to the two people", async () => {
+    const people = (await call("sam", "GET", "/portal/chat/people?q=tay")).json as { userId: string }[];
+    expect(people.map((p) => p.userId)).toEqual(["usr_kim"]);
+    expect((await call("sam", "POST", "/portal/chat/direct", { userId: "usr_other" })).status).toBe(404);
+    const { id } = (await call("sam", "POST", "/portal/chat/direct", { userId: "usr_kim" })).json;
+    expect((await call("sam", "POST", "/portal/chat/direct", { userId: "usr_kim" })).json.id).toBe(id);
+    await call("sam", "POST", `/portal/chat/channels/${id}/messages`, { body: "Can you swap Friday?" });
+    expect((await channels("kim")).find((c) => c.id === id)!.name).toBe("Sam Rivera");
+    expect((await chatNotes("usr_kim")).some((n) => n.title === "Message from Sam Rivera" && n.body === "Can you swap Friday?")).toBe(true);
+    expect((await call("senior", "GET", `/chat/channels/${id}/messages`)).status).toBe(404);
+    expect((await channels("senior")).some((c) => c.id === id)).toBe(false);
+  });
+
+  it("lets managers make topic channels, pin, and remove anyone's message", async () => {
+    expect((await call("sam", "POST", "/portal/chat/channels", { name: "Tech support" })).status).toBe(403);
+    const made = await call("senior", "POST", "/chat/channels", { name: "Tech support", description: "Ask about Epic and logins" });
+    expect(made.status).toBe(201);
+    const tech = made.json.id as string;
+    const posted = await call("sam", "POST", `/portal/chat/channels/${tech}/messages`, { body: "Epic keeps logging me out" });
+    expect(posted.status).toBe(201);
+    const reply = await call("north", "POST", `/chat/channels/${tech}/messages`, { body: "Clear the cache, then sign in again." });
+    expect((await call("sam", "PUT", `/portal/chat/messages/${reply.json.id}/pin`, { pinned: true })).status).toBe(403);
+    expect((await call("north", "PUT", `/chat/messages/${reply.json.id}/pin`, { pinned: true })).status).toBe(200);
+    expect((await call("sam", "GET", `/portal/chat/channels/${tech}/pinned`)).json.map((m: { body: string }) => m.body)).toEqual(["Clear the cache, then sign in again."]);
+    expect((await channels("sam", "/portal/chat")).find((c) => c.id === tech)!.pinned).toBe(1);
+    // Scribes can't remove other people's words; managers can.
+    expect((await call("kim", "DELETE", `/portal/chat/messages/${posted.json.id}`)).status).toBe(403);
+    expect((await call("north", "DELETE", `/chat/messages/${posted.json.id}`)).status).toBe(204);
+    const page = (await call("sam", "GET", `/portal/chat/channels/${tech}/messages`)).json;
+    expect(page.messages[0]).toMatchObject({ body: null, removedBy: "manager" });
+    // Managers-only topic channel.
+    await call("senior", "PATCH", `/chat/channels/${tech}`, { name: "Tech support", managersOnly: true });
+    expect((await call("sam", "POST", `/portal/chat/channels/${tech}/messages`, { body: "?" })).status).toBe(403);
+    expect((await call("senior", "DELETE", `/chat/channels/${tech}`)).status).toBe(204);
+    expect((await channels("sam", "/portal/chat")).some((c) => c.id === tech)).toBe(false);
+  });
+
+  it("posts open shifts in the Main chat once, and shows where each card stands", async () => {
+    expect(await postShiftCard(env, "org_a", "shf_open")).toBe(true);
+    expect(await postShiftCard(env, "org_a", "shf_open")).toBe(false); // same opening: no second card
+    expect(await postShiftCard(env, "org_a", "shf_far")).toBe(false); // too far out
+    expect(await postShiftCard(env, "org_a", "shf_kim")).toBe(false); // assigned, not posted
+    const main = (await channels("sam", "/portal/chat")).find((c) => c.kind === "everyone")!;
+    const card = () => call("sam", "GET", `/portal/chat/channels/${main.id}/messages`).then((r) => r.json.messages.at(-1));
+    expect(await card()).toMatchObject({ authorRole: "system", shift: { id: "shf_open", state: "open", providerName: "Dr. Lin" } });
+    await t.DB.prepare("UPDATE shifts SET status = 'assigned', scribe_id = 'scr_sam' WHERE id = 'shf_open'").run();
+    expect((await card()).shift).toMatchObject({ state: "filled", mine: true });
+  });
+
+  it("lets a scribe share their own posted shift, but not someone else's", async () => {
+    const main = (await channels("kim")).find((c) => c.kind === "everyone")!;
+    expect((await call("kim", "POST", `/portal/chat/channels/${main.id}/messages`, { shiftId: "shf_kim" })).status).toBe(409);
+    await t.DB.prepare(`UPDATE shifts SET posted_at = '${new Date().toISOString()}' WHERE id = 'shf_kim'`).run();
+    const shareable = (await call("kim", "GET", `/portal/chat/channels/${main.id}/shareable`)).json as { id: string }[];
+    expect(shareable.map((s) => s.id)).toContain("shf_kim");
+    const res = await call("kim", "POST", `/portal/chat/channels/${main.id}/messages`, { body: "Anyone want my Thursday?", shiftId: "shf_kim" });
+    expect(res.status).toBe(201);
+    expect(res.json.shift).toMatchObject({ state: "posted", postedByName: "Taylor Kim", mine: true });
+    expect((await call("sam", "POST", `/portal/chat/channels/${main.id}/messages`, { shiftId: "shf_kim" })).status).toBe(409);
+  });
+});

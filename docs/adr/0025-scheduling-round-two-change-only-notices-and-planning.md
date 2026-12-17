@@ -18,4 +18,4 @@ Round-two workstream 1: Pre-publish check (SCH1), Tell each scribe only what cha
 
 **The year view groups by UTC day.** Weeks start Monday, like the calendar; a late Sunday-evening Shift can land in the next week. Good enough for a year at a glance.
 
-New tables `day_notes`, `schedule_snapshots`, `pattern_suggestion_dismissals`; new columns `providers.start_date`, `providers.end_date`, `shifts.remote`, `weekly_patterns.remote` (migration 0026, additive only).
+New tables `day_notes`, `schedule_snapshots`, `pattern_suggestion_dismissals`; new columns `providers.start_date`, `providers.end_date`, `shifts.remote`, `weekly_patterns.remote` (migration 0027, additive only).

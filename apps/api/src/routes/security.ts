@@ -29,7 +29,6 @@ import { db, schema } from "../db/client";
 import type { AppEnv } from "../env";
 import { KEEP_DAYS, dumpDatabase, gzip, hasBackupStorage, recentRuns, runBackup } from "../ops/backup";
 import { getSecuritySettings, saveSecuritySettings } from "../ops/settings";
-import { orgFlagOn } from "../ops/flags";
 import { getCookie } from "hono/cookie";
 
 const { sessions, users, activityLog, opsErrors } = schema;
@@ -49,8 +48,10 @@ const iso = (ms: number | null) => (ms == null ? null : new Date(ms).toISOString
 export const securityRoutes = new Hono<AppEnv>()
   .get("/settings", requireManager("settings"), async (c) => c.json(await getSecuritySettings(db(c.env.DB), c.var.user.orgId)))
   .put("/settings", requireManager("settings"), async (c) => {
-    const input = SecuritySettings.parse(await c.req.json());
-    await saveSecuritySettings(db(c.env.DB), c.var.user.orgId, input);
+    // Partial saves: the Backups card sends only its switch.
+    const d = db(c.env.DB);
+    const input = SecuritySettings.parse({ ...(await getSecuritySettings(d, c.var.user.orgId)), ...SecuritySettings.partial().parse(await c.req.json()) });
+    await saveSecuritySettings(d, c.var.user.orgId, input);
     setActivity(c, { entityType: "settings", entityId: null, summary: "Changed security settings", subject: null });
     return c.json(input);
   })
@@ -103,7 +104,7 @@ export const securityRoutes = new Hono<AppEnv>()
     const runs = await recentRuns(c.env, 10);
     const out: BackupStatus = {
       storage: hasBackupStorage(c.env),
-      enabled: await orgFlagOn(c.env, c.var.user.orgId, "nightly_backups"),
+      enabled: (await getSecuritySettings(db(c.env.DB), c.var.user.orgId)).nightlyBackupsOn,
       keepDays: KEEP_DAYS,
       runs: runs.map((r) => ({ id: r.id, trigger: r.trigger, status: r.status, startedAt: r.startedAt, finishedAt: r.finishedAt, sizeBytes: r.sizeBytes, tables: r.tables, rows: r.rows, error: r.error })),
     };

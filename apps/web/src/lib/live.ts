@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { LiveEvent, type LiveEntity } from "@scribe-ops/shared";
 import { API_URL } from "./api";
 
@@ -34,7 +34,10 @@ export function useLiveSync(enabled: boolean) {
         if (msg.data === "pong") return;
         const parsed = LiveEvent.safeParse(JSON.parse(String(msg.data)));
         if (!parsed.success) return;
+        if (parsed.data.entity === "chat") return chatEvent(qc, parsed.data);
         void qc.invalidateQueries({ queryKey: [parsed.data.entity] });
+        // A new direct message to me shows up as a notification first (features/chat).
+        if (parsed.data.entity === "notification") void qc.invalidateQueries({ queryKey: ["chat", "channels"] });
         // Feature flags are resolved into /api/me.
         if (parsed.data.entity === "feature_flag") void qc.invalidateQueries({ queryKey: ["me"] });
       };
@@ -50,4 +53,16 @@ export function useLiveSync(enabled: boolean) {
       ws?.close();
     };
   }, [enabled, qc]);
+}
+
+/**
+ * Chat (docs/adr/0024): every message in the org is broadcast with its channel id only. Refetch
+ * that channel and the list when it's one of mine; ignore other people's direct messages.
+ */
+function chatEvent(qc: QueryClient, e: LiveEvent): void {
+  const mine = qc.getQueryData<{ id: string }[]>(["chat", "channels"])?.some((c) => c.id === e.id);
+  if (!mine && e.op !== "create") return;
+  void qc.invalidateQueries({ queryKey: ["chat", "channels"] });
+  void qc.invalidateQueries({ queryKey: ["chat", "messages", e.id] });
+  void qc.invalidateQueries({ queryKey: ["chat", "pinned", e.id] });
 }

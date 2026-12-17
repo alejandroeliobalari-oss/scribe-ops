@@ -1,14 +1,15 @@
 /**
  * Calendar: week, day and timeline views of every Shift, filters and saved filters, drag and
  * drop, select-and-bulk-edit, copy a day or week, holidays and closures, draft schedules and
- * publishing, a printable site week, Undo, and the Regular schedules tab. Round two
+ * publishing, a printable site week, Undo, and the Regular schedules tab. The Open shifts panel sits
+ * beside the calendar so unfilled and posted shifts are visible while scheduling. Round two
  * (docs/adr/0025): day notes and the ops log on each day, the Planning tab (schedule health,
  * departures, suggested regular schedules, provider dates), the Year tab and keyboard shortcuts.
  * Owned by workstream 3: Calendar and scheduling.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
-import { CalendarDays, CalendarOff, ChevronLeft, ChevronRight, ClipboardList, Copy, Grid3x3, Keyboard, MousePointerClick, Plus, Printer, Repeat, X } from "lucide-react";
+import { CalendarDays, CalendarOff, ChevronLeft, ChevronRight, ClipboardList, Copy, Grid3x3, Keyboard, MousePointerClick, PanelRight, Plus, Printer, Repeat, X } from "lucide-react";
 import { addDays, snapshotOf, startOfWeek, type ShiftView } from "@scribe-ops/shared";
 import { PageHeader } from "@/components/placeholder-page";
 import { Button } from "@/components/ui/button";
@@ -19,7 +20,7 @@ import { useToast } from "@/components/toast";
 import { cn } from "@/lib/utils";
 import { patch, post } from "@/lib/api";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { errorMessage, formatDay, fromLocalFields, hours, toLocalFields, todayLocal, useLookups, useShifts } from "@/features/calendar/lib";
+import { errorMessage, formatDay, shiftDate, fromLocalFields, hours, toLocalFields, todayLocal, useLookups, useShifts } from "@/features/calendar/lib";
 import { PatternsPanel } from "@/features/calendar/patterns";
 import { ShiftDialog, type ShiftDialogState } from "@/features/calendar/shift-dialog";
 import { DayView, TimelineView, WeekView, type ShiftActions, type TimelineGroup } from "@/features/calendar/views";
@@ -31,6 +32,8 @@ import { BulkBar } from "@/features/calendar/bulk";
 import { CopyDialog, type CopyDialogState } from "@/features/calendar/copy";
 import { SavedViews } from "@/features/calendar/saved-views";
 import { PrintSchedule } from "@/features/calendar/print";
+import { OpenShiftsPanel, usePostedLabels, type OpenScope } from "@/features/calendar/open-shifts-panel";
+import { useOpenShifts } from "@/features/open-shifts/api";
 import { overlayFor, TimeOffStrip, useTimeOffOverlay } from "@/features/availability/calendar-overlay";
 import { DayNotesDialog, DayNotesLine, useDayNotes } from "@/features/calendar/day-notes";
 import { PlanningPanel } from "@/features/calendar/planning";
@@ -38,6 +41,23 @@ import { YearView } from "@/features/calendar/year-view";
 import { ShortcutsDialog, finePointer } from "@/features/calendar/shortcuts";
 
 type View = "week" | "day" | "timeline";
+
+const PANEL_KEY = "roster.calendar.openShiftsPanel";
+const SCOPE_KEY = "roster.calendar.openShiftsScope";
+const stored = (key: string) => {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+const store = (key: string, value: string) => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Private mode: the choice just isn't remembered.
+  }
+};
 
 export function CalendarPage() {
   return (
@@ -81,6 +101,19 @@ function Calendar() {
   const [printing, setPrinting] = useState(false);
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  // Open shifts panel: shown by default, remembered per browser.
+  const [panel, setPanel] = useState(() => stored(PANEL_KEY) !== "0");
+  const [scope, setScope] = useState<OpenScope>(() => (stored(SCOPE_KEY) === "all" ? "all" : "view"));
+  const [hovered, setHovered] = useState<string | null>(null);
+  const [pointed, setPointed] = useState<string | null>(null);
+  const pointTimer = useRef<number>(undefined);
+  const openShifts = useOpenShifts();
+  const posted = usePostedLabels(openShifts.data);
+  const togglePanel = (on: boolean) => {
+    setPanel(on);
+    store(PANEL_KEY, on ? "1" : "0");
+    if (!on) setHovered(null);
+  };
   const filtered = !!(filters.siteId || filters.providerId || filters.scribeId);
   const toast = useToast();
   const offerUndo = useUndo();
@@ -130,6 +163,8 @@ function Calendar() {
     onOpen: (s) => setDialog({ mode: "edit", shift: s }),
     selecting,
     selected,
+    highlightId: pointed ?? hovered,
+    posted,
     onToggle: (s) =>
       setSelected((prev) => {
         const next = new Set(prev);
@@ -137,6 +172,22 @@ function Calendar() {
         else next.add(s.id);
         return next;
       }),
+  };
+
+  // "Show on calendar" from the panel: go to the shift's day, then scroll to it and point at it for a moment.
+  useEffect(() => {
+    if (!pointed) return;
+    const el = document.querySelector<HTMLElement>(`[data-shift-id="${pointed}"]`);
+    el?.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
+  }, [pointed, shifts.data]);
+  useEffect(() => () => window.clearTimeout(pointTimer.current), []);
+  const pointAt = (s: { id: string; startsAt: string; siteTimezone: string }) => {
+    const d = shiftDate(s);
+    const inRange = d >= from && d <= to;
+    if (!inRange) update({ date: d });
+    setPointed(s.id);
+    window.clearTimeout(pointTimer.current);
+    pointTimer.current = window.setTimeout(() => setPointed(null), 2500);
   };
 
   const find = (id: string) => list.find((s) => s.id === id);
@@ -192,7 +243,7 @@ function Calendar() {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-wide={tab === "calendar" && panel ? "" : undefined}>
       <PageHeader
         title="Calendar"
         description="Every shift across your sites. Drag a shift to move it, or open it to change its scribe, times or notes."
@@ -258,6 +309,18 @@ function Calendar() {
             </Button>
             <Button variant="outline" size="sm" onClick={() => setPrinting(true)} disabled={!lookups.data.sites.length}>
               <Printer /> Print site week
+            </Button>
+            <Button
+              variant={panel ? "secondary" : "outline"}
+              size="sm"
+              aria-pressed={panel}
+              onClick={() => togglePanel(!panel)}
+              title={panel ? "Hide the open shifts list" : "Show open shifts beside the calendar"}
+            >
+              <PanelRight /> Open shifts
+              {openShifts.data && openShifts.data.length > 0 && (
+                <span className="bg-warning/15 text-warning-foreground rounded px-1 text-xs tabular-nums">{openShifts.data.length}</span>
+              )}
             </Button>
             <Button variant="ghost" size="sm" className="hidden sm:pointer-fine:inline-flex" onClick={() => setShortcuts(true)} title="Keyboard shortcuts (?)">
               <Keyboard /> Shortcuts
@@ -328,6 +391,8 @@ function Calendar() {
             )}
           </p>
 
+          <div className={cn(panel && "grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]")}>
+          <div className="min-w-0">
           {shifts.isError ? (
             <QueryError message="Couldn't load shifts." onRetry={() => shifts.refetch()} className="rounded-lg border" />
           ) : view === "week" ? (
@@ -380,6 +445,25 @@ function Calendar() {
               busy={shifts.isFetching && shifts.isPlaceholderData}
             />
           )}
+          </div>
+          {panel && (
+            <OpenShiftsPanel
+              from={from}
+              to={to}
+              filters={{ siteId: filters.siteId, providerId: filters.providerId }}
+              scope={scope}
+              onScope={(next) => {
+                setScope(next);
+                store(SCOPE_KEY, next);
+              }}
+              lookups={lookups.data}
+              onHighlight={setHovered}
+              onShow={pointAt}
+              onClose={() => togglePanel(false)}
+              className="max-h-[28rem] -order-1 xl:order-none xl:sticky xl:top-4 xl:max-h-[calc(100svh-2rem)]"
+            />
+          )}
+          </div>
 
           <ShiftDialog
             state={dialog}
