@@ -1,5 +1,5 @@
 /**
- * Coverage: tools for filling Open Shifts (workstream 4, docs/adr/0013). Smart Assign ranking,
+ * Coverage: tools for filling Open Shifts (workstream 4, docs/adr/0014). Smart Assign ranking,
  * the escalation ladder, incentive suggestions, Fair First Claim, Shift Swaps, the Standby list
  * and pairing preferences. Pure code shared by web and api; the API loads the facts.
  */
@@ -54,7 +54,7 @@ export const DEFAULT_COVERAGE_SETTINGS: CoverageSettings = {
 // Smart Assign (SCH8): rank who to put on a Shift.
 
 /** Warnings that rule a Scribe out of a suggestion (a manager can still assign by hand). */
-export const EXCLUDING_WARNINGS: readonly ShiftWarningKind[] = ["conflict", "time_off", "after_last_day"];
+export const EXCLUDING_WARNINGS: readonly ShiftWarningKind[] = ["conflict", "time_off", "after_last_day", "closed"];
 
 export const PairPref = z.enum(["preferred", "avoid"]);
 export type PairPref = z.infer<typeof PairPref>;

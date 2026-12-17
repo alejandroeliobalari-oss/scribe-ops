@@ -5,3 +5,4 @@
 import "../email/subscribers";
 import "../notifications/subscribers";
 import "../time-off/subscribers";
+import "../shifts/publishing";

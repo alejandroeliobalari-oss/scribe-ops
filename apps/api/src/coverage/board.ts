@@ -8,6 +8,7 @@ import { db, newId, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { ORG_TIMEZONE, addDays, dateIn } from "../assistant/util";
 import { loadRanker, type TargetShift } from "./facts";
+import { published } from "../shifts/published";
 
 const { shifts, sites, providers, scribes, divisions, coverageLog, users } = schema;
 const DAY = 86_400_000;
@@ -21,9 +22,12 @@ export const notOver = sql`julianday(${S("ends_at")}) > julianday('now')`;
 
 /**
  * Unfilled: Open, or Posted for time off by a Scribe who still holds it (they need coverage).
- * TODO(workstream 3): also require published() once shifts.draft lands; draft Shifts are not gaps yet.
+ * Draft Shifts (docs/adr/0013) are not gaps until published.
  */
-export const unfilled = or(eq(shifts.status, "open"), and(eq(shifts.status, "assigned"), isNotNull(shifts.postedAt), isNotNull(shifts.timeOffRequestId)))!;
+export const unfilled = and(
+  published(),
+  or(eq(shifts.status, "open"), and(eq(shifts.status, "assigned"), isNotNull(shifts.postedAt), isNotNull(shifts.timeOffRequestId))),
+)!;
 
 export async function loadGapRows(env: Bindings, orgId: string, scope: SQL | undefined, days = BOARD_DAYS) {
   const until = new Date(Date.now() + days * DAY).toISOString();

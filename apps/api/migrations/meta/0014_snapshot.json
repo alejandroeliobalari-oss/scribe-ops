@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "50fddac4-5d0c-48f3-863d-526ed811cca1",
+  "id": "18d8eb16-7050-46d6-83c0-9cdb862c2a73",
   "prevId": "20eb28a1-820a-4096-ad11-485629ca37f2",
   "tables": {
     "activity_log": {
@@ -306,8 +306,8 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "call_outs": {
-      "name": "call_outs",
+    "closures": {
+      "name": "closures",
       "columns": {
         "id": {
           "name": "id",
@@ -318,460 +318,6 @@
         },
         "org_id": {
           "name": "org_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "scribe_id": {
-          "name": "scribe_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "shift_id": {
-          "name": "shift_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "date": {
-          "name": "date",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "prompted_at": {
-          "name": "prompted_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "attested_at": {
-          "name": "attested_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "decided_by": {
-          "name": "decided_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "decided_at": {
-          "name": "decided_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "time_off_request_id": {
-          "name": "time_off_request_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ','now'))"
-        }
-      },
-      "indexes": {
-        "call_outs_org_status_idx": {
-          "name": "call_outs_org_status_idx",
-          "columns": [
-            "org_id",
-            "status"
-          ],
-          "isUnique": false
-        },
-        "call_outs_scribe_idx": {
-          "name": "call_outs_scribe_idx",
-          "columns": [
-            "scribe_id",
-            "date"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "call_outs_org_id_orgs_id_fk": {
-          "name": "call_outs_org_id_orgs_id_fk",
-          "tableFrom": "call_outs",
-          "tableTo": "orgs",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "call_outs_scribe_id_scribes_id_fk": {
-          "name": "call_outs_scribe_id_scribes_id_fk",
-          "tableFrom": "call_outs",
-          "tableTo": "scribes",
-          "columnsFrom": [
-            "scribe_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "call_outs_shift_id_shifts_id_fk": {
-          "name": "call_outs_shift_id_shifts_id_fk",
-          "tableFrom": "call_outs",
-          "tableTo": "shifts",
-          "columnsFrom": [
-            "shift_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "call_outs_decided_by_users_id_fk": {
-          "name": "call_outs_decided_by_users_id_fk",
-          "tableFrom": "call_outs",
-          "tableTo": "users",
-          "columnsFrom": [
-            "decided_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "call_outs_time_off_request_id_time_off_requests_id_fk": {
-          "name": "call_outs_time_off_request_id_time_off_requests_id_fk",
-          "tableFrom": "call_outs",
-          "tableTo": "time_off_requests",
-          "columnsFrom": [
-            "time_off_request_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "claim_log": {
-      "name": "claim_log",
-      "columns": {
-        "org_id": {
-          "name": "org_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "shift_id": {
-          "name": "shift_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "scribe_id": {
-          "name": "scribe_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "week_of": {
-          "name": "week_of",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "had_incentive": {
-          "name": "had_incentive",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ','now'))"
-        }
-      },
-      "indexes": {
-        "claim_log_scribe_week_idx": {
-          "name": "claim_log_scribe_week_idx",
-          "columns": [
-            "scribe_id",
-            "week_of"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "claim_log_org_id_orgs_id_fk": {
-          "name": "claim_log_org_id_orgs_id_fk",
-          "tableFrom": "claim_log",
-          "tableTo": "orgs",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "claim_log_shift_id_shifts_id_fk": {
-          "name": "claim_log_shift_id_shifts_id_fk",
-          "tableFrom": "claim_log",
-          "tableTo": "shifts",
-          "columnsFrom": [
-            "shift_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "claim_log_scribe_id_scribes_id_fk": {
-          "name": "claim_log_scribe_id_scribes_id_fk",
-          "tableFrom": "claim_log",
-          "tableTo": "scribes",
-          "columnsFrom": [
-            "scribe_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "claim_log_shift_id_scribe_id_pk": {
-          "columns": [
-            "shift_id",
-            "scribe_id"
-          ],
-          "name": "claim_log_shift_id_scribe_id_pk"
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "coverage_drafts": {
-      "name": "coverage_drafts",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "org_id": {
-          "name": "org_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "shift_id": {
-          "name": "shift_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "scribe_id": {
-          "name": "scribe_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "score": {
-          "name": "score",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "reasons": {
-          "name": "reasons",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'[]'"
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'proposed'"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "decided_at": {
-          "name": "decided_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ','now'))"
-        }
-      },
-      "indexes": {
-        "coverage_drafts_org_status_idx": {
-          "name": "coverage_drafts_org_status_idx",
-          "columns": [
-            "org_id",
-            "status"
-          ],
-          "isUnique": false
-        },
-        "coverage_drafts_shift_idx": {
-          "name": "coverage_drafts_shift_idx",
-          "columns": [
-            "shift_id"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "coverage_drafts_org_id_orgs_id_fk": {
-          "name": "coverage_drafts_org_id_orgs_id_fk",
-          "tableFrom": "coverage_drafts",
-          "tableTo": "orgs",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "coverage_drafts_shift_id_shifts_id_fk": {
-          "name": "coverage_drafts_shift_id_shifts_id_fk",
-          "tableFrom": "coverage_drafts",
-          "tableTo": "shifts",
-          "columnsFrom": [
-            "shift_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "coverage_drafts_scribe_id_scribes_id_fk": {
-          "name": "coverage_drafts_scribe_id_scribes_id_fk",
-          "tableFrom": "coverage_drafts",
-          "tableTo": "scribes",
-          "columnsFrom": [
-            "scribe_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "coverage_drafts_created_by_users_id_fk": {
-          "name": "coverage_drafts_created_by_users_id_fk",
-          "tableFrom": "coverage_drafts",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "coverage_log": {
-      "name": "coverage_log",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "org_id": {
-          "name": "org_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "shift_id": {
-          "name": "shift_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -784,8 +330,36 @@
           "notNull": true,
           "autoincrement": false
         },
-        "user_id": {
-          "name": "user_id",
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "start_date": {
+          "name": "start_date",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "end_date": {
+          "name": "end_date",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "site_id": {
+          "name": "site_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "provider_id": {
+          "name": "provider_id",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -801,27 +375,19 @@
         }
       },
       "indexes": {
-        "coverage_log_shift_idx": {
-          "name": "coverage_log_shift_idx",
-          "columns": [
-            "shift_id",
-            "kind"
-          ],
-          "isUnique": false
-        },
-        "coverage_log_org_created_idx": {
-          "name": "coverage_log_org_created_idx",
+        "closures_org_dates_idx": {
+          "name": "closures_org_dates_idx",
           "columns": [
             "org_id",
-            "created_at"
+            "start_date"
           ],
           "isUnique": false
         }
       },
       "foreignKeys": {
-        "coverage_log_org_id_orgs_id_fk": {
-          "name": "coverage_log_org_id_orgs_id_fk",
-          "tableFrom": "coverage_log",
+        "closures_org_id_orgs_id_fk": {
+          "name": "closures_org_id_orgs_id_fk",
+          "tableFrom": "closures",
           "tableTo": "orgs",
           "columnsFrom": [
             "org_id"
@@ -832,12 +398,12 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "coverage_log_shift_id_shifts_id_fk": {
-          "name": "coverage_log_shift_id_shifts_id_fk",
-          "tableFrom": "coverage_log",
-          "tableTo": "shifts",
+        "closures_site_id_sites_id_fk": {
+          "name": "closures_site_id_sites_id_fk",
+          "tableFrom": "closures",
+          "tableTo": "sites",
           "columnsFrom": [
-            "shift_id"
+            "site_id"
           ],
           "columnsTo": [
             "id"
@@ -845,152 +411,17 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "coverage_log_user_id_users_id_fk": {
-          "name": "coverage_log_user_id_users_id_fk",
-          "tableFrom": "coverage_log",
-          "tableTo": "users",
+        "closures_provider_id_providers_id_fk": {
+          "name": "closures_provider_id_providers_id_fk",
+          "tableFrom": "closures",
+          "tableTo": "providers",
           "columnsFrom": [
-            "user_id"
+            "provider_id"
           ],
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "coverage_settings": {
-      "name": "coverage_settings",
-      "columns": {
-        "org_id": {
-          "name": "org_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "escalation_on": {
-          "name": "escalation_on",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": true
-        },
-        "reannounce_after_hours": {
-          "name": "reannounce_after_hours",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 24
-        },
-        "alert_chief_after_hours": {
-          "name": "alert_chief_after_hours",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 48
-        },
-        "urgent_within_hours": {
-          "name": "urgent_within_hours",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 48
-        },
-        "fair_claim_limit": {
-          "name": "fair_claim_limit",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false,
-          "default": 3
-        },
-        "fair_claim_bonus_only": {
-          "name": "fair_claim_bonus_only",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": true
-        },
-        "digest_on": {
-          "name": "digest_on",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
-        },
-        "digest_hour": {
-          "name": "digest_hour",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 7
-        },
-        "digest_days": {
-          "name": "digest_days",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 7
-        },
-        "standby_on": {
-          "name": "standby_on",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": true
-        },
-        "swaps_on": {
-          "name": "swaps_on",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": true
-        },
-        "call_outs_on": {
-          "name": "call_outs_on",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": true
-        },
-        "call_out_prompt_minutes": {
-          "name": "call_out_prompt_minutes",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 30
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "coverage_settings_org_id_orgs_id_fk": {
-          "name": "coverage_settings_org_id_orgs_id_fk",
-          "tableFrom": "coverage_settings",
-          "tableTo": "orgs",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -2130,135 +1561,6 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "provider_scribe_prefs": {
-      "name": "provider_scribe_prefs",
-      "columns": {
-        "org_id": {
-          "name": "org_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "provider_id": {
-          "name": "provider_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "scribe_id": {
-          "name": "scribe_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ','now'))"
-        }
-      },
-      "indexes": {
-        "provider_scribe_prefs_org_idx": {
-          "name": "provider_scribe_prefs_org_idx",
-          "columns": [
-            "org_id"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "provider_scribe_prefs_org_id_orgs_id_fk": {
-          "name": "provider_scribe_prefs_org_id_orgs_id_fk",
-          "tableFrom": "provider_scribe_prefs",
-          "tableTo": "orgs",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "provider_scribe_prefs_provider_id_providers_id_fk": {
-          "name": "provider_scribe_prefs_provider_id_providers_id_fk",
-          "tableFrom": "provider_scribe_prefs",
-          "tableTo": "providers",
-          "columnsFrom": [
-            "provider_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "provider_scribe_prefs_scribe_id_scribes_id_fk": {
-          "name": "provider_scribe_prefs_scribe_id_scribes_id_fk",
-          "tableFrom": "provider_scribe_prefs",
-          "tableTo": "scribes",
-          "columnsFrom": [
-            "scribe_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "provider_scribe_prefs_created_by_users_id_fk": {
-          "name": "provider_scribe_prefs_created_by_users_id_fk",
-          "tableFrom": "provider_scribe_prefs",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "provider_scribe_prefs_provider_id_scribe_id_pk": {
-          "columns": [
-            "provider_id",
-            "scribe_id"
-          ],
-          "name": "provider_scribe_prefs_provider_id_scribe_id_pk"
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
     "provider_sites": {
       "name": "provider_sites",
       "columns": {
@@ -2426,6 +1728,94 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
+    "saved_views": {
+      "name": "saved_views",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "params": {
+          "name": "params",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ','now'))"
+        }
+      },
+      "indexes": {
+        "saved_views_user_idx": {
+          "name": "saved_views_user_idx",
+          "columns": [
+            "user_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "saved_views_org_id_orgs_id_fk": {
+          "name": "saved_views_org_id_orgs_id_fk",
+          "tableFrom": "saved_views",
+          "tableTo": "orgs",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "saved_views_user_id_users_id_fk": {
+          "name": "saved_views_user_id_users_id_fk",
+          "tableFrom": "saved_views",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
     "schedule_settings": {
       "name": "schedule_settings",
       "columns": {
@@ -2446,6 +1836,20 @@
         },
         "daily_hours_limit": {
           "name": "daily_hours_limit",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "published_through": {
+          "name": "published_through",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "travel_minutes": {
+          "name": "travel_minutes",
           "type": "integer",
           "primaryKey": false,
           "notNull": false,
@@ -3092,6 +2496,113 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
+    "shift_presets": {
+      "name": "shift_presets",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "start_time": {
+          "name": "start_time",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "end_time": {
+          "name": "end_time",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "site_id": {
+          "name": "site_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "provider_id": {
+          "name": "provider_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ','now'))"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "shift_presets_org_id_orgs_id_fk": {
+          "name": "shift_presets_org_id_orgs_id_fk",
+          "tableFrom": "shift_presets",
+          "tableTo": "orgs",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "shift_presets_site_id_sites_id_fk": {
+          "name": "shift_presets_site_id_sites_id_fk",
+          "tableFrom": "shift_presets",
+          "tableTo": "sites",
+          "columnsFrom": [
+            "site_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "shift_presets_provider_id_providers_id_fk": {
+          "name": "shift_presets_provider_id_providers_id_fk",
+          "tableFrom": "shift_presets",
+          "tableTo": "providers",
+          "columnsFrom": [
+            "provider_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
     "shift_requests": {
       "name": "shift_requests",
       "columns": {
@@ -3179,182 +2690,6 @@
             "id"
           ],
           "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "shift_swaps": {
-      "name": "shift_swaps",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "org_id": {
-          "name": "org_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "from_scribe_id": {
-          "name": "from_scribe_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "from_shift_id": {
-          "name": "from_shift_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "to_scribe_id": {
-          "name": "to_scribe_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "to_shift_id": {
-          "name": "to_shift_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "decided_by": {
-          "name": "decided_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "decided_at": {
-          "name": "decided_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ','now'))"
-        }
-      },
-      "indexes": {
-        "shift_swaps_org_status_idx": {
-          "name": "shift_swaps_org_status_idx",
-          "columns": [
-            "org_id",
-            "status"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "shift_swaps_org_id_orgs_id_fk": {
-          "name": "shift_swaps_org_id_orgs_id_fk",
-          "tableFrom": "shift_swaps",
-          "tableTo": "orgs",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "shift_swaps_from_scribe_id_scribes_id_fk": {
-          "name": "shift_swaps_from_scribe_id_scribes_id_fk",
-          "tableFrom": "shift_swaps",
-          "tableTo": "scribes",
-          "columnsFrom": [
-            "from_scribe_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "shift_swaps_from_shift_id_shifts_id_fk": {
-          "name": "shift_swaps_from_shift_id_shifts_id_fk",
-          "tableFrom": "shift_swaps",
-          "tableTo": "shifts",
-          "columnsFrom": [
-            "from_shift_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "shift_swaps_to_scribe_id_scribes_id_fk": {
-          "name": "shift_swaps_to_scribe_id_scribes_id_fk",
-          "tableFrom": "shift_swaps",
-          "tableTo": "scribes",
-          "columnsFrom": [
-            "to_scribe_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "shift_swaps_to_shift_id_shifts_id_fk": {
-          "name": "shift_swaps_to_shift_id_shifts_id_fk",
-          "tableFrom": "shift_swaps",
-          "tableTo": "shifts",
-          "columnsFrom": [
-            "to_shift_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "shift_swaps_decided_by_users_id_fk": {
-          "name": "shift_swaps_decided_by_users_id_fk",
-          "tableFrom": "shift_swaps",
-          "tableTo": "users",
-          "columnsFrom": [
-            "decided_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -3538,6 +2873,21 @@
         },
         "notes": {
           "name": "notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "draft": {
+          "name": "draft",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "closure_id": {
+          "name": "closure_id",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -3793,89 +3143,6 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "standby": {
-      "name": "standby",
-      "columns": {
-        "org_id": {
-          "name": "org_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "scribe_id": {
-          "name": "scribe_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "date": {
-          "name": "date",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ','now'))"
-        }
-      },
-      "indexes": {
-        "standby_org_date_idx": {
-          "name": "standby_org_date_idx",
-          "columns": [
-            "org_id",
-            "date"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "standby_org_id_orgs_id_fk": {
-          "name": "standby_org_id_orgs_id_fk",
-          "tableFrom": "standby",
-          "tableTo": "orgs",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "standby_scribe_id_scribes_id_fk": {
-          "name": "standby_scribe_id_scribes_id_fk",
-          "tableFrom": "standby",
-          "tableTo": "scribes",
-          "columnsFrom": [
-            "scribe_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "standby_scribe_id_date_pk": {
-          "columns": [
-            "scribe_id",
-            "date"
-          ],
-          "name": "standby_scribe_id_date_pk"
-        }
-      },
       "uniqueConstraints": {},
       "checkConstraints": {}
     },

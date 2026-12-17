@@ -10,6 +10,7 @@ import { db, newId, nowIso, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { ORG_TIMEZONE } from "../assistant/util";
 import { loadRanker, loadTargets } from "./facts";
+import { published } from "../shifts/published";
 
 const { shifts, sites, providers, scribes, shiftSwaps: swaps } = schema;
 const DAY = 86_400_000;
@@ -38,7 +39,7 @@ export async function swapCheck(env: Bindings, orgId: string, fromShiftId: strin
 }
 
 const swappable = (id: string) =>
-  and(eq(shifts.id, id), eq(shifts.status, "assigned"), isNull(shifts.postedAt), isNull(shifts.timeOffRequestId), sql`julianday(${shifts.startsAt}) > julianday('now')`);
+  and(eq(shifts.id, id), published(), eq(shifts.status, "assigned"), isNull(shifts.postedAt), isNull(shifts.timeOffRequestId), sql`julianday(${shifts.startsAt}) > julianday('now')`);
 
 export async function createSwap(
   env: Bindings,
@@ -208,6 +209,7 @@ export async function swapOptions(env: Bindings, orgId: string, scribeId: string
       and(
         eq(shifts.orgId, orgId),
         eq(shifts.status, "assigned"),
+        published(),
         ne(shifts.scribeId, scribeId),
         ne(shifts.id, myShiftId),
         isNull(shifts.postedAt),

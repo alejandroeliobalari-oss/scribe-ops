@@ -46,9 +46,22 @@ opens with the text ready to turn into Tasks (docs/adr/0008). On a Mac, paste me
 - Every org-owned query filters on `org_id`; role checks happen in the API, not only the UI.
 - The AI only proposes; nothing changes without Admin approval (ADR 0006).
 
-## Deploy (first time)
+## Live site
 
-1. `wrangler d1 create scribe-ops` and put the id in `apps/api/wrangler.jsonc`; `wrangler r2 bucket create scribe-ops-docs`.
-2. Create a Google OAuth client (Web), redirect URI `https://<api>/auth/google/callback`. Set `GOOGLE_CLIENT_ID`, `FIRST_ADMIN_EMAIL`, `APP_URL`, `API_URL` vars and `wrangler secret put GOOGLE_CLIENT_SECRET`.
-   In the same Google Cloud project, enable the Gmail, Calendar and Google Sheets APIs (Sheets is read-only, for directory Sheet Sources).
-3. `wrangler d1 migrations apply scribe-ops --remote`, `pnpm --filter @scribe-ops/api deploy`, deploy `apps/web/dist` to Cloudflare Pages with `VITE_API_URL` set.
+One Worker named `roster` serves the web app and the API from one free `*.workers.dev` address, so sign-in cookies work.
+Its settings are `env.production` in `apps/api/wrangler.jsonc`.
+
+**Deploy a new version:** `pnpm deploy:live` (builds the web app, applies D1 migrations, deploys the Worker and its Cron Triggers).
+
+**First time on a Cloudflare account**
+
+1. `wrangler d1 create roster` and put the id in `env.production`.
+2. Set `APP_URL` and `API_URL` there to `https://roster.<your workers.dev subdomain>.workers.dev`.
+3. `pnpm deploy:live`.
+4. In `apps/api`, run `wrangler secret put <NAME> --env production` for `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
+   `TOKEN_ENCRYPTION_KEY` (`openssl rand -base64 32`; changing it later disconnects Google accounts) and `FIRST_ADMIN_EMAIL`.
+   Never set `DEV_LOGIN`.
+5. In Google Cloud, add the redirect URIs `<API_URL>/auth/google/callback` (sign-in) and `<API_URL>/api/email/google/callback`
+   (Connect Google), and enable the Gmail, Calendar and Google Sheets APIs (Sheets is read-only, for directory Sheet Sources).
+6. Preference Documents need R2: enable it in the Cloudflare dashboard, `wrangler r2 bucket create roster-docs`, add a `DOCS`
+   entry under `r2_buckets` in `env.production`, and deploy. Until then uploads say storage isn't turned on.

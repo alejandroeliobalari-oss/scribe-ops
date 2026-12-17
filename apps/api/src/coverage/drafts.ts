@@ -10,6 +10,7 @@ import type { Bindings } from "../env";
 import { ORG_TIMEZONE, addDays } from "../assistant/util";
 import { loadRanker, type TargetShift } from "./facts";
 import { notOver } from "./board";
+import { published } from "../shifts/published";
 
 const { shifts, sites, providers, scribes, coverageDrafts: drafts } = schema;
 
@@ -17,7 +18,6 @@ export async function autoDraft(env: Bindings, orgId: string, weekStart: string,
   const d = db(env.DB);
   const from = `${weekStart}T00:00:00Z`;
   const to = `${addDays(weekStart, 7)}T12:00:00Z`;
-  // TODO(workstream 3): require published() once shifts.draft lands.
   const rows = await d
     .select({
       id: shifts.id,
@@ -32,7 +32,7 @@ export async function autoDraft(env: Bindings, orgId: string, weekStart: string,
     .from(shifts)
     .innerJoin(providers, eq(providers.id, shifts.providerId))
     .innerJoin(sites, eq(sites.id, shifts.siteId))
-    .where(and(eq(shifts.orgId, orgId), eq(shifts.status, "open"), notOver, sql`julianday(${shifts.startsAt}) >= julianday(${from})`, sql`julianday(${shifts.startsAt}) < julianday(${to})`, scope))
+    .where(and(eq(shifts.orgId, orgId), eq(shifts.status, "open"), published(), notOver, sql`julianday(${shifts.startsAt}) >= julianday(${from})`, sql`julianday(${shifts.startsAt}) < julianday(${to})`, scope))
     .orderBy(sql`julianday(${shifts.startsAt})`)
     .limit(150);
   const targets: TargetShift[] = rows.map(({ tz, ...r }) => ({ ...r, timezone: tz || ORG_TIMEZONE, holderScribeId: null }));

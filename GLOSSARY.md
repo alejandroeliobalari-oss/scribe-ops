@@ -77,6 +77,18 @@ It repeats every week, every N weeks (counted from its start date's week), or mo
 Shown in the app as "Regular schedule".
 _Avoid_: Template, recurring shift, rotation
 
+**Closure**:
+A day or days when no Shifts are made: a holiday (the whole org or one Site), a Site closure, or a Provider out of office. Adding one can cancel the Shifts already on those days; removing it restores them (docs/adr/0013).
+_Avoid_: Blackout, exception day
+
+**Draft Shift**:
+A Shift on a date after the schedule's "published through" date. Only managers see it until they Publish the schedule, which tells Scribes once (docs/adr/0013).
+_Avoid_: Tentative shift, hidden shift
+
+**Shift Preset**:
+A saved one-off Shift shape (name, times, optionally Site and Provider), such as "Half day AM", to add in one tap.
+_Avoid_: Template (that is an Email Template)
+
 ## Filling gaps
 
 **Open Shift**:
@@ -104,11 +116,11 @@ A Scribe's ask for days off, under 30 days (longer is a leave of absence in Work
 _Avoid_: Drop, PTO, availability
 
 **Shift Swap**:
-Two Scribes trading Shifts with each other: one proposes, the other agrees, then a manager approves and both Shifts change hands. A Posted Shift is a giveaway; a swap is a trade (docs/adr/0013).
+Two Scribes trading Shifts with each other: one proposes, the other agrees, then a manager approves and both Shifts change hands. A Posted Shift is a giveaway; a swap is a trade (docs/adr/0014).
 _Avoid_: Trade, exchange
 
 **Call-out**:
-A Scribe telling Roster they can't make a Shift today or tomorrow. Their Chief Scribe approves, or after a set wait the Scribe confirms they told the chief and the Provider; then that day's Shifts are Posted as Short Notice Time Off (docs/adr/0013).
+A Scribe telling Roster they can't make a Shift today or tomorrow. Their Chief Scribe approves, or after a set wait the Scribe confirms they told the chief and the Provider; then that day's Shifts are Posted as Short Notice Time Off (docs/adr/0014).
 _Avoid_: No-show, sick call
 
 **Standby**:

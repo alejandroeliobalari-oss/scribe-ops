@@ -26,6 +26,7 @@ import { activityRoutes } from "./routes/activity";
 import { notificationRoutes } from "./routes/notifications";
 import { scheduleRoutes } from "./routes/schedule";
 import { timeOffRoutes } from "./routes/time-off";
+import { calendarRoutes } from "./routes/calendar";
 import { coverageRoutes } from "./routes/coverage";
 import { coveragePortalRoutes } from "./routes/coverage-portal";
 import { COVERAGE_CRON, runCoverageCron } from "./coverage/cron";
@@ -33,8 +34,8 @@ import { activityMiddleware } from "./activity/middleware";
 import { EMAIL_CRON, runEmailCron } from "./email/cron";
 import "./events/subscribers";
 import { ASSISTANT_CRON, runAssistantCron } from "./assistant/cron";
-import { db } from "./db/client";
-import { GENERATOR_CRON, generateAll } from "./shifts/generate";
+import { GENERATOR_CRON } from "./shifts/generate";
+import { runGeneratorCron } from "./shifts/cron";
 
 export { LiveHub } from "./live/hub";
 
@@ -83,6 +84,7 @@ const api = new Hono<AppEnv>()
   .route("/notifications", notificationRoutes)
   .route("/time-off", timeOffRoutes)
   .route("/schedule", scheduleRoutes)
+  .route("/calendar", calendarRoutes)
   .route("/coverage", coverageRoutes);
 app.route("/api", api);
 
@@ -94,7 +96,8 @@ export default {
   async scheduled(event: ScheduledController, env: AppEnv["Bindings"], ctx: ExecutionContext) {
     if (event.cron === ASSISTANT_CRON) ctx.waitUntil(runAssistantCron(env, new Date(event.scheduledTime)));
     // Shift generator: keeps Weekly Patterns materialised GENERATION_WEEKS ahead.
-    if (event.cron === GENERATOR_CRON) ctx.waitUntil(generateAll(db(env.DB)));
+    // Then reminds managers about regular schedules that end soon (shifts/cron.ts).
+    if (event.cron === GENERATOR_CRON) ctx.waitUntil(runGeneratorCron(env));
     // Hourly Shift Reminders (email/cron.ts).
     if (event.cron === EMAIL_CRON) ctx.waitUntil(runEmailCron(env));
     // Coverage: escalation ladder every 5 minutes, morning Open Shift Digest (coverage/cron.ts).

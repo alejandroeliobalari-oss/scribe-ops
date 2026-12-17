@@ -1,5 +1,5 @@
 /**
- * Owned by workstream 4: Open shifts and coverage (docs/adr/0013). The managers' coverage tools.
+ * Owned by workstream 4: Open shifts and coverage (docs/adr/0014). The managers' coverage tools.
  * Chief Scribes see and act on their Divisions' Providers only (auth/scope.ts).
  *
  * Mounted at /api/coverage:

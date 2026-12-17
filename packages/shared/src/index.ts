@@ -12,4 +12,5 @@ export * from "./sheets";
 export * from "./access";
 export * from "./activity";
 export * from "./time-off";
+export * from "./calendar";
 export * from "./coverage";
