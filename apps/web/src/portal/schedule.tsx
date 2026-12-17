@@ -120,7 +120,9 @@ function ShiftRow({ shift: s }: { shift: PortalShift }) {
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
           {cancelled && <Badge variant="secondary">{t("Cancelled")}</Badge>}
-          {s.timeOff ? (
+          {s.timeOff?.status === "pending_leave" ? (
+            <Badge variant="secondary">{t("Pending leave")}</Badge>
+          ) : s.timeOff ? (
             <Badge variant="warning">{t("Time off: needs coverage")}</Badge>
           ) : (
             s.postedAt && <Badge variant="info">{t("Posted for pickup")}</Badge>
@@ -134,7 +136,7 @@ function ShiftRow({ shift: s }: { shift: PortalShift }) {
           <RunningLate shift={s} />
           {s.timeOff ? (
             <Button size="sm" variant="outline" asChild>
-              <Link to="/time-off">{t("See time off request")}</Link>
+              <Link to="/time-off">{s.timeOff.status === "pending_leave" ? t("See leave notice") : t("See time off request")}</Link>
             </Button>
           ) : s.postedAt ? (
             <Button
