@@ -23,6 +23,9 @@ import { del, get } from "@/lib/api";
 import { liveKey } from "@/lib/live";
 import { post, useAct, useTrainerShifts, useTraining } from "@/features/attendance/api";
 import { errText } from "@/features/people/scribe-panel";
+import { trainerFit } from "@scribe-ops/shared";
+import { useTrainers } from "@/features/talent/api";
+import { SignoffsCard, SkillsMatrixCard, TrainersCard } from "@/features/talent/training-cards";
 
 export function TrainingPage() {
   const q = useTraining();
@@ -71,6 +74,11 @@ export function TrainingPage() {
             )}
           </CardContent>
         </Card>
+      </div>
+      <SignoffsCard />
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+        <TrainersCard />
+        <SkillsMatrixCard />
       </div>
       <Card className="py-0">
         {!q.data?.shifts.length ? (
@@ -127,6 +135,11 @@ function Builder() {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const shifts = useTrainerShifts(trainer);
   const create = useAct((body: unknown) => post<{ created: string[] }>("/api/people/training", body), ["shift", "scribe"]);
+  const trainers = useTrainers();
+  const trainerIds = new Set((trainers.data ?? []).map((t) => t.scribeId));
+  const tr = trainers.data?.find((t) => t.scribeId === trainer);
+  const pickedDays = (shifts.data ?? []).filter((s) => picked.has(s.id)).map((s) => new Date(new Date(s.startsAt).toLocaleDateString("en-CA", { timeZone: s.timezone }) + "T12:00:00Z").getUTCDay());
+  const fit = tr && trainee ? trainerFit(tr, trainee, pickedDays) : null;
   const toggle = (id: string) => setPicked((p) => (p.has(id) ? new Set([...p].filter((x) => x !== id)) : new Set([...p, id])));
   return (
     <Card>
@@ -151,13 +164,26 @@ function Builder() {
             <Label htmlFor="tr-trainer">Trainer</Label>
             <NativeSelect id="tr-trainer" value={trainer} onChange={(e) => (setTrainer(e.target.value), setPicked(new Set()))}>
               <option value="">Choose…</option>
-              {scribes
-                .filter((s) => s.id !== trainee)
-                .map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
+              {trainerIds.size > 0 && (
+                <optgroup label="Trainers">
+                  {(trainers.data ?? [])
+                    .filter((t) => t.scribeId !== trainee)
+                    .map((t) => (
+                      <option key={t.scribeId} value={t.scribeId}>
+                        {t.name} ({t.currentTrainees} of {t.maxTrainees})
+                      </option>
+                    ))}
+                </optgroup>
+              )}
+              <optgroup label={trainerIds.size ? "Everyone else" : "Scribes"}>
+                {scribes
+                  .filter((s) => s.id !== trainee && !trainerIds.has(s.id))
+                  .map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+              </optgroup>
             </NativeSelect>
           </div>
         </div>
@@ -192,6 +218,12 @@ function Builder() {
               ))}
             </fieldset>
           ))}
+        {fit && !fit.ok && (
+          <p className="text-warning-foreground text-sm" role="status">
+            {tr!.name} {fit.reason}. You can still add these shifts.
+          </p>
+        )}
+        {trainer && trainerIds.size > 0 && !tr && <p className="text-muted-foreground text-sm">Not set up as a trainer. Set capacity on their profile or below.</p>}
         <Button
           disabled={!trainee || !trainer || !picked.size || create.isPending}
           onClick={() =>

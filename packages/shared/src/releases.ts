@@ -14,7 +14,7 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
-    id: "2026-12-17.8",
+    id: "2026-12-17.9.2",
     title: "Smarter publishing and planning",
     items: [
       { for: "managers", text: "Before you publish, a check lists double bookings, time off, untrained sites, overtime and do-not-pair across the drafts." },
@@ -22,6 +22,26 @@ export const RELEASES: Release[] = [
       { for: "managers", text: "Calendar > Planning: regular schedules at risk, a replacement for each schedule of a scribe who is leaving, and one-off shifts that could become regular." },
       { for: "managers", text: "Add a note to any day, keep a daily ops log per Division, and see a whole year of coverage in Calendar > Year." },
       { for: "everyone", text: "Shifts can be virtual (remote): no site travel and no clock-in location check." },
+    ],
+  },
+  {
+    id: "2026-12-17.9",
+    title: "System health",
+    items: [
+      { for: "managers", text: "Senior managers: the new System health page lists missing data with links to fix it, shows when background jobs last ran, and tracks the free-plan limits." },
+      { for: "managers", text: "Senior managers: see who changed which setting and put a change back, review manager access each quarter, and hand a manager's work to someone else in one step." },
+    ],
+  },
+  {
+    id: "2026-12-17.8",
+    title: "Hiring, quality and training",
+    items: [
+      { for: "managers", text: "People shows how many scribes each division must hire and by when, and how many of each month's hires stay 90 and 180 days." },
+      { for: "managers", text: "Log chart audit scores on a scribe's profile and see who is below target on People > Quality. Providers can rate this week's scribes from their schedule link." },
+      { for: "managers", text: "Set coaching goals with follow-up dates; you get a reminder on the day." },
+      { for: "managers", text: "Training has trainer capacity, sign-offs with a suggested solo date, and a skills matrix of scribes against sites and providers." },
+      { for: "managers", text: "On Scribes, press Select to change skills, status or division for many scribes at once." },
+      { for: "scribes", text: "Trainers: after each training shift you lead, sign it off under Me." },
     ],
   },
   {

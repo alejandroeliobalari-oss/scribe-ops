@@ -11,6 +11,7 @@ import { BookingPage } from "@/routes/public/book";
 import { IdleSignOut } from "@/features/platform/idle-sign-out";
 import { WhatsNew } from "@/features/platform/whats-new";
 import { ViewAsBanner } from "@/features/admin-tools/view-as-banner";
+import { SystemPage } from "./routes/admin/system";
 
 // Each page loads on first visit, so the first screen appears sooner.
 const CalendarPage = lazy(() => import("@/routes/admin/calendar").then((m) => ({ default: m.CalendarPage })));
@@ -144,6 +145,7 @@ export function App() {
                 <Route path="attendance" element={<AttendancePage />} />
                 <Route path="people" element={<PeoplePage />} />
                 <Route path="training" element={<TrainingPage />} />
+                <Route path="system" element={<SystemPage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Route>
             </Routes>

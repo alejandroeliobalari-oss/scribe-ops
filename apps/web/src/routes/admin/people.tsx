@@ -25,6 +25,7 @@ import { formatDay } from "@/features/calendar/lib";
 import { api } from "@/lib/api";
 import { useAct, useOffboarding, useOnboarding, useRequirements, useRetention } from "@/features/attendance/api";
 import { REQ_VARIANT, errText } from "@/features/people/scribe-panel";
+import { CoachingTab, HiringTab, QualityTab } from "@/features/talent/people-tabs";
 
 const put = <T,>(path: string, body: unknown) => api<T>(path, { method: "PUT", body: JSON.stringify(body) });
 
@@ -37,7 +38,7 @@ export function PeoplePage() {
   const openOff = (off.data ?? []).filter((o) => o.items.some((i) => !i.doneAt)).length;
   return (
     <div className="space-y-4">
-      <PageHeader title="Onboarding and people" description="New scribes from offer to solo, badges and trainings that expire, scribes who are leaving, and who might be about to." />
+      <PageHeader title="Onboarding and people" description="New scribes from offer to solo, badges and trainings that expire, who is leaving, who to hire, chart quality and coaching." />
       <Tabs value={tab} onValueChange={(v) => setParams({ tab: v }, { replace: true })}>
         <TabsList>
           <TabsTrigger value="onboarding">Onboarding</TabsTrigger>
@@ -46,6 +47,9 @@ export function PeoplePage() {
           </TabsTrigger>
           <TabsTrigger value="offboarding">Offboarding {openOff > 0 && <TabsCount>{openOff}</TabsCount>}</TabsTrigger>
           <TabsTrigger value="retention">Retention {!!risk.data?.length && <TabsCount>{risk.data.length}</TabsCount>}</TabsTrigger>
+          <TabsTrigger value="hiring">Hiring</TabsTrigger>
+          <TabsTrigger value="quality">Quality</TabsTrigger>
+          <TabsTrigger value="coaching">Coaching</TabsTrigger>
         </TabsList>
         <TabsContent value="onboarding" className="pt-4">
           <Board />
@@ -58,6 +62,15 @@ export function PeoplePage() {
         </TabsContent>
         <TabsContent value="retention" className="pt-4">
           <Retention />
+        </TabsContent>
+        <TabsContent value="hiring" className="pt-4">
+          <HiringTab />
+        </TabsContent>
+        <TabsContent value="quality" className="pt-4">
+          <QualityTab />
+        </TabsContent>
+        <TabsContent value="coaching" className="pt-4">
+          <CoachingTab />
         </TabsContent>
       </Tabs>
     </div>

@@ -31,3 +31,5 @@ export * from "./admin-tools";
 export * from "./planning";
 export * from "./scribe-profiles";
 export * from "./chat";
+export * from "./talent";
+export * from "./admin-health";

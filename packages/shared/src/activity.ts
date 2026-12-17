@@ -173,6 +173,9 @@ export const NOTIFICATION_KINDS = [
   "probation_review",
   /** Onboarding: a Scribe is stalled in a stage, or a Last Day Available started offboarding. */
   "people_followup",
+  // People, training and quality (workstream 5 round two, docs/adr/0029)
+  /** To a trainer: sign off a Training Shift that just ended. */
+  "training_signoff",
   // Reports, AI and admin tools (workstream 8)
   /** An automation rule a manager set up (docs/adr/0022). */
   "automation_rule",
@@ -184,6 +187,13 @@ export const NOTIFICATION_KINDS = [
   // Chat (docs/adr/0024)
   /** New chat messages: one alert per channel until the person opens it. */
   "chat_message",
+  // Admin and reliability (round two, workstream 8, docs/adr/0032); to senior roles
+  /** A background job missed its run (job heartbeat). */
+  "job_missed",
+  /** Usage passed 80% of a free-plan daily cap. */
+  "usage_warning",
+  /** A new quarter's access review is due. */
+  "access_review_due",
 ] as const;
 export const NotificationKind = z.enum(NOTIFICATION_KINDS);
 export type NotificationKind = z.infer<typeof NotificationKind>;

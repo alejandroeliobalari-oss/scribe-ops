@@ -45,7 +45,7 @@ export function WhatsNew() {
           <X />
         </Button>
       </div>
-      <div className="mt-2 max-h-72 space-y-3 overflow-y-auto">
+      <div className="mt-2 max-h-72 space-y-3 overflow-y-auto" tabIndex={0} role="region" aria-label="Release notes">
         {releases.map((r) => (
           <section key={r.id} aria-label={r.title}>
             <p className="text-muted-foreground text-xs">{r.title}</p>
