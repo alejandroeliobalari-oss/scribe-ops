@@ -145,6 +145,13 @@ The tab and cell a value came from, e.g. "Active Scribes!G3". Every value in a S
 The new and changed Sites, Providers and Scribes the Sheet Sources would bring in, each value with its Provenance. Nothing changes until the Admin applies it.
 _Avoid_: Sync, auto-import
 
+**Shift Incentive**:
+Extra pay offered for working a Shift, as a dollar amount with an optional note (e.g. "per hour"). Set by the Admin; shown to Scribes wherever the Shift is offered and in Announcements.
+_Avoid_: Bonus pay, differential, premium
+
+**Precharted**:
+Flag on a Shift whose charts are prepared ahead, shown to Scribes when they pick it up.
+
 **Activity Log**:
 Every change anyone made in Roster (who, when, what it was about, which fields), plus what Roster did on its own, such as automatic emails. Never stores field values or patient information.
 _Avoid_: Audit trail, history, event log

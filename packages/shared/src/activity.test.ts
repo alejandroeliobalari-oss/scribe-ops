@@ -65,3 +65,18 @@ describe("sundayOf / UnavailabilityInput", () => {
     expect(UnavailabilityInput.safeParse({ startDate: "2026-12-20", endDate: "2026-12-20" }).success).toBe(true);
   });
 });
+
+import { describeIncentive, formatIncentive } from "./domain";
+import { shiftPerks } from "./open-shifts";
+describe("Shift Incentive and Precharted", () => {
+  it("formats bonuses", () => {
+    expect(formatIncentive(5000)).toBe("$50");
+    expect(formatIncentive(1250)).toBe("$12.50");
+    expect(describeIncentive({ incentiveCents: 5000, incentiveNote: "per hour" })).toBe("+$50 bonus (per hour)");
+    expect(describeIncentive({ incentiveCents: null })).toBeNull();
+  });
+  it("adds perks to one-line shift descriptions", () => {
+    expect(shiftPerks({ incentiveCents: 5000, precharted: true })).toBe(" · 💵 +$50 bonus · precharted");
+    expect(shiftPerks({ incentiveCents: null, precharted: false })).toBe("");
+  });
+});

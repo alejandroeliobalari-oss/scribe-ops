@@ -64,6 +64,13 @@
       "when": 1797466648676,
       "tag": "0008_activity_notifications_availability",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1797467994741,
+      "tag": "0009_shift_incentives",
+      "breakpoints": true
     }
   ]
 }

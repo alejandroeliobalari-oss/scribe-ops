@@ -98,6 +98,21 @@ export const WeeklyPatternInput = z.object({
 export const WeeklyPattern = WeeklyPatternInput.extend({ id, orgId: id });
 export type WeeklyPattern = z.infer<typeof WeeklyPattern>;
 
+/** Shift Incentive: extra pay in cents (up to $10,000). */
+export const IncentiveCents = z.number().int().min(1).max(1_000_000);
+export const IncentiveNote = z.string().trim().max(120);
+
+/** "$50" or "$12.50". */
+export function formatIncentive(cents: number): string {
+  return `$${cents % 100 === 0 ? (cents / 100).toLocaleString("en-US") : (cents / 100).toFixed(2)}`;
+}
+
+/** "+$50 bonus (per hour)". */
+export function describeIncentive(s: { incentiveCents: number | null; incentiveNote?: string | null }): string | null {
+  if (!s.incentiveCents) return null;
+  return `+${formatIncentive(s.incentiveCents)} bonus${s.incentiveNote ? ` (${s.incentiveNote})` : ""}`;
+}
+
 export const ShiftInput = z.object({
   providerId: id,
   siteId: id,
@@ -106,6 +121,9 @@ export const ShiftInput = z.object({
   endsAt: isoDateTime,
   fillMode: FillMode.default("request"),
   notes: z.string().optional(),
+  incentiveCents: IncentiveCents.nullable().optional(),
+  incentiveNote: IncentiveNote.nullable().optional(),
+  precharted: z.boolean().optional(),
 });
 export const Shift = ShiftInput.extend({
   id,

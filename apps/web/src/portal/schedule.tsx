@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/placeholder-page";
 import { useToast } from "@/components/toast";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { ShiftPerks } from "@/features/shifts/perks";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -102,6 +103,7 @@ function ShiftRow({ shift: s }: { shift: PortalShift }) {
         <div className="flex shrink-0 flex-col items-end gap-1">
           {cancelled && <Badge variant="secondary">Cancelled</Badge>}
           {s.postedAt && <Badge variant="info">Posted for pickup</Badge>}
+          <ShiftPerks s={s} />
           {s.timeOff && <Badge variant="warning">{s.timeOff.isCallOut ? "Call-out sent" : "Time off requested"}</Badge>}
         </div>
       </div>

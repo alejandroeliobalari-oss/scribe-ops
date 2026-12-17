@@ -30,6 +30,10 @@ export function useOpenShiftActions() {
     });
   return {
     setFillMode: useMutation({ mutationFn: (v: { id: string; fillMode: FillMode }) => patch(`${base}/${v.id}/fill-mode`, { fillMode: v.fillMode }) }),
+    setPerks: useMutation({
+      mutationFn: (v: { shiftId: string; incentiveCents: number | null; incentiveNote: string | null; precharted: boolean }) =>
+        patch(`/api/shifts/${v.shiftId}`, { incentiveCents: v.incentiveCents, incentiveNote: v.incentiveNote, precharted: v.precharted }),
+    }),
     assign: useMutation({ mutationFn: (v: { shiftId: string; scribeId: string }) => patch(`/api/shifts/${v.shiftId}`, { scribeId: v.scribeId }) }),
     approveRequest: useMutation({ mutationFn: (requestId: string) => post(`${base}/requests/${requestId}/approve`) }),
     denyRequest: useMutation({ mutationFn: (requestId: string) => post(`${base}/requests/${requestId}/deny`) }),
