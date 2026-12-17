@@ -14,6 +14,8 @@
  *   GET    /time-off                 my Time Off Requests (docs/adr/0012)
  *   POST   /time-off                 ask for time off: { startDate, endDate, reason?, shifts: [coverage details] }
  *   DELETE /time-off/:id             withdraw a request still finding coverage
+ *   ...                              profile, preferences, prep card, hours, training, stats, kudos,
+ *                                    weekly unavailability, time off preview: see portal/extras.ts
  *
  * A Shift Posted for a Short Notice Time Off Request is taken with /claim, no approval.
  * A pickup that would overlap one of my Shifts is refused (409 conflict); overtime and
@@ -42,6 +44,7 @@ import { db, newId, nowIso, schema } from "../db/client";
 import { emitLive } from "../live/hub";
 import { publish } from "../events/bus";
 import { setActivity } from "../activity/middleware";
+import { portalExtraRoutes } from "../portal/extras";
 import type { AppEnv } from "../env";
 
 const { shifts, shiftRequests: reqs, sites, providers, scribes, users, timeOffRequests: tor } = schema;
@@ -81,6 +84,7 @@ async function blockFor(c: C, scribeId: string) {
 
 export const portalRoutes = new Hono<AppEnv>()
   .use("*", requireUser("scribe"))
+  .route("/", portalExtraRoutes)
 
   // ---- My schedule --------------------------------------------------------
   .get("/shifts", async (c) => {
@@ -327,6 +331,7 @@ export const portalRoutes = new Hono<AppEnv>()
     const res = await createTimeOff(c.env, (p) => c.executionCtx.waitUntil(p), { orgId, userId, name }, scribeId, input);
     if (!res.ok) {
       if (res.error === "loa_required") return err(c, 400, res.error, LOA_MESSAGE);
+      if (res.error === "blackout" && res.blackout) return c.json({ error: res.error, blackout: res.blackout }, 409);
       return err(c, res.error === "overlaps_time_off" ? 409 : 400, res.error);
     }
     setActivity(c, { entityId: res.id });
@@ -336,8 +341,8 @@ export const portalRoutes = new Hono<AppEnv>()
       publish(c.executionCtx, ev, { type: "shift.scribe_changed", shiftId, fromScribeId: scribeId, toScribeId: null, actorUserId: userId });
       publish(c.executionCtx, ev, { type: "shift.opened", shiftId });
     }
-    // Short Notice: the Shifts are Posted; tell the Scribes who could take them.
-    if (res.notice === "short") for (const shiftId of res.shiftIds) c.executionCtx.waitUntil(notifyOpenShift(c.env, orgId, shiftId, scribeId));
+    // Short Notice and Call-outs: the Shifts are Posted; tell the Scribes who could take them.
+    if (res.notice !== "advance") for (const shiftId of res.shiftIds) c.executionCtx.waitUntil(notifyOpenShift(c.env, orgId, shiftId, scribeId));
     const { opened: _opened, ok: _ok, ...body } = res;
     return c.json(body, 201);
   })

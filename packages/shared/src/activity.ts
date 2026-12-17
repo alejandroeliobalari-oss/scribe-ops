@@ -4,6 +4,7 @@
  */
 import { z } from "zod";
 import { addDays, weekdayOf, zonedParts } from "./schedule";
+import { describeUnavailable, unavailableFor, type WeeklyUnavailable } from "./portal";
 
 const id = z.string().min(1);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -99,6 +100,8 @@ export const NOTIFICATION_KINDS = [
   "shift_claimed",
   "shift_posted",
   "time_off_requested",
+  /** A Scribe called out for today or tomorrow; the Chief Scribe helps cover (OFF2). */
+  "call_out",
   /** Advance time off was approved and this Chief Scribe now finds coverage. */
   "coverage_needed",
   "suggestions_ready",
@@ -113,6 +116,8 @@ export const NOTIFICATION_KINDS = [
   "time_off_denied",
   "time_off_approved",
   "open_shift",
+  /** A thank-you from a manager (POR11). */
+  "kudos",
 ] as const;
 export const NotificationKind = z.enum(NOTIFICATION_KINDS);
 export type NotificationKind = z.infer<typeof NotificationKind>;
@@ -144,7 +149,7 @@ export const ScheduleSettings = z.object({
 export type ScheduleSettings = z.infer<typeof ScheduleSettings>;
 export const DEFAULT_SCHEDULE_SETTINGS: ScheduleSettings = { weeklyHoursLimit: 40, dailyHoursLimit: null };
 
-export const ShiftWarningKind = z.enum(["conflict", "time_off", "after_last_day", "overtime_week", "overtime_day"]);
+export const ShiftWarningKind = z.enum(["conflict", "time_off", "after_last_day", "overtime_week", "overtime_day", "unavailable"]);
 export type ShiftWarningKind = z.infer<typeof ShiftWarningKind>;
 export const ShiftWarning = z.object({ kind: ShiftWarningKind, message: z.string() });
 export type ShiftWarning = z.infer<typeof ShiftWarning>;
@@ -169,6 +174,8 @@ export interface WarningInput {
   timeOff: { startDate: string; endDate: string }[];
   lastDayAvailable: string | null;
   limits: ScheduleSettings;
+  /** The Scribe's Recurring Unavailability (information only, OFF6). */
+  weeklyUnavailable?: WeeklyUnavailable[];
 }
 
 const hours = (s: { startsAt: string; endsAt: string }) => Math.max(0, Date.parse(s.endsAt) - Date.parse(s.startsAt)) / 3_600_000;
@@ -193,6 +200,9 @@ export function shiftWarnings(input: WarningInput): ShiftWarning[] {
 
   if (input.timeOff.some((u) => u.startDate <= day && day <= u.endDate))
     out.push({ kind: "time_off", message: "Has time off that day" });
+
+  const weekly = input.weeklyUnavailable?.length ? unavailableFor(input.weeklyUnavailable, candidate) : null;
+  if (weekly) out.push({ kind: "unavailable", message: `Usually unavailable: ${describeUnavailable(weekly)}` });
 
   if (input.lastDayAvailable && day > input.lastDayAvailable)
     out.push({ kind: "after_last_day", message: `After their last day available (${input.lastDayAvailable})` });

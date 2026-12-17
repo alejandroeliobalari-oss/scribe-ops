@@ -63,7 +63,7 @@ export async function warningsForCandidates(
   const from = new Date(first - 8 * DAY_MS).toISOString();
   const to = new Date(last + 8 * DAY_MS).toISOString();
 
-  const [scribe, mine, off, limits] = await Promise.all([
+  const [scribe, mine, off, limits, weekly] = await Promise.all([
     d.select({ lda: scribes.lastDayAvailable }).from(scribes).where(and(eq(scribes.id, scribeId), eq(scribes.orgId, orgId))).get(),
     d
       .select({ id: shifts.id, startsAt: shifts.startsAt, endsAt: shifts.endsAt, tz: sites.timezone, provider: providers.name })
@@ -84,6 +84,11 @@ export async function warningsForCandidates(
         ),
       ),
     getScheduleSettings(d, orgId),
+    // Recurring Unavailability (OFF6): information only.
+    d
+      .select({ weekday: schema.recurringUnavailability.weekday, startTime: schema.recurringUnavailability.startTime, endTime: schema.recurringUnavailability.endTime })
+      .from(schema.recurringUnavailability)
+      .where(and(eq(schema.recurringUnavailability.orgId, orgId), eq(schema.recurringUnavailability.scribeId, scribeId))),
   ]);
   const otherShifts: WarningShift[] = mine.map((s) => {
     const timezone = s.tz || ORG_TIMEZONE;
@@ -92,7 +97,7 @@ export async function warningsForCandidates(
   for (const candidate of candidates) {
     out.set(
       candidate.id,
-      shiftWarnings({ candidate, otherShifts, timeOff: off, lastDayAvailable: scribe?.lda ?? null, limits }),
+      shiftWarnings({ candidate, otherShifts, timeOff: off, lastDayAvailable: scribe?.lda ?? null, limits, weeklyUnavailable: weekly }),
     );
   }
   return out;

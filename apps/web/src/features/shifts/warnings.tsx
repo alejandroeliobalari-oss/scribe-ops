@@ -3,7 +3,7 @@ import { AlertTriangle, CalendarX, Clock, Ban } from "lucide-react";
 import type { ShiftWarning } from "@scribe-ops/shared";
 import { cn } from "@/lib/utils";
 
-const ICON = { conflict: Ban, time_off: CalendarX, after_last_day: CalendarX, overtime_week: Clock, overtime_day: Clock } as const;
+const ICON = { conflict: Ban, time_off: CalendarX, after_last_day: CalendarX, overtime_week: Clock, overtime_day: Clock, unavailable: CalendarX } as const;
 
 export function ShiftWarnings({ warnings, className }: { warnings: ShiftWarning[] | undefined; className?: string }) {
   if (!warnings?.length) return null;

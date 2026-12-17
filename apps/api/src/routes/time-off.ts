@@ -1,20 +1,35 @@
 /**
- * Time Off Requests, the managers' side (docs/adr/0012). Scribes ask from the portal
- * (routes/portal.ts). Chief Scribes see requests touching their Divisions' Providers.
+ * Time Off Requests, the managers' side (docs/adr/0012, docs/adr/0013). Scribes ask from the
+ * portal (routes/portal.ts). Chief Scribes see requests touching their Divisions' Providers.
  *
  * Mounted at /api/time-off:
  *   GET    /                 current and upcoming requests (?all=1 includes past ones)
- *   POST   /:id/deny         deny a request still finding coverage; the Scribe keeps the Shifts nobody took
+ *   GET    /:id/impact       which Shifts it takes and who could cover each (OFF1)
+ *   POST   /:id/deny         deny a planned request still finding coverage; Call-outs can't be denied
+ *   GET    /calendar         ?from=&to= time off, Recurring Unavailability and blackouts for the calendar (OFF4)
+ *   GET    /blackouts        Blackout Dates (OFF3)
+ *   POST   /blackouts        add one (Chief Scribes: for their own Division only)
+ *   DELETE /blackouts/:id
+ *   GET    /rules            notice and Call-out windows, pay period (OFF2, OFF5, POR4)
+ *   PUT    /rules            senior roles only
  */
 import { Hono } from "hono";
-import { db } from "../db/client";
-import { requireAdmin } from "../auth/session";
+import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
+import { BlackoutInput, TimeOffRules, type CalendarTimeOff } from "@scribe-ops/shared";
+import { db, newId, schema } from "../db/client";
+import { requireAdmin, requireManager } from "../auth/session";
 import { providerScope } from "../auth/scope";
 import { dateIn } from "../assistant/util";
 import { setActivity } from "../activity/middleware";
 import { notify } from "../notifications/notify";
+import { emitLive } from "../live/hub";
 import { closeTimeOff, listTimeOff } from "../time-off/service";
+import { coverageFor } from "../time-off/impact";
+import { getTimeOffRules, listBlackouts } from "../portal/rules";
 import type { AppEnv } from "../env";
+
+const { timeOffRequests: tor, scribes, blackoutDates: bo, divisions, recurringUnavailability: ru } = schema;
+const isoDate = /^\d{4}-\d{2}-\d{2}$/;
 
 export const timeOffRoutes = new Hono<AppEnv>()
   .use("*", requireAdmin())
@@ -26,6 +41,91 @@ export const timeOffRoutes = new Hono<AppEnv>()
     if (scope === "all") return c.json(rows);
     return c.json(rows.filter((r) => r.shifts.some((s) => scope.includes(s.providerId))));
   })
+
+  // ---- Calendar overlay (OFF4) ------------------------------------------------
+  .get("/calendar", async (c) => {
+    const from = c.req.query("from") ?? "";
+    const to = c.req.query("to") ?? "";
+    if (!isoDate.test(from) || !isoDate.test(to) || to < from) return c.json({ error: "invalid_range" }, 400);
+    const { orgId } = c.var.user;
+    const d = db(c.env.DB);
+    const [rows, weekly, blackouts] = await Promise.all([
+      d
+        .select({ id: tor.id, scribeId: tor.scribeId, scribeName: scribes.name, startDate: tor.startDate, endDate: tor.endDate, kind: tor.notice, status: tor.status })
+        .from(tor)
+        .innerJoin(scribes, eq(scribes.id, tor.scribeId))
+        .where(and(eq(tor.orgId, orgId), inArray(tor.status, ["finding_coverage", "approved"]), lte(tor.startDate, to), gte(tor.endDate, from)))
+        .orderBy(asc(tor.startDate)),
+      d
+        .select({ id: ru.id, scribeId: ru.scribeId, scribeName: scribes.name, weekday: ru.weekday, startTime: ru.startTime, endTime: ru.endTime, note: ru.note })
+        .from(ru)
+        .innerJoin(scribes, eq(scribes.id, ru.scribeId))
+        .where(and(eq(ru.orgId, orgId), eq(scribes.active, true)))
+        .orderBy(asc(ru.weekday), asc(scribes.name)),
+      listBlackouts(c.env.DB, orgId, from, to),
+    ]);
+    // Scribes are shared by every Division (docs/adr/0011), so everyone's time off shows:
+    // that is what a Chief Scribe needs to see who is free.
+    const out: CalendarTimeOff = {
+      timeOff: rows.map((r) => ({ ...r, status: r.status as "finding_coverage" | "approved" })),
+      unavailable: weekly,
+      blackouts,
+    };
+    return c.json(out);
+  })
+
+  // ---- Blackout Dates (OFF3) --------------------------------------------------
+  .get("/blackouts", async (c) => c.json(await listBlackouts(c.env.DB, c.var.user.orgId, dateIn(new Date()), "9999-12-31")))
+  .post("/blackouts", async (c) => {
+    const input = BlackoutInput.parse(await c.req.json());
+    const u = c.var.user;
+    // A Chief Scribe sets blackouts for a Division they manage; org-wide ones are for senior roles.
+    if (u.divisionIds !== null && (!input.divisionId || !u.divisionIds.includes(input.divisionId))) return c.json({ error: "division_required" }, 403);
+    if (input.divisionId) {
+      const div = await db(c.env.DB).select({ id: divisions.id }).from(divisions).where(and(eq(divisions.id, input.divisionId), eq(divisions.orgId, u.orgId))).get();
+      if (!div) return c.json({ error: "not_found" }, 404);
+    }
+    const row = { id: newId("blk"), orgId: u.orgId, startDate: input.startDate, endDate: input.endDate, label: input.label, divisionId: input.divisionId ?? null, createdBy: u.userId };
+    await db(c.env.DB).insert(bo).values(row);
+    setActivity(c, { entityId: row.id });
+    c.executionCtx.waitUntil(emitLive(c.env, u.orgId, { entity: "time_off", id: row.id, op: "create" }));
+    return c.json(row, 201);
+  })
+  .delete("/blackouts/:id", async (c) => {
+    const u = c.var.user;
+    const id = c.req.param("id");
+    const d = db(c.env.DB);
+    const row = await d.select({ divisionId: bo.divisionId }).from(bo).where(and(eq(bo.id, id), eq(bo.orgId, u.orgId))).get();
+    if (!row) return c.json({ error: "not_found" }, 404);
+    if (u.divisionIds !== null && (!row.divisionId || !u.divisionIds.includes(row.divisionId))) return c.json({ error: "forbidden" }, 403);
+    await d.delete(bo).where(and(eq(bo.id, id), eq(bo.orgId, u.orgId)));
+    setActivity(c, { entityId: id });
+    c.executionCtx.waitUntil(emitLive(c.env, u.orgId, { entity: "time_off", id, op: "delete" }));
+    return c.body(null, 204);
+  })
+
+  // ---- Rules (OFF2, OFF5, POR4) -----------------------------------------------
+  .get("/rules", async (c) => c.json(await getTimeOffRules(db(c.env.DB), c.var.user.orgId)))
+  .put("/rules", requireManager("settings"), async (c) => {
+    const input = TimeOffRules.parse(await c.req.json());
+    const { orgId } = c.var.user;
+    await db(c.env.DB).insert(schema.timeOffRules).values({ orgId, ...input }).onConflictDoUpdate({ target: schema.timeOffRules.orgId, set: input });
+    c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "time_off", id: orgId, op: "update" }));
+    return c.json(input);
+  })
+
+  // ---- One request ------------------------------------------------------------
+  .get("/:id/impact", async (c) => {
+    const id = c.req.param("id");
+    const { orgId } = c.var.user;
+    const d = db(c.env.DB);
+    const [row] = await listTimeOff(d, orgId, { ids: [id] });
+    if (!row) return c.json({ error: "not_found" }, 404);
+    const scope = await providerScope(c);
+    if (scope !== "all" && !row.shifts.some((s) => scope.includes(s.providerId))) return c.json({ error: "not_found" }, 404);
+    const shifts = await coverageFor(d, orgId, row.shifts.map((s) => s.id), row.scribeId);
+    return c.json({ kind: row.notice, problem: null, blackout: null, shifts, uncoverable: shifts.filter((s) => !s.coveredBy && !s.candidates).length });
+  })
   .post("/:id/deny", async (c) => {
     const id = c.req.param("id");
     const { orgId } = c.var.user;
@@ -35,6 +135,8 @@ export const timeOffRoutes = new Hono<AppEnv>()
     if (scope !== "all" && !row.shifts.some((s) => scope.includes(s.providerId))) {
       return c.json({ error: "not_found" }, 404);
     }
+    // Someone calling out sick today isn't asking permission (OFF2).
+    if (row.notice === "call_out") return c.json({ error: "call_out_not_deniable" }, 409);
     const res = await closeTimeOff(c.env, (p) => c.executionCtx.waitUntil(p), orgId, id, "denied");
     if (!res) return c.json({ error: "not_pending" }, 409);
     setActivity(c, { entityId: id });

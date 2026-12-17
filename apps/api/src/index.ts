@@ -26,6 +26,8 @@ import { activityRoutes } from "./routes/activity";
 import { notificationRoutes } from "./routes/notifications";
 import { scheduleRoutes } from "./routes/schedule";
 import { timeOffRoutes } from "./routes/time-off";
+import { kudosRoutes } from "./routes/kudos";
+import { feedRoutes } from "./portal/feed";
 import { activityMiddleware } from "./activity/middleware";
 import { EMAIL_CRON, runEmailCron } from "./email/cron";
 import "./events/subscribers";
@@ -51,6 +53,8 @@ app.onError((err, c) => {
 
 app.get("/health", (c) => c.json({ ok: true }));
 app.route("/auth", authRoutes);
+/** Private calendar feeds (POR1): public, the token in the URL is the secret. */
+app.route("/feeds", feedRoutes);
 
 /** Live sync: one WebSocket per client, fanned out by the org's LiveHub. */
 app.get("/live", requireUser(), (c) => hubFor(c.env, c.var.user.orgId).fetch(c.req.raw));
@@ -77,6 +81,7 @@ const api = new Hono<AppEnv>()
   .route("/activity", activityRoutes)
   .route("/notifications", notificationRoutes)
   .route("/time-off", timeOffRoutes)
+  .route("/kudos", kudosRoutes)
   .route("/schedule", scheduleRoutes);
 app.route("/api", api);
 

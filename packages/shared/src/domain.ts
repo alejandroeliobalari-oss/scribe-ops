@@ -52,6 +52,11 @@ export const SiteInput = z.object({
   name: z.string().min(1),
   address: z.string().optional(),
   timezone: z.string().default("America/New_York"),
+  /** Site info for Scribes (POR9). Never patient information. */
+  entrance: z.string().trim().max(300).nullable().optional(),
+  parking: z.string().trim().max(300).nullable().optional(),
+  clinicContact: z.string().trim().max(200).nullable().optional(),
+  ehr: z.string().trim().max(60).nullable().optional(),
 });
 export const Site = SiteInput.extend({ id, orgId: id });
 export type Site = z.infer<typeof Site>;

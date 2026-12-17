@@ -23,6 +23,7 @@ import { tzLabel, tzOptions } from "@/lib/timezones";
 import { NotInSheetBadge, useSheetFlags } from "@/features/sheets/shared";
 import { useCan } from "@/lib/auth";
 import { SuggestChangeButton } from "@/features/team/change-request";
+import { SiteInfoFields, siteInfoForm, siteInfoPayload } from "@/features/sites/site-info-fields";
 
 
 export function SitesPage() {
@@ -135,12 +136,14 @@ export function SitesPage() {
 
 function SiteEditor({ site, onDone }: { site: Site; onDone: () => void }) {
   const [form, setForm] = useState({ name: site.name, address: site.address ?? "", timezone: site.timezone });
+  const [info, setInfo] = useState(siteInfoForm(site));
   const toast = useToast();
   const save = useMutation({
     mutationFn: () => patch<Site>(`/api/sites/${site.id}`, {
         name: form.name.trim(),
         address: form.address.trim() || undefined,
         timezone: form.timezone,
+        ...siteInfoPayload(info),
       }),
     onSuccess: () => {
       toast("Site saved");
@@ -168,6 +171,7 @@ function SiteEditor({ site, onDone }: { site: Site; onDone: () => void }) {
         <Button type="submit" loading={save.isPending}>Save</Button>
         <Button type="button" variant="ghost" onClick={onDone}>Cancel</Button>
       </div>
+      <SiteInfoFields value={info} onChange={setInfo} className="sm:col-span-4" />
       {save.isError && <p className="text-destructive text-xs sm:col-span-4">{errorMessage(save.error)}</p>}
     </form>
   );
