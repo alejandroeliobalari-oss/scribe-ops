@@ -67,7 +67,7 @@ export const shiftRoutes = new Hono<AppEnv>()
    */
   .get("/warnings", requireAdmin(), async (c) => {
     const q = z
-      .object({ scribeId: z.string().min(1), siteId: z.string().min(1), startsAt: z.string().min(1), endsAt: z.string().min(1), shiftId: z.string().optional(), providerId: z.string().optional() })
+      .object({ scribeId: z.string().min(1), siteId: z.string().min(1), startsAt: z.string().min(1), endsAt: z.string().min(1), shiftId: z.string().optional(), providerId: z.string().optional(), remote: z.enum(["1", "0"]).optional() })
       .parse(c.req.query());
     const orgId = c.var.user.orgId;
     const site = await db(c.env.DB)
@@ -86,7 +86,7 @@ export const shiftRoutes = new Hono<AppEnv>()
           .get()
       : undefined;
     const needs = await needsOf(db(c.env.DB), orgId, q.providerId, own ?? {});
-    const candidate = { id, startsAt: toUtcIso(q.startsAt), endsAt: toUtcIso(q.endsAt), timezone: site.tz || ORG_TIMEZONE, siteId: q.siteId, needs, providerId: q.providerId };
+    const candidate = { id, startsAt: toUtcIso(q.startsAt), endsAt: toUtcIso(q.endsAt), timezone: site.tz || ORG_TIMEZONE, siteId: q.siteId, needs, providerId: q.providerId, remote: q.remote === "1" };
     const res = await warningsForCandidates(c.env, orgId, q.scribeId, [candidate]);
     return c.json([...(res.get(id) ?? []), ...(await closureWarnings(db(c.env.DB), orgId, { ...candidate, providerId: q.providerId }))]);
   })
@@ -118,6 +118,7 @@ export const shiftRoutes = new Hono<AppEnv>()
       incentiveCents: input.incentiveCents ?? null,
       incentiveNote: input.incentiveNote || null,
       precharted: input.precharted ?? false,
+      remote: input.remote ?? false,
       language: input.language || null,
       genderPreference: input.genderPreference ?? null,
       status: (input.scribeId ? "assigned" : "open") as "assigned" | "open",

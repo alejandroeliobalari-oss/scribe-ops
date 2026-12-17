@@ -62,6 +62,7 @@ async function listViews(d: DB, orgId: string, scope?: SQL): Promise<WeeklyPatte
       endTime: t.endTime,
       validFrom: t.validFrom,
       validUntil: t.validUntil,
+      remote: t.remote,
     })
     .from(t)
     .innerJoin(schema.providers, eq(schema.providers.id, t.providerId))

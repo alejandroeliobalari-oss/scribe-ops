@@ -22,6 +22,8 @@ import { assistantRoutes } from "./routes/assistant";
 import { taskRoutes } from "./routes/tasks";
 import { sheetRoutes } from "./routes/sheets";
 import { whatsappRoutes, whatsappWebhook } from "./routes/whatsapp";
+import { portalShiftToolRoutes, publicEmergencyRoutes, shiftToolRoutes, smsWebhook } from "./routes/shift-tools";
+import "./shift-tools/subscribers";
 import { messageRoutes, myNoticeRoutes } from "./routes/messages";
 import { shiftCommentRoutes } from "./routes/shift-comments";
 import { chatRoutes } from "./routes/chat";
@@ -42,6 +44,7 @@ import { BOOKING_READ, BOOKING_WRITE, SIGN_IN, rateLimit } from "./ops/rate-limi
 import { runNightlyOps } from "./ops/cron";
 import { kudosRoutes } from "./routes/kudos";
 import { feedRoutes } from "./portal/feed";
+import { planningRoutes } from "./routes/planning";
 import { calendarRoutes } from "./routes/calendar";
 import { coverageRoutes } from "./routes/coverage";
 import { coveragePortalRoutes } from "./routes/coverage-portal";
@@ -107,6 +110,8 @@ app.post("/api/public/*", rateLimit(BOOKING_WRITE));
 app.route("/auth", authRoutes);
 /** WhatsApp Business number webhook (public, signed by Meta; off until configured). */
 app.route("/webhooks/whatsapp", whatsappWebhook);
+/** Inbound texts for Reply YES (public, signed by Twilio or Telnyx; 404 until texts are configured, docs/adr/0026). */
+app.route("/webhooks/sms", smsWebhook);
 
 /** Live sync: one WebSocket per client, fanned out by the org's LiveHub. */
 app.get("/live", requireUser(), (c) => hubFor(c.env, c.var.user.orgId).fetch(c.req.raw));
@@ -135,6 +140,7 @@ const api = new Hono<AppEnv>()
   .route("/whatsapp", whatsappRoutes)
   // Before /portal so the portal's own routes don't shadow it (workstream 4).
   .route("/portal/coverage", coveragePortalRoutes)
+  .route("/portal/shift-tools", portalShiftToolRoutes)
   // Chat (docs/adr/0024): the same routes for the portal and the admin app.
   .route("/portal/chat", chatRoutes)
   .route("/chat", chatRoutes)
@@ -164,6 +170,8 @@ const api = new Hono<AppEnv>()
   .route("/payroll", payrollRoutes)
   .route("/people", peopleRoutes)
   .route("/provider-tools", providerToolRoutes)
+  .route("/shift-tools", shiftToolRoutes)
+  .route("/public/emergency", publicEmergencyRoutes)
   .route("/public", publicProviderRoutes)
   // Workstream 5 round two: people, training and quality (docs/adr/0029)
   .route("/talent", talentRoutes)
@@ -172,7 +180,9 @@ const api = new Hono<AppEnv>()
   .route("/admin-health", adminHealthRoutes)
   // Round two, workstream 6: providers, clients and reports (docs/adr/0030)
   .route("/client-reports", clientReportRoutes)
-  .route("/clients", clientRoutes);
+  .route("/clients", clientRoutes)
+  // Round two, workstream 1: scheduling and calendar (docs/adr/0025)
+  .route("/planning", planningRoutes);
 app.route("/api", api);
 
 export type Api = typeof api;

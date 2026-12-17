@@ -30,6 +30,7 @@ import { cn } from "@/lib/utils";
 import { AnnouncementComposer } from "@/features/open-shifts/announcement-composer";
 import { useAnnounceFromLink } from "@/features/notifications/announcement-extras";
 import { SmartAssignButton } from "@/features/open-shifts/smart-assign";
+import { OpenReasonSelect, PartBadge, WaitlistBadge } from "@/features/open-shifts/shift-tools";
 import { errorMessage, useDropRequests, useOpenShiftActions, useOpenShifts, useShiftRequests } from "@/features/open-shifts/api";
 
 export function AdminOpenShiftsPage() {
@@ -227,8 +228,10 @@ function OpenShiftRow({
           <div className="text-muted-foreground text-xs">
             {s.providerName} · {s.siteName}
           </div>
-          {(hasPerks(s) || s.coverageOwner) && (
-            <div className="mt-1 flex flex-wrap gap-1.5">
+          {(hasPerks(s) || s.coverageOwner || s.openReason || !!s.waitlist) && (
+            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+              <OpenReasonSelect shift={s} />
+              <WaitlistBadge shift={s} />
               {s.coverageOwner && (
                 <Badge variant="outline" title="Advance time off: this person finds coverage">
                   <UserCheck /> {s.coverageOwner} finding coverage
@@ -298,6 +301,7 @@ function OpenShiftRow({
                 <span className="text-muted-foreground ml-2 text-xs" title={new Date(r.createdAt).toLocaleString()}>
                   asked {timeAgo(r.createdAt)}
                 </span>
+                <PartBadge request={r} timezone={s.siteTimezone} />
                 <ShiftWarnings warnings={r.warnings} className="mt-1" />
               </span>
               <span className="flex gap-1.5">
@@ -312,9 +316,13 @@ function OpenShiftRow({
                 <Button
                   size="sm"
                   loading={actions.approveRequest.isPending && actions.approveRequest.variables === r.id}
-                  onClick={() => actions.approveRequest.mutate(r.id, { onSuccess: () => toast(`Assigned to ${r.scribeName}`) })}
+                  onClick={() =>
+                    actions.approveRequest.mutate(r.id, {
+                      onSuccess: () => toast(r.part ? `Split: ${r.scribeName} has their part, the rest stays open` : `Assigned to ${r.scribeName}`),
+                    })
+                  }
                 >
-                  Assign {r.scribeName.split(" ")[0]}
+                  {r.part ? "Approve part" : `Assign ${r.scribeName.split(" ")[0]}`}
                 </Button>
               </span>
             </li>

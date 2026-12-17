@@ -7,7 +7,7 @@
  * days a Closure covers are marked (SCH4, SCH5).
  */
 import { useState } from "react";
-import { BadgeDollarSign, CalendarOff, CalendarPlus, Check, FileCheck2, Plus, Repeat } from "lucide-react";
+import { BadgeDollarSign, CalendarOff, CalendarPlus, Check, FileCheck2, House, Plus, Repeat } from "lucide-react";
 import type { ClosureView, ShiftView } from "@scribe-ops/shared";
 import { addDays, closureCovers, describeClosure, describeIncentive } from "@scribe-ops/shared";
 import { EmptyState } from "@/components/empty-state";
@@ -74,7 +74,7 @@ function useDrop(onDrop: (shiftId: string) => void) {
 }
 
 function shiftPerks(s: ShiftView): string {
-  return [s.incentiveCents ? describeIncentive(s) : null, s.precharted ? "precharted" : null].filter(Boolean).join(", ");
+  return [s.incentiveCents ? describeIncentive(s) : null, s.precharted ? "precharted" : null, s.remote ? "remote" : null].filter(Boolean).join(", ");
 }
 
 function ShiftChip({ shift, actions, compact }: { shift: ShiftView; actions: ShiftActions; compact?: "site" | "provider" }) {
@@ -87,6 +87,7 @@ function ShiftChip({ shift, actions, compact }: { shift: ShiftView; actions: Shi
   return (
     <button
       type="button"
+      data-shift-id={shift.id}
       onClick={click}
       draggable={!cancelled && !actions.selecting}
       onDragStart={(e) => {
@@ -94,7 +95,6 @@ function ShiftChip({ shift, actions, compact }: { shift: ShiftView; actions: Shi
         e.dataTransfer.effectAllowed = "move";
       }}
       aria-pressed={actions.selecting ? isSelected : undefined}
-      data-shift-id={shift.id}
       className={cn(
         "bg-card hover:border-foreground/25 focus-visible:ring-ring/50 relative w-full rounded-md border border-l-[3px] px-2 py-1.5 text-left text-xs outline-none transition-colors focus-visible:ring-[3px]",
         !cancelled && !actions.selecting && "cursor-grab active:cursor-grabbing",
@@ -118,6 +118,7 @@ function ShiftChip({ shift, actions, compact }: { shift: ShiftView; actions: Shi
         {shift.patternId && <Repeat className="text-muted-foreground size-3 shrink-0" aria-hidden />}
         {shift.incentiveCents ? <BadgeDollarSign className="text-success size-3.5 shrink-0" aria-hidden /> : null}
         {shift.precharted && <FileCheck2 className="text-info size-3.5 shrink-0" aria-hidden />}
+        {shift.remote && <House className="text-muted-foreground size-3.5 shrink-0" aria-hidden />}
       </div>
       {/* The chip's own text is its accessible name, with hidden commas, so voice control users can say what they see (WCAG 2.5.3). */}
       {compact !== "site" && <div className="truncate">{shift.providerName}<span className="sr-only">, </span></div>}

@@ -31,7 +31,7 @@ const DAY_MS = 86_400_000;
  * A candidate Shift; siteId (when known) enables travel-time warnings, needs (the Shift's or
  * its Provider's language and gender preference) enables "needs" warnings.
  */
-type Candidate = WarningShift & { siteId?: string; needs?: ShiftNeeds; /** Per-division overtime limits (ADM7) follow the Provider's Division. */ providerId?: string };
+type Candidate = WarningShift & { siteId?: string; /** Virtual (remote) Shifts need no travel (SCH6). */ remote?: boolean; needs?: ShiftNeeds; /** Per-division overtime limits (ADM7) follow the Provider's Division. */ providerId?: string };
 
 /** A Provider's language and gender preference, with a Shift's own overrides when given. */
 export async function needsOf(d: DB, orgId: string, providerId: string | undefined, own: ShiftNeeds = {}): Promise<ShiftNeeds | undefined> {
@@ -54,11 +54,11 @@ async function travelMinutesOf(d: DB, orgId: string): Promise<number | null> {
  * Travel time (PRO7): back-to-back Shifts at different Sites with less than `minutes` between
  * them. Overlaps are conflicts already, so only gaps of 0 or more count.
  */
-export function travelWarnings(candidate: Candidate, others: (WarningShift & { siteId: string; siteName: string })[], minutes: number | null): ShiftWarning[] {
-  if (!minutes || !candidate.siteId) return [];
+export function travelWarnings(candidate: Candidate, others: (WarningShift & { siteId: string; siteName: string; remote?: boolean })[], minutes: number | null): ShiftWarning[] {
+  if (!minutes || !candidate.siteId || candidate.remote) return [];
   const out: ShiftWarning[] = [];
   for (const o of others) {
-    if (o.id === candidate.id || o.siteId === candidate.siteId) continue;
+    if (o.id === candidate.id || o.siteId === candidate.siteId || o.remote) continue;
     const gap = Math.min(
       ...[gapMinutes(o, candidate), gapMinutes(candidate, o)].filter((g) => g >= 0),
     );
@@ -84,6 +84,7 @@ async function loadShifts(d: DB, orgId: string, ids: string[]): Promise<Candidat
       endsAt: shifts.endsAt,
       tz: sites.timezone,
       siteId: shifts.siteId,
+      remote: shifts.remote,
       providerId: shifts.providerId,
       language: shifts.language,
       genderPreference: shifts.genderPreference,
@@ -100,6 +101,7 @@ async function loadShifts(d: DB, orgId: string, ids: string[]): Promise<Candidat
     endsAt: r.endsAt,
     timezone: r.tz || ORG_TIMEZONE,
     siteId: r.siteId,
+    remote: r.remote,
     providerId: r.providerId,
     needs: effectiveNeeds(r, { language: r.pLanguage, genderPreference: r.pGender }),
   }));
@@ -137,7 +139,7 @@ export async function warningsForCandidates(
   const [scribe, mine, off, limits, travel, weekly] = await Promise.all([
     d.select({ lda: scribes.lastDayAvailable, languages: scribes.languages, gender: scribes.gender }).from(scribes).where(and(eq(scribes.id, scribeId), eq(scribes.orgId, orgId))).get(),
     d
-      .select({ id: shifts.id, startsAt: shifts.startsAt, endsAt: shifts.endsAt, tz: sites.timezone, provider: providers.name, siteId: shifts.siteId, siteName: sites.name })
+      .select({ id: shifts.id, startsAt: shifts.startsAt, endsAt: shifts.endsAt, tz: sites.timezone, provider: providers.name, siteId: shifts.siteId, siteName: sites.name, remote: shifts.remote })
       .from(shifts)
       .innerJoin(sites, eq(sites.id, shifts.siteId))
       .innerJoin(providers, eq(providers.id, shifts.providerId))
@@ -164,7 +166,7 @@ export async function warningsForCandidates(
   ]);
   const otherShifts = mine.map((s) => {
     const timezone = s.tz || ORG_TIMEZONE;
-    return { id: s.id, startsAt: s.startsAt, endsAt: s.endsAt, timezone, label: `${s.provider}, ${shiftWhen(s.startsAt, timezone)}`, siteId: s.siteId, siteName: s.siteName };
+    return { id: s.id, startsAt: s.startsAt, endsAt: s.endsAt, timezone, label: `${s.provider}, ${shiftWhen(s.startsAt, timezone)}`, siteId: s.siteId, siteName: s.siteName, remote: s.remote };
   });
   const divisionLimits = await divisionLimitsFor(env, orgId, candidates, limits);
   for (const candidate of candidates) {

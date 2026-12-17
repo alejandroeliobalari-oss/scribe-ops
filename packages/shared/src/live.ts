@@ -48,6 +48,8 @@ export const LIVE_ENTITIES = [
   "messaging",
   /** Coverage: Shift Swaps, the Standby list, pairing preferences, auto-drafts and Settings > Coverage (docs/adr/0015). */
   "coverage",
+  /** Day Notes and the Daily Ops Log (round two, workstream 1). */
+  "day_note",
   /** Admin and reliability (round two, workstream 8): data health, settings history, access review, handovers, jobs and usage. */
   "admin_health",
   /** Scribe Change Requests (docs/adr/0023). */

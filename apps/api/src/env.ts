@@ -29,6 +29,8 @@ export interface Bindings {
   TWILIO_ACCOUNT_SID?: string;
   TWILIO_AUTH_TOKEN?: string;
   SMS_FROM_NUMBER?: string;
+  /** Telnyx only: the account public key (base64) that signs inbound text webhooks (Reply YES, docs/adr/0026). */
+  TELNYX_PUBLIC_KEY?: string;
   /** WhatsApp Business number (off until Ale turns it on): Meta app secret, webhook verify token, Graph API token, phone number id. */
   WHATSAPP_APP_SECRET?: string;
   WHATSAPP_VERIFY_TOKEN?: string;

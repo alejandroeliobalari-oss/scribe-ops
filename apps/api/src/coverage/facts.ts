@@ -5,6 +5,7 @@
  */
 import { and, eq, gte, inArray, isNotNull, lte, ne, sql } from "drizzle-orm";
 import {
+  COMMUTE_SAME_DAY_HOURS,
   homeDivision,
   pickupBlock,
   rankCandidates,
@@ -20,6 +21,7 @@ import type { Bindings } from "../env";
 import { ORG_TIMEZONE, dateIn } from "../assistant/util";
 import { shiftWhen } from "../activity/record";
 import { getScheduleSettings } from "../shifts/warnings";
+import { commuteMiles } from "../shift-tools/commute";
 
 const { shifts, sites, providers, scribes, timeOffRequests: tor } = schema;
 const DAY = 86_400_000;
@@ -66,7 +68,7 @@ export async function loadRanker(env: Bindings, orgId: string, targets: TargetSh
 
   const [people, assigned, off, limits, trainings, pairs, homes, standby, prefs, requests] = await Promise.all([
     d
-      .select({ id: scribes.id, name: scribes.name, active: scribes.active, soloFrom: scribes.soloFrom, onProbation: scribes.onProbation, lda: scribes.lastDayAvailable })
+      .select({ id: scribes.id, name: scribes.name, active: scribes.active, soloFrom: scribes.soloFrom, onProbation: scribes.onProbation, lda: scribes.lastDayAvailable, isFloat: scribes.isFloat })
       .from(scribes)
       .where(and(eq(scribes.orgId, orgId), eq(scribes.active, true))),
     d
@@ -116,6 +118,8 @@ export async function loadRanker(env: Bindings, orgId: string, targets: TargetSh
       : Promise.resolve([]),
   ]);
 
+  // Commute (PRO7): miles from each Scribe's home ZIP to each target Site, when both are known.
+  const milesTo = await commuteMiles(env, orgId, [...new Set(targets.map((t) => t.siteId))]);
   const today = dateIn(new Date());
   const mineBy = new Map<string, WarningShift[]>();
   for (const s of assigned) {
@@ -164,9 +168,12 @@ export async function loadRanker(env: Bindings, orgId: string, targets: TargetSh
             weekHours,
             homeDivisionId: home.get(p.id) ?? null,
             requested: asked.has(`${t.id}|${p.id}`),
+            isFloat: p.isFloat,
+            commuteMiles: milesTo(p.id, t.siteId),
           };
         });
-      return rankCandidates(facts, { providerName: t.providerName, divisionId: t.divisionId });
+      const sameDay = Date.parse(t.startsAt) - Date.now() <= COMMUTE_SAME_DAY_HOURS * 3_600_000;
+      return rankCandidates(facts, { providerName: t.providerName, divisionId: t.divisionId, sameDay });
     },
   };
 }

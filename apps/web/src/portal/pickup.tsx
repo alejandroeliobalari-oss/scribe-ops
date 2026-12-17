@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { fmtDay, fmtShiftWhen, useLocale, useT } from "@/lib/i18n";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { portalError, usePickups, usePortalActions, useProfile } from "./api";
+import { FollowProviderButton, PartialPickupButton, PickupBadges } from "./shift-tools";
 
 export function PickupPage() {
   const t = useT();
@@ -81,6 +82,7 @@ function Row({ shift: s, actions, prefs }: { shift: PortalPickup; actions: Retur
               </Badge>
             )
           )}
+          <PickupBadges shift={s} />
           {fit?.stated && fit.score === 1 && (
             <Badge variant="success" title={t("Matches the days, sites and hours you prefer")}>
               <Heart /> {t("Fits your preferences")}
@@ -98,7 +100,11 @@ function Row({ shift: s, actions, prefs }: { shift: PortalPickup; actions: Retur
         <PostNote note={s.postNote} />
         <ShiftWarnings warnings={s.warnings} className="mt-1.5" />
       </div>
-      <PickupAction shift={s} actions={actions} />
+      <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
+        <FollowProviderButton shift={s} />
+        {!s.myRequest && <PartialPickupButton shift={s} disabled={s.warnings.some((w) => w.kind === "conflict" || w.kind === "needs")} />}
+        <PickupAction shift={s} actions={actions} />
+      </div>
     </div>
   );
 }

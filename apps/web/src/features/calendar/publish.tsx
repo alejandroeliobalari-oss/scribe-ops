@@ -19,6 +19,7 @@ import { api, get, post } from "@/lib/api";
 import { liveKey } from "@/lib/live";
 import { errorMessage, formatDay, todayLocal } from "./lib";
 import { usePublishing, useRefreshShifts } from "./api";
+import { PrePublishCheck } from "./publish-check";
 
 const nice = (d: string) => formatDay(d, { month: "short", day: "numeric", year: "numeric" });
 
@@ -43,8 +44,8 @@ export function PublishBar() {
         )}
       </span>
       {canPublish ? (
-        <Button size="sm" onClick={() => setOpen(true)} disabled={!s.draftCount}>
-          <Send /> Publish…
+        <Button size="sm" onClick={() => setOpen(true)}>
+          <Send /> {s.draftCount ? "Publish…" : "Send changes…"}
         </Button>
       ) : (
         <span className="text-muted-foreground text-xs">A senior manager publishes the schedule.</span>
@@ -58,6 +59,7 @@ function PublishDialog({ open, state, onClose }: { open: boolean; state: Publish
   const toast = useToast();
   const refresh = useRefreshShifts();
   const suggested = () => {
+    if (!state.draftCount && state.publishedThrough) return state.publishedThrough;
     const after = addDays(state.publishedThrough ?? todayLocal(), 1);
     const eom = endOfMonth(after);
     return state.lastDraftDate && state.lastDraftDate < eom ? state.lastDraftDate : eom;
@@ -74,7 +76,13 @@ function PublishDialog({ open, state, onClose }: { open: boolean; state: Publish
   const publish = useMutation({
     mutationFn: () => post<PublishResult>("/api/calendar/publish", { through }),
     onSuccess: (r) => {
-      toast(r.published ? `Published ${r.published} shifts. ${r.scribesNotified} scribes were told.` : "Nothing to publish up to that date.");
+      toast(
+        r.published
+          ? `Published ${r.published} shifts. ${r.scribesNotified} scribes were told what changed.`
+          : r.scribesNotified
+            ? `No new shifts. ${r.scribesNotified} scribes were told what changed.`
+            : "Nothing new and nothing changed, so no one was told.",
+      );
       refresh();
       onClose();
     },
@@ -83,9 +91,11 @@ function PublishDialog({ open, state, onClose }: { open: boolean; state: Publish
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()} aria-labelledby="publish-title" className="sm:max-w-md">
       <DialogHeader>
-        <DialogTitle id="publish-title">Publish the schedule</DialogTitle>
+        <DialogTitle id="publish-title">{state.draftCount ? "Publish the schedule" : "Send schedule changes"}</DialogTitle>
         <DialogDescription>
-          Draft shifts up to this date become visible to scribes at once. Each scribe gets one notification, and open shifts go up for pickup. Later shifts stay drafts.
+          {state.draftCount
+            ? "Draft shifts up to this date become visible to scribes at once. Each scribe gets one notice with only what's new or changed for them, and open shifts go up for pickup. Later shifts stay drafts."
+            : "No new drafts. Each scribe whose shifts changed since the last publish gets one notice with only those changes. Scribes with no changes hear nothing."}
         </DialogDescription>
       </DialogHeader>
       <form
@@ -99,10 +109,13 @@ function PublishDialog({ open, state, onClose }: { open: boolean; state: Publish
           <Label htmlFor="publish-through">Publish through</Label>
           <Input id="publish-through" type="date" required min={todayLocal()} value={through} onChange={(e) => setThrough(e.target.value)} />
         </div>
+        {open && through && state.draftCount > 0 && <PrePublishCheck through={through} onGo={onClose} />}
         {error && <p className="text-destructive text-sm" role="alert">{error}</p>}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-          <Button type="submit" loading={publish.isPending}>Publish through {through ? formatDay(through, { month: "short", day: "numeric" }) : "…"}</Button>
+          <Button type="submit" loading={publish.isPending}>
+            {state.draftCount ? "Publish" : "Send changes"} through {through ? formatDay(through, { month: "short", day: "numeric" }) : "…"}
+          </Button>
         </DialogFooter>
       </form>
     </Dialog>

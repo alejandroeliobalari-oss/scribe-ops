@@ -39,7 +39,7 @@ A ScribeAmerica employee who documents for a Provider during a Shift. Signs in w
 _Avoid_: Employee, staff, user
 
 **Provider**:
-A clinician a Scribe works for. Never signs in to the app.
+A clinician a Scribe works for. Never signs in to the app. May have a first and last day (Provider Dates): no Shifts are made for them outside those days (docs/adr/0025).
 _Avoid_: Doctor, physician, client
 
 **Scribe Portal**:
@@ -110,6 +110,22 @@ _Avoid_: Blackout (that is a Blackout Date, when time off can't be planned), exc
 **Draft Shift**:
 A Shift on a date after the schedule's "published through" date. Only managers see it until they Publish the schedule, which tells Scribes once (docs/adr/0013).
 _Avoid_: Tentative shift, hidden shift
+
+**Virtual Shift**:
+A Shift (or every Shift of a Weekly Pattern) the Scribe works remotely, from home. It still has a Provider, Site and Division, but no travel time between Sites, no Site Training check and no clock-in location check. Shown in the app as "Virtual (remote) shift" (docs/adr/0025).
+_Avoid_: Online shift, home shift, telehealth shift
+
+**Day Note**:
+A manager-only note on one calendar day, for everyone or for one Division ("Dr. Lee in surgery AM"). Never patient information (docs/adr/0025).
+_Avoid_: Calendar comment (that is a Shift Comment), memo
+
+**Ops Log**:
+A Division's running log for one day, for its managers: who called, what was covered, what's pending. Entries keep their author and time (docs/adr/0025).
+_Avoid_: Daily report, journal
+
+**Pre-publish Check**:
+One report across the Draft Shifts before Publish: double bookings, time off, untrained Sites, overtime, do-not-pair and closed days. Publishing is never blocked by it (docs/adr/0025).
+_Avoid_: Validation, audit
 
 **Shift Preset**:
 A saved one-off Shift shape (name, times, optionally Site and Provider), such as "Half day AM", to add in one tap.
@@ -224,6 +240,29 @@ _Avoid_: Briefing
 A Scribe's private iCalendar feed URL that Google or Apple Calendar subscribes to. Anyone with the link can read it; resetting it revokes the old one.
 _Avoid_: Calendar sync, export
 
+**Open Reason**:
+Why a Shift is open: Call-out, Time off, Departure (the regular Scribe left), New provider or Other. Roster fills it in when it can tell; a manager can change it. Coverage counts open shifts by reason.
+_Avoid_: Gap cause
+
+**Pickup Waitlist**:
+Scribes whose request for a Shift lost. If that Shift opens again, they get it first and alone for a short hold (60 minutes by default), before everyone else hears.
+_Avoid_: Queue, backup list
+
+**Partial Pickup**:
+A Scribe asks for only part of an Open Shift (at least 2 hours). When approved, the Shift is split and the rest stays open.
+_Avoid_: Half shift
+
+**Float Scribe**:
+A Scribe who works across Divisions. Smart Assign ranks them first when a Division's own Scribes can't take a Shift.
+_Avoid_: Floater, PRN
+
+**Follow**:
+A Scribe following a Provider or Site hears about its Open Shifts sooner (up to 60 days ahead) and can choose to hear about nothing else.
+_Avoid_: Subscribe, favorite
+
+**Reply YES**:
+Answering an urgent Open Shift text with YES to claim or request it. Works only when texting is on.
+
 ## Communication
 
 **Announcement**:
@@ -313,6 +352,14 @@ _Avoid_: Error, failure
 **Email Template**:
 Reusable subject and body text, with placeholders, that the Admin manages and edits. Provider Notices, Shift Reminders and booking invites each use a fixed Email Template; the rest are for emails the Admin sends by hand.
 _Avoid_: Canned response, snippet, macro
+
+**Running Late**:
+A Scribe telling their managers they'll be 5, 10, 15 or 30+ minutes late to today's Shift, from the portal. It can also email the clinic's contacts.
+_Avoid_: Tardy notice
+
+**Site Emergency**:
+A Site closed for today (power outage, weather). Roster records a Closure, cancels that day's Shifts there, tells the Scribes and Providers, and shows who has read it.
+_Avoid_: Shutdown, incident
 
 ## Assistant
 

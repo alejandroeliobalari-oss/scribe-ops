@@ -5,6 +5,7 @@
 import { z } from "zod";
 import { describeIncentive, FillMode, formatIncentive, RequestStatus } from "./domain";
 import { ShiftWarning } from "./activity";
+import { OpenReason } from "./shift-tools";
 
 const id = z.string().min(1);
 
@@ -41,10 +42,16 @@ export const OpenShiftView = z.object({
   incentiveCents: z.number().nullable(),
   incentiveNote: z.string().nullable(),
   precharted: z.boolean(),
+  /** Virtual (remote) Shift (SCH6). */
+  remote: z.boolean().optional(),
   /** Set for a Posted Shift: still assigned to this Scribe until someone takes it. */
   postedBy: z.object({ scribeId: id, name: z.string() }).nullable(),
   /** Advance time off: the Chief Scribe responsible for finding coverage. */
   coverageOwner: z.string().nullable(),
+  /** Why it's open (OPE7, managers only). */
+  openReason: OpenReason.optional(),
+  /** Scribes on its Pickup Waitlist (OPE6, managers only). */
+  waitlist: z.number().optional(),
 }).merge(ShiftDetails);
 export type OpenShiftView = z.infer<typeof OpenShiftView>;
 
@@ -58,6 +65,8 @@ export const ShiftRequestView = z.object({
   createdAt: z.string(),
   /** Conflicts, time off and overtime if this Scribe got the Shift. */
   warnings: z.array(ShiftWarning).default([]),
+  /** Partial Pickup (OPE11): the part the Scribe offers to take; null = the whole Shift. */
+  part: z.object({ startsAt: z.string(), endsAt: z.string() }).nullable().optional(),
 });
 export type ShiftRequestView = z.infer<typeof ShiftRequestView>;
 
@@ -92,6 +101,8 @@ export const PortalShift = z.object({
   incentiveCents: z.number().nullable(),
   incentiveNote: z.string().nullable(),
   precharted: z.boolean(),
+  /** Virtual (remote) Shift (SCH6). */
+  remote: z.boolean().optional(),
   /** The Time Off Request this Shift is posted for, if any. */
   timeOff: z.object({ id, status: z.enum(["finding_coverage", "pending_leave", "approved", "withdrawn", "denied"]) }).nullable(),
 }).merge(ShiftDetails);
@@ -102,6 +113,10 @@ export const PortalPickup = OpenShiftView.extend({
   myRequest: z.object({ id, status: RequestStatus }).nullable(),
   /** What taking it would mean for me: a conflict blocks it; overtime and time off only warn. */
   warnings: z.array(ShiftWarning).default([]),
+  /** Pickup Waitlist (OPE6): I'm waitlisted and it's mine to take first until this time. */
+  firstChanceUntil: z.string().nullable().optional(),
+  /** I follow its Provider or Site (OPE5). */
+  followed: z.boolean().optional(),
 });
 export type PortalPickup = z.infer<typeof PortalPickup>;
 
@@ -163,7 +178,7 @@ export type AnnouncementShift = Pick<
   OpenShiftView,
   "startsAt" | "endsAt" | "siteTimezone" | "siteName" | "providerName" | "fillMode"
 > &
-  Partial<Pick<OpenShiftView, "incentiveCents" | "incentiveNote" | "precharted" | "language" | "genderPreference" | "personalIncentiveCents" | "postNote">> & {
+  Partial<Pick<OpenShiftView, "incentiveCents" | "incentiveNote" | "precharted" | "remote" | "language" | "genderPreference" | "personalIncentiveCents" | "postNote">> & {
     postedBy?: { name: string } | null;
   };
 
@@ -178,6 +193,7 @@ export function shiftPerks(s: {
   incentiveCents?: number | null;
   incentiveNote?: string | null;
   precharted?: boolean;
+  remote?: boolean;
   personalIncentiveCents?: number | null;
   personalFrom?: string | null;
   language?: string | null;
@@ -191,6 +207,7 @@ export function shiftPerks(s: {
     bonus ? `💵 ${bonus}` : null,
     personal,
     s.precharted ? "precharted" : null,
+    s.remote ? "🏠 remote" : null,
     s.language ? `🗣 ${s.language}` : null,
     s.genderPreference ? GENDER_TEXT[s.genderPreference] : null,
   ]

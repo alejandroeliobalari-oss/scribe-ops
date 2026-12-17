@@ -2,8 +2,8 @@
  * Daily calendar job (GENERATOR_CRON): runs the Shift generator, then reminds managers about
  * regular schedules that end soon (SCH15). Owned by workstream 3: Calendar and scheduling.
  */
-import { and, eq, gte, inArray, isNull, lte } from "drizzle-orm";
-import { PATTERN_EXPIRY_NOTICE_DAYS, addDays, describeRepeat } from "@scribe-ops/shared";
+import { and, eq, gte, inArray, isNotNull, isNull, lte, or } from "drizzle-orm";
+import { PATTERN_EXPIRY_NOTICE_DAYS, addDays, describeRepeat, shortDay } from "@scribe-ops/shared";
 import { db, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { dateIn } from "../assistant/util";
@@ -13,6 +13,45 @@ import { generateAll } from "./generate";
 export async function runGeneratorCron(env: Bindings, now = new Date()): Promise<void> {
   await generateAll(db(env.DB), undefined, now);
   await remindEndingPatterns(env, now);
+  await tellScribesProviderEnding(env, now);
+}
+
+/** Regular Scribes hear this many days before their Provider's last day (PRO5). */
+export const PROVIDER_ENDING_NOTICE_DAYS = 14;
+
+/**
+ * Provider end dates (PRO5, docs/adr/0025): the regular Scribes of a Provider whose last day is
+ * within 14 days get one notice. One query for every org, one notify per Provider; deduped.
+ */
+export async function tellScribesProviderEnding(env: Bindings, now = new Date()): Promise<number> {
+  const d = db(env.DB);
+  const today = dateIn(now);
+  const p = schema.weeklyPatterns;
+  const pr = schema.providers;
+  const rows = await d
+    .select({ orgId: pr.orgId, providerId: pr.id, provider: pr.name, endDate: pr.endDate, scribeId: p.scribeId })
+    .from(pr)
+    .innerJoin(p, eq(p.providerId, pr.id))
+    .where(and(gte(pr.endDate, today), lte(pr.endDate, addDays(today, PROVIDER_ENDING_NOTICE_DAYS)), isNotNull(p.scribeId), or(isNull(p.validUntil), gte(p.validUntil, today))));
+  const byProvider = new Map<string, { orgId: string; provider: string; endDate: string; scribeIds: Set<string> }>();
+  for (const r of rows) {
+    const g = byProvider.get(r.providerId) ?? { orgId: r.orgId, provider: r.provider, endDate: r.endDate!, scribeIds: new Set<string>() };
+    g.scribeIds.add(r.scribeId!);
+    byProvider.set(r.providerId, g);
+  }
+  let sent = 0;
+  for (const [providerId, g] of byProvider) {
+    sent += await notify(env, {
+      orgId: g.orgId,
+      to: { scribeIds: [...g.scribeIds] },
+      kind: "provider_ending",
+      title: `${g.provider}'s last day is ${shortDay(g.endDate)}`,
+      body: "Your regular shifts with them stop after that day. Your Chief Scribe will talk to you about what's next.",
+      link: "/",
+      dedupeKey: `provider-ending:${providerId}:${g.endDate}`,
+    });
+  }
+  return sent;
 }
 
 /**

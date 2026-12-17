@@ -3,7 +3,7 @@
  * Personal Incentive (their own money, styled apart from company bonuses), Precharted, and
  * the Provider's language and gender preference (information only, docs/adr/0012).
  */
-import { BadgeDollarSign, FileCheck2, HandCoins, Languages, MessageSquareText, UserRound } from "lucide-react";
+import { BadgeDollarSign, FileCheck2, HandCoins, House, Languages, MessageSquareText, UserRound } from "lucide-react";
 import { describeIncentive, describePersonalIncentive, GENDER_PREFERENCE_LABEL } from "@scribe-ops/shared";
 import { Badge } from "@/components/ui/badge";
 
@@ -11,6 +11,8 @@ export interface PerkFields {
   incentiveCents: number | null;
   incentiveNote: string | null;
   precharted: boolean;
+  /** Virtual (remote) Shift (SCH6). */
+  remote?: boolean;
   personalIncentiveCents?: number | null;
   language?: string | null;
   genderPreference?: "female" | "male" | null;
@@ -36,6 +38,11 @@ export function ShiftPerks({ s, personalFrom }: { s: PerkFields; personalFrom?: 
           <FileCheck2 /> Precharted
         </Badge>
       )}
+      {s.remote && (
+        <Badge variant="secondary" title="Worked from home: no site to go to">
+          <House /> Remote
+        </Badge>
+      )}
       {s.language && (
         <Badge variant="secondary" title="Language the provider needs">
           <Languages /> {s.language}
@@ -51,7 +58,7 @@ export function ShiftPerks({ s, personalFrom }: { s: PerkFields; personalFrom?: 
 }
 
 export const hasPerks = (s: PerkFields) =>
-  !!(s.incentiveCents || s.precharted || s.personalIncentiveCents || s.language || s.genderPreference);
+  !!(s.incentiveCents || s.precharted || s.remote || s.personalIncentiveCents || s.language || s.genderPreference);
 
 /** The poster's note to whoever covers the Shift. */
 export function PostNote({ note }: { note: string | null | undefined }) {

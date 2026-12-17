@@ -58,6 +58,9 @@ export interface DirectoryProvider {
   language: string | null;
   genderPreference: "female" | "male" | null;
   documentCount: number;
+  /** Provider start and end dates (PRO5); null = open-ended. */
+  startDate: string | null;
+  endDate: string | null;
 }
 
 export interface PreferenceDocument {

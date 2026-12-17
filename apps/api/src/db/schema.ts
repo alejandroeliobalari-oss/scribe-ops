@@ -105,6 +105,9 @@ export const providers = sqliteTable("providers", {
   /** SHA-256 of the read-only schedule link's token (PRO5); null = no link. */
   shareTokenHash: text("share_token_hash"),
   shareTokenCreatedAt: text("share_token_created_at"),
+  /** Provider start and end dates (PRO5, docs/adr/0025): no Shifts are generated outside them; null = open-ended. */
+  startDate: text("start_date"),
+  endDate: text("end_date"),
   createdAt: createdAt(),
 });
 
@@ -152,6 +155,12 @@ export const scribes = sqliteTable(
     onboardingStageAt: text("onboarding_stage_at"),
     probationReason: text("probation_reason"),
     probationReviewOn: text("probation_review_on"),
+    /** Float Scribe (OPE8): works across Divisions; ranked first when a Division's own Scribes can't take a Shift. */
+    isFloat: integer("is_float", { mode: "boolean" }).notNull().default(false),
+    /** Home ZIP code only (PRO7), for distance to Sites in same-day Smart Assign. Never a street address. */
+    homeZip: text("home_zip"),
+    /** Open Shift alerts (OPE5): "all" eligible ones, or only for followed Providers and Sites. */
+    openShiftAlerts: text("open_shift_alerts", { enum: ["all", "followed"] }).notNull().default("all"),
     /** The Scribe hid their phone from other Scribes in the portal directory (docs/adr/0023). */
     phoneHidden: integer("phone_hidden", { mode: "boolean" }).notNull().default(false),
     createdAt: createdAt(),
@@ -196,6 +205,8 @@ export const weeklyPatterns = sqliteTable("weekly_patterns", {
   scribeId: text("scribe_id").references(() => scribes.id),
   validFrom: text("valid_from").notNull(),
   validUntil: text("valid_until"),
+  /** Virtual (remote) Shifts (SCH6, docs/adr/0025): every Shift it makes is remote. */
+  remote: integer("remote", { mode: "boolean" }).notNull().default(false),
   createdAt: createdAt(),
 });
 
@@ -246,6 +257,11 @@ export const shifts = sqliteTable(
     draft: integer("draft", { mode: "boolean" }).notNull().default(false),
     /** The Closure that cancelled this Shift; deleting the Closure restores it. */
     closureId: text("closure_id"),
+    /** Why it's open (OPE7, docs/adr/0026): stamped when it opens, or set by a manager. Null = work it out. */
+    openReason: text("open_reason", { enum: ["time_off", "call_out", "departure", "new_provider", "other"] }),
+    openReasonSource: text("open_reason_source", { enum: ["auto", "manager"] }),
+    /** Virtual (remote) Shift (SCH6, docs/adr/0025): worked from home; no travel time or clock-in location check. */
+    remote: integer("remote", { mode: "boolean" }).notNull().default(false),
     /** When a draft Shift was published (MET6, docs/adr/0030); null = visible since it was created. */
     publishedAt: text("published_at"),
     createdAt: createdAt(),
@@ -266,6 +282,9 @@ export const shiftRequests = sqliteTable("shift_requests", {
   shiftId: text("shift_id").notNull().references(() => shifts.id, { onDelete: "cascade" }),
   scribeId: text("scribe_id").notNull().references(() => scribes.id),
   status: requestStatus(),
+  /** Partial Pickup (OPE11): the part of the Shift the Scribe offers to take; null = all of it. */
+  partStartsAt: text("part_starts_at"),
+  partEndsAt: text("part_ends_at"),
   createdAt: createdAt(),
 });
 
@@ -1100,6 +1119,8 @@ export const coverageSettings = sqliteTable("coverage_settings", {
   callOutsOn: integer("call_outs_on", { mode: "boolean" }).notNull().default(true),
   /** Minutes the Chief Scribe has to answer a call-out before the Scribe is asked to attest and it posts. */
   callOutPromptMinutes: integer("call_out_prompt_minutes").notNull().default(30),
+  /** Pickup Waitlist (OPE6): minutes waitlisted Scribes have a reopened Shift to themselves. */
+  waitlistHoldMinutes: integer("waitlist_hold_minutes").notNull().default(60),
 });
 
 /**
@@ -1543,7 +1564,173 @@ export const providerPulses = sqliteTable(
   (t) => [uniqueIndex("provider_pulse_period_uq").on(t.providerId, t.period), uniqueIndex("provider_pulse_token_uq").on(t.tokenHash)],
 );
 
+// ---- Workstream round 2, WS1: scheduling and calendar (docs/adr/0025) ------------------------
+
+/**
+ * Day Notes (SCH9) and the Daily Ops Log (COM4): one model, two kinds. A "note" is one editable
+ * note per day for everyone (division_id "") or one Division; a "log" is an entry in a Division's
+ * ops log for that day (many per day). Managers only; never patient information (docs/adr/0004).
+ */
+export const dayNotes = sqliteTable(
+  "day_notes",
+  {
+    id: id(),
+    orgId: orgId(),
+    /** "YYYY-MM-DD", the org's calendar day. */
+    date: text("date").notNull(),
+    /** "" = every Division (notes only). */
+    divisionId: text("division_id").notNull().default(""),
+    kind: text("kind", { enum: ["note", "log"] }).notNull(),
+    body: text("body").notNull(),
+    authorUserId: text("author_user_id").references(() => users.id, { onDelete: "set null" }),
+    authorName: text("author_name").notNull(),
+    updatedAt: text("updated_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("day_notes_org_date_idx").on(t.orgId, t.date)],
+);
+
+/**
+ * What each Scribe was last told at a publish (SCH2): their Shifts from the publish day through
+ * `through`, as JSON, so the next publish can tell them only what changed.
+ */
+export const scheduleSnapshots = sqliteTable(
+  "schedule_snapshots",
+  {
+    orgId: orgId(),
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    through: text("through").notNull(),
+    shifts: text("shifts", { mode: "json" }).$type<{ id: string; startsAt: string; endsAt: string; siteId: string; providerId: string; tz: string }[]>().notNull(),
+    publishedAt: text("published_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.scribeId] })],
+);
+
+/** Suggested regular schedules (SCH8) a manager dismissed, by suggestion key, so they stay hidden. */
+export const patternSuggestionDismissals = sqliteTable(
+  "pattern_suggestion_dismissals",
+  {
+    orgId: orgId(),
+    key: text("key").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.key] })],
+);
+
 // ---------------------------------------------------------------------------
+// Open shifts and coverage, round two (workstream 2, docs/adr/0026)
+
+/** Running Late (OPE3): a Scribe said they'll be late to a Shift. One per Shift (the latest wins). */
+export const lateNotices = sqliteTable(
+  "late_notices",
+  {
+    id: id(),
+    orgId: orgId(),
+    shiftId: text("shift_id").notNull().references(() => shifts.id, { onDelete: "cascade" }),
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    /** 5, 10, 15 or 30 (= 30 or more). */
+    minutes: integer("minutes").notNull(),
+    clinicToldAt: text("clinic_told_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("late_notices_shift_uq").on(t.shiftId), index("late_notices_org_created_idx").on(t.orgId, t.createdAt)],
+);
+
+/** Follows (OPE5): a Scribe follows a Provider or a Site for open-shift alerts. */
+export const scribeFollows = sqliteTable(
+  "scribe_follows",
+  {
+    orgId: orgId(),
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: ["provider", "site"] }).notNull(),
+    targetId: text("target_id").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.scribeId, t.kind, t.targetId] }), index("scribe_follows_target_idx").on(t.orgId, t.kind, t.targetId)],
+);
+
+/**
+ * Pickup Waitlist (OPE6): Scribes whose request for a Shift lost. If the Shift opens again they
+ * are offered it first: offerUntil holds it for them alone.
+ */
+export const pickupWaitlist = sqliteTable(
+  "pickup_waitlist",
+  {
+    id: id(),
+    orgId: orgId(),
+    shiftId: text("shift_id").notNull().references(() => shifts.id, { onDelete: "cascade" }),
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    status: text("status", { enum: ["waiting", "offered", "done"] }).notNull().default("waiting"),
+    offeredAt: text("offered_at"),
+    offerUntil: text("offer_until"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("pickup_waitlist_uq").on(t.shiftId, t.scribeId), index("pickup_waitlist_due_idx").on(t.status, t.offerUntil)],
+);
+
+/** Centre of a US ZIP code (PRO7), looked up once and kept. Not org data: a public fact. */
+export const zipLocations = sqliteTable("zip_locations", {
+  zip: text("zip").primaryKey(),
+  latitude: real("latitude"),
+  longitude: real("longitude"),
+  /** False when the lookup found no such ZIP. */
+  found: integer("found", { mode: "boolean" }).notNull(),
+  fetchedAt: text("fetched_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+});
+
+/** Site Emergency (COM1): a Site closed for today, who was told, and who has read it. */
+export const siteEmergencies = sqliteTable(
+  "site_emergencies",
+  {
+    id: id(),
+    orgId: orgId(),
+    siteId: text("site_id").notNull().references(() => sites.id, { onDelete: "cascade" }),
+    /** Site-local date. */
+    date: text("date").notNull(),
+    message: text("message").notNull(),
+    closureId: text("closure_id").references(() => closures.id, { onDelete: "set null" }),
+    cancelled: integer("cancelled").notNull().default(0),
+    createdBy: text("created_by").notNull().references(() => users.id),
+    createdByName: text("created_by_name").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("site_emergencies_org_date_idx").on(t.orgId, t.date)],
+);
+
+export const siteEmergencyRecipients = sqliteTable(
+  "site_emergency_recipients",
+  {
+    emergencyId: text("emergency_id").notNull().references(() => siteEmergencies.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: ["scribe", "provider"] }).notNull(),
+    /** Scribe or Provider id. */
+    personId: text("person_id").notNull(),
+    name: text("name").notNull(),
+    /** Providers confirm on a link in the email: SHA-256 of its token. */
+    tokenHash: text("token_hash"),
+    unreachable: integer("unreachable", { mode: "boolean" }).notNull().default(false),
+    readAt: text("read_at"),
+  },
+  (t) => [primaryKey({ columns: [t.emergencyId, t.kind, t.personId] }), uniqueIndex("site_emergency_token_uq").on(t.tokenHash)],
+);
+
+/** Reply YES (COM6): an urgent Open Shift text sent to a Scribe, answerable for 12 hours. */
+export const smsOffers = sqliteTable(
+  "sms_offers",
+  {
+    id: id(),
+    orgId: orgId(),
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    shiftId: text("shift_id").notNull().references(() => shifts.id, { onDelete: "cascade" }),
+    /** E.164 number the text went to. */
+    phone: text("phone").notNull(),
+    sentAt: text("sent_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+    answeredAt: text("answered_at"),
+    outcome: text("outcome"),
+  },
+  (t) => [index("sms_offers_phone_idx").on(t.phone, t.sentAt)],
+);
+
 // Time off, attendance and payroll, round two (workstream 4, docs/adr/0028)
 
 /** Pay holidays (TIM4): days whose hours are flagged on the timesheet; also busy dates for OFF3 reminders. */
