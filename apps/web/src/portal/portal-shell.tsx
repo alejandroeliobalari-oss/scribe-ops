@@ -1,12 +1,12 @@
 /**
  * The scribe portal (docs/adr/0009): a deliberately small, phone-first surface, kept apart
- * from the admin app so it can later become simple iOS and Android apps. Four tabs: schedule,
- * pick up, time off and me. Text goes through t() (POR6); it works offline from the service
+ * from the admin app so it can later become simple iOS and Android apps. Five tabs: schedule,
+ * pick up, time off, time card (docs/adr/0018) and me. Text goes through t() (POR6); it works offline from the service
  * worker's copy of the schedule (MOB2), and first-time visitors get a short tour (POR12).
  */
 import { Suspense, useEffect, useState } from "react";
 import { NavLink, Outlet } from "react-router";
-import { CalendarDays, CalendarX, CircleUser, LogOut, Megaphone, WifiOff } from "lucide-react";
+import { CalendarDays, CalendarX, CircleUser, Clock, LogOut, Megaphone, WifiOff } from "lucide-react";
 import { NotificationBell } from "@/features/notifications/bell";
 import { PortalNotices } from "@/features/notifications/portal-notices";
 import { BrandMark } from "@/components/brand";
@@ -22,6 +22,7 @@ const TABS = [
   { to: "/", label: "Schedule", icon: CalendarDays },
   { to: "/open-shifts", label: "Pick up", icon: Megaphone },
   { to: "/time-off", label: "Time off", icon: CalendarX },
+  { to: "/time-card", label: "Time card", icon: Clock },
   { to: "/me", label: "Me", icon: CircleUser },
 ];
 
@@ -66,7 +67,7 @@ export function PortalShell() {
               end={tab.to === "/"}
               className={({ isActive }) =>
                 cn(
-                  "text-muted-foreground flex flex-1 items-center justify-center gap-1.5 border-b-2 border-transparent py-2.5 text-sm font-medium",
+                  "text-muted-foreground flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 border-b-2 border-transparent py-2 text-xs font-medium whitespace-nowrap sm:flex-row sm:gap-1.5 sm:py-2.5 sm:text-sm",
                   isActive && "border-primary text-foreground",
                 )
               }

@@ -14,12 +14,20 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
-    id: "2026-12-17.2",
+    id: "2026-12-17.3",
     title: "Reports and a Monday briefing",
     items: [
       { for: "managers", text: "Metrics compares Divisions, shows coverage per provider, call-out patterns, overtime and incentive spend, headcount and hours saved." },
       { for: "managers", text: "See expected gaps for the next 8 weeks and which open shifts are likely to go unfilled." },
       { for: "managers", text: "A Monday briefing email and a monthly report for leadership (Settings > Reports)." },
+    ],
+  },
+  {
+    id: "2026-12-17.2",
+    title: "Time card corrections",
+    items: [
+      { for: "scribes", text: "Missed a clock-in or clock-out? Send a correction from the new Time card tab. You'll get a reminder before each pay period closes." },
+      { for: "managers", text: "Time cards lists the corrections scribes send for your providers' shifts, to approve or deny." },
     ],
   },
   {

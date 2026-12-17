@@ -97,6 +97,9 @@ export const NOTIFICATION_KIND_LABELS: Partial<Record<NotificationKind, string>>
   swap: "Shift swaps",
   standby_call: "Standby requests",
   kudos: "Thank-yous",
+  time_card_correction: "Time card corrections to approve",
+  time_card_decided: "Time card correction decisions",
+  time_card_reminder: "Time card deadline reminders",
 };
 
 export const MANAGER_KINDS: NotificationKind[] = [
@@ -116,6 +119,7 @@ export const MANAGER_KINDS: NotificationKind[] = [
   "coverage_alert",
   "swap_requested",
   "pattern_ending",
+  "time_card_correction",
 ];
 export const SCRIBE_KINDS: NotificationKind[] = [
   "shift_added",
@@ -133,6 +137,8 @@ export const SCRIBE_KINDS: NotificationKind[] = [
   "swap",
   "standby_call",
   "kudos",
+  "time_card_decided",
+  "time_card_reminder",
 ];
 
 // ---------------------------------------------------------------------------

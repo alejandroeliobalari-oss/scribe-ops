@@ -1,0 +1,7 @@
+# Time card corrections go to the chief scribe, with reminders before the pay period cutoff
+
+Scribes fix missed or wrong clock punches from the portal's Time card tab: they pick a past Shift, enter the times they actually worked (Site-local, an out time at or before the in time is the next day), any unpaid break, a reason and an optional note behind the patient-info guard. The correction goes to the Chief Scribe of the Shift's Provider's Division and the senior roles, the same routing as time off, who approve or deny it with an optional note back. At most one waiting or approved correction per Shift. Shift details are copied in, so the record survives the Shift changing.
+
+Corrections are due by 11:59 pm (org time) on the last day of the pay period, using the pay period already in Settings > Time off (every 2 weeks from an anchor date; Ale confirmed every 2 weeks, 2026-12-17). Scribes who worked a Shift in the current period get a notify() reminder 2 days before the cutoff and at 8 am on cutoff day (Ale's choice; both editable on the Time cards page). The check runs in the existing hourly cron, so no new Cron Trigger is used.
+
+A correction sent after its period closed is still accepted and marked Late, because a missed punch still has to be paid; Ale (2026-12-17) said a late one requires a historical time card correction in Workday, so both the scribe and the chief see that note. Roster records the correction; payroll still happens in Workday. The attendance workstream's timesheet export reads approved corrections and lets them win over clock punches.

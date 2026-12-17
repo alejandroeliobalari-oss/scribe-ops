@@ -16,7 +16,7 @@ import { app } from "../index";
 import type { Bindings } from "../env";
 import { testD1 } from "./d1";
 
-const PREFIXES = ["org", "div", "pat", "prv", "scr", "shf", "site", "usr", "tsk", "act", "ntf", "tor", "doc", "eml", "tpl", "err"];
+const PREFIXES = ["org", "div", "pat", "prv", "scr", "shf", "site", "usr", "tsk", "act", "ntf", "tor", "tcc", "doc", "eml", "tpl", "err"];
 const toB = (sql: string) =>
   sql
     .replace(new RegExp(`'(${PREFIXES.join("|")})_([A-Za-z0-9_]+)'`, "g"), "'$1_b_$2'")
@@ -42,6 +42,7 @@ function extras(): string {
     `INSERT INTO activity_log (id, org_id, actor_type, actor_name, action, entity_type, summary) VALUES ('act_1', 'org_demo', 'system', 'Roster', 'x', 'other', 'Something happened');`,
     `INSERT INTO notifications (id, org_id, user_id, kind, title) VALUES ('ntf_1', 'org_demo', 'usr_admin', 'shift_added', 'Hello');`,
     `INSERT INTO time_off_requests (id, org_id, scribe_id, start_date, end_date, notice, status) VALUES ('tor_1', 'org_demo', 'scr_1', '2027-03-01', '2027-03-03', 'advance', 'approved');`,
+    `INSERT INTO time_card_corrections (id, org_id, scribe_id, site_timezone, work_date, scheduled_start, scheduled_end, clock_in, clock_out, reason, period_start, period_end) VALUES ('tcc_1', 'org_demo', 'scr_1', 'America/New_York', '2026-12-10', '08:00', '16:00', '08:00', '17:15', 'stayed_late', '2026-12-06', '2026-12-19');`,
     `INSERT INTO feature_flags (org_id, flag, division_id, enabled) VALUES ('org_demo', 'session_controls', 'div_north', 0);`,
     `INSERT INTO ops_errors (id, org_id, "where", message, signature, last_at) VALUES ('err_1', 'org_demo', 'api GET /x', 'boom', 'sig_' || 'org_demo', '2026-12-17T00:00:00Z');`,
   ].join("\n");

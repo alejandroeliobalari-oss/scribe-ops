@@ -81,6 +81,9 @@ const day = (offset: number, hh: string) => {
   ["shf_3", "prv_3", "site_central", "scr_3", 1, "assigned"],
   ["shf_4", "prv_4", "site_east", null, 2, "open"],
   ["shf_5", "prv_5", "site_north", "scr_5", 3, "assigned"],
+  // Already worked, so Sam has shifts to send time card corrections for (docs/adr/0018).
+  ["shf_6", "prv_1", "site_north", "scr_1", -2, "assigned"],
+  ["shf_7", "prv_1", "site_north", "scr_1", -4, "assigned"],
 ].forEach(([id, prv, site, scr, off, status]) =>
   out.push(insert("shifts", {
     id: id as string, org_id: org, provider_id: prv as string, site_id: site as string, scribe_id: scr as string | null,

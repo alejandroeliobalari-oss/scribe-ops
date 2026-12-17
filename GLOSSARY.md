@@ -111,6 +111,9 @@ _Avoid_: Bid, application
 An older, per-Shift ask to come off a Shift, sent before Time Off Requests existed. Only already-pending ones remain; on Admin approval the Shift becomes an Open Shift.
 _Avoid_: Cancellation, swap
 
+**Time Card Correction**:
+A Scribe's corrected in and out times (and unpaid break) for a past Shift, sent from the portal's Time card tab to the Chief Scribe of the Shift's Provider's Division. Due by 11:59 pm on the pay period's last day; one sent later is Late and needs a historical time card correction in Workday (docs/adr/0018).
+
 **Time Off Request**:
 A Scribe's ask for days off, under 30 days (longer is a leave of absence in Workday). Goes to the Chief Scribe of each affected Provider. **Advance** (at least 2 months' notice) is approved at once and its Shifts open for the Coverage Owner to fill; **Short Notice** (less, including same-day call-outs) posts the Shifts and is approved once other Scribes have taken them all (docs/adr/0012).
 _Avoid_: Drop, PTO, availability
