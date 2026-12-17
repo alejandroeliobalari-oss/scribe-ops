@@ -29,3 +29,4 @@ export * from "./people";
 export * from "./time-cards";
 export * from "./admin-tools";
 export * from "./scribe-profiles";
+export * from "./talent";

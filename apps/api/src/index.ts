@@ -61,6 +61,8 @@ import { attendanceRoutes, portalClockRoutes } from "./routes/attendance";
 import { peopleRoutes } from "./routes/people";
 import { providerToolRoutes, publicProviderRoutes } from "./routes/provider-tools";
 import { runAttendanceHourly, runPeopleDaily } from "./attendance/cron";
+import { portalTrainingRoutes, publicRatingRoutes, talentRoutes } from "./routes/talent";
+import { runTalentDaily, runTalentHourly } from "./talent/cron";
 
 export { LiveHub } from "./live/hub";
 
@@ -124,6 +126,7 @@ const api = new Hono<AppEnv>()
   .route("/portal/coverage", coveragePortalRoutes)
   .route("/portal/clock", portalClockRoutes)
   .route("/portal/time-cards", portalTimeCardRoutes)
+  .route("/portal/training", portalTrainingRoutes)
   .route("/portal", portalRoutes)
   .route("/team", teamRoutes)
   .route("/activity", activityRoutes)
@@ -147,7 +150,10 @@ const api = new Hono<AppEnv>()
   .route("/attendance", attendanceRoutes)
   .route("/people", peopleRoutes)
   .route("/provider-tools", providerToolRoutes)
-  .route("/public", publicProviderRoutes);
+  .route("/public", publicProviderRoutes)
+  // Workstream 5 round two: people, training and quality (docs/adr/0029)
+  .route("/talent", talentRoutes)
+  .route("/public/ratings", publicRatingRoutes);
 app.route("/api", api);
 
 export type Api = typeof api;
@@ -180,5 +186,8 @@ export default {
     // Attendance, people and providers (attendance/cron.ts): missed clock-ins hourly; reminders and the monthly pulse daily.
     if (event.cron === EMAIL_CRON) ctx.waitUntil(guarded(env, "cron attendance", () => runAttendanceHourly(env, new Date(event.scheduledTime))));
     if (event.cron === GENERATOR_CRON) ctx.waitUntil(guarded(env, "cron people", () => runPeopleDaily(env, new Date(event.scheduledTime))));
+    // People, training and quality (talent/cron.ts): trainer sign-off nudges hourly; coaching follow-ups and departed data cleanup daily.
+    if (event.cron === EMAIL_CRON) ctx.waitUntil(guarded(env, "cron trainer sign-off", () => runTalentHourly(env, new Date(event.scheduledTime))));
+    if (event.cron === GENERATOR_CRON) ctx.waitUntil(guarded(env, "cron talent", () => runTalentDaily(env, new Date(event.scheduledTime))));
   },
 } satisfies ExportedHandler<AppEnv["Bindings"]>;

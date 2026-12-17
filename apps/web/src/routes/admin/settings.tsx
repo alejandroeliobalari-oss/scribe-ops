@@ -20,6 +20,7 @@ import { CoverCard } from "@/features/admin-tools/cover-when-away";
 import { DivisionSettingsCard } from "@/features/admin-tools/division-settings-card";
 import { RulesCard } from "@/features/admin-tools/rules-card";
 import { AttendanceSettingsSection } from "@/features/attendance/settings-card";
+import { PeopleSettingsSection } from "@/features/talent/settings-card";
 
 export function SettingsPage() {
   const settings = useCan("settings");
@@ -43,6 +44,7 @@ export function SettingsPage() {
         </section>
       )}
       {settings && <AttendanceSettingsSection />}
+      {settings && <PeopleSettingsSection />}
       {settings && <EmailSettingsSection />}
       {settings && (
         <section className="space-y-4">

@@ -54,6 +54,26 @@ _Avoid_: Trainee, new hire
 A Scribe the Admin has barred from picking up shifts.
 _Avoid_: Suspended, flagged
 
+**Chart Audit**:
+A numeric score a manager gives a Scribe's charting, with an optional short note about the work. Never chart content or patient details.
+_Avoid_: Chart review, QA score
+
+**Provider Rating**:
+A Provider's 1 to 5 rating of a Scribe who worked with them that week, given from their read-only schedule link.
+_Avoid_: Review, feedback score
+
+**Trainer**:
+A Scribe who can lead Training Shifts, with how many trainees they take at once and on which days.
+_Avoid_: Preceptor, mentor
+
+**Trainer Sign-off**:
+The trainer's checklist after a Training Shift: what the trainee did on their own. Enough full sign-offs suggest a Solo From date.
+_Avoid_: Evaluation, grading
+
+**Coaching Goal**:
+A goal a manager sets with a Scribe, with a follow-up date and an outcome (met or dropped).
+_Avoid_: PIP, action item
+
 **Last Day Available (LDA)**:
 The last day a departing Scribe can work. Unknown until the Scribe confirms it.
 _Avoid_: End date, termination date, last day

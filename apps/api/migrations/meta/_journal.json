@@ -169,6 +169,13 @@
       "when": 1797514298830,
       "tag": "0024_scribe_profiles",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1797535591430,
+      "tag": "0030_people_training_quality",
+      "breakpoints": true
     }
   ]
 }
