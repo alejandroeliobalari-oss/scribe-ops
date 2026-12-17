@@ -6,7 +6,7 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { CalendarDays, Star } from "lucide-react";
-import type { PublicProviderSchedule, PublicPulse } from "@scribe-ops/shared";
+import type { PublicProviderSchedule, PublicPulse, PublicRateable } from "@scribe-ops/shared";
 import { BrandMark } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -86,7 +86,87 @@ export function ProviderSchedulePage({ token }: { token: string }) {
           </CardContent>
         </Card>
       )}
+      {q.data && <RateScribes token={token} />}
     </Frame>
+  );
+}
+
+/**
+ * PEO4 (workstream 5, docs/adr/0029): one tap to rate each scribe who worked with this provider
+ * in the last 7 days. First names only; the page never carries Roster ids. They can change a
+ * rating during the week.
+ */
+function RateScribes({ token }: { token: string }) {
+  const q = useQuery({
+    queryKey: ["public-ratings", token],
+    queryFn: () => get<PublicRateable[]>(`/api/public/ratings/${encodeURIComponent(token)}`),
+    retry: false,
+  });
+  const [given, setGiven] = useState<Record<string, number>>({});
+  const [comment, setComment] = useState<Record<string, string>>({});
+  const send = useMutation({
+    mutationFn: (b: { ref: string; rating: number; comment?: string }) => post(`/api/public/ratings/${encodeURIComponent(token)}`, b),
+  });
+  if (!q.data?.length) return null;
+  return (
+    <Card className="mt-4">
+      <CardHeader>
+        <CardTitle className="text-lg">
+          <h2>How did your scribes do this week?</h2>
+        </CardTitle>
+        <CardDescription>One tap each. Only the scribe team sees it.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-5">
+        {q.data.map((s) => {
+          const rating = given[s.ref] ?? s.rating ?? 0;
+          const saved = s.ref in given ? send.isSuccess || send.isPending : s.rating != null;
+          return (
+            <fieldset key={s.ref} className="space-y-2">
+              <legend className="text-sm font-medium">
+                {s.firstName} <span className="text-muted-foreground font-normal">· {s.shifts} shift{s.shifts === 1 ? "" : "s"}</span>
+              </legend>
+              <div className="flex items-center gap-1">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    aria-label={`Rate ${s.firstName} ${n} of 5`}
+                    aria-pressed={rating === n}
+                    onClick={() => {
+                      setGiven((g) => ({ ...g, [s.ref]: n }));
+                      send.mutate({ ref: s.ref, rating: n, comment: comment[s.ref]?.trim() || undefined });
+                    }}
+                    className="focus-visible:ring-ring rounded-md p-1.5 focus-visible:ring-2 focus-visible:outline-none"
+                  >
+                    <Star className={cn("size-7", n <= rating ? "fill-warning text-warning" : "text-muted-foreground")} aria-hidden />
+                  </button>
+                ))}
+                {saved && rating > 0 && <span className="text-muted-foreground ml-2 text-xs">Saved</span>}
+              </div>
+              {rating > 0 && rating <= 3 && (
+                <div className="space-y-1">
+                  <Label htmlFor={`rc-${s.ref}`}>What could be better? (optional)</Label>
+                  <Textarea
+                    id={`rc-${s.ref}`}
+                    rows={2}
+                    maxLength={300}
+                    value={comment[s.ref] ?? ""}
+                    onChange={(e) => setComment((c) => ({ ...c, [s.ref]: e.target.value }))}
+                    onBlur={() => comment[s.ref]?.trim() && send.mutate({ ref: s.ref, rating, comment: comment[s.ref]!.trim() })}
+                  />
+                  <p className="text-muted-foreground text-xs">Please don't include patient names or details.</p>
+                </div>
+              )}
+            </fieldset>
+          );
+        })}
+        {send.isError && (
+          <p className="text-destructive text-sm" role="alert">
+            {send.error instanceof ApiError && send.error.status === 422 ? "That looks like patient information. Please remove it and try again." : "Couldn't save. Please try again."}
+          </p>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 

@@ -102,13 +102,17 @@ export const NOTIFICATION_KIND_LABELS: Partial<Record<NotificationKind, string>>
   missing_clock_in: "Missed clock-ins",
   requirement_expiring: "Badges and trainings expiring",
   probation_review: "Probation reviews due",
-  people_followup: "Onboarding and offboarding follow-ups",
+  people_followup: "Onboarding, offboarding and coaching follow-ups",
+  training_signoff: "Training shifts to sign off",
   time_card_correction: "Time card corrections to approve",
   time_card_decided: "Time card correction decisions",
   time_card_reminder: "Time card deadline reminders",
   running_late: "Scribes running late",
   site_emergency: "Site closed today",
   waitlist_offer: "Waitlisted shifts open again",
+  job_missed: "Background jobs that missed a run",
+  usage_warning: "Free-plan limits near their cap",
+  access_review_due: "Quarterly access review due",
   chat_message: "Chat messages",
 };
 
@@ -137,6 +141,9 @@ export const MANAGER_KINDS: NotificationKind[] = [
   "people_followup",
   "time_card_correction",
   "running_late",
+  "job_missed",
+  "usage_warning",
+  "access_review_due",
   "chat_message",
 ];
 export const SCRIBE_KINDS: NotificationKind[] = [
@@ -161,6 +168,7 @@ export const SCRIBE_KINDS: NotificationKind[] = [
   "site_emergency",
   "waitlist_offer",
   "chat_message",
+  "training_signoff",
 ];
 
 // ---------------------------------------------------------------------------

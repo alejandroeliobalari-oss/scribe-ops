@@ -54,6 +54,26 @@ _Avoid_: Trainee, new hire
 A Scribe the Admin has barred from picking up shifts.
 _Avoid_: Suspended, flagged
 
+**Chart Audit**:
+A numeric score a manager gives a Scribe's charting, with an optional short note about the work. Never chart content or patient details.
+_Avoid_: Chart review, QA score
+
+**Provider Rating**:
+A Provider's 1 to 5 rating of a Scribe who worked with them that week, given from their read-only schedule link.
+_Avoid_: Review, feedback score
+
+**Trainer**:
+A Scribe who can lead Training Shifts, with how many trainees they take at once and on which days.
+_Avoid_: Preceptor, mentor
+
+**Trainer Sign-off**:
+The trainer's checklist after a Training Shift: what the trainee did on their own. Enough full sign-offs suggest a Solo From date.
+_Avoid_: Evaluation, grading
+
+**Coaching Goal**:
+A goal a manager sets with a Scribe, with a follow-up date and an outcome (met or dropped).
+_Avoid_: PIP, action item
+
 **Last Day Available (LDA)**:
 The last day a departing Scribe can work. Unknown until the Scribe confirms it.
 _Avoid_: End date, termination date, last day
@@ -466,6 +486,27 @@ Typing a change in plain English in Search ("Move Sam's Tuesday shifts to Jordan
 
 **Automation Rule**:
 A "when this happens, do that" rule set up in Settings, e.g. "When a scribe goes On Probation, notify their Chief Scribe." Rules only notify or add a Task.
+
+**System Health**:
+The senior-only page with the Data Health Check, Background Jobs, Free-Plan Limits, Settings History, the Access Review and Manager Handover.
+
+**Data Health Check**:
+A list of records missing something Roster needs (a Provider without a Division, a regular schedule without a scribe, a Site without an address), each with a link to fix it.
+
+**Settings History**:
+Who changed which setting, when, and the values before and after. **Put Back** undoes the latest change to a setting.
+
+**Access Review**:
+Once a quarter, senior managers keep or remove each manager's access.
+
+**Manager Handover**:
+Moving one manager's Divisions, open Tasks, Automation Rules and Cover When Away dates to another manager in one step.
+
+**Job Heartbeat**:
+The record of when each background job last ran. A job that misses its run alerts senior managers.
+
+**Free-Plan Limits**:
+Cloudflare's and Gmail's daily caps (database reads and writes, Worker requests, emails sent). Roster warns at 80%.
 
 ## Relationships
 

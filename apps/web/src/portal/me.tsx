@@ -25,6 +25,7 @@ import { useFlag } from "@/lib/flags";
 import { portalError, useOnFile, useKudos, usePortalSites, useProfile, useProfileActions, useStats, useUnavailability } from "./api";
 import { showTour } from "./tour";
 import { FollowSection, HomeZipField } from "./shift-tools";
+import { TrainingSignoffSection } from "./training-signoff";
 
 const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
 const WEEKDAY_PLURAL = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
@@ -67,6 +68,7 @@ export function MePage() {
   return (
     <div className="space-y-5">
       <PageHeader title={me.name} description={me.email} />
+      <TrainingSignoffSection />
       <OnFileSection />
       <ContactSection />
       <LanguageSection />
