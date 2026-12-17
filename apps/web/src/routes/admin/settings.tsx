@@ -15,6 +15,7 @@ import { MessagingSettingsCard } from "@/features/notifications/messaging-settin
 import { useCan } from "@/lib/auth";
 import { FeatureFlagsCard } from "@/features/platform/flags-card";
 import { SecuritySettingsSection } from "@/features/platform/security-settings";
+import { ReportSettingsCard } from "@/features/reports/report-settings-card";
 
 export function SettingsPage() {
   const settings = useCan("settings");
@@ -52,6 +53,12 @@ export function SettingsPage() {
         <section className="space-y-4">
           <h2 id="messaging" className="scroll-mt-6 text-base font-semibold">Notifications and messaging</h2>
           <MessagingSettingsCard />
+        </section>
+      )}
+      {settings && (
+        <section className="space-y-4">
+          <h2 id="reports" className="scroll-mt-6 text-base font-semibold">Reports</h2>
+          <ReportSettingsCard />
         </section>
       )}
       {settings && (

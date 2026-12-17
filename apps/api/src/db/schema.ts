@@ -442,7 +442,7 @@ export const emailOutbox = sqliteTable(
     id: id(),
     orgId: orgId(),
     kind: text("kind", {
-      enum: ["manual", "provider_notice", "shift_reminder", "booking_invite", "pickup_email", "open_shift_digest", "segment_message", "provider_preview", "clinic_notice", "notification"],
+      enum: ["manual", "provider_notice", "shift_reminder", "booking_invite", "pickup_email", "open_shift_digest", "segment_message", "provider_preview", "clinic_notice", "notification", "briefing", "leadership_report"],
     }).notNull(),
     toEmail: text("to_email").notNull(),
     toName: text("to_name"),
@@ -1136,3 +1136,17 @@ export const coverageDrafts = sqliteTable(
   },
   (t) => [index("coverage_drafts_org_status_idx").on(t.orgId, t.status), index("coverage_drafts_shift_idx").on(t.shiftId)],
 );
+
+/** Reports (workstream 8): Monday briefing (AI1) and monthly leadership report (MET4). One row per org, created on first save. */
+export const reportSettings = sqliteTable("report_settings", {
+  orgId: text("org_id").primaryKey().references(() => orgs.id),
+  briefingOn: integer("briefing_on", { mode: "boolean" }).notNull().default(true),
+  /** Local hour (org time zone) on Monday when the briefing goes out. */
+  briefingHour: integer("briefing_hour").notNull().default(7),
+  monthlyReportOn: integer("monthly_report_on", { mode: "boolean" }).notNull().default(true),
+  /** Who gets the monthly report (Ale, 2026-12-17: Senior Account Managers and Senior Chief Scribes). */
+  monthlyRecipients: text("monthly_recipients", { enum: ["account_managers", "account_managers_and_senior_chiefs", "senior_chiefs"] })
+    .notNull()
+    .default("account_managers_and_senior_chiefs"),
+  updatedAt: text("updated_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+});

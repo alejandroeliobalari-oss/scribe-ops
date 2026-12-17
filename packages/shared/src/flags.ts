@@ -29,6 +29,12 @@ export const FEATURE_FLAGS = [
   { key: "nightly_backups", label: "Nightly backups", description: "Copies the whole database to Cloudflare R2 every night and keeps 30 days. Needs R2 turned on in Cloudflare.", defaultOn: false, audience: "managers", orgOnly: true },
   { key: "session_controls", label: "Idle sign-out", description: "Signs people out after the idle time set in Settings > Security, for shared clinic computers.", defaultOn: false, audience: "everyone" },
   // Other workstreams: add your flags below this line.
+  // Workstream 8: reports, AI and admin tools
+  { key: "reports", label: "More reports", description: "Division comparison, coverage per provider, call-out patterns, overtime and incentive spend, headcount and hours saved on Metrics.", defaultOn: false, audience: "managers" },
+  { key: "coverage_forecast", label: "Coverage forecast", description: "Expected gaps for the next 8 weeks and open shifts likely to go unfilled, on Metrics and Coverage.", defaultOn: false, audience: "managers" },
+  { key: "briefing_email", label: "Monday briefing", description: "A short Monday email to each manager: gaps, departures, overtime risks and pending requests.", defaultOn: false, audience: "managers" },
+  { key: "leadership_report", label: "Monthly leadership report", description: "A monthly summary email to leadership on the 1st (recipients in Settings > Reports).", defaultOn: false, audience: "managers", orgOnly: true },
+  { key: "scribe_summary", label: "Scribe history summary", description: "One-paragraph AI summary of a scribe's record for reviews and references.", defaultOn: false, audience: "managers" },
 ] as const satisfies readonly FeatureFlagDef[];
 
 export type FeatureFlagKey = (typeof FEATURE_FLAGS)[number]["key"];

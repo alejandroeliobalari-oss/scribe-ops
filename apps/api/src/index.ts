@@ -50,6 +50,8 @@ import { ASSISTANT_CRON, runAssistantCron } from "./assistant/cron";
 import { GENERATOR_CRON } from "./shifts/generate";
 import { runGeneratorCron } from "./shifts/cron";
 import { runMessagingEvery5, runMessagingHourly } from "./notifications/cron";
+import { runReportEmails } from "./assistant/briefing";
+import { insightRoutes } from "./routes/insights";
 
 export { LiveHub } from "./live/hub";
 
@@ -99,6 +101,7 @@ const api = new Hono<AppEnv>()
   .route("/directory", directoryRoutes)
   .route("/documents", documentRoutes)
   .route("/metrics", metricsRoutes)
+  .route("/insights", insightRoutes)
   .route("/assistant", assistantRoutes)
   .route("/tasks", taskRoutes)
   .route("/sheets", sheetRoutes)
@@ -144,6 +147,8 @@ export default {
     // Notifications and messaging: queued push/SMS and send-later reminders every 5 minutes; weekly preview and bounce check hourly.
     if (event.cron === ASSISTANT_CRON) ctx.waitUntil(guarded(env, "cron messaging", () => runMessagingEvery5(env, new Date(event.scheduledTime))));
     if (event.cron === EMAIL_CRON) ctx.waitUntil(guarded(env, "cron messaging hourly", () => runMessagingHourly(env, new Date(event.scheduledTime))));
+    // Reports (workstream 8): Monday briefing and monthly leadership report check the local hour themselves.
+    if (event.cron === EMAIL_CRON) ctx.waitUntil(guarded(env, "cron report emails", () => runReportEmails(env, new Date(event.scheduledTime))));
     // Coverage: escalation ladder every 5 minutes, morning Open Shift Digest (coverage/cron.ts).
     if (event.cron === COVERAGE_CRON) ctx.waitUntil(guarded(env, "cron coverage", () => runCoverageCron(env, new Date(event.scheduledTime))));
   },

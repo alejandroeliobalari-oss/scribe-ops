@@ -343,6 +343,23 @@ Two Scribes, Providers or Sites that look like the same one: same email or phone
 **Export**:
 A download of a list as CSV, or a copy opened as a new Google Sheet. The Full Data Export is every table the organization owns, one CSV each, in a zip.
 
+
+**Coverage Forecast**:
+Expected gaps per week for the next weeks: Open Shifts now, plus Shifts of Scribes leaving before them and Shifts on approved time off.
+
+**Unfilled Risk**:
+The chance an Open Shift is still unfilled when it starts, judged from how similar Open Shifts (same Site and weekday, same lead time) went before. High, medium or low.
+_Avoid_: Prediction, AI score
+
+**Monday Briefing**:
+A short Monday email to each manager: this week's Open Shifts, the Coverage Forecast, departures, overtime risk and what's waiting on them.
+
+**Monthly Report**:
+A summary email to leadership on the 1st about the month before: coverage, call-outs, overtime and Shift Incentives, headcount and hours saved, by Division.
+
+**Hours Saved**:
+Admin time Roster's automation saved: each automated action times the minutes it takes by hand. An estimate.
+
 ## Relationships
 
 - A **Site** has many **Providers**; a **Provider** may work at several **Sites**

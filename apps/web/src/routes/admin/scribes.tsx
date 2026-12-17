@@ -26,6 +26,7 @@ import { useToast } from "@/components/toast";
 import { Checkbox } from "@/components/ui/checkbox";
 import { NativeSelect } from "@/components/ui/native-select";
 import { NotInSheetBadge, SheetButton, SheetProvenance, useSheetFlags } from "@/features/sheets/shared";
+import { ScribeSummaryButton } from "@/features/reports/scribe-summary";
 import { useCan } from "@/lib/auth";
 import { SuggestChangeButton } from "@/features/team/change-request";
 
@@ -363,13 +364,19 @@ function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (cre
             </div>
           ) : (
             scribe && (
-              <div>
+              <div className="flex flex-wrap gap-2">
                 <SuggestChangeButton target={{ about: "scribe", scribeId: scribe.id, name: scribe.name }} />
+                <ScribeSummaryButton scribeId={scribe.id} name={scribe.name} />
               </div>
             )
           )}
         </form>
 
+        {scribe && canEdit && (
+          <div className="mt-3">
+            <ScribeSummaryButton scribeId={scribe.id} name={scribe.name} />
+          </div>
+        )}
         {scribe && <SheetProvenance kind="scribes" id={scribe.id} />}
         {scribe && (
           <>
