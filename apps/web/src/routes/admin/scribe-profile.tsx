@@ -19,6 +19,7 @@ import { errorMessage, formatDate, formatDateTime, todayLocal } from "@/features
 import { ScribePeoplePanel } from "@/features/people/scribe-panel";
 import { useChangeRequests, useScribeProfile } from "@/features/scribe-profiles/api";
 import { ChangeRequestCard } from "@/features/scribe-profiles/change-requests";
+import { CoachingSection, QualitySection, TrainingSection } from "@/features/talent/profile-sections";
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -106,8 +107,8 @@ function Profile({ p }: { p: ScribeProfileView }) {
         <Section title="Contact">
           <dl className="divide-y">
             <Row label="Work email">
-              <a className="text-primary inline-flex items-center gap-1 hover:underline" href={`mailto:${p.workEmail}`}>
-                <Mail className="size-3.5" aria-hidden /> {p.workEmail}
+              <a className="text-primary inline-flex max-w-full items-center gap-1 hover:underline" href={`mailto:${p.workEmail}`}>
+                <Mail className="size-3.5 shrink-0" aria-hidden /> <span className="min-w-0 break-all">{p.workEmail}</span>
               </a>
             </Row>
             <Row label="Personal email">{p.personalEmail ?? <span className="text-warning-foreground">Missing</span>}</Row>
@@ -207,6 +208,14 @@ function Profile({ p }: { p: ScribeProfileView }) {
       </div>
 
       <ScribePeoplePanel scribeId={p.id} />
+
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <QualitySection scribeId={p.id} />
+        <div className="space-y-4">
+          <CoachingSection scribeId={p.id} />
+          <TrainingSection scribeId={p.id} canEdit={p.canEdit} />
+        </div>
+      </div>
 
       <section className="space-y-2">
         <h2 className="text-sm font-semibold">Change requests</h2>

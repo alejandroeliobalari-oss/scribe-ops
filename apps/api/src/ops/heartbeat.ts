@@ -25,6 +25,8 @@ export const JOB_LABELS: Record<string, string> = {
   "cron coverage": "Coverage escalation and digest",
   "cron attendance": "Missed clock-ins",
   "cron people": "People reminders and provider pulse",
+  "cron trainer sign-off": "Trainer sign-off nudges",
+  "cron talent": "Coaching follow-ups and departed data cleanup",
   "cron job heartbeat": "Missed-job check",
   "cron admin health": "Free-plan limits watch and access review reminder",
 };

@@ -65,6 +65,8 @@ import { attendanceRoutes, portalClockRoutes } from "./routes/attendance";
 import { peopleRoutes } from "./routes/people";
 import { providerToolRoutes, publicProviderRoutes } from "./routes/provider-tools";
 import { runAttendanceHourly, runPeopleDaily } from "./attendance/cron";
+import { portalTrainingRoutes, publicRatingRoutes, talentRoutes } from "./routes/talent";
+import { runTalentDaily, runTalentHourly } from "./talent/cron";
 
 export { LiveHub } from "./live/hub";
 
@@ -133,6 +135,7 @@ const api = new Hono<AppEnv>()
   .route("/chat", chatRoutes)
   .route("/portal/clock", portalClockRoutes)
   .route("/portal/time-cards", portalTimeCardRoutes)
+  .route("/portal/training", portalTrainingRoutes)
   .route("/portal", portalRoutes)
   .route("/team", teamRoutes)
   .route("/activity", activityRoutes)
@@ -156,6 +159,9 @@ const api = new Hono<AppEnv>()
   .route("/people", peopleRoutes)
   .route("/provider-tools", providerToolRoutes)
   .route("/public", publicProviderRoutes)
+  // Workstream 5 round two: people, training and quality (docs/adr/0029)
+  .route("/talent", talentRoutes)
+  .route("/public/ratings", publicRatingRoutes)
   // Round two workstream 8: admin and reliability (docs/adr/0032)
   .route("/admin-health", adminHealthRoutes);
 app.route("/api", api);
@@ -195,6 +201,9 @@ export default {
     // Attendance, people and providers (attendance/cron.ts): missed clock-ins hourly; reminders and the monthly pulse daily.
     run(EMAIL_CRON, "cron attendance", () => runAttendanceHourly(env, now));
     run(GENERATOR_CRON, "cron people", () => runPeopleDaily(env, now));
+    // People, training and quality (talent/cron.ts): trainer sign-off nudges hourly; coaching follow-ups and departed data cleanup daily.
+    run(EMAIL_CRON, "cron trainer sign-off", () => runTalentHourly(env, now));
+    run(GENERATOR_CRON, "cron talent", () => runTalentDaily(env, now));
     // Admin and reliability (round two, docs/adr/0032): missed-job check every 5 minutes; hourly the
     // limits watch and the quarterly access review reminder.
     run(ASSISTANT_CRON, "cron job heartbeat", () => checkMissedJobs(env, now));

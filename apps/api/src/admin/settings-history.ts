@@ -40,6 +40,7 @@ export const AREAS: Area[] = [
   { area: "messaging", label: "Notifications and messaging", table: t.messagingSettings as never, paths: [/^\/api\/messages\/settings$/], keys: [], ignore: ["updatedAt"], live: "messaging" },
   { area: "security", label: "Security", table: t.securitySettings as never, paths: [/^\/api\/security\/settings$/], keys: [], ignore: [], live: "schedule_settings" },
   { area: "reports", label: "Reports", table: t.reportSettings as never, paths: [/^\/api\/metrics\/report-settings$/], keys: [], ignore: ["updatedAt"], live: "schedule_settings" },
+  { area: "people", label: "People", table: t.peopleSettings as never, paths: [/^\/api\/talent\/settings$/], keys: [], ignore: [], live: "scribe" },
   { area: "assistant", label: "Assistant", table: t.assistantSettings as never, paths: [/^\/api\/assistant\/settings$/], keys: [], ignore: ["inboxCursor", "lastInboxRunAt", "lastInboxError", "updatedAt"], live: "suggestion" },
   { area: "division", label: "Division settings", table: t.divisionSettings as never, paths: [/^\/api\/admin-tools\/division-settings\/(?<divisionId>[^/]+)$/], keys: ["divisionId"], ignore: ["updatedAt"], live: "division" },
 ];

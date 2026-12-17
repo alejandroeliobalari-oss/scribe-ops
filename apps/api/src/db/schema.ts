@@ -1712,3 +1712,109 @@ export const managerHandovers = sqliteTable(
   },
   (t) => [index("manager_handovers_org_idx").on(t.orgId, t.createdAt)],
 );
+
+// Workstream 5 round two: people, training and quality (docs/adr/0029). Never patient information.
+
+/** Settings > People (PeopleSettings in @scribe-ops/shared): cleanup months, quality scale and target, hiring and sign-off numbers. */
+export const peopleSettings = sqliteTable("people_settings", {
+  orgId: text("org_id").primaryKey().references(() => orgs.id),
+  cleanupMonths: integer("cleanup_months").notNull().default(6),
+  qualityScale: text("quality_scale", { enum: ["percent", "points"] }).notNull().default("percent"),
+  qualityTarget: real("quality_target").notNull().default(90),
+  trainingWeeks: integer("training_weeks").notNull().default(3),
+  recruitingWeeks: integer("recruiting_weeks").notNull().default(4),
+  hoursPerScribe: integer("hours_per_scribe").notNull().default(32),
+  signoffsForSolo: integer("signoffs_for_solo").notNull().default(3),
+  /** Null = the starter list. */
+  signoffItems: text("signoff_items", { mode: "json" }).$type<string[]>(),
+});
+
+/** Chart Audit (PEO3): a numeric chart quality score for a Scribe, with a short work-only note. */
+export const chartAudits = sqliteTable(
+  "chart_audits",
+  {
+    id: id(),
+    orgId: orgId(),
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    auditedOn: text("audited_on").notNull(),
+    score: real("score").notNull(),
+    charts: integer("charts"),
+    providerId: text("provider_id").references(() => providers.id, { onDelete: "set null" }),
+    note: text("note"),
+    auditorUserId: text("auditor_user_id").references(() => users.id, { onDelete: "set null" }),
+    auditorName: text("auditor_name").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("chart_audits_scribe_idx").on(t.orgId, t.scribeId, t.auditedOn)],
+);
+
+/** Provider Rating (PEO4): a Provider's 1-5 rating of a Scribe who worked with them that week, from their link page. */
+export const providerScribeRatings = sqliteTable(
+  "provider_scribe_ratings",
+  {
+    id: id(),
+    orgId: orgId(),
+    providerId: text("provider_id").notNull().references(() => providers.id, { onDelete: "cascade" }),
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    /** Monday of the week, "YYYY-MM-DD". */
+    week: text("week").notNull(),
+    rating: integer("rating").notNull(),
+    comment: text("comment"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("provider_scribe_rating_uq").on(t.providerId, t.scribeId, t.week), index("provider_scribe_ratings_scribe_idx").on(t.orgId, t.scribeId)],
+);
+
+/** Trainer Sign-off (PEO5): the trainer's checklist after a Training Shift. Items are copied as signed. */
+export const trainingSignoffs = sqliteTable(
+  "training_signoffs",
+  {
+    shiftId: text("shift_id").primaryKey().references(() => shifts.id, { onDelete: "cascade" }),
+    orgId: orgId(),
+    traineeScribeId: text("trainee_scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    items: text("items", { mode: "json" }).$type<{ label: string; checked: boolean }[]>().notNull(),
+    note: text("note"),
+    signedByUserId: text("signed_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    signedByName: text("signed_by_name").notNull(),
+    signedAt: text("signed_at").notNull(),
+  },
+  (t) => [index("training_signoffs_trainee_idx").on(t.orgId, t.traineeScribeId)],
+);
+
+/** Trainer (PEO6): a Scribe who can train, how many trainees at once and on which weekdays. */
+export const trainers = sqliteTable("trainers", {
+  scribeId: text("scribe_id").primaryKey().references(() => scribes.id, { onDelete: "cascade" }),
+  orgId: orgId(),
+  maxTrainees: integer("max_trainees").notNull().default(1),
+  /** Weekdays, 0 = Sunday; [] = any day. */
+  days: text("days", { mode: "json" }).$type<number[]>().notNull().default([]),
+  note: text("note"),
+  createdAt: createdAt(),
+});
+
+/** Coaching Goal (PEO8): a goal for a Scribe with a follow-up date; the owner is reminded when it's due. */
+export const coachingGoals = sqliteTable(
+  "coaching_goals",
+  {
+    id: id(),
+    orgId: orgId(),
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    goal: text("goal").notNull(),
+    followUpOn: text("follow_up_on").notNull(),
+    status: text("status", { enum: ["open", "met", "dropped"] }).notNull().default("open"),
+    outcome: text("outcome"),
+    ownerUserId: text("owner_user_id").references(() => users.id, { onDelete: "set null" }),
+    ownerName: text("owner_name").notNull(),
+    closedAt: text("closed_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("coaching_goals_org_idx").on(t.orgId, t.status, t.followUpOn), index("coaching_goals_scribe_idx").on(t.scribeId)],
+);
+
+/** Departed Scribe data cleanup (ADM6): when the personal fields were removed, and which. */
+export const departedCleanups = sqliteTable("departed_cleanups", {
+  scribeId: text("scribe_id").primaryKey().references(() => scribes.id, { onDelete: "cascade" }),
+  orgId: orgId(),
+  fields: text("fields", { mode: "json" }).$type<string[]>().notNull(),
+  removedAt: text("removed_at").notNull(),
+});

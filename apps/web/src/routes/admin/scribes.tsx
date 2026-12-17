@@ -7,6 +7,7 @@
  */
 import { ExportButton } from "@/features/export/export-button";
 import { useEffect, useMemo, useState } from "react";
+import { BulkBar } from "@/features/talent/bulk-bar";
 import { useUrlSelection } from "@/features/admin-tools/use-url-selection";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { IdCard, Plus, Send, Users, X } from "lucide-react";
@@ -58,6 +59,9 @@ export function ScribesPage() {
   const inbox = useChangeRequests("inbox");
   // "all", "mine" (a Chief Scribe's divisions), "none" (no division) or a division id.
   const [division, setDivision] = useState("all");
+  // Bulk edit (ADM5, workstream 5): pick rows, then one change for all of them.
+  const [bulk, setBulk] = useState<Set<string> | null>(null);
+  const toggleBulk = (id: string) => setBulk((b) => (b ? (b.has(id) ? new Set([...b].filter((x) => x !== id)) : new Set([...b, id])) : b));
   const divisionName = useMemo(() => new Map((divisions.data ?? []).map((d) => [d.id, d.name])), [divisions.data]);
 
   const rows = useMemo(() => {
@@ -125,6 +129,9 @@ export function ScribesPage() {
             <option value="none">No division</option>
           </NativeSelect>
         )}
+        <Button size="sm" variant={bulk ? "default" : "outline"} aria-pressed={!!bulk} onClick={() => (setBulk(bulk ? null : new Set()), setSelection(null))}>
+          {bulk ? "Selecting" : "Select"}
+        </Button>
         <label className="text-muted-foreground flex items-center gap-2 text-sm">
           <Checkbox checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />
           Show inactive
@@ -136,6 +143,7 @@ export function ScribesPage() {
         )}
       </div>
 
+      {bulk && <BulkBar ids={[...bulk]} divisions={divisions.data ?? []} onClear={() => setBulk(null)} />}
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
         <Card className="py-0">
           <CardContent className="px-0">
@@ -153,6 +161,15 @@ export function ScribesPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
+                    {bulk && (
+                      <TableHead className="w-10">
+                        <Checkbox
+                          aria-label="Select all shown"
+                          checked={rows.length > 0 && rows.every((r) => bulk.has(r.id))}
+                          onChange={(e) => setBulk(e.target.checked ? new Set(rows.map((r) => r.id)) : new Set())}
+                        />
+                      </TableHead>
+                    )}
                     <TableHead>Name</TableHead>
                     {profilesOn && <TableHead>Division</TableHead>}
                     <TableHead className="hidden md:table-cell">Personal email</TableHead>
@@ -165,9 +182,16 @@ export function ScribesPage() {
                   {rows.map((s) => (
                     <TableRow
                       key={s.id}
-                      data-state={selected?.id === s.id ? "selected" : undefined}
-                      {...rowProps(selected?.id === s.id, () => (setSelection({ mode: "edit", id: s.id }), revealEditor()), `Edit ${s.name}`)}
+                      data-state={(bulk ? bulk.has(s.id) : selected?.id === s.id) ? "selected" : undefined}
+                      {...(bulk
+                        ? rowProps(bulk.has(s.id), () => toggleBulk(s.id), `Select ${s.name}`)
+                        : rowProps(selected?.id === s.id, () => (setSelection({ mode: "edit", id: s.id }), revealEditor()), `Edit ${s.name}`))}
                     >
+                      {bulk && (
+                        <TableCell>
+                          <Checkbox aria-label={`Select ${s.name}`} tabIndex={-1} checked={bulk.has(s.id)} onClick={(e) => e.stopPropagation()} onChange={() => toggleBulk(s.id)} />
+                        </TableCell>
+                      )}
                       <TableCell>
                         <div className="flex items-center gap-2 font-medium">
                           {s.name}
