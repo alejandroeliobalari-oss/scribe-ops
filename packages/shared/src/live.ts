@@ -31,7 +31,7 @@ export const LIVE_ENTITIES = [
   "notification",
   /** Time Off Requests (portal and managers). */
   "time_off",
-  /** Time Card Corrections and their settings (docs/adr/0020). */
+  /** Time Card Corrections and their settings (docs/adr/0018). */
   "time_card",
   /** Settings > Schedule (overtime limits). */
   "schedule_settings",
@@ -41,6 +41,11 @@ export const LIVE_ENTITIES = [
   "closure",
   "shift_preset",
   "saved_view",
+  /** Workstream 6: Shift Comments, Notices (and acknowledgements), Clinic Contacts, messaging settings and reminders. */
+  "shift_comment",
+  "notice",
+  "clinic_contact",
+  "messaging",
   /** Coverage: Shift Swaps, the Standby list, pairing preferences, auto-drafts and Settings > Coverage (docs/adr/0015). */
   "coverage",
 ] as const;

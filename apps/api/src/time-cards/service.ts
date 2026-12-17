@@ -1,5 +1,5 @@
 /**
- * Time Card Corrections (docs/adr/0020). A Scribe sends corrected in/out times for a past
+ * Time Card Corrections (docs/adr/0018). A Scribe sends corrected in/out times for a past
  * Shift from the portal; the Chief Scribe of the Shift's Provider's Division (and the senior
  * roles) approve or deny it, like time off. Scribes are reminded before each pay period's
  * 11:59 pm cutoff; a correction after the cutoff is still taken, marked Late, and needs a

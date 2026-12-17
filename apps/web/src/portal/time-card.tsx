@@ -1,5 +1,5 @@
 /**
- * Scribe portal: Time Card Corrections (docs/adr/0020). Missed a clock-in or clock-out, or
+ * Scribe portal: Time Card Corrections (docs/adr/0018). Missed a clock-in or clock-out, or
  * worked different hours than scheduled? Pick the shift, enter the real times and why; the
  * correction goes to the chief scribe of that provider's division. Corrections are due by
  * 11:59 pm on the last day of the pay period; one sent later is still taken, marked Late, and

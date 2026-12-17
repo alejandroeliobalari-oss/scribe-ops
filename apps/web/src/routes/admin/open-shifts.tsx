@@ -28,6 +28,7 @@ import { ScribeOptions } from "@/features/calendar/parts";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { AnnouncementComposer } from "@/features/open-shifts/announcement-composer";
+import { useAnnounceFromLink } from "@/features/notifications/announcement-extras";
 import { SmartAssignButton } from "@/features/open-shifts/smart-assign";
 import { errorMessage, useDropRequests, useOpenShiftActions, useOpenShifts, useShiftRequests } from "@/features/open-shifts/api";
 
@@ -57,6 +58,9 @@ export function AdminOpenShiftsPage() {
   }, [composing]);
 
   const shifts = open.data ?? [];
+  // A send-later reminder links here with ?announce=ids (workstream 6).
+  const openIds = useMemo(() => shifts.map((s) => s.id), [shifts]);
+  useAnnounceFromLink(openIds, setSelected, () => setComposing(true));
   const byShift = useMemo(() => {
     const m = new Map<string, ShiftRequestView[]>();
     for (const r of requests.data ?? []) m.set(r.shiftId, [...(m.get(r.shiftId) ?? []), r]);

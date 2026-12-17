@@ -20,7 +20,9 @@ import { metricsRoutes } from "./routes/metrics";
 import { assistantRoutes } from "./routes/assistant";
 import { taskRoutes } from "./routes/tasks";
 import { sheetRoutes } from "./routes/sheets";
-import { whatsappRoutes } from "./routes/whatsapp";
+import { whatsappRoutes, whatsappWebhook } from "./routes/whatsapp";
+import { messageRoutes, myNoticeRoutes } from "./routes/messages";
+import { shiftCommentRoutes } from "./routes/shift-comments";
 import { portalRoutes } from "./routes/portal";
 import { teamRoutes } from "./routes/team";
 import { activityRoutes } from "./routes/activity";
@@ -49,6 +51,7 @@ import "./events/subscribers";
 import { ASSISTANT_CRON, runAssistantCron } from "./assistant/cron";
 import { GENERATOR_CRON } from "./shifts/generate";
 import { runGeneratorCron } from "./shifts/cron";
+import { runMessagingEvery5, runMessagingHourly } from "./notifications/cron";
 
 export { LiveHub } from "./live/hub";
 
@@ -79,6 +82,8 @@ app.get("/api/booking/public/*", rateLimit(BOOKING_READ));
 app.post("/api/booking/public/*", rateLimit(BOOKING_WRITE));
 app.get("/auth/google/login", rateLimit(SIGN_IN));
 app.route("/auth", authRoutes);
+/** WhatsApp Business number webhook (public, signed by Meta; off until configured). */
+app.route("/webhooks/whatsapp", whatsappWebhook);
 
 /** Live sync: one WebSocket per client, fanned out by the org's LiveHub. */
 app.get("/live", requireUser(), (c) => hubFor(c.env, c.var.user.orgId).fetch(c.req.raw));
@@ -118,7 +123,10 @@ const api = new Hono<AppEnv>()
   .route("/calendar", calendarRoutes)
   .route("/coverage", coverageRoutes)
   .route("/import", importRoutes)
-  .route("/export", exportRoutes);
+  .route("/export", exportRoutes)
+  .route("/messages", messageRoutes)
+  .route("/notices", myNoticeRoutes)
+  .route("/shift-comments", shiftCommentRoutes);
 app.route("/api", api);
 
 export type Api = typeof api;
@@ -137,6 +145,9 @@ export default {
     if (event.cron === GENERATOR_CRON) ctx.waitUntil(guarded(env, "cron shift generator", () => runGeneratorCron(env)));
     // Hourly Shift Reminders (email/cron.ts).
     if (event.cron === EMAIL_CRON) ctx.waitUntil(guarded(env, "cron shift reminders", () => runEmailCron(env)));
+    // Notifications and messaging: queued push/SMS and send-later reminders every 5 minutes; weekly preview and bounce check hourly.
+    if (event.cron === ASSISTANT_CRON) ctx.waitUntil(guarded(env, "cron messaging", () => runMessagingEvery5(env, new Date(event.scheduledTime))));
+    if (event.cron === EMAIL_CRON) ctx.waitUntil(guarded(env, "cron messaging hourly", () => runMessagingHourly(env, new Date(event.scheduledTime))));
     // Time card correction reminders before the pay period cutoff (time-cards/service.ts).
     if (event.cron === EMAIL_CRON) ctx.waitUntil(guarded(env, "cron time card reminders", () => runTimeCardReminders(env, new Date(event.scheduledTime))));
     // Coverage: escalation ladder every 5 minutes, morning Open Shift Digest (coverage/cron.ts).

@@ -1,5 +1,5 @@
 /**
- * Time Card Corrections (docs/adr/0020). A Scribe tells their Chief Scribe that a past Shift's
+ * Time Card Corrections (docs/adr/0018). A Scribe tells their Chief Scribe that a past Shift's
  * clock-in or clock-out was wrong or missing, with the times they actually worked. It goes to
  * the Chief Scribe of the Shift's Provider's Division (and the senior roles), like time off.
  *

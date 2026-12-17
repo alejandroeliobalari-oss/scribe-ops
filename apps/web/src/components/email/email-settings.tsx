@@ -277,6 +277,10 @@ const KIND_LABEL: Record<OutboxEmail["kind"], string> = {
   shift_reminder: "Shift Reminder",
   booking_invite: "Booking Link",
   pickup_email: "Pickup email",
+  segment_message: "Message to scribes",
+  provider_preview: "Weekly preview",
+  clinic_notice: "Clinic notice",
+  notification: "Notification",
   open_shift_digest: "Open shift digest",
 };
 const STATUS_BADGE: Record<OutboxEmail["status"], { label: string; variant: "success" | "warning" | "destructive" | "secondary" | "outline" }> = {
@@ -285,6 +289,7 @@ const STATUS_BADGE: Record<OutboxEmail["status"], { label: string; variant: "suc
   opened_manually: { label: "Opened in Gmail", variant: "secondary" },
   failed: { label: "Failed", variant: "destructive" },
   dismissed: { label: "Dismissed", variant: "outline" },
+  bounced: { label: "Bounced", variant: "destructive" },
 };
 
 function OutboxCard() {

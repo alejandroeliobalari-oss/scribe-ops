@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Textarea } from "@/components/ui/textarea";
 import { useOpenShiftActions } from "./api";
 import { shareAnnouncement } from "./share";
+import { AnnouncementExtras } from "@/features/notifications/announcement-extras";
 
 export function AnnouncementComposer({ shifts, onClose }: { shifts: OpenShiftView[]; onClose: () => void }) {
   const draft = formatAnnouncement(shifts, { appUrl: window.location.origin });
@@ -59,6 +60,7 @@ export function AnnouncementComposer({ shifts, onClose }: { shifts: OpenShiftVie
             <span className="sr-only" aria-live="polite">{copied ? "Announcement copied" : ""}</span>
           </Button>
         </div>
+        <AnnouncementExtras text={text} shiftIds={ids} />
       </CardContent>
     </Card>
   );

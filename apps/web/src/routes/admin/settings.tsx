@@ -11,6 +11,7 @@ import { CoverageSettingsCard } from "@/features/open-shifts/coverage-settings-c
 import { TimeOffRulesCard } from "@/features/availability/time-off-admin";
 import { CalendarSettingsCard } from "@/features/calendar/publish";
 import { TeamSettings } from "@/features/team/team-settings";
+import { MessagingSettingsCard } from "@/features/notifications/messaging-settings-card";
 import { useCan } from "@/lib/auth";
 import { FeatureFlagsCard } from "@/features/platform/flags-card";
 import { SecuritySettingsSection } from "@/features/platform/security-settings";
@@ -45,6 +46,12 @@ export function SettingsPage() {
         <section className="space-y-4">
           <h2 id="security" className="scroll-mt-6 text-base font-semibold">Security</h2>
           <SecuritySettingsSection />
+        </section>
+      )}
+      {settings && (
+        <section className="space-y-4">
+          <h2 id="messaging" className="scroll-mt-6 text-base font-semibold">Notifications and messaging</h2>
+          <MessagingSettingsCard />
         </section>
       )}
       {settings && (

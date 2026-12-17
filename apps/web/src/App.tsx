@@ -23,6 +23,8 @@ const MetricsPage = lazy(() => import("@/routes/admin/metrics").then((m) => ({ d
 const SettingsPage = lazy(() => import("@/routes/admin/settings").then((m) => ({ default: m.SettingsPage })));
 const ActivityPage = lazy(() => import("@/routes/admin/activity").then((m) => ({ default: m.ActivityPage })));
 const TimeOffPage = lazy(() => import("@/routes/admin/time-off").then((m) => ({ default: m.TimeOffPage })));
+const TimeCardsPage = lazy(() => import("@/routes/admin/time-cards").then((m) => ({ default: m.TimeCardsPage })));
+const PortalTimeCardPage = lazy(() => import("@/portal/time-card").then((m) => ({ default: m.TimeCardPage })));
 const PortalTimeOffPage = lazy(() => import("@/portal/time-off").then((m) => ({ default: m.TimeOffPage })));
 const ReviewPage = lazy(() => import("@/routes/admin/review").then((m) => ({ default: m.ReviewPage })));
 const TasksPage = lazy(() => import("@/routes/admin/tasks").then((m) => ({ default: m.TasksPage })));
@@ -34,6 +36,7 @@ const PortalInstallPage = lazy(() => import("@/portal/install").then((m) => ({ d
 const PortalPickupPage = lazy(() => import("@/portal/pickup").then((m) => ({ default: m.PickupPage })));
 const CoveragePage = lazy(() => import("@/routes/admin/coverage").then((m) => ({ default: m.CoveragePage })));
 const ImportPage = lazy(() => import("@/routes/admin/import").then((m) => ({ default: m.ImportPage })));
+const MessagesPage = lazy(() => import("@/routes/admin/messages").then((m) => ({ default: m.MessagesPage })));
 const SheetsPage = lazy(() => import("@/routes/admin/sheets").then((m) => ({ default: m.SheetsPage })));
 
 export function App() {
@@ -85,6 +88,7 @@ export function App() {
                   <Route index element={<PortalSchedulePage />} />
                   <Route path="open-shifts" element={<PortalPickupPage />} />
                   <Route path="time-off" element={<PortalTimeOffPage />} />
+                  <Route path="time-card" element={<PortalTimeCardPage />} />
                   <Route path="me" element={<PortalMePage />} />
                   <Route path="install" element={<PortalInstallPage />} />
                   <Route path="*" element={<Navigate to="/" replace />} />
@@ -105,9 +109,11 @@ export function App() {
                 <Route path="sites" element={<SitesPage />} />
                 <Route path="meetings" element={<MeetingsPage />} />
                 <Route path="templates" element={<TemplatesPage />} />
+                <Route path="messages" element={<MessagesPage />} />
                 <Route path="metrics" element={<MetricsPage />} />
                 <Route path="activity" element={<ActivityPage />} />
                 <Route path="time-off" element={<TimeOffPage />} />
+                <Route path="time-cards" element={<TimeCardsPage />} />
                 <Route path="settings" element={<SettingsPage />} />
                 <Route path="share" element={<SharePage />} />
                 <Route path="import" element={<ImportPage />} />

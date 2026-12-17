@@ -1,5 +1,5 @@
 /**
- * Time Card Corrections (docs/adr/0020).
+ * Time Card Corrections (docs/adr/0018).
  *
  * Scribe portal, mounted at /api/portal/time-cards (requireUser("scribe")):
  *   GET    /            the current pay period and cutoff, Shifts I can correct, my corrections
