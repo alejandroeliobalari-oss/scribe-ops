@@ -1,4 +1,5 @@
 /** Calendar helpers. Owned by workstream: Shift calendar and weekly patterns. */
+import { patientInfoMessage } from "@/lib/patient-info";
 import { useQuery } from "@tanstack/react-query";
 import { addDays, localDate, localTime, zonedTimeToUtc, type CalendarLookups, type ShiftView } from "@scribe-ops/shared";
 import { get } from "@/lib/api";
@@ -70,6 +71,8 @@ export function fromLocalFields(f: { date: string; start: string; end: string },
 }
 
 export function errorMessage(e: unknown): string {
+  const phi = patientInfoMessage(e);
+  if (phi) return phi;
   const body = (e as { body?: { message?: string; error?: string } } | null)?.body;
   return body?.message ?? (body?.error === "invalid_input" ? "Some fields are not valid." : "Something went wrong. Try again.");
 }

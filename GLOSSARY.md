@@ -254,6 +254,25 @@ _Avoid_: Validation, error
 **Not in Sheet**:
 Flag on a Site, Provider or Scribe that was matched to a Sheet Source before and is missing from it now. Never deactivated automatically.
 
+**Feature Flag**:
+An on/off switch for a new feature, set in Settings > Features for everyone or for one Division (docs/adr/0015).
+_Avoid_: Toggle, experiment, beta
+
+**Patient-Info Guard**:
+The check that refuses text and uploads that look like patient information, and warns on text that might be (docs/adr/0015).
+_Avoid_: PHI filter, HIPAA check
+
+**Backup**:
+A copy of Roster's data: nightly to Cloudflare R2 (off until Roster is paid for), or a download of your team's data from Settings > Security (docs/adr/0016).
+_Avoid_: Snapshot, dump
+
+**Retention**:
+How long Roster keeps notifications, processed email ids, the sent email log, automation counts and the Activity Log before deleting them nightly.
+_Avoid_: Purge, cleanup
+
+**Idle Sign-Out**:
+Signing a person out after a set time without using Roster, for shared clinic computers.
+_Avoid_: Timeout, auto-logout
 **Import**:
 Bringing Scribes or future Shifts into Roster from a CSV file, Excel workbook or Google Sheet, after a preview. Only adds; never overwrites or deletes.
 _Avoid_: Sync, migration, upload

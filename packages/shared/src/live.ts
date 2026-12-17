@@ -33,6 +33,8 @@ export const LIVE_ENTITIES = [
   "time_off",
   /** Settings > Schedule (overtime limits). */
   "schedule_settings",
+  /** Settings > Features: flags changed, so every client refetches /api/me. */
+  "feature_flag",
   /** Holidays, Site closures and Provider out of office; Shift Presets; saved calendar filters (workstream 3). */
   "closure",
   "shift_preset",

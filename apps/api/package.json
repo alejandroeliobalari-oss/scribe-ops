@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "wrangler dev --local --port 8787",
     "deploy:live": "wrangler d1 migrations apply roster --remote --env production && wrangler deploy --env production",
+    "deploy:staging": "wrangler d1 migrations apply roster-staging --remote --env staging && wrangler deploy --env staging",
     "typecheck": "tsc -p .",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",

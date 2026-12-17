@@ -285,7 +285,7 @@ function RequestForm({ schedule }: { schedule: PortalShift[] }) {
                 {t("Reason")} <span className="text-muted-foreground font-normal">{t("(optional)")}</span>
               </Label>
               <Input id="to-reason" maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("e.g. Family trip")} />
-              <NoPatientInfo />
+              <NoPatientInfo value={reason} />
             </div>
           )}
 
