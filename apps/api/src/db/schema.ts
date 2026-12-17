@@ -1612,6 +1612,107 @@ export const chatMessages = sqliteTable(
     uniqueIndex("chat_messages_dedupe_uq").on(t.orgId, t.dedupeKey),
   ],
 );
+
+// ---- Admin and reliability (round two, workstream 8, docs/adr/0032) ----------
+
+/** Job heartbeat (OPS1): one row per scheduled job, updated when it finishes. Not per org: jobs run for every org. */
+export const jobRuns = sqliteTable("job_runs", {
+  /** e.g. "cron shift generator". */
+  job: text("job").primaryKey(),
+  /** The Cron Trigger it runs under, for how often it should run. */
+  cron: text("cron").notNull(),
+  lastStartedAt: text("last_started_at"),
+  lastFinishedAt: text("last_finished_at"),
+  lastOk: integer("last_ok", { mode: "boolean" }).notNull().default(true),
+  /** First line of the last failure, ids and emails blanked (ops/errors.ts). */
+  lastError: text("last_error"),
+  lastDurationMs: integer("last_duration_ms"),
+  runs: integer("runs").notNull().default(0),
+  failures: integer("failures").notNull().default(0),
+});
+
+/** Free-plan limits watch (OPS2): one count per UTC day and metric; org "" = the whole Cloudflare account. */
+export const usageDaily = sqliteTable(
+  "usage_daily",
+  {
+    day: text("day").notNull(),
+    metric: text("metric").notNull(),
+    orgId: text("org_id").notNull().default(""),
+    value: integer("value").notNull().default(0),
+    updatedAt: text("updated_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.metric, t.orgId] })],
+);
+
+/** Settings history (ADM4): one row per settings row a save changed, with the row before and after (null = no row, the defaults). */
+export const settingsChanges = sqliteTable(
+  "settings_changes",
+  {
+    id: id(),
+    orgId: orgId(),
+    area: text("area").notNull(),
+    /** JSON of the row's key columns other than org, e.g. {"flag":"attendance","divisionId":""}. */
+    rowKey: text("row_key").notNull(),
+    before: text("before", { mode: "json" }).$type<Record<string, unknown> | null>(),
+    after: text("after", { mode: "json" }).$type<Record<string, unknown> | null>(),
+    changedBy: text("changed_by").references(() => users.id, { onDelete: "set null" }),
+    changedByName: text("changed_by_name"),
+    /** This change undid another one. */
+    revertOf: text("revert_of"),
+    revertedAt: text("reverted_at"),
+    revertedByName: text("reverted_by_name"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("settings_changes_org_idx").on(t.orgId, t.createdAt), index("settings_changes_row_idx").on(t.orgId, t.area, t.rowKey)],
+);
+
+/** Quarterly access review (ADM2): one per org per quarter. */
+export const accessReviews = sqliteTable(
+  "access_reviews",
+  {
+    id: id(),
+    orgId: orgId(),
+    /** "2027-Q1". */
+    quarter: text("quarter").notNull(),
+    startedAt: text("started_at").notNull(),
+    completedAt: text("completed_at"),
+    completedByName: text("completed_by_name"),
+  },
+  (t) => [uniqueIndex("access_reviews_quarter_uq").on(t.orgId, t.quarter)],
+);
+
+export const accessReviewItems = sqliteTable(
+  "access_review_items",
+  {
+    reviewId: text("review_id").notNull().references(() => accessReviews.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    decision: text("decision", { enum: ["keep", "remove"] }).notNull(),
+    /** Role and Divisions when decided, so the record stays true after later changes. */
+    role: text("role").notNull(),
+    divisions: text("divisions", { mode: "json" }).$type<string[]>().notNull().default([]),
+    decidedByName: text("decided_by_name"),
+    decidedAt: text("decided_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.reviewId, t.userId] })],
+);
+
+/** Manager handover (ADM1): what moved from one manager to another. */
+export const managerHandovers = sqliteTable(
+  "manager_handovers",
+  {
+    id: id(),
+    orgId: orgId(),
+    fromUserId: text("from_user_id").references(() => users.id, { onDelete: "set null" }),
+    fromName: text("from_name").notNull(),
+    toUserId: text("to_user_id").references(() => users.id, { onDelete: "set null" }),
+    toName: text("to_name").notNull(),
+    byName: text("by_name"),
+    moved: text("moved", { mode: "json" }).$type<{ divisions: number; tasks: number; rules: number; delegations: number }>().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("manager_handovers_org_idx").on(t.orgId, t.createdAt)],
+);
+
 // Workstream 5 round two: people, training and quality (docs/adr/0029). Never patient information.
 
 /** Settings > People (PeopleSettings in @scribe-ops/shared): cleanup months, quality scale and target, hiring and sign-off numbers. */

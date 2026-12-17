@@ -14,6 +14,14 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-17.9",
+    title: "System health",
+    items: [
+      { for: "managers", text: "Senior managers: the new System health page lists missing data with links to fix it, shows when background jobs last ran, and tracks the free-plan limits." },
+      { for: "managers", text: "Senior managers: see who changed which setting and put a change back, review manager access each quarter, and hand a manager's work to someone else in one step." },
+    ],
+  },
+  {
     id: "2026-12-17.8",
     title: "Hiring, quality and training",
     items: [

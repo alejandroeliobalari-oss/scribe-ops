@@ -1,0 +1,74 @@
+/**
+ * System health (round two workstream 8, docs/adr/0032): data health, background jobs and
+ * free-plan limits, settings history, the quarterly access review and manager handover.
+ * Senior roles only. Tabs follow the URL hash (#data, #jobs, #limits, #history, #access,
+ * #handover) so notifications can link straight to one.
+ */
+import { useEffect, useState } from "react";
+import { PageHeader } from "@/components/placeholder-page";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useCan } from "@/lib/auth";
+import { AccessReviewSection, DataHealthSection, HandoverSection, JobsSection, LimitsSection, SettingsHistorySection } from "@/features/admin-health/sections";
+
+const TABS = [
+  { value: "data", label: "Data health", team: false },
+  { value: "jobs", label: "Jobs and limits", team: false },
+  { value: "history", label: "Settings history", team: false },
+  { value: "access", label: "Access review", team: true },
+  { value: "handover", label: "Handover", team: true },
+] as const;
+type Tab = (typeof TABS)[number]["value"];
+const fromHash = (): Tab => {
+  const h = window.location.hash.slice(1);
+  if (h === "limits") return "jobs";
+  return (TABS.find((t) => t.value === h)?.value ?? "data") as Tab;
+};
+
+export function SystemPage() {
+  const team = useCan("team");
+  const tabs = TABS.filter((t) => !t.team || team);
+  const [tab, setTab] = useState<Tab>(fromHash);
+  useEffect(() => {
+    const on = () => setTab(fromHash());
+    window.addEventListener("hashchange", on);
+    return () => window.removeEventListener("hashchange", on);
+  }, []);
+  const pick = (v: string) => {
+    setTab(v as Tab);
+    history.replaceState(null, "", `#${v}`);
+  };
+  return (
+    <div className="space-y-6">
+      <PageHeader title="System health" description="Missing data, background jobs, free-plan limits, who changed which setting, and who has manager access." />
+      <Tabs value={tab} onValueChange={pick}>
+        <TabsList className="w-full justify-start sm:w-fit" aria-label="System health sections">
+          {tabs.map((t) => (
+            <TabsTrigger key={t.value} value={t.value} className="flex-none">
+              {t.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        <TabsContent value="data">
+          <DataHealthSection />
+        </TabsContent>
+        <TabsContent value="jobs" className="space-y-8">
+          <JobsSection />
+          <LimitsSection />
+        </TabsContent>
+        <TabsContent value="history">
+          <SettingsHistorySection />
+        </TabsContent>
+        {team && (
+          <TabsContent value="access">
+            <AccessReviewSection />
+          </TabsContent>
+        )}
+        {team && (
+          <TabsContent value="handover">
+            <HandoverSection />
+          </TabsContent>
+        )}
+      </Tabs>
+    </div>
+  );
+}

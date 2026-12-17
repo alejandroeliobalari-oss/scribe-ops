@@ -2,6 +2,7 @@
 import type { Bindings } from "../env";
 import { googleFetch } from "../google/token";
 import { buildMimeMessage, toGmailRaw, type MimeInput } from "./mime";
+import { countUsage } from "../ops/usage";
 
 /**
  * Sends a plain-text email from the org's connected Google account.
@@ -14,5 +15,7 @@ export async function sendEmail(env: Bindings, orgId: string, msg: MimeInput): P
     body: JSON.stringify({ raw: toGmailRaw(buildMimeMessage(msg)) }),
   });
   const json = (await res.json()) as { id: string };
+  // Free-plan limits watch (OPS2): Gmail caps sends per day.
+  await countUsage(env, orgId, "gmail_sends");
   return { id: json.id };
 }

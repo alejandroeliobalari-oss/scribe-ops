@@ -5,6 +5,7 @@
  */
 import { ExportButton } from "@/features/export/export-button";
 import { useState } from "react";
+import { useUrlSelection } from "@/features/admin-tools/use-url-selection";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Building2, Pencil, Plus, Trash2 } from "lucide-react";
 import { EmptyState, QueryError } from "@/components/empty-state";
@@ -36,6 +37,8 @@ export function SitesPage() {
 
   const [name, setName] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
+  // Links from Search and the Data health check open a Site with ?id=.
+  useUrlSelection((id) => setEditing(id));
   // No onSuccess refetch needed: the live event from the API invalidates liveKey("site").
   const toast = useToast();
   const confirm = useConfirm();

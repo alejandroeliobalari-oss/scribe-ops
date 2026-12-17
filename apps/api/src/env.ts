@@ -34,6 +34,9 @@ export interface Bindings {
   WHATSAPP_VERIFY_TOKEN?: string;
   WHATSAPP_ACCESS_TOKEN?: string;
   WHATSAPP_PHONE_NUMBER_ID?: string;
+  /** Free-plan limits watch (OPS2, docs/adr/0032), optional secrets: a Cloudflare API token with Account Analytics: Read, and the account id. */
+  CLOUDFLARE_API_TOKEN?: string;
+  CLOUDFLARE_ACCOUNT_ID?: string;
 }
 
 export interface SessionUser {

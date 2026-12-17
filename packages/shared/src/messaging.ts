@@ -107,6 +107,9 @@ export const NOTIFICATION_KIND_LABELS: Partial<Record<NotificationKind, string>>
   time_card_correction: "Time card corrections to approve",
   time_card_decided: "Time card correction decisions",
   time_card_reminder: "Time card deadline reminders",
+  job_missed: "Background jobs that missed a run",
+  usage_warning: "Free-plan limits near their cap",
+  access_review_due: "Quarterly access review due",
   chat_message: "Chat messages",
 };
 
@@ -134,6 +137,9 @@ export const MANAGER_KINDS: NotificationKind[] = [
   "probation_review",
   "people_followup",
   "time_card_correction",
+  "job_missed",
+  "usage_warning",
+  "access_review_due",
   "chat_message",
 ];
 export const SCRIBE_KINDS: NotificationKind[] = [
