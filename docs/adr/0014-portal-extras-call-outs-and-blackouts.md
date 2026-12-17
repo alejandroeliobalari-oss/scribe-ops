@@ -12,3 +12,7 @@ Ale asked to build every idea on the ideas page (2026-12-17). Workstream 5 (scri
 - **Offline schedule.** A service worker (apps/web/public/sw.js) caches the app shell and the Scribe's own schedule reads; sign-out clears the data cache. Workstream 6 adds push handlers in sw-push.js.
 
 Considered and rejected: blocking pickups that clash with Recurring Unavailability (Ale chose warning only), and a separate approval step for Call-outs (it would contradict Ale's same-day rule from docs/adr/0012).
+
+## Addendum: matching provider language and gender needs
+
+Ale clarified (2026-12-17) that "Spanish" and "gender preference" mean provider needs: some providers need a Spanish-speaking scribe, and some prefer a female scribe. Scribes now record languages spoken and gender (directory only, admin-edited). A mismatch is a non-blocking "needs" Shift Warning, and "Who could cover?" lists matching scribes first. Nothing blocks a pickup, consistent with ADR 0012; tightening that is Ale's call.
