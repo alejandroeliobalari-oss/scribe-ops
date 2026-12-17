@@ -101,6 +101,8 @@ const api = new Hono<AppEnv>()
 app.route("/api", api);
 
 export type Api = typeof api;
+/** The Hono app, for tests that call routes directly (test/tenant-isolation.test.ts). */
+export { app };
 
 export default {
   fetch: app.fetch,
