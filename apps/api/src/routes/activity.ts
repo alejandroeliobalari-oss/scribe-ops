@@ -8,13 +8,14 @@
 import { Hono } from "hono";
 import { and, desc, eq, like, lt, or, type SQL } from "drizzle-orm";
 import { ActivityQuery, type ActivityEntity, type ActivityPage } from "@scribe-ops/shared";
-import { requireAdmin } from "../auth/session";
+import { requireManager } from "../auth/session";
 import { db, schema } from "../db/client";
 import type { AppEnv } from "../env";
 
 const a = schema.activityLog;
 
-export const activityRoutes = new Hono<AppEnv>().get("/", requireAdmin(), async (c) => {
+export const activityRoutes = new Hono<AppEnv>().get("/", requireManager("team"), async (c) => {
+  // The whole org's log: senior roles only (docs/adr/0011).
   const q = ActivityQuery.parse(c.req.query());
   const where: (SQL | undefined)[] = [eq(a.orgId, c.var.user.orgId)];
   if (q.entityType) where.push(eq(a.entityType, q.entityType));

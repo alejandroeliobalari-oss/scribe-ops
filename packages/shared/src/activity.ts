@@ -100,6 +100,8 @@ export const NOTIFICATION_KINDS = [
   "shift_posted",
   "time_off_requested",
   "suggestions_ready",
+  /** A Chief Scribe sent a Change Request (docs/adr/0011); to senior roles. */
+  "change_requested",
   "meeting_booked",
   "overtime_warning",
   // To Scribes

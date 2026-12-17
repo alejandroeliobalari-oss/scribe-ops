@@ -3,7 +3,7 @@
  * for now (2026-12-17); phone push comes with the iOS/Android apps. Recipients are resolved
  * here, by role or by Scribe, so role changes only touch recipients(). Never throws.
  */
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import type { NotificationKind } from "@scribe-ops/shared";
 import { db, newId, schema } from "../db/client";
 import type { Bindings, SessionUser } from "../env";
@@ -12,6 +12,8 @@ import { emitLive } from "../live/hub";
 export type Recipients =
   /** Everyone in the org with one of these roles (managers). */
   | { roles: SessionUser["role"][] }
+  /** The managers responsible for a Shift: senior roles, plus Chief Scribes of its Provider's Division (docs/adr/0011). */
+  | { managersOfShift: string }
   /** The signed-in accounts linked to these Scribes. */
   | { scribeIds: string[] }
   | { userIds: string[] };
@@ -36,8 +38,26 @@ export async function recipients(env: Bindings, orgId: string, to: Recipients): 
     const rows = await d
       .select({ id: schema.users.id })
       .from(schema.users)
-      .where(and(eq(schema.users.orgId, orgId), inArray(schema.users.role, to.roles)));
+      .where(and(eq(schema.users.orgId, orgId), inArray(schema.users.role, to.roles), isNull(schema.users.removedAt)));
     return rows.map((r) => r.id);
+  }
+  if ("managersOfShift" in to) {
+    const seniors = await recipients(env, orgId, SENIOR_MANAGERS);
+    const chiefs = await d
+      .select({ id: schema.users.id })
+      .from(schema.shifts)
+      .innerJoin(schema.providers, eq(schema.providers.id, schema.shifts.providerId))
+      .innerJoin(schema.managerDivisions, eq(schema.managerDivisions.divisionId, schema.providers.divisionId))
+      .innerJoin(schema.users, eq(schema.users.id, schema.managerDivisions.userId))
+      .where(
+        and(
+          eq(schema.shifts.id, to.managersOfShift),
+          eq(schema.shifts.orgId, orgId),
+          eq(schema.users.role, "chief_scribe"),
+          isNull(schema.users.removedAt),
+        ),
+      );
+    return [...new Set([...seniors, ...chiefs.map((r) => r.id)])];
   }
   if (!to.scribeIds.length) return [];
   const rows = await d
@@ -76,5 +96,11 @@ export async function notify(env: Bindings, n: NotifyInput): Promise<number> {
   }
 }
 
-/** Managers who run the schedule. Today that is the Admin role. */
-export const MANAGERS: Recipients = { roles: ["admin"] };
+/**
+ * Senior roles: they see every Division and handle the Review Queue, intro meetings and
+ * Change Requests. For something about one Shift, use { managersOfShift } so its Division's
+ * Chief Scribes hear too.
+ */
+export const SENIOR_MANAGERS: Recipients = { roles: ["senior_chief", "account_manager"] };
+/** @deprecated name kept for existing callers: same as SENIOR_MANAGERS. */
+export const MANAGERS = SENIOR_MANAGERS;

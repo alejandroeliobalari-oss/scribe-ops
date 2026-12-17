@@ -40,8 +40,9 @@ export function shiftViewQuery(d: DB, where: SQL | undefined) {
 }
 
 /** Shifts overlapping [from, to) for the calendar. */
-export async function listShifts(d: DB, orgId: string, q: ShiftQuery): Promise<ShiftView[]> {
+export async function listShifts(d: DB, orgId: string, q: ShiftQuery, scope?: SQL): Promise<ShiftView[]> {
   const conds = [eq(t.orgId, orgId), lt(t.startsAt, q.to), gte(t.endsAt, q.from)];
+  if (scope) conds.push(scope);
   if (q.siteId) conds.push(eq(t.siteId, q.siteId));
   if (q.providerId) conds.push(eq(t.providerId, q.providerId));
   if (q.scribeId === "open") conds.push(isNull(t.scribeId));

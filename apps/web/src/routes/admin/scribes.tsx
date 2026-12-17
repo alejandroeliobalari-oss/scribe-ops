@@ -25,6 +25,8 @@ import { useToast } from "@/components/toast";
 import { Checkbox } from "@/components/ui/checkbox";
 import { NativeSelect } from "@/components/ui/native-select";
 import { NotInSheetBadge, SheetButton, SheetProvenance, useSheetFlags } from "@/features/sheets/shared";
+import { useCan } from "@/lib/auth";
+import { SuggestChangeButton } from "@/features/team/change-request";
 
 type Selection = { mode: "new" } | { mode: "edit"; id: string } | null;
 
@@ -36,6 +38,7 @@ export function ScribesPage() {
   const [q, setQ] = useState("");
   const [showInactive, setShowInactive] = useState(false);
   const [selection, setSelection] = useState<Selection>(null);
+  const canEdit = useCan("edit_directory");
 
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -51,14 +54,20 @@ export function ScribesPage() {
     <div className="space-y-4">
       <PageHeader
         title="Scribes"
-        description="Contact details, Last Day Available and Site Training. Only admins see this page."
+        description={
+          canEdit
+            ? "Contact details, Last Day Available and Site Training. Scribes never see this page."
+            : "Contact details, Last Day Available and Site Training. Open a scribe to suggest a change to the Senior Chief Scribe."
+        }
         actions={
-          <div className="flex gap-2">
-            <SheetButton />
-            <Button onClick={() => (setSelection({ mode: "new" }), revealEditor())}>
-              <Plus /> Add scribe
-            </Button>
-          </div>
+          canEdit ? (
+            <div className="flex gap-2">
+              <SheetButton />
+              <Button onClick={() => (setSelection({ mode: "new" }), revealEditor())}>
+                <Plus /> Add scribe
+              </Button>
+            </div>
+          ) : undefined
         }
       />
       <div className="flex flex-wrap items-center gap-3">
@@ -170,6 +179,8 @@ const toForm = (s?: DirectoryScribe): FormState => ({
 });
 
 function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (createdId?: string) => void }) {
+  // Chief Scribes see the record read-only and suggest changes instead (docs/adr/0011).
+  const canEdit = useCan("edit_directory");
   const sites = useSites();
   const [form, setForm] = useState<FormState>(() => toForm(scribe));
   const [trainings, setTrainings] = useState<string[]>(scribe?.siteIds ?? []);
@@ -241,6 +252,7 @@ function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (cre
             save.mutate();
           }}
         >
+          <fieldset disabled={!canEdit} className="grid gap-3">
           <Field label="Name" htmlFor="s-name">
             <Input id="s-name" required autoFocus={!scribe} autoComplete="off" value={form.name} onChange={(e) => set("name", e.target.value)} />
           </Field>
@@ -293,17 +305,26 @@ function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (cre
               <SiteChecklist sites={sites.data ?? []} value={trainings} onChange={setTrainings} />
             </Field>
           )}
+          </fieldset>
           {save.isError && (
             <Alert variant="destructive">
               <AlertDescription>{errorMessage(save.error)}</AlertDescription>
             </Alert>
           )}
-          <div className="flex items-center gap-2">
-            <Button type="submit" loading={save.isPending}>
-              {scribe ? "Save changes" : "Add scribe"}
-            </Button>
-            <Button type="button" variant="ghost" onClick={() => onDone()}>Cancel</Button>
-          </div>
+          {canEdit ? (
+            <div className="flex items-center gap-2">
+              <Button type="submit" loading={save.isPending}>
+                {scribe ? "Save changes" : "Add scribe"}
+              </Button>
+              <Button type="button" variant="ghost" onClick={() => onDone()}>Cancel</Button>
+            </div>
+          ) : (
+            scribe && (
+              <div>
+                <SuggestChangeButton target={{ about: "scribe", scribeId: scribe.id, name: scribe.name }} />
+              </div>
+            )
+          )}
         </form>
 
         {scribe && <SheetProvenance kind="scribes" id={scribe.id} />}
@@ -312,11 +333,13 @@ function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (cre
             <Separator className="my-4" />
             <div className="grid gap-2">
               <div className="text-sm font-medium">Site Training</div>
-              <p className="text-muted-foreground text-xs">Trained scribes are listed first when you assign a shift at that site. Changes save as you tick.</p>
+              <p className="text-muted-foreground text-xs">
+                Trained scribes are listed first when you assign a shift at that site.{canEdit ? " Changes save as you tick." : ""}
+              </p>
               <SiteChecklist
                 sites={sites.data ?? []}
                 value={trainings}
-                disabled={saveTrainings.isPending}
+                disabled={!canEdit || saveTrainings.isPending}
                 onChange={(next) => {
                   setTrainings(next);
                   saveTrainings.mutate(next);

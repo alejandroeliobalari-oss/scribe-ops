@@ -13,7 +13,7 @@ import { Hono } from "hono";
 import { and, asc, eq, gte, lte, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { ScheduleSettings, UnavailabilityInput, type UnavailabilityView } from "@scribe-ops/shared";
-import { requireAdmin } from "../auth/session";
+import { requireAdmin, requireManager } from "../auth/session";
 import { db, newId, schema, type DB } from "../db/client";
 import { emitLive } from "../live/hub";
 import { dateIn } from "../assistant/util";
@@ -86,7 +86,8 @@ export const unavailabilityRoutes = new Hono<AppEnv>()
 export const scheduleRoutes = new Hono<AppEnv>()
   .use("*", requireAdmin())
   .get("/settings", async (c) => c.json(await getScheduleSettings(db(c.env.DB), c.var.user.orgId)))
-  .put("/settings", async (c) => {
+  // Overtime limits are org-wide: senior roles only (docs/adr/0011).
+  .put("/settings", requireManager("settings"), async (c) => {
     const input = ScheduleSettings.parse(await c.req.json());
     const { orgId } = c.var.user;
     const values = { weeklyHoursLimit: Math.round(input.weeklyHoursLimit), dailyHoursLimit: input.dailyHoursLimit == null ? null : Math.round(input.dailyHoursLimit) };

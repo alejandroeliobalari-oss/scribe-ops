@@ -21,6 +21,8 @@ import { liveKey } from "@/lib/live";
 import { errorMessage } from "@/features/directory/shared";
 import { tzLabel, tzOptions } from "@/lib/timezones";
 import { NotInSheetBadge, useSheetFlags } from "@/features/sheets/shared";
+import { useCan } from "@/lib/auth";
+import { SuggestChangeButton } from "@/features/team/change-request";
 
 
 export function SitesPage() {
@@ -28,6 +30,8 @@ export function SitesPage() {
   const providers = useQuery({ queryKey: liveKey("provider"), queryFn: () => get<DirectoryProvider[]>("/api/directory/providers") });
   const scribes = useQuery({ queryKey: liveKey("scribe"), queryFn: () => get<DirectoryScribe[]>("/api/directory/scribes") });
   const notInSheet = useSheetFlags("sites");
+  const canEdit = useCan("edit_directory");
+
   const [name, setName] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   // No onSuccess refetch needed: the live event from the API invalidates liveKey("site").
@@ -49,8 +53,16 @@ export function SitesPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Sites" description="Clinics and hospitals where shifts happen. Each site's time zone sets its shift times." />
-      <form
+      <PageHeader
+        title="Sites"
+        description={
+          canEdit
+            ? "Clinics and hospitals where shifts happen, shared by every division. Each site's time zone sets its shift times."
+            : "Clinics and hospitals where shifts happen, shared by every division. To change one, suggest a change and the Senior Chief Scribe gets a task."
+        }
+        actions={canEdit ? undefined : <SuggestChangeButton target={{ about: "other" }} />}
+      />
+      {canEdit && <form
         className="flex flex-wrap gap-2"
         onSubmit={(e) => {
           e.preventDefault();
@@ -61,7 +73,7 @@ export function SitesPage() {
         <Button type="submit" disabled={!name.trim()} loading={create.isPending}>
           <Plus /> Add site
         </Button>
-      </form>
+      </form>}
       {create.isError && <p role="alert" className="text-destructive text-sm">{errorMessage(create.error)}</p>}
       {remove.isError && <p role="alert" className="text-destructive text-sm">That site still has shifts or weekly patterns, so it can't be deleted. Move or delete those first.</p>}
       <Card className="py-0">
@@ -90,7 +102,8 @@ export function SitesPage() {
                     {counts(s.id).providers} {counts(s.id).providers === 1 ? "provider" : "providers"}, {counts(s.id).trained} trained{" "}
                     {counts(s.id).trained === 1 ? "scribe" : "scribes"}
                   </div>
-                  <div className="flex">
+                  {!canEdit && <SuggestChangeButton target={{ about: "site", siteId: s.id, name: s.name }} size="sm" variant="ghost" />}
+                  {canEdit && <div className="flex">
                     <Button variant="ghost" size="icon" aria-label={`Edit ${s.name}`} onClick={() => setEditing(s.id)}>
                       <Pencil />
                     </Button>
@@ -109,7 +122,7 @@ export function SitesPage() {
                     >
                       <Trash2 />
                     </Button>
-                  </div>
+                  </div>}
                 </div>
               </div>
             ),
@@ -124,7 +137,11 @@ function SiteEditor({ site, onDone }: { site: Site; onDone: () => void }) {
   const [form, setForm] = useState({ name: site.name, address: site.address ?? "", timezone: site.timezone });
   const toast = useToast();
   const save = useMutation({
-    mutationFn: () => patch<Site>(`/api/sites/${site.id}`, { name: form.name.trim(), address: form.address.trim() || undefined, timezone: form.timezone }),
+    mutationFn: () => patch<Site>(`/api/sites/${site.id}`, {
+        name: form.name.trim(),
+        address: form.address.trim() || undefined,
+        timezone: form.timezone,
+      }),
     onSuccess: () => {
       toast("Site saved");
       onDone();
