@@ -433,7 +433,7 @@ export const portalExtraRoutes = new Hono<AppEnv>()
     const scribeId = me(c);
     if (!scribeId) return notFound(c);
     const input = TimeOffPreviewInput.parse(await c.req.json());
-    return c.json(await previewTimeOff(c.env, c.var.user.orgId, scribeId, input.startDate, input.endDate));
+    return c.json(await previewTimeOff(c.env, c.var.user.orgId, scribeId, input.startDate, input.endDate, input));
   })
   .get("/time-off/rules", async (c) => {
     const { orgId } = c.var.user;

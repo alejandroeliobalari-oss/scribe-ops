@@ -23,14 +23,19 @@ export const ADVANCE_NOTICE_MONTHS = 2;
 export const LOA_MESSAGE = "Time off of 30 days or more is a leave of absence. Please complete a LOA request in Workday.";
 
 export type TimeOffNotice = "advance" | "short";
-/** How a request is handled: Advance, Short Notice, or a Call-out (starts today or tomorrow by default). */
-export type TimeOffKind = TimeOffNotice | "call_out";
+/**
+ * How a request is handled: Advance, Short Notice, a Call-out (starts today or tomorrow by
+ * default), or a Leave of Absence (30 days or more, decided in Workday; OFF4, workstream 4).
+ */
+export type TimeOffKind = TimeOffNotice | "call_out" | "leave";
 export const TIME_OFF_KIND_LABEL: Record<TimeOffKind, string> = {
   advance: "Advance notice",
   short: "Short notice",
   call_out: "Call-out",
+  leave: "Leave of absence",
 };
-export type TimeOffStatus = "finding_coverage" | "approved" | "withdrawn" | "denied";
+/** pending_leave: a Leave of Absence waiting for Workday; its Shifts are marked Pending leave. */
+export type TimeOffStatus = "finding_coverage" | "pending_leave" | "approved" | "withdrawn" | "denied";
 
 /** Inclusive number of days from start to end. */
 export function daysInclusive(start: string, end: string): number {
@@ -65,14 +70,87 @@ export function timeOffKind(
   return startDate <= addDays(today, rules.callOutDays) ? "call_out" : "short";
 }
 
-export type TimeOffProblem = "end_before_start" | "in_the_past" | "loa_required";
+export type TimeOffProblem = "end_before_start" | "in_the_past" | "loa_required" | "not_a_leave" | "partial_needs_one_day" | "bad_times";
 
-export function checkTimeOff(input: { startDate: string; endDate: string }, today: string): TimeOffProblem | null {
+/** Longest Leave of Absence Roster tracks (a year); longer ones are handled in Workday only. */
+export const LEAVE_MAX_DAYS = 366;
+
+export function checkTimeOff(
+  input: { startDate: string; endDate: string; startTime?: string | null; endTime?: string | null; leave?: boolean },
+  today: string,
+): TimeOffProblem | null {
   if (input.endDate < input.startDate) return "end_before_start";
   if (input.startDate < today) return "in_the_past";
-  if (daysInclusive(input.startDate, input.endDate) >= TIME_OFF_MAX_DAYS) return "loa_required";
+  const days = daysInclusive(input.startDate, input.endDate);
+  if (input.leave) return days < TIME_OFF_MAX_DAYS || days > LEAVE_MAX_DAYS ? "not_a_leave" : null;
+  if (days >= TIME_OFF_MAX_DAYS) return "loa_required";
+  if (input.startTime || input.endTime) {
+    if (input.startDate !== input.endDate) return "partial_needs_one_day";
+    if (!input.startTime || !input.endTime || input.endTime <= input.startTime) return "bad_times";
+  }
   return null;
 }
+
+// ---------------------------------------------------------------------------
+// Partial-day time off (OFF2, workstream 4)
+
+/**
+ * The part of a Shift a partial-day request takes: the overlap of the Shift with the request's
+ * [startTime, endTime) on its Site-local day. null when they don't overlap; the whole Shift when
+ * the request covers it.
+ */
+export function partialOverlap(
+  shift: { startsAt: string; endsAt: string },
+  window: { startsAt: string; endsAt: string },
+): { startsAt: string; endsAt: string; whole: boolean } | null {
+  const s = Math.max(Date.parse(shift.startsAt), Date.parse(window.startsAt));
+  const e = Math.min(Date.parse(shift.endsAt), Date.parse(window.endsAt));
+  if (e <= s) return null;
+  const whole = s === Date.parse(shift.startsAt) && e === Date.parse(shift.endsAt);
+  return { startsAt: new Date(s).toISOString(), endsAt: new Date(e).toISOString(), whole };
+}
+
+/** "9:00 to 12:30" from "09:00" and "12:30". */
+export function describeTimes(startTime: string | null | undefined, endTime: string | null | undefined): string | null {
+  if (!startTime || !endTime) return null;
+  const f = (t: string) => t.replace(/^0(\d)/, "$1");
+  return `${f(startTime)} to ${f(endTime)}`;
+}
+
+// ---------------------------------------------------------------------------
+// Optional reason categories (OFF5, workstream 4): for reports only, never shown to colleagues.
+
+export const TIME_OFF_REASON_CATEGORIES = ["vacation", "illness", "family", "appointment", "school", "religious", "other"] as const;
+export const TimeOffReasonCategory = z.enum(TIME_OFF_REASON_CATEGORIES);
+export type TimeOffReasonCategory = z.infer<typeof TimeOffReasonCategory>;
+export const TIME_OFF_REASON_CATEGORY_LABEL: Record<TimeOffReasonCategory, string> = {
+  vacation: "Vacation",
+  illness: "Sick",
+  family: "Family",
+  appointment: "Appointment",
+  school: "School or exams",
+  religious: "Religious observance",
+  other: "Other",
+};
+/** One row of the reasons report: requests and days off by category, per month. */
+export interface TimeOffReasonRow {
+  month: string;
+  category: TimeOffReasonCategory | "none";
+  requests: number;
+  days: number;
+}
+
+// ---------------------------------------------------------------------------
+// Leave of Absence hand-off (OFF4, workstream 4)
+
+/** Shown to the Scribe when they send a leave notice; editable in Settings > Time off. */
+export const DEFAULT_LEAVE_STEPS = [
+  "Request the leave in Workday: Absence, then Request Leave of Absence.",
+  "Pick the leave type and your first and last day, and add any documents HR asks for.",
+  "Submit it. HR or your manager will follow up in Workday.",
+  "Tell your chief scribe and the providers you work with.",
+].join("\n");
+export const LeaveDecisionInput = z.object({ approved: z.boolean() });
 
 /** What the Scribe tells whoever covers one Shift (Short Notice only). */
 export const CoverageDetails = z.object({
@@ -85,11 +163,20 @@ export const CoverageDetails = z.object({
 });
 export type CoverageDetails = z.infer<typeof CoverageDetails>;
 
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "HH:MM");
+
 export const TimeOffInput = z.object({
   startDate: isoDate,
   endDate: isoDate,
+  /** Partial day (OFF2): one day only, from startTime to endTime in each Site's local time. */
+  startTime: hhmm.nullable().optional(),
+  endTime: hhmm.nullable().optional(),
   /** Optional short reason. Never health details (docs/adr/0004). */
   reason: patientSafe(z.string().trim().max(300)).optional(),
+  /** Optional category for reports (OFF5); never shown to other Scribes. */
+  reasonCategory: TimeOffReasonCategory.nullable().optional(),
+  /** A Leave of Absence (30+ days, OFF4): recorded and handed to Workday, not approved here. */
+  leave: z.boolean().optional(),
   shifts: z.array(CoverageDetails).max(60).default([]),
 });
 export type TimeOffInput = z.infer<typeof TimeOffInput>;
@@ -116,9 +203,14 @@ export const TimeOffView = z.object({
   scribeName: z.string(),
   startDate: isoDate,
   endDate: isoDate,
-  notice: z.enum(["advance", "short", "call_out"]),
-  status: z.enum(["finding_coverage", "approved", "withdrawn", "denied"]),
+  notice: z.enum(["advance", "short", "call_out", "leave"]),
+  status: z.enum(["finding_coverage", "pending_leave", "approved", "withdrawn", "denied"]),
   reason: z.string().nullable(),
+  /** Partial day (OFF2): "HH:MM" in Site-local time; null for whole days. */
+  startTime: z.string().nullable().optional(),
+  endTime: z.string().nullable().optional(),
+  /** Only on the Scribe's own requests (OFF5). */
+  reasonCategory: TimeOffReasonCategory.nullable().optional(),
   createdAt: z.string(),
   shifts: z.array(TimeOffShift),
 });
@@ -128,6 +220,7 @@ export const covered = (t: Pick<TimeOffView, "shifts">) => t.shifts.filter((s) =
 
 export const TIME_OFF_STATUS_LABEL: Record<TimeOffStatus, string> = {
   finding_coverage: "Finding coverage",
+  pending_leave: "Waiting for Workday",
   approved: "Approved",
   withdrawn: "Withdrawn",
   denied: "Denied",

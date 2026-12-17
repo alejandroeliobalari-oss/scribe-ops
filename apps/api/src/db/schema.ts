@@ -632,10 +632,17 @@ export const timeOffRequests = sqliteTable(
     scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
     startDate: text("start_date").notNull(),
     endDate: text("end_date").notNull(),
-    notice: text("notice", { enum: ["advance", "short", "call_out"] }).notNull(),
-    status: text("status", { enum: ["finding_coverage", "approved", "withdrawn", "denied"] }).notNull(),
+    notice: text("notice", { enum: ["advance", "short", "call_out", "leave"] }).notNull(),
+    /** pending_leave: a Leave of Absence (OFF4) waiting for Workday; its Shifts are marked Pending leave. */
+    status: text("status", { enum: ["finding_coverage", "pending_leave", "approved", "withdrawn", "denied"] }).notNull(),
     /** Optional short reason. Never health details (docs/adr/0004). */
     reason: text("reason"),
+    /** Partial day (OFF2): "HH:MM" Site-local; both null for whole days. */
+    startTime: text("start_time"),
+    endTime: text("end_time"),
+    /** Optional category for reports only (OFF5); never shown to other Scribes. */
+    reasonCategory: text("reason_category", { enum: ["vacation", "illness", "family", "appointment", "school", "religious", "other"] }),
+    decidedBy: text("decided_by").references(() => users.id, { onDelete: "set null" }),
     decidedAt: text("decided_at"),
     createdAt: createdAt(),
   },
@@ -974,6 +981,10 @@ export const timeOffRules = sqliteTable("time_off_rules", {
   callOutDays: integer("call_out_days").notNull().default(1),
   payPeriodDays: integer("pay_period_days").notNull().default(14),
   payPeriodAnchor: text("pay_period_anchor").notNull().default("2026-01-04"),
+  /** OFF3: days before the last Advance day to remind Scribes of a busy date; 0 = off. */
+  advanceReminderDays: integer("advance_reminder_days").notNull().default(7),
+  /** OFF4: Workday leave steps shown to Scribes, one per line; null = the default steps. */
+  leaveSteps: text("leave_steps"),
 });
 
 /**
@@ -1085,6 +1096,10 @@ export const callOuts = sqliteTable(
     date: text("date").notNull(),
     /** Optional short reason. Never health details (docs/adr/0004). */
     reason: text("reason"),
+    /** Partial-day call-out (OFF2): "HH:MM" Site-local; null = the whole day. */
+    startTime: text("start_time"),
+    endTime: text("end_time"),
+    reasonCategory: text("reason_category"),
     status: text("status", { enum: ["awaiting_chief", "approved", "attested", "denied", "withdrawn"] }).notNull(),
     /** When the Scribe was asked to attest (the chief hadn't answered in time). */
     promptedAt: text("prompted_at"),
@@ -1318,6 +1333,19 @@ export const attendanceSettings = sqliteTable("attendance_settings", {
   /** The starter Requirement Types and Time Codes were added once; deleting them all doesn't bring them back. */
   requirementsSeeded: integer("requirements_seeded", { mode: "boolean" }).notNull().default(false),
   timeCodesSeeded: integer("time_codes_seeded", { mode: "boolean" }).notNull().default(false),
+  // Round two (workstream 4, docs/adr/0028)
+  /** TIM7: earlier than earlyMinutes is blocked, or allowed and flagged. */
+  earlyClockIn: text("early_clock_in", { enum: ["block", "flag"] }).notNull().default("block"),
+  /** TIM2: nudge a Scribe still clocked in this long after the Shift ends. */
+  clockOutNudgeMinutes: integer("clock_out_nudge_minutes").notNull().default(30),
+  /** TIM5: attendance points are optional and off until a manager turns them on here. */
+  pointsEnabled: integer("points_enabled", { mode: "boolean" }).notNull().default(false),
+  /** TIM5: attendance points per occurrence, roll-off and alert level. */
+  pointsLate: real("points_late").notNull().default(0.5),
+  pointsNoShow: real("points_no_show").notNull().default(2),
+  pointsCallOut: real("points_call_out").notNull().default(1),
+  pointsRollOffMonths: integer("points_roll_off_months").notNull().default(12),
+  pointsAlertAt: real("points_alert_at").notNull().default(6),
 });
 
 /**
@@ -1369,6 +1397,8 @@ export const attendanceRecords = sqliteTable(
     farFromSite: integer("far_from_site", { mode: "boolean" }).notNull().default(false),
     status: text("status", { enum: ["present", "late", "no_show", "excused"] }),
     lateMinutes: integer("late_minutes").notNull().default(0),
+    /** TIM7: minutes before the start the Scribe clocked in, when earlier than the early window (flagged). */
+    earlyMinutes: integer("early_minutes").notNull().default(0),
     /** clock = the Scribe tapped; manager = a manager set or corrected it. */
     source: text("source", { enum: ["clock", "manager"] }).notNull().default("clock"),
     note: text("note"),
@@ -1485,4 +1515,33 @@ export const providerPulses = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("provider_pulse_period_uq").on(t.providerId, t.period), uniqueIndex("provider_pulse_token_uq").on(t.tokenHash)],
+);
+
+// ---------------------------------------------------------------------------
+// Time off, attendance and payroll, round two (workstream 4, docs/adr/0028)
+
+/** Pay holidays (TIM4): days whose hours are flagged on the timesheet; also busy dates for OFF3 reminders. */
+export const payHolidays = sqliteTable(
+  "pay_holidays",
+  {
+    id: id(),
+    orgId: orgId(),
+    date: text("date").notNull(),
+    name: text("name").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("pay_holidays_org_date_uq").on(t.orgId, t.date)],
+);
+
+/** Pay period close (TIM3): a Chief Scribe (or senior role) signs off their checklist for a period. */
+export const payPeriodSignoffs = sqliteTable(
+  "pay_period_signoffs",
+  {
+    orgId: orgId(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    periodEnd: text("period_end").notNull(),
+    signedByName: text("signed_by_name").notNull(),
+    signedAt: text("signed_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.periodEnd] })],
 );

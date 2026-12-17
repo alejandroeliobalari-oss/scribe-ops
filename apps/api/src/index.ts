@@ -60,6 +60,8 @@ import { attendanceRoutes, portalClockRoutes } from "./routes/attendance";
 import { peopleRoutes } from "./routes/people";
 import { providerToolRoutes, publicProviderRoutes } from "./routes/provider-tools";
 import { runAttendanceHourly, runPeopleDaily } from "./attendance/cron";
+import { payrollRoutes } from "./routes/payroll";
+import { runClockOutNudges, runPayPeriodClose, runPayrollDaily } from "./payroll/cron";
 
 export { LiveHub } from "./live/hub";
 
@@ -143,6 +145,7 @@ const api = new Hono<AppEnv>()
   .route("/shift-comments", shiftCommentRoutes)
   // Workstream 7: attendance, people and providers (docs/adr/0019)
   .route("/attendance", attendanceRoutes)
+  .route("/payroll", payrollRoutes)
   .route("/people", peopleRoutes)
   .route("/provider-tools", providerToolRoutes)
   .route("/public", publicProviderRoutes);
@@ -178,5 +181,10 @@ export default {
     // Attendance, people and providers (attendance/cron.ts): missed clock-ins hourly; reminders and the monthly pulse daily.
     if (event.cron === EMAIL_CRON) ctx.waitUntil(guarded(env, "cron attendance", () => runAttendanceHourly(env, new Date(event.scheduledTime))));
     if (event.cron === GENERATOR_CRON) ctx.waitUntil(guarded(env, "cron people", () => runPeopleDaily(env, new Date(event.scheduledTime))));
+    // Time off, attendance and payroll round two (payroll/cron.ts): clock-out nudges every 5 minutes,
+    // pay period close reminders hourly, advance reminders, leave sync and points alerts daily.
+    if (event.cron === ASSISTANT_CRON) ctx.waitUntil(guarded(env, "cron clock-out nudges", () => runClockOutNudges(env, new Date(event.scheduledTime))));
+    if (event.cron === EMAIL_CRON) ctx.waitUntil(guarded(env, "cron pay period close", () => runPayPeriodClose(env, new Date(event.scheduledTime))));
+    if (event.cron === GENERATOR_CRON) ctx.waitUntil(guarded(env, "cron payroll daily", () => runPayrollDaily(env, new Date(event.scheduledTime))));
   },
 } satisfies ExportedHandler<AppEnv["Bindings"]>;

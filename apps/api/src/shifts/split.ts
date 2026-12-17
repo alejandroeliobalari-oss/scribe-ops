@@ -41,6 +41,6 @@ export async function splitShift(d: DB, orgId: string, shiftId: string, range: {
     .set({ startsAt: first!.startsAt, endsAt: first!.endsAt, isException: row.patternId ? true : row.isException })
     .where(and(eq(shifts.id, shiftId), eq(shifts.orgId, orgId)));
   if (inserts.length) await d.insert(shifts).values(inserts);
-  const at = (p: { startsAt: string } | null) => (p ? ids[pieces.indexOf(p)]! : null);
+  const at = (p: { startsAt: string; endsAt: string } | null) => (p ? ids[pieces.indexOf(p)]! : null);
   return { ok: true, before: at(r.before), part: at(r.part)!, after: at(r.after) };
 }
