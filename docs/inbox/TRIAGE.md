@@ -44,7 +44,8 @@ Exactly one `status:` label at a time. Also set one `kind:` label (`bug`, `chang
 3. **Answers**: for `status: needs answer`, look for Ale's answer (a card choice in the thread or a reply on the
    issue). Record it as a comment ("Answer: ..."), update the spec, move to `status: ready`.
 4. **Build** `status: ready` items, oldest first, at most 3 PRs per run:
-   - Label `status: building`. Branch from latest `main`. Follow README "Rules that never bend", CONTRIBUTING.md,
+   - Label `status: building`. One PR per change (or per group of related issues), on its own branch
+     `claude/inbox-<issue>-<slug>` from latest `main` (Ale chose this). Follow README "Rules that never bend", CONTRIBUTING.md,
      GLOSSARY.md and docs/adr. Small, focused diffs; no new feature flags (features ship on); no new crons.
    - **Migration / ADR numbers**: round-two workstreams reserved migrations up to 0033 and ADRs up to 0032.
      Inbox changes take the next free number that is **≥ 0040** and higher than anything on `main` or in any open
