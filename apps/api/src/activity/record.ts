@@ -17,7 +17,8 @@ export interface Actor {
 }
 
 export const SYSTEM: Actor = { type: "system", userId: null, name: "Roster" };
-export const actorOf = (u: SessionUser): Actor => ({ type: u.role === "admin" ? "admin" : "scribe", userId: u.userId, name: u.name });
+/** Actor type "admin" means any manager (docs/adr/0011); the log shows their name. */
+export const actorOf = (u: SessionUser): Actor => ({ type: u.role === "scribe" ? "scribe" : "admin", userId: u.userId, name: u.name });
 
 export interface ActivityInput {
   orgId: string;

@@ -5,8 +5,28 @@ The admin side of running a team of medical scribes across several sites: who wo
 ## People
 
 **Admin**:
-A person who manages scribes, shifts and providers in the app (today: the scribe manager).
-_Avoid_: Manager, lead, user
+Any of the three manager roles below, when the role doesn't matter: someone who uses the admin app rather than the Scribe Portal (docs/adr/0011).
+_Avoid_: Lead, user
+
+**Senior Account Manager**:
+Oversees everything. Sees every Division and can do everything in the app.
+_Avoid_: Account manager, owner, super admin
+
+**Senior Chief Scribe**:
+Manages the Chief Scribes, Sites, the Scribe roster, Site Training and Provider assignments, settings and the team. Sees every Division.
+_Avoid_: Head scribe, lead chief
+
+**Chief Scribe**:
+Runs scheduling for the Providers in the Divisions they manage (one person may manage several). Sees directories read-only and sends Change Requests.
+_Avoid_: Division lead, supervisor
+
+**Division**:
+A group of Providers run by one or more Chief Scribes. A Provider's Shifts belong to their Division at whatever Site they happen; Sites are shared. ScribeAmerica has six.
+_Avoid_: Region, area, group
+
+**Change Request**:
+A Chief Scribe's note that a Site, Provider or Scribe needs updating (e.g. a provider's schedule changed). Becomes a Task for the senior roles.
+_Avoid_: Ticket, edit request
 
 **Scribe**:
 A ScribeAmerica employee who documents for a Provider during a Shift. Signs in with Google to the Scribe Portal only (docs/adr/0009); reached at a personal email and on WhatsApp.

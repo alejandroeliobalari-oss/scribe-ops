@@ -10,7 +10,8 @@ import { useMe } from "@/lib/auth";
 import { post } from "@/lib/api";
 import { NotificationBell } from "@/features/notifications/bell";
 import { cn } from "@/lib/utils";
-import { ADMIN_NAV_GROUPS, ADMIN_SETTINGS, type NavGroup, type NavItem } from "@/routes/nav";
+import { navFor, type NavGroup, type NavItem } from "@/routes/nav";
+import { ROLE_LABELS } from "@scribe-ops/shared";
 import { ReviewBadge, ReviewDot } from "@/components/assistant/review-badge";
 
 const initials = (name: string) =>
@@ -82,10 +83,11 @@ function NavGroups({ groups, isAdmin, onNavigate }: { groups: NavGroup[]; isAdmi
 /** Sidebar on desktop, a tab bar with a "More" sheet on phones. */
 export function AppShell() {
   const me = useMe();
-  // Only Admins get this shell; Scribes get the scribe portal (portal/portal-shell.tsx).
+  // Only managers get this shell; Scribes get the scribe portal (portal/portal-shell.tsx).
+  // Each manager sees the pages their role allows (docs/adr/0011).
   const isAdmin = true;
-  const groups = ADMIN_NAV_GROUPS;
-  const all = [...groups.flatMap((g) => g.items), ADMIN_SETTINGS];
+  const { groups, settings } = navFor(me.permissions);
+  const all = [...groups.flatMap((g) => g.items), ...(settings ? [settings] : [])];
   const primary = all.filter((i) => i.primary);
   const signOut = useSignOut();
   const [sheet, setSheet] = useState(false);
@@ -116,16 +118,16 @@ export function AppShell() {
         <nav aria-label="Main" className="flex-1 overflow-y-auto px-2 pb-2">
           <NavGroups groups={groups} isAdmin={isAdmin} />
         </nav>
-        {isAdmin && (
+        {settings && (
           <div className="px-2 pb-2">
-            <SidebarLink item={ADMIN_SETTINGS} isAdmin />
+            <SidebarLink item={settings} isAdmin />
           </div>
         )}
         <div className="border-sidebar-border flex items-center gap-2.5 border-t p-3">
           <Avatar name={me.name} />
           <div className="min-w-0 flex-1 text-sm">
             <div className="truncate font-medium">{me.name}</div>
-            <div className="text-muted-foreground truncate text-xs" title={me.email}>{me.email}</div>
+            <div className="text-muted-foreground truncate text-xs" title={me.email}>{ROLE_LABELS[me.role]}</div>
           </div>
           <Button variant="ghost" size="icon-sm" onClick={signOut} aria-label="Sign out" title="Sign out">
             <LogOut />
@@ -212,14 +214,14 @@ export function AppShell() {
             <Avatar name={me.name} className="size-10 text-sm" />
             <div className="min-w-0">
               <div className="truncate font-medium">{me.name}</div>
-              <div className="text-muted-foreground truncate text-sm">{me.email}</div>
+              <div className="text-muted-foreground truncate text-sm">{ROLE_LABELS[me.role]} · {me.email}</div>
             </div>
           </div>
         </DialogHeader>
         {isAdmin && (
           <nav aria-label="More pages" className="-mx-2">
             <NavGroups
-              groups={[...groups.slice(1), { label: "Account", items: [ADMIN_SETTINGS] }]}
+              groups={[...groups.slice(1), ...(settings ? [{ label: "Account", items: [settings] }] : [])]}
               isAdmin
               onNavigate={() => setSheet(false)}
             />

@@ -2,6 +2,7 @@ import {
   BarChart3, Building2, CalendarX, History, CalendarDays, CalendarClock, Mail, Settings, Stethoscope, Users, Megaphone, Inbox, CheckSquare, FileSpreadsheet,
   type LucideIcon,
 } from "lucide-react";
+import type { Permission } from "@scribe-ops/shared";
 
 export interface NavItem {
   to: string;
@@ -11,6 +12,8 @@ export interface NavItem {
   icon: LucideIcon;
   /** Shown in the phone tab bar; the rest live under "More". */
   primary?: boolean;
+  /** Hidden unless the manager has this permission (default: schedule, which every manager has). */
+  permission?: Permission;
 }
 
 export interface NavGroup {
@@ -25,7 +28,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
     items: [
       { to: "/", label: "Calendar", icon: CalendarDays, primary: true },
       { to: "/open-shifts", label: "Open Shifts", short: "Open", icon: Megaphone, primary: true },
-      { to: "/review", label: "Review", icon: Inbox, primary: true },
+      { to: "/review", label: "Review", icon: Inbox, primary: true, permission: "edit_directory" },
       { to: "/tasks", label: "Tasks", icon: CheckSquare, primary: true },
     ],
   },
@@ -36,25 +39,34 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
       { to: "/availability", label: "Availability", icon: CalendarX },
       { to: "/providers", label: "Providers", icon: Stethoscope },
       { to: "/sites", label: "Sites", icon: Building2 },
-      { to: "/sheets", label: "Sheets", icon: FileSpreadsheet },
+      { to: "/sheets", label: "Sheets", icon: FileSpreadsheet, permission: "edit_directory" },
     ],
   },
   {
     label: "Outreach",
     items: [
-      { to: "/meetings", label: "Meetings", icon: CalendarClock },
-      { to: "/templates", label: "Templates", icon: Mail },
+      { to: "/meetings", label: "Meetings", icon: CalendarClock, permission: "edit_directory" },
+      { to: "/templates", label: "Templates", icon: Mail, permission: "settings" },
     ],
   },
   {
     label: "Reports",
     items: [
       { to: "/metrics", label: "Metrics", icon: BarChart3 },
-      { to: "/activity", label: "Activity", icon: History },
+      { to: "/activity", label: "Activity", icon: History, permission: "team" },
     ],
   },
 ];
 
-export const ADMIN_SETTINGS: NavItem = { to: "/settings", label: "Settings", icon: Settings };
+export const ADMIN_SETTINGS: NavItem = { to: "/settings", label: "Settings", icon: Settings, permission: "settings" };
+
+/** The nav a manager with these permissions sees: items they can't use are left out, and empty groups too. */
+export function navFor(permissions: readonly Permission[]): { groups: NavGroup[]; settings: NavItem | null } {
+  const ok = (i: NavItem) => permissions.includes(i.permission ?? "schedule");
+  const groups = ADMIN_NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter(ok) })).filter((g) => g.items.length);
+  // Settings holds Team too, so show it to anyone who can manage either.
+  const settings = ok(ADMIN_SETTINGS) || permissions.includes("team") ? ADMIN_SETTINGS : null;
+  return { groups, settings };
+}
 
 export const ADMIN_NAV: NavItem[] = [...ADMIN_NAV_GROUPS.flatMap((g) => g.items), ADMIN_SETTINGS];

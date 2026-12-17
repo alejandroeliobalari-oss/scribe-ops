@@ -17,7 +17,7 @@ import {
   type SheetFieldKey,
   type SheetFlags,
 } from "@scribe-ops/shared";
-import { requireAdmin } from "../auth/session";
+import { requireManager } from "../auth/session";
 import { db, newId, schema } from "../db/client";
 import type { AppEnv } from "../env";
 import { emitLive } from "../live/hub";
@@ -37,10 +37,10 @@ function live(c: Context<AppEnv>, entity: "sheet_source" | "site" | "provider" |
 }
 
 export const sheetRoutes = new Hono<AppEnv>()
-  .get("/sources", requireAdmin(), async (c) => c.json(await listSources(db(c.env.DB), c.var.user.orgId)))
+  .get("/sources", requireManager(), async (c) => c.json(await listSources(db(c.env.DB), c.var.user.orgId)))
 
   /** Connects a spreadsheet by link. Its tabs are read at the next Check. */
-  .post("/sources", requireAdmin(), async (c) => {
+  .post("/sources", requireManager("edit_directory"), async (c) => {
     const { link } = SheetConnectInput.parse(await c.req.json());
     const parsed = parseSpreadsheetLink(link);
     if (!parsed) return c.json({ error: "sheet_link_invalid" }, 400);
@@ -60,7 +60,7 @@ export const sheetRoutes = new Hono<AppEnv>()
   })
 
   /** Switches tabs off (or back on). */
-  .patch("/sources/:id", requireAdmin(), async (c) => {
+  .patch("/sources/:id", requireManager("edit_directory"), async (c) => {
     const { excludedSheetIds } = SheetTabsInput.parse(await c.req.json());
     const id = c.req.param("id");
     const orgId = c.var.user.orgId;
@@ -76,7 +76,7 @@ export const sheetRoutes = new Hono<AppEnv>()
   })
 
   /** Disconnects a spreadsheet. Records stay; its links, flags and provenance go. */
-  .delete("/sources/:id", requireAdmin(), async (c) => {
+  .delete("/sources/:id", requireManager("edit_directory"), async (c) => {
     const id = c.req.param("id");
     const orgId = c.var.user.orgId;
     const d = db(c.env.DB);
@@ -88,7 +88,7 @@ export const sheetRoutes = new Hono<AppEnv>()
   })
 
   /** Sheet Preview over every connected spreadsheet. Changes no directory data. */
-  .post("/check", requireAdmin(), async (c) => {
+  .post("/check", requireManager("edit_directory"), async (c) => {
     const { preview } = await runCheck(c.env, c.var.user.orgId, ai(c));
     live(c, "sheet_source", "check", "update");
     return c.json(preview);
@@ -98,7 +98,7 @@ export const sheetRoutes = new Hono<AppEnv>()
    * Applies the previewed changes whose keys are given. The Sheets are read again; a change whose
    * values or cells moved since the preview gets a new key and is skipped rather than applied unseen.
    */
-  .post("/apply", requireAdmin(), async (c) => {
+  .post("/apply", requireManager("edit_directory"), async (c) => {
     const { keys } = SheetApplyInput.parse(await c.req.json());
     const orgId = c.var.user.orgId;
     const result = await runCheck(c.env, orgId, ai(c));
@@ -109,7 +109,7 @@ export const sheetRoutes = new Hono<AppEnv>()
   })
 
   /** Ids flagged "Not in Sheet", for badges in the directories. */
-  .get("/flags", requireAdmin(), async (c) => {
+  .get("/flags", requireManager(), async (c) => {
     const rows = await db(c.env.DB)
       .select({ target: sheetLinks.target, entityId: sheetLinks.entityId, inSheet: sheetLinks.inSheet })
       .from(sheetLinks)
@@ -125,7 +125,7 @@ export const sheetRoutes = new Hono<AppEnv>()
   })
 
   /** Where each field of one Site, Provider or Scribe came from. */
-  .get("/provenance/:target/:id", requireAdmin(), async (c) => {
+  .get("/provenance/:target/:id", requireManager(), async (c) => {
     const target = SheetKind.parse(c.req.param("target"));
     const rows = await db(c.env.DB)
       .select()

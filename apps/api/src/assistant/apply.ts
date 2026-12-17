@@ -29,8 +29,9 @@ export async function createTask(
   env: Bindings,
   orgId: string,
   input: z.input<typeof TaskInput>,
-  source: "manual" | "email" | "whatsapp",
+  source: "manual" | "email" | "whatsapp" | "change_request",
   gmailMessageId: string | null = null,
+  createdBy: string | null = null,
 ): Promise<typeof schema.tasks.$inferSelect> {
   const row = {
     id: newId("tsk"),
@@ -43,6 +44,7 @@ export async function createTask(
     shiftId: input.shiftId ?? null,
     source,
     gmailMessageId,
+    createdBy,
   };
   const res = await db(env.DB).insert(schema.tasks).values(row).returning();
   return res[0]!;

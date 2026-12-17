@@ -22,6 +22,9 @@ export const LIVE_ENTITIES = [
   "suggestion",
   /** Google Sheet sources for the directories (Sheet sync). */
   "sheet_source",
+  /** Divisions and the managers on the team (Settings > Team). */
+  "division",
+  "team",
   /** Activity Log entries (admin Activity page). */
   "activity",
   /** A user's notifications changed; each client refetches its own. */

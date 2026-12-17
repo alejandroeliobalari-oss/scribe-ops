@@ -10,7 +10,7 @@ import { Hono } from "hono";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { BookSlotInput, renderTemplate, type CreateBookingLinkResult, type IntroMeeting, type PublicBooking } from "@scribe-ops/shared";
-import { newToken, requireAdmin, sha256Hex } from "../auth/session";
+import { newToken, requireManager, sha256Hex } from "../auth/session";
 import { db, newId, schema } from "../db/client";
 import { recordActivity, shiftWhen } from "../activity/record";
 import { MANAGERS, notify } from "../notifications/notify";
@@ -86,9 +86,9 @@ const live = (env: Bindings, ctx: { waitUntil(p: Promise<unknown>): void }, orgI
 
 export const bookingRoutes = new Hono<AppEnv>()
   // ---- Admin -----------------------------------------------------------
-  .get("/", requireAdmin(), async (c) => c.json(await listMeetings(c.env, c.var.user.orgId)))
+  .get("/", requireManager("edit_directory"), async (c) => c.json(await listMeetings(c.env, c.var.user.orgId)))
   /** Creates a Booking Link for a Scribe and emails it. Replaces any unbooked link for that Scribe. */
-  .post("/", requireAdmin(), async (c) => {
+  .post("/", requireManager("edit_directory"), async (c) => {
     const { scribeId, sendEmail } = z.object({ scribeId: z.string().min(1), sendEmail: z.boolean().default(true) }).parse(await c.req.json());
     const orgId = c.var.user.orgId;
     const d = db(c.env.DB);
@@ -127,7 +127,7 @@ export const bookingRoutes = new Hono<AppEnv>()
     const body: CreateBookingLinkResult = { meeting: meeting!, bookingUrl, email };
     return c.json(body, 201);
   })
-  .post("/:id/cancel", requireAdmin(), async (c) => {
+  .post("/:id/cancel", requireManager("edit_directory"), async (c) => {
     const orgId = c.var.user.orgId;
     const id = c.req.param("id");
     const row = await db(c.env.DB).select().from(m).where(and(eq(m.id, id), eq(m.orgId, orgId))).get();
@@ -143,7 +143,7 @@ export const bookingRoutes = new Hono<AppEnv>()
     live(c.env, c.executionCtx, orgId, id, "update");
     return c.json({ ok: true });
   })
-  .post("/:id/done", requireAdmin(), async (c) => {
+  .post("/:id/done", requireManager("edit_directory"), async (c) => {
     const orgId = c.var.user.orgId;
     const id = c.req.param("id");
     const res = await db(c.env.DB)

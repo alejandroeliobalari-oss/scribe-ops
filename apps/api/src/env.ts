@@ -1,3 +1,4 @@
+import type { Role } from "@scribe-ops/shared";
 import type { LiveHub } from "./live/hub";
 
 export interface Bindings {
@@ -22,8 +23,10 @@ export interface SessionUser {
   orgId: string;
   email: string;
   name: string;
-  role: "admin" | "scribe";
+  role: Role;
   scribeId: string | null;
+  /** Divisions a Chief Scribe manages; null = all (senior roles) or not applicable (Scribes). */
+  divisionIds: string[] | null;
 }
 
 export type AppEnv = {

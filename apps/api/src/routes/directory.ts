@@ -1,6 +1,7 @@
 /**
  * Owned by workstream: Directories, documents and metrics. Scribe and Provider directories, Site Training.
- * Directories are admin-only.
+ * Every manager can read them (Chief Scribes see only their Divisions' Providers); changing them
+ * needs edit_directory (senior roles, docs/adr/0011). Chief Scribes send Change Requests instead.
  */
 import { Hono } from "hono";
 import { and, asc, count, eq, inArray } from "drizzle-orm";
@@ -13,7 +14,9 @@ import {
   type DirectoryProvider,
   type DirectoryScribe,
 } from "@scribe-ops/shared";
-import { requireAdmin } from "../auth/session";
+import { requireAdmin, requireManager } from "../auth/session";
+import { providerFilter } from "../auth/scope";
+import type { SQL } from "drizzle-orm";
 import { db, newId, nowIso, schema, type DB } from "../db/client";
 import { emitLive } from "../live/hub";
 import type { AppEnv } from "../env";
@@ -42,8 +45,8 @@ async function scribeRows(d: DB, orgId: string, id?: string): Promise<DirectoryS
   }));
 }
 
-async function providerRows(d: DB, orgId: string, id?: string): Promise<DirectoryProvider[]> {
-  const where = id ? and(eq(providers.orgId, orgId), eq(providers.id, id)) : eq(providers.orgId, orgId);
+async function providerRows(d: DB, orgId: string, id?: string, scope?: SQL): Promise<DirectoryProvider[]> {
+  const where = and(id ? and(eq(providers.orgId, orgId), eq(providers.id, id)) : eq(providers.orgId, orgId), scope);
   const rows = await d.select().from(providers).where(where).orderBy(asc(providers.name));
   if (rows.length === 0) return [];
   const ids = rows.map((r) => r.id);
@@ -60,6 +63,13 @@ async function providerRows(d: DB, orgId: string, id?: string): Promise<Director
   }));
 }
 
+/** A Provider's Division must belong to the org (null/absent is fine). */
+async function ownDivision(d: DB, orgId: string, divisionId: string | null | undefined): Promise<boolean> {
+  if (!divisionId) return true;
+  const row = await d.select({ id: schema.divisions.id }).from(schema.divisions).where(and(eq(schema.divisions.id, divisionId), eq(schema.divisions.orgId, orgId))).get();
+  return !!row;
+}
+
 async function replaceProviderSites(d: DB, orgId: string, providerId: string, siteIds: string[]) {
   const valid = await ownSiteIds(d, orgId, siteIds);
   await d.delete(providerSites).where(eq(providerSites.providerId, providerId));
@@ -69,7 +79,7 @@ async function replaceProviderSites(d: DB, orgId: string, providerId: string, si
 export const directoryRoutes = new Hono<AppEnv>()
   // ---------- Scribes (admin only: holds personal email and phone) ----------
   .get("/scribes", requireAdmin(), async (c) => c.json(await scribeRows(db(c.env.DB), c.var.user.orgId)))
-  .post("/scribes", requireAdmin(), async (c) => {
+  .post("/scribes", requireManager("edit_directory"), async (c) => {
     const input = ScribeInput.parse(await c.req.json());
     const orgId = c.var.user.orgId;
     const d = db(c.env.DB);
@@ -86,7 +96,7 @@ export const directoryRoutes = new Hono<AppEnv>()
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "scribe", id, op: "create" }));
     return c.json((await scribeRows(d, orgId, id))[0], 201);
   })
-  .patch("/scribes/:id", requireAdmin(), async (c) => {
+  .patch("/scribes/:id", requireManager("edit_directory"), async (c) => {
     const input = ScribeUpdate.parse(await c.req.json());
     const id = c.req.param("id");
     const orgId = c.var.user.orgId;
@@ -103,7 +113,7 @@ export const directoryRoutes = new Hono<AppEnv>()
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "scribe", id, op: "update" }));
     return c.json((await scribeRows(d, orgId, id))[0]);
   })
-  .put("/scribes/:id/trainings", requireAdmin(), async (c) => {
+  .put("/scribes/:id/trainings", requireManager("edit_directory"), async (c) => {
     const { siteIds } = SiteTrainingsInput.parse(await c.req.json());
     const id = c.req.param("id");
     const orgId = c.var.user.orgId;
@@ -125,30 +135,34 @@ export const directoryRoutes = new Hono<AppEnv>()
   })
 
   // ---------- Providers ----------
-  .get("/providers", requireAdmin(), async (c) => c.json(await providerRows(db(c.env.DB), c.var.user.orgId)))
-  .post("/providers", requireAdmin(), async (c) => {
+  .get("/providers", requireAdmin(), async (c) =>
+    c.json(await providerRows(db(c.env.DB), c.var.user.orgId, undefined, await providerFilter(c, providers.id))),
+  )
+  .post("/providers", requireManager("edit_directory"), async (c) => {
     const { siteIds, ...input } = ProviderInput.parse(await c.req.json());
     const orgId = c.var.user.orgId;
     const d = db(c.env.DB);
+    if (!(await ownDivision(d, orgId, input.divisionId))) return c.json({ error: "invalid_input", message: "Unknown division" }, 400);
     const id = newId("prv");
     await d.insert(providers).values({ id, orgId, ...input });
     await replaceProviderSites(d, orgId, id, siteIds);
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "provider", id, op: "create" }));
     return c.json((await providerRows(d, orgId, id))[0], 201);
   })
-  .patch("/providers/:id", requireAdmin(), async (c) => {
+  .patch("/providers/:id", requireManager("edit_directory"), async (c) => {
     const { siteIds, ...input } = ProviderUpdate.parse(await c.req.json());
     const id = c.req.param("id");
     const orgId = c.var.user.orgId;
     const d = db(c.env.DB);
     const current = await d.select({ id: providers.id }).from(providers).where(and(eq(providers.id, id), eq(providers.orgId, orgId))).get();
     if (!current) return c.json({ error: "not_found" }, 404);
+    if (!(await ownDivision(d, orgId, input.divisionId))) return c.json({ error: "invalid_input", message: "Unknown division" }, 400);
     if (Object.keys(input).length) await d.update(providers).set(input).where(and(eq(providers.id, id), eq(providers.orgId, orgId)));
     if (siteIds) await replaceProviderSites(d, orgId, id, siteIds);
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "provider", id, op: "update" }));
     return c.json((await providerRows(d, orgId, id))[0]);
   })
-  .delete("/providers/:id", requireAdmin(), async (c) => {
+  .delete("/providers/:id", requireManager("edit_directory"), async (c) => {
     const id = c.req.param("id");
     const orgId = c.var.user.orgId;
     const d = db(c.env.DB);

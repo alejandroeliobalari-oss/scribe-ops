@@ -34,7 +34,7 @@ import {
   type ShiftWarning,
 } from "@scribe-ops/shared";
 import { warningsFor, warningsForScribe } from "../shifts/warnings";
-import { MANAGERS, notify } from "../notifications/notify";
+import { notify } from "../notifications/notify";
 import { notifyOpenShift } from "../notifications/subscribers";
 import { shiftLabel } from "../activity/record";
 import { addUnavailability, listUnavailability } from "./availability";
@@ -394,7 +394,7 @@ function tellManagers(
     (async () => {
       const label = ((await shiftLabel(db(c.env.DB), orgId, shiftId)) ?? "").replace(/ · [^·]+$/, "");
       const warn = warnings.length ? ` ⚠ ${warnings.map((w) => w.message).join("; ")}` : "";
-      await notify(c.env, { orgId, to: MANAGERS, kind, title, body: `${label}${warn}`, link, dedupeKey: `${kind}:${shiftId}:${c.var.user.userId}:${Date.now()}` });
+      await notify(c.env, { orgId, to: { managersOfShift: shiftId }, kind, title, body: `${label}${warn}`, link, dedupeKey: `${kind}:${shiftId}:${c.var.user.userId}:${Date.now()}` });
     })(),
   );
 }

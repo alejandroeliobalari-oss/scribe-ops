@@ -21,6 +21,7 @@ import { taskRoutes } from "./routes/tasks";
 import { sheetRoutes } from "./routes/sheets";
 import { whatsappRoutes } from "./routes/whatsapp";
 import { portalRoutes } from "./routes/portal";
+import { teamRoutes } from "./routes/team";
 import { activityRoutes } from "./routes/activity";
 import { notificationRoutes } from "./routes/notifications";
 import { scheduleRoutes, unavailabilityRoutes } from "./routes/availability";
@@ -71,6 +72,7 @@ const api = new Hono<AppEnv>()
   .route("/sheets", sheetRoutes)
   .route("/whatsapp", whatsappRoutes)
   .route("/portal", portalRoutes)
+  .route("/team", teamRoutes)
   .route("/activity", activityRoutes)
   .route("/notifications", notificationRoutes)
   .route("/unavailability", unavailabilityRoutes)

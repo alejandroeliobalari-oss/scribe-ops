@@ -1,7 +1,8 @@
 import { Hono, type Context } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { Google, generateState, generateCodeVerifier, decodeIdToken } from "arctic";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
+import { MANAGER_ROLES } from "@scribe-ops/shared";
 import { z } from "zod";
 import { db, newId, schema } from "../db/client";
 import type { AppEnv } from "../env";
@@ -28,7 +29,7 @@ async function admit(c: Context<AppEnv>, who: Identity) {
   const d = db(c.env.DB);
   const email = who.email.toLowerCase();
   const existing = await d.select().from(schema.users).where(eq(schema.users.email, email)).get();
-  const anyAdmin = await d.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.role, "admin")).get();
+  const anyAdmin = await d.select({ id: schema.users.id }).from(schema.users).where(and(inArray(schema.users.role, [...MANAGER_ROLES]), isNull(schema.users.removedAt))).get();
   const scribe = await d
     .select()
     .from(schema.scribes)
@@ -40,19 +41,26 @@ async function admit(c: Context<AppEnv>, who: Identity) {
     emailVerified: who.emailVerified,
     firstAdminEmail: c.env.FIRST_ADMIN_EMAIL,
     existingUser: !!existing,
+    removedUser: !!existing?.removedAt,
     anyAdminExists: !!anyAdmin,
     invitedScribe: !!scribe && scribe.active,
   });
   if (!decision.ok) return decision;
 
-  if (decision.action === "existing" && existing) return { ok: true as const, userId: existing.id };
+  if (decision.action === "existing" && existing) {
+    // A manager invited from Settings > Team signs in for the first time: remember their Google account.
+    if (!existing.googleSub && who.googleSub) {
+      await d.update(schema.users).set({ googleSub: who.googleSub }).where(eq(schema.users.id, existing.id));
+    }
+    return { ok: true as const, userId: existing.id };
+  }
 
   if (decision.action === "bootstrap_admin") {
     const orgId = newId("org");
     const userId = newId("usr");
     await d.batch([
       d.insert(schema.orgs).values({ id: orgId, name: "My scribe team" }),
-      d.insert(schema.users).values({ id: userId, orgId, email, name: who.name, role: "admin", googleSub: who.googleSub }),
+      d.insert(schema.users).values({ id: userId, orgId, email, name: who.name, role: "senior_chief", googleSub: who.googleSub }),
     ]);
     return { ok: true as const, userId };
   }
@@ -132,7 +140,7 @@ async function logSignIn(c: Context<AppEnv>, userId: string) {
   if (!u) return;
   await recordActivity(c.env, {
     orgId: u.orgId,
-    actor: { type: u.role === "admin" ? "admin" : "scribe", userId: u.id, name: u.name },
+    actor: { type: u.role === "scribe" ? "scribe" : "admin", userId: u.id, name: u.name },
     action: "session.sign_in",
     entityType: "session",
     entityId: null,

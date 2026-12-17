@@ -78,6 +78,13 @@
       "when": 1797468287754,
       "tag": "0010_pattern_repeat",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1797468325101,
+      "tag": "0011_divisions_manager_roles",
+      "breakpoints": true
     }
   ]
 }
