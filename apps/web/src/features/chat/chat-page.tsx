@@ -11,6 +11,7 @@ import {
   BellOff,
   CalendarPlus,
   Hash,
+  Hospital,
   Lock,
   Megaphone,
   MessageCircle,
@@ -67,13 +68,13 @@ export function ChatPage({ variant }: { variant: Variant }) {
 
 function ChannelIcon({ c }: { c: ChatChannelView }) {
   if (c.kind === "direct") return <Avatar name={c.name} />;
-  const Icon = c.kind === "announcements" ? Megaphone : c.kind === "everyone" ? MessageCircle : c.kind === "topic" && c.managersOnly ? Lock : Hash;
+  const Icon = c.kind === "announcements" ? Megaphone : c.kind === "everyone" ? MessageCircle : c.kind === "client" ? Hospital : c.kind === "topic" && c.managersOnly ? Lock : Hash;
   return (
     <span
       aria-hidden
       className={cn(
         "inline-flex size-9 shrink-0 items-center justify-center rounded-full",
-        c.kind === "everyone" || c.kind === "announcements" ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground",
+        c.kind === "everyone" || c.kind === "announcements" || c.kind === "client" ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground",
       )}
     >
       <Icon className="size-4" />

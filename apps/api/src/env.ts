@@ -50,6 +50,8 @@ export interface SessionUser {
   scribeId: string | null;
   /** Divisions a Chief Scribe manages; null = all (senior roles) or not applicable (Scribes). */
   divisionIds: string[] | null;
+  /** A Senior Chief Scribe limited to these Clients (docs/adr/0035); null = not limited by Client. */
+  clientIds?: string[] | null;
   /** View as (ADM5): set when a senior manager is looking as this user (read-only requests only). */
   viewAsBy?: { userId: string; name: string };
   /** Cover when away (ADM6): managers whose Divisions this user covers today. */

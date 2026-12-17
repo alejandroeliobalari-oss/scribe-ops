@@ -225,6 +225,13 @@
       "when": 1797542796481,
       "tag": "0034_open_shifts_coverage",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1797542796482,
+      "tag": "0035_client_wall",
+      "breakpoints": true
     }
   ]
 }

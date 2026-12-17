@@ -56,6 +56,7 @@ import { leaveSteps, previewTimeOff } from "../time-off/service";
 import { portalDirectory, portalOnFile } from "../scribe-profiles/service";
 import { getTimeOffRules, listBlackouts } from "./rules";
 import type { AppEnv } from "../env";
+import { visibleScribeIds, visibleSiteIds } from "../clients/wall";
 import { published } from "../shifts/published";
 
 const { scribes, shifts, sites, providers, preferenceDocuments: docs, kudos, recurringUnavailability: ru, timeOffRequests: tor, shiftRequests: reqs } = schema;
@@ -117,7 +118,9 @@ export const portalExtraRoutes = new Hono<AppEnv>()
   // ---- Scribe directory and what's on file (docs/adr/0023) -------------------
   .get("/directory", async (c) => {
     if (!me(c) || !(await flagOn(c, "scribe_profiles"))) return notFound(c);
-    return c.json(await portalDirectory(c.env, c.var.user.orgId, me(c)));
+    // The client wall (docs/adr/0035): only Scribes who share a Client with me.
+    const [all, seen] = await Promise.all([portalDirectory(c.env, c.var.user.orgId, me(c)), visibleScribeIds(db(c.env.DB), c.var.user)]);
+    return c.json(seen === "all" ? all : all.filter((s) => seen.has(s.id)));
   })
   .get("/on-file", async (c) => {
     const scribeId = me(c);
@@ -176,9 +179,14 @@ export const portalExtraRoutes = new Hono<AppEnv>()
     live(c, scribeId);
     return c.body(null, 204);
   })
-  .get("/sites", async (c) =>
-    c.json(await db(c.env.DB).select({ id: sites.id, name: sites.name }).from(sites).where(eq(sites.orgId, c.var.user.orgId)).orderBy(asc(sites.name))),
-  )
+  .get("/sites", async (c) => {
+    const d = db(c.env.DB);
+    const [rows, seen] = await Promise.all([
+      d.select({ id: sites.id, name: sites.name }).from(sites).where(eq(sites.orgId, c.var.user.orgId)).orderBy(asc(sites.name)),
+      visibleSiteIds(d, c.var.user),
+    ]);
+    return c.json(seen === "all" ? rows : rows.filter((r) => seen.has(r.id)));
+  })
 
   // ---- Prep card for the next Shift (POR2, POR9) ----------------------------
   .get("/prep", async (c) => {

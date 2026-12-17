@@ -43,6 +43,7 @@ import { emitLive } from "../live/hub";
 import { setActivity } from "../activity/middleware";
 import { dateIn } from "../assistant/util";
 import type { AppEnv } from "../env";
+import { clientScopeOf } from "../clients/wall";
 import { commitmentStatuses, loadLeadTime, loadReview, loadUtilisation, loadWorkload, runReport } from "../client-reports/load";
 import {
   deleteClient,
@@ -93,11 +94,22 @@ async function ownReport(c: C, id: string) {
   return r;
 }
 
+async function inMyClients(c: Context<AppEnv>, clientId: string): Promise<boolean> {
+  const scope = await clientScopeOf(db(c.env.DB), c.var.user);
+  return scope === "all" || scope.includes(clientId);
+}
+
 export const clientReportRoutes = new Hono<AppEnv>()
   .use("*", requireManager())
   // ---- Clients and the business review pack (PRO3)
-  .get("/clients", async (c) => c.json(await listClients(db(c.env.DB), c.var.user.orgId)))
+  .get("/clients", async (c) => {
+    const d = db(c.env.DB);
+    const [rows, scope] = await Promise.all([listClients(d, c.var.user.orgId), clientScopeOf(d, c.var.user)]);
+    return c.json(scope === "all" ? rows : rows.filter((r) => scope.includes(r.id)));
+  })
   .post("/clients", requireManager("edit_directory"), async (c) => {
+    // A Senior Chief Scribe limited to some Clients works inside them; adding Clients is for unlimited senior roles (docs/adr/0035).
+    if ((await clientScopeOf(db(c.env.DB), c.var.user)) !== "all") return c.json({ error: "forbidden", message: "Ask the Senior Account Manager to add clients." }, 403);
     const input = ClientInput.parse(await c.req.json());
     const id = await saveClient(db(c.env.DB), c.var.user.orgId, input);
     if (!id) return c.json({ error: "unknown_site", message: "One of those sites no longer exists." }, 400);
@@ -106,6 +118,7 @@ export const clientReportRoutes = new Hono<AppEnv>()
     return c.json({ id }, 201);
   })
   .patch("/clients/:id", requireManager("edit_directory"), async (c) => {
+    if (!(await inMyClients(c, c.req.param("id")))) return notFound(c);
     const input = ClientInput.parse(await c.req.json());
     const id = await saveClient(db(c.env.DB), c.var.user.orgId, input, c.req.param("id"));
     if (!id) return notFound(c);
@@ -114,6 +127,7 @@ export const clientReportRoutes = new Hono<AppEnv>()
     return c.json({ id });
   })
   .delete("/clients/:id", requireManager("edit_directory"), async (c) => {
+    if ((await clientScopeOf(db(c.env.DB), c.var.user)) !== "all") return notFound(c);
     if (!(await deleteClient(db(c.env.DB), c.var.user.orgId, c.req.param("id")))) return notFound(c);
     live(c, "site", c.req.param("id"));
     return c.body(null, 204);
