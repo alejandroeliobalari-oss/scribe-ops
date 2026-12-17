@@ -53,6 +53,12 @@ out.push(insert("weekly_patterns", {
   id: "pat_2", org_id: org, provider_id: "prv_2", site_id: "site_central", weekdays: "[2,4]",
   start_time: "07:00", end_time: "19:00", scribe_id: null, valid_from: "2027-01-01", valid_until: null,
 }));
+// A monthly clinic: 2nd and last Tuesday at another location.
+out.push(insert("weekly_patterns", {
+  id: "pat_3", org_id: org, provider_id: "prv_1", site_id: "site_east", weekdays: "[2]", repeat: "monthly",
+  every_weeks: 1, month_weeks: "[2,-1]", start_time: "13:00", end_time: "17:00", scribe_id: null,
+  valid_from: "2027-01-01", valid_until: null,
+}));
 
 // A few concrete Shifts so screens have something to show before the generator exists.
 const day = (offset: number, hh: string) => {

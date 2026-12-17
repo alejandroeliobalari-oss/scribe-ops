@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   addDays,
+  describeRepeat,
   describeWeekdays,
+  isLastOfMonth,
+  weekOfMonth,
   expandPattern,
   localTime,
   startOfWeek,
@@ -69,5 +72,45 @@ describe("describeWeekdays", () => {
     expect(describeWeekdays([1, 2, 3, 4, 5])).toBe("Weekdays");
     expect(describeWeekdays([0, 1, 2, 3, 4, 5, 6])).toBe("Every day");
     expect(describeWeekdays([5, 1, 0])).toBe("Mon, Fri, Sun");
+  });
+});
+
+describe("repeating patterns", () => {
+  const base = { weekdays: [2], startTime: "08:00", endTime: "12:00", validUntil: null };
+
+  it("finds the week of the month and the last one", () => {
+    expect(weekOfMonth("2027-01-05")).toBe(1);
+    expect(weekOfMonth("2027-01-12")).toBe(2);
+    expect(weekOfMonth("2027-01-29")).toBe(5);
+    expect(isLastOfMonth("2027-01-26")).toBe(true);
+    expect(isLastOfMonth("2027-01-19")).toBe(false);
+  });
+
+  it("generates every other week counted from the From date's week", () => {
+    // From Wed 2027-01-06: its week (Mon Jan 4) counts, so Tuesdays Jan 5, 19, Feb 2 (Jan 5 is before From).
+    const occ = expandPattern({ ...base, repeat: "weekly", everyWeeks: 2, monthWeeks: [], validFrom: "2027-01-06" }, NY, "2027-01-01", "2027-02-07");
+    expect(occ.map((o) => o.date)).toEqual(["2027-01-19", "2027-02-02"]);
+  });
+
+  it("generates the 2nd and last Tuesday of each month", () => {
+    const occ = expandPattern({ ...base, repeat: "monthly", everyWeeks: 1, monthWeeks: [2, -1], validFrom: "2027-01-01" }, NY, "2027-01-01", "2027-03-31");
+    expect(occ.map((o) => o.date)).toEqual(["2027-01-12", "2027-01-26", "2027-02-09", "2027-02-23", "2027-03-09", "2027-03-30"]);
+  });
+
+  it("skips a 5th weekday in months that don't have one", () => {
+    const occ = expandPattern({ ...base, repeat: "monthly", everyWeeks: 1, monthWeeks: [5], validFrom: "2027-01-01" }, NY, "2027-01-01", "2027-03-31");
+    expect(occ.map((o) => o.date)).toEqual(["2027-03-30"]);
+  });
+
+  it("keeps old patterns (no repeat fields) weekly", () => {
+    const occ = expandPattern({ ...base, validFrom: "2027-01-01" }, NY, "2027-01-01", "2027-01-14");
+    expect(occ.map((o) => o.date)).toEqual(["2027-01-05", "2027-01-12"]);
+  });
+
+  it("describes each kind", () => {
+    expect(describeRepeat({ weekdays: [1, 3, 5], repeat: "weekly", everyWeeks: 1, monthWeeks: [] })).toBe("Mon, Wed, Fri");
+    expect(describeRepeat({ weekdays: [2], repeat: "weekly", everyWeeks: 2, monthWeeks: [] })).toBe("Every other week: Tue");
+    expect(describeRepeat({ weekdays: [2], repeat: "monthly", everyWeeks: 1, monthWeeks: [-1, 2] })).toBe("2nd and last Tuesday of the month");
+    expect(describeRepeat({ weekdays: [5], repeat: "monthly", everyWeeks: 1, monthWeeks: [-1] })).toBe("Last Friday of the month");
   });
 });

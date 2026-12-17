@@ -1,14 +1,20 @@
-/** Create or edit a Weekly Pattern. Owned by workstream: Shift calendar and weekly patterns. */
+/** Create or edit a Weekly Pattern (weekly, every N weeks, or nth weekdays of the month). Owned by workstream: Shift calendar and weekly patterns. */
 import { useEffect, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { GENERATION_WEEKS, WEEKDAY_SHORT, type CalendarLookups, type GenerateResult, type WeeklyPatternView } from "@scribe-ops/shared";
+import {
+  GENERATION_WEEKS,
+  WEEKDAY_SHORT,
+  addDays,
+  describeRepeat,
+  expandPattern,
+  type CalendarLookups, type GenerateResult, type WeeklyPatternView } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { patch, post } from "@/lib/api";
-import { errorMessage, todayLocal } from "./lib";
+import { errorMessage, formatDay, todayLocal } from "./lib";
 import { ScribeOptions } from "./parts";
 import { Field } from "./shift-dialog";
 
@@ -19,6 +25,9 @@ interface Form {
   providerId: string;
   scribeId: string;
   weekdays: number[];
+  /** "1".."4" = every N weeks, "monthly" = nth weekdays of the month. */
+  repeat: "1" | "2" | "3" | "4" | "monthly";
+  monthWeeks: number[];
   startTime: string;
   endTime: string;
   validFrom: string;
@@ -27,6 +36,20 @@ interface Form {
 
 /** Monday-first order for the weekday picker. */
 const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
+const MONTH_WEEKS: [number, string][] = [[1, "1st"], [2, "2nd"], [3, "3rd"], [4, "4th"], [5, "5th"], [-1, "Last"]];
+
+function repeatFields(f: Form) {
+  return f.repeat === "monthly"
+    ? { repeat: "monthly" as const, everyWeeks: 1, monthWeeks: [...f.monthWeeks].sort((a, b) => (a === -1 ? 9 : a) - (b === -1 ? 9 : b)) }
+    : { repeat: "weekly" as const, everyWeeks: Number(f.repeat), monthWeeks: [] };
+}
+
+/** The next few dates the pattern lands on, so the Admin can check it before saving. */
+function nextDates(f: Form): string[] {
+  const from = f.validFrom > todayLocal() ? f.validFrom : todayLocal();
+  const p = { ...repeatFields(f), weekdays: f.weekdays, startTime: "12:00", endTime: "13:00", validFrom: f.validFrom, validUntil: f.validUntil || null };
+  return expandPattern(p, "UTC", from, addDays(from, 180)).slice(0, 4).map((o) => o.date);
+}
 
 export function PatternDialog({
   state,
@@ -48,7 +71,13 @@ export function PatternDialog({
     if (!state) return setForm(null);
     if (state.mode === "edit") {
       const p = state.pattern;
-      setForm({ ...p, scribeId: p.scribeId ?? "", validUntil: p.validUntil ?? "" });
+      setForm({
+        ...p,
+        scribeId: p.scribeId ?? "",
+        validUntil: p.validUntil ?? "",
+        repeat: p.repeat === "monthly" ? "monthly" : (String(p.everyWeeks || 1) as Form["repeat"]),
+        monthWeeks: p.monthWeeks ?? [],
+      });
     } else {
       const site = lookups.sites[0];
       setForm({
@@ -56,6 +85,8 @@ export function PatternDialog({
         providerId: lookups.providers.find((p) => site && p.siteIds.includes(site.id))?.id ?? "",
         scribeId: "",
         weekdays: [1, 2, 3, 4, 5],
+        repeat: "1",
+        monthWeeks: [1],
         startTime: "08:00",
         endTime: "17:00",
         validFrom: todayLocal(),
@@ -81,11 +112,15 @@ export function PatternDialog({
   const providers = lookups.providers.filter((p) => p.siteIds.includes(form.siteId) || p.id === form.providerId);
   const toggleDay = (d: number) =>
     set({ weekdays: form.weekdays.includes(d) ? form.weekdays.filter((x) => x !== d) : [...form.weekdays, d] });
+  const toggleMonthWeek = (w: number) =>
+    set({ monthWeeks: form.monthWeeks.includes(w) ? form.monthWeeks.filter((x) => x !== w) : [...form.monthWeeks, w] });
+  const monthly = form.repeat === "monthly";
+  const preview = form.weekdays.length && (!monthly || form.monthWeeks.length) ? nextDates(form) : [];
 
   return (
     <Dialog open={!!state} onOpenChange={(o) => !o && onClose()} aria-labelledby="pattern-dialog-title">
       <DialogHeader>
-        <DialogTitle id="pattern-dialog-title">{editing ? "Edit weekly pattern" : "New weekly pattern"}</DialogTitle>
+        <DialogTitle id="pattern-dialog-title">{editing ? "Edit pattern" : "New pattern"}</DialogTitle>
         <DialogDescription>
           Shifts are created {GENERATION_WEEKS} weeks ahead. Changes reach future shifts you haven't edited by hand.
         </DialogDescription>
@@ -97,7 +132,9 @@ export function PatternDialog({
           setError(null);
           if (!form.providerId) return setError("Pick a provider.");
           if (!form.weekdays.length) return setError("Pick at least one day.");
+          if (monthly && !form.monthWeeks.length) return setError("Pick which weeks of the month.");
           save.mutate({
+            ...repeatFields(form),
             siteId: form.siteId,
             providerId: form.providerId,
             scribeId: form.scribeId || null,
@@ -122,6 +159,27 @@ export function PatternDialog({
             </NativeSelect>
           </Field>
         </div>
+        <Field label="Repeats" id="pf-repeat">
+          <NativeSelect className="w-full" id="pf-repeat" value={form.repeat} onChange={(e) => set({ repeat: e.target.value as Form["repeat"] })}>
+            <NativeSelectOption value="1">Every week</NativeSelectOption>
+            <NativeSelectOption value="2">Every other week</NativeSelectOption>
+            <NativeSelectOption value="3">Every 3 weeks</NativeSelectOption>
+            <NativeSelectOption value="4">Every 4 weeks</NativeSelectOption>
+            <NativeSelectOption value="monthly">Monthly, on certain weeks (2nd Tuesday, last Friday...)</NativeSelectOption>
+          </NativeSelect>
+        </Field>
+        {monthly && (
+          <div className="grid gap-1.5">
+            <span className="text-sm font-medium">Weeks of the month</span>
+            <ToggleGroup aria-label="Weeks of the month" className="w-full sm:w-fit [&>button]:flex-1">
+              {MONTH_WEEKS.map(([w, label]) => (
+                <ToggleGroupItem key={w} pressed={form.monthWeeks.includes(w)} onClick={() => toggleMonthWeek(w)}>
+                  {label}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          </div>
+        )}
         <div className="grid gap-1.5">
           <span className="text-sm font-medium">Days</span>
           <ToggleGroup aria-label="Days" className="w-full sm:w-fit [&>button]:flex-1">
@@ -132,6 +190,13 @@ export function PatternDialog({
             ))}
           </ToggleGroup>
         </div>
+        {preview.length > 0 && (
+          <p className="text-muted-foreground -mt-1 text-xs" aria-live="polite">
+            {describeRepeat({ ...repeatFields(form), weekdays: form.weekdays })}. Next:{" "}
+            {preview.map((d) => formatDay(d, { weekday: "short", month: "short", day: "numeric" })).join(", ")}
+            {form.repeat !== "1" && form.repeat !== "monthly" && " (weeks counted from the From date)"}
+          </p>
+        )}
         <div className="grid grid-cols-2 gap-3">
           <Field label="Start" id="pf-start">
             <Input id="pf-start" type="time" required value={form.startTime} onChange={(e) => set({ startTime: e.target.value })} />
