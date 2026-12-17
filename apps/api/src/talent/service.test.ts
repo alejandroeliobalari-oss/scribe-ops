@@ -55,14 +55,32 @@ afterAll(async () => t?.dispose());
 
 describe("chart quality (PEO3)", () => {
   it("logs scores on the org's scale and refuses patient information", async () => {
-    expect((await call("north", "POST", "/talent/audits", { scribeId: "scr_sam", auditedOn: "2026-12-10", score: 84, note: "Missed ROS twice" })).status).toBe(201);
-    expect((await call("north", "POST", "/talent/audits", { scribeId: "scr_sam", auditedOn: "2026-12-10", score: 84, note: "DOB 03/04/1962 wrong" })).status).toBe(422);
+    expect((await call("north", "POST", "/talent/audits", { scribeId: "scr_sam", auditedOn: "2026-12-10", score: 84, charts: 10, counts: { hipaa_breach: 1, spelling_grammar: 2 }, note: "Missed ROS twice" })).status).toBe(201);
+    expect((await call("north", "POST", "/talent/audits", { scribeId: "scr_sam", auditedOn: "2026-12-10", score: 84, charts: 10, note: "DOB 03/04/1962 wrong" })).status).toBe(422);
     await call("senior", "PUT", "/talent/settings", { qualityScale: "points" });
-    expect((await call("north", "POST", "/talent/audits", { scribeId: "scr_sam", auditedOn: "2026-12-11", score: 4.5 })).status).toBe(400);
+    expect((await call("north", "POST", "/talent/audits", { scribeId: "scr_sam", auditedOn: "2026-12-11", score: 4.5, charts: 5 })).status).toBe(400);
     await call("senior", "PUT", "/talent/settings", { qualityScale: "percent", qualityTarget: 90 });
     const q = await call("north", "GET", "/talent/scribes/scr_sam/quality");
     expect(q.json.summary).toMatchObject({ count: 1, average: 84, belowTarget: true });
     expect((await call("sam", "GET", "/talent/quality")).status).toBe(403);
+    expect(q.json.audits[0]).toMatchObject({ charts: 10, deficiencies: 3, counts: { hipaa_breach: 1 } });
+    // A QAA Eval needs no score.
+    expect((await call("north", "POST", "/talent/audits", { scribeId: "scr_ana", auditedOn: "2026-12-12", charts: 6 })).status).toBe(201);
+  });
+});
+
+describe("division review", () => {
+  it("counts the month's QAA Evals and staff per Division, scoped for chiefs", async () => {
+    const m = await call("senior", "GET", "/talent/review/monthly?month=2026-12");
+    const north = m.json.columns.find((c: { id: string }) => c.id === "div_n");
+    expect(north.values).toMatchObject({ chartsReviewed: 16, scribesEvaluated: 2, scribesWithDeficiencies: 1 });
+    expect(m.json.columns.map((c: { id: string }) => c.id)).toEqual(expect.arrayContaining(["div_n", "div_s", "total"]));
+    const chief = await call("north", "GET", "/talent/review/monthly?month=2026-12");
+    expect(chief.json.columns.map((c: { id: string }) => c.id)).toEqual(["div_n"]);
+    const w = await call("north", "GET", "/talent/review/weekly");
+    expect(w.json.columns[0].id).toBe("div_n");
+    expect(w.json.columns[0].values).toHaveProperty("needToHire");
+    expect((await call("sam", "GET", "/talent/review/weekly")).status).toBe(403);
   });
 });
 

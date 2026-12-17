@@ -7,6 +7,7 @@
  *
  * Mounted at /api/talent (managers):
  *   GET    /settings  PUT /settings                       Settings > People
+ *   GET    /review/weekly?week=YYYY-MM-DD  /review/monthly?month=YYYY-MM   Division review numbers
  *   GET    /hiring?weeks=12                                PEO2 hires per Division and by when
  *   GET    /cohorts                                        PEO9 retention by hiring month, trainer, Site
  *   GET    /quality                                        PEO3 everyone's scores and provider ratings
@@ -45,6 +46,8 @@ import {
   can,
   canEditScribe,
   qualitySummary,
+  qaaTotal,
+  seesAllDivisions,
   validScore,
 } from "@scribe-ops/shared";
 import { requireManager, requireUser } from "../auth/session";
@@ -57,6 +60,9 @@ import { divisionIdsOf } from "../scribe-profiles/service";
 import type { AppEnv } from "../env";
 import {
   auditsFor,
+  monthlyReviewFor,
+  weeklyReviewFor,
+  type DivisionScope,
   bulkEdit,
   cleanupPreview,
   coachingGoals,
@@ -93,12 +99,25 @@ async function mayEdit(c: C, scribeId: string): Promise<boolean> {
 }
 const forbidden = (c: C, message = "Only the scribe's Chief Scribe or a senior manager can change this.") => c.json({ error: "forbidden", message }, 403);
 
+const reviewScope = (c: Context<AppEnv>): DivisionScope => (seesAllDivisions(c.var.user.role) ? "all" : (c.var.user.divisionIds ?? []));
+
 export const talentRoutes = new Hono<AppEnv>()
   .use("*", requireManager("schedule"))
   .get("/settings", async (c) => c.json(await getPeopleSettings(db(c.env.DB), c.var.user.orgId)))
   .put("/settings", requireManager("settings"), async (c) => {
     const input = PeopleSettings.partial().parse(await c.req.json());
     return c.json(await savePeopleSettings(db(c.env.DB), c.var.user.orgId, input));
+  })
+  // Division review (Ale, 2026-12-17): Chief Scribes see their own Divisions.
+  .get("/review/weekly", async (c) => {
+    const week = c.req.query("week");
+    const start = week && /^\d{4}-\d{2}-\d{2}$/.test(week) ? week : today();
+    return c.json(await weeklyReviewFor(db(c.env.DB), c.var.user.orgId, start, today(), reviewScope(c)));
+  })
+  .get("/review/monthly", async (c) => {
+    const month = c.req.query("month");
+    const m = month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : today().slice(0, 7);
+    return c.json(await monthlyReviewFor(db(c.env.DB), c.var.user.orgId, m, today(), reviewScope(c)));
   })
   // PEO2, PEO9
   .get("/hiring", async (c) => {
@@ -124,7 +143,7 @@ export const talentRoutes = new Hono<AppEnv>()
     const orgId = c.var.user.orgId;
     if (!(await ownScribe(d, orgId, input.scribeId))) return c.json({ error: "not_found" }, 404);
     const { qualityScale } = await getPeopleSettings(d, orgId);
-    if (!validScore(input.score, qualityScale)) return c.json({ error: "invalid_input", message: qualityScale === "percent" ? "Enter a score from 0 to 100." : "Enter a whole score from 1 to 5." }, 400);
+    if (input.score != null && !validScore(input.score, qualityScale)) return c.json({ error: "invalid_input", message: qualityScale === "percent" ? "Enter a score from 0 to 100." : "Enter a whole score from 1 to 5." }, 400);
     if (input.providerId && !(await d.select({ id: schema.providers.id }).from(schema.providers).where(and(eq(schema.providers.id, input.providerId), eq(schema.providers.orgId, orgId))).get()))
       return c.json({ error: "not_found" }, 404);
     const id = newId("cau");
@@ -133,14 +152,16 @@ export const talentRoutes = new Hono<AppEnv>()
       orgId,
       scribeId: input.scribeId,
       auditedOn: input.auditedOn,
-      score: input.score,
-      charts: input.charts ?? null,
+      score: input.score ?? null,
+      charts: input.charts,
+      counts: input.counts,
+      deficiencies: qaaTotal(input.counts),
       providerId: input.providerId ?? null,
       note: input.note || null,
       auditorUserId: c.var.user.userId,
       auditorName: c.var.user.name,
     });
-    setActivity(c, { entityId: input.scribeId, summary: "Logged a chart audit" });
+    setActivity(c, { entityId: input.scribeId, summary: "Logged a QAA Eval" });
     live(c, "scribe", input.scribeId);
     return c.json({ id }, 201);
   })

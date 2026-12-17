@@ -1,11 +1,11 @@
 /**
- * Scribe profile sections for round two (workstream 5, docs/adr/0029): chart quality and provider
+ * Scribe profile sections for round two (workstream 5, docs/adr/0029): QAA Evals (chart audits) and provider
  * ratings (PEO3, PEO4), coaching goals (PEO8), training sign-offs as a trainee (PEO5) and trainer
  * capacity (PEO6). Managers only. Free text is patient-safe (docs/adr/0004).
  */
 import { useState } from "react";
 import { GraduationCap, Plus, Star, Trash2 } from "lucide-react";
-import { scaleMax, scaleMin, WEEKDAY_SHORT, signoffComplete } from "@scribe-ops/shared";
+import { QAA_CATEGORIES, QAA_CATEGORY_LABELS, QAA_ITEMS, qaaTotal, scaleMax, scaleMin, WEEKDAY_SHORT, signoffComplete } from "@scribe-ops/shared";
 import { NoPatientInfo } from "@/components/no-patient-info";
 import { useToast } from "@/components/toast";
 import { Badge } from "@/components/ui/badge";
@@ -40,19 +40,46 @@ function Sparkline({ values, min, max, target }: { values: number[]; min: number
   );
 }
 
+const EMPTY_EVAL = () => ({ auditedOn: todayLocal(), score: "", charts: "", providerId: "", note: "", counts: {} as Record<string, number> });
+
+/** One QAA item: its sheet number, label and an infraction count. */
+function QaaItemInput({ id, n, label, value, onChange }: { id: string; n: number; label: string; value: number; onChange: (v: number) => void }) {
+  return (
+    <li className="flex items-center justify-between gap-3 py-1.5">
+      <Label htmlFor={`qaa-${id}`} className="text-sm leading-snug font-normal">
+        <span className="text-muted-foreground tabular-nums">{n}.</span> {label}
+      </Label>
+      <Input
+        id={`qaa-${id}`}
+        type="number"
+        inputMode="numeric"
+        min={0}
+        max={500}
+        className="h-8 w-16 shrink-0 text-right tabular-nums"
+        value={value || ""}
+        placeholder="0"
+        onChange={(e) => onChange(Math.max(0, Math.min(500, Math.floor(Number(e.target.value) || 0))))}
+      />
+    </li>
+  );
+}
+
 export function QualitySection({ scribeId }: { scribeId: string }) {
   const q = useScribeQuality(scribeId);
   const lookups = useLookups();
   const toast = useToast();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ auditedOn: todayLocal(), score: "", charts: "", providerId: "", note: "" });
+  const [form, setForm] = useState(EMPTY_EVAL);
+  const counts = Object.fromEntries(Object.entries(form.counts).filter(([, v]) => v > 0));
+  const total = qaaTotal(counts);
   const add = useAct(
     () =>
       post("/api/talent/audits", {
         scribeId,
         auditedOn: form.auditedOn,
-        score: Number(form.score),
-        charts: form.charts ? Number(form.charts) : null,
+        score: form.score === "" ? null : Number(form.score),
+        charts: Number(form.charts),
+        counts,
         providerId: form.providerId || null,
         note: form.note.trim() || undefined,
       }),
@@ -62,24 +89,40 @@ export function QualitySection({ scribeId }: { scribeId: string }) {
   if (q.isPending) return <Skeleton className="h-32" />;
   if (!q.data) return null;
   const { settings, audits, ratings, summary } = q.data;
-  const recent = [...audits].slice(0, 8).reverse().map((a) => a.score);
+  const recent = [...audits]
+    .slice(0, 8)
+    .reverse()
+    .flatMap((a) => (a.score === null ? [] : [a.score]));
+  const labelOf = new Map(QAA_ITEMS.map((i) => [i.id, i]));
   return (
     <Card>
       <CardHeader>
         <CardTitle className="flex flex-wrap items-center gap-2">
-          Chart quality
+          QAA Evals
           {summary.belowTarget && <Badge variant="warning">Below target</Badge>}
         </CardTitle>
-        <CardDescription>Audit scores and provider ratings. Target {fmtScore(settings.qualityTarget, settings.qualityScale)}. Only managers see this.</CardDescription>
+        <CardDescription>Monthly chart audits: charts reviewed and infractions found, plus provider ratings. Only managers see this.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-          <div>
-            <div className="text-muted-foreground text-xs">Average</div>
-            <div className="text-lg font-semibold tabular-nums">{fmtScore(summary.average, settings.qualityScale)}</div>
-          </div>
-          <TrendIcon trend={summary.trend} />
-          <Sparkline values={recent} min={scaleMin(settings.qualityScale)} max={scaleMax(settings.qualityScale)} target={settings.qualityTarget} />
+          {audits[0] && (
+            <div>
+              <div className="text-muted-foreground text-xs">Last eval</div>
+              <div className="text-lg font-semibold tabular-nums">
+                {audits[0].deficiencies === 0 ? "No deficiencies" : `${audits[0].deficiencies} ${audits[0].deficiencies === 1 ? "deficiency" : "deficiencies"}`}
+              </div>
+            </div>
+          )}
+          {summary.average !== null && (
+            <>
+              <div>
+                <div className="text-muted-foreground text-xs">Average score</div>
+                <div className="text-lg font-semibold tabular-nums">{fmtScore(summary.average, settings.qualityScale)}</div>
+              </div>
+              <TrendIcon trend={summary.trend} />
+              <Sparkline values={recent} min={scaleMin(settings.qualityScale)} max={scaleMax(settings.qualityScale)} target={settings.qualityTarget} />
+            </>
+          )}
           {ratings.length > 0 && (
             <div>
               <div className="text-muted-foreground text-xs">Providers</div>
@@ -94,13 +137,14 @@ export function QualitySection({ scribeId }: { scribeId: string }) {
         {open ? (
           <form
             className="space-y-3 rounded-md border p-3"
+            aria-label="New QAA Eval"
             onSubmit={(e) => {
               e.preventDefault();
               add.mutate(undefined, {
                 onSuccess: () => {
                   setOpen(false);
-                  setForm({ auditedOn: todayLocal(), score: "", charts: "", providerId: "", note: "" });
-                  toast("Audit logged");
+                  setForm(EMPTY_EVAL());
+                  toast("QAA Eval saved");
                 },
                 onError: (err) => toast(errText(err)),
               });
@@ -108,26 +152,42 @@ export function QualitySection({ scribeId }: { scribeId: string }) {
           >
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1">
-                <Label htmlFor="audit-score">Score {settings.qualityScale === "percent" ? "(0 to 100)" : "(1 to 5)"}</Label>
+                <Label htmlFor="audit-charts">Charts reviewed</Label>
+                <Input id="audit-charts" type="number" inputMode="numeric" required min={1} max={500} value={form.charts} onChange={(e) => setForm({ ...form, charts: e.target.value })} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="audit-date">Evaluated on</Label>
+                <Input id="audit-date" type="date" required value={form.auditedOn} max={todayLocal()} onChange={(e) => setForm({ ...form, auditedOn: e.target.value })} />
+              </div>
+            </div>
+            <p className="text-muted-foreground text-xs">Count each infraction. Leave the rest at 0.</p>
+            {QAA_CATEGORIES.map((cat) => (
+              <fieldset key={cat} className="rounded-md border px-3 pt-1 pb-2">
+                <legend className="px-1 text-sm font-medium">{QAA_CATEGORY_LABELS[cat]}</legend>
+                <ul className="divide-y">
+                  {QAA_ITEMS.filter((i) => i.category === cat).map((i) => (
+                    <QaaItemInput key={i.id} {...i} value={form.counts[i.id] ?? 0} onChange={(v) => setForm({ ...form, counts: { ...form.counts, [i.id]: v } })} />
+                  ))}
+                </ul>
+              </fieldset>
+            ))}
+            <div className="flex items-center justify-between rounded-md bg-muted/60 px-3 py-2 text-sm" aria-live="polite">
+              <span className="font-medium">Total infractions</span>
+              <span className="font-semibold tabular-nums">{total}</span>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label htmlFor="audit-score">Score (optional) {settings.qualityScale === "percent" ? "0 to 100" : "1 to 5"}</Label>
                 <Input
                   id="audit-score"
                   type="number"
                   inputMode="decimal"
-                  required
                   min={scaleMin(settings.qualityScale)}
                   max={scaleMax(settings.qualityScale)}
                   step={settings.qualityScale === "percent" ? 0.5 : 1}
                   value={form.score}
                   onChange={(e) => setForm({ ...form, score: e.target.value })}
                 />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="audit-date">Audited on</Label>
-                <Input id="audit-date" type="date" required value={form.auditedOn} max={todayLocal()} onChange={(e) => setForm({ ...form, auditedOn: e.target.value })} />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="audit-charts">Charts reviewed (optional)</Label>
-                <Input id="audit-charts" type="number" inputMode="numeric" min={1} max={200} value={form.charts} onChange={(e) => setForm({ ...form, charts: e.target.value })} />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="audit-provider">Provider (optional)</Label>
@@ -147,8 +207,8 @@ export function QualitySection({ scribeId }: { scribeId: string }) {
               <Textarea id="audit-note" rows={2} maxLength={280} value={form.note} placeholder="e.g. Review of systems missed twice; strong HPI" onChange={(e) => setForm({ ...form, note: e.target.value })} />
             </div>
             <div className="flex gap-2">
-              <Button type="submit" size="sm" disabled={add.isPending || !form.score}>
-                Save audit
+              <Button type="submit" size="sm" disabled={add.isPending || !form.charts}>
+                Save eval
               </Button>
               <Button type="button" size="sm" variant="ghost" onClick={() => setOpen(false)}>
                 Cancel
@@ -157,31 +217,46 @@ export function QualitySection({ scribeId }: { scribeId: string }) {
           </form>
         ) : (
           <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
-            <Plus /> Log an audit
+            <Plus /> Log a QAA Eval
           </Button>
         )}
 
         {audits.length > 0 && (
           <ul className="divide-y text-sm">
-            {audits.slice(0, 10).map((a) => (
-              <li key={a.id} className="flex items-start justify-between gap-2 py-2">
-                <div className="min-w-0">
-                  <div>
-                    <span className={a.score < settings.qualityTarget ? "text-destructive font-medium tabular-nums" : "font-medium tabular-nums"}>{fmtScore(a.score, settings.qualityScale)}</span>
-                    <span className="text-muted-foreground">
-                      {" "}
-                      · {formatDay(a.auditedOn)}
-                      {a.charts ? ` · ${a.charts} charts` : ""}
-                      {a.providerName ? ` · ${a.providerName}` : ""} · {a.auditorName}
-                    </span>
+            {audits.slice(0, 10).map((a) => {
+              const found = Object.entries(a.counts).filter(([, v]) => v > 0);
+              return (
+                <li key={a.id} className="flex items-start justify-between gap-2 py-2">
+                  <div className="min-w-0">
+                    <div>
+                      <span className={a.deficiencies > 0 ? "text-destructive font-medium tabular-nums" : "font-medium tabular-nums"}>
+                        {a.deficiencies === 0 ? "No deficiencies" : `${a.deficiencies} ${a.deficiencies === 1 ? "deficiency" : "deficiencies"}`}
+                      </span>
+                      <span className="text-muted-foreground">
+                        {" "}
+                        · {formatDay(a.auditedOn)}
+                        {a.charts ? ` · ${a.charts} charts` : ""}
+                        {a.score !== null ? ` · score ${fmtScore(a.score, settings.qualityScale)}` : ""}
+                        {a.providerName ? ` · ${a.providerName}` : ""} · {a.auditorName}
+                      </span>
+                    </div>
+                    {found.length > 0 && (
+                      <ul className="text-muted-foreground mt-0.5 text-xs">
+                        {found.map(([k, v]) => (
+                          <li key={k}>
+                            {v} × {labelOf.get(k)?.label ?? k}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {a.note && <div className="text-muted-foreground text-xs break-words">{a.note}</div>}
                   </div>
-                  {a.note && <div className="text-muted-foreground text-xs break-words">{a.note}</div>}
-                </div>
-                <Button size="icon-sm" variant="ghost" aria-label={`Delete the audit from ${formatDay(a.auditedOn)}`} onClick={() => remove.mutate(a.id, { onError: (e) => toast(errText(e)) })}>
-                  <Trash2 />
-                </Button>
-              </li>
-            ))}
+                  <Button size="icon-sm" variant="ghost" aria-label={`Delete the QAA Eval from ${formatDay(a.auditedOn)}`} onClick={() => remove.mutate(a.id, { onError: (e) => toast(errText(e)) })}>
+                    <Trash2 />
+                  </Button>
+                </li>
+              );
+            })}
           </ul>
         )}
         {ratings.length > 0 && (

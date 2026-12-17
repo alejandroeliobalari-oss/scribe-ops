@@ -2,6 +2,7 @@
  * Reports page (round two, workstream 6, docs/adr/0030):
  * - Report builder (MET3): dataset, grouping, filters and numbers; save for everyone; compare
  *   with last year (MET7); keep a saved report in a Google Sheet refreshed nightly (MET2).
+ * - Division review: weekly and monthly numbers per Division (features/talent/division-review.tsx).
  * - Business review (PRO3): pick a Client and a quarter, open the printable pack.
  * - Clients (PRO3): a name and its Sites. Senior roles set them up.
  */
@@ -44,6 +45,7 @@ import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ExportButton } from "@/features/export/export-button";
+import { DivisionReview } from "@/features/talent/division-review";
 import { del, get, patch, post } from "@/lib/api";
 import { useCan, useMe } from "@/lib/auth";
 import { liveKey } from "@/lib/live";
@@ -51,7 +53,7 @@ import { cn } from "@/lib/utils";
 import { todayLocal } from "@/features/directory/shared";
 import { BASE, errText, put, useAct, useClients, useRunReport, useSavedReports } from "@/features/client-reports/api";
 
-const TABS = ["builder", "review", "clients"] as const;
+const TABS = ["builder", "division", "review", "clients"] as const;
 type Tab = (typeof TABS)[number];
 
 export function ReportsPage() {
@@ -59,15 +61,19 @@ export function ReportsPage() {
   const tab = (TABS as readonly string[]).includes(params.get("tab") ?? "") ? (params.get("tab") as Tab) : "builder";
   return (
     <div className="space-y-4">
-      <PageHeader title="Reports" description="Build and save your own reports, and print a quarterly business review for each client." />
+      <PageHeader title="Reports" description="Build and save your own reports, review each division weekly and monthly, and print a quarterly business review for each client." />
       <Tabs value={tab} onValueChange={(v) => setParams(v === "builder" ? {} : { tab: v }, { replace: true })}>
         <TabsList aria-label="Reports">
           <TabsTrigger value="builder">Report builder</TabsTrigger>
+          <TabsTrigger value="division">Division review</TabsTrigger>
           <TabsTrigger value="review">Business review</TabsTrigger>
           <TabsTrigger value="clients">Clients</TabsTrigger>
         </TabsList>
         <TabsContent value="builder" className="pt-4">
           <ReportBuilder />
+        </TabsContent>
+        <TabsContent value="division" className="pt-4">
+          <DivisionReview />
         </TabsContent>
         <TabsContent value="review" className="pt-4">
           <ReviewPicker />
