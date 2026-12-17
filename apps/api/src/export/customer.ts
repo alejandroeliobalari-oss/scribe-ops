@@ -21,6 +21,7 @@ const VIA_PARENT: Record<string, string> = {
   manager_divisions: "division_id IN (SELECT id FROM divisions WHERE org_id = ?1)",
   provider_sites: "provider_id IN (SELECT id FROM providers WHERE org_id = ?1)",
   site_trainings: "scribe_id IN (SELECT id FROM scribes WHERE org_id = ?1)",
+  scribe_divisions: "scribe_id IN (SELECT id FROM scribes WHERE org_id = ?1)",
 };
 
 export function exportedTables(): { name: string; where: string; columns: string[] }[] {

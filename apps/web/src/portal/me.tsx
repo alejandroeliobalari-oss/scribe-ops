@@ -21,7 +21,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { fmtDay, LOCALES, setLocale, useLocale, useT, type Locale } from "@/lib/i18n";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { useMe } from "@/lib/auth";
-import { portalError, useKudos, usePortalSites, useProfile, useProfileActions, useStats, useUnavailability } from "./api";
+import { useFlag } from "@/lib/flags";
+import { portalError, useOnFile, useKudos, usePortalSites, useProfile, useProfileActions, useStats, useUnavailability } from "./api";
 import { showTour } from "./tour";
 import { FollowSection, HomeZipField } from "./shift-tools";
 
@@ -66,6 +67,7 @@ export function MePage() {
   return (
     <div className="space-y-5">
       <PageHeader title={me.name} description={me.email} />
+      <OnFileSection />
       <ContactSection />
       <LanguageSection />
       <CalendarSection />
@@ -94,14 +96,51 @@ export function MePage() {
   );
 }
 
+/** Everything on file about me (docs/adr/0023), read-only: my chief scribe changes it. */
+function OnFileSection() {
+  const t = useT();
+  const locale = useLocale();
+  const on = useFlag("scribe_profiles");
+  const q = useOnFile();
+  if (!on) return null;
+  if (q.isPending) return <Skeleton className="h-40" />;
+  if (!q.data) return null;
+  const p = q.data;
+  const day = (d: string | null) => (d ? fmtDay(locale, d, { month: "short", day: "numeric", year: "numeric" }) : t("Not on file"));
+  const rows: [string, string][] = [
+    [t("Division"), p.divisionNames.length ? p.divisionNames.join(", ") : t("Not on file")],
+    [t("Chief scribe"), p.chiefs.length ? p.chiefs.join(", ") : t("Senior Chief Scribe")],
+    [t("Employee ID"), p.employeeId ?? t("Not on file")],
+    [t("Start date"), day(p.startDate)],
+    ...(p.soloFrom ? [[t("Solo from"), day(p.soloFrom)] as [string, string]] : []),
+    ...(p.lastDayAvailable ? [[t("Last day"), day(p.lastDayAvailable)] as [string, string]] : []),
+    [t("Trained at"), p.sites.length ? p.sites.map((s) => s.name).join(", ") : t("No site training yet")],
+    [t("Other languages"), p.languages.length ? p.languages.join(", ") : t("None")],
+    ...(p.skills.length ? [[t("Skills"), p.skills.join(", ")] as [string, string]] : []),
+  ];
+  return (
+    <Section title={t("On file")} description={t("What Roster has about you. If something is wrong, tell your chief scribe.")}>
+      <dl className="divide-y text-sm">
+        {rows.map(([label, value]) => (
+          <div key={label} className="grid grid-cols-[8rem_minmax(0,1fr)] gap-3 py-1.5">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="min-w-0 break-words">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </Section>
+  );
+}
+
 function ContactSection() {
   const t = useT();
   const toast = useToast();
   const profile = useProfile();
   const { profile: save } = useProfileActions();
-  const [form, setForm] = useState({ phone: "", personalEmail: "" });
+  const directoryOn = useFlag("scribe_profiles");
+  const [form, setForm] = useState({ phone: "", personalEmail: "", phoneHidden: false });
   useEffect(() => {
-    if (profile.data) setForm({ phone: profile.data.phone ?? "", personalEmail: profile.data.personalEmail ?? "" });
+    if (profile.data) setForm({ phone: profile.data.phone ?? "", personalEmail: profile.data.personalEmail ?? "", phoneHidden: !!profile.data.phoneHidden });
   }, [profile.data]);
   if (profile.isPending) return <Skeleton className="h-28" />;
   return (
@@ -111,7 +150,7 @@ function ContactSection() {
         onSubmit={(e) => {
           e.preventDefault();
           save.mutate(
-            { phone: form.phone.trim() || null, personalEmail: form.personalEmail.trim() || null },
+            { phone: form.phone.trim() || null, personalEmail: form.personalEmail.trim() || null, ...(directoryOn ? { phoneHidden: form.phoneHidden } : {}) },
             { onSuccess: () => toast(t("Saved")) },
           );
         }}
@@ -133,6 +172,15 @@ function ContactSection() {
             />
           </div>
         </div>
+        {directoryOn && (
+          <label className="flex items-start gap-2 text-sm">
+            <Checkbox className="mt-0.5" checked={!form.phoneHidden} onChange={(e) => setForm({ ...form, phoneHidden: !e.target.checked })} />
+            <span>
+              {t("Show my phone to other scribes")}
+              <span className="text-muted-foreground block text-xs">{t("So colleagues can call or text you about swaps. Managers always see it.")}</span>
+            </span>
+          </label>
+        )}
         {save.isError && (
           <Alert variant="destructive">
             <AlertDescription>{t("Check the email address and try again.")}</AlertDescription>

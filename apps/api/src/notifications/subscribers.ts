@@ -11,6 +11,7 @@ import { db, schema } from "../db/client";
 import { dateIn } from "../assistant/util";
 import { shiftLabel } from "../activity/record";
 import { notify } from "./notify";
+import { postShiftCard } from "../chat/cards";
 import type { Bindings } from "../env";
 import { offerWaitlist } from "../shift-tools/waitlist";
 import { followersOf } from "../shift-tools/follows";
@@ -96,6 +97,9 @@ export async function notifyOpenShift(
   if (ms < 0 || ms > FOLLOWED_NOTICE_DAYS * 86_400_000) return;
   // Waitlisted Scribes get the first chance; everyone else hears once their hold ends.
   if (!opts.skipWaitlist && (await offerWaitlist(env, orgId, shiftId, postedByScribeId))) return;
+  // Chat (docs/adr/0024): the same Shift goes in the Main chat as a card with Pick up. After the
+  // waitlist check, so a Shift held for waitlisted Scribes isn't offered to everyone in chat.
+  await postShiftCard(env, orgId, shiftId).catch((err) => console.error("chat card failed", err));
   const today = dateIn(new Date());
   const scribes = await d
     .select({
