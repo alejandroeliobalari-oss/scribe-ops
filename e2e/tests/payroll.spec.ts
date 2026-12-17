@@ -6,13 +6,6 @@ const shot = async (page: Page, name: string) => {
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true });
 };
 
-/** Attendance screens were behind a switch before switches were removed; turn it on where the switch still exists. */
-async function attendanceOn(page: Page) {
-  await page.evaluate(async () => {
-    await fetch("/api/flags/attendance", { method: "PUT", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ divisionId: null, enabled: true }) });
-  });
-}
-
 test("a scribe asks for part of a day off and sends a leave notice @phone", async ({ page }, info) => {
   // Desktop and phone runs share one database: the phone run's leave starts later so they don't overlap.
   const offset = info.project.name === "phone" ? 60 : 0;
@@ -66,7 +59,6 @@ test("a manager records Workday's answer on a leave", async ({ page }) => {
 
 test("a manager sets pay holidays and points, then checks the pay period close", async ({ page }) => {
   await signIn(page, ADMIN);
-  await attendanceOn(page);
   await page.goto("/settings");
   const year = new Date().getFullYear();
   await page.getByRole("button", { name: `Add US holidays for ${year}` }).click();

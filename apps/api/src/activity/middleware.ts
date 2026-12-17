@@ -38,6 +38,10 @@ export const ACTIONS: Record<string, Action> = {
   "POST /api/directory/scribes": ["scribe.create", "scribe", "Added a scribe"],
   "PATCH /api/directory/scribes/:id": ["scribe.update", "scribe", "Edited a scribe"],
   "PUT /api/directory/scribes/:id/trainings": ["scribe.trainings", "scribe", "Updated a scribe's site training"],
+  "POST /api/scribe-profiles/change-requests": ["scribe.change_request", "scribe", "Asked to change a scribe in another division"],
+  "POST /api/scribe-profiles/change-requests/:id/approve": ["scribe.change_approve", "scribe", "Approved a scribe change request"],
+  "POST /api/scribe-profiles/change-requests/:id/decline": ["scribe.change_decline", "scribe", "Declined a scribe change request"],
+  "DELETE /api/scribe-profiles/change-requests/:id": ["scribe.change_withdraw", "scribe", "Withdrew a scribe change request"],
   "POST /api/directory/providers": ["provider.create", "provider", "Added a provider"],
   "PATCH /api/directory/providers/:id": ["provider.update", "provider", "Edited a provider"],
   "DELETE /api/directory/providers/:id": ["provider.delete", "provider", "Deleted a provider"],
@@ -211,6 +215,9 @@ const SKIP = new Set([
   "POST /api/messages/segments/preview",
   "POST /api/whatsapp/tasks/:id/reply",
   "POST /api/whatsapp/translate",
+  // Chat (docs/adr/0024): messages, reads and mutes are conversation, not changes. Channel
+  // changes, pins and removals are logged (routes/chat.ts names them).
+  ...["/api/chat", "/api/portal/chat"].flatMap((p) => [`POST ${p}/channels/:id/messages`, `POST ${p}/channels/:id/read`, `PUT ${p}/channels/:id/mute`, `POST ${p}/direct`]),
 ]);
 
 const WRITE = new Set(["POST", "PUT", "PATCH", "DELETE"]);

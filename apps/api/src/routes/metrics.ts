@@ -90,7 +90,7 @@ export const metricsRoutes = new Hono<AppEnv>().get("/", requireAdmin(), async (
   })
   .get("/report-settings", requireManager("settings"), async (c) => c.json(await getReportSettings(db(c.env.DB), c.var.user.orgId)))
   .put("/report-settings", requireManager("settings"), async (c) => {
-    const input = ReportSettings.parse(await c.req.json());
+    const input = ReportSettings.parse({ ...(await getReportSettings(db(c.env.DB), c.var.user.orgId)), ...ReportSettings.partial().parse(await c.req.json()) });
     await saveReportSettings(db(c.env.DB), c.var.user.orgId, input);
     return c.json(input);
   });

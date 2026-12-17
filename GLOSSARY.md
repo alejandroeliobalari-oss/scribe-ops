@@ -22,6 +22,12 @@ _Avoid_: Division lead, supervisor
 
 **Division**:
 A group of Providers run by one or more Chief Scribes. A Provider's Shifts belong to their Division at whatever Site they happen; Sites are shared. ScribeAmerica has six.
+
+**Scribe's Divisions**:
+The Divisions whose Chief Scribes manage a Scribe's record; a Scribe can be in several. They don't limit where the Scribe works: they pick up Shifts in any Division (docs/adr/0023).
+
+**Scribe Change Request**:
+A Chief Scribe's proposed edit to a Scribe outside their Divisions: the changed fields and a note. Any Chief Scribe of that Scribe's Divisions (or a senior role) approves it, which applies the change, or decline it. Not a Change Request, which is a free-text Task for the senior roles (docs/adr/0023).
 _Avoid_: Region, area, group
 
 **Change Request**:
@@ -118,6 +124,14 @@ A Scribe's corrected in and out times (and unpaid break) for a past Shift, sent 
 A Scribe's ask for days off, under 30 days (longer is a leave of absence in Workday). Goes to the Chief Scribe of each affected Provider. **Advance** (at least 2 months' notice) is approved at once and its Shifts open for the Coverage Owner to fill; **Short Notice** (less, including same-day call-outs) posts the Shifts and is approved once other Scribes have taken them all (docs/adr/0012).
 _Avoid_: Drop, PTO, availability
 
+**Partial-day Time Off**:
+A Time Off Request for part of one day, with a start and end time. Only the part of each Shift inside those hours opens; the Shift is split and the Scribe keeps the rest (docs/adr/0028).
+_Avoid_: Half day, early leave
+
+**Leave of Absence**:
+Time off of 30 days or more. Roster doesn't approve it: the Scribe sends a notice with the Workday steps, their Shifts show **Pending leave**, and a manager records whether Workday approved it, which opens the Shifts or keeps them (docs/adr/0028).
+_Avoid_: LOA (in screens), long time off
+
 **Shift Swap**:
 Two Scribes trading Shifts with each other: one proposes, the other agrees, then a manager approves and both Shifts change hands. A Posted Shift is a giveaway; a swap is a trade (docs/adr/0015).
 _Avoid_: Trade, exchange
@@ -195,6 +209,34 @@ _Avoid_: Calendar sync, export
 **Announcement**:
 A drafted WhatsApp message listing Open Shifts, which the Admin sends to the scribe group with one tap.
 _Avoid_: Broadcast, post
+
+**Chat**:
+Roster's live messaging for scribes and managers (docs/adr/0024): channels, direct messages and Shift Cards.
+_Avoid_: WhatsApp, group, chat board
+
+**Main chat**:
+The chat channel everyone is in, kept for Open Shifts, pickups and last-minute call-outs.
+_Avoid_: Everyone channel, general
+
+**Announcements channel**:
+The chat channel everyone reads and only managers post in. Not the same as an Announcement (the WhatsApp message).
+_Avoid_: Announcement, news
+
+**Division channel**:
+A chat channel for one Division: its Chief Scribes, the senior roles, and the Scribes whose Divisions include it.
+_Avoid_: Team chat
+
+**Topic channel**:
+A chat channel a manager makes for one subject, such as Tech support or Group events; it can be set so only managers post.
+_Avoid_: Custom channel, room
+
+**Direct message**:
+A chat between exactly two people. Managers can't read other people's direct messages.
+_Avoid_: DM, private chat
+
+**Shift Card**:
+An Open Shift or Posted Shift shown in chat, with the portal's own Pick up button.
+_Avoid_: Shift post, shift message
 
 **Provider Notice**:
 An automatic email telling a Provider that their Scribe changed or their Shift is unfilled.
@@ -283,6 +325,21 @@ _Avoid_: Shadow shift (in code)
 **Overtime Approval**:
 A senior role's yes or no on an assignment that would take a Scribe past an overtime limit. No takes the Scribe off the Shift.
 
+**Early Clock-in**:
+A clock-in more than the set minutes before a Shift starts. Settings > Attendance either refuses it or lets it through flagged for the Chief Scribe (docs/adr/0028).
+
+**Pay Holiday**:
+A day whose hours are flagged Holiday on the timesheet, set in Settings > Attendance (US federal holidays can be added in one tap). Saturday and Sunday hours are flagged Weekend without a list.
+_Avoid_: Closure (a Closure stops Shifts; a Pay Holiday doesn't)
+
+**Attendance Points**:
+Optional points per late arrival, no-show and call-out that roll off after a set number of months. Off unless turned on in Settings > Attendance; managers only.
+_Avoid_: Strikes, occurrences
+
+**Pay Period Close**:
+A Chief Scribe's checklist before a pay period ends: Time Card Corrections waiting, missing punches and overtime to approve for their Divisions, then a sign-off with their name and time.
+_Avoid_: Payroll run, lock
+
 **Requirement**:
 Something a Scribe must keep current, such as a site badge or HIPAA training: a name, a completed date and an expiry date. Never results or health details.
 _Avoid_: Credential, certification
@@ -341,7 +398,7 @@ _Avoid_: Validation, error
 Flag on a Site, Provider or Scribe that was matched to a Sheet Source before and is missing from it now. Never deactivated automatically.
 
 **Feature Flag**:
-An on/off switch for a new feature, set in Settings > Features for everyone or for one Division (docs/adr/0015).
+Retired (2026-12-17). Was an on/off switch for a new feature in Settings > Features; every feature is now on, and the few that email people or need paid setup have their own switch where they live (docs/adr/0015).
 _Avoid_: Toggle, experiment, beta
 
 **Patient-Info Guard**:

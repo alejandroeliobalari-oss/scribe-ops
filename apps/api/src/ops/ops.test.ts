@@ -69,10 +69,10 @@ describe("retention and nightly ops", () => {
     expect(await q("SELECT * FROM activity_log WHERE id = 'a1'")).toHaveLength(1);
   });
 
-  it("skips backups while the Nightly backups flag is off", async () => {
+  it("skips backups until nightly copies are turned on in Settings > Security", async () => {
     await runNightlyOps(env, new Date("2026-12-17T07:00:00Z"));
     expect(await q("SELECT * FROM backup_runs")).toHaveLength(0);
-    await t.DB.prepare(`INSERT INTO feature_flags (org_id, flag, division_id, enabled) VALUES ('org_a', 'nightly_backups', '', 1)`).run();
+    await t.DB.prepare(`INSERT INTO security_settings (org_id, nightly_backups_on) VALUES ('org_a', 1)`).run();
     await runNightlyOps(env, new Date("2026-12-18T07:00:00Z"));
     // No R2 bucket here, so the run is recorded as having nowhere to go.
     expect(await q<{ status: string }>("SELECT status FROM backup_runs")).toEqual([{ status: "no_storage" }]);

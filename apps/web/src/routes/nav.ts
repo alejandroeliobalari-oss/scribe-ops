@@ -1,6 +1,6 @@
 import {
-  GraduationCap, Timer, UserCheck,
-  ArrowLeftRight, BarChart3, Clock, Building2, MessagesSquare, LifeBuoy, CalendarX, History, CalendarDays, CalendarClock, Mail, Settings, Stethoscope, Users, Megaphone, Inbox, CheckSquare, FileSpreadsheet,
+  GraduationCap, Timer, UserCheck, GitPullRequestArrow,
+  ArrowLeftRight, BarChart3, MessageCircle, Clock, Building2, MessagesSquare, LifeBuoy, CalendarX, History, CalendarDays, CalendarClock, Mail, Settings, Stethoscope, Users, Megaphone, Inbox, CheckSquare, FileSpreadsheet,
   type LucideIcon,
 } from "lucide-react";
 import type { FeatureFlagKey, Permission } from "@scribe-ops/shared";
@@ -43,6 +43,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
     label: "People and places",
     items: [
       { to: "/scribes", label: "Scribes", icon: Users },
+      { to: "/change-requests", label: "Change requests", short: "Requests", icon: GitPullRequestArrow, flag: "scribe_profiles" },
       { to: "/people", label: "Onboarding and people", short: "People", icon: UserCheck, flag: "people_tools" },
       { to: "/training", label: "Training", icon: GraduationCap, flag: "people_tools" },
       { to: "/providers", label: "Providers", icon: Stethoscope },
@@ -55,6 +56,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
     items: [
       { to: "/meetings", label: "Meetings", icon: CalendarClock, permission: "edit_directory" },
       { to: "/templates", label: "Templates", icon: Mail, permission: "settings" },
+      { to: "/chat", label: "Chat", icon: MessageCircle, flag: "chat" },
       { to: "/messages", label: "Messages", icon: MessagesSquare },
     ],
   },

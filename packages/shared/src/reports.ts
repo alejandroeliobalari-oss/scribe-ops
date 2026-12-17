@@ -133,6 +133,8 @@ export const ReportSettings = z.object({
   /** Monthly leadership report (MET4) on the 1st. */
   monthlyReportOn: z.boolean(),
   monthlyRecipients: ReportRecipients,
+  /** Monthly one-question rating email to every Provider with an email, on the 1st. */
+  providerPulseOn: z.boolean(),
 });
 export type ReportSettings = z.infer<typeof ReportSettings>;
 

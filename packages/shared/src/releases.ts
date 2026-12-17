@@ -14,6 +14,35 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-17.8",
+    title: "Part-day time off, leaves and pay period close",
+    items: [
+      { for: "scribes", text: "Ask for part of a day off: only the hours you pick need coverage, and you work the rest." },
+      { for: "scribes", text: "Need 30 days or more? Send a leave notice from Time off and follow the Workday steps it shows." },
+      { for: "scribes", text: "Roster reminds you to ask early before busy dates, and if you forget to clock out." },
+      { for: "managers", text: "Attendance has a Close pay period checklist: corrections, missing punches and overtime, then sign off." },
+      { for: "managers", text: "Timesheets flag holiday and weekend hours. Add holidays in Settings > Attendance." },
+      { for: "managers", text: "Optional attendance points and an early clock-in rule are in Settings > Attendance." },
+    ],
+  },
+  {
+    id: "2026-12-17.7",
+    title: "Every feature is on",
+    items: [
+      { for: "managers", text: "Settings > Features is gone: everything Roster can do is now on for everyone." },
+      { for: "managers", text: "Emails to providers and leadership, nightly backups and idle sign-out each have their own switch in Settings, and start off." },
+    ],
+  },
+  {
+    id: "2026-12-17.6",
+    title: "Scribe profiles and change requests",
+    items: [
+      { for: "managers", text: "Open any scribe's profile to see everything on file in one place: contact, divisions, training, shifts and record." },
+      { for: "managers", text: "Scribes can belong to several divisions. Chief Scribes edit the scribes in their divisions; for anyone else, edit them and send the change to their Chief Scribe to approve." },
+      { for: "scribes", text: "See who works where in the new Scribes tab, with phone numbers (hide yours under Me), and what's on file about you." },
+    ],
+  },
+  {
     id: "2026-12-17.5",
     title: "Type a change, and simple rules",
     items: [

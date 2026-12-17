@@ -16,7 +16,8 @@ export const RETENTION_LABELS: Record<RetentionKind, { label: string; help: stri
 };
 
 export const SecuritySettings = z.object({
-  /** Signs people out after this many idle minutes (when the "Idle sign-out" feature is on). */
+  /** Sign people out after idleTimeoutMinutes without using Roster. */
+  idleSignOutOn: z.boolean(),
   idleTimeoutMinutes: z.number().int().min(5).max(24 * 60),
   /** Days to keep each kind of record; null keeps it forever. */
   retention: z.object({
@@ -28,13 +29,17 @@ export const SecuritySettings = z.object({
   }),
   /** Where error alerts go; null = every Senior Account Manager (or Senior Chief Scribe if there is none). */
   alertEmail: z.string().email().nullable(),
+  /** Nightly copies of the database to Cloudflare R2. Off until Roster is paid for (needs R2). */
+  nightlyBackupsOn: z.boolean(),
 });
 export type SecuritySettings = z.infer<typeof SecuritySettings>;
 
 export const DEFAULT_SECURITY_SETTINGS: SecuritySettings = {
+  idleSignOutOn: false,
   idleTimeoutMinutes: 60,
   retention: { notifications: 90, processedEmails: 90, emailOutbox: 365, automationLog: 730, activityLog: 730 },
   alertEmail: null,
+  nightlyBackupsOn: false,
 };
 
 export const SessionView = z.object({

@@ -41,6 +41,10 @@ export interface ShiftActions {
   selecting?: boolean;
   selected?: ReadonlySet<string>;
   onToggle?: (s: ShiftView) => void;
+  /** Shift to point at, e.g. while its row in the Open shifts panel is hovered. */
+  highlightId?: string | null;
+  /** Assigned shifts a scribe posted for pickup → short label ("Posted"), so they read as unfilled too. */
+  posted?: ReadonlyMap<string, string>;
 }
 
 function useDrop(onDrop: (shiftId: string) => void) {
@@ -77,6 +81,8 @@ function ShiftChip({ shift, actions, compact }: { shift: ShiftView; actions: Shi
   const open = shift.status === "open";
   const cancelled = shift.status === "cancelled";
   const isSelected = actions.selected?.has(shift.id) ?? false;
+  const highlighted = actions.highlightId === shift.id;
+  const posted = !open && !cancelled ? actions.posted?.get(shift.id) : undefined;
   const click = () => (actions.selecting ? actions.onToggle?.(shift) : actions.onOpen(shift));
   return (
     <button
@@ -88,6 +94,7 @@ function ShiftChip({ shift, actions, compact }: { shift: ShiftView; actions: Shi
         e.dataTransfer.effectAllowed = "move";
       }}
       aria-pressed={actions.selecting ? isSelected : undefined}
+      data-shift-id={shift.id}
       className={cn(
         "bg-card hover:border-foreground/25 focus-visible:ring-ring/50 relative w-full rounded-md border border-l-[3px] px-2 py-1.5 text-left text-xs outline-none transition-colors focus-visible:ring-[3px]",
         !cancelled && !actions.selecting && "cursor-grab active:cursor-grabbing",
@@ -95,7 +102,9 @@ function ShiftChip({ shift, actions, compact }: { shift: ShiftView; actions: Shi
         open && "border-warning/50 border-l-warning bg-warning/5",
         cancelled && "bg-muted/60 border-l-muted-foreground/40 border-dashed text-muted-foreground",
         shift.draft && !cancelled && "border-dashed bg-[repeating-linear-gradient(135deg,transparent,transparent_6px,var(--muted)_6px,var(--muted)_8px)]",
+        posted && "border-info/50 border-l-info bg-info/5",
         isSelected && "ring-primary border-primary ring-2",
+        highlighted && !isSelected && "ring-warning ring-2 ring-offset-1 ring-offset-background z-10",
       )}
     >
       {isSelected && (
@@ -119,6 +128,7 @@ function ShiftChip({ shift, actions, compact }: { shift: ShiftView; actions: Shi
           {open && <span className="sr-only">, no scribe</span>}
           {shiftPerks(shift) && <span className="sr-only">, {shiftPerks(shift)}</span>}
         </span>
+        {posted && <span className="text-info-foreground ml-auto shrink-0 text-[10px] font-semibold tracking-wide uppercase"><span className="sr-only">, </span>{posted}</span>}
         {shift.draft && !cancelled && <span className="text-info-foreground ml-auto shrink-0 text-[10px] font-semibold tracking-wide uppercase"><span className="sr-only">, </span>Draft</span>}
       </div>
     </button>
@@ -169,7 +179,7 @@ function WeekDay({
   const longDay = formatDay(date, { weekday: "long", month: "long", day: "numeric" });
   return (
     <section {...drop.props} className={cn("bg-background group flex flex-col md:min-h-80", drop.over && "bg-primary/5 outline-primary outline-2 -outline-offset-2 outline-dashed")} aria-label={longDay}>
-      <header className="flex items-center justify-between border-b px-2 py-1.5">
+      <header className="flex items-center justify-between gap-1 border-b px-2 py-1.5">
         <button
           type="button"
           onClick={() => onPickDay(date)}
@@ -182,7 +192,7 @@ function WeekDay({
           <span className={cn("font-semibold tabular-nums", isToday && "bg-primary text-primary-foreground rounded px-1")}>{Number(date.slice(8))}</span>
         </button>
         <div className="flex items-center gap-1">
-          {open > 0 && <span className="text-warning-foreground text-xs font-medium">{open} open</span>}
+          {open > 0 && <span className="text-warning-foreground text-xs font-medium whitespace-nowrap">{open} open</span>}
           <button
             type="button"
             onClick={() => onAdd(date)}
