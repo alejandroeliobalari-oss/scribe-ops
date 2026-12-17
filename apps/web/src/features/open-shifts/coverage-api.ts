@@ -18,11 +18,14 @@ function useAct<V, R = unknown>(mutationFn: (v: V) => Promise<R>) {
 }
 
 // ---- Managers -------------------------------------------------------------
-/** Unfilled shifts in the next `days` days (two weeks unless the manager picks another range). */
-export const useCoverageBoard = (days: number) =>
+/** The Coverage board's range: `days` ahead of today, or a custom From–To range (past dates allowed). */
+export type CoverageRangeQuery = { days: number } | { from: string; to: string };
+
+/** Unfilled shifts in the range (the next two weeks unless the manager picks another). */
+export const useCoverageBoard = (range: CoverageRangeQuery) =>
   useQuery({
-    queryKey: liveKey("shift", "coverage-board", days),
-    queryFn: () => get<CoverageBoard>(`${base}/board?days=${days}`),
+    queryKey: liveKey("shift", "coverage-board", range),
+    queryFn: () => get<CoverageBoard>(`${base}/board?${new URLSearchParams("days" in range ? { days: String(range.days) } : range)}`),
     placeholderData: keepPreviousData,
   });
 export const useCandidates = (shiftId: string | null) =>

@@ -4,7 +4,7 @@
  * done to fill it (OPE9), a suggested bonus (OPE8) and the best candidate (SCH8).
  */
 import { and, desc, eq, gte, inArray, isNotNull, lte, or, sql, type SQL } from "drizzle-orm";
-import { COVERAGE_RANGE, coverageDays, suggestIncentive, urgency, type CoverageBoard, type CoverageGap, type FilledShift } from "@scribe-ops/shared";
+import { COVERAGE_RANGE, coverageWindow, localDate, suggestIncentive, urgency, type CoverageBoard, type CoverageGap, type FilledShift } from "@scribe-ops/shared";
 import { db, newId, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { ORG_TIMEZONE, addDays, dateIn } from "../assistant/util";
@@ -32,8 +32,16 @@ export const unfilled = and(
   or(eq(shifts.status, "open"), and(eq(shifts.status, "assigned"), isNotNull(shifts.postedAt), isNotNull(shifts.timeOffRequestId))),
 )!;
 
-export async function loadGapRows(env: Bindings, orgId: string, scope: SQL | undefined, days = BOARD_DAYS, limit = 200) {
-  const until = new Date(Date.now() + days * DAY).toISOString();
+/**
+ * Unfilled Shifts from now until `days` ahead; or, with `range`, every unfilled Shift starting
+ * between those dates (UTC bounds widened a day each side: callers filter by the site's local date),
+ * including ones already over, which went unfilled.
+ */
+export async function loadGapRows(env: Bindings, orgId: string, scope: SQL | undefined, days = BOARD_DAYS, limit = 200, range?: { from: string; to: string }) {
+  const until = range ? `${addDays(range.to, 2)}T00:00:00.000Z` : new Date(Date.now() + days * DAY).toISOString();
+  const when = range
+    ? and(sql`julianday(${S("starts_at")}) >= julianday(${`${addDays(range.from, -1)}T00:00:00.000Z`})`, sql`julianday(${S("starts_at")}) < julianday(${until})`)
+    : and(notOver, sql`julianday(${S("starts_at")}) <= julianday(${until})`);
   return db(env.DB)
     .select({
       id: shifts.id,
@@ -59,7 +67,7 @@ export async function loadGapRows(env: Bindings, orgId: string, scope: SQL | und
     .innerJoin(sites, eq(sites.id, shifts.siteId))
     .leftJoin(divisions, eq(divisions.id, providers.divisionId))
     .leftJoin(scribes, eq(scribes.id, shifts.scribeId))
-    .where(and(eq(shifts.orgId, orgId), unfilled, notOver, sql`julianday(${S("starts_at")}) <= julianday(${until})`, scope))
+    .where(and(eq(shifts.orgId, orgId), unfilled, when, scope))
     .orderBy(sql`julianday(${S("starts_at")})`)
     .limit(limit);
 }
@@ -87,15 +95,28 @@ export async function fillHistory(env: Bindings, orgId: string): Promise<FilledS
   return rows.filter((r) => r.openedAt! <= r.filledAt!) as FilledShift[];
 }
 
-export async function buildBoard(env: Bindings, orgId: string, scope: SQL | undefined, rawDays?: unknown): Promise<CoverageBoard> {
+/** `query` is the request's ?days=, or ?from=&to= for a custom range (see coverageWindow). */
+export async function buildBoard(
+  env: Bindings,
+  orgId: string,
+  scope: SQL | undefined,
+  query: { days?: unknown; from?: unknown; to?: unknown } = {},
+): Promise<CoverageBoard> {
   const d = db(env.DB);
   const now = Date.now();
-  const days = coverageDays(rawDays);
   const today = dateIn(new Date());
-  const to = addDays(today, days);
-  const fetched = await loadGapRows(env, orgId, scope, days, BOARD_LIMIT + 1);
+  const { from, to, days } = coverageWindow(query, today);
+  const range = days == null ? { from, to } : undefined;
+  let fetched = await loadGapRows(env, orgId, scope, days ?? BOARD_DAYS, BOARD_LIMIT + 1, range);
   const truncated = fetched.length > BOARD_LIMIT;
-  const rows = truncated ? fetched.slice(0, BOARD_LIMIT) : fetched;
+  if (range) {
+    fetched = fetched.filter((r) => {
+      const day = localDate(r.startsAt, r.siteTimezone || ORG_TIMEZONE);
+      return day >= from && day <= to;
+    });
+  }
+  const rows = fetched.slice(0, BOARD_LIMIT);
+  const isPast = (r: GapRow) => Date.parse(r.endsAt) <= now;
   const ids = rows.map((r) => r.id);
 
   const [log, reqCounts, history, standby, swaps] = await Promise.all([
@@ -119,7 +140,7 @@ export async function buildBoard(env: Bindings, orgId: string, scope: SQL | unde
       .select({ scribeId: schema.standby.scribeId, date: schema.standby.date, name: scribes.name })
       .from(schema.standby)
       .innerJoin(scribes, eq(scribes.id, schema.standby.scribeId))
-      .where(and(eq(schema.standby.orgId, orgId), gte(schema.standby.date, today), lte(schema.standby.date, to), eq(scribes.active, true))),
+      .where(and(eq(schema.standby.orgId, orgId), gte(schema.standby.date, from > today ? from : today), lte(schema.standby.date, to), eq(scribes.active, true))),
     d
       .select({ n: sql<number>`count(*)` })
       .from(schema.shiftSwaps)
@@ -128,13 +149,14 @@ export async function buildBoard(env: Bindings, orgId: string, scope: SQL | unde
       .get(),
   ]);
 
-  const ranker = await loadRanker(env, orgId, rows.map(toTarget));
+  const ranker = await loadRanker(env, orgId, rows.filter((r) => !isPast(r)).map(toTarget));
   const counts = new Map(reqCounts.map((r) => [r.shiftId, Number(r.n)]));
   const logBy = new Map<string, CoverageGap["history"]>();
   for (const l of log) logBy.set(l.shiftId, [...(logBy.get(l.shiftId) ?? []), { kind: l.kind, at: l.at, by: l.by ?? null }]);
 
   const gaps: CoverageGap[] = rows.map((r) => {
-    const best = ranker.rank(toTarget(r)).find((c) => c.eligible) ?? null;
+    const past = isPast(r);
+    const best = past ? null : (ranker.rank(toTarget(r)).find((c) => c.eligible) ?? null);
     return {
       id: r.id,
       providerId: r.providerId,
@@ -153,14 +175,15 @@ export async function buildBoard(env: Bindings, orgId: string, scope: SQL | unde
       requestCount: counts.get(r.id) ?? 0,
       urgency: urgency(r.startsAt, now),
       history: (logBy.get(r.id) ?? []).slice(0, 10),
-      suggestion: suggestIncentive({ siteId: r.siteId, startsAt: r.startsAt, incentiveCents: r.incentiveCents }, history, now),
+      suggestion: past ? null : suggestIncentive({ siteId: r.siteId, startsAt: r.startsAt, incentiveCents: r.incentiveCents }, history, now),
       best: best ? { scribeId: best.scribeId, name: best.name, reasons: best.reasons.slice(0, 3) } : null,
+      past,
     };
   });
 
   const standbyBy: CoverageBoard["standby"] = {};
   for (const s of standby) (standbyBy[s.date] ??= []).push({ scribeId: s.scribeId, name: s.name });
-  return { from: today, to, days, gaps, truncated, standby: standbyBy, swapsAwaiting: Number(swaps?.n ?? 0) };
+  return { from, to, days, gaps, truncated, standby: standbyBy, swapsAwaiting: Number(swaps?.n ?? 0) };
 }
 
 export async function logCoverage(env: Bindings, orgId: string, shiftIds: string[], kind: typeof coverageLog.$inferInsert.kind, userId: string | null) {

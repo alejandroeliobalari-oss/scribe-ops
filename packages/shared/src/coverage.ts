@@ -305,14 +305,16 @@ export const CoverageGap = z.object({
   suggestion: z.object({ cents: z.number().nullable(), reason: z.string() }).nullable(),
   /** Best eligible candidate, for a one-click assign. */
   best: z.object({ scribeId: id, name: z.string(), reasons: z.array(z.string()) }).nullable(),
+  /** Already over: it went unfilled (only in a custom range that reaches into the past). */
+  past: z.boolean().optional(),
 });
 export type CoverageGap = z.infer<typeof CoverageGap>;
 
 export const CoverageBoard = z.object({
   from: isoDate,
   to: isoDate,
-  /** How many days ahead the board looks (see COVERAGE_RANGE). */
-  days: z.number().int().optional(),
+  /** How many days ahead the board looks (see COVERAGE_RANGE); null for a custom From–To range. */
+  days: z.number().int().nullable().optional(),
   gaps: z.array(CoverageGap),
   /** More gaps exist in the range than the board lists (it lists the soonest first). */
   truncated: z.boolean().optional(),
@@ -443,6 +445,30 @@ export function coverageDays(raw: unknown): number {
   const n = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() !== "" ? Number(raw) : NaN;
   if (!Number.isFinite(n)) return COVERAGE_RANGE.defaultDays;
   return Math.min(COVERAGE_RANGE.maxDays, Math.max(COVERAGE_RANGE.minDays, Math.round(n)));
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const validDate = (v: unknown): v is string => typeof v === "string" && ISO_DATE.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
+
+/** The dates the Coverage board covers, inclusive. `days` is null for a custom From–To range. */
+export interface CoverageWindow {
+  from: string;
+  to: string;
+  days: number | null;
+}
+
+/**
+ * The board's window: a custom From–To range (past or future, at most COVERAGE_RANGE.maxDays
+ * long, swapped if backwards) when both dates are valid, else `days` ahead from today.
+ */
+export function coverageWindow(q: { days?: unknown; from?: unknown; to?: unknown }, today: string): CoverageWindow {
+  if (validDate(q.from) && validDate(q.to)) {
+    let [from, to] = q.from <= q.to ? [q.from, q.to] : [q.to, q.from];
+    if (addDays(from, COVERAGE_RANGE.maxDays) < to) to = addDays(from, COVERAGE_RANGE.maxDays);
+    return { from, to, days: null };
+  }
+  const days = coverageDays(q.days);
+  return { from: today, to: addDays(today, days), days };
 }
 
 /** Plain words for a range, e.g. "the next 2 weeks", "the next 10 days", "the next 3 months". */

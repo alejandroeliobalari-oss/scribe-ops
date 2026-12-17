@@ -4,7 +4,7 @@
  * (next two weeks by default, ?days= in the URL) by Division with what was done about it and a suggested bonus (SCH7, OPE8, OPE9), the
  * standby list (OPE5), auto-drafting a week (SCH9), and provider pairings (PRO1, PRO2).
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ArrowLeftRight, BadgeDollarSign, CheckCircle2, Hand, Megaphone, PhoneOff, Sparkles, Users } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -50,32 +50,40 @@ import {
   useManagerCallOuts,
   useManagerSwaps,
   usePairings,
+  type CoverageRangeQuery,
 } from "@/features/open-shifts/coverage-api";
 import { SmartAssignButton, useAssign } from "@/features/open-shifts/smart-assign";
 
 type Tab = "gaps" | "draft" | "pairings";
 
-/** The range the Gaps view looks ahead, kept in the URL (?days=) so a link opens the same view. Two weeks by default. */
+/**
+ * The range the Gaps view covers, kept in the URL so a link opens the same view: ?days= ahead of
+ * today (two weeks by default, which leaves the URL clean), or ?from=&to= for a custom range that
+ * can reach into the past.
+ */
 function useCoverageRange() {
   const [params, setParams] = useSearchParams();
-  const days = coverageDays(params.get("days"));
-  const setDays = (n: number) =>
+  const from = params.get("from");
+  const to = params.get("to");
+  const range: CoverageRangeQuery = from && to ? { from, to } : { days: coverageDays(params.get("days")) };
+  const setRange = (r: CoverageRangeQuery) =>
     setParams(
       (p) => {
         const next = new URLSearchParams(p);
-        if (n === COVERAGE_RANGE.defaultDays) next.delete("days");
-        else next.set("days", String(n));
+        for (const k of ["days", "from", "to"]) next.delete(k);
+        if ("from" in r) (next.set("from", r.from), next.set("to", r.to));
+        else if (r.days !== COVERAGE_RANGE.defaultDays) next.set("days", String(r.days));
         return next;
       },
       { replace: true },
     );
-  return [days, setDays] as const;
+  return [range, setRange] as const;
 }
 
 export function CoveragePage() {
   const [tab, setTab] = useState<Tab>("gaps");
-  const [days, setDays] = useCoverageRange();
-  const board = useCoverageBoard(days);
+  const [range, setRange] = useCoverageRange();
+  const board = useCoverageBoard(range);
   const drafts = useDrafts();
   return (
     <div className="space-y-4">
@@ -94,7 +102,7 @@ export function CoveragePage() {
         <TabsContent value="gaps" className="space-y-4 pt-3">
           <CallOutsWaiting />
           <SwapsWaiting />
-          <Gaps days={days} onDaysChange={setDays} />
+          <Gaps range={range} onRangeChange={setRange} />
         </TabsContent>
         <TabsContent value="draft" className="pt-3">
           <DraftWeek />
@@ -222,26 +230,43 @@ const URGENCY = {
 
 const CUSTOM = "custom";
 
-/** How far ahead to look: a preset, or "Until a date…" for any end date up to three months out. */
-function RangePicker({ days, onChange }: { days: number; onChange: (days: number) => void }) {
+const shortDate = (d: string, year = false) =>
+  new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", ...(year ? { year: "numeric" } : {}), timeZone: "UTC" });
+
+/** "the next 2 weeks", or "Dec 1 – Dec 14, 2026" for a custom range. */
+function rangeWords(board: { from: string; to: string; days?: number | null }) {
+  if (board.days != null) return coverageRangeWords(board.days);
+  const sameYear = board.from.slice(0, 4) === board.to.slice(0, 4);
+  return `${shortDate(board.from, !sameYear)} – ${shortDate(board.to, true)}`;
+}
+
+/**
+ * Which dates to show: a preset looking ahead from today, or "Custom range…" with From and To dates,
+ * past or future, at most COVERAGE_RANGE.maxDays apart.
+ */
+function RangePicker({ range, onChange }: { range: CoverageRangeQuery; onChange: (r: CoverageRangeQuery) => void }) {
   const today = todayLocal();
-  const preset = COVERAGE_RANGE_PRESETS.some((p) => p.days === days);
-  const [custom, setCustom] = useState(!preset);
-  const until = addDays(today, days);
-  const max = addDays(today, COVERAGE_RANGE.maxDays);
-  const daysUntil = (date: string) => Math.round((Date.parse(`${date}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000);
+  const isCustom = "from" in range;
+  const [urlFrom, urlTo] = isCustom ? [range.from, range.to] : [today, addDays(today, range.days)];
+  // Local copy: the URL updates in a transition, so a quick second edit must not read stale dates.
+  const [{ from, to }, setDates] = useState({ from: urlFrom, to: urlTo });
+  useEffect(() => setDates({ from: urlFrom, to: urlTo }), [urlFrom, urlTo]);
+  const set = (f: string, t: string) => {
+    if (!f || !t) return;
+    // Keep the range valid while typing: To never before From, and at most maxDays apart.
+    if (t < f) t = f;
+    if (addDays(f, COVERAGE_RANGE.maxDays) < t) t = addDays(f, COVERAGE_RANGE.maxDays);
+    setDates({ from: f, to: t });
+    onChange({ from: f, to: t });
+  };
   return (
     <div className="flex flex-wrap items-end gap-2">
       <div className="space-y-1">
         <Label htmlFor="coverage-range">Show coverage for</Label>
         <NativeSelect
           id="coverage-range"
-          value={custom ? CUSTOM : String(days)}
-          onChange={(e) => {
-            if (e.target.value === CUSTOM) return setCustom(true);
-            setCustom(false);
-            onChange(Number(e.target.value));
-          }}
+          value={isCustom ? CUSTOM : String(range.days)}
+          onChange={(e) => (e.target.value === CUSTOM ? onChange({ from, to }) : onChange({ days: Number(e.target.value) }))}
           className="w-44"
         >
           {COVERAGE_RANGE_PRESETS.map((p) => (
@@ -249,29 +274,27 @@ function RangePicker({ days, onChange }: { days: number; onChange: (days: number
               {p.label}
             </NativeSelectOption>
           ))}
-          <NativeSelectOption value={CUSTOM}>Until a date…</NativeSelectOption>
+          <NativeSelectOption value={CUSTOM}>Custom range…</NativeSelectOption>
         </NativeSelect>
       </div>
-      {custom && (
-        <div className="space-y-1">
-          <Label htmlFor="coverage-until">Until</Label>
-          <Input
-            id="coverage-until"
-            type="date"
-            value={until}
-            min={addDays(today, COVERAGE_RANGE.minDays)}
-            max={max}
-            onChange={(e) => e.target.value && onChange(coverageDays(daysUntil(e.target.value)))}
-            className="w-44"
-          />
-        </div>
+      {isCustom && (
+        <>
+          <div className="space-y-1">
+            <Label htmlFor="coverage-from">From</Label>
+            <Input id="coverage-from" type="date" value={from} onChange={(e) => set(e.target.value, to)} className="w-40" />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="coverage-to">To</Label>
+            <Input id="coverage-to" type="date" value={to} min={from} max={addDays(from, COVERAGE_RANGE.maxDays)} onChange={(e) => set(from, e.target.value)} className="w-40" />
+          </div>
+        </>
       )}
     </div>
   );
 }
 
-function Gaps({ days, onDaysChange }: { days: number; onDaysChange: (days: number) => void }) {
-  const q = useCoverageBoard(days);
+function Gaps({ range, onRangeChange }: { range: CoverageRangeQuery; onRangeChange: (r: CoverageRangeQuery) => void }) {
+  const q = useCoverageBoard(range);
   const groups = useMemo(() => {
     const m = new Map<string, CoverageGap[]>();
     for (const g of q.data?.gaps ?? []) {
@@ -280,7 +303,7 @@ function Gaps({ days, onDaysChange }: { days: number; onDaysChange: (days: numbe
     }
     return [...m.entries()].sort(([a], [b]) => (a === "No division" ? 1 : b === "No division" ? -1 : a.localeCompare(b)));
   }, [q.data]);
-  const picker = <RangePicker days={days} onChange={onDaysChange} />;
+  const picker = <RangePicker range={range} onChange={onRangeChange} />;
   if (q.isPending)
     return (
       <>
@@ -296,9 +319,11 @@ function Gaps({ days, onDaysChange }: { days: number; onDaysChange: (days: numbe
       </>
     );
   const gaps = q.data.gaps;
-  const today = gaps.filter((g) => g.urgency === "today").length;
+  const today = gaps.filter((g) => !g.past && g.urgency === "today").length;
+  const missed = gaps.filter((g) => g.past).length;
   const standbyDays = Object.entries(q.data.standby).sort(([a], [b]) => a.localeCompare(b));
-  const range = coverageRangeWords(q.data.days ?? days);
+  const words = rangeWords(q.data);
+  const custom = q.data.days == null;
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -306,8 +331,9 @@ function Gaps({ days, onDaysChange }: { days: number; onDaysChange: (days: numbe
         <div className={cn("flex flex-wrap gap-2 text-sm transition-opacity", q.isPlaceholderData && "opacity-60")} aria-live="polite">
           <Badge variant={gaps.length ? "warning" : "success"}>
             {gaps.length}
-            {q.data.truncated ? "+" : ""} unfilled in {range}
+            {q.data.truncated ? "+" : ""} unfilled {custom ? words : `in ${words}`}
           </Badge>
+          {missed > 0 && <Badge variant="secondary">{missed} went unfilled</Badge>}
           {today > 0 && <Badge variant="destructive">{today} within 24 h</Badge>}
         </div>
       </div>
@@ -318,14 +344,14 @@ function Gaps({ days, onDaysChange }: { days: number; onDaysChange: (days: numbe
       )}
       {gaps.length === 0 && (
         <Card>
-          <EmptyState icon={CheckCircle2} title={`Every shift in ${range} has a scribe`}>
+          <EmptyState icon={CheckCircle2} title={custom ? `Every shift ${words} ${q.data.to < todayLocal() ? "had" : "has"} a scribe` : `Every shift in ${words} has a scribe`}>
             Unfilled shifts, and shifts a scribe posted for time off, show up here.
           </EmptyState>
         </Card>
       )}
       {groups.map(([division, list]) => (
         <section key={division} className="space-y-2">
-          <SectionHeader title={division} description={`${list.length} to fill`} />
+          <SectionHeader title={division} description={sectionCount(list)} />
           <Card className="py-0">
             <CardContent className="divide-y px-0">
               {list.map((g) => (
@@ -358,6 +384,13 @@ function Gaps({ days, onDaysChange }: { days: number; onDaysChange: (days: numbe
   );
 }
 
+/** "3 to fill", "2 went unfilled", or both. */
+function sectionCount(list: CoverageGap[]) {
+  const missed = list.filter((g) => g.past).length;
+  const open = list.length - missed;
+  return [open && `${open} to fill`, missed && `${missed} went unfilled`].filter(Boolean).join(" · ");
+}
+
 function useSetBonus() {
   const qc = useQueryClient();
   return useMutation({
@@ -381,7 +414,7 @@ function GapRow({ g, standby }: { g: CoverageGap; standby: number }) {
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2 font-medium">
             {when}
-            <Badge variant={u.variant}>{u.label}</Badge>
+            {g.past ? <Badge variant="secondary">Went unfilled</Badge> : <Badge variant={u.variant}>{u.label}</Badge>}
             {g.postedBy && <Badge variant="info">Time off for {g.postedBy}</Badge>}
             {g.incentiveCents ? <Badge variant="success">{formatIncentive(g.incentiveCents)} bonus</Badge> : null}
           </div>
@@ -392,34 +425,38 @@ function GapRow({ g, standby }: { g: CoverageGap; standby: number }) {
           <div className="text-muted-foreground mt-0.5 text-xs">
             {last
               ? `${COVERAGE_LOG_LABEL[last.kind]} ${timeAgo(last.at)}${last.by ? ` by ${last.by}` : ""}${g.history.length > 1 ? ` · ${g.history.length} steps so far` : ""}`
-              : g.openedAt
-                ? `Open since ${timeAgo(g.openedAt)}, not announced yet`
-                : "Not announced yet"}
+              : g.past
+                ? "Never announced"
+                : g.openedAt
+                  ? `Open since ${timeAgo(g.openedAt)}, not announced yet`
+                  : "Not announced yet"}
           </div>
         </div>
-        <div className="flex flex-wrap gap-1.5">
-          {g.best && !g.postedBy && (
-            <Button
-              size="sm"
-              loading={assign.isPending}
-              title={g.best.reasons.join(" · ")}
-              onClick={() => assign.mutate({ shiftId: g.id, scribeId: g.best!.scribeId }, { onSuccess: () => toast(`Assigned to ${g.best!.name}`) })}
-            >
-              Assign {g.best.name.split(" ")[0]}
+        {!g.past && (
+          <div className="flex flex-wrap gap-1.5">
+            {g.best && !g.postedBy && (
+              <Button
+                size="sm"
+                loading={assign.isPending}
+                title={g.best.reasons.join(" · ")}
+                onClick={() => assign.mutate({ shiftId: g.id, scribeId: g.best!.scribeId }, { onSuccess: () => toast(`Assigned to ${g.best!.name}`) })}
+              >
+                Assign {g.best.name.split(" ")[0]}
+              </Button>
+            )}
+            <SmartAssignButton shiftId={g.id} title={`${when} · ${g.providerName}`} />
+            {standby > 0 && (
+              <Button size="sm" variant="outline" loading={a.askStandby.isPending} onClick={() => a.askStandby.mutate(g.id, { onSuccess: (r) => toast(r.asked ? `Asked ${r.asked} on standby` : "Nobody on standby could be asked") })}>
+                <Hand /> Ask standby ({standby})
+              </Button>
+            )}
+            <Button size="sm" variant="ghost" asChild>
+              <Link to={`/open-shifts?announce=${g.id}`}>
+                <Megaphone /> Announce
+              </Link>
             </Button>
-          )}
-          <SmartAssignButton shiftId={g.id} title={`${when} · ${g.providerName}`} />
-          {standby > 0 && (
-            <Button size="sm" variant="outline" loading={a.askStandby.isPending} onClick={() => a.askStandby.mutate(g.id, { onSuccess: (r) => toast(r.asked ? `Asked ${r.asked} on standby` : "Nobody on standby could be asked") })}>
-              <Hand /> Ask standby ({standby})
-            </Button>
-          )}
-          <Button size="sm" variant="ghost" asChild>
-            <Link to={`/open-shifts?announce=${g.id}`}>
-              <Megaphone /> Announce
-            </Link>
-          </Button>
-        </div>
+          </div>
+        )}
       </div>
       {g.suggestion && (
         <div className="bg-muted/50 flex flex-wrap items-center justify-between gap-2 rounded-md px-3 py-1.5 text-xs">
