@@ -9,6 +9,7 @@ import { AssistantSettingsCard } from "@/components/assistant/assistant-settings
 import { ScheduleSettingsCard } from "@/features/availability/schedule-settings-card";
 import { CoverageSettingsCard } from "@/features/open-shifts/coverage-settings-card";
 import { TimeOffRulesCard } from "@/features/availability/time-off-admin";
+import { TimeOffPlanningCard } from "@/features/payroll/settings";
 import { CalendarSettingsCard } from "@/features/calendar/publish";
 import { TeamSettings } from "@/features/team/team-settings";
 import { MessagingSettingsCard } from "@/features/notifications/messaging-settings-card";
@@ -39,6 +40,7 @@ export function SettingsPage() {
           <DivisionSettingsCard />
           <CoverageSettingsCard />
           <TimeOffRulesCard />
+          <TimeOffPlanningCard />
           <CalendarSettingsCard />
         </section>
       )}

@@ -8,11 +8,15 @@
  */
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
-import { Ban, CalendarX, CheckCircle2, Send, Share2, Siren, Users } from "lucide-react";
+import { Ban, Briefcase, CalendarX, CheckCircle2, Clock, Send, Share2, Siren, Users } from "lucide-react";
 import {
   addMonths,
   covered,
   daysInclusive,
+  describeTimes,
+  TIME_OFF_REASON_CATEGORIES,
+  TIME_OFF_REASON_CATEGORY_LABEL,
+  type TimeOffReasonCategory,
   formatTimeOffPost,
   LOA_MESSAGE,
   TIME_OFF_KIND_LABEL,
@@ -35,6 +39,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { shiftDate, todayLocal } from "@/features/calendar/lib";
 import { dollarsToCents, PostNote, ShiftPerks } from "@/features/shifts/perks";
@@ -109,42 +114,67 @@ function RequestForm({ schedule }: { schedule: PortalShift[] }) {
   const [start, setStart] = useState(() => params.get("start") ?? "");
   const [end, setEnd] = useState("");
   const [reason, setReason] = useState("");
+  const [category, setCategory] = useState<TimeOffReasonCategory | "">("");
+  // Partial day (OFF2): one day only, from a start time to an end time.
+  const [partial, setPartial] = useState(false);
+  const [fromTime, setFromTime] = useState("");
+  const [toTime, setToTime] = useState("");
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const last = end || start;
   const days = start && last >= start ? daysInclusive(start, last) : 0;
   const loa = days >= TIME_OFF_MAX_DAYS;
+  // Leave of Absence (OFF4): 30+ days go to Workday; Roster marks the shifts Pending leave.
+  const leave = loa && days <= 366;
+  const oneDay = !!start && last === start;
+  const times = oneDay && partial && fromTime && toTime && toTime > fromTime ? { startTime: fromTime, endTime: toTime } : null;
+  const timesIncomplete = oneDay && partial && !times;
   const kind = start ? timeOffKind(start, today, { advanceNoticeMonths: months, callOutDays: rules.data?.callOutDays ?? 1 }) : null;
   // Short Notice and Call-outs: the Scribe finds coverage, so they add details per shift.
   const notice = kind === "advance" ? "advance" : kind ? "short" : null;
-  const preview = useTimeOffPreview(start, last, !!start && last >= start && !loa);
-  const affected = useMemo(
-    () => (start && last >= start ? schedule.filter((s) => s.status === "assigned" && !s.timeOff && shiftDate(s) >= start && shiftDate(s) <= last) : []),
-    [schedule, start, last],
-  );
+  const preview = useTimeOffPreview(start, last, !!start && last >= start && (!loa || leave) && !timesIncomplete, { ...(times ?? {}), leave: leave || undefined });
+  const affected = useMemo(() => {
+    if (!start || last < start) return [];
+    const inDays = schedule.filter((s) => s.status === "assigned" && !s.timeOff && shiftDate(s) >= start && shiftDate(s) <= last);
+    // A partial day only takes the shifts that overlap those hours (the preview knows which).
+    if (times && preview.data) return inDays.filter((s) => preview.data.shifts.some((x) => x.id === s.id));
+    return inDays;
+  }, [schedule, start, last, times, preview.data]);
   const draft = (id: string): Draft => drafts[id] ?? { precharted: schedule.find((s) => s.id === id)?.precharted ?? false, incentive: "", note: "" };
   const setDraft = (id: string, patch: Partial<Draft>) => setDrafts((d) => ({ ...d, [id]: { ...draft(id), ...patch } }));
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!start || loa) return;
+    if (!start || (loa && !leave) || timesIncomplete) return;
     const shifts: CoverageDetails[] =
-      notice === "short"
+      notice === "short" && !leave
         ? affected.map((s) => {
             const d = draft(s.id);
             return { shiftId: s.id, precharted: d.precharted, personalIncentiveCents: dollarsToCents(d.incentive), note: d.note.trim() || undefined };
           })
         : [];
     actions.timeOff.mutate(
-      { startDate: start, endDate: last, reason: reason.trim() || undefined, shifts },
+      {
+        startDate: start,
+        endDate: last,
+        reason: reason.trim() || undefined,
+        reasonCategory: category || null,
+        ...(times ?? {}),
+        ...(leave ? { leave: true } : {}),
+        shifts,
+      },
       {
         onSuccess: (r) => {
           setStart("");
           setEnd("");
           setReason("");
+          setCategory("");
+          setPartial(false);
           setDrafts({});
           toast(
             t(
-              r.status === "approved"
+              r.status === "pending_leave"
+                ? "Leave notice sent. Finish the request in Workday; your shifts are marked Pending leave until it's approved."
+                : r.status === "approved"
                 ? r.shiftIds.length
                   ? "Approved. Your chief scribe will find coverage."
                   : "Approved. You had no shifts on those days."
@@ -175,7 +205,46 @@ function RequestForm({ schedule }: { schedule: PortalShift[] }) {
             </div>
           </div>
 
-          {loa ? (
+          {oneDay && (
+            <div className="space-y-2">
+              <label className="flex items-center gap-2 text-sm">
+                <Checkbox checked={partial} onChange={(e) => setPartial(e.target.checked)} />
+                {t("Only part of the day")}
+              </label>
+              {partial && (
+                <div className="grid grid-cols-2 gap-3 sm:max-w-sm">
+                  <div className="space-y-1">
+                    <Label htmlFor="to-from-time">{t("From")}</Label>
+                    <Input id="to-from-time" type="time" value={fromTime} onChange={(e) => setFromTime(e.target.value)} />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="to-to-time">{t("Until")}</Label>
+                    <Input id="to-to-time" type="time" value={toTime} onChange={(e) => setToTime(e.target.value)} />
+                  </div>
+                  <p className="text-muted-foreground col-span-2 text-xs">{t("Only the part of a shift in these hours needs coverage. You work the rest.")}</p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {leave ? (
+            <Alert>
+              <Briefcase />
+              <AlertTitle>{t("That's a leave of absence")}</AlertTitle>
+              <AlertDescription>
+                <p>{t("Leaves of 30 days or more are decided in Workday. Send this notice so your chief scribe can plan, then:")}</p>
+                <ol className="mt-1 list-decimal space-y-0.5 pl-5">
+                  {(rules.data?.leaveSteps ?? "")
+                    .split("\n")
+                    .filter((x) => x.trim())
+                    .map((x, i) => (
+                      <li key={i}>{x}</li>
+                    ))}
+                </ol>
+                <p className="mt-1">{t("Your shifts stay yours, marked Pending leave, until the leave is approved in Workday. Then your chief scribe finds coverage.")}</p>
+              </AlertDescription>
+            </Alert>
+          ) : loa ? (
             <Alert variant="destructive">
               <AlertTitle>{t("That's a leave of absence")}</AlertTitle>
               <AlertDescription>{t(LOA_MESSAGE)}</AlertDescription>
@@ -220,7 +289,7 @@ function RequestForm({ schedule }: { schedule: PortalShift[] }) {
             </Alert>
           ) : null}
 
-          {start && !loa && (
+          {start && (!loa || leave) && !timesIncomplete && (
             <div className="space-y-2">
               <div className="text-sm font-medium">
                 {affected.length
@@ -239,7 +308,7 @@ function RequestForm({ schedule }: { schedule: PortalShift[] }) {
                       <CoverageHint impact={preview.data} shiftId={s.id} />
                     </div>
                   </div>
-                  {notice === "short" && (
+                  {notice === "short" && !leave && (
                     <div className="grid gap-2 sm:grid-cols-[auto_8rem_1fr] sm:items-end">
                       <label className="flex h-9 items-center gap-2 text-sm">
                         <Checkbox checked={draft(s.id).precharted} onChange={(e) => setDraft(s.id, { precharted: e.target.checked })} />
@@ -273,13 +342,30 @@ function RequestForm({ schedule }: { schedule: PortalShift[] }) {
                   )}
                 </div>
               ))}
-              {notice === "short" && affected.length > 0 && (
+              {notice === "short" && !leave && affected.length > 0 && (
                 <p className="text-muted-foreground text-xs">{t("A personal incentive is paid by you, not the company. It shows that way to other scribes.")}</p>
               )}
             </div>
           )}
 
-          {start && !loa && (
+          {start && (!loa || leave) && (
+            <div className="space-y-1">
+              <Label htmlFor="to-category">
+                {t("Kind of time off")} <span className="text-muted-foreground font-normal">{t("(optional)")}</span>
+              </Label>
+              <NativeSelect id="to-category" value={category} onChange={(e) => setCategory(e.target.value as TimeOffReasonCategory | "")} className="sm:max-w-xs">
+                <option value="">{t("Prefer not to say")}</option>
+                {TIME_OFF_REASON_CATEGORIES.map((c) => (
+                  <option key={c} value={c}>
+                    {t(TIME_OFF_REASON_CATEGORY_LABEL[c])}
+                  </option>
+                ))}
+              </NativeSelect>
+              <p className="text-muted-foreground text-xs">{t("Only used for totals in managers' reports. Other scribes never see it.")}</p>
+            </div>
+          )}
+
+          {start && (!loa || leave) && (
             <div className="space-y-1">
               <Label htmlFor="to-reason">
                 {t("Reason")} <span className="text-muted-foreground font-normal">{t("(optional)")}</span>
@@ -294,8 +380,8 @@ function RequestForm({ schedule }: { schedule: PortalShift[] }) {
               <AlertDescription>{t(portalError(actions.timeOff.error) ?? "")}</AlertDescription>
             </Alert>
           )}
-          <Button type="submit" disabled={!start || loa || !!preview.data?.blackout} loading={actions.timeOff.isPending}>
-            {kind === "call_out" ? t("Call out") : t("Request time off")}
+          <Button type="submit" disabled={!start || (loa && !leave) || timesIncomplete || (!leave && !!preview.data?.blackout)} loading={actions.timeOff.isPending}>
+            {leave ? t("Send leave notice") : kind === "call_out" ? t("Call out") : t("Request time off")}
           </Button>
         </form>
       </CardContent>
@@ -318,17 +404,32 @@ function RequestCard({ r, schedule }: { r: TimeOffView; schedule: PortalShift[] 
     <Card className="py-0">
       <CardContent className="space-y-2 px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="font-medium">{range(r.startDate, r.endDate)}</div>
+          <div className="font-medium">
+            {range(r.startDate, r.endDate)}
+            {describeTimes(r.startTime, r.endTime) && (
+              <span className="text-muted-foreground ml-1.5 text-sm font-normal">
+                <Clock className="mr-0.5 inline size-3.5" aria-hidden />
+                {describeTimes(r.startTime, r.endTime)}
+              </span>
+            )}
+          </div>
           <div className="flex gap-1.5">
             <Badge variant={r.notice === "call_out" ? "warning" : "secondary"}>{t(TIME_OFF_KIND_LABEL[r.notice])}</Badge>
-            <Badge variant={r.status === "approved" ? "success" : r.status === "finding_coverage" ? "warning" : "secondary"}>
+            <Badge variant={r.status === "approved" ? "success" : r.status === "finding_coverage" || r.status === "pending_leave" ? "warning" : "secondary"}>
               {t(TIME_OFF_STATUS_LABEL[r.status])}
             </Badge>
           </div>
         </div>
-        {r.shifts.length > 0 && (
+        {r.reasonCategory && (
+          <div className="text-muted-foreground text-xs">{t("Kind: {kind} (only you and managers' totals)", { kind: t(TIME_OFF_REASON_CATEGORY_LABEL[r.reasonCategory]) })}</div>
+        )}
+        {r.status === "pending_leave" ? (
           <div className="text-muted-foreground text-xs">
-            {r.notice === "advance"
+            {t("Waiting for Workday. {n} shifts marked Pending leave.", { n: r.shifts.length })}
+          </div>
+        ) : r.shifts.length > 0 && (
+          <div className="text-muted-foreground text-xs">
+            {r.notice === "advance" || r.notice === "leave"
               ? t("{done} of {total} covered by your chief scribe", { done, total: r.shifts.length })
               : t("{done} of {total} covered", { done, total: r.shifts.length })}
           </div>
@@ -343,7 +444,9 @@ function RequestCard({ r, schedule }: { r: TimeOffView; schedule: PortalShift[] 
                   <span className="text-muted-foreground text-xs">{s.providerName}</span>
                   {s.coveredBy ? (
                     <Badge variant="success">{t("Covered by {name}", { name: s.coveredBy })}</Badge>
-                  ) : r.notice === "advance" ? (
+                  ) : r.status === "pending_leave" ? (
+                    <Badge variant="secondary">{t("Pending leave")}</Badge>
+                  ) : r.notice === "advance" || r.notice === "leave" ? (
                     <Badge variant="secondary">{t("{name} finding coverage", { name: s.coverageOwner ?? "" })}</Badge>
                   ) : (
                     <Badge variant="warning">{t("Needs coverage")}</Badge>
@@ -361,9 +464,9 @@ function RequestCard({ r, schedule }: { r: TimeOffView; schedule: PortalShift[] 
             );
           })}
         </ul>
-        {r.status === "finding_coverage" && (
+        {(r.status === "finding_coverage" || r.status === "pending_leave") && (
           <div className="flex flex-wrap gap-2 pt-1">
-            {open.length > 0 && (
+            {open.length > 0 && r.status === "finding_coverage" && (
               <Button size="sm" onClick={share}>
                 <Share2 /> {t("Post in group chat")}
               </Button>

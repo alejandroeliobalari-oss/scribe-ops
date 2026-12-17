@@ -50,7 +50,7 @@ import { dateIn, ORG_TIMEZONE } from "../assistant/util";
 import { setActivity } from "../activity/middleware";
 import { shiftLabel } from "../activity/record";
 import { getScheduleSettings } from "../shifts/warnings";
-import { previewTimeOff } from "../time-off/service";
+import { leaveSteps, previewTimeOff } from "../time-off/service";
 import { getTimeOffRules, listBlackouts } from "./rules";
 import type { AppEnv } from "../env";
 import { published } from "../shifts/published";
@@ -437,6 +437,10 @@ export const portalExtraRoutes = new Hono<AppEnv>()
   })
   .get("/time-off/rules", async (c) => {
     const { orgId } = c.var.user;
-    const [rules, blackouts] = await Promise.all([getTimeOffRules(db(c.env.DB), orgId), listBlackouts(c.env.DB, orgId, dateIn(new Date()), "9999-12-31")]);
-    return c.json({ advanceNoticeMonths: rules.advanceNoticeMonths, callOutDays: rules.callOutDays, blackouts });
+    const [rules, blackouts, steps] = await Promise.all([
+      getTimeOffRules(db(c.env.DB), orgId),
+      listBlackouts(c.env.DB, orgId, dateIn(new Date()), "9999-12-31"),
+      leaveSteps(db(c.env.DB), orgId),
+    ]);
+    return c.json({ advanceNoticeMonths: rules.advanceNoticeMonths, callOutDays: rules.callOutDays, blackouts, leaveSteps: steps });
   });

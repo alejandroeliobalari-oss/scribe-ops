@@ -32,6 +32,7 @@ import { formatDay, formatTime } from "@/features/calendar/lib";
 import { useFlag } from "@/lib/flags";
 import { useMe } from "@/lib/auth";
 import { ApiError } from "@/lib/api";
+import { PayPeriodCloseView, PointsView } from "@/features/payroll/attendance-tabs";
 import { post, useAct, useAttendance, useAttendanceSettings, useFreeClocks, useOvertime, useReliability, useTimesheet } from "@/features/attendance/api";
 
 const STATE_VARIANT: Record<AttendanceRow["state"], "success" | "warning" | "destructive" | "secondary" | "info" | "outline"> = {
@@ -66,6 +67,8 @@ export function AttendancePage() {
           <TabsTrigger value="timesheet">Timesheet</TabsTrigger>
           <TabsTrigger value="review">Review hours</TabsTrigger>
           <TabsTrigger value="reliability">Reliability</TabsTrigger>
+          <TabsTrigger value="close">Close pay period</TabsTrigger>
+          <TabsTrigger value="points">Points</TabsTrigger>
           {overtimeOn && (
             <TabsTrigger value="overtime">
               Overtime {pending > 0 && <TabsCount>{pending}</TabsCount>}
@@ -83,6 +86,12 @@ export function AttendancePage() {
         </TabsContent>
         <TabsContent value="reliability" className="pt-4">
           <ReliabilityView />
+        </TabsContent>
+        <TabsContent value="close" className="pt-4">
+          <PayPeriodCloseView />
+        </TabsContent>
+        <TabsContent value="points" className="pt-4">
+          <PointsView />
         </TabsContent>
         {overtimeOn && (
           <TabsContent value="overtime" className="pt-4">
@@ -177,6 +186,9 @@ function DayRow({ r }: { r: AttendanceRow }) {
       <TableCell className="tabular-nums">
         {r.clockInAt ? formatTime(r.clockInAt, r.timezone) : "–"}
         {r.clockOutAt ? ` to ${formatTime(r.clockOutAt, r.timezone)}` : ""}
+        {!!r.earlyMinutes && (
+          <div className="text-warning-foreground text-xs">Early by {r.earlyMinutes} min (before the clock-in window)</div>
+        )}
         {r.farFromSite && (
           <div className="text-warning-foreground flex items-center gap-1 text-xs">
             <MapPin className="size-3" aria-hidden /> {r.distanceMeters != null ? `${(r.distanceMeters / 1000).toFixed(1)} km from the site` : "No location"}
@@ -297,7 +309,13 @@ function TimesheetView() {
                   <TableCell className="text-right tabular-nums">{fmtH(x.scheduledHours)}</TableCell>
                   <TableCell className="text-right font-medium tabular-nums">{fmtH(x.hours)}</TableCell>
                   <TableCell className="text-right tabular-nums">{x.overtimeHours ? <span className="text-warning-foreground">{fmtH(x.overtimeHours)}</span> : "0"}</TableCell>
-                  <TableCell>{x.unclocked > 0 && <Badge variant="warning">{x.unclocked} not clocked</Badge>}</TableCell>
+                  <TableCell>
+                    <div className="flex flex-wrap gap-1">
+                      {x.unclocked > 0 && <Badge variant="warning">{x.unclocked} not clocked</Badge>}
+                      {!!x.holidayHours && <Badge variant="info">Holiday {fmtH(x.holidayHours)} h</Badge>}
+                      {!!x.weekendHours && <Badge variant="outline">Weekend {fmtH(x.weekendHours)} h</Badge>}
+                    </div>
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
