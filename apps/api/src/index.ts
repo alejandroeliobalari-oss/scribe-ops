@@ -74,6 +74,9 @@ import { payrollRoutes } from "./routes/payroll";
 import { runClockOutNudges, runPayPeriodClose, runPayrollDaily } from "./payroll/cron";
 import { portalTrainingRoutes, publicRatingRoutes, talentRoutes } from "./routes/talent";
 import { runTalentDaily, runTalentHourly } from "./talent/cron";
+import { managerAiRoutes } from "./routes/manager-ai";
+import { runStaleNudges } from "./manager-ai/stale";
+import { runUnusualDaily } from "./manager-ai/unusual";
 
 export { LiveHub } from "./live/hub";
 
@@ -180,7 +183,9 @@ const api = new Hono<AppEnv>()
   // Round two, workstream 6: providers, clients and reports (docs/adr/0030)
   .route("/client-reports", clientReportRoutes)
   // Round two, workstream 1: scheduling and calendar (docs/adr/0025)
-  .route("/planning", planningRoutes);
+  .route("/planning", planningRoutes)
+  // Round two, workstream 7: AI, automation and manager messaging (docs/adr/0031)
+  .route("/ai", managerAiRoutes);
 app.route("/api", api);
 
 export type Api = typeof api;
@@ -232,5 +237,9 @@ export default {
     run(EMAIL_CRON, "cron admin health", () => runAdminHealthHourly(env, now));
     // Providers, clients and reports (client-reports/service.ts): commitment alerts, new site checklists, scribe intros, live Google Sheets.
     run(GENERATOR_CRON, "cron client reports", () => runClientReportsDaily(env, now));
+    // AI, automation and manager messaging (round two, docs/adr/0031): stale request nudges hourly,
+    // unusual call-out and lateness patterns daily.
+    run(EMAIL_CRON, "cron stale nudges", () => runStaleNudges(env, now));
+    run(GENERATOR_CRON, "cron unusual patterns", () => runUnusualDaily(env, now));
   },
 } satisfies ExportedHandler<AppEnv["Bindings"]>;

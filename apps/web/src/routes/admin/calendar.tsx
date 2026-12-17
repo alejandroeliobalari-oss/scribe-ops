@@ -108,6 +108,17 @@ function Calendar() {
   const [pointed, setPointed] = useState<string | null>(null);
   const pointTimer = useRef<number>(undefined);
   const openShifts = useOpenShifts();
+  // Links from Today, notifications and Ask Roster (?shift= or ?comments=) open that Shift once it's loaded.
+  const linked = params.get("shift") ?? params.get("comments");
+  useEffect(() => {
+    if (!linked || !shifts.data) return;
+    const s = shifts.data.find((x) => x.id === linked);
+    if (s) setDialog({ mode: "edit", shift: s });
+    const p = new URLSearchParams(params);
+    p.delete("shift");
+    p.delete("comments");
+    setParams(p, { replace: true });
+  }, [linked, shifts.data, params, setParams]);
   const posted = usePostedLabels(openShifts.data);
   const togglePanel = (on: boolean) => {
     setPanel(on);

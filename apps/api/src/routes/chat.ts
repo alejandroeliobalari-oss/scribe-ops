@@ -37,6 +37,7 @@ import { emitLive } from "../live/hub";
 import { requireFlag } from "../ops/flags";
 import { setActivity } from "../activity/middleware";
 import { assertNoPatientInfo } from "../notifications/guard";
+import { managersReadingChannel, recordMentions } from "../manager-ai/mentions";
 import type { AppEnv } from "../env";
 import {
   channelFor,
@@ -116,6 +117,23 @@ export const chatRoutes = new Hono<AppEnv>()
     }
     const author = { userId: u.userId, name: u.name, role: isManager(u.role) ? ("manager" as const) : ("scribe" as const) };
     const row = await postMessage(c.env, c.executionCtx, u.orgId, found.channel, author, input);
+    // Mention a manager (COM5, docs/adr/0031): only managers who can read this channel are told.
+    if (row && input.body?.includes("@")) {
+      const channel = found.channel;
+      c.executionCtx.waitUntil(
+        recordMentions(c.env, {
+          orgId: u.orgId,
+          by: { userId: u.userId, name: u.name },
+          where: "chat",
+          entityId: channel.id,
+          sourceId: row.id,
+          text: input.body,
+          link: `/chat/${channel.id}`,
+          place: channel.kind === "direct" ? "a direct message" : `#${channel.name}`,
+          canSee: (ids) => managersReadingChannel(d, channel, ids),
+        }),
+      );
+    }
     const [view] = await messageViews(d, u, row ? [row] : []);
     return c.json(view, 201);
   })

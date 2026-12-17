@@ -1,6 +1,7 @@
 /** Tasks (owned by workstream: AI assistant): the Admin's to-dos, by hand or from approved Suggestions. */
 import { patientInfoMessage } from "@/lib/patient-info";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { MENTION_HINT, useMentionPicker } from "@/features/manager-ai/mention-picker";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Check, CheckSquare, ExternalLink, Mail, MessageCircle, MessageSquarePlus, RotateCcw, Trash2, X } from "lucide-react";
 import { EmptyState, QueryError } from "@/components/empty-state";
@@ -38,6 +39,9 @@ function NewTaskForm() {
   const [title, setTitle] = useState("");
   const [details, setDetails] = useState("");
   const [due, setDue] = useState("");
+  const detailsRef = useRef<HTMLTextAreaElement>(null);
+  // Mention a manager (COM5): "@Dana" in the details tells Dana and lets them see the Task.
+  const mention = useMentionPicker(details, setDetails, detailsRef, "textarea");
   const toast = useToast();
   const create = useMutation({
     mutationFn: () => post("/api/tasks", { title: title.trim(), details: details.trim() || undefined, dueDate: due || null }),
@@ -78,7 +82,20 @@ function NewTaskForm() {
       {open && (
         <div className="max-w-xl space-y-2">
           <NoPatientInfo value={`${title}\n${details}`} />
-          <Textarea aria-label="Details (optional)" placeholder="Details (optional)" value={details} onChange={(e) => setDetails(e.target.value)} />
+          <div className="relative">
+            <Textarea
+              ref={detailsRef}
+              {...mention.fieldProps}
+              aria-label="Details (optional)"
+              aria-describedby="task-mention-hint"
+              placeholder="Details (optional). Type @ to mention a manager."
+              value={details}
+              onChange={(e) => setDetails(e.target.value)}
+              onKeyDown={(e) => mention.onKeyDown(e)}
+            />
+            {mention.popup}
+          </div>
+          <p id="task-mention-hint" className="text-muted-foreground text-xs">{MENTION_HINT} They're told, and can see the task.</p>
         </div>
       )}
       {create.isError && <p role="alert" className="text-destructive text-sm">{patientInfoMessage(create.error) ?? "Couldn't add the task. Try again."}</p>}

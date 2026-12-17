@@ -3,7 +3,7 @@
  * shown in the admin shift dialog and on each Shift in the scribe portal. Collapsed until
  * opened, so it costs nothing on long schedules. No patient information (docs/adr/0004).
  */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MessageSquare, Send, Trash2 } from "lucide-react";
 import { NO_PATIENT_INFO_WARNING, SHIFT_COMMENT_MAX, type ShiftComment } from "@scribe-ops/shared";
@@ -13,6 +13,8 @@ import { timeAgo } from "@/components/assistant/api";
 import { ApiError, del, get, post } from "@/lib/api";
 import { liveKey } from "@/lib/live";
 import { cn } from "@/lib/utils";
+import { useMe } from "@/lib/auth";
+import { useMentionPicker } from "@/features/manager-ai/mention-picker";
 
 export function ShiftComments({ shiftId, defaultOpen = false, className }: { shiftId: string; defaultOpen?: boolean; className?: string }) {
   const [open, setOpen] = useState(defaultOpen);
@@ -34,6 +36,10 @@ function Thread({ shiftId }: { shiftId: string }) {
   const key = liveKey("shift_comment", shiftId);
   const q = useQuery({ queryKey: key, queryFn: () => get<ShiftComment[]>(`/api/shift-comments/${shiftId}`) });
   const [text, setText] = useState("");
+  const field = useRef<HTMLInputElement>(null);
+  // Mention a manager (COM5): managers and scribes can @mention a manager here.
+  const mention = useMentionPicker(text, setText, field);
+  const isScribe = useMe().role === "scribe";
   const add = useMutation({
     mutationFn: () => post(`/api/shift-comments/${shiftId}`, { body: text.trim() }),
     onSuccess: () => {
@@ -71,21 +77,25 @@ function Thread({ shiftId }: { shiftId: string }) {
         <p className="text-muted-foreground text-xs">{q.isPending ? "Loading…" : "No comments yet. Managers and the scribe on this shift see them."}</p>
       )}
       {/* Not a <form>: the admin shift dialog is already one, and forms can't nest. */}
-      <div className="flex gap-2">
+      <div className="relative flex gap-2">
         <Input
+          ref={field}
+          {...mention.fieldProps}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
+            if (mention.onKeyDown(e)) return;
             if (e.key === "Enter") {
               e.preventDefault();
               if (text.trim()) add.mutate();
             }
           }}
           maxLength={SHIFT_COMMENT_MAX}
-          placeholder="Write a comment"
+          placeholder={isScribe ? "Write a comment" : "Write a comment, @ to mention a manager"}
           aria-label="Write a comment"
           className="h-8"
         />
+        {mention.popup && <div className="absolute top-8 left-0">{mention.popup}</div>}
         <Button type="button" size="sm" onClick={() => text.trim() && add.mutate()} disabled={!text.trim() || add.isPending} aria-label="Send comment">
           <Send />
         </Button>

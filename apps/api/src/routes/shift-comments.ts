@@ -21,15 +21,16 @@ import { setActivity } from "../activity/middleware";
 import { shiftLabel } from "../activity/record";
 import { assertNoPatientInfo } from "../notifications/guard";
 import { notify } from "../notifications/notify";
+import { managersSeeingProvider, recordMentions } from "../manager-ai/mentions";
 
 const sc = schema.shiftComments;
 type C = Context<AppEnv>;
 
 /** The Shift's Scribe, or null; 404s when the user may not see the Shift. */
-async function access(c: C, shiftId: string): Promise<{ scribeId: string | null } | Response> {
+async function access(c: C, shiftId: string): Promise<{ scribeId: string | null; providerId: string } | Response> {
   const u = c.var.user;
   const shift = await db(c.env.DB)
-    .select({ scribeId: schema.shifts.scribeId })
+    .select({ scribeId: schema.shifts.scribeId, providerId: schema.shifts.providerId })
     .from(schema.shifts)
     .where(and(eq(schema.shifts.id, shiftId), eq(schema.shifts.orgId, u.orgId)))
     .get();
@@ -86,6 +87,18 @@ export const shiftCommentRoutes = new Hono<AppEnv>()
           link: authorRole === "scribe" ? `/?shift=${shiftId}` : `/?comments=${shiftId}`,
           dedupeKey: `comment:${row.id}`,
           exceptUserId: u.userId,
+        });
+        // Mention a manager (COM5, docs/adr/0031): "@Dana Lee" tells Dana, if Dana can see the Shift.
+        await recordMentions(c.env, {
+          orgId: u.orgId,
+          by: { userId: u.userId, name: u.name },
+          where: "shift_comment",
+          entityId: shiftId,
+          sourceId: row.id,
+          text: body,
+          link: `/?comments=${shiftId}`,
+          place: `a comment on ${label || "a shift"}`,
+          canSee: (ids) => managersSeeingProvider(d, u.orgId, ok.providerId, ids),
         });
       })(),
     );

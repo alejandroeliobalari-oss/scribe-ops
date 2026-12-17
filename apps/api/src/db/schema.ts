@@ -30,6 +30,8 @@ export const users = sqliteTable(
     googleSub: text("google_sub"),
     /** Set when a manager is removed from the team: they can no longer sign in. Rows stay for history. */
     removedAt: text("removed_at"),
+    /** Managers: the page Roster opens on, "calendar" or "today" (MET1, docs/adr/0031). Null = calendar. */
+    startPage: text("start_page", { enum: ["calendar", "today"] }),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("users_email_uq").on(t.email)],
@@ -1334,7 +1336,10 @@ export const automationRules = sqliteTable(
   {
     id: id(),
     orgId: orgId(),
-    trigger: text("trigger", { enum: ["scribe_on_probation", "scribe_deactivated", "scribe_last_day_set", "call_out", "time_off_requested", "open_shift_soon"] }).notNull(),
+    trigger: text("trigger", {
+      // Keep in step with RULE_TRIGGERS in packages/shared/src/automation.ts.
+      enum: ["scribe_on_probation", "scribe_deactivated", "scribe_last_day_set", "call_out", "time_off_requested", "open_shift_soon", "missed_clock_in", "late_correction", "requirement_expiring", "swap_proposed"],
+    }).notNull(),
     action: text("action", { enum: ["notify_chiefs", "notify_seniors", "notify_user", "create_task"] }).notNull(),
     targetUserId: text("target_user_id").references(() => users.id, { onDelete: "set null" }),
     enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
@@ -2159,4 +2164,64 @@ export const liveSheetReports = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("live_sheet_report_uq").on(t.savedReportId)],
+);
+
+// ---- AI, automation and manager messaging (round two, workstream 7, docs/adr/0031) ----
+
+/** Stale request nudges (AI1): which stage of reminder went out for each waiting item, so each is sent once. */
+export const staleNudges = sqliteTable(
+  "stale_nudges",
+  {
+    orgId: orgId(),
+    /** "pickup:srq_1". */
+    itemKey: text("item_key").notNull(),
+    /** 1 = owner reminded, 2 = senior roles told. */
+    stage: integer("stage").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.itemKey, t.stage] })],
+);
+
+/** Unusual-pattern alerts (AI4): a call-out or lateness rate that jumped, found by the daily job. */
+export const unusualAlerts = sqliteTable(
+  "unusual_alerts",
+  {
+    id: id(),
+    orgId: orgId(),
+    kind: text("kind", { enum: ["call_outs", "lateness"] }).notNull(),
+    scope: text("scope", { enum: ["site", "scribe"] }).notNull(),
+    subjectId: text("subject_id").notNull(),
+    subjectName: text("subject_name").notNull(),
+    recentEvents: integer("recent_events").notNull(),
+    recentShifts: integer("recent_shifts").notNull(),
+    baselineEvents: integer("baseline_events").notNull(),
+    baselineShifts: integer("baseline_shifts").notNull(),
+    /** Monday of the week it was found: one alert per subject per week at most. */
+    week: text("week").notNull(),
+    dismissedAt: text("dismissed_at"),
+    dismissedBy: text("dismissed_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("unusual_alerts_uq").on(t.orgId, t.kind, t.scope, t.subjectId, t.week), index("unusual_alerts_org_idx").on(t.orgId, t.createdAt)],
+);
+
+/** Mentions (COM5): a manager @mentioned in a Shift Comment, Task or Chat message. */
+export const mentions = sqliteTable(
+  "mentions",
+  {
+    id: id(),
+    orgId: orgId(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    byUserId: text("by_user_id").references(() => users.id, { onDelete: "set null" }),
+    byName: text("by_name").notNull(),
+    where: text("where", { enum: ["shift_comment", "task", "chat"] }).notNull(),
+    /** The Shift, Task or chat channel it was in. */
+    entityId: text("entity_id").notNull(),
+    /** The comment or message, for dedupe; the Task id again for Tasks. */
+    sourceId: text("source_id").notNull(),
+    excerpt: text("excerpt").notNull(),
+    link: text("link").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("mentions_source_user_uq").on(t.sourceId, t.userId), index("mentions_user_idx").on(t.userId, t.createdAt), index("mentions_entity_idx").on(t.orgId, t.where, t.entityId)],
 );
