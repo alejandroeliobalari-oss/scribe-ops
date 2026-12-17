@@ -31,3 +31,4 @@ export * from "./admin-tools";
 export * from "./payroll";
 export * from "./scribe-profiles";
 export * from "./chat";
+export * from "./talent";

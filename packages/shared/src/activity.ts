@@ -173,6 +173,9 @@ export const NOTIFICATION_KINDS = [
   "probation_review",
   /** Onboarding: a Scribe is stalled in a stage, or a Last Day Available started offboarding. */
   "people_followup",
+  // People, training and quality (workstream 5 round two, docs/adr/0029)
+  /** To a trainer: sign off a Training Shift that just ended. */
+  "training_signoff",
   // Reports, AI and admin tools (workstream 8)
   /** An automation rule a manager set up (docs/adr/0022). */
   "automation_rule",

@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "a925560a-b11f-483c-b002-8f21a9dfc8cd",
-  "prevId": "46102a09-e212-43d9-a2f7-6b2840cc7807",
+  "id": "08cdbd06-8e58-4d6e-8179-0272cc8760b9",
+  "prevId": "1f42af9e-2818-483b-b13b-04036902942e",
   "tables": {
     "activity_log": {
       "name": "activity_log",
@@ -1466,6 +1466,157 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
+    "chart_audits": {
+      "name": "chart_audits",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "scribe_id": {
+          "name": "scribe_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "audited_on": {
+          "name": "audited_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "score": {
+          "name": "score",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "charts": {
+          "name": "charts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "provider_id": {
+          "name": "provider_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "auditor_user_id": {
+          "name": "auditor_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "auditor_name": {
+          "name": "auditor_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ','now'))"
+        }
+      },
+      "indexes": {
+        "chart_audits_scribe_idx": {
+          "name": "chart_audits_scribe_idx",
+          "columns": [
+            "org_id",
+            "scribe_id",
+            "audited_on"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "chart_audits_org_id_orgs_id_fk": {
+          "name": "chart_audits_org_id_orgs_id_fk",
+          "tableFrom": "chart_audits",
+          "tableTo": "orgs",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "chart_audits_scribe_id_scribes_id_fk": {
+          "name": "chart_audits_scribe_id_scribes_id_fk",
+          "tableFrom": "chart_audits",
+          "tableTo": "scribes",
+          "columnsFrom": [
+            "scribe_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "chart_audits_provider_id_providers_id_fk": {
+          "name": "chart_audits_provider_id_providers_id_fk",
+          "tableFrom": "chart_audits",
+          "tableTo": "providers",
+          "columnsFrom": [
+            "provider_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "chart_audits_auditor_user_id_users_id_fk": {
+          "name": "chart_audits_auditor_user_id_users_id_fk",
+          "tableFrom": "chart_audits",
+          "tableTo": "users",
+          "columnsFrom": [
+            "auditor_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
     "chat_channels": {
       "name": "chat_channels",
       "columns": {
@@ -2317,6 +2468,152 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
+    "coaching_goals": {
+      "name": "coaching_goals",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "scribe_id": {
+          "name": "scribe_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "goal": {
+          "name": "goal",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "follow_up_on": {
+          "name": "follow_up_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'open'"
+        },
+        "outcome": {
+          "name": "outcome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "owner_user_id": {
+          "name": "owner_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "owner_name": {
+          "name": "owner_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "closed_at": {
+          "name": "closed_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ','now'))"
+        }
+      },
+      "indexes": {
+        "coaching_goals_org_idx": {
+          "name": "coaching_goals_org_idx",
+          "columns": [
+            "org_id",
+            "status",
+            "follow_up_on"
+          ],
+          "isUnique": false
+        },
+        "coaching_goals_scribe_idx": {
+          "name": "coaching_goals_scribe_idx",
+          "columns": [
+            "scribe_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "coaching_goals_org_id_orgs_id_fk": {
+          "name": "coaching_goals_org_id_orgs_id_fk",
+          "tableFrom": "coaching_goals",
+          "tableTo": "orgs",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "coaching_goals_scribe_id_scribes_id_fk": {
+          "name": "coaching_goals_scribe_id_scribes_id_fk",
+          "tableFrom": "coaching_goals",
+          "tableTo": "scribes",
+          "columnsFrom": [
+            "scribe_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "coaching_goals_owner_user_id_users_id_fk": {
+          "name": "coaching_goals_owner_user_id_users_id_fk",
+          "tableFrom": "coaching_goals",
+          "tableTo": "users",
+          "columnsFrom": [
+            "owner_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
     "coverage_drafts": {
       "name": "coverage_drafts",
       "columns": {
@@ -2960,6 +3257,71 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "departed_cleanups": {
+      "name": "departed_cleanups",
+      "columns": {
+        "scribe_id": {
+          "name": "scribe_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fields": {
+          "name": "fields",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "removed_at": {
+          "name": "removed_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "departed_cleanups_scribe_id_scribes_id_fk": {
+          "name": "departed_cleanups_scribe_id_scribes_id_fk",
+          "tableFrom": "departed_cleanups",
+          "tableTo": "scribes",
+          "columnsFrom": [
+            "scribe_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "departed_cleanups_org_id_orgs_id_fk": {
+          "name": "departed_cleanups_org_id_orgs_id_fk",
+          "tableFrom": "departed_cleanups",
+          "tableTo": "orgs",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
           "onUpdate": "no action"
         }
       },
@@ -5261,6 +5623,100 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
+    "people_settings": {
+      "name": "people_settings",
+      "columns": {
+        "org_id": {
+          "name": "org_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "cleanup_months": {
+          "name": "cleanup_months",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 6
+        },
+        "quality_scale": {
+          "name": "quality_scale",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'percent'"
+        },
+        "quality_target": {
+          "name": "quality_target",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 90
+        },
+        "training_weeks": {
+          "name": "training_weeks",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 3
+        },
+        "recruiting_weeks": {
+          "name": "recruiting_weeks",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 4
+        },
+        "hours_per_scribe": {
+          "name": "hours_per_scribe",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 32
+        },
+        "signoffs_for_solo": {
+          "name": "signoffs_for_solo",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 3
+        },
+        "signoff_items": {
+          "name": "signoff_items",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "people_settings_org_id_orgs_id_fk": {
+          "name": "people_settings_org_id_orgs_id_fk",
+          "tableFrom": "people_settings",
+          "tableTo": "orgs",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
     "preference_documents": {
       "name": "preference_documents",
       "columns": {
@@ -5678,6 +6134,131 @@
           "name": "provider_scribe_prefs_provider_id_scribe_id_pk"
         }
       },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "provider_scribe_ratings": {
+      "name": "provider_scribe_ratings",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "provider_id": {
+          "name": "provider_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "scribe_id": {
+          "name": "scribe_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "week": {
+          "name": "week",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "rating": {
+          "name": "rating",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "comment": {
+          "name": "comment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ','now'))"
+        }
+      },
+      "indexes": {
+        "provider_scribe_rating_uq": {
+          "name": "provider_scribe_rating_uq",
+          "columns": [
+            "provider_id",
+            "scribe_id",
+            "week"
+          ],
+          "isUnique": true
+        },
+        "provider_scribe_ratings_scribe_idx": {
+          "name": "provider_scribe_ratings_scribe_idx",
+          "columns": [
+            "org_id",
+            "scribe_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "provider_scribe_ratings_org_id_orgs_id_fk": {
+          "name": "provider_scribe_ratings_org_id_orgs_id_fk",
+          "tableFrom": "provider_scribe_ratings",
+          "tableTo": "orgs",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "provider_scribe_ratings_provider_id_providers_id_fk": {
+          "name": "provider_scribe_ratings_provider_id_providers_id_fk",
+          "tableFrom": "provider_scribe_ratings",
+          "tableTo": "providers",
+          "columnsFrom": [
+            "provider_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "provider_scribe_ratings_scribe_id_scribes_id_fk": {
+          "name": "provider_scribe_ratings_scribe_id_scribes_id_fk",
+          "tableFrom": "provider_scribe_ratings",
+          "tableTo": "scribes",
+          "columnsFrom": [
+            "scribe_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
@@ -9810,6 +10391,88 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
+    "trainers": {
+      "name": "trainers",
+      "columns": {
+        "scribe_id": {
+          "name": "scribe_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "max_trainees": {
+          "name": "max_trainees",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "days": {
+          "name": "days",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'[]'"
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ','now'))"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "trainers_scribe_id_scribes_id_fk": {
+          "name": "trainers_scribe_id_scribes_id_fk",
+          "tableFrom": "trainers",
+          "tableTo": "scribes",
+          "columnsFrom": [
+            "scribe_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "trainers_org_id_orgs_id_fk": {
+          "name": "trainers_org_id_orgs_id_fk",
+          "tableFrom": "trainers",
+          "tableTo": "orgs",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
     "training_shifts": {
       "name": "training_shifts",
       "columns": {
@@ -9934,6 +10597,134 @@
           "tableTo": "shifts",
           "columnsFrom": [
             "trainer_shift_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "training_signoffs": {
+      "name": "training_signoffs",
+      "columns": {
+        "shift_id": {
+          "name": "shift_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "trainee_scribe_id": {
+          "name": "trainee_scribe_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "items": {
+          "name": "items",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "signed_by_user_id": {
+          "name": "signed_by_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "signed_by_name": {
+          "name": "signed_by_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "signed_at": {
+          "name": "signed_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "training_signoffs_trainee_idx": {
+          "name": "training_signoffs_trainee_idx",
+          "columns": [
+            "org_id",
+            "trainee_scribe_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "training_signoffs_shift_id_shifts_id_fk": {
+          "name": "training_signoffs_shift_id_shifts_id_fk",
+          "tableFrom": "training_signoffs",
+          "tableTo": "shifts",
+          "columnsFrom": [
+            "shift_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "training_signoffs_org_id_orgs_id_fk": {
+          "name": "training_signoffs_org_id_orgs_id_fk",
+          "tableFrom": "training_signoffs",
+          "tableTo": "orgs",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "training_signoffs_trainee_scribe_id_scribes_id_fk": {
+          "name": "training_signoffs_trainee_scribe_id_scribes_id_fk",
+          "tableFrom": "training_signoffs",
+          "tableTo": "scribes",
+          "columnsFrom": [
+            "trainee_scribe_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "training_signoffs_signed_by_user_id_users_id_fk": {
+          "name": "training_signoffs_signed_by_user_id_users_id_fk",
+          "tableFrom": "training_signoffs",
+          "tableTo": "users",
+          "columnsFrom": [
+            "signed_by_user_id"
           ],
           "columnsTo": [
             "id"
