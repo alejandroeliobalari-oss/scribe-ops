@@ -39,7 +39,7 @@ import { warningsFor, warningsForScribe } from "../shifts/warnings";
 import { notify } from "../notifications/notify";
 import { notifyOpenShift } from "../notifications/subscribers";
 import { shiftLabel } from "../activity/record";
-import { closeTimeOff, createTimeOff, detailColumns, listTimeOff, shiftDetails } from "../time-off/service";
+import { closeTimeOff, createLeave, createTimeOff, detailColumns, listTimeOff, shiftDetails } from "../time-off/service";
 import { dateIn } from "../assistant/util";
 import { requireUser } from "../auth/session";
 import { db, newId, nowIso, schema } from "../db/client";
@@ -49,7 +49,7 @@ import { setActivity } from "../activity/middleware";
 import { pickupProblem, recordClaim } from "../coverage/pickup-rules";
 import { callOutsFromTimeOff } from "../coverage/call-out";
 import { getTimeOffRules } from "../portal/rules";
-import { timeOffKind } from "@scribe-ops/shared";
+import { checkTimeOff, timeOffKind } from "@scribe-ops/shared";
 import { portalExtraRoutes } from "../portal/extras";
 import type { AppEnv } from "../env";
 import { published } from "../shifts/published";
@@ -351,6 +351,15 @@ export const portalRoutes = new Hono<AppEnv>()
     if (!scribeId) return err(c, 403, "not_a_scribe");
     const input = TimeOffInput.parse(await c.req.json());
     const { orgId, userId, name } = c.var.user;
+    // Leave of Absence (OFF4): recorded and handed to Workday; Shifts marked Pending leave.
+    if (input.leave) {
+      const lv = await createLeave(c.env, (p) => c.executionCtx.waitUntil(p), { orgId, userId, name }, scribeId, input);
+      if (!lv.ok) return err(c, lv.error === "overlaps_time_off" ? 409 : 400, lv.error);
+      setActivity(c, { entityId: lv.id });
+      return c.json({ id: lv.id, notice: "leave" as const, status: "pending_leave" as const, shiftIds: lv.shiftIds }, 201);
+    }
+    const problem = checkTimeOff(input, dateIn(new Date()));
+    if (problem) return problem === "loa_required" ? err(c, 400, problem, LOA_MESSAGE) : err(c, 400, problem);
     // A Call-out goes to the Chief Scribe first (Settings > Coverage, docs/adr/0015).
     if (timeOffKind(input.startDate, dateIn(new Date()), await getTimeOffRules(db(c.env.DB), orgId)) === "call_out") {
       const co = await callOutsFromTimeOff(c.env, (p) => c.executionCtx.waitUntil(p), { orgId, userId, name }, scribeId, input);

@@ -179,6 +179,17 @@ export const NOTIFICATION_KINDS = [
   // Reports, AI and admin tools (workstream 8)
   /** An automation rule a manager set up (docs/adr/0022). */
   "automation_rule",
+  // Time off, attendance and payroll, round two (workstream 4, docs/adr/0028)
+  /** To Scribes: ask now and time off around a busy date is approved at once (OFF3). */
+  "time_off_reminder",
+  /** A Scribe sent a Leave of Absence notice; to the managers of their Shifts (OFF4). */
+  "leave_requested",
+  /** To the Scribe: still clocked in after the Shift ended (TIM2). */
+  "clock_out_missing",
+  /** To a chief: the pay period closes soon and items are waiting (TIM3). */
+  "pay_period_close",
+  /** A Scribe reached the attendance points alert level (TIM5). */
+  "attendance_points",
   // Chat (docs/adr/0024)
   /** New chat messages: one alert per channel until the person opens it. */
   "chat_message",

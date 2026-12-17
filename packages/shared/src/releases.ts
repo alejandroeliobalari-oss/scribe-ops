@@ -14,6 +14,18 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-17.9.1",
+    title: "Part-day time off, leaves and pay period close",
+    items: [
+      { for: "scribes", text: "Ask for part of a day off: only the hours you pick need coverage, and you work the rest." },
+      { for: "scribes", text: "Need 30 days or more? Send a leave notice from Time off and follow the Workday steps it shows." },
+      { for: "scribes", text: "Roster reminds you to ask early before busy dates, and if you forget to clock out." },
+      { for: "managers", text: "Attendance has a Close pay period checklist: corrections, missing punches and overtime, then sign off." },
+      { for: "managers", text: "Timesheets flag holiday and weekend hours. Add holidays in Settings > Attendance." },
+      { for: "managers", text: "Optional attendance points and an early clock-in rule are in Settings > Attendance." },
+    ],
+  },
+  {
     id: "2026-12-17.9",
     title: "System health",
     items: [
