@@ -18,7 +18,7 @@ Round two workstream 7 (Ale, 2026-12-17): stale request nudges (AI1), Ask Roster
 
 No new Cron Trigger: stale nudges run in the hourly slot and unusual patterns in the daily one, both light (grouped counts, capped lists).
 
-Tables (migration 0035, additive): `stale_nudges`, `unusual_alerts`, `mentions`, and `users.start_page`. Notification kinds: `stale_requests`, `unusual_pattern`, `mention`.
+Tables (migration 0037, additive; renumbered from 0035 when the Client Wall took it): `stale_nudges`, `unusual_alerts`, `mentions`, and `users.start_page`. Notification kinds: `stale_requests`, `unusual_pattern`, `mention`.
 
 Considered and rejected:
 - Letting the AI write SQL for Ask Roster: it could read outside a chief's Divisions or invent numbers.

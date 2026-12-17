@@ -25,6 +25,7 @@ import type { SQL } from "drizzle-orm";
 import { db, newId, nowIso, schema, type DB } from "../db/client";
 import { emitLive } from "../live/hub";
 import type { AppEnv } from "../env";
+import { visibleScribeIds } from "../clients/wall";
 
 
 const { scribes, providers, providerSites, siteTrainings, sites, shifts, preferenceDocuments } = schema;
@@ -86,7 +87,12 @@ async function replaceProviderSites(d: DB, orgId: string, providerId: string, si
 
 export const directoryRoutes = new Hono<AppEnv>()
   // ---------- Scribes (admin only: holds personal email and phone) ----------
-  .get("/scribes", requireAdmin(), async (c) => c.json(await scribeRows(db(c.env.DB), c.var.user.orgId)))
+  .get("/scribes", requireAdmin(), async (c) => {
+    // The client wall (docs/adr/0035): Chief Scribes see their Divisions' Scribes; a Senior Chief limited to some Clients, those Clients'.
+    const d = db(c.env.DB);
+    const [rows, seen] = await Promise.all([scribeRows(d, c.var.user.orgId), visibleScribeIds(d, c.var.user)]);
+    return c.json(seen === "all" ? rows : rows.filter((r) => seen.has(r.id)));
+  })
   .post("/scribes", requireManager("edit_directory"), async (c) => {
     const input = ScribeInput.parse(await c.req.json());
     const orgId = c.var.user.orgId;

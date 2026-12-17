@@ -100,8 +100,9 @@ export async function loadUser(c: Context<AppEnv>): Promise<SessionUser | null> 
       .where(eq(schema.managerDivisions.userId, row.userId));
     divisionIds = rows.map((r) => r.id);
   }
+  const clientIds = await assignedClients(d, row.role, row.userId);
   const { expiresAt: _e, removedAt: _r, sessionId, lastSeenAt, ...user } = row;
-  const base: SessionUser = { ...user, scribeId: scribe?.id ?? null, divisionIds };
+  const base: SessionUser = { ...user, scribeId: scribe?.id ?? null, divisionIds, clientIds };
   const result = await withCover(c, base);
   // Session controls: refresh "last seen" now and then, and end sessions idle past the limit.
   const now = Date.now();
@@ -150,8 +151,16 @@ export async function sessionUserFor(c: Context<AppEnv>, orgId: string, userId: 
   if (isManager(u.role) && !seesAllDivisions(u.role)) {
     divisionIds = (await d.select({ id: schema.managerDivisions.divisionId }).from(schema.managerDivisions).where(eq(schema.managerDivisions.userId, u.userId))).map((r) => r.id);
   }
+  const clientIds = await assignedClients(d, u.role, u.userId);
   const { removedAt: _r, ...rest } = u;
-  return withCover(c, { ...rest, scribeId: scribe?.id ?? null, divisionIds });
+  return withCover(c, { ...rest, scribeId: scribe?.id ?? null, divisionIds, clientIds });
+}
+
+/** A Senior Chief Scribe's assigned Clients (docs/adr/0035); null when none are set or for other roles. */
+async function assignedClients(d: ReturnType<typeof db>, role: SessionUser["role"], userId: string): Promise<string[] | null> {
+  if (role !== "senior_chief") return null;
+  const rows = await d.select({ id: schema.managerClients.clientId }).from(schema.managerClients).where(eq(schema.managerClients.userId, userId));
+  return rows.length ? rows.map((r) => r.id) : null;
 }
 
 /**

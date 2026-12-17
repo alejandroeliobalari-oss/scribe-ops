@@ -229,8 +229,15 @@
     {
       "idx": 32,
       "version": "6",
+      "when": 1797542796482,
+      "tag": "0035_client_wall",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
       "when": 1797544256243,
-      "tag": "0035_ai_automation_messaging",
+      "tag": "0037_ai_automation_messaging",
       "breakpoints": true
     }
   ]

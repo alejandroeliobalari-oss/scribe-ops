@@ -9,6 +9,7 @@ import { db, newId, schema, type DB } from "../db/client";
 import type { Bindings } from "../env";
 import { notify } from "../notifications/notify";
 import { accessFor } from "../chat/service";
+import { clientScopeOf, loadWall } from "../clients/wall";
 
 const { users } = schema;
 
@@ -112,11 +113,19 @@ export async function managersReadingChannel(d: DB, channel: typeof schema.chatC
       ? d.select({ userId: schema.chatMembers.userId }).from(schema.chatMembers).where(and(eq(schema.chatMembers.channelId, channel.id), inArray(schema.chatMembers.userId, userIds)))
       : Promise.resolve([]),
   ]);
+  // The Client Wall (docs/adr/0035): a Senior Chief Scribe with assigned Clients reads only their channels.
+  const [wall, clientRows] = await Promise.all([
+    loadWall(d, channel.orgId),
+    d.select({ userId: schema.managerClients.userId, clientId: schema.managerClients.clientId }).from(schema.managerClients).where(inArray(schema.managerClients.userId, userIds)),
+  ]);
   const member = new Set(members.map((m) => m.userId));
   const ok = new Set<string>();
   for (const p of people) {
-    const divs = p.role === "chief_scribe" ? divisions.filter((x) => x.userId === p.id).map((x) => x.divisionId) : "all";
-    if (accessFor(channel, { role: p.role }, divs, member.has(p.id)).read) ok.add(p.id);
+    const divisionIds = divisions.filter((x) => x.userId === p.id).map((x) => x.divisionId);
+    const assigned = clientRows.filter((x) => x.userId === p.id).map((x) => x.clientId);
+    const clients = await clientScopeOf(d, { orgId: channel.orgId, role: p.role, divisionIds, scribeId: null, clientIds: assigned.length ? assigned : null }, wall);
+    const viewer = { divisions: p.role === "chief_scribe" ? divisionIds : ("all" as const), clients, wall };
+    if (accessFor(channel, { role: p.role }, viewer, member.has(p.id)).read) ok.add(p.id);
   }
   return ok;
 }
