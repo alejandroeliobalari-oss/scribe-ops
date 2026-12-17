@@ -26,4 +26,7 @@ export interface SessionUser {
   scribeId: string | null;
 }
 
-export type AppEnv = { Bindings: Bindings; Variables: { user: SessionUser } };
+export type AppEnv = {
+  Bindings: Bindings;
+  Variables: { user: SessionUser; activity?: import("./activity/middleware").ActivityOverride };
+};

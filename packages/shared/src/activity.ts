@@ -1,0 +1,230 @@
+/**
+ * Activity Log, Notifications, Unavailability and Shift Warnings (GLOSSARY.md).
+ * Pure code shared by web, api and the future phone apps.
+ */
+import { z } from "zod";
+import { addDays, weekdayOf, zonedParts } from "./schedule";
+
+const id = z.string().min(1);
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+// ---------------------------------------------------------------------------
+// Activity Log: one row for every change anyone (or anything) makes.
+
+export const ACTIVITY_ENTITIES = [
+  "shift",
+  "open_shift",
+  "shift_request",
+  "drop_request",
+  "pattern",
+  "site",
+  "provider",
+  "scribe",
+  "document",
+  "email",
+  "email_template",
+  "task",
+  "suggestion",
+  "intro_meeting",
+  "sheet_source",
+  "unavailability",
+  "settings",
+  "session",
+  "other",
+] as const;
+export const ActivityEntity = z.enum(ACTIVITY_ENTITIES);
+export type ActivityEntity = z.infer<typeof ActivityEntity>;
+
+export const ACTIVITY_ENTITY_LABEL: Record<ActivityEntity, string> = {
+  shift: "Shifts",
+  open_shift: "Open shifts",
+  shift_request: "Pickup requests",
+  drop_request: "Time off and drops",
+  pattern: "Weekly patterns",
+  site: "Sites",
+  provider: "Providers",
+  scribe: "Scribes",
+  document: "Documents",
+  email: "Emails",
+  email_template: "Email templates",
+  task: "Tasks",
+  suggestion: "AI suggestions",
+  intro_meeting: "Intro meetings",
+  sheet_source: "Google Sheets",
+  unavailability: "Unavailability",
+  settings: "Settings",
+  session: "Sign-ins",
+  other: "Other",
+};
+
+export const ActorType = z.enum(["admin", "scribe", "system", "public"]);
+export type ActorType = z.infer<typeof ActorType>;
+
+export const ActivityView = z.object({
+  id,
+  at: z.string(),
+  actorType: ActorType,
+  actorName: z.string(),
+  action: z.string(),
+  entityType: ActivityEntity,
+  entityId: z.string().nullable(),
+  summary: z.string(),
+  /** What it was about, e.g. "Dr. Lee · Mon Dec 18 · Sam Rivera". */
+  subject: z.string().nullable(),
+  /** Names of the fields an edit changed (never their values, docs/adr/0004). */
+  fields: z.array(z.string()),
+});
+export type ActivityView = z.infer<typeof ActivityView>;
+
+export const ActivityQuery = z.object({
+  entityType: ActivityEntity.optional(),
+  entityId: z.string().optional(),
+  actorType: ActorType.optional(),
+  q: z.string().trim().max(100).optional(),
+  /** Paging: entries strictly older than this timestamp. */
+  before: z.string().optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(100),
+});
+export type ActivityQuery = z.infer<typeof ActivityQuery>;
+
+export const ActivityPage = z.object({ entries: z.array(ActivityView), nextBefore: z.string().nullable() });
+export type ActivityPage = z.infer<typeof ActivityPage>;
+
+// ---------------------------------------------------------------------------
+// Notifications: in-app, per user, shown under the bell.
+
+export const NOTIFICATION_KINDS = [
+  // To Admins
+  "pickup_requested",
+  "shift_claimed",
+  "shift_posted",
+  "time_off_requested",
+  "suggestions_ready",
+  "meeting_booked",
+  "overtime_warning",
+  // To Scribes
+  "shift_added",
+  "shift_removed",
+  "request_denied",
+  "time_off_denied",
+  "open_shift",
+] as const;
+export const NotificationKind = z.enum(NOTIFICATION_KINDS);
+export type NotificationKind = z.infer<typeof NotificationKind>;
+
+export const NotificationView = z.object({
+  id,
+  kind: NotificationKind,
+  title: z.string(),
+  body: z.string().nullable(),
+  /** In-app path to open, e.g. "/open-shifts". */
+  link: z.string().nullable(),
+  readAt: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type NotificationView = z.infer<typeof NotificationView>;
+
+export const NotificationList = z.object({ unread: z.number(), items: z.array(NotificationView) });
+export type NotificationList = z.infer<typeof NotificationList>;
+
+// ---------------------------------------------------------------------------
+// Unavailability: days a Scribe can't work (Humanity "availability").
+
+export const UnavailabilityInput = z
+  .object({
+    startDate: isoDate,
+    endDate: isoDate,
+    /** Optional short note. Never patient or health details (docs/adr/0004). */
+    note: z.string().trim().max(200).optional(),
+  })
+  .refine((v) => v.endDate >= v.startDate, { message: "End date is before start date", path: ["endDate"] });
+export type UnavailabilityInput = z.infer<typeof UnavailabilityInput>;
+
+export const UnavailabilityView = z.object({
+  id,
+  scribeId: id,
+  scribeName: z.string(),
+  startDate: isoDate,
+  endDate: isoDate,
+  note: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type UnavailabilityView = z.infer<typeof UnavailabilityView>;
+
+// ---------------------------------------------------------------------------
+// Schedule settings and Shift Warnings (conflicts and overtime).
+
+export const ScheduleSettings = z.object({
+  /** Warn when a Scribe's hours in a Sunday-to-Saturday week would go over this. */
+  weeklyHoursLimit: z.number().min(1).max(168),
+  /** Warn when one day's hours would go over this; null = no daily limit. */
+  dailyHoursLimit: z.number().min(1).max(24).nullable(),
+});
+export type ScheduleSettings = z.infer<typeof ScheduleSettings>;
+export const DEFAULT_SCHEDULE_SETTINGS: ScheduleSettings = { weeklyHoursLimit: 40, dailyHoursLimit: null };
+
+export const ShiftWarningKind = z.enum(["conflict", "unavailable", "after_last_day", "overtime_week", "overtime_day"]);
+export type ShiftWarningKind = z.infer<typeof ShiftWarningKind>;
+export const ShiftWarning = z.object({ kind: ShiftWarningKind, message: z.string() });
+export type ShiftWarning = z.infer<typeof ShiftWarning>;
+
+/** Conflicts block a pickup; the rest only warn. */
+export const BLOCKING_WARNINGS: ShiftWarningKind[] = ["conflict"];
+
+export interface WarningShift {
+  id: string;
+  startsAt: string;
+  endsAt: string;
+  timezone: string;
+  /** Shown in a conflict message, e.g. "Dr. Lee 8:00–16:00". */
+  label?: string;
+}
+
+export interface WarningInput {
+  candidate: WarningShift;
+  /** The Scribe's other assigned Shifts around that time (any order; the candidate is ignored if present). */
+  otherShifts: WarningShift[];
+  unavailability: { startDate: string; endDate: string }[];
+  lastDayAvailable: string | null;
+  limits: ScheduleSettings;
+}
+
+const hours = (s: { startsAt: string; endsAt: string }) => Math.max(0, Date.parse(s.endsAt) - Date.parse(s.startsAt)) / 3_600_000;
+const fmtHours = (h: number) => (Number.isInteger(h) ? String(h) : h.toFixed(1));
+
+/** The Sunday on or before the date (overtime weeks run Sunday to Saturday). */
+export function sundayOf(date: string): string {
+  return addDays(date, -weekdayOf(date));
+}
+
+/** Warnings for giving `candidate` to a Scribe. Pure: callers load the rows. */
+export function shiftWarnings(input: WarningInput): ShiftWarning[] {
+  const { candidate, limits } = input;
+  const out: ShiftWarning[] = [];
+  const others = input.otherShifts.filter((s) => s.id !== candidate.id);
+  const cs = Date.parse(candidate.startsAt);
+  const ce = Date.parse(candidate.endsAt);
+  const day = zonedParts(candidate.startsAt, candidate.timezone).date;
+
+  const clash = others.find((s) => Date.parse(s.startsAt) < ce && cs < Date.parse(s.endsAt));
+  if (clash) out.push({ kind: "conflict", message: `Overlaps another shift${clash.label ? ` (${clash.label})` : ""}` });
+
+  if (input.unavailability.some((u) => u.startDate <= day && day <= u.endDate))
+    out.push({ kind: "unavailable", message: "Marked unavailable that day" });
+
+  if (input.lastDayAvailable && day > input.lastDayAvailable)
+    out.push({ kind: "after_last_day", message: `After their last day available (${input.lastDayAvailable})` });
+
+  const dayOf = (s: WarningShift) => zonedParts(s.startsAt, s.timezone).date;
+  const week = sundayOf(day);
+  const weekHours = others.filter((s) => sundayOf(dayOf(s)) === week).reduce((a, s) => a + hours(s), 0) + hours(candidate);
+  if (weekHours > limits.weeklyHoursLimit)
+    out.push({ kind: "overtime_week", message: `${fmtHours(weekHours)} hours that week (limit ${fmtHours(limits.weeklyHoursLimit)})` });
+
+  if (limits.dailyHoursLimit != null) {
+    const dayHours = others.filter((s) => dayOf(s) === day).reduce((a, s) => a + hours(s), 0) + hours(candidate);
+    if (dayHours > limits.dailyHoursLimit)
+      out.push({ kind: "overtime_day", message: `${fmtHours(dayHours)} hours that day (limit ${fmtHours(limits.dailyHoursLimit)})` });
+  }
+  return out;
+}

@@ -4,6 +4,7 @@
  */
 import { z } from "zod";
 import { FillMode, RequestStatus } from "./domain";
+import { ShiftWarning } from "./activity";
 
 const id = z.string().min(1);
 
@@ -32,6 +33,8 @@ export const ShiftRequestView = z.object({
   scribeName: z.string(),
   status: RequestStatus,
   createdAt: z.string(),
+  /** Conflicts, Unavailability and overtime if this Scribe got the Shift. */
+  warnings: z.array(ShiftWarning).default([]),
 });
 export type ShiftRequestView = z.infer<typeof ShiftRequestView>;
 
@@ -71,6 +74,8 @@ export type PortalShift = z.infer<typeof PortalShift>;
 /** Scribe portal: a Shift the Scribe could take, either an Open Shift or another Scribe's Posted Shift. */
 export const PortalPickup = OpenShiftView.extend({
   myRequest: z.object({ id, status: RequestStatus }).nullable(),
+  /** What taking it would mean for me: a conflict blocks it; overtime and Unavailability only warn. */
+  warnings: z.array(ShiftWarning).default([]),
 });
 export type PortalPickup = z.infer<typeof PortalPickup>;
 

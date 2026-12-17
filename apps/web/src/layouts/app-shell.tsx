@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useMe } from "@/lib/auth";
 import { post } from "@/lib/api";
+import { NotificationBell } from "@/features/notifications/bell";
 import { cn } from "@/lib/utils";
 import { ADMIN_NAV_GROUPS, ADMIN_SETTINGS, type NavGroup, type NavItem } from "@/routes/nav";
 import { ReviewBadge, ReviewDot } from "@/components/assistant/review-badge";
@@ -108,8 +109,9 @@ export function AppShell() {
       </a>
 
       <aside className="bg-sidebar border-sidebar-border sticky top-0 hidden h-svh w-56 shrink-0 flex-col border-r md:flex">
-        <div className="flex h-16 shrink-0 items-center px-5">
+        <div className="flex h-16 shrink-0 items-center justify-between pr-3 pl-5">
           <BrandMark className="text-[1.75rem]" />
+          <NotificationBell />
         </div>
         <nav aria-label="Main" className="flex-1 overflow-y-auto px-2 pb-2">
           <NavGroups groups={groups} isAdmin={isAdmin} />
@@ -134,6 +136,8 @@ export function AppShell() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="bg-card/95 supports-[backdrop-filter]:bg-card/80 sticky top-0 z-30 flex h-14 items-center justify-between border-b px-4 pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
           <BrandMark className="text-2xl" />
+          <div className="flex items-center gap-2">
+          <NotificationBell />
           <button
             type="button"
             onClick={() => setSheet(true)}
@@ -142,6 +146,7 @@ export function AppShell() {
           >
             <Avatar name={me.name} />
           </button>
+          </div>
         </header>
         <main
           id="main"

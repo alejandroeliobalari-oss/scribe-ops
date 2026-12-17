@@ -4,6 +4,7 @@ import { formatShiftWhen, type PortalPickup } from "@scribe-ops/shared";
 import { formatDay } from "@/features/calendar/lib";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { PageHeader } from "@/components/placeholder-page";
+import { ShiftWarnings } from "@/features/shifts/warnings";
 import { useToast } from "@/components/toast";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -53,6 +54,7 @@ export function PickupPage() {
 function Row({ shift: s, actions }: { shift: PortalPickup; actions: ReturnType<typeof usePortalActions> }) {
   const toast = useToast();
   const req = s.myRequest;
+  const conflict = s.warnings.some((w) => w.kind === "conflict");
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
       <div className="min-w-0">
@@ -71,10 +73,12 @@ function Row({ shift: s, actions }: { shift: PortalPickup; actions: ReturnType<t
         <div className="text-muted-foreground text-xs">
           {s.providerName} · {s.siteName}
         </div>
+        <ShiftWarnings warnings={s.warnings} className="mt-1.5" />
       </div>
       {!s.postedBy && s.fillMode === "first_claim" ? (
         <Button
           size="sm"
+          disabled={conflict}
           loading={actions.claim.isPending && actions.claim.variables === s.id}
           onClick={() => actions.claim.mutate(s.id, { onSuccess: () => toast("It's yours. Check your email for the confirmation.") })}
         >
@@ -93,6 +97,7 @@ function Row({ shift: s, actions }: { shift: PortalPickup; actions: ReturnType<t
         <Button
           size="sm"
           variant="outline"
+          disabled={conflict}
           loading={actions.request.isPending && actions.request.variables === s.id}
           onClick={() => actions.request.mutate(s.id, { onSuccess: () => toast("Requested. You'll get an email if your admin gives it to you.") })}
         >

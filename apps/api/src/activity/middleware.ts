@@ -1,0 +1,141 @@
+/**
+ * Records every successful API write (POST, PUT, PATCH, DELETE) by a signed-in user in
+ * the Activity Log, so nothing is missed when a route is added. A route can add detail
+ * with setActivity(c, ...); otherwise the entry comes from ACTIONS below. Request bodies
+ * are never stored: only the names of the fields an edit sent (docs/adr/0004).
+ */
+import type { Context, MiddlewareHandler } from "hono";
+import { routePath } from "hono/route";
+import type { ActivityEntity } from "@scribe-ops/shared";
+import type { AppEnv } from "../env";
+import { actorOf, recordActivity } from "./record";
+
+type Action = [action: string, entity: ActivityEntity, summary: string];
+
+/** "METHOD /api/route-pattern" → what it means. Unknown routes are still logged, as "other". */
+export const ACTIONS: Record<string, Action> = {
+  "POST /api/shifts": ["shift.create", "shift", "Added a shift"],
+  "PATCH /api/shifts/:id": ["shift.update", "shift", "Edited a shift"],
+  "DELETE /api/shifts/:id": ["shift.delete", "shift", "Deleted a shift"],
+  "POST /api/patterns": ["pattern.create", "pattern", "Added a weekly pattern"],
+  "PATCH /api/patterns/:id": ["pattern.update", "pattern", "Edited a weekly pattern"],
+  "DELETE /api/patterns/:id": ["pattern.delete", "pattern", "Deleted a weekly pattern"],
+  "POST /api/patterns/generate": ["pattern.generate", "pattern", "Generated shifts from weekly patterns"],
+  "POST /api/sites": ["site.create", "site", "Added a site"],
+  "PATCH /api/sites/:id": ["site.update", "site", "Edited a site"],
+  "DELETE /api/sites/:id": ["site.delete", "site", "Deleted a site"],
+  "POST /api/directory/scribes": ["scribe.create", "scribe", "Added a scribe"],
+  "PATCH /api/directory/scribes/:id": ["scribe.update", "scribe", "Edited a scribe"],
+  "PUT /api/directory/scribes/:id/trainings": ["scribe.trainings", "scribe", "Updated a scribe's site training"],
+  "POST /api/directory/providers": ["provider.create", "provider", "Added a provider"],
+  "PATCH /api/directory/providers/:id": ["provider.update", "provider", "Edited a provider"],
+  "DELETE /api/directory/providers/:id": ["provider.delete", "provider", "Deleted a provider"],
+  "POST /api/documents/providers/:providerId": ["document.upload", "provider", "Uploaded a preference document"],
+  "DELETE /api/documents/:id": ["document.delete", "document", "Deleted a preference document"],
+  "PATCH /api/open-shifts/:id/fill-mode": ["open_shift.fill_mode", "open_shift", "Changed how an open shift is filled"],
+  "POST /api/open-shifts/requests/:id/approve": ["shift_request.approve", "shift_request", "Approved a pickup request"],
+  "POST /api/open-shifts/requests/:id/deny": ["shift_request.deny", "shift_request", "Denied a pickup request"],
+  "POST /api/open-shifts/drops/:id/approve": ["drop_request.approve", "drop_request", "Approved a time-off request"],
+  "POST /api/open-shifts/drops/:id/deny": ["drop_request.deny", "drop_request", "Denied a time-off request"],
+  "POST /api/open-shifts/announcements": ["open_shift.announce", "open_shift", "Announced open shifts"],
+  "PUT /api/email/settings": ["email.settings", "settings", "Changed email settings"],
+  "DELETE /api/email/google": ["email.disconnect", "settings", "Disconnected Google"],
+  "POST /api/email/templates": ["template.create", "email_template", "Added an email template"],
+  "PATCH /api/email/templates/:id": ["template.update", "email_template", "Edited an email template"],
+  "POST /api/email/templates/:id/duplicate": ["template.duplicate", "email_template", "Duplicated an email template"],
+  "POST /api/email/templates/:id/reset": ["template.reset", "email_template", "Reset an email template"],
+  "DELETE /api/email/templates/:id": ["template.delete", "email_template", "Deleted an email template"],
+  "POST /api/email/send": ["email.send", "email", "Sent an email"],
+  "POST /api/email/outbox/:id/opened": ["email.opened", "email", "Opened an email in Gmail to send"],
+  "POST /api/email/outbox/:id/dismiss": ["email.dismiss", "email", "Dismissed an unsent email"],
+  "POST /api/email/outbox/:id/retry": ["email.retry", "email", "Retried an email"],
+  "POST /api/booking": ["meeting.invite", "intro_meeting", "Sent an intro meeting invite"],
+  "POST /api/booking/:id/cancel": ["meeting.cancel", "intro_meeting", "Cancelled an intro meeting"],
+  "POST /api/booking/:id/done": ["meeting.done", "intro_meeting", "Marked an intro meeting done"],
+  "POST /api/tasks": ["task.create", "task", "Added a task"],
+  "PATCH /api/tasks/:id": ["task.update", "task", "Updated a task"],
+  "DELETE /api/tasks/:id": ["task.delete", "task", "Deleted a task"],
+  "POST /api/whatsapp/tasks": ["task.from_whatsapp", "task", "Added tasks from a WhatsApp message"],
+  "POST /api/assistant/suggestions/:id/approve": ["suggestion.approve", "suggestion", "Approved an AI suggestion"],
+  "POST /api/assistant/suggestions/:id/reject": ["suggestion.reject", "suggestion", "Rejected an AI suggestion"],
+  "POST /api/assistant/inbox/run": ["assistant.inbox", "suggestion", "Checked the inbox for suggestions"],
+  "PUT /api/assistant/settings": ["assistant.settings", "settings", "Changed assistant settings"],
+  "POST /api/assistant/lda-requests/send": ["lda.send", "scribe", "Sent last-day-available requests"],
+  "POST /api/assistant/lda-requests/:scribeId/mark-sent": ["lda.mark_sent", "scribe", "Marked a last-day-available request sent"],
+  "POST /api/sheets/sources": ["sheet.create", "sheet_source", "Added a Google Sheet source"],
+  "PATCH /api/sheets/sources/:id": ["sheet.update", "sheet_source", "Edited a Google Sheet source"],
+  "DELETE /api/sheets/sources/:id": ["sheet.delete", "sheet_source", "Removed a Google Sheet source"],
+  "POST /api/sheets/check": ["sheet.check", "sheet_source", "Checked Google Sheets for changes"],
+  "POST /api/sheets/apply": ["sheet.apply", "sheet_source", "Applied changes from Google Sheets"],
+  "PUT /api/schedule/settings": ["schedule.settings", "settings", "Changed overtime limits"],
+  "POST /api/unavailability": ["unavailability.create", "unavailability", "Marked a scribe unavailable"],
+  "DELETE /api/unavailability/:id": ["unavailability.delete", "unavailability", "Removed unavailable days"],
+  // Scribe portal
+  "POST /api/portal/pickups/:id/request": ["portal.pickup.request", "shift", "Asked to pick up a shift"],
+  "POST /api/portal/pickups/:id/claim": ["portal.pickup.claim", "shift", "Picked up a shift"],
+  "DELETE /api/portal/requests/:id": ["portal.request.withdraw", "shift_request", "Withdrew a pickup request"],
+  "POST /api/portal/shifts/:id/post": ["portal.shift.post", "shift", "Posted their shift for pickup"],
+  "DELETE /api/portal/shifts/:id/post": ["portal.shift.unpost", "shift", "Took their shift back off the board"],
+  "POST /api/portal/shifts/:id/time-off": ["portal.time_off.request", "shift", "Asked for time off"],
+  "DELETE /api/portal/time-off/:id": ["portal.time_off.withdraw", "drop_request", "Withdrew a time-off request"],
+  "POST /api/portal/unavailability": ["portal.unavailability.create", "unavailability", "Marked themselves unavailable"],
+  "DELETE /api/portal/unavailability/:id": ["portal.unavailability.delete", "unavailability", "Removed unavailable days"],
+};
+
+/** Writes that are bookkeeping, not changes worth logging. */
+const SKIP = new Set(["POST /api/notifications/read", "POST /api/notifications/:id/read", "POST /api/email/preview"]);
+
+const WRITE = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+export interface ActivityOverride {
+  summary?: string;
+  entityType?: ActivityEntity;
+  entityId?: string | null;
+  subject?: string | null;
+}
+
+/** Lets a route make its Activity Log entry more specific (e.g. name the new entity's id). */
+export function setActivity(c: Context<AppEnv>, o: ActivityOverride): void {
+  c.set("activity", { ...(c.get("activity") ?? {}), ...o });
+}
+
+/** The value of the first ":param" in a route pattern, read from the request path. */
+export function firstParam(pattern: string, path: string): string | null {
+  const ps = pattern.split("/");
+  const xs = path.split("/");
+  for (let i = 0; i < ps.length; i++) if (ps[i]?.startsWith(":")) return xs[i] ? decodeURIComponent(xs[i]!) : null;
+  return null;
+}
+
+export const activityMiddleware = (): MiddlewareHandler<AppEnv> => async (c, next) => {
+  if (!WRITE.has(c.req.method)) return next();
+  // Read the field names before the route consumes the body.
+  let fields: string[] = [];
+  if (c.req.header("content-type")?.includes("application/json")) {
+    try {
+      const body = await c.req.raw.clone().json();
+      if (body && typeof body === "object" && !Array.isArray(body)) fields = Object.keys(body).slice(0, 20);
+    } catch {
+      /* not JSON */
+    }
+  }
+  await next();
+  const user = c.get("user");
+  if (!user || c.res.status >= 400) return;
+  const pattern = routePath(c, -1);
+  const key = `${c.req.method} ${pattern}`;
+  if (SKIP.has(key)) return;
+  const [action, entityType, summary] = ACTIONS[key] ?? [`${c.req.method.toLowerCase()} ${pattern}`, "other" as const, `${c.req.method} ${pattern}`];
+  const o = c.get("activity") ?? {};
+  const entry = {
+    orgId: user.orgId,
+    actor: actorOf(user),
+    action,
+    entityType: o.entityType ?? entityType,
+    entityId: o.entityId !== undefined ? o.entityId : firstParam(pattern, c.req.path),
+    summary: o.summary ?? summary,
+    ...(o.subject !== undefined ? { subject: o.subject } : {}),
+    fields: c.req.method === "PATCH" || c.req.method === "PUT" ? fields : [],
+  };
+  c.executionCtx.waitUntil(recordActivity(c.env, entry));
+};

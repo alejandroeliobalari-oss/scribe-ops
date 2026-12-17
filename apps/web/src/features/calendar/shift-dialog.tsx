@@ -1,8 +1,11 @@
 /** Create or edit one Shift. Owned by workstream: Shift calendar and weekly patterns. */
 import { useEffect, useMemo, useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Repeat } from "lucide-react";
-import type { CalendarLookups, ShiftPatch, ShiftView } from "@scribe-ops/shared";
+import type { CalendarLookups, ShiftPatch, ShiftView, ShiftWarning } from "@scribe-ops/shared";
+import { ShiftWarnings } from "@/features/shifts/warnings";
+import { get } from "@/lib/api";
+import { liveKey } from "@/lib/live";
 import { NoPatientInfo } from "@/components/no-patient-info";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -157,6 +160,7 @@ export function ShiftDialog({ state, lookups, onClose }: { state: ShiftDialogSta
           {form.scribeId && !lookups.scribes.find((s) => s.id === form.scribeId)?.siteIds.includes(form.siteId) && (
             <p className="text-warning-foreground text-xs">This scribe has no Site Training for this site.</p>
           )}
+          {!cancelled && <WarningsFor form={form} tz={tz} shiftId={shift?.id} />}
         </Field>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -236,3 +240,20 @@ export function Field({ label, id, children, className }: { label: string; id: s
   );
 }
 
+
+/** Conflicts, Unavailability and overtime for the chosen Scribe, as the form changes. */
+function WarningsFor({ form, tz, shiftId }: { form: Form; tz: string; shiftId?: string }) {
+  const ready = !!(form.scribeId && form.siteId && form.date && form.start && form.end);
+  const times = ready ? fromLocalFields(form, tz) : null;
+  const q = useQuery({
+    queryKey: liveKey("shift", "warnings", form.scribeId, form.siteId, times?.startsAt, times?.endsAt, shiftId),
+    enabled: !!times,
+    queryFn: () => {
+      const p = new URLSearchParams({ scribeId: form.scribeId, siteId: form.siteId, startsAt: times!.startsAt, endsAt: times!.endsAt });
+      if (shiftId) p.set("shiftId", shiftId);
+      return get<ShiftWarning[]>(`/api/shifts/warnings?${p}`);
+    },
+    staleTime: 15_000,
+  });
+  return <ShiftWarnings warnings={q.data} className="pt-1" />;
+}

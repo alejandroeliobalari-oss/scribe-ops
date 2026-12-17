@@ -12,6 +12,8 @@ import { z } from "zod";
 import { BookSlotInput, renderTemplate, type CreateBookingLinkResult, type IntroMeeting, type PublicBooking } from "@scribe-ops/shared";
 import { newToken, requireAdmin, sha256Hex } from "../auth/session";
 import { db, newId, schema } from "../db/client";
+import { recordActivity, shiftWhen } from "../activity/record";
+import { MANAGERS, notify } from "../notifications/notify";
 import type { AppEnv, Bindings } from "../env";
 import { emitLive } from "../live/hub";
 import { GoogleNotConnectedError, getGoogleConnection } from "../google/token";
@@ -214,6 +216,27 @@ export const bookingRoutes = new Hono<AppEnv>()
       await d.update(m).set({ calendarEventId: ev.id, meetLink: ev.meetLink }).where(eq(m.id, meeting.id));
       await d.insert(schema.automationLog).values({ id: newId("aut"), orgId: meeting.orgId, kind: "booking_invite", subjectId: meeting.id });
       live(c.env, c.executionCtx, meeting.orgId, meeting.id, "update");
+      c.executionCtx.waitUntil(
+        Promise.all([
+          recordActivity(c.env, {
+            orgId: meeting.orgId,
+            actor: { type: "public", userId: null, name: scribe.name },
+            action: "meeting.booked",
+            entityType: "intro_meeting",
+            entityId: meeting.id,
+            summary: "Booked an intro meeting",
+          }),
+          notify(c.env, {
+            orgId: meeting.orgId,
+            to: MANAGERS,
+            kind: "meeting_booked",
+            title: `${scribe.name} booked an intro meeting`,
+            body: shiftWhen(start, settings.bookingTimezone),
+            link: "/meetings",
+            dedupeKey: `booked:${meeting.id}`,
+          }),
+        ]),
+      );
       return c.json({ ok: true, startsAt: start, meetLink: ev.meetLink });
     } catch (err) {
       await d.update(m).set({ status: "link_sent", startsAt: null, endsAt: null }).where(eq(m.id, meeting.id));

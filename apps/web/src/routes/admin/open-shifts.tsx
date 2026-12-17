@@ -10,6 +10,7 @@ import { FILL_MODE_LABEL, FILL_MODES, formatShiftWhen, type CalendarLookups, typ
 import { PageHeader, SectionHeader } from "@/components/placeholder-page";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { useToast } from "@/components/toast";
+import { ShiftWarnings } from "@/features/shifts/warnings";
 import { timeAgo } from "@/components/assistant/api";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -248,7 +249,7 @@ function OpenShiftRow({
         <p className="text-muted-foreground mt-1 text-xs sm:ml-7">{s.postedBy.name} keeps this shift until you give it to someone else.</p>
       )}
       {!s.postedBy && s.fillMode === "first_claim" && (
-        <p className="text-muted-foreground mt-1 text-xs sm:ml-7">The first scribe trained for {s.siteName} to claim it in the portal gets it.</p>
+        <p className="text-muted-foreground mt-1 text-xs sm:ml-7">The first scribe to claim it in the portal gets it.</p>
       )}
       {requests.length > 0 && (
         <ul className="mt-2 space-y-1.5 sm:ml-7" aria-label="Shift Requests">
@@ -259,6 +260,7 @@ function OpenShiftRow({
                 <span className="text-muted-foreground ml-2 text-xs" title={new Date(r.createdAt).toLocaleString()}>
                   asked {timeAgo(r.createdAt)}
                 </span>
+                <ShiftWarnings warnings={r.warnings} className="mt-1" />
               </span>
               <span className="flex gap-1.5">
                 <Button

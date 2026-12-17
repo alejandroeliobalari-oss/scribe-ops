@@ -145,6 +145,22 @@ The tab and cell a value came from, e.g. "Active Scribes!G3". Every value in a S
 The new and changed Sites, Providers and Scribes the Sheet Sources would bring in, each value with its Provenance. Nothing changes until the Admin applies it.
 _Avoid_: Sync, auto-import
 
+**Activity Log**:
+Every change anyone made in Roster (who, when, what it was about, which fields), plus what Roster did on its own, such as automatic emails. Never stores field values or patient information.
+_Avoid_: Audit trail, history, event log
+
+**Notification**:
+An in-app message under the bell, for one user. Admins hear about pickup requests, claims, Posted Shifts and time-off requests; Scribes hear about shifts added to or taken off their schedule, new Open Shifts, and denied requests.
+_Avoid_: Alert, push
+
+**Unavailability**:
+Days a Scribe can't work, entered by the Scribe in the portal or by the Admin. Shown as a Shift Warning, never a block.
+_Avoid_: Availability, blackout dates, time off (time off is a Drop Request on a Shift they already have)
+
+**Shift Warning**:
+What giving a Shift to a Scribe would mean: a conflict with another of their Shifts, Unavailability, a date after their Last Day Available, or overtime past the limits in Settings > Schedule. A conflict blocks a portal pickup; the rest only warn.
+_Avoid_: Validation, error
+
 **Not in Sheet**:
 Flag on a Site, Provider or Scribe that was matched to a Sheet Source before and is missing from it now. Never deactivated automatically.
 

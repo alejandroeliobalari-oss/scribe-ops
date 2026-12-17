@@ -22,6 +22,13 @@ export const LIVE_ENTITIES = [
   "suggestion",
   /** Google Sheet sources for the directories (Sheet sync). */
   "sheet_source",
+  /** Activity Log entries (admin Activity page). */
+  "activity",
+  /** A user's notifications changed; each client refetches its own. */
+  "notification",
+  "unavailability",
+  /** Settings > Schedule (overtime limits). */
+  "schedule_settings",
 ] as const;
 export const LiveEntity = z.enum(LIVE_ENTITIES);
 export type LiveEntity = z.infer<typeof LiveEntity>;
@@ -44,6 +51,8 @@ export const DomainEvent = z.discriminatedUnion("type", [
     shiftId: z.string(),
     fromScribeId: z.string().nullable(),
     toScribeId: z.string().nullable(),
+    /** The user who made the change, when one did; they aren't notified about it. */
+    actorUserId: z.string().optional(),
   }),
   z.object({ type: z.literal("shift.opened"), shiftId: z.string() }),
   z.object({ type: z.literal("shift.filled"), shiftId: z.string(), scribeId: z.string() }),

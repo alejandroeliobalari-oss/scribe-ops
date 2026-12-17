@@ -4,7 +4,12 @@
  */
 import { Hono } from "hono";
 import { and, asc, eq } from "drizzle-orm";
+import { z } from "zod";
 import { ShiftInput, ShiftPatch, ShiftQuery, type CalendarLookups } from "@scribe-ops/shared";
+import { setActivity } from "../activity/middleware";
+import { shiftLabel } from "../activity/record";
+import { warningsForCandidates } from "../shifts/warnings";
+import { ORG_TIMEZONE } from "../assistant/util";
 import { requireAdmin } from "../auth/session";
 import { db, newId, nowIso, schema } from "../db/client";
 import { emitLive } from "../live/hub";
@@ -50,6 +55,26 @@ export const shiftRoutes = new Hono<AppEnv>()
     };
     return c.json(body);
   })
+  /**
+   * Shift Warnings (conflicts, Unavailability, overtime) for giving a Shift to a Scribe.
+   * Works for a Shift being edited (shiftId) or one not saved yet.
+   */
+  .get("/warnings", requireAdmin(), async (c) => {
+    const q = z
+      .object({ scribeId: z.string().min(1), siteId: z.string().min(1), startsAt: z.string().min(1), endsAt: z.string().min(1), shiftId: z.string().optional() })
+      .parse(c.req.query());
+    const orgId = c.var.user.orgId;
+    const site = await db(c.env.DB)
+      .select({ tz: schema.sites.timezone })
+      .from(schema.sites)
+      .where(and(eq(schema.sites.id, q.siteId), eq(schema.sites.orgId, orgId)))
+      .get();
+    if (!site) return c.json({ error: "not_found" }, 404);
+    const id = q.shiftId ?? "new";
+    const candidate = { id, startsAt: toUtcIso(q.startsAt), endsAt: toUtcIso(q.endsAt), timezone: site.tz || ORG_TIMEZONE };
+    const res = await warningsForCandidates(c.env, orgId, q.scribeId, [candidate]);
+    return c.json(res.get(id) ?? []);
+  })
   .get("/:id", requireAdmin(), async (c) => {
     const row = await getShiftView(db(c.env.DB), c.var.user.orgId, c.req.param("id"));
     return row ? c.json(row) : c.json({ error: "not_found" }, 404);
@@ -73,6 +98,7 @@ export const shiftRoutes = new Hono<AppEnv>()
       filledAt: input.scribeId ? now : null,
     };
     await d.insert(t).values(row);
+    setActivity(c, { entityId: row.id });
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "shift", id: row.id, op: "create" }));
     for (const e of scribeChangeEvents(row.id, null, row.scribeId).filter((e) => e.type !== "shift.filled")) {
       publish(c.executionCtx, { env: c.env, orgId }, e);
@@ -99,6 +125,7 @@ export const shiftRoutes = new Hono<AppEnv>()
     const id = c.req.param("id");
     const row = await d.select().from(t).where(and(eq(t.id, id), eq(t.orgId, orgId))).get();
     if (!row) return c.json({ error: "not_found" }, 404);
+    setActivity(c, { subject: await shiftLabel(d, orgId, id) });
     if (row.patternId) {
       await updateShift(d, orgId, id, { state: "cancelled" });
       c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "shift", id, op: "update" }));

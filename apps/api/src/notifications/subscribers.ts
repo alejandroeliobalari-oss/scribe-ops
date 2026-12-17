@@ -1,0 +1,84 @@
+/**
+ * Notifications raised by domain events: Scribes hear when a Shift is added to or taken
+ * off their schedule, and when a new Open Shift appears that they could pick up.
+ * Notifications raised by a specific action (a pickup request, a denial) are sent by
+ * that route instead.
+ */
+import { and, eq, isNotNull } from "drizzle-orm";
+import { pickupBlock } from "@scribe-ops/shared";
+import { subscribe } from "../events/bus";
+import { db, schema } from "../db/client";
+import { dateIn } from "../assistant/util";
+import { shiftLabel } from "../activity/record";
+import { notify } from "./notify";
+import type { Bindings } from "../env";
+
+/** Open Shifts further out than this don't ping every Scribe (the generator opens weeks ahead). */
+const OPEN_SHIFT_NOTICE_DAYS = 21;
+
+subscribe("shift.scribe_changed", async (e, { env, orgId }) => {
+  const d = db(env.DB);
+  // Without the trailing Scribe name: the recipient knows who they are.
+  const label = ((await shiftLabel(d, orgId, e.shiftId)) ?? "a shift").replace(/ · [^·]+$/, "");
+  const toName = e.toScribeId
+    ? (await d.select({ name: schema.scribes.name }).from(schema.scribes).where(eq(schema.scribes.id, e.toScribeId)).get())?.name
+    : null;
+  if (e.toScribeId) {
+    await notify(env, {
+      orgId,
+      to: { scribeIds: [e.toScribeId] },
+      kind: "shift_added",
+      title: "A shift was added to your schedule",
+      body: label,
+      link: "/",
+      dedupeKey: `added:${e.shiftId}:${e.toScribeId}:${e.fromScribeId ?? "-"}`,
+      exceptUserId: e.actorUserId,
+    });
+  }
+  if (e.fromScribeId) {
+    await notify(env, {
+      orgId,
+      to: { scribeIds: [e.fromScribeId] },
+      kind: "shift_removed",
+      title: toName ? `${toName} took one of your shifts` : "A shift was taken off your schedule",
+      body: label,
+      link: "/",
+      dedupeKey: `removed:${e.shiftId}:${e.fromScribeId}:${e.toScribeId ?? "-"}`,
+      exceptUserId: e.actorUserId,
+    });
+  }
+});
+
+subscribe("shift.opened", async (e, { env, orgId }) => {
+  await notifyOpenShift(env, orgId, e.shiftId, null);
+});
+
+/** Tells every Scribe who could pick it up about an Open Shift or a Posted Shift. */
+export async function notifyOpenShift(env: Bindings, orgId: string, shiftId: string, postedByScribeId: string | null): Promise<void> {
+  const d = db(env.DB);
+  const shift = await d
+    .select({ startsAt: schema.shifts.startsAt, status: schema.shifts.status })
+    .from(schema.shifts)
+    .where(and(eq(schema.shifts.id, shiftId), eq(schema.shifts.orgId, orgId)))
+    .get();
+  if (!shift || shift.status === "cancelled") return;
+  const ms = Date.parse(shift.startsAt) - Date.now();
+  if (ms < 0 || ms > OPEN_SHIFT_NOTICE_DAYS * 86_400_000) return;
+  const today = dateIn(new Date());
+  const scribes = await d
+    .select({ id: schema.scribes.id, active: schema.scribes.active, soloFrom: schema.scribes.soloFrom, onProbation: schema.scribes.onProbation })
+    .from(schema.scribes)
+    .where(and(eq(schema.scribes.orgId, orgId), isNotNull(schema.scribes.userId)));
+  const eligible = scribes.filter((s) => s.id !== postedByScribeId && !pickupBlock(s, today)).map((s) => s.id);
+  if (!eligible.length) return;
+  const label = ((await shiftLabel(d, orgId, shiftId)) ?? "").replace(/ · [^·]+$/, "");
+  await notify(env, {
+    orgId,
+    to: { scribeIds: eligible },
+    kind: "open_shift",
+    title: postedByScribeId ? "A shift was posted for pickup" : "New open shift",
+    body: label,
+    link: "/open-shifts",
+    dedupeKey: `open:${shiftId}:${today}`,
+  });
+}
