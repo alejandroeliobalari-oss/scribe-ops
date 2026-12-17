@@ -133,6 +133,8 @@ export const PrepCard = z.object({
   language: z.string().nullable(),
   genderPreference: z.enum(["female", "male"]).nullable(),
   precharted: z.boolean(),
+  /** Virtual (remote) Shift (SCH6): no site to go to. */
+  remote: z.boolean().optional(),
   postNote: z.string().nullable(),
   siteName: z.string(),
   siteTimezone: z.string(),

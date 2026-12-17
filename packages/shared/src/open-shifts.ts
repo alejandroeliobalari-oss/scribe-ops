@@ -42,6 +42,8 @@ export const OpenShiftView = z.object({
   incentiveCents: z.number().nullable(),
   incentiveNote: z.string().nullable(),
   precharted: z.boolean(),
+  /** Virtual (remote) Shift (SCH6). */
+  remote: z.boolean().optional(),
   /** Set for a Posted Shift: still assigned to this Scribe until someone takes it. */
   postedBy: z.object({ scribeId: id, name: z.string() }).nullable(),
   /** Advance time off: the Chief Scribe responsible for finding coverage. */
@@ -99,6 +101,8 @@ export const PortalShift = z.object({
   incentiveCents: z.number().nullable(),
   incentiveNote: z.string().nullable(),
   precharted: z.boolean(),
+  /** Virtual (remote) Shift (SCH6). */
+  remote: z.boolean().optional(),
   /** The Time Off Request this Shift is posted for, if any. */
   timeOff: z.object({ id, status: z.enum(["finding_coverage", "pending_leave", "approved", "withdrawn", "denied"]) }).nullable(),
 }).merge(ShiftDetails);
@@ -174,7 +178,7 @@ export type AnnouncementShift = Pick<
   OpenShiftView,
   "startsAt" | "endsAt" | "siteTimezone" | "siteName" | "providerName" | "fillMode"
 > &
-  Partial<Pick<OpenShiftView, "incentiveCents" | "incentiveNote" | "precharted" | "language" | "genderPreference" | "personalIncentiveCents" | "postNote">> & {
+  Partial<Pick<OpenShiftView, "incentiveCents" | "incentiveNote" | "precharted" | "remote" | "language" | "genderPreference" | "personalIncentiveCents" | "postNote">> & {
     postedBy?: { name: string } | null;
   };
 
@@ -189,6 +193,7 @@ export function shiftPerks(s: {
   incentiveCents?: number | null;
   incentiveNote?: string | null;
   precharted?: boolean;
+  remote?: boolean;
   personalIncentiveCents?: number | null;
   personalFrom?: string | null;
   language?: string | null;
@@ -202,6 +207,7 @@ export function shiftPerks(s: {
     bonus ? `💵 ${bonus}` : null,
     personal,
     s.precharted ? "precharted" : null,
+    s.remote ? "🏠 remote" : null,
     s.language ? `🗣 ${s.language}` : null,
     s.genderPreference ? GENDER_TEXT[s.genderPreference] : null,
   ]

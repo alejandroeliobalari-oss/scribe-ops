@@ -29,6 +29,7 @@ export * from "./people";
 export * from "./time-cards";
 export * from "./admin-tools";
 export * from "./shift-tools";
+export * from "./planning";
 export * from "./client-reports";
 export * from "./payroll";
 export * from "./scribe-profiles";

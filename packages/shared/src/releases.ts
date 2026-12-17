@@ -27,6 +27,17 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    id: "2026-12-17.9.5",
+    title: "Smarter publishing and planning",
+    items: [
+      { for: "managers", text: "Before you publish, a check lists double bookings, time off, untrained sites, overtime and do-not-pair across the drafts." },
+      { for: "scribes", text: "When the schedule is published, you get one notice with only what changed for you." },
+      { for: "managers", text: "Calendar > Planning: regular schedules at risk, a replacement for each schedule of a scribe who is leaving, and one-off shifts that could become regular." },
+      { for: "managers", text: "Add a note to any day, keep a daily ops log per Division, and see a whole year of coverage in Calendar > Year." },
+      { for: "everyone", text: "Shifts can be virtual (remote): no site travel and no clock-in location check." },
+    ],
+  },
+  {
     id: "2026-12-17.9.4",
     title: "Clients, business reviews and your own reports",
     items: [

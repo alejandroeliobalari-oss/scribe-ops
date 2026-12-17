@@ -186,6 +186,11 @@ export const NOTIFICATION_KINDS = [
   "site_emergency",
   /** A Shift a Scribe was waitlisted for opened again: they get the first chance. */
   "waitlist_offer",
+  // Scheduling and calendar, round two (workstream 1, docs/adr/0025)
+  /** To a Scribe: what changed on their schedule since the last publish (SCH2). */
+  "schedule_changed",
+  /** To a regular Scribe: their Provider's last day is coming (PRO5). */
+  "provider_ending",
   // Providers, clients and reports (round two, workstream 6, docs/adr/0030)
   /** A coverage commitment is tracking below its target this month. To managers. */
   "coverage_commitment",

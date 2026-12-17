@@ -215,8 +215,15 @@
     {
       "idx": 30,
       "version": "6",
+      "when": 1797541564152,
+      "tag": "0027_scheduling_calendar",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "6",
       "when": 1797542796481,
-      "tag": "0027_open_shifts_coverage",
+      "tag": "0034_open_shifts_coverage",
       "breakpoints": true
     }
   ]

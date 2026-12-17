@@ -101,6 +101,7 @@ export function PrepCardView() {
           <div className="text-muted-foreground text-xs">{p.siteName}</div>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             {p.precharted && <Badge variant="info">{t("Precharted")}</Badge>}
+            {p.remote && <Badge variant="secondary">{t("Remote")}</Badge>}
             {p.language && <Badge variant="secondary">{t("Speaks {language}", { language: p.language })}</Badge>}
             {p.genderPreference && <Badge variant="secondary">{t(GENDER_PREFERENCE_LABEL[p.genderPreference])}</Badge>}
           </div>

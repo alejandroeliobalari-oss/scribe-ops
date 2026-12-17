@@ -44,6 +44,7 @@ import { BOOKING_READ, BOOKING_WRITE, SIGN_IN, rateLimit } from "./ops/rate-limi
 import { runNightlyOps } from "./ops/cron";
 import { kudosRoutes } from "./routes/kudos";
 import { feedRoutes } from "./portal/feed";
+import { planningRoutes } from "./routes/planning";
 import { calendarRoutes } from "./routes/calendar";
 import { coverageRoutes } from "./routes/coverage";
 import { coveragePortalRoutes } from "./routes/coverage-portal";
@@ -177,7 +178,9 @@ const api = new Hono<AppEnv>()
   // Round two workstream 8: admin and reliability (docs/adr/0032)
   .route("/admin-health", adminHealthRoutes)
   // Round two, workstream 6: providers, clients and reports (docs/adr/0030)
-  .route("/client-reports", clientReportRoutes);
+  .route("/client-reports", clientReportRoutes)
+  // Round two, workstream 1: scheduling and calendar (docs/adr/0025)
+  .route("/planning", planningRoutes);
 app.route("/api", api);
 
 export type Api = typeof api;

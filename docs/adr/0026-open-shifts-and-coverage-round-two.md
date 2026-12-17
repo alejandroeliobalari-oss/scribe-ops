@@ -1,6 +1,6 @@
 # Open shifts and coverage, round two
 
-Ale picked these round-two ideas on 2026-12-17 (workstream 2 of /mnt/project-files/scribe-app/ROUND2-BUILD-SPLIT.md). They all ship switched on, with no feature flag (Ale removed Settings > Features the same day). Tables are in migration 0027 (additive).
+Ale picked these round-two ideas on 2026-12-17 (workstream 2 of /mnt/project-files/scribe-app/ROUND2-BUILD-SPLIT.md). They all ship switched on, with no feature flag (Ale removed Settings > Features the same day). Tables are in migration 0034 (additive; renumbered from 0027 when scheduling took it).
 
 **Running Late (OPE3).** From 3 hours before a Shift until it ends, the Scribe can say they'll be 5, 10, 15 or 30+ minutes late from the portal. One notice per Shift, the latest wins (`late_notices`). It goes to the Shift's managers through `notify()` (kind `running_late`, deduped per Shift and minutes) and shows on Attendance > Today. The Scribe can also email the Site's clinic contacts who get coverage notices, when clinic notices are on; that email has a fixed text and no free text, so no patient information can get in.
 

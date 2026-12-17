@@ -2,12 +2,14 @@
  * Calendar: week, day and timeline views of every Shift, filters and saved filters, drag and
  * drop, select-and-bulk-edit, copy a day or week, holidays and closures, draft schedules and
  * publishing, a printable site week, Undo, and the Regular schedules tab. The Open shifts panel sits
- * beside the calendar so unfilled and posted shifts are visible while scheduling.
+ * beside the calendar so unfilled and posted shifts are visible while scheduling. Round two
+ * (docs/adr/0025): day notes and the ops log on each day, the Planning tab (schedule health,
+ * departures, suggested regular schedules, provider dates), the Year tab and keyboard shortcuts.
  * Owned by workstream 3: Calendar and scheduling.
  */
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
-import { CalendarDays, CalendarOff, ChevronLeft, ChevronRight, Copy, MousePointerClick, PanelRight, Plus, Printer, Repeat, X } from "lucide-react";
+import { CalendarDays, CalendarOff, ChevronLeft, ChevronRight, ClipboardList, Copy, Grid3x3, Keyboard, MousePointerClick, PanelRight, Plus, Printer, Repeat, X } from "lucide-react";
 import { addDays, snapshotOf, startOfWeek, type ShiftView } from "@scribe-ops/shared";
 import { PageHeader } from "@/components/placeholder-page";
 import { Button } from "@/components/ui/button";
@@ -33,6 +35,10 @@ import { PrintSchedule } from "@/features/calendar/print";
 import { OpenShiftsPanel, usePostedLabels, type OpenScope } from "@/features/calendar/open-shifts-panel";
 import { useOpenShifts } from "@/features/open-shifts/api";
 import { overlayFor, TimeOffStrip, useTimeOffOverlay } from "@/features/availability/calendar-overlay";
+import { DayNotesDialog, DayNotesLine, useDayNotes } from "@/features/calendar/day-notes";
+import { PlanningPanel } from "@/features/calendar/planning";
+import { YearView } from "@/features/calendar/year-view";
+import { ShortcutsDialog, finePointer } from "@/features/calendar/shortcuts";
 
 type View = "week" | "day" | "timeline";
 
@@ -63,7 +69,8 @@ export function CalendarPage() {
 
 function Calendar() {
   const [params, setParams] = useSearchParams();
-  const tab = params.get("tab") === "patterns" ? "patterns" : "calendar";
+  const tabParam = params.get("tab");
+  const tab = tabParam === "patterns" || tabParam === "planning" || tabParam === "year" ? tabParam : "calendar";
   const view: View = params.get("view") === "day" ? "day" : params.get("view") === "timeline" ? "timeline" : "week";
   const group: TimelineGroup = params.get("by") === "scribe" ? "scribe" : "provider";
   const date = /^\d{4}-\d{2}-\d{2}$/.test(params.get("date") ?? "") ? params.get("date")! : todayLocal();
@@ -85,6 +92,9 @@ function Calendar() {
   const shifts = useShifts(from, to, filters);
   const closures = useClosures(addDays(from, -1), addDays(to, 1));
   const timeOff = useTimeOffOverlay(from, to);
+  const dayNotes = useDayNotes(from, to);
+  const [notesDay, setNotesDay] = useState<string | null>(null);
+  const [shortcuts, setShortcuts] = useState(false);
   const [dialog, setDialog] = useState<ShiftDialogState>(null);
   const [closuresDialog, setClosuresDialog] = useState<ClosuresDialogState>(null);
   const [copyDialog, setCopyDialog] = useState<CopyDialogState>(null);
@@ -111,18 +121,35 @@ function Calendar() {
 
   const list = shifts.data ?? [];
   const step = weekly ? 7 : 1;
-  const busyAny = !!(dialog || closuresDialog || copyDialog || printing);
+  const busyAny = !!(dialog || closuresDialog || copyDialog || printing || notesDay || shortcuts);
 
   // Keyboard: T for today, arrow keys for previous/next, Esc leaves select mode. Ignored while typing or in a dialog.
+  // On a computer also (SCH11): N new shift, W/D/L views, A assign the focused shift, O open only, S select, ? help.
   useEffect(() => {
     if (tab !== "calendar") return;
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (e.metaKey || e.ctrlKey || e.altKey || busyAny || t.closest("input, textarea, select, [contenteditable], dialog")) return;
-      if (e.key === "t" || e.key === "T") update({ date: undefined });
-      else if (e.key === "ArrowLeft") update({ date: addDays(date, -step) });
-      else if (e.key === "ArrowRight") update({ date: addDays(date, step) });
-      else if (e.key === "Escape" && selecting) stopSelecting();
+      const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      if (k === "t") update({ date: undefined });
+      else if (k === "ArrowLeft") update({ date: addDays(date, -step) });
+      else if (k === "ArrowRight") update({ date: addDays(date, step) });
+      else if (k === "Escape" && selecting) stopSelecting();
+      else if (!finePointer()) return;
+      else if (k === "n") setDialog({ mode: "create", date });
+      else if (k === "w") update({ view: undefined });
+      else if (k === "d") update({ view: "day" });
+      else if (k === "l") update({ view: "timeline" });
+      else if (k === "o") update({ scribe: filters.scribeId === "open" ? undefined : "open" });
+      else if (k === "s") (selecting ? stopSelecting() : setSelecting(true));
+      else if (k === "?") setShortcuts(true);
+      else if (k === "a") {
+        const id = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>("[data-shift-id]")?.dataset.shiftId;
+        const s = id ? find(id) : undefined;
+        if (s) setDialog({ mode: "edit", shift: s });
+        else toast("Tab to a shift first, then press A to assign it.");
+      } else return;
+      e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -221,12 +248,18 @@ function Calendar() {
         title="Calendar"
         description="Every shift across your sites. Drag a shift to move it, or open it to change its scribe, times or notes."
         actions={
-          <ToggleGroup aria-label="Show">
+          <ToggleGroup aria-label="Show" className="max-w-full max-sm:[&_svg]:hidden">
             <ToggleGroupItem pressed={tab === "calendar"} onClick={() => update({ tab: undefined })}>
               <CalendarDays /> Shifts
             </ToggleGroupItem>
             <ToggleGroupItem pressed={tab === "patterns"} onClick={() => update({ tab: "patterns" })}>
               <Repeat /> Regular schedules
+            </ToggleGroupItem>
+            <ToggleGroupItem pressed={tab === "planning"} onClick={() => update({ tab: "planning" })}>
+              <ClipboardList /> Planning
+            </ToggleGroupItem>
+            <ToggleGroupItem pressed={tab === "year"} onClick={() => update({ tab: "year" })}>
+              <Grid3x3 /> Year
             </ToggleGroupItem>
           </ToggleGroup>
         }
@@ -236,6 +269,10 @@ function Calendar() {
         <Skeleton className="h-64" />
       ) : tab === "patterns" ? (
         <PatternsPanel lookups={lookups.data} />
+      ) : tab === "planning" ? (
+        <PlanningPanel lookups={lookups.data} />
+      ) : tab === "year" ? (
+        <YearView onOpenWeek={(week, providerId) => update({ tab: undefined, view: "timeline", date: week, provider: providerId })} />
       ) : (
         <>
           <PublishBar />
@@ -284,6 +321,9 @@ function Calendar() {
               {openShifts.data && openShifts.data.length > 0 && (
                 <span className="bg-warning/15 text-warning-foreground rounded px-1 text-xs tabular-nums">{openShifts.data.length}</span>
               )}
+            </Button>
+            <Button variant="ghost" size="sm" className="hidden sm:pointer-fine:inline-flex" onClick={() => setShortcuts(true)} title="Keyboard shortcuts (?)">
+              <Keyboard /> Shortcuts
             </Button>
             {view === "timeline" && (
               <ToggleGroup aria-label="Rows" className="ml-auto">
@@ -364,7 +404,12 @@ function Calendar() {
               onAdd={(d) => setDialog({ mode: "create", date: d })}
               onPickDay={(d) => update({ view: "day", date: d })}
               onDropShift={(id, d) => void moveShift(id, d)}
-              dayExtra={(d) => <TimeOffStrip day={d} overlay={timeOff.data} className="mt-1" />}
+              dayExtra={(d) => (
+                <>
+                  <TimeOffStrip day={d} overlay={timeOff.data} className="mt-1" />
+                  <DayNotesLine day={d} data={dayNotes.data} onOpen={setNotesDay} className="mt-1" />
+                </>
+              )}
               busy={shifts.isFetching && shifts.isPlaceholderData}
             />
           ) : view === "day" ? (
@@ -376,7 +421,12 @@ function Calendar() {
               actions={actions}
               onAdd={() => setDialog({ mode: "create", date })}
               onDropSite={(id, siteId) => void moveToSite(id, siteId)}
-              extra={Object.values(overlayFor(date, timeOff.data)).some((l) => l.length) ? <TimeOffStrip day={date} overlay={timeOff.data} className="px-3 pt-1.5" /> : undefined}
+              extra={
+                <>
+                  {Object.values(overlayFor(date, timeOff.data)).some((l) => l.length) && <TimeOffStrip day={date} overlay={timeOff.data} className="px-3 pt-1.5" />}
+                  <div className="px-3 pt-1.5"><DayNotesLine day={date} data={dayNotes.data} onOpen={setNotesDay} /></div>
+                </>
+              }
               busy={shifts.isFetching && shifts.isPlaceholderData}
             />
           ) : (
@@ -425,6 +475,8 @@ function Calendar() {
               setClosuresDialog({ date: toLocalFields(s, s.siteTimezone).date, providerId: s.providerId, kind: "provider_out" });
             }}
           />
+          <DayNotesDialog day={notesDay} onClose={() => setNotesDay(null)} />
+          <ShortcutsDialog open={shortcuts} onClose={() => setShortcuts(false)} />
           <ClosuresDialog state={closuresDialog} lookups={lookups.data} onClose={() => setClosuresDialog(null)} />
           <CopyDialog state={copyDialog} onClose={() => setCopyDialog(null)} />
           {printing && (
