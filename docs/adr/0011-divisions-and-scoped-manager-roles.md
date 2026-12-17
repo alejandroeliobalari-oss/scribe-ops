@@ -2,7 +2,7 @@
 
 ScribeAmerica has six Divisions, each managed by a Chief Scribe (one person may run several). A Division groups Providers, not locations: Sites are shared, and a Provider can work different days at different Sites on different schedules, so a Provider's Shifts follow the Provider's Division wherever they happen (Ale, 2026-12-17). A Senior Chief Scribe manages the Chief Scribes and owns site info, the scribe roster, Site Training and provider assignments; a Senior Account Manager oversees everything (Ale, 2026-12-17). Roster had one Admin role, so it now has three manager roles plus Scribe:
 
-- Senior Account Manager and Senior Chief Scribe: every Division, every permission (scheduling, editing directories, settings, the team). Ale is the Senior Chief Scribe; the existing Admin became one in migration 0009.
+- Senior Account Manager and Senior Chief Scribe: every Division, every permission (scheduling, editing directories, settings, the team). Ale is the Senior Chief Scribe; the existing Admin became one in migration 0010.
 - Chief Scribe: scheduling only (Shifts, Weekly Patterns, Open Shifts, approvals, time off, Tasks, metrics), limited to the Providers in their Divisions (at any Site). Directories are read-only; to change a Site, Provider or Scribe (e.g. a provider's schedule changed) they send a Change Request, which becomes a Task and a notification for the senior roles.
 - Scribe: the Scribe Portal only (docs/adr/0009).
 
