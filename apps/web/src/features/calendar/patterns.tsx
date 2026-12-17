@@ -3,14 +3,14 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Pencil, Plus, RefreshCw, Repeat, Trash2 } from "lucide-react";
 import { EmptyState, QueryError } from "@/components/empty-state";
-import { GENERATION_WEEKS, describeRepeat, type CalendarLookups, type GenerateResult, type WeeklyPatternView } from "@scribe-ops/shared";
+import { GENERATION_WEEKS, PATTERN_EXPIRY_NOTICE_DAYS, addDays, describeRepeat, type CalendarLookups, type GenerateResult, type WeeklyPatternView } from "@scribe-ops/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { del, get, post } from "@/lib/api";
 import { liveKey } from "@/lib/live";
-import { formatDay } from "./lib";
+import { formatDay, todayLocal } from "./lib";
 import { PatternDialog, type PatternDialogState } from "./pattern-dialog";
 
 const time12 = (hhmm: string) => {
@@ -101,6 +101,10 @@ export function PatternsPanel({ lookups }: { lookups: CalendarLookups }) {
                       <td className="text-muted-foreground px-4 py-2 whitespace-nowrap">
                         {formatDay(p.validFrom, { month: "short", day: "numeric", year: "numeric" })}
                         {p.validUntil ? ` – ${formatDay(p.validUntil, { month: "short", day: "numeric", year: "numeric" })}` : " onward"}
+                        {p.validUntil && p.validUntil >= todayLocal() && p.validUntil <= addDays(todayLocal(), PATTERN_EXPIRY_NOTICE_DAYS) && (
+                          <Badge variant="warning" className="ml-2" title="No shifts are made after this date. Edit the schedule to extend it.">Ends soon</Badge>
+                        )}
+                        {p.validUntil && p.validUntil < todayLocal() && <Badge variant="secondary" className="ml-2">Ended</Badge>}
                       </td>
                       <td className="px-2 py-1 text-right whitespace-nowrap">
                         <Button variant="ghost" size="icon" aria-label={`Edit regular schedule for ${p.providerName}`} onClick={() => setDialog({ mode: "edit", pattern: p })}>

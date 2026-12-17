@@ -7,14 +7,14 @@ import {
   addDays,
   describeRepeat,
   expandPattern,
-  type CalendarLookups, type GenerateResult, type WeeklyPatternView } from "@scribe-ops/shared";
+  type CalendarLookups, type GenerateResult, type PatternPreview, type WeeklyPatternView } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { patch, post } from "@/lib/api";
-import { errorMessage, formatDay, todayLocal } from "./lib";
+import { errorMessage, formatDay, formatTime, todayLocal } from "./lib";
 import { ScribeOptions } from "./parts";
 import { Field } from "./shift-dialog";
 
@@ -64,10 +64,12 @@ export function PatternDialog({
 }) {
   const [form, setForm] = useState<Form | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<PatternPreview | null>(null);
   const editing = state?.mode === "edit" ? state.pattern : null;
 
   useEffect(() => {
     setError(null);
+    setPreview(null);
     if (!state) return setForm(null);
     if (state.mode === "edit") {
       const p = state.pattern;
@@ -107,15 +109,24 @@ export function PatternDialog({
     onError: (e) => setError(errorMessage(e)),
   });
 
+  const check = useMutation({
+    mutationFn: (body: object) => post<PatternPreview>("/api/patterns/preview", editing ? { ...body, id: editing.id } : body),
+    onSuccess: (r) => setPreview(r),
+    onError: (e) => setError(errorMessage(e)),
+  });
+
   if (!form) return <Dialog open={false} onOpenChange={onClose} />;
-  const set = (p: Partial<Form>) => setForm({ ...form, ...p });
+  const set = (p: Partial<Form>) => {
+    setPreview(null);
+    setForm({ ...form, ...p });
+  };
   const providers = lookups.providers.filter((p) => p.siteIds.includes(form.siteId) || p.id === form.providerId);
   const toggleDay = (d: number) =>
     set({ weekdays: form.weekdays.includes(d) ? form.weekdays.filter((x) => x !== d) : [...form.weekdays, d] });
   const toggleMonthWeek = (w: number) =>
     set({ monthWeeks: form.monthWeeks.includes(w) ? form.monthWeeks.filter((x) => x !== w) : [...form.monthWeeks, w] });
   const monthly = form.repeat === "monthly";
-  const preview = form.weekdays.length && (!monthly || form.monthWeeks.length) ? nextDates(form) : [];
+  const nextOnes = form.weekdays.length && (!monthly || form.monthWeeks.length) ? nextDates(form) : [];
 
   return (
     <Dialog open={!!state} onOpenChange={(o) => !o && onClose()} aria-labelledby="pattern-dialog-title">
@@ -133,7 +144,7 @@ export function PatternDialog({
           if (!form.providerId) return setError("Pick a provider.");
           if (!form.weekdays.length) return setError("Pick at least one day.");
           if (monthly && !form.monthWeeks.length) return setError("Pick which weeks of the month.");
-          save.mutate({
+          const body = {
             ...repeatFields(form),
             siteId: form.siteId,
             providerId: form.providerId,
@@ -143,7 +154,10 @@ export function PatternDialog({
             endTime: form.endTime,
             validFrom: form.validFrom,
             validUntil: form.validUntil || null,
-          });
+          };
+          // Pattern change preview (SCH11): show what saving does to future shifts, then save.
+          if (!preview) check.mutate(body);
+          else save.mutate(body);
         }}
       >
         <div className="grid gap-3 sm:grid-cols-2">
@@ -190,10 +204,10 @@ export function PatternDialog({
             ))}
           </ToggleGroup>
         </div>
-        {preview.length > 0 && (
+        {nextOnes.length > 0 && (
           <p className="text-muted-foreground -mt-1 text-xs" aria-live="polite">
             {describeRepeat({ ...repeatFields(form), weekdays: form.weekdays })}. Next:{" "}
-            {preview.map((d) => formatDay(d, { weekday: "short", month: "short", day: "numeric" })).join(", ")}
+            {nextOnes.map((d) => formatDay(d, { weekday: "short", month: "short", day: "numeric" })).join(", ")}
             {form.repeat !== "1" && form.repeat !== "monthly" && " (weeks counted from the From date)"}
           </p>
         )}
@@ -220,12 +234,50 @@ export function PatternDialog({
             <Input id="pf-until" type="date" value={form.validUntil} min={form.validFrom} onChange={(e) => set({ validUntil: e.target.value })} />
           </Field>
         </div>
+        {preview && <PreviewList preview={preview} />}
         {error && <p className="text-destructive text-sm" role="alert">{error}</p>}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-          <Button type="submit" loading={save.isPending}>{editing ? "Save schedule" : "Create schedule"}</Button>
+          {preview ? (
+            <Button type="submit" loading={save.isPending}>{editing ? "Save schedule" : "Create schedule"}</Button>
+          ) : (
+            <Button type="submit" loading={check.isPending}>Review changes</Button>
+          )}
         </DialogFooter>
       </form>
     </Dialog>
+  );
+}
+
+const CHANGE_LABEL = { add: "Add", move: "Move", remove: "Remove", reassign: "Reassign" } as const;
+
+/** What saving will do to future shifts, before anything changes. */
+function PreviewList({ preview }: { preview: PatternPreview }) {
+  const tz = preview.timezone;
+  const count = (c: keyof typeof CHANGE_LABEL) => preview.items.filter((i) => i.change === c).length;
+  const t = (x?: { startsAt: string; endsAt: string; scribeName: string | null }) =>
+    x ? `${formatTime(x.startsAt, tz)}–${formatTime(x.endsAt, tz)}${x.scribeName ? `, ${x.scribeName}` : ", open"}` : "";
+  const parts = (["add", "move", "reassign", "remove"] as const).filter((c) => count(c)).map((c) => `${count(c)} ${CHANGE_LABEL[c].toLowerCase()}`);
+  return (
+    <div className="bg-muted/50 grid gap-2 rounded-md p-3 text-sm" aria-live="polite">
+      <p className="font-medium">{parts.length ? `Saving will: ${parts.join(", ")}` : "Saving won't change any future shifts."}</p>
+      {preview.items.length > 0 && (
+        <ul className="max-h-48 divide-y overflow-auto rounded border bg-background text-xs">
+          {preview.items.map((i, n) => (
+            <li key={n} className="grid grid-cols-[5.5rem_4.5rem_1fr] gap-2 px-2 py-1">
+              <span className="tabular-nums">{formatDay(i.date, { weekday: "short", month: "short", day: "numeric" })}</span>
+              <span className={i.change === "remove" ? "text-destructive font-medium" : i.change === "add" ? "text-success font-medium" : "font-medium"}>{CHANGE_LABEL[i.change]}</span>
+              <span className="text-muted-foreground">
+                {i.before && i.after ? `${t(i.before)} → ${t(i.after)}` : t(i.after ?? i.before)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {preview.closedDays.length > 0 && (
+        <p className="text-muted-foreground text-xs">Skipped for holidays or closures: {preview.closedDays.map((d) => formatDay(d, { month: "short", day: "numeric" })).join(", ")}.</p>
+      )}
+      {preview.keptExceptions > 0 && <p className="text-muted-foreground text-xs">{preview.keptExceptions} shifts you changed by hand keep their changes.</p>}
+    </div>
   );
 }
