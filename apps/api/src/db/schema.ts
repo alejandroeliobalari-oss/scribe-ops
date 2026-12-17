@@ -459,7 +459,7 @@ export const emailOutbox = sqliteTable(
     id: id(),
     orgId: orgId(),
     kind: text("kind", {
-      enum: ["manual", "provider_notice", "shift_reminder", "booking_invite", "pickup_email", "open_shift_digest", "segment_message", "provider_preview", "clinic_notice", "notification"],
+      enum: ["manual", "provider_notice", "shift_reminder", "booking_invite", "pickup_email", "open_shift_digest", "segment_message", "provider_preview", "clinic_notice", "notification", "provider_pulse"],
     }).notNull(),
     toEmail: text("to_email").notNull(),
     toName: text("to_name"),
@@ -1168,6 +1168,32 @@ export const attendanceSettings = sqliteTable("attendance_settings", {
   reconcileMinutes: integer("reconcile_minutes").notNull().default(30),
   probationDays: integer("probation_days").notNull().default(90),
   stalledDays: integer("stalled_days").notNull().default(14),
+  /** Clock-ins with no scheduled Shift wait for a manager before they count. Off (Ale, 2026-12-17): they count at once and are listed for review. */
+  freeClockApproval: integer("free_clock_approval", { mode: "boolean" }).notNull().default(false),
+  /** The starter Requirement Types and Time Codes were added once; deleting them all doesn't bring them back. */
+  requirementsSeeded: integer("requirements_seeded", { mode: "boolean" }).notNull().default(false),
+  timeCodesSeeded: integer("time_codes_seeded", { mode: "boolean" }).notNull().default(false),
+});
+
+/**
+ * Time Code: a kind of clock-in an admin defines (Ale, 2026-12-17), e.g. Clinic, Training,
+ * Staff meeting, Compliance training. "shift" codes attach to a scheduled Shift (Training ones
+ * to Training Shifts); "free" codes are clocked any time. providerIds limits a code to some
+ * Providers ([] = any). workdayCode is the matching Workday time code, for the payroll export.
+ */
+export const timeCodes = sqliteTable("time_codes", {
+  id: id(),
+  orgId: orgId(),
+  name: text("name").notNull(),
+  workdayCode: text("workday_code"),
+  kind: text("kind", { enum: ["shift", "free"] }).notNull(),
+  forTraining: integer("for_training", { mode: "boolean" }).notNull().default(false),
+  /** Check the phone's location against the Site (off for e.g. precharting or online training). */
+  checkLocation: integer("check_location", { mode: "boolean" }).notNull().default(true),
+  providerIds: text("provider_ids", { mode: "json" }).$type<string[]>().notNull().default([]),
+  active: integer("active", { mode: "boolean" }).notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: createdAt(),
 });
 
 /**
@@ -1180,8 +1206,17 @@ export const attendanceRecords = sqliteTable(
   {
     id: id(),
     orgId: orgId(),
-    shiftId: text("shift_id").notNull().references(() => shifts.id, { onDelete: "cascade" }),
+    /** Null for a free clock-in (a Time Code not tied to a Shift, e.g. a staff meeting). */
+    shiftId: text("shift_id").references(() => shifts.id, { onDelete: "cascade" }),
     scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    timeCodeId: text("time_code_id").references(() => timeCodes.id, { onDelete: "set null" }),
+    /** Optional Provider for a free clock-in. */
+    providerId: text("provider_id").references(() => providers.id, { onDelete: "set null" }),
+    /** Org-local date the time was worked. */
+    workDate: text("work_date"),
+    /** Free clock-ins: pending until a manager approves (Settings > Attendance); null = no approval needed. */
+    approval: text("approval", { enum: ["pending", "approved", "denied"] }),
+    approvedBy: text("approved_by").references(() => users.id, { onDelete: "set null" }),
     clockInAt: text("clock_in_at"),
     clockOutAt: text("clock_out_at"),
     inDistanceM: integer("in_distance_m"),
@@ -1196,7 +1231,7 @@ export const attendanceRecords = sqliteTable(
     markedAt: text("marked_at"),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("attendance_shift_uq").on(t.shiftId), index("attendance_org_scribe_idx").on(t.orgId, t.scribeId)],
+  (t) => [uniqueIndex("attendance_shift_uq").on(t.shiftId), index("attendance_org_scribe_idx").on(t.orgId, t.scribeId, t.workDate)],
 );
 
 /** Overtime Approval (TIM4): a Shift assignment that crosses the overtime limit waits for a senior role. */

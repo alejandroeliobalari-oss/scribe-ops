@@ -44,6 +44,8 @@ export const AttendanceSettings = z.object({
   probationDays: z.number().int().min(7).max(365),
   /** Onboarding pipeline: a Scribe in one stage longer than this is flagged as stalled. */
   stalledDays: z.number().int().min(3).max(120),
+  /** Clock-ins with no scheduled Shift wait for a manager's approval before they count. */
+  freeClockApproval: z.boolean(),
 });
 export type AttendanceSettings = z.infer<typeof AttendanceSettings>;
 
@@ -56,7 +58,51 @@ export const DEFAULT_ATTENDANCE_SETTINGS: AttendanceSettings = {
   reconcileMinutes: 30,
   probationDays: 90,
   stalledDays: 14,
+  freeClockApproval: false,
 };
+
+// ---------------------------------------------------------------------------
+// Time Codes: kinds of clock-in an admin defines (Ale, 2026-12-17)
+
+export const TimeCodeInput = z.object({
+  name: patientSafe(z.string().trim().min(1).max(60)),
+  /** The matching Workday time code, used as a payroll export column. */
+  workdayCode: z.string().trim().max(40).nullable(),
+  /** shift: attaches to a scheduled Shift; free: clocked any time (staff meeting, compliance training). */
+  kind: z.enum(["shift", "free"]),
+  /** Shift codes only: used for Training Shifts instead of regular ones. */
+  forTraining: z.boolean(),
+  checkLocation: z.boolean(),
+  /** Limit to these Providers; [] = any Provider. */
+  providerIds: z.array(z.string().min(1)).max(200),
+  active: z.boolean(),
+});
+export type TimeCodeInput = z.infer<typeof TimeCodeInput>;
+export interface TimeCode extends TimeCodeInput {
+  id: string;
+}
+
+export const STARTER_TIME_CODES: TimeCodeInput[] = [
+  { name: "Clinic", workdayCode: null, kind: "shift", forTraining: false, checkLocation: true, providerIds: [], active: true },
+  { name: "Training", workdayCode: null, kind: "shift", forTraining: true, checkLocation: true, providerIds: [], active: true },
+  { name: "Staff meeting", workdayCode: null, kind: "free", forTraining: false, checkLocation: false, providerIds: [], active: true },
+  { name: "Compliance training", workdayCode: null, kind: "free", forTraining: false, checkLocation: false, providerIds: [], active: true },
+  { name: "Precharting", workdayCode: null, kind: "free", forTraining: false, checkLocation: false, providerIds: [], active: true },
+];
+
+/**
+ * The code a Shift clock-in uses: the first active shift code for its kind (training or
+ * regular) that covers the Provider, preferring one limited to that Provider.
+ */
+export function timeCodeForShift(codes: readonly TimeCode[], providerId: string, training: boolean): TimeCode | null {
+  const fits = codes.filter((c) => c.active && c.kind === "shift" && c.forTraining === training && (!c.providerIds.length || c.providerIds.includes(providerId)));
+  return fits.find((c) => c.providerIds.length) ?? fits[0] ?? null;
+}
+
+/** Free codes a Scribe may clock in to, optionally for one Provider. */
+export function freeTimeCodes(codes: readonly TimeCode[]): TimeCode[] {
+  return codes.filter((c) => c.active && c.kind === "free");
+}
 
 // ---------------------------------------------------------------------------
 // Clock in and out (TIM1) and lateness (TIM2)
@@ -76,6 +122,9 @@ export const ATTENDANCE_STATUS_LABELS: Record<AttendanceStatus | "missing" | "up
 
 /** The phone's position, sent once with a clock tap; the API keeps only the distance. */
 export const ClockInput = z.object({
+  /** Free clock-ins only: which Time Code, and optionally which Provider. */
+  timeCodeId: z.string().min(1).optional(),
+  providerId: z.string().min(1).optional(),
   latitude: z.number().min(-90).max(90).optional(),
   longitude: z.number().min(-180).max(180).optional(),
   /** The phone said no, or has no location: allowed unless the Site requires it. */
@@ -148,11 +197,42 @@ export interface PortalClockShift {
   status: AttendanceStatus | null;
   /** The Site has a location saved, so the phone's location is asked for. */
   siteHasLocation: boolean;
+  timeCodeName: string | null;
+}
+/** An open or recent free clock-in (no Shift). */
+export interface PortalFreeClock {
+  id: string;
+  timeCodeName: string;
+  providerName: string | null;
+  clockInAt: string;
+  clockOutAt: string | null;
+  approval: "pending" | "approved" | "denied" | null;
 }
 export interface PortalClock {
   mode: ClockInMode;
   shifts: PortalClockShift[];
+  /** Codes the Scribe can clock in to without a Shift. */
+  freeCodes: { id: string; name: string; providerIds: string[] }[];
+  /** Providers the Scribe works with, for codes limited to some Providers. */
+  providers: { id: string; name: string }[];
+  free: PortalFreeClock[];
 }
+
+/** A free clock-in waiting for (or given) a manager's approval. */
+export interface FreeClockView {
+  id: string;
+  scribeId: string;
+  scribeName: string;
+  timeCodeName: string;
+  providerName: string | null;
+  workDate: string;
+  clockInAt: string;
+  clockOutAt: string | null;
+  hours: number;
+  approval: "pending" | "approved" | "denied" | null;
+}
+
+export const FreeClockDecisionInput = z.object({ approve: z.boolean() });
 
 /** One row on the Attendance page (Today and history). */
 export interface AttendanceRow {
@@ -200,7 +280,10 @@ export const HOURS_SOURCE_LABELS: Record<HoursSource, string> = {
 
 /** One Shift's facts going into the timesheet. Times are UTC ISO. */
 export interface TimesheetInput {
+  /** The Shift, or the free clock-in's record id prefixed "free:". */
   shiftId: string;
+  timeCode: string | null;
+  workdayCode: string | null;
   scribeId: string;
   scribeName: string;
   employeeId: string | null;
@@ -297,6 +380,8 @@ export const TIMESHEET_COLUMNS = [
   "Date",
   "Site",
   "Provider",
+  "Time code",
+  "Workday code",
   "Scheduled start",
   "Scheduled end",
   "Clock in",
@@ -321,8 +406,10 @@ export function timesheetRows(lines: readonly TimesheetLine[]): (string | number
     l.date,
     l.siteName,
     l.providerName,
-    clockTime(l.startsAt, l.timezone),
-    clockTime(l.endsAt, l.timezone),
+    l.timeCode ?? "",
+    l.workdayCode ?? "",
+    l.shiftId.startsWith("free:") ? "" : clockTime(l.startsAt, l.timezone),
+    l.shiftId.startsWith("free:") ? "" : clockTime(l.endsAt, l.timezone),
     l.source === "correction" ? (l.correctedIn ?? "") : clockTime(l.clockInAt, l.timezone),
     l.source === "correction" ? (l.correctedOut ?? "") : clockTime(l.clockOutAt, l.timezone),
     l.hours,
@@ -346,7 +433,8 @@ export const TimesheetQuery = z.object({ start: isoDate.optional(), end: isoDate
 
 /** Reconciliation (TIM5): Shifts whose clocked hours differ from the schedule by more than `minutes`, or that nobody clocked. */
 export function reconcile(lines: readonly TimesheetLine[], minutes: number): TimesheetLine[] {
-  return lines.filter((l) => l.source === "scheduled" || Math.abs(l.differenceMinutes) > minutes);
+  // Clock-ins with no Shift count at once and are listed here for review (Ale, 2026-12-17).
+  return lines.filter((l) => l.source === "scheduled" || l.shiftId.startsWith("free:") || Math.abs(l.differenceMinutes) > minutes);
 }
 
 // ---------------------------------------------------------------------------

@@ -20,6 +20,9 @@
  *   POST   /time-off/preview          { startDate, endDate } what a request would do (OFF1)
  *   GET    /time-off/rules            notice and Call-out windows, upcoming blackouts
  */
+import { flagOn } from "../ops/flags";
+import { preferenceUpdated } from "@scribe-ops/shared";
+import { lastShiftEndWith } from "../attendance/providers";
 import { Hono, type Context } from "hono";
 import { and, asc, desc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
 import {
@@ -197,11 +200,14 @@ export const portalExtraRoutes = new Hono<AppEnv>()
       .limit(1)
       .get();
     if (!next) return c.json(null);
-    const documents = await d
-      .select({ id: docs.id, fileName: docs.fileName, sizeBytes: docs.sizeBytes })
+    const rawDocs = await d
+      .select({ id: docs.id, fileName: docs.fileName, sizeBytes: docs.sizeBytes, createdAt: docs.createdAt })
       .from(docs)
       .where(and(eq(docs.orgId, c.var.user.orgId), eq(docs.providerId, next.providerId)))
       .orderBy(desc(docs.createdAt));
+    // "Updated" badge (PRO3, workstream 7): changed since my last finished Shift with this Provider.
+    const lastWith = (await flagOn(c, "provider_tools")) ? await lastShiftEndWith(d, c.var.user.orgId, scribeId, next.providerId) : undefined;
+    const documents = rawDocs.map(({ createdAt, ...doc }) => (lastWith === undefined ? doc : { ...doc, updated: preferenceUpdated(createdAt, lastWith, Date.now()) }));
     const out: PrepCard = {
       shiftId: next.shiftId,
       startsAt: next.startsAt,

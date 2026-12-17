@@ -7,3 +7,4 @@ import "../notifications/subscribers";
 import "../time-off/subscribers";
 import "../shifts/publishing";
 import "../notifications/clinic";
+import "../attendance/overtime";

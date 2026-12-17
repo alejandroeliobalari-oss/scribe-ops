@@ -153,6 +153,15 @@ export const NOTIFICATION_KINDS = [
   "swap",
   /** A manager asked standby Scribes to take a Shift. */
   "standby_call",
+  // Attendance, people and providers (workstream 7, docs/adr/0018)
+  /** A Scribe hasn't clocked in to a Shift that started. To the Shift's managers. */
+  "missing_clock_in",
+  /** A badge, training or screening expires soon or has expired. To the Scribe and senior roles. */
+  "requirement_expiring",
+  /** A probation review date has come. To senior roles. */
+  "probation_review",
+  /** Onboarding: a Scribe is stalled in a stage, or a Last Day Available started offboarding. */
+  "people_followup",
 ] as const;
 export const NotificationKind = z.enum(NOTIFICATION_KINDS);
 export type NotificationKind = z.infer<typeof NotificationKind>;

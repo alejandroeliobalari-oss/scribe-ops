@@ -1,8 +1,13 @@
 CREATE TABLE `attendance_records` (
 	`id` text PRIMARY KEY NOT NULL,
 	`org_id` text NOT NULL,
-	`shift_id` text NOT NULL,
+	`shift_id` text,
 	`scribe_id` text NOT NULL,
+	`time_code_id` text,
+	`provider_id` text,
+	`work_date` text,
+	`approval` text,
+	`approved_by` text,
 	`clock_in_at` text,
 	`clock_out_at` text,
 	`in_distance_m` integer,
@@ -18,11 +23,14 @@ CREATE TABLE `attendance_records` (
 	FOREIGN KEY (`org_id`) REFERENCES `orgs`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`shift_id`) REFERENCES `shifts`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`scribe_id`) REFERENCES `scribes`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`time_code_id`) REFERENCES `time_codes`(`id`) ON UPDATE no action ON DELETE set null,
+	FOREIGN KEY (`provider_id`) REFERENCES `providers`(`id`) ON UPDATE no action ON DELETE set null,
+	FOREIGN KEY (`approved_by`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE set null,
 	FOREIGN KEY (`marked_by`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE set null
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `attendance_shift_uq` ON `attendance_records` (`shift_id`);--> statement-breakpoint
-CREATE INDEX `attendance_org_scribe_idx` ON `attendance_records` (`org_id`,`scribe_id`);--> statement-breakpoint
+CREATE INDEX `attendance_org_scribe_idx` ON `attendance_records` (`org_id`,`scribe_id`,`work_date`);--> statement-breakpoint
 CREATE TABLE `attendance_settings` (
 	`org_id` text PRIMARY KEY NOT NULL,
 	`clock_in_mode` text DEFAULT 'note_location' NOT NULL,
@@ -33,6 +41,9 @@ CREATE TABLE `attendance_settings` (
 	`reconcile_minutes` integer DEFAULT 30 NOT NULL,
 	`probation_days` integer DEFAULT 90 NOT NULL,
 	`stalled_days` integer DEFAULT 14 NOT NULL,
+	`free_clock_approval` integer DEFAULT false NOT NULL,
+	`requirements_seeded` integer DEFAULT false NOT NULL,
+	`time_codes_seeded` integer DEFAULT false NOT NULL,
 	FOREIGN KEY (`org_id`) REFERENCES `orgs`(`id`) ON UPDATE no action ON DELETE no action
 );
 --> statement-breakpoint
@@ -129,6 +140,21 @@ CREATE TABLE `scribe_requirements` (
 --> statement-breakpoint
 CREATE UNIQUE INDEX `scribe_requirement_uq` ON `scribe_requirements` (`scribe_id`,`type_id`);--> statement-breakpoint
 CREATE INDEX `scribe_requirements_expiry_idx` ON `scribe_requirements` (`org_id`,`expires_on`);--> statement-breakpoint
+CREATE TABLE `time_codes` (
+	`id` text PRIMARY KEY NOT NULL,
+	`org_id` text NOT NULL,
+	`name` text NOT NULL,
+	`workday_code` text,
+	`kind` text NOT NULL,
+	`for_training` integer DEFAULT false NOT NULL,
+	`check_location` integer DEFAULT true NOT NULL,
+	`provider_ids` text DEFAULT '[]' NOT NULL,
+	`active` integer DEFAULT true NOT NULL,
+	`sort_order` integer DEFAULT 0 NOT NULL,
+	`created_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')) NOT NULL,
+	FOREIGN KEY (`org_id`) REFERENCES `orgs`(`id`) ON UPDATE no action ON DELETE no action
+);
+--> statement-breakpoint
 CREATE TABLE `training_shifts` (
 	`shift_id` text PRIMARY KEY NOT NULL,
 	`org_id` text NOT NULL,
