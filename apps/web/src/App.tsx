@@ -16,6 +16,9 @@ import { ViewAsBanner } from "@/features/admin-tools/view-as-banner";
 const CalendarPage = lazy(() => import("@/routes/admin/calendar").then((m) => ({ default: m.CalendarPage })));
 const AdminOpenShiftsPage = lazy(() => import("@/routes/admin/open-shifts").then((m) => ({ default: m.AdminOpenShiftsPage })));
 const ScribesPage = lazy(() => import("@/routes/admin/scribes").then((m) => ({ default: m.ScribesPage })));
+const ScribeProfilePage = lazy(() => import("@/routes/admin/scribe-profile").then((m) => ({ default: m.ScribeProfilePage })));
+const ChangeRequestsPage = lazy(() => import("@/routes/admin/change-requests").then((m) => ({ default: m.ChangeRequestsPage })));
+const PortalDirectoryPage = lazy(() => import("@/portal/directory").then((m) => ({ default: m.DirectoryPage })));
 const ProvidersPage = lazy(() => import("@/routes/admin/providers").then((m) => ({ default: m.ProvidersPage })));
 const SitesPage = lazy(() => import("@/routes/admin/sites").then((m) => ({ default: m.SitesPage })));
 const MeetingsPage = lazy(() => import("@/routes/admin/meetings").then((m) => ({ default: m.MeetingsPage })));
@@ -103,6 +106,7 @@ export function App() {
                   <Route path="time-off" element={<PortalTimeOffPage />} />
                   <Route path="time-card" element={<PortalTimeCardPage />} />
                   <Route path="me" element={<PortalMePage />} />
+                  <Route path="scribes" element={<PortalDirectoryPage />} />
                   <Route path="install" element={<PortalInstallPage />} />
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </Route>
@@ -117,6 +121,8 @@ export function App() {
                 <Route path="review" element={<ReviewPage />} />
                 <Route path="tasks" element={<TasksPage />} />
                 <Route path="scribes" element={<ScribesPage />} />
+                <Route path="scribes/:id" element={<ScribeProfilePage />} />
+                <Route path="change-requests" element={<ChangeRequestsPage />} />
                 <Route path="providers" element={<ProvidersPage />} />
                 <Route path="sheets" element={<SheetsPage />} />
                 <Route path="sites" element={<SitesPage />} />

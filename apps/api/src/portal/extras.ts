@@ -3,7 +3,7 @@
  * JSON for the future phone apps (docs/adr/0009). Every route acts on the signed-in Scribe.
  *
  *   GET    /profile                   my contact details, preferences and calendar feed URL
- *   PATCH  /profile                   { phone, personalEmail } (POR5)
+ *   PATCH  /profile                   { phone, personalEmail, phoneHidden? } (POR5; phoneHidden: docs/adr/0023)
  *   PUT    /preferences               ScribePreferences (POR3)
  *   POST   /calendar-feed             turn on, or reset, my private calendar feed (POR1)
  *   DELETE /calendar-feed             turn it off
@@ -19,6 +19,8 @@
  *   DELETE /unavailability/:id
  *   POST   /time-off/preview          { startDate, endDate } what a request would do (OFF1)
  *   GET    /time-off/rules            notice and Call-out windows, upcoming blackouts
+ *   GET    /directory                 active colleagues, nothing personal (scribe_profiles flag, docs/adr/0023)
+ *   GET    /on-file                   everything on file about me, read-only (scribe_profiles flag)
  */
 import { flagOn } from "../ops/flags";
 import { preferenceUpdated } from "@scribe-ops/shared";
@@ -51,6 +53,7 @@ import { setActivity } from "../activity/middleware";
 import { shiftLabel } from "../activity/record";
 import { getScheduleSettings } from "../shifts/warnings";
 import { previewTimeOff } from "../time-off/service";
+import { portalDirectory, portalOnFile } from "../scribe-profiles/service";
 import { getTimeOffRules, listBlackouts } from "./rules";
 import type { AppEnv } from "../env";
 import { published } from "../shifts/published";
@@ -70,7 +73,7 @@ export const feedUrl = (apiUrl: string, token: string) => `${apiUrl.replace(/\/$
 
 async function profile(c: C, scribeId: string): Promise<PortalProfile | null> {
   const s = await db(c.env.DB)
-    .select({ name: scribes.name, workEmail: scribes.workEmail, phone: scribes.phone, personalEmail: scribes.personalEmail, preferences: scribes.preferences, token: scribes.calendarFeedToken })
+    .select({ name: scribes.name, workEmail: scribes.workEmail, phone: scribes.phone, phoneHidden: scribes.phoneHidden, personalEmail: scribes.personalEmail, preferences: scribes.preferences, token: scribes.calendarFeedToken })
     .from(scribes)
     .where(and(eq(scribes.id, scribeId), eq(scribes.orgId, c.var.user.orgId)))
     .get();
@@ -79,6 +82,7 @@ async function profile(c: C, scribeId: string): Promise<PortalProfile | null> {
     name: s.name,
     workEmail: s.workEmail,
     phone: s.phone,
+    phoneHidden: s.phoneHidden,
     personalEmail: s.personalEmail,
     preferences: parsePreferences(s.preferences),
     calendarFeedUrl: s.token ? feedUrl(c.env.API_URL, s.token) : null,
@@ -110,6 +114,17 @@ const hoursOf = (s: { startsAt: string; endsAt: string }) => Math.max(0, Date.pa
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 export const portalExtraRoutes = new Hono<AppEnv>()
+  // ---- Scribe directory and what's on file (docs/adr/0023) -------------------
+  .get("/directory", async (c) => {
+    if (!me(c) || !(await flagOn(c, "scribe_profiles"))) return notFound(c);
+    return c.json(await portalDirectory(c.env, c.var.user.orgId, me(c)));
+  })
+  .get("/on-file", async (c) => {
+    const scribeId = me(c);
+    if (!scribeId || !(await flagOn(c, "scribe_profiles"))) return notFound(c);
+    const p = await portalOnFile(c.env, c.var.user.orgId, scribeId);
+    return p ? c.json(p) : notFound(c);
+  })
   // ---- Profile, preferences and calendar feed -------------------------------
   .get("/profile", async (c) => {
     const scribeId = me(c);
@@ -123,7 +138,7 @@ export const portalExtraRoutes = new Hono<AppEnv>()
     const input = PortalProfileInput.parse(await c.req.json());
     await db(c.env.DB)
       .update(scribes)
-      .set({ phone: input.phone || null, personalEmail: input.personalEmail || null })
+      .set({ phone: input.phone || null, personalEmail: input.personalEmail || null, ...(input.phoneHidden !== undefined ? { phoneHidden: input.phoneHidden } : {}) })
       .where(and(eq(scribes.id, scribeId), eq(scribes.orgId, c.var.user.orgId)));
     setActivity(c, { entityId: scribeId });
     live(c, scribeId);

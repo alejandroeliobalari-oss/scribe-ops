@@ -50,6 +50,8 @@ export const FEATURE_FLAGS = [
   { key: "people_tools", label: "People tools", description: "Training schedule, onboarding board, requirement expiry, offboarding checklist, manager notes, skills, retention risk and probation reviews.", defaultOn: false, audience: "managers" },
   { key: "provider_tools", label: "Provider tools", description: "Provider onboarding checklist, needed skills, read-only schedule links, and an Updated badge on preference sheets for scribes.", defaultOn: false, audience: "everyone" },
   { key: "provider_pulse", label: "Provider pulse", description: "Emails each provider a one-question monthly rating link on the 1st.", defaultOn: false, audience: "managers", orgOnly: true },
+  // Scribe directory and profiles (docs/adr/0023)
+  { key: "scribe_profiles", label: "Scribe profiles and change requests", description: "Scribes belong to one or more divisions, get a full profile page; Chief Scribes edit their divisions' scribes and send change requests for others; scribes get a directory with phones and see what's on file.", defaultOn: false, audience: "everyone" },
 ] as const satisfies readonly FeatureFlagDef[];
 
 export type FeatureFlagKey = (typeof FEATURE_FLAGS)[number]["key"];

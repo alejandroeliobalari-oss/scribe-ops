@@ -1,13 +1,17 @@
 /**
  * Scribe directory (admin only): contact details incl. personal email and phone, Last Day Available,
  * and the Site Training editor. Owned by workstream: Directories, documents and metrics.
+ * With the scribe_profiles flag (docs/adr/0023): Divisions column and filter, a link to each
+ * Scribe's profile, Chief Scribes edit their own division's Scribes, and for anyone else the
+ * same form sends a Scribe Change Request to that division's Chief Scribe.
  */
 import { ExportButton } from "@/features/export/export-button";
 import { useEffect, useMemo, useState } from "react";
 import { useUrlSelection } from "@/features/admin-tools/use-url-selection";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Plus, Users, X } from "lucide-react";
-import type { DirectoryScribe, ScribeUpdate } from "@scribe-ops/shared";
+import { IdCard, Plus, Send, Users, X } from "lucide-react";
+import { Link } from "react-router";
+import { canSetScribeDivision, scribeChangeLines, scribeChangesFrom, type DirectoryScribe, type DivisionView, type ScribeChangeSet, type ScribeUpdate } from "@scribe-ops/shared";
 import { PageHeader } from "@/components/placeholder-page";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -28,7 +32,11 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { NativeSelect } from "@/components/ui/native-select";
 import { NotInSheetBadge, SheetButton, SheetProvenance, useSheetFlags } from "@/features/sheets/shared";
 import { ScribeSummaryButton } from "@/features/reports/scribe-summary";
-import { useCan } from "@/lib/auth";
+import { useCan, useMe } from "@/lib/auth";
+import { useFlag } from "@/lib/flags";
+import { useDivisions } from "@/features/team/team-settings";
+import { useCanEditScribe, useChangeRequests, useSendChangeRequest } from "@/features/scribe-profiles/api";
+import { SendChangeRequestDialog } from "@/features/scribe-profiles/change-requests";
 import { SuggestChangeButton } from "@/features/team/change-request";
 import { ScribePeoplePanel } from "@/features/people/scribe-panel";
 
@@ -44,15 +52,26 @@ export function ScribesPage() {
   const [selection, setSelection] = useState<Selection>(null);
   useUrlSelection((id) => setSelection({ mode: "edit", id }));
   const canEdit = useCan("edit_directory");
+  const me = useMe();
+  const profilesOn = useFlag("scribe_profiles");
+  const divisions = useDivisions();
+  const inbox = useChangeRequests("inbox");
+  // "all", "mine" (a Chief Scribe's divisions), "none" (no division) or a division id.
+  const [division, setDivision] = useState("all");
+  const divisionName = useMemo(() => new Map((divisions.data ?? []).map((d) => [d.id, d.name])), [divisions.data]);
 
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();
+    const mine = new Set(me.divisionIds ?? []);
     return (scribes.data ?? []).filter(
       (s) =>
         (showInactive || s.active) &&
+        (!profilesOn ||
+          division === "all" ||
+          (division === "mine" ? s.divisionIds.some((d) => mine.has(d)) : division === "none" ? !s.divisionIds.length : s.divisionIds.includes(division))) &&
         (!needle || [s.name, s.workEmail, s.personalEmail ?? "", s.phone ?? ""].some((v) => v.toLowerCase().includes(needle))),
     );
-  }, [scribes.data, q, showInactive]);
+  }, [scribes.data, q, showInactive, profilesOn, division, me.divisionIds]);
   const selected = selection?.mode === "edit" ? scribes.data?.find((s) => s.id === selection.id) : undefined;
 
   return (
@@ -62,7 +81,9 @@ export function ScribesPage() {
         description={
           canEdit
             ? "Contact details, Last Day Available and Site Training. Scribes never see this page."
-            : "Contact details, Last Day Available and Site Training. Open a scribe to suggest a change to the Senior Chief Scribe."
+            : profilesOn
+              ? "Every scribe, in every division. You edit the scribes in your divisions; for anyone else, edit them and send the change to their chief scribe."
+              : "Contact details, Last Day Available and Site Training. Open a scribe to suggest a change to the Senior Chief Scribe."
         }
         actions={
           canEdit ? (
@@ -78,8 +99,32 @@ export function ScribesPage() {
           )
         }
       />
+      {profilesOn && !!inbox.data?.length && (
+        <Alert>
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              {inbox.data.length === 1 ? "1 change request is" : `${inbox.data.length} change requests are`} waiting for you.
+            </span>
+            <Button size="sm" variant="outline" asChild>
+              <Link to="/change-requests">Review</Link>
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
       <div className="flex flex-wrap items-center gap-3">
         <SearchInput value={q} onChange={setQ} placeholder="Search name, email or phone" />
+        {profilesOn && (
+          <NativeSelect aria-label="Division" className="w-auto" value={division} onChange={(e) => setDivision(e.target.value)}>
+            <option value="all">All divisions</option>
+            {!!me.divisionIds?.length && <option value="mine">My divisions</option>}
+            {(divisions.data ?? []).map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+            <option value="none">No division</option>
+          </NativeSelect>
+        )}
         <label className="text-muted-foreground flex items-center gap-2 text-sm">
           <Checkbox checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />
           Show inactive
@@ -109,6 +154,7 @@ export function ScribesPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Name</TableHead>
+                    {profilesOn && <TableHead>Division</TableHead>}
                     <TableHead className="hidden md:table-cell">Personal email</TableHead>
                     <TableHead className="hidden 2xl:table-cell">Phone</TableHead>
                     <TableHead>Site Training</TableHead>
@@ -137,6 +183,15 @@ export function ScribesPage() {
                         </div>
                         <div className="text-muted-foreground text-xs">{s.workEmail}</div>
                       </TableCell>
+                      {profilesOn && (
+                        <TableCell className="whitespace-nowrap">
+                          {s.divisionIds.length ? (
+                            s.divisionIds.map((d) => divisionName.get(d) ?? "…").sort().join(", ")
+                          ) : (
+                            <span className="text-muted-foreground">None</span>
+                          )}
+                        </TableCell>
+                      )}
                       <TableCell className="hidden max-w-48 truncate md:table-cell" title={s.personalEmail ?? undefined}>
                         {s.personalEmail ?? <span className="text-warning-foreground">Missing</span>}
                       </TableCell>
@@ -153,10 +208,10 @@ export function ScribesPage() {
           </CardContent>
         </Card>
 
-        {selection?.mode === "new" && <ScribeForm key="new" onDone={(id) => setSelection(id ? { mode: "edit", id } : null)} />}
+        {selection?.mode === "new" && <ScribeForm key="new" divisions={divisions.data} onDone={(id) => setSelection(id ? { mode: "edit", id } : null)} />}
         {selected && (
           <div className="space-y-4">
-            <ScribeForm key={selected.id} scribe={selected} onDone={() => setSelection(null)} />
+            <ScribeForm key={selected.id} scribe={selected} divisions={divisions.data} onDone={() => setSelection(null)} />
             {/* Skills, requirements, probation, onboarding and notes (workstream 7, people_tools flag). */}
             <ScribePeoplePanel key={`people-${selected.id}`} scribeId={selected.id} />
           </div>
@@ -186,6 +241,7 @@ interface FormState {
   /** Comma-separated, e.g. "Spanish, Portuguese". */
   languages: string;
   gender: "" | "female" | "male";
+  divisionIds: string[];
 }
 
 const toForm = (s?: DirectoryScribe): FormState => ({
@@ -200,6 +256,7 @@ const toForm = (s?: DirectoryScribe): FormState => ({
   onProbation: s?.onProbation ?? false,
   languages: (s?.languages ?? []).join(", "),
   gender: s?.gender ?? "",
+  divisionIds: s?.divisionIds ?? [],
 });
 
 /** "spanish, Portuguese ," → ["Spanish", "Portuguese"] (deduplicated, first letter capitalized). */
@@ -214,9 +271,19 @@ function parseLanguages(v: string): string[] {
   return out.slice(0, 10);
 }
 
-function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (createdId?: string) => void }) {
-  // Chief Scribes see the record read-only and suggest changes instead (docs/adr/0011).
-  const canEdit = useCan("edit_directory");
+function ScribeForm({ scribe, divisions, onDone }: { scribe?: DirectoryScribe; divisions?: DivisionView[]; onDone: (createdId?: string) => void }) {
+  // Senior roles edit every Scribe. With scribe_profiles on, a Chief Scribe edits their own Home
+  // Division's Scribes and sends a Change Request for anyone else (docs/adr/0023); with it off,
+  // Chief Scribes see the record read-only and suggest changes (docs/adr/0011).
+  const me = useMe();
+  const profilesOn = useFlag("scribe_profiles");
+  const canEditScribe = useCanEditScribe();
+  const canEditDirectory = useCan("edit_directory");
+  const canEdit = scribe ? canEditScribe(scribe.divisionIds) : canEditDirectory;
+  const requestMode = profilesOn && !!scribe && !canEdit;
+  const canSetDivision = canSetScribeDivision(me.role);
+  const sendRequest = useSendChangeRequest();
+  const [confirming, setConfirming] = useState<ScribeChangeSet | null>(null);
   const sites = useSites();
   const [form, setForm] = useState<FormState>(() => toForm(scribe));
   const [trainings, setTrainings] = useState<string[]>(scribe?.siteIds ?? []);
@@ -238,6 +305,7 @@ function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (cre
         onProbation: form.onProbation,
         languages: parseLanguages(form.languages),
         gender: form.gender || null,
+        ...(profilesOn && canSetDivision ? { divisionIds: form.divisionIds } : {}),
       };
       if (scribe) return patch<DirectoryScribe>(`/api/directory/scribes/${scribe.id}`, body);
       const created = await post<DirectoryScribe>("/api/directory/scribes", {
@@ -262,6 +330,33 @@ function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (cre
     onError: () => setTrainings(scribe?.siteIds ?? []),
   });
 
+  /** The edits on the form as a Change Request: only what differs from the record. */
+  const proposedChanges = (): ScribeChangeSet =>
+    scribe
+      ? scribeChangesFrom(
+          { ...scribe, languages: scribe.languages ?? [] },
+          {
+            name: form.name.trim(),
+            workEmail: form.workEmail.trim().toLowerCase(),
+            personalEmail: form.personalEmail.trim() || null,
+            phone: form.phone.trim() || null,
+            startDate: form.startDate || null,
+            lastDayAvailable: form.lastDayAvailable || null,
+            active: form.active,
+            soloFrom: form.soloFrom || null,
+            onProbation: form.onProbation,
+            languages: parseLanguages(form.languages),
+            gender: form.gender || null,
+            siteIds: trainings,
+          },
+        )
+      : {};
+  const myDivisions = (divisions ?? []).filter((d) => scribe?.divisionIds.includes(d.id));
+  const chiefNames = [...new Set(myDivisions.flatMap((d) => d.chiefs.map((c) => c.name)))].sort();
+  const approvers = chiefNames.length ? chiefNames.join(" or ") : "The Senior Chief Scribe";
+  const divisionLabel = myDivisions.length ? myDivisions.map((d) => d.name).join(" and ") : "no division";
+  const siteName = (id: string) => sites.data?.find((x) => x.id === id)?.name ?? "Unknown site";
+
   return (
     <Card
       id="directory-editor"
@@ -271,6 +366,11 @@ function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (cre
       <CardHeader className="grid-cols-[1fr_auto]">
         <div className="grid gap-1">
           <CardTitle>{scribe ? scribe.name : "New scribe"}</CardTitle>
+          {scribe && profilesOn && (
+            <Link to={`/scribes/${scribe.id}`} className="text-primary inline-flex w-fit items-center gap-1 text-xs font-medium hover:underline">
+              <IdCard className="size-3.5" aria-hidden /> Open profile
+            </Link>
+          )}
           {scribe && (
             <div className="flex items-center gap-2">
               <LdaBadge lastDayAvailable={scribe.lastDayAvailable} />
@@ -287,13 +387,46 @@ function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (cre
           className="grid gap-3"
           onSubmit={(e) => {
             e.preventDefault();
-            save.mutate();
+            if (!requestMode) return save.mutate();
+            const changes = proposedChanges();
+            if (Object.keys(changes).length === 0) toast("Change a field first, then send the request.");
+            else (sendRequest.reset(), setConfirming(changes));
           }}
         >
-          <fieldset disabled={!canEdit} className="grid gap-3">
+          {requestMode && (
+            <Alert>
+              <AlertDescription>
+                {scribe!.name} is in {divisionLabel}. Make your changes, then send them to {approvers === "The Senior Chief Scribe" ? "the Senior Chief Scribe" : approvers} to approve.
+              </AlertDescription>
+            </Alert>
+          )}
+          <fieldset disabled={!canEdit && !requestMode} className="grid gap-3">
           <Field label="Name" htmlFor="s-name">
             <Input id="s-name" required autoFocus={!scribe} autoComplete="off" value={form.name} onChange={(e) => set("name", e.target.value)} />
           </Field>
+          {profilesOn && (
+            <fieldset className="grid gap-1.5" aria-describedby="s-division-hint">
+              <legend className="mb-1.5 text-sm leading-none font-medium">Divisions</legend>
+              <div className="flex flex-wrap gap-x-4 gap-y-2">
+                {(divisions ?? []).map((d) => (
+                  <label key={d.id} className="flex items-center gap-2 text-sm">
+                    <Checkbox
+                      disabled={!canSetDivision}
+                      checked={form.divisionIds.includes(d.id)}
+                      onChange={(e) => set("divisionIds", e.target.checked ? [...form.divisionIds, d.id] : form.divisionIds.filter((x) => x !== d.id))}
+                    />
+                    {d.name}
+                  </label>
+                ))}
+                {!divisions?.length && <span className="text-muted-foreground text-sm">No divisions yet</span>}
+              </div>
+              <p id="s-division-hint" className="text-muted-foreground text-xs">
+                {canSetDivision
+                  ? "The chief scribes of these divisions manage this scribe. Scribes still pick up shifts in any division."
+                  : "Only the Senior Chief Scribe or Account Manager changes a scribe's divisions."}
+              </p>
+            </fieldset>
+          )}
           <Field label="Work email (sign-in)" htmlFor="s-work">
             <Input id="s-work" type="email" required placeholder="name@scribeamerica.com" value={form.workEmail} onChange={(e) => set("workEmail", e.target.value)} />
           </Field>
@@ -371,6 +504,16 @@ function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (cre
               </Button>
               <Button type="button" variant="ghost" onClick={() => onDone()}>Cancel</Button>
             </div>
+          ) : requestMode ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="submit">
+                <Send /> Ask to change
+              </Button>
+              <Button type="button" variant="ghost" onClick={() => (setForm(toForm(scribe)), setTrainings(scribe?.siteIds ?? []))}>
+                Reset
+              </Button>
+              <ScribeSummaryButton scribeId={scribe!.id} name={scribe!.name} />
+            </div>
           ) : (
             scribe && (
               <div className="flex flex-wrap gap-2">
@@ -381,6 +524,30 @@ function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (cre
           )}
         </form>
 
+        {scribe && confirming && (
+          <SendChangeRequestDialog
+            open
+            onOpenChange={(o) => !o && setConfirming(null)}
+            scribeName={scribe.name}
+            approvers={approvers}
+            lines={scribeChangeLines({ ...scribe, languages: scribe.languages ?? [] }, confirming, siteName)}
+            sending={sendRequest.isPending}
+            error={sendRequest.error}
+            onSend={(note) =>
+              sendRequest.mutate(
+                { scribeId: scribe.id, changes: confirming, note },
+                {
+                  onSuccess: () => {
+                    toast(`Sent to ${approvers === "The Senior Chief Scribe" ? "the Senior Chief Scribe" : approvers}`);
+                    setConfirming(null);
+                    setForm(toForm(scribe));
+                    setTrainings(scribe.siteIds);
+                  },
+                },
+              )
+            }
+          />
+        )}
         {scribe && canEdit && (
           <div className="mt-3">
             <ScribeSummaryButton scribeId={scribe.id} name={scribe.name} />
@@ -393,15 +560,16 @@ function ScribeForm({ scribe, onDone }: { scribe?: DirectoryScribe; onDone: (cre
             <div className="grid gap-2">
               <div className="text-sm font-medium">Site Training</div>
               <p className="text-muted-foreground text-xs">
-                Trained scribes are listed first when you assign a shift at that site.{canEdit ? " Changes save as you tick." : ""}
+                Trained scribes are listed first when you assign a shift at that site.
+                {canEdit ? " Changes save as you tick." : requestMode ? " Ticks go into your change request." : ""}
               </p>
               <SiteChecklist
                 sites={sites.data ?? []}
                 value={trainings}
-                disabled={!canEdit || saveTrainings.isPending}
+                disabled={(!canEdit && !requestMode) || saveTrainings.isPending}
                 onChange={(next) => {
                   setTrainings(next);
-                  saveTrainings.mutate(next);
+                  if (!requestMode) saveTrainings.mutate(next);
                 }}
               />
               {saveTrainings.isError && <p className="text-destructive text-xs">{errorMessage(saveTrainings.error)}</p>}
