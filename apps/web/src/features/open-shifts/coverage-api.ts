@@ -1,5 +1,5 @@
 /** Owned by workstream 4: Open shifts and coverage. Queries and mutations for /api/coverage and /api/portal/coverage. */
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { CallOutView, Candidate, CoverageBoard, CoverageSettings, DraftRow, PairingRow, PairPref, SwapOption, SwapView } from "@scribe-ops/shared";
 import { api, ApiError, del, get, post } from "@/lib/api";
 import { liveKey } from "@/lib/live";
@@ -18,7 +18,13 @@ function useAct<V, R = unknown>(mutationFn: (v: V) => Promise<R>) {
 }
 
 // ---- Managers -------------------------------------------------------------
-export const useCoverageBoard = () => useQuery({ queryKey: liveKey("shift", "coverage-board"), queryFn: () => get<CoverageBoard>(`${base}/board`) });
+/** Unfilled shifts in the next `days` days (two weeks unless the manager picks another range). */
+export const useCoverageBoard = (days: number) =>
+  useQuery({
+    queryKey: liveKey("shift", "coverage-board", days),
+    queryFn: () => get<CoverageBoard>(`${base}/board?days=${days}`),
+    placeholderData: keepPreviousData,
+  });
 export const useCandidates = (shiftId: string | null) =>
   useQuery({ queryKey: liveKey("shift", "candidates", shiftId), queryFn: () => get<Candidate[]>(`${base}/shifts/${shiftId}/candidates`), enabled: !!shiftId });
 export const useDrafts = () => useQuery({ queryKey: liveKey("coverage", "drafts"), queryFn: () => get<DraftRow[]>(`${base}/drafts`) });

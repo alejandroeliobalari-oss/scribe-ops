@@ -1,9 +1,10 @@
 /**
- * The Coverage board (SCH7): every unfilled Shift in the next 14 days, by Division, with what was
+ * The Coverage board (SCH7): every unfilled Shift in the chosen range (two weeks unless the manager
+ * picks another, up to COVERAGE_RANGE.maxDays), by Division, with what was
  * done to fill it (OPE9), a suggested bonus (OPE8) and the best candidate (SCH8).
  */
 import { and, desc, eq, gte, inArray, isNotNull, lte, or, sql, type SQL } from "drizzle-orm";
-import { suggestIncentive, urgency, type CoverageBoard, type CoverageGap, type FilledShift } from "@scribe-ops/shared";
+import { COVERAGE_RANGE, coverageDays, suggestIncentive, urgency, type CoverageBoard, type CoverageGap, type FilledShift } from "@scribe-ops/shared";
 import { db, newId, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { ORG_TIMEZONE, addDays, dateIn } from "../assistant/util";
@@ -12,7 +13,9 @@ import { published } from "../shifts/published";
 
 const { shifts, sites, providers, scribes, divisions, coverageLog, users } = schema;
 const DAY = 86_400_000;
-export const BOARD_DAYS = 14;
+export const BOARD_DAYS: number = COVERAGE_RANGE.defaultDays;
+/** Most gaps the board lists; the soonest come first. */
+const BOARD_LIMIT = 300;
 /** Incentive suggestions learn from Shifts filled in this many days. */
 const HISTORY_DAYS = 120;
 
@@ -29,7 +32,7 @@ export const unfilled = and(
   or(eq(shifts.status, "open"), and(eq(shifts.status, "assigned"), isNotNull(shifts.postedAt), isNotNull(shifts.timeOffRequestId))),
 )!;
 
-export async function loadGapRows(env: Bindings, orgId: string, scope: SQL | undefined, days = BOARD_DAYS) {
+export async function loadGapRows(env: Bindings, orgId: string, scope: SQL | undefined, days = BOARD_DAYS, limit = 200) {
   const until = new Date(Date.now() + days * DAY).toISOString();
   return db(env.DB)
     .select({
@@ -58,7 +61,7 @@ export async function loadGapRows(env: Bindings, orgId: string, scope: SQL | und
     .leftJoin(scribes, eq(scribes.id, shifts.scribeId))
     .where(and(eq(shifts.orgId, orgId), unfilled, notOver, sql`julianday(${S("starts_at")}) <= julianday(${until})`, scope))
     .orderBy(sql`julianday(${S("starts_at")})`)
-    .limit(200);
+    .limit(limit);
 }
 export type GapRow = Awaited<ReturnType<typeof loadGapRows>>[number];
 
@@ -84,12 +87,15 @@ export async function fillHistory(env: Bindings, orgId: string): Promise<FilledS
   return rows.filter((r) => r.openedAt! <= r.filledAt!) as FilledShift[];
 }
 
-export async function buildBoard(env: Bindings, orgId: string, scope: SQL | undefined): Promise<CoverageBoard> {
+export async function buildBoard(env: Bindings, orgId: string, scope: SQL | undefined, rawDays?: unknown): Promise<CoverageBoard> {
   const d = db(env.DB);
   const now = Date.now();
+  const days = coverageDays(rawDays);
   const today = dateIn(new Date());
-  const to = addDays(today, BOARD_DAYS);
-  const rows = await loadGapRows(env, orgId, scope);
+  const to = addDays(today, days);
+  const fetched = await loadGapRows(env, orgId, scope, days, BOARD_LIMIT + 1);
+  const truncated = fetched.length > BOARD_LIMIT;
+  const rows = truncated ? fetched.slice(0, BOARD_LIMIT) : fetched;
   const ids = rows.map((r) => r.id);
 
   const [log, reqCounts, history, standby, swaps] = await Promise.all([
@@ -154,7 +160,7 @@ export async function buildBoard(env: Bindings, orgId: string, scope: SQL | unde
 
   const standbyBy: CoverageBoard["standby"] = {};
   for (const s of standby) (standbyBy[s.date] ??= []).push({ scribeId: s.scribeId, name: s.name });
-  return { from: today, to, gaps, standby: standbyBy, swapsAwaiting: Number(swaps?.n ?? 0) };
+  return { from: today, to, days, gaps, truncated, standby: standbyBy, swapsAwaiting: Number(swaps?.n ?? 0) };
 }
 
 export async function logCoverage(env: Bindings, orgId: string, shiftIds: string[], kind: typeof coverageLog.$inferInsert.kind, userId: string | null) {

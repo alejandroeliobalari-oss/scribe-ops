@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  COVERAGE_RANGE,
+  COVERAGE_RANGE_PRESETS,
+  coverageDays,
+  coverageRangeWords,
   DEFAULT_COVERAGE_SETTINGS as SET,
   escalationDue,
   homeDivision,
@@ -122,5 +126,31 @@ describe("Fair First Claim", () => {
   it("weeks start on Sunday", () => {
     expect(weekOf("2026-12-17")).toBe("2026-12-13");
     expect(weekOf("2026-12-13")).toBe("2026-12-13");
+  });
+});
+
+describe("coverage range", () => {
+  it("defaults to two weeks when missing or invalid", () => {
+    expect(coverageDays(undefined)).toBe(14);
+    expect(coverageDays(null)).toBe(14);
+    expect(coverageDays("")).toBe(14);
+    expect(coverageDays("abc")).toBe(14);
+  });
+  it("clamps to 1..90 days and rounds", () => {
+    expect(coverageDays("0")).toBe(1);
+    expect(coverageDays("-5")).toBe(1);
+    expect(coverageDays("365")).toBe(90);
+    expect(coverageDays("28")).toBe(28);
+    expect(coverageDays(10.4)).toBe(10);
+  });
+  it("describes the range in plain words", () => {
+    expect(coverageRangeWords(1)).toBe("the next day");
+    expect(coverageRangeWords(7)).toBe("the next week");
+    expect(coverageRangeWords(14)).toBe("the next 2 weeks");
+    expect(coverageRangeWords(10)).toBe("the next 10 days");
+    expect(coverageRangeWords(90)).toBe("the next 3 months");
+  });
+  it("offers two weeks among the presets", () => {
+    expect(COVERAGE_RANGE_PRESETS.map((p) => p.days)).toContain(COVERAGE_RANGE.defaultDays);
   });
 });

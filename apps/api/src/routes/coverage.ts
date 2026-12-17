@@ -3,7 +3,7 @@
  * Chief Scribes see and act on their Divisions' Providers only (auth/scope.ts).
  *
  * Mounted at /api/coverage:
- *   GET    /board                          unfilled Shifts in the next 14 days, standby list, swaps waiting (SCH7, OPE8, OPE9)
+ *   GET    /board?days=14                  unfilled Shifts in the next `days` days (default 14, max 90), standby list, swaps waiting (SCH7, OPE8, OPE9)
  *   GET    /shifts/:id/candidates          Smart Assign ranking for one Shift (SCH8)
  *   POST   /shifts/:id/standby             ask that day's standby Scribes (OPE5)
  *   GET    /call-outs                      call-outs waiting for a chief, and recent ones (OPE2)
@@ -47,7 +47,7 @@ const live = (c: C, entity: "shift" | "coverage", id: string, op: "create" | "up
 const err = (c: C, status: 400 | 403 | 404 | 409, error: string, message?: string) => c.json({ error, ...(message ? { message } : {}) }, status);
 
 export const coverageRoutes = new Hono<AppEnv>()
-  .get("/board", requireManager(), async (c) => c.json(await buildBoard(c.env, c.var.user.orgId, await providerFilter(c, shifts.providerId))))
+  .get("/board", requireManager(), async (c) => c.json(await buildBoard(c.env, c.var.user.orgId, await providerFilter(c, shifts.providerId), c.req.query("days"))))
 
   .get("/shifts/:id/candidates", requireManager(), async (c) => {
     const id = c.req.param("id");
