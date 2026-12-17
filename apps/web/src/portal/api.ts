@@ -122,6 +122,12 @@ const MESSAGES: Record<string, string> = {
   fair_claim_limit: "You've claimed the most bonus shifts anyone can this week, so others get a turn. Shifts in other weeks are still open to you.",
   blackout: "Time off can't be requested on those days (blackout dates). For a sudden absence today or tomorrow, it still goes through.",
   too_many: "That's the most weekly times you can add.",
+  // Time card corrections (docs/adr/0018)
+  already_sent: "You already sent a correction for this shift.",
+  not_started: "This shift hasn't started yet.",
+  too_old: "That shift is too long ago to correct here. Ask your chief scribe.",
+  too_long: "That's more than 18 hours. Check the times; an out time earlier than the in time counts as the next day.",
+  break_too_long: "The break is longer than the time worked.",
 };
 
 /** The message for a failed portal call, in English; pass it through t() to show it. */

@@ -14,6 +14,14 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-17.2",
+    title: "Time card corrections",
+    items: [
+      { for: "scribes", text: "Missed a clock-in or clock-out? Send a correction from the new Time card tab. You'll get a reminder before each pay period closes." },
+      { for: "managers", text: "Time cards lists the corrections scribes send for your providers' shifts, to approve or deny." },
+    ],
+  },
+  {
     id: "2026-12-17",
     title: "Safer by default",
     items: [
