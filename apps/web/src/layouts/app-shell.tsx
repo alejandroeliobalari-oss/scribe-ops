@@ -172,7 +172,7 @@ export function AppShell() {
         <main
           id="main"
           tabIndex={-1}
-          className="mx-auto w-full max-w-6xl flex-1 p-4 pb-[calc(5rem+env(safe-area-inset-bottom))] outline-none md:p-8 md:pb-10"
+          className="mx-auto w-full max-w-6xl flex-1 p-4 has-[[data-wide]]:xl:max-w-[96rem] pb-[calc(5rem+env(safe-area-inset-bottom))] outline-none md:p-8 md:pb-10"
         >
           <Suspense
             fallback={
