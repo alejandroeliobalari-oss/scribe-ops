@@ -10,11 +10,22 @@ export class ApiError extends Error {
   }
 }
 
+/** View as (ADM5, workstream 8): the user a senior manager is looking as, kept for this tab only. */
+export const VIEW_AS_KEY = "roster.viewAs";
+const viewAsHeader = (): Record<string, string> => {
+  try {
+    const id = sessionStorage.getItem(VIEW_AS_KEY);
+    return id ? { "x-roster-view-as": id } : {};
+  } catch {
+    return {};
+  }
+};
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, {
     credentials: "include",
     ...init,
-    headers: { "content-type": "application/json", ...init.headers },
+    headers: { "content-type": "application/json", ...viewAsHeader(), ...init.headers },
   });
   if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => null));
   return (res.status === 204 ? undefined : await res.json()) as T;

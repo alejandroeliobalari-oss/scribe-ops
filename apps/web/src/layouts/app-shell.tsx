@@ -1,8 +1,8 @@
 import { clearOfflineData } from "@/lib/sw-register";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { NavLink, Outlet, useLocation } from "react-router";
-import { LogOut, Menu } from "lucide-react";
+import { LogOut, Menu, Search } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { BrandMark } from "@/components/brand";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,9 @@ import { cn } from "@/lib/utils";
 import { navFor, type NavGroup, type NavItem } from "@/routes/nav";
 import { ROLE_LABELS } from "@scribe-ops/shared";
 import { ReviewBadge, ReviewDot } from "@/components/assistant/review-badge";
+import { CommandPalette, SearchButton, useCommandPaletteShortcut } from "@/features/admin-tools/command-palette";
+import { usePaletteExtras } from "@/features/admin-tools/palette-extras";
+import { useFlag } from "@/lib/flags";
 
 const initials = (name: string) =>
   name
@@ -95,6 +98,12 @@ export function AppShell() {
   const signOut = useSignOut();
   const [sheet, setSheet] = useState(false);
   const location = useLocation();
+  // Search and command palette (workstream 8).
+  const paletteOn = useFlag("admin_search");
+  const [palette, setPalette] = useState(false);
+  const openPalette = useCallback(() => setPalette(true), []);
+  useCommandPaletteShortcut(openPalette, paletteOn);
+  const extras = usePaletteExtras();
   // The current page is under "More" when it isn't in the tab bar.
   const inMore = !primary.some((i) => (i.to === "/" ? location.pathname === "/" : location.pathname.startsWith(i.to)));
 
@@ -113,12 +122,13 @@ export function AppShell() {
         Skip to content
       </a>
 
-      <aside className="bg-sidebar border-sidebar-border sticky top-0 hidden h-svh w-56 shrink-0 flex-col border-r md:flex">
+      <aside className="bg-sidebar border-sidebar-border sticky top-[var(--view-as-h,0px)] hidden h-[calc(100svh-var(--view-as-h,0px))] w-56 shrink-0 flex-col border-r md:flex">
         <div className="flex h-16 shrink-0 items-center justify-between pr-3 pl-5">
           <BrandMark className="text-[1.75rem]" />
           <NotificationBell />
         </div>
         <nav aria-label="Main" className="flex-1 overflow-y-auto px-2 pb-2">
+          {paletteOn && <SearchButton onClick={openPalette} />}
           <NavGroups groups={groups} isAdmin={isAdmin} />
         </nav>
         {settings && (
@@ -142,6 +152,11 @@ export function AppShell() {
         <header className="bg-card/95 supports-[backdrop-filter]:bg-card/80 sticky top-0 z-30 flex h-14 items-center justify-between border-b px-4 pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
           <BrandMark className="text-2xl" />
           <div className="flex items-center gap-2">
+          {paletteOn && (
+            <Button variant="ghost" size="icon-sm" aria-label="Search" onClick={openPalette}>
+              <Search />
+            </Button>
+          )}
           <NotificationBell />
           <button
             type="button"
@@ -234,6 +249,7 @@ export function AppShell() {
           <LogOut /> Sign out
         </Button>
       </Dialog>
+      {paletteOn && <CommandPalette open={palette} onOpenChange={setPalette} extras={extras} />}
     </div>
   );
 }

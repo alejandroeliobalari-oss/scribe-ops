@@ -1197,3 +1197,56 @@ export const reportSettings = sqliteTable("report_settings", {
     .default("account_managers_and_senior_chiefs"),
   updatedAt: text("updated_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
 });
+
+// ---------------------------------------------------------------------------
+// Admin tools (workstream 8).
+
+/** Cover when away (ADM6): while from_user is away, to_user gets their notifications and, for Chief Scribes, their Divisions. */
+export const delegations = sqliteTable(
+  "delegations",
+  {
+    id: id(),
+    orgId: orgId(),
+    fromUserId: text("from_user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    toUserId: text("to_user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    /** Inclusive dates, org time zone. */
+    startsOn: text("starts_on").notNull(),
+    endsOn: text("ends_on").notNull(),
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("delegations_org_dates_idx").on(t.orgId, t.endsOn), index("delegations_to_idx").on(t.toUserId)],
+);
+
+/** Per-division settings (ADM7): overrides of Settings > Schedule and the WhatsApp group for Announcements. Null = the org setting. */
+export const divisionSettings = sqliteTable("division_settings", {
+  divisionId: text("division_id").primaryKey().references(() => divisions.id, { onDelete: "cascade" }),
+  orgId: orgId(),
+  weeklyHoursLimit: integer("weekly_hours_limit"),
+  dailyHoursLimit: integer("daily_hours_limit"),
+  /** Name of the WhatsApp group this Division's Announcements go to, shown when announcing. */
+  announcementGroup: text("announcement_group"),
+  updatedAt: text("updated_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+});
+
+/**
+ * Restore deleted records (ADM9): a copy of a Shift, Provider or Task taken just before it was deleted,
+ * so a senior manager can bring it back. Rows hold what the record held (staff and schedule data only).
+ */
+export const deletedRecords = sqliteTable(
+  "deleted_records",
+  {
+    id: id(),
+    orgId: orgId(),
+    entityType: text("entity_type", { enum: ["shift", "provider", "task"] }).notNull(),
+    entityId: text("entity_id").notNull(),
+    /** One line, e.g. "Dr. Lee · Mon Dec 18, 8:00 AM". */
+    label: text("label").notNull(),
+    data: text("data", { mode: "json" }).$type<Record<string, unknown>>().notNull(),
+    deletedBy: text("deleted_by").references(() => users.id, { onDelete: "set null" }),
+    deletedByName: text("deleted_by_name"),
+    restoredAt: text("restored_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("deleted_records_org_created_idx").on(t.orgId, t.createdAt)],
+);

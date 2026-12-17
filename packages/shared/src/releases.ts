@@ -14,6 +14,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-17.4",
+    title: "Search, View as and restore",
+    items: [
+      { for: "managers", text: "Press Cmd-K (Ctrl-K) or Search to find any scribe, provider, site, shift or task." },
+      { for: "managers", text: "Going away? Set who covers for you in Settings; they get your notifications while you're out." },
+      { for: "managers", text: "Deleted something by mistake? Restore shifts, providers and tasks from Activity for 90 days." },
+    ],
+  },
+  {
     id: "2026-12-17.3",
     title: "Reports and a Monday briefing",
     items: [

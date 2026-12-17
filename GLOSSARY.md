@@ -363,6 +363,16 @@ A summary email to leadership on the 1st about the month before: coverage, call-
 **Hours Saved**:
 Admin time Roster's automation saved: each automated action times the minutes it takes by hand. An estimate.
 
+**View As**:
+A Senior manager looking at Roster exactly as another manager sees it. Read-only, and logged.
+
+**Cover When Away**:
+Dates when one manager gets another's notifications (and, for a Chief Scribe, their Divisions) while they're away.
+_Avoid_: Delegate, proxy
+
+**Recently Deleted**:
+Shifts, Providers and Tasks deleted in the last 90 days, which can be restored from Activity.
+
 ## Relationships
 
 - A **Site** has many **Providers**; a **Provider** may work at several **Sites**

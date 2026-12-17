@@ -4,6 +4,7 @@
  */
 import { ExportButton } from "@/features/export/export-button";
 import { useMemo, useState } from "react";
+import { useUrlSelection } from "@/features/admin-tools/use-url-selection";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Paperclip, Plus, Stethoscope, Trash2, X } from "lucide-react";
 import type { DirectoryProvider, PreferenceDocument, ProviderUpdate } from "@scribe-ops/shared";
@@ -41,6 +42,7 @@ export function ProvidersPage() {
   const [q, setQ] = useState("");
   const [siteFilter, setSiteFilter] = useState("");
   const [selection, setSelection] = useState<Selection>(null);
+  useUrlSelection((id) => setSelection({ mode: "edit", id }));
 
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();

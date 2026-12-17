@@ -4,7 +4,8 @@
  * user's notification settings (docs/adr/0017). Recipients are resolved here, by role or by
  * Scribe, so role changes only touch recipients(). Never throws.
  */
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lte } from "drizzle-orm";
+import { dateIn } from "../assistant/util";
 import type { NotificationAction, NotificationKind } from "@scribe-ops/shared";
 import { db, newId, schema } from "../db/client";
 import type { Bindings, SessionUser } from "../env";
@@ -73,9 +74,36 @@ export async function recipients(env: Bindings, orgId: string, to: Recipients): 
   return rows.flatMap((r) => (r.userId ? [r.userId] : []));
 }
 
+/**
+ * Cover when away (ADM6, workstream 8): managers covering for an away recipient today get the
+ * notification too. Scribes never delegate, so this only adds rows for managers.
+ */
+export async function withCovers(env: Bindings, orgId: string, userIds: string[]): Promise<string[]> {
+  if (!userIds.length) return userIds;
+  const today = dateIn(new Date());
+  // D1 caps bound parameters per statement: ask in chunks.
+  const rows: { to: string }[] = [];
+  for (let i = 0; i < userIds.length; i += 80) {
+    rows.push(
+      ...(await db(env.DB)
+        .select({ to: schema.delegations.toUserId })
+        .from(schema.delegations)
+        .where(
+          and(
+            eq(schema.delegations.orgId, orgId),
+            inArray(schema.delegations.fromUserId, userIds.slice(i, i + 80)),
+            lte(schema.delegations.startsOn, today),
+            gte(schema.delegations.endsOn, today),
+          ),
+        )),
+    );
+  }
+  return rows.length ? [...new Set([...userIds, ...rows.map((r) => r.to)])] : userIds;
+}
+
 export async function notify(env: Bindings, n: NotifyInput): Promise<number> {
   try {
-    const users = (await recipients(env, n.orgId, n.to)).filter((u) => u !== n.exceptUserId);
+    const users = (await withCovers(env, n.orgId, await recipients(env, n.orgId, n.to))).filter((u) => u !== n.exceptUserId);
     if (!users.length) return 0;
     const d = db(env.DB);
     const rows = users.map((userId) => ({

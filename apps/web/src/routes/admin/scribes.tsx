@@ -4,6 +4,7 @@
  */
 import { ExportButton } from "@/features/export/export-button";
 import { useEffect, useMemo, useState } from "react";
+import { useUrlSelection } from "@/features/admin-tools/use-url-selection";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Plus, Users, X } from "lucide-react";
 import type { DirectoryScribe, ScribeUpdate } from "@scribe-ops/shared";
@@ -40,6 +41,7 @@ export function ScribesPage() {
   const [q, setQ] = useState("");
   const [showInactive, setShowInactive] = useState(false);
   const [selection, setSelection] = useState<Selection>(null);
+  useUrlSelection((id) => setSelection({ mode: "edit", id }));
   const canEdit = useCan("edit_directory");
 
   const rows = useMemo(() => {

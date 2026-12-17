@@ -213,6 +213,10 @@ export const Me = z.object({
   flags: z.record(z.string(), z.boolean()),
   /** Minutes of inactivity before sign-out, or null when Idle sign-out is off (docs/adr/0016). */
   idleTimeoutMinutes: z.number().nullable(),
+  /** View as (ADM5): the senior manager looking at Roster as this user, read-only. Absent normally. */
+  viewAsBy: z.object({ userId: id, name: z.string() }).optional(),
+  /** Cover when away (ADM6): managers this user is covering for today. */
+  coveringFor: z.array(z.object({ userId: id, name: z.string() })).optional(),
 });
 export type Me = z.infer<typeof Me>;
 

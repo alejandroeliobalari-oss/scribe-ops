@@ -54,6 +54,8 @@ import { runGeneratorCron } from "./shifts/cron";
 import { runMessagingEvery5, runMessagingHourly } from "./notifications/cron";
 import { runReportEmails } from "./assistant/briefing";
 import { insightRoutes } from "./routes/insights";
+import { adminToolRoutes } from "./routes/admin-tools";
+import { purgeDeleted } from "./admin/restore";
 
 export { LiveHub } from "./live/hub";
 
@@ -104,6 +106,7 @@ const api = new Hono<AppEnv>()
   .route("/documents", documentRoutes)
   .route("/metrics", metricsRoutes)
   .route("/insights", insightRoutes)
+  .route("/admin-tools", adminToolRoutes)
   .route("/assistant", assistantRoutes)
   .route("/tasks", taskRoutes)
   .route("/sheets", sheetRoutes)
@@ -144,6 +147,8 @@ export default {
     if (event.cron === ASSISTANT_CRON) ctx.waitUntil(guarded(env, "cron assistant", () => runAssistantCron(env, new Date(event.scheduledTime))));
     // Nightly backup and data retention (ops/cron.ts); the free plan allows 5 Cron Triggers per account, so this shares the daily one.
     if (event.cron === GENERATOR_CRON) ctx.waitUntil(runNightlyOps(env, new Date(event.scheduledTime)));
+    // Restore deleted records (workstream 8): drop copies older than 90 days.
+    if (event.cron === GENERATOR_CRON) ctx.waitUntil(guarded(env, "cron purge deleted", () => purgeDeleted(env, new Date(event.scheduledTime))));
     // Shift generator, then reminders about regular schedules that end soon (shifts/cron.ts).
     if (event.cron === GENERATOR_CRON) ctx.waitUntil(guarded(env, "cron shift generator", () => runGeneratorCron(env)));
     // Hourly Shift Reminders (email/cron.ts).

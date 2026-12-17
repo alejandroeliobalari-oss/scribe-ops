@@ -16,6 +16,8 @@ import { useCan } from "@/lib/auth";
 import { FeatureFlagsCard } from "@/features/platform/flags-card";
 import { SecuritySettingsSection } from "@/features/platform/security-settings";
 import { ReportSettingsCard } from "@/features/reports/report-settings-card";
+import { CoverCard } from "@/features/admin-tools/cover-when-away";
+import { DivisionSettingsCard } from "@/features/admin-tools/division-settings-card";
 
 export function SettingsPage() {
   const settings = useCan("settings");
@@ -27,10 +29,12 @@ export function SettingsPage() {
         description="Divisions and managers, overtime limits, your Google connection, which emails go out on their own, Booking Link hours, and the assistant."
       />
       {team && <TeamSettings />}
+      {team && <CoverCard />}
       {settings && (
         <section className="space-y-4">
           <h2 id="schedule" className="scroll-mt-6 text-base font-semibold">Schedule</h2>
           <ScheduleSettingsCard />
+          <DivisionSettingsCard />
           <CoverageSettingsCard />
           <TimeOffRulesCard />
           <CalendarSettingsCard />

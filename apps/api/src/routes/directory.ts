@@ -4,6 +4,7 @@
  * needs edit_directory (senior roles, docs/adr/0011). Chief Scribes send Change Requests instead.
  */
 import { Hono } from "hono";
+import { rememberDeleted } from "../admin/restore";
 import { and, asc, count, eq, inArray } from "drizzle-orm";
 import {
   ProviderInput,
@@ -173,6 +174,12 @@ export const directoryRoutes = new Hono<AppEnv>()
       .select({ r2Key: preferenceDocuments.r2Key })
       .from(preferenceDocuments)
       .where(and(eq(preferenceDocuments.providerId, id), eq(preferenceDocuments.orgId, orgId)));
+    // Kept for Restore deleted records (ADM9, workstream 8); preference documents can't come back.
+    const snapshot = await d.select().from(providers).where(and(eq(providers.id, id), eq(providers.orgId, orgId))).get();
+    if (snapshot) {
+      const links = await d.select({ siteId: providerSites.siteId }).from(providerSites).where(eq(providerSites.providerId, id));
+      await rememberDeleted(c, "provider", id, snapshot.name, { row: snapshot, siteIds: links.map((l) => l.siteId) });
+    }
     const res = await d.delete(providers).where(and(eq(providers.id, id), eq(providers.orgId, orgId))).returning({ id: providers.id });
     if (!res[0]) return c.json({ error: "not_found" }, 404);
     if (docs.length && c.env.DOCS) c.executionCtx.waitUntil(c.env.DOCS.delete(docs.map((x) => x.r2Key)));
