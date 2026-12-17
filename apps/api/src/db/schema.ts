@@ -1522,6 +1522,8 @@ export const scribeChangeRequests = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [index("scribe_change_requests_org_status_idx").on(t.orgId, t.status), index("scribe_change_requests_scribe_idx").on(t.scribeId)],
+);
+
 // ---------------------------------------------------------------------------
 // Chat (docs/adr/0024). No patient information (docs/adr/0004).
 
