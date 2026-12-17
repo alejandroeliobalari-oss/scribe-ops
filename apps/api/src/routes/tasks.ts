@@ -12,6 +12,7 @@ import { emitLive } from "../live/hub";
 import type { AppEnv, Bindings } from "../env";
 import { createTask } from "../assistant/apply";
 import { SENIOR_MANAGERS, notify } from "../notifications/notify";
+import { recordMentions } from "../manager-ai/mentions";
 
 const t = schema.tasks;
 
@@ -50,8 +51,18 @@ async function visibleTo(c: Context<AppEnv>, rows: TaskRow[]): Promise<TaskRow[]
     ).map((r) => [r.id, r.providerId]),
   );
   const me = c.var.user.userId;
+  // A Task a chief was @mentioned in (COM5, docs/adr/0031) is theirs to see too.
+  const ids = rows.map((r) => r.id);
+  const mentioned = new Set<string>();
+  for (let i = 0; i < ids.length; i += 80) {
+    const m = await d
+      .select({ id: schema.mentions.entityId })
+      .from(schema.mentions)
+      .where(and(eq(schema.mentions.userId, me), eq(schema.mentions.where, "task"), inArray(schema.mentions.entityId, ids.slice(i, i + 80))));
+    for (const r of m) mentioned.add(r.id);
+  }
   return rows.filter((r) => {
-    if (r.createdBy === me) return true;
+    if (r.createdBy === me || mentioned.has(r.id)) return true;
     if (r.shiftId) return mine.has(shiftProvider.get(r.shiftId) ?? "");
     if (r.providerId) return mine.has(r.providerId);
     return false;
@@ -66,6 +77,21 @@ async function editable(c: Context<AppEnv>, id: string): Promise<TaskRow | null>
   if (!seen) return null;
   if (row.source === "change_request" && c.var.user.divisionIds !== null && row.createdBy !== c.var.user.userId) return null;
   return row;
+}
+
+/** Mention a manager in a Task (COM5): the mentioned manager is told and can see the Task from then on. */
+function mentionInTask(c: Context<AppEnv>, taskId: string, text: string) {
+  const u = c.var.user;
+  return recordMentions(c.env, {
+    orgId: u.orgId,
+    by: { userId: u.userId, name: u.name },
+    where: "task",
+    entityId: taskId,
+    sourceId: taskId,
+    text,
+    link: `/tasks?task=${taskId}`,
+    place: `a Task: ${text.split("\n")[0]!.slice(0, 80)}`,
+  });
 }
 
 export const taskRoutes = new Hono<AppEnv>()
@@ -113,6 +139,7 @@ export const taskRoutes = new Hono<AppEnv>()
     if (input.shiftId) await assertShift(c, input.shiftId);
     const row = await createTask(c.env, orgId, input, "manual", null, c.var.user.userId);
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "task", id: row.id, op: "create" }));
+    c.executionCtx.waitUntil(mentionInTask(c, row.id, `${row.title}\n${row.details ?? ""}`));
     return c.json(row, 201);
   })
   /**
@@ -174,6 +201,8 @@ export const taskRoutes = new Hono<AppEnv>()
     const res = await db(c.env.DB).update(t).set(set).where(and(eq(t.id, id), eq(t.orgId, orgId))).returning();
     if (!res[0]) return c.json({ error: "not_found" }, 404);
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "task", id, op: "update" }));
+    // Someone newly @mentioned in an edit is told; people already mentioned aren't told again.
+    if (input.title !== undefined || input.details !== undefined) c.executionCtx.waitUntil(mentionInTask(c, id, `${res[0].title}\n${res[0].details ?? ""}`));
     return c.json(res[0]);
   })
   .delete("/:id", requireAdmin(), async (c) => {

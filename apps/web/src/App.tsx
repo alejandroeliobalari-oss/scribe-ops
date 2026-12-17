@@ -15,6 +15,7 @@ import { SystemPage } from "./routes/admin/system";
 
 // Each page loads on first visit, so the first screen appears sooner.
 const CalendarPage = lazy(() => import("@/routes/admin/calendar").then((m) => ({ default: m.CalendarPage })));
+const TodayPage = lazy(() => import("@/routes/admin/today").then((m) => ({ default: m.TodayPage })));
 const AdminOpenShiftsPage = lazy(() => import("@/routes/admin/open-shifts").then((m) => ({ default: m.AdminOpenShiftsPage })));
 const ScribesPage = lazy(() => import("@/routes/admin/scribes").then((m) => ({ default: m.ScribesPage })));
 const ScribeProfilePage = lazy(() => import("@/routes/admin/scribe-profile").then((m) => ({ default: m.ScribeProfilePage })));
@@ -136,6 +137,7 @@ export function App() {
               />
               <Route element={<AppShell />}>
                 <Route index element={<CalendarPage />} />
+                <Route path="today" element={<TodayPage />} />
                 <Route path="open-shifts" element={<AdminOpenShiftsPage />} />
                 <Route path="coverage" element={<CoveragePage />} />
                 <Route path="review" element={<ReviewPage />} />

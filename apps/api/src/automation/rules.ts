@@ -13,6 +13,8 @@ import { orgFlagOn } from "../ops/flags";
 import { createTask } from "../assistant/apply";
 import { emitLive } from "../live/hub";
 import { addDays, dateIn, shiftLabel } from "../assistant/util";
+import { alias } from "drizzle-orm/sqlite-core";
+import { missingClockIns } from "../attendance/service";
 
 /** Something a trigger matched. */
 export interface RuleMatch {
@@ -104,6 +106,51 @@ export async function findMatches(env: Bindings, orgId: string, trigger: RuleTri
         )
         .limit(200);
       return rows.map((r) => ({ key: r.id, title: `Still open: ${shiftLabel(r)}`, link: `/?view=day&date=${r.startsAt.slice(0, 10)}`, scribeId: null, shiftId: r.id }));
+    }
+    // Round two, workstream 7 (AI3, docs/adr/0031).
+    case "missed_clock_in": {
+      const rows = await missingClockIns(d, orgId, now.getTime());
+      return rows.slice(0, 200).map((r) => ({ key: r.shiftId, title: `${r.scribeName} hasn't clocked in`, link: `/?shift=${r.shiftId}`, scribeId: r.scribeId, shiftId: r.shiftId }));
+    }
+    case "late_correction": {
+      const tc = schema.timeCardCorrections;
+      const rows = await d
+        .select({ id: tc.id, scribeId: tc.scribeId, shiftId: tc.shiftId, name: sc.name, workDate: tc.workDate })
+        .from(tc)
+        .innerJoin(sc, eq(sc.id, tc.scribeId))
+        .where(and(eq(tc.orgId, orgId), eq(tc.late, true), gte(tc.createdAt, new Date(now.getTime() - 14 * 86_400_000).toISOString())))
+        .limit(200);
+      return rows.map((r) => ({ key: r.id, title: `${r.name} sent a late time card correction for ${r.workDate}`, link: "/time-cards", scribeId: r.scribeId, shiftId: r.shiftId }));
+    }
+    case "requirement_expiring": {
+      const sr = schema.scribeRequirements;
+      const today = dateIn(now);
+      const rows = await d
+        .select({ scribeId: sr.scribeId, typeId: sr.typeId, expiresOn: sr.expiresOn, name: sc.name, type: schema.requirementTypes.name })
+        .from(sr)
+        .innerJoin(sc, eq(sc.id, sr.scribeId))
+        .innerJoin(schema.requirementTypes, eq(schema.requirementTypes.id, sr.typeId))
+        .where(and(eq(sr.orgId, orgId), eq(sc.active, true), isNotNull(sr.expiresOn), gte(sr.expiresOn, today), lt(sr.expiresOn, addDays(today, 31))))
+        .limit(200);
+      return rows.map((r) => ({
+        key: `${r.scribeId}:${r.typeId}:${r.expiresOn}`,
+        title: `${r.name}'s ${r.type} expires ${r.expiresOn}`,
+        link: `/scribes/${r.scribeId}`,
+        scribeId: r.scribeId,
+        shiftId: null,
+      }));
+    }
+    case "swap_proposed": {
+      const sw = schema.shiftSwaps;
+      const to = alias(sc, "to_scribe");
+      const rows = await d
+        .select({ id: sw.id, fromId: sw.fromScribeId, from: sc.name, to: to.name, shiftId: sw.fromShiftId })
+        .from(sw)
+        .innerJoin(sc, eq(sc.id, sw.fromScribeId))
+        .innerJoin(to, eq(to.id, sw.toScribeId))
+        .where(and(eq(sw.orgId, orgId), gte(sw.createdAt, new Date(now.getTime() - 7 * 86_400_000).toISOString())))
+        .limit(200);
+      return rows.map((r) => ({ key: r.id, title: `${r.from} and ${r.to} proposed a shift swap`, link: "/coverage", scribeId: r.fromId, shiftId: r.shiftId }));
     }
   }
 }

@@ -123,6 +123,9 @@ export const NOTIFICATION_KIND_LABELS: Partial<Record<NotificationKind, string>>
   usage_warning: "Free-plan limits near their cap",
   access_review_due: "Quarterly access review due",
   chat_message: "Chat messages",
+  stale_requests: "Requests waiting over 2 days",
+  unusual_pattern: "Unusual call-out or lateness patterns",
+  mention: "Someone @mentioned me",
 };
 
 export const MANAGER_KINDS: NotificationKind[] = [
@@ -159,6 +162,9 @@ export const MANAGER_KINDS: NotificationKind[] = [
   "usage_warning",
   "access_review_due",
   "chat_message",
+  "stale_requests",
+  "unusual_pattern",
+  "mention",
 ];
 export const SCRIBE_KINDS: NotificationKind[] = [
   "shift_added",

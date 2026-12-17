@@ -14,6 +14,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-17.9.8",
+    title: "Today page, Ask Roster and @mentions",
+    items: [
+      { for: "managers", text: "Today shows call-outs, who hasn't clocked in, shifts open in the next 48 hours, approvals waiting and notes for your divisions. You can make it the page Roster opens on." },
+      { for: "managers", text: "Ask Roster a question in plain English, like “What's open tomorrow?” or “Who called out this week?”." },
+      { for: "managers", text: "Requests waiting over 2 days remind whoever should decide them, then senior managers." },
+      { for: "managers", text: "Type @ and a manager's name in a shift comment, task or chat to let them know." },
+      { for: "managers", text: "Explain this shift, in the shift window, tells you what happened to it. Settings has ready-made automation rules and four new triggers." },
+    ],
+  },
+  {
     id: "2026-12-17.9.7",
     title: "Division review and QAA Evals",
     items: [

@@ -33,6 +33,8 @@ export const JOB_LABELS: Record<string, string> = {
   "cron payroll daily": "Time off reminders, leave sync and points alerts",
   "cron job heartbeat": "Missed-job check",
   "cron admin health": "Free-plan limits watch and access review reminder",
+  "cron stale nudges": "Reminders about requests waiting over 2 days",
+  "cron unusual patterns": "Unusual call-out and lateness alerts",
 };
 
 /** Runs a scheduled job: never throws, and records the run for the heartbeat. */
