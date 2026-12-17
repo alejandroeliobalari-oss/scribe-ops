@@ -80,7 +80,7 @@ function Templates({ rules }: { rules: AutomationRuleView[] }) {
       <h3 id="rule-templates" className="text-sm font-medium">
         Ready-made rules
       </h3>
-      <ul className="grid gap-2 sm:grid-cols-2" aria-label="Ready-made rules">
+      <ul className="grid gap-2 sm:grid-cols-2" aria-label="Ready-made templates">
         {left.map((t) => (
           <li key={t.id} className="flex items-start gap-3 rounded-md border px-3 py-2.5">
             <div className="min-w-0 flex-1">
@@ -91,7 +91,7 @@ function Templates({ rules }: { rules: AutomationRuleView[] }) {
               type="button"
               size="sm"
               variant="outline"
-              aria-label={`Add rule: ${t.title}`}
+              aria-label={`Add ready-made rule: ${t.title}`}
               disabled={add.isPending}
               onClick={() => add.mutate({ trigger: t.trigger, action: t.action, targetUserId: null }, { onSuccess: () => toast(`Added: ${t.title}.`) })}
             >
