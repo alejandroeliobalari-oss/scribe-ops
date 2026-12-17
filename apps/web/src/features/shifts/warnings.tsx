@@ -1,9 +1,9 @@
-/** Shift Warnings (conflicts, Unavailability, overtime) as a short list of chips. */
+/** Shift Warnings (conflicts, time off, overtime) as a short list of chips. */
 import { AlertTriangle, CalendarX, Clock, Ban } from "lucide-react";
 import type { ShiftWarning } from "@scribe-ops/shared";
 import { cn } from "@/lib/utils";
 
-const ICON = { conflict: Ban, unavailable: CalendarX, after_last_day: CalendarX, overtime_week: Clock, overtime_day: Clock } as const;
+const ICON = { conflict: Ban, time_off: CalendarX, after_last_day: CalendarX, overtime_week: Clock, overtime_day: Clock } as const;
 
 export function ShiftWarnings({ warnings, className }: { warnings: ShiftWarning[] | undefined; className?: string }) {
   if (!warnings?.length) return null;

@@ -1,11 +1,11 @@
 /**
  * Owned by workstream: Open shifts, requests and WhatsApp.
- * Admin Open Shifts board: Time-Off (Drop) Requests to decide, Open Shifts with Fill Mode,
+ * Admin Open Shifts board: older per-shift Drop Requests to decide, Open Shifts with Fill Mode,
  * Shifts that Scribes Posted for pickup, the Shift Requests on both, a quick "Assign scribe"
  * picker, and the WhatsApp Announcement composer. Scribes act in the scribe portal.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BadgeDollarSign, CheckCircle2, Megaphone, PhoneOff } from "lucide-react";
+import { BadgeDollarSign, CheckCircle2, Megaphone, PhoneOff, UserCheck } from "lucide-react";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,7 +14,7 @@ import { PageHeader, SectionHeader } from "@/components/placeholder-page";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { useToast } from "@/components/toast";
 import { ShiftWarnings } from "@/features/shifts/warnings";
-import { centsToDollars, dollarsToCents, ShiftPerks } from "@/features/shifts/perks";
+import { centsToDollars, dollarsToCents, hasPerks, PostNote, ShiftPerks } from "@/features/shifts/perks";
 import { timeAgo } from "@/components/assistant/api";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -100,7 +100,7 @@ export function AdminOpenShiftsPage() {
 
       {(drops.data?.length ?? 0) > 0 && (
         <section className="space-y-2">
-          <SectionHeader title="Time-off requests" description="Scribes asking to come off a shift. Approving opens the shift." />
+          <SectionHeader title="Older time-off requests" description="Sent before time off requests moved to the Time off page. Approving opens the shift." />
           <Card className="py-0">
             <CardContent className="divide-y px-0">
               {drops.data?.map((d) => (
@@ -210,15 +210,21 @@ function OpenShiftRow({
           <div className="text-muted-foreground text-xs">
             {s.providerName} · {s.siteName}
           </div>
-          {(s.incentiveCents || s.precharted) && (
+          {(hasPerks(s) || s.coverageOwner) && (
             <div className="mt-1 flex flex-wrap gap-1.5">
-              <ShiftPerks s={s} />
+              {s.coverageOwner && (
+                <Badge variant="outline" title="Advance time off: this person finds coverage">
+                  <UserCheck /> {s.coverageOwner} finding coverage
+                </Badge>
+              )}
+              <ShiftPerks s={s} personalFrom={s.postedBy?.name} />
             </div>
           )}
+          <PostNote note={s.postNote} />
         </div>
         <PerksButton shift={s} actions={actions} toast={toast} />
-        {s.postedBy && <Badge variant="warning">Posted by {s.postedBy.name}</Badge>}
-        {(s.postedBy || s.fillMode === "request") &&
+        {s.postedBy && <Badge variant="warning">{s.forTimeOff ? `Time off for ${s.postedBy.name}` : `Posted by ${s.postedBy.name}`}</Badge>}
+        {((s.postedBy && !s.forTimeOff) || (!s.postedBy && s.fillMode === "request")) &&
           (requests.length ? (
             <Badge variant="info">
               {requests.length} {requests.length === 1 ? "request" : "requests"}
@@ -256,7 +262,11 @@ function OpenShiftRow({
         </NativeSelect>
       </div>
       {s.postedBy && (
-        <p className="text-muted-foreground mt-1 text-xs sm:ml-7">{s.postedBy.name} keeps this shift until you give it to someone else.</p>
+        <p className="text-muted-foreground mt-1 text-xs sm:ml-7">
+          {s.forTimeOff
+            ? `${s.postedBy.name} is finding coverage for time off. The first scribe to take it in the portal gets it, no approval needed.`
+            : `${s.postedBy.name} keeps this shift until you give it to someone else.`}
+        </p>
       )}
       {!s.postedBy && s.fillMode === "first_claim" && (
         <p className="text-muted-foreground mt-1 text-xs sm:ml-7">The first scribe to claim it in the portal gets it.</p>

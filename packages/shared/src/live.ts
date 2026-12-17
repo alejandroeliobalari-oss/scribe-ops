@@ -29,7 +29,8 @@ export const LIVE_ENTITIES = [
   "activity",
   /** A user's notifications changed; each client refetches its own. */
   "notification",
-  "unavailability",
+  /** Time Off Requests (portal and managers). */
+  "time_off",
   /** Settings > Schedule (overtime limits). */
   "schedule_settings",
 ] as const;

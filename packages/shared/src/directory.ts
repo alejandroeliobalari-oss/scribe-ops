@@ -22,6 +22,8 @@ export const ProviderUpdate = ProviderInput.partial().extend({
   email: z.string().email().nullable().optional(),
   phone: z.string().nullable().optional(),
   specialty: z.string().nullable().optional(),
+  /** Left out = unchanged (partial() would otherwise keep ProviderInput's [] default and clear them). */
+  siteIds: z.array(z.string().min(1)).optional(),
 });
 export type ProviderUpdate = z.infer<typeof ProviderUpdate>;
 
@@ -49,6 +51,8 @@ export interface DirectoryProvider {
   specialty: string | null;
   siteIds: string[];
   divisionId: string | null;
+  language: string | null;
+  genderPreference: "female" | "male" | null;
   documentCount: number;
 }
 

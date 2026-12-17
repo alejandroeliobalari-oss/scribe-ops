@@ -13,7 +13,7 @@ describe("firstParam", () => {
 
 describe("ACTIONS", () => {
   it("covers the scribe portal's writes", () => {
-    for (const k of ["POST /api/portal/pickups/:id/claim", "POST /api/portal/shifts/:id/post", "POST /api/portal/shifts/:id/time-off"]) {
+    for (const k of ["POST /api/portal/pickups/:id/claim", "POST /api/portal/shifts/:id/post", "POST /api/portal/time-off", "DELETE /api/portal/time-off/:id", "POST /api/time-off/:id/deny"]) {
       expect(ACTIONS[k]).toBeDefined();
     }
   });

@@ -1,5 +1,5 @@
 /**
- * Activity Log, Notifications, Unavailability and Shift Warnings (GLOSSARY.md).
+ * Activity Log, Notifications and Shift Warnings (GLOSSARY.md).
  * Pure code shared by web, api and the future phone apps.
  */
 import { z } from "zod";
@@ -27,7 +27,7 @@ export const ACTIVITY_ENTITIES = [
   "suggestion",
   "intro_meeting",
   "sheet_source",
-  "unavailability",
+  "time_off",
   "settings",
   "session",
   "other",
@@ -51,7 +51,7 @@ export const ACTIVITY_ENTITY_LABEL: Record<ActivityEntity, string> = {
   suggestion: "AI suggestions",
   intro_meeting: "Intro meetings",
   sheet_source: "Google Sheets",
-  unavailability: "Unavailability",
+  time_off: "Time off requests",
   settings: "Settings",
   session: "Sign-ins",
   other: "Other",
@@ -99,6 +99,8 @@ export const NOTIFICATION_KINDS = [
   "shift_claimed",
   "shift_posted",
   "time_off_requested",
+  /** Advance time off was approved and this Chief Scribe now finds coverage. */
+  "coverage_needed",
   "suggestions_ready",
   /** A Chief Scribe sent a Change Request (docs/adr/0011); to senior roles. */
   "change_requested",
@@ -109,6 +111,7 @@ export const NOTIFICATION_KINDS = [
   "shift_removed",
   "request_denied",
   "time_off_denied",
+  "time_off_approved",
   "open_shift",
 ] as const;
 export const NotificationKind = z.enum(NOTIFICATION_KINDS);
@@ -130,30 +133,6 @@ export const NotificationList = z.object({ unread: z.number(), items: z.array(No
 export type NotificationList = z.infer<typeof NotificationList>;
 
 // ---------------------------------------------------------------------------
-// Unavailability: days a Scribe can't work (Humanity "availability").
-
-export const UnavailabilityInput = z
-  .object({
-    startDate: isoDate,
-    endDate: isoDate,
-    /** Optional short note. Never patient or health details (docs/adr/0004). */
-    note: z.string().trim().max(200).optional(),
-  })
-  .refine((v) => v.endDate >= v.startDate, { message: "End date is before start date", path: ["endDate"] });
-export type UnavailabilityInput = z.infer<typeof UnavailabilityInput>;
-
-export const UnavailabilityView = z.object({
-  id,
-  scribeId: id,
-  scribeName: z.string(),
-  startDate: isoDate,
-  endDate: isoDate,
-  note: z.string().nullable(),
-  createdAt: z.string(),
-});
-export type UnavailabilityView = z.infer<typeof UnavailabilityView>;
-
-// ---------------------------------------------------------------------------
 // Schedule settings and Shift Warnings (conflicts and overtime).
 
 export const ScheduleSettings = z.object({
@@ -165,7 +144,7 @@ export const ScheduleSettings = z.object({
 export type ScheduleSettings = z.infer<typeof ScheduleSettings>;
 export const DEFAULT_SCHEDULE_SETTINGS: ScheduleSettings = { weeklyHoursLimit: 40, dailyHoursLimit: null };
 
-export const ShiftWarningKind = z.enum(["conflict", "unavailable", "after_last_day", "overtime_week", "overtime_day"]);
+export const ShiftWarningKind = z.enum(["conflict", "time_off", "after_last_day", "overtime_week", "overtime_day"]);
 export type ShiftWarningKind = z.infer<typeof ShiftWarningKind>;
 export const ShiftWarning = z.object({ kind: ShiftWarningKind, message: z.string() });
 export type ShiftWarning = z.infer<typeof ShiftWarning>;
@@ -186,7 +165,8 @@ export interface WarningInput {
   candidate: WarningShift;
   /** The Scribe's other assigned Shifts around that time (any order; the candidate is ignored if present). */
   otherShifts: WarningShift[];
-  unavailability: { startDate: string; endDate: string }[];
+  /** The Scribe's pending or approved Time Off Requests around that time. */
+  timeOff: { startDate: string; endDate: string }[];
   lastDayAvailable: string | null;
   limits: ScheduleSettings;
 }
@@ -211,8 +191,8 @@ export function shiftWarnings(input: WarningInput): ShiftWarning[] {
   const clash = others.find((s) => Date.parse(s.startsAt) < ce && cs < Date.parse(s.endsAt));
   if (clash) out.push({ kind: "conflict", message: `Overlaps another shift${clash.label ? ` (${clash.label})` : ""}` });
 
-  if (input.unavailability.some((u) => u.startDate <= day && day <= u.endDate))
-    out.push({ kind: "unavailable", message: "Marked unavailable that day" });
+  if (input.timeOff.some((u) => u.startDate <= day && day <= u.endDate))
+    out.push({ kind: "time_off", message: "Has time off that day" });
 
   if (input.lastDayAvailable && day > input.lastDayAvailable)
     out.push({ kind: "after_last_day", message: `After their last day available (${input.lastDayAvailable})` });

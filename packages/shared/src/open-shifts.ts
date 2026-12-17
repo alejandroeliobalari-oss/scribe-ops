@@ -3,10 +3,27 @@
  * Owned by workstream: Open shifts, requests and WhatsApp. Pure code shared by web, api and wrappers.
  */
 import { z } from "zod";
-import { describeIncentive, FillMode, RequestStatus } from "./domain";
+import { describeIncentive, FillMode, formatIncentive, RequestStatus } from "./domain";
 import { ShiftWarning } from "./activity";
 
 const id = z.string().min(1);
+
+/**
+ * What a Scribe needs to know before taking a Shift, beyond when and where: the Provider's
+ * language and gender preference (information only, docs/adr/0012), and for a Shift posted for
+ * time off, the poster's Personal Incentive and notes.
+ */
+export const ShiftDetails = z.object({
+  /** Effective: the Shift's own, else the Provider's. */
+  language: z.string().nullable(),
+  genderPreference: z.enum(["female", "male"]).nullable(),
+  /** Paid by the posting Scribe personally, not the company. */
+  personalIncentiveCents: z.number().nullable(),
+  postNote: z.string().nullable(),
+  /** Posted to cover the poster's Time Off Request: taking it is immediate, no approval. */
+  forTimeOff: z.boolean(),
+});
+export type ShiftDetails = z.infer<typeof ShiftDetails>;
 
 /** An Open Shift as listed on the board, with the names needed to show and announce it. */
 export const OpenShiftView = z.object({
@@ -26,7 +43,9 @@ export const OpenShiftView = z.object({
   precharted: z.boolean(),
   /** Set for a Posted Shift: still assigned to this Scribe until someone takes it. */
   postedBy: z.object({ scribeId: id, name: z.string() }).nullable(),
-});
+  /** Advance time off: the Chief Scribe responsible for finding coverage. */
+  coverageOwner: z.string().nullable(),
+}).merge(ShiftDetails);
 export type OpenShiftView = z.infer<typeof OpenShiftView>;
 
 /** A Shift Request as the Admin sees it on the board. */
@@ -37,7 +56,7 @@ export const ShiftRequestView = z.object({
   scribeName: z.string(),
   status: RequestStatus,
   createdAt: z.string(),
-  /** Conflicts, Unavailability and overtime if this Scribe got the Shift. */
+  /** Conflicts, time off and overtime if this Scribe got the Shift. */
   warnings: z.array(ShiftWarning).default([]),
 });
 export type ShiftRequestView = z.infer<typeof ShiftRequestView>;
@@ -73,24 +92,18 @@ export const PortalShift = z.object({
   incentiveCents: z.number().nullable(),
   incentiveNote: z.string().nullable(),
   precharted: z.boolean(),
-  /** Pending Time-Off Request (a Drop Request) on this Shift, if any. */
-  timeOff: z.object({ id, isCallOut: z.boolean() }).nullable(),
-});
+  /** The Time Off Request this Shift is posted for, if any. */
+  timeOff: z.object({ id, status: z.enum(["finding_coverage", "approved", "withdrawn", "denied"]) }).nullable(),
+}).merge(ShiftDetails);
 export type PortalShift = z.infer<typeof PortalShift>;
 
 /** Scribe portal: a Shift the Scribe could take, either an Open Shift or another Scribe's Posted Shift. */
 export const PortalPickup = OpenShiftView.extend({
   myRequest: z.object({ id, status: RequestStatus }).nullable(),
-  /** What taking it would mean for me: a conflict blocks it; overtime and Unavailability only warn. */
+  /** What taking it would mean for me: a conflict blocks it; overtime and time off only warn. */
   warnings: z.array(ShiftWarning).default([]),
 });
 export type PortalPickup = z.infer<typeof PortalPickup>;
-
-export const TimeOffInput = z.object({
-  /** Optional short reason. Never patient or health details (docs/adr/0004). */
-  reason: z.string().trim().max(500).optional(),
-});
-export type TimeOffInput = z.infer<typeof TimeOffInput>;
 
 /** Why a Scribe can't pick up shifts right now, or null when they can (scribe portal). */
 export type PickupBlock = "in_training" | "on_probation" | "inactive";
@@ -150,12 +163,40 @@ export type AnnouncementShift = Pick<
   OpenShiftView,
   "startsAt" | "endsAt" | "siteTimezone" | "siteName" | "providerName" | "fillMode"
 > &
-  Partial<Pick<OpenShiftView, "incentiveCents" | "incentiveNote" | "precharted">>;
+  Partial<Pick<OpenShiftView, "incentiveCents" | "incentiveNote" | "precharted" | "language" | "genderPreference" | "personalIncentiveCents" | "postNote">> & {
+    postedBy?: { name: string } | null;
+  };
 
-/** " · 💵 +$50 bonus · precharted" for a one-line shift description. */
-export function shiftPerks(s: { incentiveCents?: number | null; incentiveNote?: string | null; precharted?: boolean }): string {
+const GENDER_TEXT = { female: "prefers a female scribe", male: "prefers a male scribe" } as const;
+
+/**
+ * " · 💵 +$50 bonus · 🤝 $20 paid personally by Sam · precharted · 🗣 Spanish · prefers a female scribe"
+ * for a one-line shift description. A Personal Incentive is the posting Scribe's own money and
+ * never reads like a company bonus.
+ */
+export function shiftPerks(s: {
+  incentiveCents?: number | null;
+  incentiveNote?: string | null;
+  precharted?: boolean;
+  personalIncentiveCents?: number | null;
+  personalFrom?: string | null;
+  language?: string | null;
+  genderPreference?: "female" | "male" | null;
+}): string {
   const bonus = describeIncentive({ incentiveCents: s.incentiveCents ?? null, incentiveNote: s.incentiveNote });
-  return [bonus ? `💵 ${bonus}` : null, s.precharted ? "precharted" : null].filter(Boolean).map((x) => ` · ${x}`).join("");
+  const personal = s.personalIncentiveCents
+    ? `🤝 ${formatIncentive(s.personalIncentiveCents)} paid personally${s.personalFrom ? ` by ${s.personalFrom}` : ""}`
+    : null;
+  return [
+    bonus ? `💵 ${bonus}` : null,
+    personal,
+    s.precharted ? "precharted" : null,
+    s.language ? `🗣 ${s.language}` : null,
+    s.genderPreference ? GENDER_TEXT[s.genderPreference] : null,
+  ]
+    .filter(Boolean)
+    .map((x) => ` · ${x}`)
+    .join("");
 }
 
 /**
@@ -172,11 +213,31 @@ export function formatAnnouncement(shifts: AnnouncementShift[], opts: { appUrl?:
     lines.push("", `*${site}*`);
     for (const s of list) {
       const mode = s.fillMode === "first_claim" ? " — first to claim gets it" : "";
-      lines.push(`• ${formatShiftWhen(s)} · ${s.providerName}${shiftPerks(s)}${mode}`);
+      lines.push(`• ${formatShiftWhen(s)} · ${s.providerName}${shiftPerks({ ...s, personalFrom: s.postedBy?.name })}${mode}`);
+      if (s.postNote) lines.push(`  _${s.postNote}_`);
     }
   }
   if (opts.note?.trim()) lines.push("", opts.note.trim());
   lines.push("", opts.appUrl ? `Request in Roster: ${opts.appUrl.replace(/\/$/, "")}/open-shifts` : "Request in Roster.");
+  return lines.join("\n");
+}
+
+/**
+ * What a Scribe posts in the group chat to find coverage for Short Notice time off
+ * (docs/adr/0012): their uncovered Shifts with notes, Personal Incentives and preferences.
+ */
+export function formatTimeOffPost(
+  shifts: (Pick<OpenShiftView, "startsAt" | "endsAt" | "siteTimezone" | "siteName" | "providerName"> &
+    Partial<Pick<OpenShiftView, "incentiveCents" | "incentiveNote" | "precharted" | "language" | "genderPreference" | "personalIncentiveCents" | "postNote">>)[],
+  opts: { scribeName: string; appUrl?: string },
+): string {
+  const sorted = [...shifts].sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  const lines = [`*${opts.scribeName} needs coverage (${sorted.length} shift${sorted.length === 1 ? "" : "s"})*`];
+  for (const s of sorted) {
+    lines.push(`• ${formatShiftWhen(s)} · ${s.providerName} · ${s.siteName}${shiftPerks({ ...s, personalFrom: opts.scribeName })}`);
+    if (s.postNote) lines.push(`  _${s.postNote}_`);
+  }
+  lines.push("", opts.appUrl ? `Take it in Roster: ${opts.appUrl.replace(/\/$/, "")}/open-shifts` : "Take it in Roster under Pick up.");
   return lines.join("\n");
 }
 

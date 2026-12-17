@@ -10,6 +10,8 @@ const row = {
     incentiveCents: null,
     incentiveNote: null,
     precharted: false, notes: null, createdAt: "",
+  language: null, genderPreference: null, personalIncentiveCents: null, postNote: null,
+  timeOffRequestId: null, coverageOwnerUserId: null,
 };
 
 describe("scribeChangeEvents", () => {

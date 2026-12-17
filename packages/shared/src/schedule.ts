@@ -39,6 +39,9 @@ export const ShiftPatch = z
     incentiveCents: IncentiveCents.nullable(),
     incentiveNote: IncentiveNote.nullable(),
     precharted: z.boolean(),
+    /** Overrides of the Provider's language and gender preference for this Shift; null = the Provider's. */
+    language: z.string().trim().max(40).nullable(),
+    genderPreference: z.enum(["female", "male"]).nullable(),
     /** "cancelled" cancels the Shift; "active" restores it (status follows scribeId). */
     state: z.enum(["active", "cancelled"]),
   })
@@ -65,6 +68,15 @@ export interface ShiftView {
   incentiveCents: number | null;
   incentiveNote: string | null;
   precharted: boolean;
+  /** This Shift's own overrides (null = the Provider's), and the Provider's. */
+  language: string | null;
+  genderPreference: "female" | "male" | null;
+  providerLanguage: string | null;
+  providerGenderPreference: "female" | "male" | null;
+  personalIncentiveCents: number | null;
+  postNote: string | null;
+  timeOffRequestId: string | null;
+  postedAt: string | null;
 }
 
 /** A Weekly Pattern with the names the patterns list shows. */

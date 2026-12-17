@@ -130,7 +130,7 @@ export function ProvidersPage() {
                           {notInSheet.data?.has(p.id) && <NotInSheetBadge />}
                         </div>
                         <div className="text-muted-foreground text-xs">
-                          {[p.specialty, p.divisionId ? divisionName.get(p.divisionId) : divisions.data?.length ? "No division" : null].filter(Boolean).join(" · ")}
+                          {[p.specialty, p.language, p.divisionId ? divisionName.get(p.divisionId) : divisions.data?.length ? "No division" : null].filter(Boolean).join(" · ")}
                         </div>
                       </TableCell>
                       <TableCell className="hidden max-w-56 truncate md:table-cell" title={p.email ?? undefined}>
@@ -179,6 +179,8 @@ function ProviderForm({ provider, onDone }: { provider?: DirectoryProvider; onDo
     specialty: provider?.specialty ?? "",
     siteIds: provider?.siteIds ?? [],
     divisionId: provider?.divisionId ?? "",
+    language: provider?.language ?? "",
+    genderPreference: (provider?.genderPreference ?? "") as "" | "female" | "male",
   });
   const divisions = useDivisions();
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
@@ -199,6 +201,8 @@ function ProviderForm({ provider, onDone }: { provider?: DirectoryProvider; onDo
         specialty: form.specialty.trim() || null,
         siteIds: form.siteIds,
         divisionId: form.divisionId || null,
+        language: form.language.trim() || null,
+        genderPreference: form.genderPreference || null,
       };
       if (provider) return patch<DirectoryProvider>(`/api/directory/providers/${provider.id}`, body);
       return post<DirectoryProvider>("/api/directory/providers", {
@@ -248,6 +252,19 @@ function ProviderForm({ provider, onDone }: { provider?: DirectoryProvider; onDo
           <Field label="Specialty" htmlFor="p-spec">
             <Input id="p-spec" placeholder="Emergency medicine" value={form.specialty} onChange={(e) => set("specialty", e.target.value)} />
           </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Language needed" htmlFor="p-lang">
+              <Input id="p-lang" placeholder="e.g. Spanish" maxLength={40} value={form.language} onChange={(e) => set("language", e.target.value)} />
+            </Field>
+            <Field label="Scribe preference" htmlFor="p-gender">
+              <NativeSelect id="p-gender" className="w-full" value={form.genderPreference} onChange={(e) => set("genderPreference", e.target.value as "" | "female" | "male")}>
+                <option value="">No preference</option>
+                <option value="female">Prefers a female scribe</option>
+                <option value="male">Prefers a male scribe</option>
+              </NativeSelect>
+            </Field>
+            <p className="text-muted-foreground col-span-2 -mt-1 text-xs">Shown to scribes on every shift with this provider. Information only: it never stops anyone from picking up.</p>
+          </div>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Email" htmlFor="p-email" className="col-span-2">
               <Input id="p-email" type="email" aria-describedby="p-email-hint" value={form.email} onChange={(e) => set("email", e.target.value)} />

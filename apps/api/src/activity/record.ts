@@ -135,12 +135,13 @@ async function describe(d: DB, orgId: string, type: ActivityEntity, id: string |
         .get();
       return r ? `Intro meeting with ${r.scribe}` : null;
     }
-    case "unavailability": {
+    case "time_off": {
+      const t = schema.timeOffRequests;
       const r = await d
-        .select({ scribe: schema.scribes.name, start: schema.unavailability.startDate, end: schema.unavailability.endDate })
-        .from(schema.unavailability)
-        .innerJoin(schema.scribes, eq(schema.scribes.id, schema.unavailability.scribeId))
-        .where(and(eq(schema.unavailability.id, id), eq(schema.unavailability.orgId, orgId)))
+        .select({ scribe: schema.scribes.name, start: t.startDate, end: t.endDate })
+        .from(t)
+        .innerJoin(schema.scribes, eq(schema.scribes.id, t.scribeId))
+        .where(and(eq(t.id, id), eq(t.orgId, orgId)))
         .get();
       return r ? `${r.scribe}: ${r.start === r.end ? r.start : `${r.start} to ${r.end}`}` : null;
     }

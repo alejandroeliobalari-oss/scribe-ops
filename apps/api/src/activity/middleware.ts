@@ -75,18 +75,15 @@ export const ACTIONS: Record<string, Action> = {
   "POST /api/sheets/check": ["sheet.check", "sheet_source", "Checked Google Sheets for changes"],
   "POST /api/sheets/apply": ["sheet.apply", "sheet_source", "Applied changes from Google Sheets"],
   "PUT /api/schedule/settings": ["schedule.settings", "settings", "Changed overtime limits"],
-  "POST /api/unavailability": ["unavailability.create", "unavailability", "Marked a scribe unavailable"],
-  "DELETE /api/unavailability/:id": ["unavailability.delete", "unavailability", "Removed unavailable days"],
+  "POST /api/time-off/:id/deny": ["time_off.deny", "time_off", "Denied a time off request"],
   // Scribe portal
   "POST /api/portal/pickups/:id/request": ["portal.pickup.request", "shift", "Asked to pick up a shift"],
   "POST /api/portal/pickups/:id/claim": ["portal.pickup.claim", "shift", "Picked up a shift"],
   "DELETE /api/portal/requests/:id": ["portal.request.withdraw", "shift_request", "Withdrew a pickup request"],
   "POST /api/portal/shifts/:id/post": ["portal.shift.post", "shift", "Posted their shift for pickup"],
   "DELETE /api/portal/shifts/:id/post": ["portal.shift.unpost", "shift", "Took their shift back off the board"],
-  "POST /api/portal/shifts/:id/time-off": ["portal.time_off.request", "shift", "Asked for time off"],
-  "DELETE /api/portal/time-off/:id": ["portal.time_off.withdraw", "drop_request", "Withdrew a time-off request"],
-  "POST /api/portal/unavailability": ["portal.unavailability.create", "unavailability", "Marked themselves unavailable"],
-  "DELETE /api/portal/unavailability/:id": ["portal.unavailability.delete", "unavailability", "Removed unavailable days"],
+  "POST /api/portal/time-off": ["portal.time_off.request", "time_off", "Asked for time off"],
+  "DELETE /api/portal/time-off/:id": ["portal.time_off.withdraw", "time_off", "Withdrew a time off request"],
 };
 
 /** Writes that are bookkeeping, not changes worth logging. */

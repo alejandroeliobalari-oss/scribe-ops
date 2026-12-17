@@ -101,6 +101,8 @@ export const shiftRoutes = new Hono<AppEnv>()
       incentiveCents: input.incentiveCents ?? null,
       incentiveNote: input.incentiveNote || null,
       precharted: input.precharted ?? false,
+      language: input.language || null,
+      genderPreference: input.genderPreference ?? null,
       status: (input.scribeId ? "assigned" : "open") as "assigned" | "open",
       openedAt: input.scribeId ? null : now,
       filledAt: input.scribeId ? now : null,

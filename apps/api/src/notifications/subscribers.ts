@@ -4,7 +4,7 @@
  * Notifications raised by a specific action (a pickup request, a denial) are sent by
  * that route instead.
  */
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { pickupBlock, shiftPerks } from "@scribe-ops/shared";
 import { subscribe } from "../events/bus";
 import { db, schema } from "../db/client";
@@ -63,8 +63,13 @@ export async function notifyOpenShift(env: Bindings, orgId: string, shiftId: str
       incentiveCents: schema.shifts.incentiveCents,
       incentiveNote: schema.shifts.incentiveNote,
       precharted: schema.shifts.precharted,
+      personalIncentiveCents: schema.shifts.personalIncentiveCents,
+      language: sql<string | null>`coalesce(${schema.shifts.language}, ${schema.providers.language})`,
+      genderPreference: sql<"female" | "male" | null>`coalesce(${schema.shifts.genderPreference}, ${schema.providers.genderPreference})`,
+      forTimeOff: schema.shifts.timeOffRequestId,
     })
     .from(schema.shifts)
+    .innerJoin(schema.providers, eq(schema.providers.id, schema.shifts.providerId))
     .where(and(eq(schema.shifts.id, shiftId), eq(schema.shifts.orgId, orgId)))
     .get();
   if (!shift || shift.status === "cancelled") return;
@@ -78,12 +83,19 @@ export async function notifyOpenShift(env: Bindings, orgId: string, shiftId: str
   const eligible = scribes.filter((s) => s.id !== postedByScribeId && !pickupBlock(s, today)).map((s) => s.id);
   if (!eligible.length) return;
   const label = ((await shiftLabel(d, orgId, shiftId)) ?? "").replace(/ · [^·]+$/, "");
+  const poster = postedByScribeId
+    ? (await d.select({ name: schema.scribes.name }).from(schema.scribes).where(eq(schema.scribes.id, postedByScribeId)).get())?.name
+    : null;
   await notify(env, {
     orgId,
     to: { scribeIds: eligible },
     kind: "open_shift",
-    title: postedByScribeId ? "A shift was posted for pickup" : "New open shift",
-    body: `${label}${shiftPerks(shift)}`,
+    title: postedByScribeId
+      ? shift.forTimeOff
+        ? `${poster ?? "A scribe"} needs coverage: take it right away`
+        : "A shift was posted for pickup"
+      : "New open shift",
+    body: `${label}${shiftPerks({ ...shift, personalFrom: poster })}`,
     link: "/open-shifts",
     dedupeKey: `open:${shiftId}:${today}`,
   });

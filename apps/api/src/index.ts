@@ -24,7 +24,8 @@ import { portalRoutes } from "./routes/portal";
 import { teamRoutes } from "./routes/team";
 import { activityRoutes } from "./routes/activity";
 import { notificationRoutes } from "./routes/notifications";
-import { scheduleRoutes, unavailabilityRoutes } from "./routes/availability";
+import { scheduleRoutes } from "./routes/schedule";
+import { timeOffRoutes } from "./routes/time-off";
 import { activityMiddleware } from "./activity/middleware";
 import { EMAIL_CRON, runEmailCron } from "./email/cron";
 import "./events/subscribers";
@@ -75,7 +76,7 @@ const api = new Hono<AppEnv>()
   .route("/team", teamRoutes)
   .route("/activity", activityRoutes)
   .route("/notifications", notificationRoutes)
-  .route("/unavailability", unavailabilityRoutes)
+  .route("/time-off", timeOffRoutes)
   .route("/schedule", scheduleRoutes);
 app.route("/api", api);
 
