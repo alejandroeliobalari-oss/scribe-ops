@@ -77,6 +77,10 @@ export interface ShiftView {
   postNote: string | null;
   timeOffRequestId: string | null;
   postedAt: string | null;
+  /** Not yet published to Scribes (docs/adr/0013). */
+  draft: boolean;
+  /** The Closure that cancelled this Shift, if one did. */
+  closureId: string | null;
 }
 
 /** A Weekly Pattern with the names the patterns list shows. */

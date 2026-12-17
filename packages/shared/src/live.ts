@@ -33,6 +33,10 @@ export const LIVE_ENTITIES = [
   "time_off",
   /** Settings > Schedule (overtime limits). */
   "schedule_settings",
+  /** Holidays, Site closures and Provider out of office; Shift Presets; saved calendar filters (workstream 3). */
+  "closure",
+  "shift_preset",
+  "saved_view",
 ] as const;
 export const LiveEntity = z.enum(LIVE_ENTITIES);
 export type LiveEntity = z.infer<typeof LiveEntity>;
@@ -62,5 +66,17 @@ export const DomainEvent = z.discriminatedUnion("type", [
   z.object({ type: z.literal("shift.filled"), shiftId: z.string(), scribeId: z.string() }),
   /** A Scribe got a Shift they asked for in the scribe portal; fromScribeId is set when it was a Posted Shift. */
   z.object({ type: z.literal("shift.picked_up"), shiftId: z.string(), scribeId: z.string(), fromScribeId: z.string().nullable() }),
+  /**
+   * Draft Shifts became visible to Scribes (docs/adr/0013). Draft Shifts raise no other domain
+   * events, so this is the moment subscribers hear about them: openShiftIds are now Open Shifts.
+   */
+  z.object({
+    type: z.literal("schedule.published"),
+    through: z.string(),
+    shiftIds: z.array(z.string()),
+    openShiftIds: z.array(z.string()),
+    scribeIds: z.array(z.string()),
+    actorUserId: z.string().optional(),
+  }),
 ]);
 export type DomainEvent = z.infer<typeof DomainEvent>;

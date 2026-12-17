@@ -174,7 +174,7 @@ export const directoryRoutes = new Hono<AppEnv>()
       .where(and(eq(preferenceDocuments.providerId, id), eq(preferenceDocuments.orgId, orgId)));
     const res = await d.delete(providers).where(and(eq(providers.id, id), eq(providers.orgId, orgId))).returning({ id: providers.id });
     if (!res[0]) return c.json({ error: "not_found" }, 404);
-    if (docs.length) c.executionCtx.waitUntil(c.env.DOCS.delete(docs.map((x) => x.r2Key)));
+    if (docs.length && c.env.DOCS) c.executionCtx.waitUntil(c.env.DOCS.delete(docs.map((x) => x.r2Key)));
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "provider", id, op: "delete" }));
     return c.body(null, 204);
   });
