@@ -6,8 +6,11 @@ const shot = async (page: Page, name: string) => {
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}-${test.info().project.name}.png`, fullPage: true });
 };
 
-/** Turns chat on from a desktop window, so phone runs start signed out. */
-async function turnOn(browser: Browser) {
+/**
+ * Turns chat on and adds an open shift to share, from a desktop window, so phone runs start
+ * signed out. Each project gets its own provider's shift: other specs pick up the seeded ones.
+ */
+async function turnOn(browser: Browser, providerId: string, days: number) {
   const ctx = await browser.newContext({ baseURL: "http://localhost:5174", viewport: { width: 1280, height: 800 } });
   const admin = await ctx.newPage();
   await signIn(admin, ADMIN);
@@ -16,6 +19,21 @@ async function turnOn(browser: Browser) {
       (await fetch("/api/flags/chat", { method: "PUT", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ divisionId: null, enabled: true }) })).status,
   );
   expect(status).toBe(200);
+  const start = new Date(Date.now() + days * 86_400_000);
+  start.setUTCHours(23, 0, 0, 0);
+  const shift = {
+    providerId,
+    siteId: "site_central",
+    scribeId: null,
+    startsAt: start.toISOString(),
+    endsAt: new Date(start.getTime() + 4 * 3_600_000).toISOString(),
+    incentiveCents: 2500,
+  };
+  const made = await admin.evaluate(
+    async (body) => (await fetch("/api/shifts", { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).status,
+    shift,
+  );
+  expect(made).toBe(201);
   await ctx.close();
 }
 
@@ -33,9 +51,11 @@ const switchTo = async (page: Page, email: string) => {
 };
 
 test("managers post and share shifts, scribes chat and pick up from a card @phone", async ({ page, browser }) => {
-  await turnOn(browser);
-  // Both projects share one database: each makes its own channel.
-  const channel = test.info().project.name === "phone" ? "Tech support" : "Tech help";
+  // Both projects share one database: each makes its own channel and shift.
+  const phone = test.info().project.name === "phone";
+  const channel = phone ? "Tech support" : "Tech help";
+  const provider = phone ? { id: "prv_3", name: /Dr\. Casey Moreno/ } : { id: "prv_5", name: /Dr\. Morgan Reyes/ };
+  await turnOn(browser, provider.id, phone ? 26 : 25);
 
   // A manager makes a Tech support channel, posts an announcement and shares an open shift in the Main chat.
   await signIn(page, ADMIN);
@@ -59,7 +79,7 @@ test("managers post and share shifts, scribes chat and pick up from a card @phon
   await page.getByRole("link", { name: /Main chat/ }).click();
   await page.getByLabel("Message", { exact: true }).fill("Bonus on this one, anyone?");
   await page.getByRole("button", { name: "Share a shift" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: /Dr\. Riley Okafor/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: provider.name }).click();
   await expect(page.locator("section").getByText("Bonus on this one, anyone?").last()).toBeVisible();
   await expect(page.locator("section").getByText("Open shift", { exact: true }).last()).toBeVisible();
   await expectAccessible(page);
