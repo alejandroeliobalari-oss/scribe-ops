@@ -27,6 +27,8 @@ import { notificationRoutes } from "./routes/notifications";
 import { scheduleRoutes } from "./routes/schedule";
 import { timeOffRoutes } from "./routes/time-off";
 import { calendarRoutes } from "./routes/calendar";
+import { importRoutes } from "./routes/import";
+import { exportRoutes } from "./routes/export";
 import { activityMiddleware } from "./activity/middleware";
 import { EMAIL_CRON, runEmailCron } from "./email/cron";
 import "./events/subscribers";
@@ -79,7 +81,9 @@ const api = new Hono<AppEnv>()
   .route("/notifications", notificationRoutes)
   .route("/time-off", timeOffRoutes)
   .route("/schedule", scheduleRoutes)
-  .route("/calendar", calendarRoutes);
+  .route("/calendar", calendarRoutes)
+  .route("/import", importRoutes)
+  .route("/export", exportRoutes);
 app.route("/api", api);
 
 export type Api = typeof api;
