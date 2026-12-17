@@ -262,7 +262,7 @@ function PanelRow({
         <div className="pl-4">
           <button
             type="button"
-            className="text-info-foreground focus-visible:ring-ring/50 inline-flex items-center gap-1 rounded text-xs font-medium outline-none focus-visible:ring-[3px]"
+            className="text-info-foreground focus-visible:ring-ring/50 -mx-1 inline-flex min-h-6 items-center gap-1 rounded px-1 text-xs font-medium outline-none focus-visible:ring-[3px]"
             aria-expanded={expanded}
             onClick={() => setExpanded((v) => !v)}
           >
