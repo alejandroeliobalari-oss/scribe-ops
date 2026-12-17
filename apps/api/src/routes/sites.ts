@@ -10,14 +10,16 @@ import { requireAdmin, requireManager } from "../auth/session";
 import { db, newId, schema } from "../db/client";
 import { emitLive } from "../live/hub";
 import type { AppEnv } from "../env";
+import { visibleSiteIds } from "../clients/wall";
 
 const t = schema.sites;
 
 export const siteRoutes = new Hono<AppEnv>()
-  /** Every Site (location): Sites are shared by all Divisions (docs/adr/0011). */
+  /** Sites (locations): shared by every Division of a Client (docs/adr/0011), behind the client wall (docs/adr/0035). */
   .get("/", requireAdmin(), async (c) => {
-    const rows = await db(c.env.DB).select().from(t).where(eq(t.orgId, c.var.user.orgId)).orderBy(asc(t.name));
-    return c.json(rows);
+    const d = db(c.env.DB);
+    const [rows, seen] = await Promise.all([d.select().from(t).where(eq(t.orgId, c.var.user.orgId)).orderBy(asc(t.name)), visibleSiteIds(d, c.var.user)]);
+    return c.json(seen === "all" ? rows : rows.filter((r) => seen.has(r.id)));
   })
   .post("/", requireManager("edit_directory"), async (c) => {
     const input = SiteInput.parse(await c.req.json());

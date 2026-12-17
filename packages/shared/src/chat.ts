@@ -1,6 +1,7 @@
 /**
  * Chat (docs/adr/0024): a small WhatsApp-style board inside Roster. Channels are the Main chat
- * for everyone (open shifts, pickups and last-minute call-outs), an Announcements channel only
+ * for everyone (open shifts, pickups and last-minute call-outs; once the org has Clients it
+ * gives way to one home chat per Client, docs/adr/0035), an Announcements channel only
  * managers post in, one channel per Division, channels managers create for a topic (Tech
  * support, Group events), and direct messages between two people. Managers pin messages. Open Shifts can be posted as cards with a one-tap Pick up that
  * goes through the portal's normal pickup rules. No patient information (docs/adr/0004).
@@ -13,7 +14,7 @@ import { patientSafe } from "./patient-info";
 
 const id = z.string().min(1);
 
-export const CHAT_CHANNEL_KINDS = ["everyone", "announcements", "division", "topic", "direct"] as const;
+export const CHAT_CHANNEL_KINDS = ["everyone", "announcements", "client", "division", "topic", "direct"] as const;
 export const ChatChannelKind = z.enum(CHAT_CHANNEL_KINDS);
 export type ChatChannelKind = z.infer<typeof ChatChannelKind>;
 
@@ -31,6 +32,8 @@ export const ChatChannelView = z.object({
   /** One line under the name, e.g. what the channel is for. */
   description: z.string().nullable(),
   divisionId: z.string().nullable(),
+  /** A Client's home chat, or a topic channel kept to one Client (docs/adr/0035). */
+  clientId: z.string().nullable(),
   /** Topic channels: only managers post (scribes read). */
   managersOnly: z.boolean(),
   pinned: z.number(),
@@ -107,6 +110,8 @@ export const ChatChannelInput = z.object({
   name: patientSafe(z.string().trim().min(1).max(40)),
   description: patientSafe(z.string().trim().max(140)).nullable().optional(),
   managersOnly: z.boolean().default(false),
+  /** Keep the channel to one Client's people (docs/adr/0035). Empty = everyone. */
+  clientId: z.string().min(1).nullable().optional(),
 });
 export type ChatChannelInput = z.infer<typeof ChatChannelInput>;
 export const ChatPinInput = z.object({ pinned: z.boolean() });
@@ -141,11 +146,20 @@ export interface ChatAccessInput {
   member: boolean;
   /** Topic channels where only managers post. */
   managersOnly?: boolean;
+  /** Client home chats and Client topic channels (docs/adr/0035). */
+  clientId?: string | null;
+  /** The Clients the user sees; defaults to "all". */
+  clientScope?: "all" | readonly string[];
 }
 
 export function chatAccess(a: ChatAccessInput): { read: boolean; post: boolean; moderate: boolean } {
   const manager = isManager(a.role);
+  // The client wall (docs/adr/0035): a channel kept to one Client is only for people in it.
+  const scope = a.clientScope ?? "all";
+  if (a.clientId && scope !== "all" && !scope.includes(a.clientId) && a.kind !== "direct") return { read: false, post: false, moderate: false };
   switch (a.kind) {
+    case "client":
+      return { read: true, post: true, moderate: manager };
     case "everyone":
       return { read: true, post: true, moderate: manager };
     case "announcements":
@@ -172,9 +186,9 @@ export function chatPreview(body: string | null, hasShift: boolean): string {
   return hasShift ? "Open shift" : "";
 }
 
-/** Channels in the order the list shows them: Announcements, Main, Divisions A-Z, topic channels A-Z, then direct messages newest first. */
+/** Channels in the order the list shows them: Announcements, Main or Client home chats, Divisions A-Z, topic channels A-Z, then direct messages newest first. */
 export function sortChannels<T extends Pick<ChatChannelView, "kind" | "name" | "lastMessage">>(list: T[]): T[] {
-  const rank: Record<ChatChannelKind, number> = { announcements: 0, everyone: 1, division: 2, topic: 3, direct: 4 };
+  const rank: Record<ChatChannelKind, number> = { announcements: 0, everyone: 1, client: 1, division: 2, topic: 3, direct: 4 };
   return [...list].sort((x, y) => {
     if (rank[x.kind] !== rank[y.kind]) return rank[x.kind] - rank[y.kind];
     if (x.kind === "direct") return (y.lastMessage?.at ?? "").localeCompare(x.lastMessage?.at ?? "");

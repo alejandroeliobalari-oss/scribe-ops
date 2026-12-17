@@ -79,7 +79,12 @@ export function ReportsPage() {
           <ReviewPicker />
         </TabsContent>
         <TabsContent value="clients" className="pt-4">
-          <ClientsSetup />
+          <p className="text-muted-foreground text-sm">
+            Clients, with their sites, divisions and scribes, now have their own page.{" "}
+            <Link to="/clients" className="text-primary underline-offset-2 hover:underline">
+              Go to Clients
+            </Link>
+          </p>
         </TabsContent>
       </Tabs>
     </div>
@@ -473,109 +478,3 @@ function ReviewPicker() {
 // ---------------------------------------------------------------------------
 // Clients (PRO3)
 
-function ClientsSetup() {
-  const clients = useClients();
-  const sites = useQuery({ queryKey: liveKey("site"), queryFn: () => get<Site[]>("/api/sites") });
-  const canEdit = useCan("edit_directory");
-  const [editing, setEditing] = useState<ClientView | "new" | null>(null);
-  const taken = new Map(clients.data?.flatMap((c) => c.sites.map((s) => [s.id, c.name] as const)) ?? []);
-  return (
-    <div className="space-y-3">
-      <p className="text-muted-foreground text-sm">
-        A client is a health system or provider group and the sites it owns. Each site belongs to one client at most.
-        {!canEdit && " The Senior Chief Scribe or Senior Account Manager sets them up."}
-      </p>
-      {canEdit && !editing && (
-        <Button onClick={() => setEditing("new")}>
-          <Plus /> Add client
-        </Button>
-      )}
-      {editing && <ClientEditor client={editing === "new" ? null : editing} sites={sites.data ?? []} taken={taken} onDone={() => setEditing(null)} />}
-      <Card className="py-0">
-        <CardContent className="divide-y px-0">
-          {clients.isPending && <Skeleton className="m-4 h-6" />}
-          {clients.isError && <QueryError message="Couldn't load clients." onRetry={() => clients.refetch()} />}
-          {clients.data?.length === 0 && <p className="text-muted-foreground px-4 py-3 text-sm">No clients yet.</p>}
-          {clients.data?.map((c) => (
-            <div key={c.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
-              <div className="min-w-0">
-                <div className="font-medium">{c.name}</div>
-                <div className="text-muted-foreground text-xs">{c.sites.length ? c.sites.map((s) => s.name).join(", ") : "No sites yet"}</div>
-              </div>
-              {canEdit && (
-                <Button variant="ghost" size="sm" onClick={() => setEditing(c)}>
-                  Edit
-                </Button>
-              )}
-            </div>
-          ))}
-        </CardContent>
-      </Card>
-    </div>
-  );
-}
-
-function ClientEditor({ client, sites, taken, onDone }: { client: ClientView | null; sites: Site[]; taken: Map<string, string>; onDone: () => void }) {
-  const [name, setName] = useState(client?.name ?? "");
-  const [picked, setPicked] = useState<Set<string>>(new Set(client?.sites.map((s) => s.id) ?? []));
-  const toast = useToast();
-  const confirm = useConfirm();
-  const keys = [["site", "clients"]];
-  const save = useAct(() => (client ? patch(`${BASE}/clients/${client.id}`, { name: name.trim(), siteIds: [...picked] }) : post(`${BASE}/clients`, { name: name.trim(), siteIds: [...picked] })), keys);
-  const remove = useAct(() => del(`${BASE}/clients/${client!.id}`), keys);
-  return (
-    <Card>
-      <CardContent className="space-y-3 pt-4">
-        <Field label="Client name" id="client-name">
-          <Input id="client-name" autoFocus placeholder="e.g. Mercy Health" value={name} onChange={(e) => setName(e.target.value)} className="sm:max-w-sm" />
-        </Field>
-        <fieldset className="space-y-1.5">
-          <legend className="text-sm font-medium">Sites</legend>
-          {sites.length === 0 && <p className="text-muted-foreground text-sm">No sites yet. Add them on the Sites page.</p>}
-          <div className="grid gap-1.5 sm:grid-cols-2">
-            {sites.map((s) => {
-              const other = taken.get(s.id);
-              const elsewhere = other && other !== client?.name;
-              return (
-                <label key={s.id} className="flex items-center gap-2 text-sm">
-                  <Checkbox
-                    checked={picked.has(s.id)}
-                    onChange={(e) => {
-                      const next = new Set(picked);
-                      if (e.target.checked) next.add(s.id);
-                      else next.delete(s.id);
-                      setPicked(next);
-                    }}
-                  />
-                  {s.name}
-                  {elsewhere && !picked.has(s.id) && <Badge variant="secondary">{other}</Badge>}
-                  {elsewhere && picked.has(s.id) && <span className="text-warning-foreground text-xs">moves from {other}</span>}
-                </label>
-              );
-            })}
-          </div>
-        </fieldset>
-        <div className="flex flex-wrap gap-2">
-          <Button disabled={!name.trim()} loading={save.isPending} onClick={() => save.mutate(undefined, { onSuccess: () => (toast("Client saved"), onDone()), onError: (e) => toast(errText(e)) })}>
-            Save
-          </Button>
-          <Button variant="ghost" onClick={onDone}>
-            Cancel
-          </Button>
-          {client && (
-            <Button
-              variant="ghost"
-              className="text-destructive ml-auto"
-              onClick={async () =>
-                (await confirm({ title: `Delete ${client.name}?`, description: "Its sites stay; they just aren't grouped under this client any more. Its coverage commitment is removed.", confirmLabel: "Delete client", destructive: true })) &&
-                remove.mutate(undefined, { onSuccess: () => (toast("Client deleted"), onDone()), onError: (e) => toast(errText(e)) })
-              }
-            >
-              <Trash2 /> Delete
-            </Button>
-          )}
-        </div>
-      </CardContent>
-    </Card>
-  );
-}

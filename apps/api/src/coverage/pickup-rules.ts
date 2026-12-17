@@ -5,14 +5,15 @@
  */
 import { and, eq } from "drizzle-orm";
 import { fairClaimMessage, overFairClaim, weekOf, zonedParts } from "@scribe-ops/shared";
+import { clientsOfScribes, loadWall } from "../clients/wall";
 import { db, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { ORG_TIMEZONE } from "../assistant/util";
 import { getCoverageSettings } from "./settings";
 
 export interface PickupProblem {
-  status: 403 | 409;
-  error: "do_not_pair" | "fair_claim_limit";
+  status: 403 | 404 | 409;
+  error: "do_not_pair" | "fair_claim_limit" | "not_found";
   message: string;
 }
 
@@ -37,6 +38,7 @@ export async function pickupProblem(env: Bindings, orgId: string, scribeId: stri
   const d = db(env.DB);
   const s = await shiftFacts(env, orgId, shiftId);
   if (!s) return null;
+  if (!(await scribeMaySeeShift(d, orgId, scribeId, shiftId))) return { status: 404, error: "not_found", message: "That shift isn't available." };
   const avoid = await d
     .select({ kind: schema.providerScribePrefs.kind })
     .from(schema.providerScribePrefs)
@@ -60,4 +62,14 @@ export async function recordClaim(env: Bindings, orgId: string, scribeId: string
   if (!s || s.timeOffRequestId) return;
   const weekOfShift = weekOf(zonedParts(s.startsAt, s.tz || ORG_TIMEZONE).date);
   await db(env.DB).insert(schema.claimLog).values({ orgId, shiftId, scribeId, weekOf: weekOfShift, hadIncentive: !!s.incentiveCents }).onConflictDoNothing();
+}
+
+/** The client wall (docs/adr/0035): a Scribe only sees and picks up Shifts at Sites of their own Clients (or Sites with no Client). */
+export async function scribeMaySeeShift(d: ReturnType<typeof db>, orgId: string, scribeId: string, shiftId: string): Promise<boolean> {
+  const row = await d.select({ siteId: schema.shifts.siteId }).from(schema.shifts).where(and(eq(schema.shifts.id, shiftId), eq(schema.shifts.orgId, orgId))).get();
+  if (!row) return false;
+  const wall = await loadWall(d, orgId);
+  const site = wall.siteClient.get(row.siteId);
+  if (!wall.on || !site) return true;
+  return ((await clientsOfScribes(d, orgId, wall, [scribeId])).get(scribeId) ?? []).includes(site);
 }

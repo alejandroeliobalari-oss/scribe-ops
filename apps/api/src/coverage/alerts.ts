@@ -5,6 +5,7 @@
  */
 import { and, eq, inArray, notInArray } from "drizzle-orm";
 import { escalationDue, formatIncentive, suggestIncentive, zonedParts, type EscalationStep } from "@scribe-ops/shared";
+import { scribesForSite } from "../clients/wall";
 import { db, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { ORG_TIMEZONE } from "../assistant/util";
@@ -23,7 +24,7 @@ const label = async (env: Bindings, orgId: string, shiftId: string) =>
 export async function pingStandby(env: Bindings, orgId: string, shiftId: string, userId: string | null): Promise<number> {
   const d = db(env.DB);
   const t = await d
-    .select({ startsAt: shifts.startsAt, tz: schema.sites.timezone, holder: shifts.scribeId })
+    .select({ startsAt: shifts.startsAt, tz: schema.sites.timezone, holder: shifts.scribeId, siteId: shifts.siteId })
     .from(shifts)
     .innerJoin(schema.sites, eq(schema.sites.id, shifts.siteId))
     .where(and(eq(shifts.id, shiftId), eq(shifts.orgId, orgId)))
@@ -34,7 +35,8 @@ export async function pingStandby(env: Bindings, orgId: string, shiftId: string,
     .select({ scribeId: schema.standby.scribeId })
     .from(schema.standby)
     .where(and(eq(schema.standby.orgId, orgId), eq(schema.standby.date, day)));
-  const ids = rows.map((r) => r.scribeId).filter((id) => id !== t.holder);
+  const reach = await scribesForSite(d, orgId, t.siteId); // the client wall (docs/adr/0035)
+  const ids = rows.map((r) => r.scribeId).filter((id) => id !== t.holder && (reach === "all" || reach.has(id)));
   if (!ids.length) return 0;
   const n = await notify(env, {
     orgId,

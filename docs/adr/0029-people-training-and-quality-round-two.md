@@ -20,7 +20,7 @@ Considered and rejected: an AI hiring estimate (not explainable); a separate pro
 Ale shared the team's sheets. A Chart Audit is a **QAA Eval**: charts reviewed plus a count for each
 of 22 fixed items in three groups (Charting Completeness, TJC Compliance, Professionalism); the
 total is the eval's deficiencies. Scores are optional. Counts only, never chart content.
-Migration 0035 rebuilds `chart_audits` (score nullable, `counts` JSON, `deficiencies`).
+Migration 0036 rebuilds `chart_audits` (score nullable, `counts` JSON, `deficiencies`).
 
 Reports > Division review shows, per Division and in total (Chief Scribes: their own Divisions):
 - Weekly (Mon-Sun): shifts expected (every published shift), shifts of Providers with a regular
