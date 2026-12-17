@@ -1,5 +1,5 @@
 /**
- * Owned by workstream 2: Humanity cutover and data export. The shared export helper's API;
+ * Owned by workstream 2: imports and data export. The shared export helper's API;
  * the web side is apps/web/src/lib/export.ts. Mounted at /api/export:
  *   GET  /customer.zip         every table the org owns as CSV (settings permission)
  *   GET  /:dataset             a named dataset as CSV (?from&to or ?month)

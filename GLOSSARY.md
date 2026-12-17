@@ -254,13 +254,9 @@ _Avoid_: Validation, error
 **Not in Sheet**:
 Flag on a Site, Provider or Scribe that was matched to a Sheet Source before and is missing from it now. Never deactivated automatically.
 
-**Humanity Import**:
-Bringing Scribes (Humanity's Staff export) and future Shifts (its Shifts export) into Roster from CSV files, after a preview. Only adds; never overwrites or deletes.
-_Avoid_: Sync, migration
-
-**Parallel-Run Check**:
-A read-only comparison of a Humanity Shifts export with Roster for a date range, listing Shifts only in one system, with a different Scribe, or at a different time. Shown as "Compare with Humanity".
-_Avoid_: Reconciliation, diff
+**Import**:
+Bringing Scribes or future Shifts into Roster from a CSV file, Excel workbook or Google Sheet, after a preview. Only adds; never overwrites or deletes.
+_Avoid_: Sync, migration, upload
 
 **Possible Duplicate**:
 Two Scribes, Providers or Sites that look like the same one: same email or phone, the same name written differently, or names one typo apart. Shown for a person to fix; never merged automatically.

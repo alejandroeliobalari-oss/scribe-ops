@@ -15,4 +15,4 @@ export * from "./time-off";
 export * from "./portal";
 export * from "./calendar";
 export * from "./export";
-export * from "./humanity";
+export * from "./table-import";
