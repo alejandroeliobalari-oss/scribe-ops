@@ -86,6 +86,17 @@ export const NOTIFICATION_KIND_LABELS: Partial<Record<NotificationKind, string>>
   notice: "Notices",
   announcement_reminder: "Announcement reminders",
   email_problem: "Email delivery problems",
+  call_out: "Call-outs",
+  coverage_alert: "Open shifts still uncovered",
+  swap_requested: "Shift swaps to approve",
+  pattern_ending: "Regular schedules ending soon",
+  schedule_published: "Schedule published",
+  shift_cancelled: "Shifts cancelled",
+  call_out_prompt: "Call-out follow-ups",
+  call_out_decided: "Call-out decisions",
+  swap: "Shift swaps",
+  standby_call: "Standby requests",
+  kudos: "Thank-yous",
 };
 
 export const MANAGER_KINDS: NotificationKind[] = [
@@ -101,6 +112,10 @@ export const MANAGER_KINDS: NotificationKind[] = [
   "shift_comment",
   "announcement_reminder",
   "email_problem",
+  "call_out",
+  "coverage_alert",
+  "swap_requested",
+  "pattern_ending",
 ];
 export const SCRIBE_KINDS: NotificationKind[] = [
   "shift_added",
@@ -111,6 +126,13 @@ export const SCRIBE_KINDS: NotificationKind[] = [
   "open_shift",
   "shift_comment",
   "notice",
+  "schedule_published",
+  "shift_cancelled",
+  "call_out_prompt",
+  "call_out_decided",
+  "swap",
+  "standby_call",
+  "kudos",
 ];
 
 // ---------------------------------------------------------------------------

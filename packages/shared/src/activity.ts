@@ -118,6 +118,15 @@ export const NOTIFICATION_KINDS = [
   "system_alert",
   /** A regular schedule ends soon (workstream 3). */
   "pattern_ending",
+  // Coverage, workstream 4 (docs/adr/0015)
+  /** Escalation ladder: an Open Shift still needs a scribe. To managers. */
+  "coverage_alert",
+  /** A Shift Swap needs a manager's approval. */
+  "swap_requested",
+  /** To the Scribe: the chief hasn't answered; confirm you told them and the Provider. */
+  "call_out_prompt",
+  /** To the Scribe: the chief approved or denied the call-out. */
+  "call_out_decided",
   // To Scribes
   "shift_added",
   "shift_removed",
@@ -140,6 +149,10 @@ export const NOTIFICATION_KINDS = [
   "announcement_reminder",
   /** An email bounced or failed (e.g. a typo in a personal email). */
   "email_problem",
+  /** Another Scribe asked to swap Shifts, or a swap was decided. */
+  "swap",
+  /** A manager asked standby Scribes to take a Shift. */
+  "standby_call",
 ] as const;
 export const NotificationKind = z.enum(NOTIFICATION_KINDS);
 export type NotificationKind = z.infer<typeof NotificationKind>;

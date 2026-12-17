@@ -44,6 +44,8 @@ export const LIVE_ENTITIES = [
   "notice",
   "clinic_contact",
   "messaging",
+  /** Coverage: Shift Swaps, the Standby list, pairing preferences, auto-drafts and Settings > Coverage (docs/adr/0015). */
+  "coverage",
 ] as const;
 export const LiveEntity = z.enum(LIVE_ENTITIES);
 export type LiveEntity = z.infer<typeof LiveEntity>;

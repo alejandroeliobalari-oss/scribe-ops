@@ -148,8 +148,8 @@ function RequestForm({ schedule }: { schedule: PortalShift[] }) {
                 ? r.shiftIds.length
                   ? "Approved. Your chief scribe will find coverage."
                   : "Approved. You had no shifts on those days."
-                : r.notice === "call_out"
-                  ? "Sent. Your shifts are posted and your chief scribe was told right away."
+                : r.status === "awaiting_chief"
+                  ? "Sent to your chief scribe. Once they approve, your shifts are posted. If they don't answer soon, you'll be asked to confirm you told them and your provider."
                   : "Sent. Your shifts are posted: share them in the group chat to find coverage.",
             ),
           );
@@ -204,7 +204,7 @@ function RequestForm({ schedule }: { schedule: PortalShift[] }) {
               <Siren />
               <AlertTitle>{t("Call-out")}</AlertTitle>
               <AlertDescription>
-                {t("Your chief scribe is told right away. Your shifts are posted for pickup now and your chief scribe helps find coverage. Share them in the group chat too. It's approved once every shift is covered.")}
+                {t("Your chief scribe is told right away and approves it. If they don't answer in time, you confirm you told them and your provider. Then your shifts are posted as urgent and your chief scribe helps find coverage.")}
               </AlertDescription>
             </Alert>
           ) : kind === "short" ? (

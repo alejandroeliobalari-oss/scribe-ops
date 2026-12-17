@@ -46,6 +46,10 @@ import { db, newId, nowIso, schema } from "../db/client";
 import { emitLive } from "../live/hub";
 import { publish } from "../events/bus";
 import { setActivity } from "../activity/middleware";
+import { pickupProblem, recordClaim } from "../coverage/pickup-rules";
+import { callOutsFromTimeOff } from "../coverage/call-out";
+import { getTimeOffRules } from "../portal/rules";
+import { timeOffKind } from "@scribe-ops/shared";
 import { portalExtraRoutes } from "../portal/extras";
 import type { AppEnv } from "../env";
 import { published } from "../shifts/published";
@@ -213,6 +217,8 @@ export const portalRoutes = new Hono<AppEnv>()
       .where(and(eq(reqs.shiftId, shiftId), eq(reqs.scribeId, scribeId), eq(reqs.status, "pending")))
       .get();
     if (existing) return c.json({ id: existing.id, status: "pending" });
+    const problem = await pickupProblem(c.env, orgId, scribeId, shiftId, "request");
+    if (problem) return err(c, problem.status, problem.error, problem.message);
     const warnings = await warningsFor(c.env, orgId, scribeId, shiftId);
     if (warnings.some((w) => BLOCKING_WARNINGS.includes(w.kind))) return err(c, 409, "conflict");
     // Provider needs (Spanish speaker, gender preference) limit portal pickups; admins can still assign anyone.
@@ -237,6 +243,8 @@ export const portalRoutes = new Hono<AppEnv>()
     const d = db(c.env.DB);
     const { block } = await blockFor(c, scribeId);
     if (block) return err(c, 403, block);
+    const problem = await pickupProblem(c.env, orgId, scribeId, shiftId, "claim");
+    if (problem) return err(c, problem.status, problem.error, problem.message);
     const warnings = await warningsFor(c.env, orgId, scribeId, shiftId);
     if (warnings.some((w) => BLOCKING_WARNINGS.includes(w.kind))) return err(c, 409, "conflict");
     // Provider needs (Spanish speaker, gender preference) limit portal pickups; admins can still assign anyone.
@@ -276,6 +284,7 @@ export const portalRoutes = new Hono<AppEnv>()
     const ev = { env: c.env, orgId };
     publish(c.executionCtx, ev, { type: "shift.scribe_changed", shiftId, fromScribeId, toScribeId: scribeId, actorUserId: c.var.user.userId });
     if (!fromScribeId) publish(c.executionCtx, ev, { type: "shift.filled", shiftId, scribeId });
+    if (!fromScribeId) c.executionCtx.waitUntil(recordClaim(c.env, orgId, scribeId, shiftId));
     publish(c.executionCtx, ev, { type: "shift.picked_up", shiftId, scribeId, fromScribeId });
     live(c, "shift", shiftId);
     tellManagers(c, "shift_claimed", fromScribeId ? `${c.var.user.name} covered a shift for time off` : `${c.var.user.name} picked up an open shift`, shiftId, warnings);
@@ -342,6 +351,15 @@ export const portalRoutes = new Hono<AppEnv>()
     if (!scribeId) return err(c, 403, "not_a_scribe");
     const input = TimeOffInput.parse(await c.req.json());
     const { orgId, userId, name } = c.var.user;
+    // A Call-out goes to the Chief Scribe first (Settings > Coverage, docs/adr/0015).
+    if (timeOffKind(input.startDate, dateIn(new Date()), await getTimeOffRules(db(c.env.DB), orgId)) === "call_out") {
+      const co = await callOutsFromTimeOff(c.env, (p) => c.executionCtx.waitUntil(p), { orgId, userId, name }, scribeId, input);
+      if (co && !co.ok) return err(c, 409, co.error);
+      if (co) {
+        setActivity(c, { entityId: co.ids[0] });
+        return c.json({ id: co.ids[0], notice: "call_out" as const, status: "awaiting_chief" as const, shiftIds: co.shiftIds }, 202);
+      }
+    }
     const res = await createTimeOff(c.env, (p) => c.executionCtx.waitUntil(p), { orgId, userId, name }, scribeId, input);
     if (!res.ok) {
       if (res.error === "loa_required") return err(c, 400, res.error, LOA_MESSAGE);

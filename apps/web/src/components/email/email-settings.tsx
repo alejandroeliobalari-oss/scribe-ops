@@ -281,6 +281,7 @@ const KIND_LABEL: Record<OutboxEmail["kind"], string> = {
   provider_preview: "Weekly preview",
   clinic_notice: "Clinic notice",
   notification: "Notification",
+  open_shift_digest: "Open shift digest",
 };
 const STATUS_BADGE: Record<OutboxEmail["status"], { label: string; variant: "success" | "warning" | "destructive" | "secondary" | "outline" }> = {
   sent: { label: "Sent", variant: "success" },

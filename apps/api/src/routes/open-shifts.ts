@@ -33,6 +33,7 @@ import { warningsForScribe } from "../shifts/warnings";
 import { notify } from "../notifications/notify";
 import { shiftLabel } from "../activity/record";
 import { detailColumns, shiftDetails } from "../time-off/service";
+import { logCoverage } from "../coverage/board";
 
 const { shifts, shiftRequests: reqs, dropRequests: drops, sites, providers, scribes, automationLog } = schema;
 
@@ -295,6 +296,8 @@ export const openShiftRoutes = new Hono<AppEnv>()
     if (!valid.length) return err(c, 404, "not_found");
     // One row per Announcement; the metrics dashboard counts these as automated work.
     await d.insert(automationLog).values({ id: newId("aut"), orgId, kind: "announcement", subjectId: valid.map((v) => v.id).join(",") });
+    // Announcement history per Shift (OPE9), shown on the Coverage board.
+    await logCoverage(c.env, orgId, valid.map((v) => v.id), "announced", c.var.user.userId);
     return c.json({ logged: true, shiftCount: valid.length }, 201);
   });
 

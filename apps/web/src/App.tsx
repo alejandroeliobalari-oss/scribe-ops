@@ -32,6 +32,7 @@ const PortalSchedulePage = lazy(() => import("@/portal/schedule").then((m) => ({
 const PortalMePage = lazy(() => import("@/portal/me").then((m) => ({ default: m.MePage })));
 const PortalInstallPage = lazy(() => import("@/portal/install").then((m) => ({ default: m.InstallPage })));
 const PortalPickupPage = lazy(() => import("@/portal/pickup").then((m) => ({ default: m.PickupPage })));
+const CoveragePage = lazy(() => import("@/routes/admin/coverage").then((m) => ({ default: m.CoveragePage })));
 const ImportPage = lazy(() => import("@/routes/admin/import").then((m) => ({ default: m.ImportPage })));
 const MessagesPage = lazy(() => import("@/routes/admin/messages").then((m) => ({ default: m.MessagesPage })));
 const SheetsPage = lazy(() => import("@/routes/admin/sheets").then((m) => ({ default: m.SheetsPage })));
@@ -96,6 +97,7 @@ export function App() {
               <Route element={<AppShell />}>
                 <Route index element={<CalendarPage />} />
                 <Route path="open-shifts" element={<AdminOpenShiftsPage />} />
+                <Route path="coverage" element={<CoveragePage />} />
                 <Route path="review" element={<ReviewPage />} />
                 <Route path="tasks" element={<TasksPage />} />
                 <Route path="scribes" element={<ScribesPage />} />

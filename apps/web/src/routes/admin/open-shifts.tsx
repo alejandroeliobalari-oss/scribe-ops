@@ -5,6 +5,7 @@
  * picker, and the WhatsApp Announcement composer. Scribes act in the scribe portal.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router";
 import { BadgeDollarSign, CheckCircle2, Megaphone, PhoneOff, UserCheck } from "lucide-react";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -28,6 +29,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { AnnouncementComposer } from "@/features/open-shifts/announcement-composer";
 import { useAnnounceFromLink } from "@/features/notifications/announcement-extras";
+import { SmartAssignButton } from "@/features/open-shifts/smart-assign";
 import { errorMessage, useDropRequests, useOpenShiftActions, useOpenShifts, useShiftRequests } from "@/features/open-shifts/api";
 
 export function AdminOpenShiftsPage() {
@@ -40,6 +42,17 @@ export function AdminOpenShiftsPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [composing, setComposing] = useState(false);
   const composer = useRef<HTMLDivElement>(null);
+  // /open-shifts?announce=<shiftId> (from Coverage or a call-out notice): pre-select it and open the composer.
+  const [params, setParams] = useSearchParams();
+  const announce = params.get("announce");
+  useEffect(() => {
+    if (!announce || !open.data) return;
+    if (open.data.some((s) => s.id === announce)) {
+      setSelected(new Set([announce]));
+      setComposing(true);
+    }
+    setParams({}, { replace: true });
+  }, [announce, open.data, setParams]);
   useEffect(() => {
     if (composing) composer.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [composing]);
@@ -227,6 +240,7 @@ function OpenShiftRow({
           <PostNote note={s.postNote} />
         </div>
         <PerksButton shift={s} actions={actions} toast={toast} />
+        <SmartAssignButton shiftId={s.id} title={`${formatShiftWhen(s)} · ${s.providerName}`} />
         {s.postedBy && <Badge variant="warning">{s.forTimeOff ? `Time off for ${s.postedBy.name}` : `Posted by ${s.postedBy.name}`}</Badge>}
         {((s.postedBy && !s.forTimeOff) || (!s.postedBy && s.fillMode === "request")) &&
           (requests.length ? (
