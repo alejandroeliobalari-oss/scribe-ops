@@ -74,6 +74,8 @@ export const NOTIFICATION_KIND_LABELS: Partial<Record<NotificationKind, string>>
   coverage_needed: "Coverage needed",
   suggestions_ready: "Assistant suggestions",
   change_requested: "Change Requests",
+  scribe_change_requested: "Scribe change requests to approve",
+  scribe_change_decided: "Scribe change request decisions",
   meeting_booked: "Intro meetings booked",
   overtime_warning: "Overtime warnings",
   shift_added: "Shifts added to my schedule",
@@ -106,6 +108,7 @@ export const NOTIFICATION_KIND_LABELS: Partial<Record<NotificationKind, string>>
   time_card_reminder: "Time card deadline reminders",
   coverage_commitment: "Coverage commitments at risk",
   site_checklist: "New site checklists",
+  chat_message: "Chat messages",
 };
 
 export const MANAGER_KINDS: NotificationKind[] = [
@@ -116,6 +119,8 @@ export const MANAGER_KINDS: NotificationKind[] = [
   "coverage_needed",
   "suggestions_ready",
   "change_requested",
+  "scribe_change_requested",
+  "scribe_change_decided",
   "meeting_booked",
   "overtime_warning",
   "shift_comment",
@@ -132,6 +137,7 @@ export const MANAGER_KINDS: NotificationKind[] = [
   "time_card_correction",
   "coverage_commitment",
   "site_checklist",
+  "chat_message",
 ];
 export const SCRIBE_KINDS: NotificationKind[] = [
   "shift_added",
@@ -152,6 +158,7 @@ export const SCRIBE_KINDS: NotificationKind[] = [
   "requirement_expiring",
   "time_card_decided",
   "time_card_reminder",
+  "chat_message",
 ];
 
 // ---------------------------------------------------------------------------

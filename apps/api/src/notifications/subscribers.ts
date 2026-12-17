@@ -11,6 +11,7 @@ import { db, schema } from "../db/client";
 import { dateIn } from "../assistant/util";
 import { shiftLabel } from "../activity/record";
 import { notify } from "./notify";
+import { postShiftCard } from "../chat/cards";
 import type { Bindings } from "../env";
 
 /** Open Shifts further out than this don't ping every Scribe (the generator opens weeks ahead). */
@@ -57,6 +58,8 @@ subscribe("shift.opened", async (e, { env, orgId }) => {
 
 /** Tells every Scribe who could pick it up about an Open Shift or a Posted Shift. */
 export async function notifyOpenShift(env: Bindings, orgId: string, shiftId: string, postedByScribeId: string | null): Promise<void> {
+  // Chat (docs/adr/0024): the same Shift goes in the Main chat as a card with Pick up.
+  await postShiftCard(env, orgId, shiftId).catch((err) => console.error("chat card failed", err));
   const d = db(env.DB);
   const shift = await d
     .select({

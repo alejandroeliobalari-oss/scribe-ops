@@ -25,6 +25,15 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    id: "2026-12-17.6",
+    title: "Scribe profiles and change requests",
+    items: [
+      { for: "managers", text: "Open any scribe's profile to see everything on file in one place: contact, divisions, training, shifts and record." },
+      { for: "managers", text: "Scribes can belong to several divisions. Chief Scribes edit the scribes in their divisions; for anyone else, edit them and send the change to their Chief Scribe to approve." },
+      { for: "scribes", text: "See who works where in the new Scribes tab, with phone numbers (hide yours under Me), and what's on file about you." },
+    ],
+  },
+  {
     id: "2026-12-17.5",
     title: "Type a change, and simple rules",
     items: [

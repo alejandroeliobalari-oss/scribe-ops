@@ -15,6 +15,7 @@ import { openShiftRoutes } from "./routes/open-shifts";
 import { emailRoutes } from "./routes/email";
 import { bookingRoutes } from "./routes/booking";
 import { directoryRoutes } from "./routes/directory";
+import { scribeProfileRoutes } from "./routes/scribe-profiles";
 import { documentRoutes } from "./routes/documents";
 import { metricsRoutes } from "./routes/metrics";
 import { assistantRoutes } from "./routes/assistant";
@@ -23,6 +24,7 @@ import { sheetRoutes } from "./routes/sheets";
 import { whatsappRoutes, whatsappWebhook } from "./routes/whatsapp";
 import { messageRoutes, myNoticeRoutes } from "./routes/messages";
 import { shiftCommentRoutes } from "./routes/shift-comments";
+import { chatRoutes } from "./routes/chat";
 import { portalRoutes } from "./routes/portal";
 import { teamRoutes } from "./routes/team";
 import { activityRoutes } from "./routes/activity";
@@ -112,6 +114,7 @@ const api = new Hono<AppEnv>()
   .route("/email", emailRoutes)
   .route("/booking", bookingRoutes)
   .route("/directory", directoryRoutes)
+  .route("/scribe-profiles", scribeProfileRoutes)
   .route("/documents", documentRoutes)
   .route("/metrics", metricsRoutes)
   .route("/insights", insightRoutes)
@@ -122,6 +125,9 @@ const api = new Hono<AppEnv>()
   .route("/whatsapp", whatsappRoutes)
   // Before /portal so the portal's own routes don't shadow it (workstream 4).
   .route("/portal/coverage", coveragePortalRoutes)
+  // Chat (docs/adr/0024): the same routes for the portal and the admin app.
+  .route("/portal/chat", chatRoutes)
+  .route("/chat", chatRoutes)
   .route("/portal/clock", portalClockRoutes)
   .route("/portal/time-cards", portalTimeCardRoutes)
   .route("/portal", portalRoutes)

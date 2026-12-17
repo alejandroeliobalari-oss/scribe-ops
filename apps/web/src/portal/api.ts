@@ -5,6 +5,8 @@ import type {
   Blackout,
   KudosView,
   PortalHours,
+  PortalDirectoryEntry,
+  PortalOnFile,
   PortalPickups,
   PortalProfile,
   PortalProfileInput,
@@ -37,6 +39,8 @@ export const useTraining = () => useQuery({ queryKey: liveKey("scribe", "portal-
 export const useProfile = () => useQuery({ queryKey: liveKey("scribe", "portal-profile"), queryFn: () => get<PortalProfile>(`${base}/profile`) });
 export const useStats = () => useQuery({ queryKey: liveKey("shift", "portal-stats"), queryFn: () => get<ReliabilityStats>(`${base}/stats`) });
 export const useKudos = () => useQuery({ queryKey: liveKey("scribe", "portal-kudos"), queryFn: () => get<KudosView[]>(`${base}/kudos`) });
+export const usePortalDirectory = () => useQuery({ queryKey: liveKey("scribe", "portal-directory"), queryFn: () => get<PortalDirectoryEntry[]>(`${base}/directory`) });
+export const useOnFile = () => useQuery({ queryKey: liveKey("scribe", "portal-on-file"), queryFn: () => get<PortalOnFile>(`${base}/on-file`) });
 export const usePortalSites = () => useQuery({ queryKey: liveKey("site", "portal-sites"), queryFn: () => get<{ id: string; name: string }[]>(`${base}/sites`) });
 export const useUnavailability = () =>
   useQuery({ queryKey: liveKey("time_off", "portal-unavailability"), queryFn: () => get<RecurringUnavailability[]>(`${base}/unavailability`) });
