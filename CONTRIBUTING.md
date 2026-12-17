@@ -26,6 +26,19 @@ Copy `routes/admin/sites.tsx`. Use the shadcn components in `src/components/ui`;
 https://ui.shadcn.com (`pnpm dlx shadcn@latest add <name>` in `apps/web`) and keep the Kumo theme tokens in `src/index.css`:
 compact type, hairline borders over shadows, blue `primary` for actions, orange `brand` only for brand marks.
 
+## Ship behind a Feature Flag
+
+Add your flag to `FEATURE_FLAGS` in `packages/shared/src/flags.ts`, guard API routes with `requireFlag("key")`
+(`apps/api/src/ops/flags.ts`) and hide UI with `useFlag("key")` (`apps/web/src/lib/flags.ts`). Managers turn it on in
+Settings > Features, for one Division first (docs/adr/0013).
+
+## Free text and uploads
+
+Wrap every free-text input schema in `patientSafe()` from `@scribe-ops/shared` and show `<NoPatientInfo value={text} />`
+above the field. Uploads call `assertUploadHasNoPatientInfo(file)` (`apps/api/src/ops/patient-info.ts`); other text you
+read without a schema calls `assertNoPatientInfo({ field: text })`. Show the API's 422 with `patientInfoMessage(error)`
+(`apps/web/src/lib/patient-info.ts`).
+
 ## Checks
 
 `pnpm typecheck && pnpm test` must pass. Open a draft PR per workstream into `main`.

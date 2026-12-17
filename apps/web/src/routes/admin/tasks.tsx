@@ -1,4 +1,5 @@
 /** Tasks (owned by workstream: AI assistant): the Admin's to-dos, by hand or from approved Suggestions. */
+import { patientInfoMessage } from "@/lib/patient-info";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Check, CheckSquare, ExternalLink, Mail, MessageCircle, MessageSquarePlus, RotateCcw, Trash2, X } from "lucide-react";
@@ -75,11 +76,11 @@ function NewTaskForm() {
       </div>
       {open && (
         <div className="max-w-xl space-y-2">
-          <NoPatientInfo />
+          <NoPatientInfo value={`${title}\n${details}`} />
           <Textarea aria-label="Details (optional)" placeholder="Details (optional)" value={details} onChange={(e) => setDetails(e.target.value)} />
         </div>
       )}
-      {create.isError && <p role="alert" className="text-destructive text-sm">Couldn't add the task. Try again.</p>}
+      {create.isError && <p role="alert" className="text-destructive text-sm">{patientInfoMessage(create.error) ?? "Couldn't add the task. Try again."}</p>}
     </form>
   );
 }

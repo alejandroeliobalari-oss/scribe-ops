@@ -597,3 +597,21 @@ export const scheduleSettings = sqliteTable("schedule_settings", {
   weeklyHoursLimit: integer("weekly_hours_limit").notNull().default(40),
   dailyHoursLimit: integer("daily_hours_limit"),
 });
+
+/**
+ * Feature flags (packages/shared/src/flags.ts, docs/adr/0013): an org-wide choice (division_id "")
+ * or a choice for one Division. No row = the flag's default.
+ */
+export const featureFlags = sqliteTable(
+  "feature_flags",
+  {
+    orgId: orgId(),
+    flag: text("flag").notNull(),
+    /** "" = the whole org (SQLite treats NULLs as distinct in a primary key). */
+    divisionId: text("division_id").notNull().default(""),
+    enabled: integer("enabled", { mode: "boolean" }).notNull(),
+    updatedBy: text("updated_by").references(() => users.id, { onDelete: "set null" }),
+    updatedAt: text("updated_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.flag, t.divisionId] })],
+);

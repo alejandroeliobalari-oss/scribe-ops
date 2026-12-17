@@ -26,6 +26,8 @@ import { activityRoutes } from "./routes/activity";
 import { notificationRoutes } from "./routes/notifications";
 import { scheduleRoutes } from "./routes/schedule";
 import { timeOffRoutes } from "./routes/time-off";
+import { flagRoutes } from "./routes/flags";
+import { patientInfoFromZod } from "./ops/patient-info";
 import { activityMiddleware } from "./activity/middleware";
 import { EMAIL_CRON, runEmailCron } from "./email/cron";
 import "./events/subscribers";
@@ -43,7 +45,12 @@ app.use("*", async (c, next) => {
 });
 
 app.onError((err, c) => {
-  if (err instanceof ZodError) return c.json({ error: "invalid_input", issues: err.issues }, 400);
+  if (err instanceof ZodError) {
+    // Text refused by the patient-info guard (docs/adr/0013) gets its own answer the web app can show.
+    const phi = patientInfoFromZod(err);
+    if (phi) return c.json(phi, 422);
+    return c.json({ error: "invalid_input", issues: err.issues }, 400);
+  }
   if (err instanceof HTTPException) return err.getResponse();
   console.error(err);
   return c.json({ error: "internal" }, 500);
@@ -77,7 +84,8 @@ const api = new Hono<AppEnv>()
   .route("/activity", activityRoutes)
   .route("/notifications", notificationRoutes)
   .route("/time-off", timeOffRoutes)
-  .route("/schedule", scheduleRoutes);
+  .route("/schedule", scheduleRoutes)
+  .route("/flags", flagRoutes);
 app.route("/api", api);
 
 export type Api = typeof api;

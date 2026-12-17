@@ -1,4 +1,5 @@
 /** Scribe portal: queries and mutations for /api/portal (docs/adr/0009). */
+import { patientInfoMessage } from "@/lib/patient-info";
 import { useMutation as useMutationBase, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { PortalPickups, PortalShift, TimeOffInput, TimeOffView } from "@scribe-ops/shared";
 import { ApiError, del, get, post } from "@/lib/api";
@@ -53,6 +54,8 @@ const MESSAGES: Record<string, string> = {
 
 export function portalError(e: unknown): string | null {
   if (!e) return null;
+  const phi = patientInfoMessage(e);
+  if (phi) return phi;
   const code = e instanceof ApiError ? (e.body as { error?: string } | null)?.error : undefined;
   return (code && MESSAGES[code]) ?? "Something went wrong. Try again.";
 }

@@ -206,6 +206,14 @@ _Avoid_: Validation, error
 **Not in Sheet**:
 Flag on a Site, Provider or Scribe that was matched to a Sheet Source before and is missing from it now. Never deactivated automatically.
 
+**Feature Flag**:
+An on/off switch for a new feature, set in Settings > Features for everyone or for one Division (docs/adr/0013).
+_Avoid_: Toggle, experiment, beta
+
+**Patient-Info Guard**:
+The check that refuses text and uploads that look like patient information, and warns on text that might be (docs/adr/0013).
+_Avoid_: PHI filter, HIPAA check
+
 ## Relationships
 
 - A **Site** has many **Providers**; a **Provider** may work at several **Sites**

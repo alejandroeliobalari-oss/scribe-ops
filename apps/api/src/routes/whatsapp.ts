@@ -5,13 +5,15 @@
  */
 import { Hono } from "hono";
 import { z } from "zod";
+import { patientSafe } from "@scribe-ops/shared";
 import { requireAdmin } from "../auth/session";
 import type { AiRunner } from "../assistant/extract";
 import type { AppEnv } from "../env";
 import { tasksFromWhatsApp } from "../whatsapp/service";
 
 export const WhatsAppTasksInput = z.object({
-  text: z.string().trim().min(1).max(20_000),
+  // Pasted messages are checked before the AI reads them (docs/adr/0013).
+  text: patientSafe(z.string().trim().min(1).max(20_000)),
   fromScribeId: z.string().nullable().optional(),
 });
 

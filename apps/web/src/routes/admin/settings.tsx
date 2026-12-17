@@ -9,6 +9,7 @@ import { AssistantSettingsCard } from "@/components/assistant/assistant-settings
 import { ScheduleSettingsCard } from "@/features/availability/schedule-settings-card";
 import { TeamSettings } from "@/features/team/team-settings";
 import { useCan } from "@/lib/auth";
+import { FeatureFlagsCard } from "@/features/platform/flags-card";
 
 export function SettingsPage() {
   const settings = useCan("settings");
@@ -27,6 +28,12 @@ export function SettingsPage() {
         </section>
       )}
       {settings && <EmailSettingsSection />}
+      {settings && (
+        <section className="space-y-4">
+          <h2 id="features" className="scroll-mt-6 text-base font-semibold">Features</h2>
+          <FeatureFlagsCard />
+        </section>
+      )}
       {settings && (
         <section className="space-y-4">
           <h2 id="assistant" className="scroll-mt-6 text-base font-semibold">Assistant</h2>

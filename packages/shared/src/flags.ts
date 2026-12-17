@@ -1,0 +1,89 @@
+/**
+ * Feature flags (docs/adr/0013). Every new feature ships behind a flag, so it can be turned on
+ * for one Division first, then the whole org, then left on by default.
+ *
+ * Add a flag: one entry in FEATURE_FLAGS below (keep your workstream's entries together).
+ * - API: `requireFlag("my_flag")` on a route, or `await flagOn(c, "my_flag")` (apps/api/src/ops/flags.ts).
+ * - Web: `useFlag("my_flag")` (apps/web/src/lib/flags.ts) to hide UI.
+ * Remove the flag once the feature is on everywhere and has settled.
+ */
+import { z } from "zod";
+
+export interface FeatureFlagDef {
+  key: string;
+  label: string;
+  /** One sentence for Settings > Features. */
+  description: string;
+  /** On when nobody has turned it on or off. New features start off. */
+  defaultOn: boolean;
+  /** Who it is for, so Settings can explain where it shows. */
+  audience: "managers" | "scribes" | "everyone";
+}
+
+export const FEATURE_FLAGS = [
+  // Workstream 1: platform, security and ops
+  { key: "whats_new", label: "What's new panel", description: "Shows managers and scribes what changed after each release.", defaultOn: true, audience: "everyone" },
+  { key: "session_controls", label: "Idle sign-out", description: "Signs people out after the idle time set in Settings > Security, for shared clinic computers.", defaultOn: false, audience: "everyone" },
+  // Other workstreams: add your flags below this line.
+] as const satisfies readonly FeatureFlagDef[];
+
+export type FeatureFlagKey = (typeof FEATURE_FLAGS)[number]["key"];
+export const FEATURE_FLAG_KEYS = FEATURE_FLAGS.map((f) => f.key) as [FeatureFlagKey, ...FeatureFlagKey[]];
+export const FeatureFlagKey = z.enum(FEATURE_FLAG_KEYS);
+
+export function flagDef(key: string): FeatureFlagDef | undefined {
+  return (FEATURE_FLAGS as readonly FeatureFlagDef[]).find((f) => f.key === key);
+}
+
+/** A saved choice: the whole org (divisionId null) or one Division. */
+export interface FlagOverride {
+  flag: string;
+  divisionId: string | null;
+  enabled: boolean;
+}
+
+/**
+ * Whose Divisions a user is in: "all" for senior roles, a Chief Scribe's Divisions, or [] for
+ * Scribes (who belong to no Division, so they follow the org choice).
+ */
+export type FlagScope = "all" | readonly string[];
+
+/**
+ * Whether a flag is on for a user. A Division choice wins over the org choice, which wins over
+ * the default. A Chief Scribe in several Divisions gets the feature if any of them has it on.
+ * Senior roles ("all") also see it when any Division has it on, so they can try what their
+ * Chief Scribes see.
+ */
+export function resolveFlag(key: string, overrides: readonly FlagOverride[], scope: FlagScope): boolean {
+  const mine = overrides.filter((o) => o.flag === key);
+  const org = mine.find((o) => o.divisionId === null);
+  const fallback = org ? org.enabled : (flagDef(key)?.defaultOn ?? false);
+  const division = mine.filter((o) => o.divisionId !== null && (scope === "all" || scope.includes(o.divisionId)));
+  if (scope === "all") return fallback || division.some((o) => o.enabled);
+  if (division.length) return division.some((o) => o.enabled);
+  return fallback;
+}
+
+/** Every known flag resolved for a user, for /api/me. */
+export function resolveFlags(overrides: readonly FlagOverride[], scope: FlagScope): Record<string, boolean> {
+  return Object.fromEntries(FEATURE_FLAGS.map((f) => [f.key, resolveFlag(f.key, overrides, scope)]));
+}
+
+export const FlagOverrideInput = z.object({
+  divisionId: z.string().min(1).nullable(),
+  /** null removes the choice, going back to the org choice or the default. */
+  enabled: z.boolean().nullable(),
+});
+export type FlagOverrideInput = z.infer<typeof FlagOverrideInput>;
+
+export const FeatureFlagState = z.object({
+  key: z.string(),
+  label: z.string(),
+  description: z.string(),
+  audience: z.enum(["managers", "scribes", "everyone"]),
+  defaultOn: z.boolean(),
+  /** The org-wide choice, or null for the default. */
+  org: z.boolean().nullable(),
+  divisions: z.array(z.object({ divisionId: z.string(), enabled: z.boolean() })),
+});
+export type FeatureFlagState = z.infer<typeof FeatureFlagState>;

@@ -33,6 +33,8 @@ export const LIVE_ENTITIES = [
   "time_off",
   /** Settings > Schedule (overtime limits). */
   "schedule_settings",
+  /** Settings > Features: flags changed, so every client refetches /api/me. */
+  "feature_flag",
 ] as const;
 export const LiveEntity = z.enum(LIVE_ENTITIES);
 export type LiveEntity = z.infer<typeof LiveEntity>;

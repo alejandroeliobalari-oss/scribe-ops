@@ -9,6 +9,7 @@
  *   finds coverage; each pickup is a handoff with no manager approval, and the request is
  *   approved once every Shift is covered.
  */
+import { patientSafe } from "./patient-info";
 import { z } from "zod";
 import { addDays } from "./schedule";
 import { formatIncentive } from "./domain";
@@ -59,7 +60,7 @@ export const CoverageDetails = z.object({
   /** Paid by the Scribe personally, not the company. */
   personalIncentiveCents: z.number().int().min(1).max(100_000).nullable().optional(),
   /** Notes for the coverer, e.g. about the Provider. Never patient information (docs/adr/0004). */
-  note: z.string().trim().max(300).optional(),
+  note: patientSafe(z.string().trim().max(300)).optional(),
 });
 export type CoverageDetails = z.infer<typeof CoverageDetails>;
 
@@ -67,7 +68,7 @@ export const TimeOffInput = z.object({
   startDate: isoDate,
   endDate: isoDate,
   /** Optional short reason. Never health details (docs/adr/0004). */
-  reason: z.string().trim().max(300).optional(),
+  reason: patientSafe(z.string().trim().max(300)).optional(),
   shifts: z.array(CoverageDetails).max(60).default([]),
 });
 export type TimeOffInput = z.infer<typeof TimeOffInput>;

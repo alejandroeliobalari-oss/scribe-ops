@@ -255,7 +255,7 @@ export function ShiftDialog({ state, lookups, onClose }: { state: ShiftDialogSta
         <p className="text-muted-foreground -mt-1 text-xs">Information for scribes only. Blank uses the provider's setting.</p>
 
         <Field label="Notes" id="sf-notes">
-          <NoPatientInfo />
+          <NoPatientInfo value={form.notes} />
           <Textarea id="sf-notes" value={form.notes} onChange={(e) => set({ notes: e.target.value })} placeholder="Only admins see these notes." />
         </Field>
 

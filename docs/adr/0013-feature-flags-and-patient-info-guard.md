@@ -1,0 +1,11 @@
+# Feature flags and a patient-info guard on every text field
+
+Ale asked to build every idea on the ideas page (2026-12-17), in parallel workstreams. Two shared pieces come first so the others can use them.
+
+**Feature flags.** Every new feature ships behind a flag (packages/shared/src/flags.ts). A manager with the settings permission turns it on in Settings > Features for everyone or for one Division; a Division's choice wins over the org choice, which wins over the flag's default. Chief Scribes in several Divisions get the feature if any of their Divisions has it; Scribes belong to no Division and follow the org choice; senior roles see a feature as soon as any Division has it, so they can try what their Chief Scribes see. The API resolves flags into /api/me and guards routes with requireFlag() (404 while off, as if the route didn't exist); live sync refreshes every device when a flag changes. Flags are kept in our own D1 table rather than a vendor, so there is no new account or cost. Remove a flag once its feature is on everywhere.
+
+**Patient-info guard.** ADR 0004 kept patient information out with a warning on every notes field and upload. That relies on people reading it, so the warning now checks the text too (packages/shared/src/patient-info.ts). Text that is almost certainly patient data (record, chart, account or encounter numbers, Social Security numbers, a date of birth, a name next to a birth-year date) is refused by the API with 422 patient_info and shown in red as you type. Text that only might be (a patient's name, an age, a birth-year date) shows a warning and saves. Uploads check the file name and, for text files, the content; PDFs and images keep the "contains no patient information" tick box. Pasted WhatsApp messages are checked before the AI reads them. The checks are narrow on purpose, so normal Roster text (shift dates, "Dr. Lee", bonuses) passes; a false refusal can be fixed by rewording.
+
+Every new free-text field wraps its Zod schema in patientSafe() and passes its value to `<NoPatientInfo value={...} />`.
+
+Considered and rejected: an AI check on every save (slow, costs per call, and would send the text to a model), and a hosted flag service (a new vendor and account for one admin).
