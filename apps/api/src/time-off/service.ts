@@ -414,6 +414,7 @@ export async function listTimeOff(
         startsAt: s.startsAt,
         endsAt: s.endsAt,
         coveredBy: s.scribeId && s.scribeId !== r.scribeId ? (s.scribeName ?? "A scribe") : null,
+        coveredById: s.scribeId && s.scribeId !== r.scribeId ? s.scribeId : null,
         coverageOwner: r.notice === "advance" ? (s.ownerName ?? "Senior chief scribe") : r.notice === "call_out" ? (s.ownerName ?? null) : null,
       })),
   }));

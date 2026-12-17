@@ -1,3 +1,4 @@
+import { clearOfflineData } from "@/lib/sw-register";
 import { Suspense, useEffect, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { NavLink, Outlet, useLocation } from "react-router";
@@ -37,6 +38,7 @@ export function useSignOut() {
   const qc = useQueryClient();
   return async () => {
     await post("/auth/logout").catch(() => undefined);
+    await clearOfflineData();
     // Drop every cached list so the next person on this device sees nothing of the last one's data.
     qc.clear();
     qc.setQueryData(["me"], null);

@@ -103,6 +103,7 @@ export const TimeOffShift = z.object({
   endsAt: z.string(),
   /** Who took it; null while it still needs coverage. */
   coveredBy: z.string().nullable(),
+  coveredById: z.string().nullable().optional(),
   /** Advance: the Chief Scribe finding coverage. */
   coverageOwner: z.string().nullable(),
 });
