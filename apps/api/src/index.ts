@@ -26,6 +26,9 @@ import { activityRoutes } from "./routes/activity";
 import { notificationRoutes } from "./routes/notifications";
 import { scheduleRoutes } from "./routes/schedule";
 import { timeOffRoutes } from "./routes/time-off";
+import { coverageRoutes } from "./routes/coverage";
+import { coveragePortalRoutes } from "./routes/coverage-portal";
+import { COVERAGE_CRON, runCoverageCron } from "./coverage/cron";
 import { activityMiddleware } from "./activity/middleware";
 import { EMAIL_CRON, runEmailCron } from "./email/cron";
 import "./events/subscribers";
@@ -72,12 +75,15 @@ const api = new Hono<AppEnv>()
   .route("/tasks", taskRoutes)
   .route("/sheets", sheetRoutes)
   .route("/whatsapp", whatsappRoutes)
+  // Before /portal so the portal's own routes don't shadow it (workstream 4).
+  .route("/portal/coverage", coveragePortalRoutes)
   .route("/portal", portalRoutes)
   .route("/team", teamRoutes)
   .route("/activity", activityRoutes)
   .route("/notifications", notificationRoutes)
   .route("/time-off", timeOffRoutes)
-  .route("/schedule", scheduleRoutes);
+  .route("/schedule", scheduleRoutes)
+  .route("/coverage", coverageRoutes);
 app.route("/api", api);
 
 export type Api = typeof api;
@@ -91,5 +97,7 @@ export default {
     if (event.cron === GENERATOR_CRON) ctx.waitUntil(generateAll(db(env.DB)));
     // Hourly Shift Reminders (email/cron.ts).
     if (event.cron === EMAIL_CRON) ctx.waitUntil(runEmailCron(env));
+    // Coverage: escalation ladder every 5 minutes, morning Open Shift Digest (coverage/cron.ts).
+    if (event.cron === COVERAGE_CRON) ctx.waitUntil(runCoverageCron(env, new Date(event.scheduledTime)));
   },
 } satisfies ExportedHandler<AppEnv["Bindings"]>;

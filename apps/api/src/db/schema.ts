@@ -414,7 +414,7 @@ export const emailOutbox = sqliteTable(
   {
     id: id(),
     orgId: orgId(),
-    kind: text("kind", { enum: ["manual", "provider_notice", "shift_reminder", "booking_invite", "pickup_email"] }).notNull(),
+    kind: text("kind", { enum: ["manual", "provider_notice", "shift_reminder", "booking_invite", "pickup_email", "open_shift_digest"] }).notNull(),
     toEmail: text("to_email").notNull(),
     toName: text("to_name"),
     subject: text("subject").notNull(),
@@ -597,3 +597,165 @@ export const scheduleSettings = sqliteTable("schedule_settings", {
   weeklyHoursLimit: integer("weekly_hours_limit").notNull().default(40),
   dailyHoursLimit: integer("daily_hours_limit"),
 });
+
+// ---------------------------------------------------------------------------
+// Coverage (workstream 4: open shifts and coverage, docs/adr/0013).
+
+/** Settings > Coverage: escalation timings, Fair First Claim, the morning digest and on/off switches. One row per org. */
+export const coverageSettings = sqliteTable("coverage_settings", {
+  orgId: text("org_id").primaryKey().references(() => orgs.id),
+  escalationOn: integer("escalation_on", { mode: "boolean" }).notNull().default(true),
+  /** Re-announce an Open Shift still unfilled this many hours after it opened. */
+  reannounceAfterHours: integer("reannounce_after_hours").notNull().default(24),
+  /** Alert the Chief Scribe this many hours after it opened. */
+  alertChiefAfterHours: integer("alert_chief_after_hours").notNull().default(48),
+  /** Skip the wait when the Shift starts within this many hours. */
+  urgentWithinHours: integer("urgent_within_hours").notNull().default(48),
+  /** Fair First Claim: most First Claim pickups per Scribe per Sunday-to-Saturday week; null = no cap. */
+  fairClaimLimit: integer("fair_claim_limit").default(3),
+  /** Count only Shifts with a Shift Incentive towards the cap. */
+  fairClaimBonusOnly: integer("fair_claim_bonus_only", { mode: "boolean" }).notNull().default(true),
+  /** Daily Open Shift Digest email to eligible Scribes. Off until Ale turns it on. */
+  digestOn: integer("digest_on", { mode: "boolean" }).notNull().default(false),
+  /** Local hour (org time zone) the digest goes out. */
+  digestHour: integer("digest_hour").notNull().default(7),
+  /** How many days ahead the digest lists. */
+  digestDays: integer("digest_days").notNull().default(7),
+  standbyOn: integer("standby_on", { mode: "boolean" }).notNull().default(true),
+  swapsOn: integer("swaps_on", { mode: "boolean" }).notNull().default(true),
+  callOutsOn: integer("call_outs_on", { mode: "boolean" }).notNull().default(true),
+  /** Minutes the Chief Scribe has to answer a call-out before the Scribe is asked to attest and it posts. */
+  callOutPromptMinutes: integer("call_out_prompt_minutes").notNull().default(30),
+});
+
+/**
+ * Call-out (OPE2, Ale 2026-12-17): a Scribe can't make a Shift today or tomorrow. Their Chief Scribe
+ * is told at once and approves; if the chief hasn't answered in time, the Scribe attests they told
+ * the chief and the Provider. Either way the day's Shifts are then Posted as Short Notice Time Off.
+ */
+export const callOuts = sqliteTable(
+  "call_outs",
+  {
+    id: id(),
+    orgId: orgId(),
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    shiftId: text("shift_id").notNull().references(() => shifts.id, { onDelete: "cascade" }),
+    /** Site-local date of the Shift: every Shift that day is covered. */
+    date: text("date").notNull(),
+    /** Optional short reason. Never health details (docs/adr/0004). */
+    reason: text("reason"),
+    status: text("status", { enum: ["awaiting_chief", "approved", "attested", "denied", "withdrawn"] }).notNull(),
+    /** When the Scribe was asked to attest (the chief hadn't answered in time). */
+    promptedAt: text("prompted_at"),
+    attestedAt: text("attested_at"),
+    decidedBy: text("decided_by").references(() => users.id, { onDelete: "set null" }),
+    decidedAt: text("decided_at"),
+    timeOffRequestId: text("time_off_request_id").references(() => timeOffRequests.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("call_outs_org_status_idx").on(t.orgId, t.status), index("call_outs_scribe_idx").on(t.scribeId, t.date)],
+);
+
+/** Preferred and do-not-pair Scribes per Provider (PRO1). A do-not-pair Scribe is never suggested and can't pick up the Provider's Shifts. */
+export const providerScribePrefs = sqliteTable(
+  "provider_scribe_prefs",
+  {
+    orgId: orgId(),
+    providerId: text("provider_id").notNull().references(() => providers.id, { onDelete: "cascade" }),
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: ["preferred", "avoid"] }).notNull(),
+    /** Short work-related reason. Never patient information (docs/adr/0004). */
+    note: text("note"),
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.providerId, t.scribeId] }), index("provider_scribe_prefs_org_idx").on(t.orgId)],
+);
+
+/** Standby list (OPE5): a Scribe is free and willing to be called on this date. */
+export const standby = sqliteTable(
+  "standby",
+  {
+    orgId: orgId(),
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    date: text("date").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.scribeId, t.date] }), index("standby_org_date_idx").on(t.orgId, t.date)],
+);
+
+/**
+ * Shift Swap (OPE3): two Scribes trade Shifts. The partner agrees, then a manager approves and
+ * the two Shifts exchange Scribes in one step.
+ */
+export const shiftSwaps = sqliteTable(
+  "shift_swaps",
+  {
+    id: id(),
+    orgId: orgId(),
+    fromScribeId: text("from_scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    fromShiftId: text("from_shift_id").notNull().references(() => shifts.id, { onDelete: "cascade" }),
+    toScribeId: text("to_scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    toShiftId: text("to_shift_id").notNull().references(() => shifts.id, { onDelete: "cascade" }),
+    status: text("status", { enum: ["awaiting_partner", "awaiting_manager", "approved", "declined", "denied", "withdrawn", "expired"] }).notNull(),
+    note: text("note"),
+    decidedBy: text("decided_by").references(() => users.id, { onDelete: "set null" }),
+    decidedAt: text("decided_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("shift_swaps_org_status_idx").on(t.orgId, t.status)],
+);
+
+/**
+ * What was done to fill an Open Shift (OPE9, OPE1): Announcements, re-announcements, Chief Scribe
+ * alerts, offers to other Divisions, digests. Also how the escalation ladder knows a step is done.
+ */
+export const coverageLog = sqliteTable(
+  "coverage_log",
+  {
+    id: id(),
+    orgId: orgId(),
+    shiftId: text("shift_id").notNull().references(() => shifts.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: ["announced", "reannounced", "chief_alerted", "standby_pinged", "call_out"] }).notNull(),
+    /** Who did it; null for the escalation ladder. */
+    userId: text("user_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("coverage_log_shift_idx").on(t.shiftId, t.kind), index("coverage_log_org_created_idx").on(t.orgId, t.createdAt)],
+);
+
+/** First Claim pickups, for Fair First Claim (OPE6). */
+export const claimLog = sqliteTable(
+  "claim_log",
+  {
+    orgId: orgId(),
+    shiftId: text("shift_id").notNull().references(() => shifts.id, { onDelete: "cascade" }),
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    /** Sunday (YYYY-MM-DD) of the Shift's week, Site time. */
+    weekOf: text("week_of").notNull(),
+    hadIncentive: integer("had_incentive", { mode: "boolean" }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.shiftId, t.scribeId] }), index("claim_log_scribe_week_idx").on(t.scribeId, t.weekOf)],
+);
+
+/**
+ * Auto-drafted week (SCH9): proposed assignments of Open Shifts, ranked by Smart Assign. Nothing
+ * changes until a manager approves a row (docs/adr/0006, 0013).
+ */
+export const coverageDrafts = sqliteTable(
+  "coverage_drafts",
+  {
+    id: id(),
+    orgId: orgId(),
+    shiftId: text("shift_id").notNull().references(() => shifts.id, { onDelete: "cascade" }),
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    score: integer("score").notNull(),
+    reasons: text("reasons", { mode: "json" }).$type<string[]>().notNull().default(sql`'[]'`),
+    status: text("status", { enum: ["proposed", "approved", "rejected", "stale"] }).notNull().default("proposed"),
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+    decidedAt: text("decided_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("coverage_drafts_org_status_idx").on(t.orgId, t.status), index("coverage_drafts_shift_idx").on(t.shiftId)],
+);

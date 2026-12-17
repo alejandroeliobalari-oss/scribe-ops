@@ -33,6 +33,8 @@ export const LIVE_ENTITIES = [
   "time_off",
   /** Settings > Schedule (overtime limits). */
   "schedule_settings",
+  /** Coverage: Shift Swaps, the Standby list, pairing preferences, auto-drafts and Settings > Coverage (docs/adr/0013). */
+  "coverage",
 ] as const;
 export const LiveEntity = z.enum(LIVE_ENTITIES);
 export type LiveEntity = z.infer<typeof LiveEntity>;

@@ -42,6 +42,7 @@ import { db, newId, nowIso, schema } from "../db/client";
 import { emitLive } from "../live/hub";
 import { publish } from "../events/bus";
 import { setActivity } from "../activity/middleware";
+import { pickupProblem, recordClaim } from "../coverage/pickup-rules";
 import type { AppEnv } from "../env";
 
 const { shifts, shiftRequests: reqs, sites, providers, scribes, users, timeOffRequests: tor } = schema;
@@ -206,6 +207,8 @@ export const portalRoutes = new Hono<AppEnv>()
       .where(and(eq(reqs.shiftId, shiftId), eq(reqs.scribeId, scribeId), eq(reqs.status, "pending")))
       .get();
     if (existing) return c.json({ id: existing.id, status: "pending" });
+    const problem = await pickupProblem(c.env, orgId, scribeId, shiftId, "request");
+    if (problem) return err(c, problem.status, problem.error, problem.message);
     const warnings = await warningsFor(c.env, orgId, scribeId, shiftId);
     if (warnings.some((w) => BLOCKING_WARNINGS.includes(w.kind))) return err(c, 409, "conflict");
     const row = { id: newId("srq"), orgId, shiftId, scribeId, status: "pending" as const };
@@ -223,6 +226,8 @@ export const portalRoutes = new Hono<AppEnv>()
     const d = db(c.env.DB);
     const { block } = await blockFor(c, scribeId);
     if (block) return err(c, 403, block);
+    const problem = await pickupProblem(c.env, orgId, scribeId, shiftId, "claim");
+    if (problem) return err(c, problem.status, problem.error, problem.message);
     const warnings = await warningsFor(c.env, orgId, scribeId, shiftId);
     if (warnings.some((w) => BLOCKING_WARNINGS.includes(w.kind))) return err(c, 409, "conflict");
     const target = await d
@@ -258,6 +263,7 @@ export const portalRoutes = new Hono<AppEnv>()
     const ev = { env: c.env, orgId };
     publish(c.executionCtx, ev, { type: "shift.scribe_changed", shiftId, fromScribeId, toScribeId: scribeId, actorUserId: c.var.user.userId });
     if (!fromScribeId) publish(c.executionCtx, ev, { type: "shift.filled", shiftId, scribeId });
+    if (!fromScribeId) c.executionCtx.waitUntil(recordClaim(c.env, orgId, scribeId, shiftId));
     publish(c.executionCtx, ev, { type: "shift.picked_up", shiftId, scribeId, fromScribeId });
     live(c, "shift", shiftId);
     tellManagers(c, "shift_claimed", fromScribeId ? `${c.var.user.name} covered a shift for time off` : `${c.var.user.name} picked up an open shift`, shiftId, warnings);
