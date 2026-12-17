@@ -60,6 +60,8 @@ import { attendanceRoutes, portalClockRoutes } from "./routes/attendance";
 import { peopleRoutes } from "./routes/people";
 import { providerToolRoutes, publicProviderRoutes } from "./routes/provider-tools";
 import { runAttendanceHourly, runPeopleDaily } from "./attendance/cron";
+import { clientReportRoutes } from "./routes/client-reports";
+import { runClientReportsDaily } from "./client-reports/service";
 
 export { LiveHub } from "./live/hub";
 
@@ -145,7 +147,9 @@ const api = new Hono<AppEnv>()
   .route("/attendance", attendanceRoutes)
   .route("/people", peopleRoutes)
   .route("/provider-tools", providerToolRoutes)
-  .route("/public", publicProviderRoutes);
+  .route("/public", publicProviderRoutes)
+  // Round two, workstream 6: providers, clients and reports (docs/adr/0030)
+  .route("/client-reports", clientReportRoutes);
 app.route("/api", api);
 
 export type Api = typeof api;
@@ -178,5 +182,7 @@ export default {
     // Attendance, people and providers (attendance/cron.ts): missed clock-ins hourly; reminders and the monthly pulse daily.
     if (event.cron === EMAIL_CRON) ctx.waitUntil(guarded(env, "cron attendance", () => runAttendanceHourly(env, new Date(event.scheduledTime))));
     if (event.cron === GENERATOR_CRON) ctx.waitUntil(guarded(env, "cron people", () => runPeopleDaily(env, new Date(event.scheduledTime))));
+    // Providers, clients and reports (client-reports/service.ts): commitment alerts, new site checklists, scribe intros, live Google Sheets.
+    if (event.cron === GENERATOR_CRON) ctx.waitUntil(guarded(env, "cron client reports", () => runClientReportsDaily(env, new Date(event.scheduledTime))));
   },
 } satisfies ExportedHandler<AppEnv["Bindings"]>;

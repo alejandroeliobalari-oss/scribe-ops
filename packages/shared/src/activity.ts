@@ -173,6 +173,11 @@ export const NOTIFICATION_KINDS = [
   // Reports, AI and admin tools (workstream 8)
   /** An automation rule a manager set up (docs/adr/0022). */
   "automation_rule",
+  // Providers, clients and reports (round two, workstream 6, docs/adr/0030)
+  /** A coverage commitment is tracking below its target this month. To managers. */
+  "coverage_commitment",
+  /** A new Site's first shift is close and its checklist isn't done. To senior roles. */
+  "site_checklist",
 ] as const;
 export const NotificationKind = z.enum(NOTIFICATION_KINDS);
 export type NotificationKind = z.infer<typeof NotificationKind>;
