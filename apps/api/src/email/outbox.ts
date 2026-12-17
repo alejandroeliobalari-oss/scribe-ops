@@ -13,7 +13,7 @@ import { emitLive } from "../live/hub";
 import { sendEmail } from "./gmail";
 import { recordActivity, SYSTEM } from "../activity/record";
 
-export type OutboxKind = "manual" | "provider_notice" | "shift_reminder" | "booking_invite" | "pickup_email" | "open_shift_digest";
+export type OutboxKind = (typeof schema.emailOutbox.$inferInsert)["kind"];
 
 export interface DeliverInput {
   orgId: string;
@@ -40,6 +40,7 @@ const AUTOMATION_KIND: Partial<Record<OutboxKind, AutomationKind>> = {
   provider_notice: "provider_notice",
   shift_reminder: "shift_reminder",
   pickup_email: "pickup_email",
+  provider_preview: "provider_preview",
   // booking_invite is logged when the Scribe books (routes/booking.ts), not when the link is emailed.
 };
 

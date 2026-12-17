@@ -1,0 +1,426 @@
+/**
+ * Notifications and messaging (workstream 6): notification channels and preferences, web push,
+ * Notices with acknowledgement, Segment Messages, Clinic Contacts, Shift Comments, send-later
+ * Announcement reminders, email delivery problems, SMS and the WhatsApp Business number.
+ * Pure types and rules shared by web, api and the future phone apps. No patient information
+ * anywhere (docs/adr/0004).
+ */
+import { z } from "zod";
+import { NotificationKind } from "./activity";
+
+const id = z.string().min(1);
+const shortText = (max: number) => z.string().trim().min(1).max(max);
+
+// ---------------------------------------------------------------------------
+// Channels and per-user preferences
+
+export const NOTIFICATION_CHANNELS = ["in_app", "push", "email", "sms"] as const;
+export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];
+
+/**
+ * Each user's own notification settings. The bell (in-app) is always on. Push is on by
+ * default once the user allows it on a device. Email and SMS are opt-in: Ale asked
+ * (2026-12-17) that texts be opt-in per Scribe, since urgent shifts can come at any hour.
+ */
+export const NotificationPrefs = z.object({
+  push: z.boolean(),
+  email: z.boolean(),
+  /** Texts for urgent notifications only (call-outs, same-day open shifts). */
+  sms: z.boolean(),
+  /** Kinds the user doesn't want outside the bell (push, email, SMS). */
+  muted: z.array(NotificationKind).max(40),
+  /** Number for texts. Managers set it here; for Scribes it defaults to the phone in the directory. */
+  smsPhone: z.string().trim().max(40).nullable().optional(),
+});
+export type NotificationPrefs = z.infer<typeof NotificationPrefs>;
+
+export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = { push: true, email: false, sms: false, muted: [], smsPhone: null };
+
+export const NotificationPrefsView = NotificationPrefs.extend({
+  /** Where email and texts would go, so the user can spot a typo. */
+  emailTo: z.string().nullable(),
+  smsTo: z.string().nullable(),
+  /** False while the org hasn't turned texts on (then the SMS switch is disabled). */
+  smsAvailable: z.boolean(),
+  /** False until VAPID keys are set as Worker secrets. */
+  pushAvailable: z.boolean(),
+  /** Devices this user has allowed push on. */
+  pushDevices: z.number(),
+});
+export type NotificationPrefsView = z.infer<typeof NotificationPrefsView>;
+
+/** Which channels a notification goes to for one user, besides the bell. Pure, so it is easy to test. */
+export function channelsFor(
+  kind: NotificationKind,
+  urgent: boolean,
+  prefs: NotificationPrefs,
+  available: { push: boolean; email: boolean; sms: boolean },
+): NotificationChannel[] {
+  const out: NotificationChannel[] = ["in_app"];
+  if (prefs.muted.includes(kind)) return out;
+  if (prefs.push && available.push) out.push("push");
+  if (prefs.email && available.email) out.push("email");
+  // Texts cost money and can wake people up: urgent only, and only if the user opted in.
+  if (urgent && prefs.sms && available.sms) out.push("sms");
+  return out;
+}
+
+/** Labels for the kinds a user can mute, grouped for the settings screen. */
+export const NOTIFICATION_KIND_LABELS: Partial<Record<NotificationKind, string>> = {
+  pickup_requested: "Pickup requests",
+  shift_claimed: "Shifts picked up",
+  shift_posted: "Shifts posted for pickup",
+  time_off_requested: "Time-off requests",
+  coverage_needed: "Coverage needed",
+  suggestions_ready: "Assistant suggestions",
+  change_requested: "Change Requests",
+  meeting_booked: "Intro meetings booked",
+  overtime_warning: "Overtime warnings",
+  shift_added: "Shifts added to my schedule",
+  shift_removed: "Shifts taken off my schedule",
+  request_denied: "Pickup requests turned down",
+  time_off_denied: "Time off turned down",
+  time_off_approved: "Time off approved",
+  open_shift: "New open shifts",
+  shift_comment: "Shift comments",
+  notice: "Notices",
+  announcement_reminder: "Announcement reminders",
+  email_problem: "Email delivery problems",
+  call_out: "Call-outs",
+  coverage_alert: "Open shifts still uncovered",
+  swap_requested: "Shift swaps to approve",
+  pattern_ending: "Regular schedules ending soon",
+  schedule_published: "Schedule published",
+  shift_cancelled: "Shifts cancelled",
+  call_out_prompt: "Call-out follow-ups",
+  call_out_decided: "Call-out decisions",
+  swap: "Shift swaps",
+  standby_call: "Standby requests",
+  kudos: "Thank-yous",
+};
+
+export const MANAGER_KINDS: NotificationKind[] = [
+  "pickup_requested",
+  "shift_claimed",
+  "shift_posted",
+  "time_off_requested",
+  "coverage_needed",
+  "suggestions_ready",
+  "change_requested",
+  "meeting_booked",
+  "overtime_warning",
+  "shift_comment",
+  "announcement_reminder",
+  "email_problem",
+  "call_out",
+  "coverage_alert",
+  "swap_requested",
+  "pattern_ending",
+];
+export const SCRIBE_KINDS: NotificationKind[] = [
+  "shift_added",
+  "shift_removed",
+  "request_denied",
+  "time_off_denied",
+  "time_off_approved",
+  "open_shift",
+  "shift_comment",
+  "notice",
+  "schedule_published",
+  "shift_cancelled",
+  "call_out_prompt",
+  "call_out_decided",
+  "swap",
+  "standby_call",
+  "kudos",
+];
+
+// ---------------------------------------------------------------------------
+// Web push
+
+export const PushSubscriptionInput = z.object({
+  endpoint: z.string().url().max(1000).startsWith("https://"),
+  keys: z.object({ p256dh: z.string().min(40).max(200), auth: z.string().min(10).max(60) }),
+});
+export type PushSubscriptionInput = z.infer<typeof PushSubscriptionInput>;
+
+/** What the service worker receives in each push (keep it small: push services cap at ~4 KB). */
+export interface PushPayload {
+  id: string;
+  kind: NotificationKind;
+  title: string;
+  body: string | null;
+  /** In-app path to open on tap. */
+  link: string | null;
+  /** Unread count for the app icon badge. */
+  badge: number;
+  urgent: boolean;
+  actions: { action: "approve" | "deny"; title: string; path: string }[];
+}
+
+// ---------------------------------------------------------------------------
+// Org-wide messaging settings (Settings > Notifications and messaging)
+
+export const SMS_PROVIDERS = ["telnyx", "twilio"] as const;
+export const SmsProvider = z.enum(SMS_PROVIDERS);
+export type SmsProvider = z.infer<typeof SmsProvider>;
+
+export const MessagingSettings = z.object({
+  /** Friday email to each Provider naming their Scribes for next week. */
+  providerPreviewOn: z.boolean(),
+  /** 0 = Sunday. */
+  providerPreviewWeekday: z.number().int().min(0).max(6),
+  /** Local hour (site time) the preview goes out. */
+  providerPreviewHour: z.number().int().min(0).max(23),
+  /** Email Clinic Contacts who asked for it when coverage changes in the next few days. */
+  clinicNoticesOn: z.boolean(),
+  /** Org-wide switch for texts. Paid; off until Ale decides (decision card). */
+  smsOn: z.boolean(),
+  smsProvider: SmsProvider.nullable(),
+  /** Dedicated WhatsApp Business number (reverses part of docs/adr/0008). Off until Ale decides. */
+  whatsappNumberOn: z.boolean(),
+});
+export type MessagingSettings = z.infer<typeof MessagingSettings>;
+
+export const DEFAULT_MESSAGING_SETTINGS: MessagingSettings = {
+  providerPreviewOn: true,
+  providerPreviewWeekday: 5,
+  providerPreviewHour: 12,
+  clinicNoticesOn: true,
+  smsOn: false,
+  smsProvider: null,
+  whatsappNumberOn: false,
+};
+
+export const MessagingSettingsView = MessagingSettings.extend({
+  pushConfigured: z.boolean(),
+  /** The provider's API key and sending number are set as Worker secrets. */
+  smsConfigured: z.boolean(),
+  /** Meta app secret, access token and phone number id are set as Worker secrets. */
+  whatsappConfigured: z.boolean(),
+  /** Webhook URL to paste into the Meta app (shown once configured). */
+  whatsappWebhookUrl: z.string(),
+});
+export type MessagingSettingsView = z.infer<typeof MessagingSettingsView>;
+
+// ---------------------------------------------------------------------------
+// Clinic Contacts: people at a Site (clinic manager, front desk) told about coverage changes.
+
+export const ClinicContactInput = z.object({
+  siteId: id,
+  name: shortText(120),
+  /** e.g. "Clinic manager". */
+  title: z.string().trim().max(80).nullable().optional(),
+  email: z.string().trim().email().max(200).nullable().optional(),
+  phone: z.string().trim().max(40).nullable().optional(),
+  /** Email them when a Shift at their Site in the next few days changes Scribe or goes unfilled. */
+  notifyCoverage: z.boolean().default(false),
+});
+export type ClinicContactInput = z.infer<typeof ClinicContactInput>;
+export const ClinicContact = ClinicContactInput.extend({ id, siteName: z.string() });
+export type ClinicContact = z.infer<typeof ClinicContact>;
+
+/** How far ahead a coverage change triggers a Clinic Notice. */
+export const CLINIC_NOTICE_DAYS = 7;
+
+// ---------------------------------------------------------------------------
+// Shift Comments: a short thread on a Shift between managers and its Scribe.
+
+export const SHIFT_COMMENT_MAX = 500;
+export const ShiftCommentInput = z.object({ body: shortText(SHIFT_COMMENT_MAX) });
+export const ShiftComment = z.object({
+  id,
+  shiftId: id,
+  authorName: z.string(),
+  /** "manager" or "scribe", for the bubble's side and label. */
+  authorRole: z.enum(["manager", "scribe"]),
+  mine: z.boolean(),
+  body: z.string(),
+  createdAt: z.string(),
+});
+export type ShiftComment = z.infer<typeof ShiftComment>;
+
+// ---------------------------------------------------------------------------
+// Audiences (Segments) for Notices and Segment Messages
+
+export const Segment = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("all") }),
+  z.object({ kind: z.literal("site"), siteIds: z.array(id).min(1).max(50) }),
+  z.object({ kind: z.literal("division"), divisionIds: z.array(id).min(1).max(20) }),
+  /** Scribes whose Last Day Available falls in this month (YYYY-MM). */
+  z.object({ kind: z.literal("departing"), month: z.string().regex(/^\d{4}-\d{2}$/) }),
+]);
+export type Segment = z.infer<typeof Segment>;
+
+export function describeSegment(s: Segment, names: Record<string, string> = {}): string {
+  const list = (ids: string[]) => ids.map((i) => names[i] ?? "?").join(", ");
+  switch (s.kind) {
+    case "all":
+      return "All active scribes";
+    case "site":
+      return `Scribes trained at ${list(s.siteIds)}`;
+    case "division":
+      return `Scribes working in ${list(s.divisionIds)}`;
+    case "departing": {
+      const [y, m] = s.month.split("-").map(Number);
+      const label = new Date(Date.UTC(y!, m! - 1, 15)).toLocaleString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+      return `Scribes leaving in ${label}`;
+    }
+  }
+}
+
+/** One email to every Scribe in a Segment, from the Admin's Gmail (personal email, else work email). */
+export const SegmentMessageInput = z.object({
+  segment: Segment,
+  subject: shortText(200),
+  body: shortText(5000),
+});
+export type SegmentMessageInput = z.infer<typeof SegmentMessageInput>;
+
+export const SegmentPreview = z.object({
+  count: z.number(),
+  /** Scribes in the Segment with no email we can use. */
+  noEmail: z.array(z.string()),
+  sample: z.array(z.string()),
+});
+export type SegmentPreview = z.infer<typeof SegmentPreview>;
+
+export const SegmentSendResult = z.object({ sent: z.number(), queued: z.number(), failed: z.number(), skipped: z.number() });
+export type SegmentSendResult = z.infer<typeof SegmentSendResult>;
+
+// ---------------------------------------------------------------------------
+// Notices: policy or schedule notices shown in the scribe portal, optionally to acknowledge.
+
+export const NoticeInput = z.object({
+  title: shortText(120),
+  body: shortText(3000),
+  segment: Segment,
+  /** Scribes must tap "I've read this"; managers see who hasn't. */
+  requireAck: z.boolean(),
+});
+export type NoticeInput = z.infer<typeof NoticeInput>;
+
+export const NoticeView = z.object({
+  id,
+  title: z.string(),
+  body: z.string(),
+  requireAck: z.boolean(),
+  audience: z.string(),
+  createdAt: z.string(),
+  createdBy: z.string(),
+  archivedAt: z.string().nullable(),
+  recipients: z.number(),
+  acknowledged: z.number(),
+});
+export type NoticeView = z.infer<typeof NoticeView>;
+
+export const NoticeAckList = z.object({
+  acknowledged: z.array(z.object({ scribeId: id, name: z.string(), at: z.string() })),
+  pending: z.array(z.object({ scribeId: id, name: z.string() })),
+});
+export type NoticeAckList = z.infer<typeof NoticeAckList>;
+
+/** A Notice as the Scribe sees it in the portal. */
+export const MyNotice = z.object({
+  id,
+  title: z.string(),
+  body: z.string(),
+  requireAck: z.boolean(),
+  createdAt: z.string(),
+  acknowledgedAt: z.string().nullable(),
+});
+export type MyNotice = z.infer<typeof MyNotice>;
+
+// ---------------------------------------------------------------------------
+// Send-later reminders for Announcements (sending to WhatsApp stays one tap: docs/adr/0002)
+
+export const AnnouncementReminderInput = z.object({
+  shiftIds: z.array(id).min(1).max(30),
+  /** ISO date-time to be reminded at. */
+  remindAt: z.string().datetime({ offset: true }),
+  note: z.string().trim().max(200).nullable().optional(),
+});
+export type AnnouncementReminderInput = z.infer<typeof AnnouncementReminderInput>;
+
+export const AnnouncementReminder = z.object({
+  id,
+  shiftIds: z.array(id),
+  remindAt: z.string(),
+  note: z.string().nullable(),
+  sentAt: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type AnnouncementReminder = z.infer<typeof AnnouncementReminder>;
+
+/** Next 7:00 local (today if it's still before 7, else tomorrow), as the default reminder time. */
+export function nextSevenAm(now: Date): Date {
+  const d = new Date(now);
+  d.setHours(7, 0, 0, 0);
+  if (d <= now) d.setDate(d.getDate() + 1);
+  return d;
+}
+
+// ---------------------------------------------------------------------------
+// Email delivery problems (bounces and failed sends)
+
+export const DeliveryProblem = z.object({
+  id,
+  to: z.string(),
+  toName: z.string().nullable(),
+  subject: z.string(),
+  status: z.enum(["failed", "bounced", "needs_manual"]),
+  error: z.string().nullable(),
+  createdAt: z.string(),
+  /** The Scribe or Provider whose address it was, to fix the typo. */
+  person: z.object({ type: z.enum(["scribe", "provider"]), id, name: z.string() }).nullable(),
+});
+export type DeliveryProblem = z.infer<typeof DeliveryProblem>;
+
+/** Finds the failed recipient in a bounce message (Gmail's mailer-daemon reply). */
+export function bouncedRecipient(headers: Record<string, string>, snippet: string): string | null {
+  const h = Object.fromEntries(Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v]));
+  const failed = h["x-failed-recipients"];
+  if (failed) return failed.split(",")[0]!.trim().toLowerCase();
+  const m = snippet.match(/(?:wasn'?t delivered to|delivery to|could not be delivered to|address not found[^@]*?)\s*<?([^\s<>@]+@[^\s<>]+?\.[a-z]{2,})>?/i);
+  return m ? m[1]!.toLowerCase() : null;
+}
+
+// ---------------------------------------------------------------------------
+// WhatsApp helpers: reply drafts (AI4) and Spanish Announcements (AI10)
+
+export const TRANSLATE_LANGUAGES = ["es"] as const;
+export const TranslateInput = z.object({ text: shortText(4000), to: z.enum(TRANSLATE_LANGUAGES) });
+export type TranslateInput = z.infer<typeof TranslateInput>;
+
+export const ReplyDraft = z.object({ text: z.string(), source: z.enum(["ai", "template"]) });
+export type ReplyDraft = z.infer<typeof ReplyDraft>;
+
+/**
+ * A plain reply for a Task that came from WhatsApp, used when the AI is unavailable and as
+ * the AI's starting point. Never repeats the original message (it isn't stored: docs/adr/0008).
+ */
+export function templateReply(input: {
+  scribeFirstName: string | null;
+  kind: "pick_up" | "drop" | "swap" | "other";
+  taskStatus: "open" | "done" | "dismissed";
+  shiftLabel: string | null;
+  /** The Shift's Scribe now, if any. */
+  shiftScribeIsSender: boolean | null;
+}): string {
+  const hi = input.scribeFirstName ? `Hi ${input.scribeFirstName}, ` : "Hi, ";
+  const shift = input.shiftLabel ? ` (${input.shiftLabel})` : "";
+  if (input.taskStatus === "open") return `${hi}got your request${shift}. I'm on it and will confirm soon.`;
+  if (input.taskStatus === "dismissed") return `${hi}sorry, I couldn't make that change${shift}. Let me know if you want to talk about other options.`;
+  switch (input.kind) {
+    case "pick_up":
+      return input.shiftScribeIsSender === false
+        ? `${hi}that shift${shift} has already been covered. Thanks for offering!`
+        : `${hi}you're confirmed for the shift${shift}. Thanks for picking it up!`;
+    case "drop":
+      return `${hi}you're off the shift${shift}. Thanks for letting me know early.`;
+    case "swap":
+      return `${hi}your swap${shift} is done. Check Roster for your updated schedule.`;
+    default:
+      return `${hi}all set${shift}. Thanks!`;
+  }
+}

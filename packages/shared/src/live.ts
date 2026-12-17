@@ -39,6 +39,11 @@ export const LIVE_ENTITIES = [
   "closure",
   "shift_preset",
   "saved_view",
+  /** Workstream 6: Shift Comments, Notices (and acknowledgements), Clinic Contacts, messaging settings and reminders. */
+  "shift_comment",
+  "notice",
+  "clinic_contact",
+  "messaging",
   /** Coverage: Shift Swaps, the Standby list, pairing preferences, auto-drafts and Settings > Coverage (docs/adr/0015). */
   "coverage",
 ] as const;

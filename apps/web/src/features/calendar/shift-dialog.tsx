@@ -9,6 +9,7 @@ import { ShiftWarnings } from "@/features/shifts/warnings";
 import { get } from "@/lib/api";
 import { liveKey } from "@/lib/live";
 import { NoPatientInfo } from "@/components/no-patient-info";
+import { ShiftComments } from "@/features/notifications/shift-comments";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -311,6 +312,7 @@ export function ShiftDialog({
             </div>
           </div>
         )}
+        {shift && <ShiftComments shiftId={shift.id} />}
 
         {error && <p className="text-destructive text-sm" role="alert">{error}</p>}
 

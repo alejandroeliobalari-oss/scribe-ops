@@ -18,6 +18,8 @@ export const PLACEHOLDERS = [
   { key: "scribe.lda", label: "Scribe LDA", sample: "Friday, Mar 12" },
   { key: "picked_up_by.name", label: "Scribe who picked up the shift", sample: "Jordan Lee" },
   { key: "admin.name", label: "Your name", sample: "Ale" },
+  { key: "week.range", label: "Week (weekly preview)", sample: "Jan 4 – Jan 10" },
+  { key: "week.schedule", label: "Week's shifts and scribes (weekly preview)", sample: "Mon, Jan 4 · 8:00 AM – 5:00 PM · North Clinic · Taylor Kim\nTue, Jan 5 · 8:00 AM – 5:00 PM · North Clinic · not yet assigned" },
 ] as const;
 export type PlaceholderKey = (typeof PLACEHOLDERS)[number]["key"];
 export type PlaceholderValues = Partial<Record<PlaceholderKey, string>>;
@@ -168,6 +170,21 @@ Thanks,
 Thanks,
 {{admin.name}}`,
   },
+  provider_weekly_preview: {
+    name: "Provider weekly preview",
+    description: "Sent automatically each week to every Provider with Shifts next week, naming their Scribes.",
+    subject: "Your scribes for {{week.range}}",
+    body: `Hi {{provider.name}},
+
+Here are your scribes for next week ({{week.range}}):
+
+{{week.schedule}}
+
+If anything looks wrong, just reply to this email.
+
+Thanks,
+{{admin.name}}`,
+  },
 };
 
 /** Which placeholders each system template can fill when it is sent automatically. */
@@ -179,6 +196,7 @@ export const SYSTEM_TEMPLATE_PLACEHOLDERS: Record<EmailTemplateSystemKey, Placeh
   lda_request: ["scribe.name", "scribe.first_name", "scribe.lda", "admin.name"],
   pickup_confirmation: ["scribe.name", "scribe.first_name", "provider.name", "shift.date", "shift.time", "site.name", "admin.name"],
   posted_shift_taken: ["scribe.name", "scribe.first_name", "picked_up_by.name", "provider.name", "shift.date", "shift.time", "site.name", "admin.name"],
+  provider_weekly_preview: ["provider.name", "week.range", "week.schedule", "admin.name"],
 };
 
 // ---- API contract -------------------------------------------------------
@@ -250,11 +268,11 @@ export type EmailStatus = z.infer<typeof EmailStatus>;
 
 export const OutboxEmail = z.object({
   id: z.string(),
-  kind: z.enum(["manual", "provider_notice", "shift_reminder", "booking_invite", "pickup_email", "open_shift_digest"]),
+  kind: z.enum(["manual", "provider_notice", "shift_reminder", "booking_invite", "pickup_email", "open_shift_digest", "segment_message", "provider_preview", "clinic_notice", "notification"]),
   toEmail: z.string(),
   toName: z.string().nullable(),
   subject: z.string(),
-  status: z.enum(["sent", "needs_manual", "opened_manually", "failed", "dismissed"]),
+  status: z.enum(["sent", "needs_manual", "opened_manually", "failed", "dismissed", "bounced"]),
   error: z.string().nullable(),
   composeUrl: z.string(),
   sentAt: z.string().nullable(),

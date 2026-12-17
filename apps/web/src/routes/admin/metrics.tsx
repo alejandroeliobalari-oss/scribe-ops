@@ -31,6 +31,7 @@ const AUTOMATION_LABELS: Record<AutomationKind, string> = {
   task_from_email: "Tasks from email",
   task_from_whatsapp: "Tasks from WhatsApp",
   pickup_email: "Pickup emails",
+  provider_preview: "Provider weekly previews",
 };
 
 const shiftDays = (date: string, n: number) => {

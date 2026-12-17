@@ -113,6 +113,24 @@ export const ACTIONS: Record<string, Action> = {
   "DELETE /api/portal/shifts/:id/post": ["portal.shift.unpost", "shift", "Took their shift back off the board"],
   "POST /api/portal/time-off": ["portal.time_off.request", "time_off", "Asked for time off"],
   "DELETE /api/portal/time-off/:id": ["portal.time_off.withdraw", "time_off", "Withdrew a time off request"],
+  // Notifications and messaging (workstream 6)
+  "PUT /api/notifications/prefs": ["notifications.prefs", "settings", "Changed their notification settings"],
+  "POST /api/notifications/push/subscribe": ["notifications.push_on", "settings", "Turned on notifications on a device"],
+  "POST /api/notifications/push/unsubscribe": ["notifications.push_off", "settings", "Turned off notifications on a device"],
+  "POST /api/notifications/push/test": ["notifications.test", "settings", "Sent themselves a test notification"],
+  "PUT /api/messages/settings": ["messaging.settings", "settings", "Changed notification and messaging settings"],
+  "POST /api/messages/clinic-contacts": ["clinic_contact.create", "site", "Added a clinic contact"],
+  "PATCH /api/messages/clinic-contacts/:id": ["clinic_contact.update", "site", "Edited a clinic contact"],
+  "DELETE /api/messages/clinic-contacts/:id": ["clinic_contact.delete", "site", "Removed a clinic contact"],
+  "POST /api/messages/segments/send": ["message.segment", "message", "Emailed a group of scribes"],
+  "POST /api/messages/notices": ["notice.create", "message", "Sent a notice"],
+  "POST /api/messages/notices/:id/remind": ["notice.remind", "message", "Reminded scribes to acknowledge a notice"],
+  "POST /api/messages/notices/:id/archive": ["notice.archive", "message", "Archived a notice"],
+  "POST /api/messages/reminders": ["announcement.reminder", "open_shift", "Set a reminder to send an Announcement"],
+  "DELETE /api/messages/reminders/:id": ["announcement.reminder_delete", "open_shift", "Cancelled an Announcement reminder"],
+  "POST /api/notices/:id/ack": ["notice.ack", "message", "Acknowledged a notice"],
+  "POST /api/shift-comments/:shiftId": ["shift.comment", "shift", "Commented on a shift"],
+  "DELETE /api/shift-comments/comment/:id": ["shift.comment_delete", "shift", "Deleted a shift comment"],
   "PATCH /api/portal/profile": ["portal.profile.update", "scribe", "Updated their phone or personal email"],
   "PUT /api/portal/preferences": ["portal.preferences.update", "scribe", "Updated their preferred days, sites and hours"],
   "POST /api/portal/calendar-feed": ["portal.calendar_feed.reset", "scribe", "Turned on or reset their calendar link"],
@@ -135,6 +153,11 @@ const SKIP = new Set([
   "POST /api/calendar/views",
   "DELETE /api/calendar/views/:id",
   "POST /api/import/preview",
+  "POST /api/notifications/:id/handled",
+  // Drafts only; nothing changes.
+  "POST /api/messages/segments/preview",
+  "POST /api/whatsapp/tasks/:id/reply",
+  "POST /api/whatsapp/translate",
 ]);
 
 const WRITE = new Set(["POST", "PUT", "PATCH", "DELETE"]);

@@ -1,13 +1,15 @@
 /**
- * notify(): the one way to raise an in-app notification (the bell). Ale chose in-app only
- * for now (2026-12-17); phone push comes with the iOS/Android apps. Recipients are resolved
- * here, by role or by Scribe, so role changes only touch recipients(). Never throws.
+ * notify(): the one way to tell a user something. Every notification lands in the bell; then
+ * channels.ts sends it on as web push, email and (urgent only, opt-in) a text, per each
+ * user's notification settings (docs/adr/0017). Recipients are resolved here, by role or by
+ * Scribe, so role changes only touch recipients(). Never throws.
  */
 import { and, eq, inArray, isNull } from "drizzle-orm";
-import type { NotificationKind } from "@scribe-ops/shared";
+import type { NotificationAction, NotificationKind } from "@scribe-ops/shared";
 import { db, newId, schema } from "../db/client";
 import type { Bindings, SessionUser } from "../env";
 import { emitLive } from "../live/hub";
+import { fanOut } from "./channels";
 
 export type Recipients =
   /** Everyone in the org with one of these roles (managers). */
@@ -29,7 +31,10 @@ export interface NotifyInput {
   dedupeKey?: string | null;
   /** The user who caused it; never notified about their own action. */
   exceptUserId?: string | null;
+  /** Urgent (call-outs, same-day open shifts): high-priority push, and a text for users who opted in. */
   urgent?: boolean;
+  /** One-tap actions (e.g. approve a pickup request) in the bell and on the phone notification. */
+  actions?: NotificationAction[];
 }
 
 export async function recipients(env: Bindings, orgId: string, to: Recipients): Promise<string[]> {
@@ -82,15 +87,17 @@ export async function notify(env: Bindings, n: NotifyInput): Promise<number> {
       body: n.body?.slice(0, 500) ?? null,
       link: n.link ?? null,
       dedupeKey: n.dedupeKey ?? null,
+      urgent: !!n.urgent,
+      actions: n.actions?.length ? n.actions : null,
     }));
     // D1 caps bound parameters per statement; insert in small batches.
-    let created = 0;
+    const created: (typeof schema.notifications.$inferSelect)[] = [];
     for (let i = 0; i < rows.length; i += 8) {
-      const res = await d.insert(schema.notifications).values(rows.slice(i, i + 8)).onConflictDoNothing().returning({ id: schema.notifications.id });
-      created += res.length;
+      created.push(...(await d.insert(schema.notifications).values(rows.slice(i, i + 8)).onConflictDoNothing().returning()));
     }
-    if (created) await emitLive(env, n.orgId, { entity: "notification", id: n.kind, op: "create" }).catch(() => undefined);
-    return created;
+    if (created.length) await emitLive(env, n.orgId, { entity: "notification", id: n.kind, op: "create" }).catch(() => undefined);
+    await fanOut(env, n.orgId, created);
+    return created.length;
   } catch (err) {
     console.error("notify failed", err);
     return 0;

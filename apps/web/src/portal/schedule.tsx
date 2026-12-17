@@ -3,6 +3,7 @@
  * On top: training progress while In Training (POR7), hours this week and pay period (POR4),
  * and the prep card for the next shift (POR2).
  */
+import { ShiftComments } from "@/features/notifications/shift-comments";
 import { Link } from "react-router";
 import { CalendarCheck, Megaphone } from "lucide-react";
 import { addDays, type PortalShift } from "@scribe-ops/shared";
@@ -163,6 +164,7 @@ function ShiftRow({ shift: s }: { shift: PortalShift }) {
           <AlertDescription>{t(error)}</AlertDescription>
         </Alert>
       )}
+      {!cancelled && <ShiftComments shiftId={s.id} />}
     </div>
   );
 }

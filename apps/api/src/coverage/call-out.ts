@@ -72,7 +72,10 @@ export async function requestCallOut(
         link: "/coverage",
         dedupeKey: `callout:${id}`,
         urgent: true,
-        // TODO(workstream 6): actions: [{ action: "approve", title: "Approve", path: `/api/coverage/call-outs/${id}/approve` }]
+        actions: [
+          { action: "approve", title: "Approve", path: `/api/coverage/call-outs/${id}/approve` },
+          { action: "deny", title: "Deny", path: `/api/coverage/call-outs/${id}/deny` },
+        ],
       });
       await logCoverage(env, orgId, [shiftId], "call_out", actor.userId);
     })().catch((e) => console.error("call-out notice failed", e)),

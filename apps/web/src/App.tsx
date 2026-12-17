@@ -34,6 +34,7 @@ const PortalInstallPage = lazy(() => import("@/portal/install").then((m) => ({ d
 const PortalPickupPage = lazy(() => import("@/portal/pickup").then((m) => ({ default: m.PickupPage })));
 const CoveragePage = lazy(() => import("@/routes/admin/coverage").then((m) => ({ default: m.CoveragePage })));
 const ImportPage = lazy(() => import("@/routes/admin/import").then((m) => ({ default: m.ImportPage })));
+const MessagesPage = lazy(() => import("@/routes/admin/messages").then((m) => ({ default: m.MessagesPage })));
 const SheetsPage = lazy(() => import("@/routes/admin/sheets").then((m) => ({ default: m.SheetsPage })));
 
 export function App() {
@@ -105,6 +106,7 @@ export function App() {
                 <Route path="sites" element={<SitesPage />} />
                 <Route path="meetings" element={<MeetingsPage />} />
                 <Route path="templates" element={<TemplatesPage />} />
+                <Route path="messages" element={<MessagesPage />} />
                 <Route path="metrics" element={<MetricsPage />} />
                 <Route path="activity" element={<ActivityPage />} />
                 <Route path="time-off" element={<TimeOffPage />} />
