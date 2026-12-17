@@ -38,6 +38,7 @@ const PortalSchedulePage = lazy(() => import("@/portal/schedule").then((m) => ({
 const PortalMePage = lazy(() => import("@/portal/me").then((m) => ({ default: m.MePage })));
 const PortalInstallPage = lazy(() => import("@/portal/install").then((m) => ({ default: m.InstallPage })));
 const PortalPickupPage = lazy(() => import("@/portal/pickup").then((m) => ({ default: m.PickupPage })));
+const ChatPage = lazy(() => import("@/features/chat/chat-page").then((m) => ({ default: m.ChatPage })));
 const CoveragePage = lazy(() => import("@/routes/admin/coverage").then((m) => ({ default: m.CoveragePage })));
 const ImportPage = lazy(() => import("@/routes/admin/import").then((m) => ({ default: m.ImportPage })));
 const MessagesPage = lazy(() => import("@/routes/admin/messages").then((m) => ({ default: m.MessagesPage })));
@@ -106,6 +107,8 @@ export function App() {
                   <Route path="time-off" element={<PortalTimeOffPage />} />
                   <Route path="time-card" element={<PortalTimeCardPage />} />
                   <Route path="me" element={<PortalMePage />} />
+                  <Route path="chat" element={<ChatPage variant="portal" />} />
+                  <Route path="chat/:channelId" element={<ChatPage variant="portal" />} />
                   <Route path="scribes" element={<PortalDirectoryPage />} />
                   <Route path="install" element={<PortalInstallPage />} />
                   <Route path="*" element={<Navigate to="/" replace />} />
@@ -129,6 +132,8 @@ export function App() {
                 <Route path="meetings" element={<MeetingsPage />} />
                 <Route path="templates" element={<TemplatesPage />} />
                 <Route path="messages" element={<MessagesPage />} />
+                <Route path="chat" element={<ChatPage variant="admin" />} />
+                <Route path="chat/:channelId" element={<ChatPage variant="admin" />} />
                 <Route path="metrics" element={<MetricsPage />} />
                 <Route path="activity" element={<ActivityPage />} />
                 <Route path="time-off" element={<TimeOffPage />} />

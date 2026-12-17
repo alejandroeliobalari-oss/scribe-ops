@@ -320,7 +320,8 @@ export async function postMessage(
     .set({ lastMessageAt: createdAt, lastMessagePreview: chatPreview(body, !!input.shiftId), lastMessageAuthor: author.name })
     .where(eq(ch.id, channel.id));
   if (author.userId) await markRead(d, channel.id, author.userId, createdAt);
-  exec.waitUntil(emitLive(env, orgId, { entity: "chat", id: channel.id, op: "create" }));
+  // "update": only clients that have this channel refetch (a new channel is "create").
+  exec.waitUntil(emitLive(env, orgId, { entity: "chat", id: channel.id, op: "update" }));
   if (opts.alert !== false) exec.waitUntil(alert(env, orgId, channel, author, body, !!input.shiftId).catch((e) => console.error("chat alert failed", e)));
   return row;
 }
