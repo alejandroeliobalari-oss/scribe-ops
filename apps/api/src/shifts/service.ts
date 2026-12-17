@@ -4,8 +4,10 @@
  */
 import { and, asc, eq, gte, isNull, lt, type SQL } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import type { DomainEvent, ShiftPatch, ShiftQuery, ShiftView } from "@scribe-ops/shared";
+import { localDate, type DomainEvent, type ShiftPatch, type ShiftQuery, type ShiftView } from "@scribe-ops/shared";
 import { nowIso, schema, type DB } from "../db/client";
+import { publishedThroughOf } from "./generate";
+import { startsAsDraft } from "./published";
 
 const t = schema.shifts;
 
@@ -38,6 +40,8 @@ export function shiftViewQuery(d: DB, where: SQL | undefined) {
       postNote: t.postNote,
       timeOffRequestId: t.timeOffRequestId,
       postedAt: t.postedAt,
+      draft: t.draft,
+      closureId: t.closureId,
     })
     .from(t)
     .innerJoin(schema.providers, eq(schema.providers.id, t.providerId))
@@ -140,9 +144,21 @@ export async function updateShift(
   // A Posted Shift stops being posted once someone else holds it (or nobody does).
   if (scribeId !== before.scribeId || status !== "assigned") set.postedAt = null;
 
+  // A draft moved into the published period is published with it (docs/adr/0013).
+  if (before.draft && (startsAt !== before.startsAt || set.siteId !== before.siteId)) {
+    const [through, site] = await Promise.all([
+      publishedThroughOf(d, orgId),
+      d.select({ tz: schema.sites.timezone }).from(schema.sites).where(eq(schema.sites.id, set.siteId!)).get(),
+    ]);
+    set.draft = startsAsDraft(localDate(startsAt, site?.tz ?? "America/New_York"), through);
+  }
+  // Restoring a Shift a Closure cancelled detaches it from the Closure.
+  if (status !== "cancelled") set.closureId = null;
+
   const [row] = await d.update(t).set(set).where(and(eq(t.id, id), eq(t.orgId, orgId))).returning();
   const events: DomainEvent[] = [];
-  if (status !== "cancelled") {
+  // Draft Shifts raise no domain events until published.
+  if (status !== "cancelled" && !row!.draft) {
     if (before.status === "cancelled" && !scribeId) events.push({ type: "shift.opened", shiftId: id });
     else events.push(...scribeChangeEvents(id, before.status === "cancelled" ? null : before.scribeId, scribeId));
   }

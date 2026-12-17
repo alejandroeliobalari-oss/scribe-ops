@@ -1,5 +1,5 @@
 /**
- * Owned by workstream 1 (platform). Settings > Security (docs/adr/0014): your devices, idle
+ * Owned by workstream 1 (platform). Settings > Security (docs/adr/0016): your devices, idle
  * sign-out, data retention, backups, error alerts and the Activity Log export.
  */
 import { useEffect, useState } from "react";

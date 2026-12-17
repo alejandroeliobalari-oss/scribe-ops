@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "pnpm -r --parallel dev",
     "build": "pnpm -r build",
+    "deploy:live": "pnpm --filter @scribe-ops/web build && pnpm --filter @scribe-ops/api deploy:live",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "db:migrate:local": "pnpm --filter @scribe-ops/api db:migrate:local",

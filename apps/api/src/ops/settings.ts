@@ -1,4 +1,4 @@
-/** Settings > Security, read with defaults (docs/adr/0014). */
+/** Settings > Security, read with defaults (docs/adr/0016). */
 import { eq } from "drizzle-orm";
 import { DEFAULT_SECURITY_SETTINGS, RETENTION_KINDS, type SecuritySettings } from "@scribe-ops/shared";
 import { schema, type DB } from "../db/client";

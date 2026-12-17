@@ -1,5 +1,5 @@
 /**
- * Rate limits for public pages (SEC5, docs/adr/0014): a fixed-window counter per client IP and
+ * Rate limits for public pages (SEC5, docs/adr/0016): a fixed-window counter per client IP and
  * bucket in D1, so the public Booking Link page and sign-in can't be hammered. No new
  * Cloudflare binding needed; expired counters are deleted nightly (ops/retention.ts).
  */

@@ -54,13 +54,15 @@ export const documentRoutes = new Hono<AppEnv>()
     const provider = await d.select({ id: providers.id }).from(providers).where(and(eq(providers.id, providerId), eq(providers.orgId, orgId))).get();
     if (!provider) return c.json({ error: "not_found" }, 404);
 
+    const bucket = c.env.DOCS;
+    if (!bucket) return c.json({ error: "documents_not_set_up" }, 503);
     const body = await c.req.parseBody();
     // The upload form makes the Admin tick "contains no patient information" (docs/adr/0004).
     if (body.noPatientInfo !== "true") return c.json({ error: "no_patient_info_not_confirmed" }, 400);
     const file = body.file;
     if (!(file instanceof File)) return c.json({ error: "file_required" }, 400);
     if (file.size === 0) return c.json({ error: "empty_file" }, 400);
-    // Patient-info guard on the file name and any readable text (docs/adr/0013).
+    // Patient-info guard on the file name and any readable text (docs/adr/0015).
     await assertUploadHasNoPatientInfo(file);
     if (file.size > PREFERENCE_DOCUMENT_MAX_BYTES) return c.json({ error: "file_too_large", maxBytes: PREFERENCE_DOCUMENT_MAX_BYTES }, 413);
     const contentType = file.type || "application/octet-stream";
@@ -71,12 +73,12 @@ export const documentRoutes = new Hono<AppEnv>()
     const id = newId("doc");
     const fileName = cleanFileName(file.name);
     const r2Key = `${orgId}/providers/${providerId}/${id}/${fileName}`;
-    await c.env.DOCS.put(r2Key, file.stream(), { httpMetadata: { contentType } });
+    await bucket.put(r2Key, file.stream(), { httpMetadata: { contentType } });
     const row = { id, orgId, providerId, fileName, contentType, sizeBytes: file.size, r2Key, uploadedBy: userId };
     try {
       await d.insert(docs).values(row);
     } catch (e) {
-      await c.env.DOCS.delete(r2Key);
+      await bucket.delete(r2Key);
       throw e;
     }
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "preference_document", id, op: "create" }));
@@ -91,7 +93,7 @@ export const documentRoutes = new Hono<AppEnv>()
     const doc = await d.select().from(docs).where(and(eq(docs.id, id), eq(docs.orgId, c.var.user.orgId))).get();
     if (!doc) return c.json({ error: "not_found" }, 404);
     await assertProvider(c, doc.providerId);
-    const obj = await c.env.DOCS.get(doc.r2Key);
+    const obj = await c.env.DOCS?.get(doc.r2Key);
     if (!obj) return c.json({ error: "not_found" }, 404);
     const inline = c.req.query("inline") === "1";
     return new Response(obj.body, {
@@ -110,7 +112,7 @@ export const documentRoutes = new Hono<AppEnv>()
     const d = db(c.env.DB);
     const res = await d.delete(docs).where(and(eq(docs.id, id), eq(docs.orgId, orgId))).returning({ r2Key: docs.r2Key, providerId: docs.providerId });
     if (!res[0]) return c.json({ error: "not_found" }, 404);
-    await c.env.DOCS.delete(res[0].r2Key);
+    await c.env.DOCS?.delete(res[0].r2Key);
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "preference_document", id, op: "delete" }));
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "provider", id: res[0].providerId, op: "update" }));
     return c.body(null, 204);

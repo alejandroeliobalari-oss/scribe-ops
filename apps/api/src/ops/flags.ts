@@ -1,5 +1,5 @@
 /**
- * Feature flags on the API (packages/shared/src/flags.ts, docs/adr/0013).
+ * Feature flags on the API (packages/shared/src/flags.ts, docs/adr/0015).
  *   app.get("/thing", requireFlag("my_flag"), handler)   -> 404 not_found when the flag is off
  *   if (await flagOn(c, "my_flag")) { ... }
  * Cron jobs and other code with no signed-in user: orgFlagOn(env, orgId, key) (org choice or default).

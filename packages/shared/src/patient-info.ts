@@ -1,5 +1,5 @@
 /**
- * Patient-info guard (docs/adr/0004, docs/adr/0013). Roster never holds patient information, so
+ * Patient-info guard (docs/adr/0004, docs/adr/0015). Roster never holds patient information, so
  * every free-text field, upload and pasted message is checked before it is saved or read.
  *
  * - "block": almost certainly patient data (record numbers, SSNs, a birth date next to a

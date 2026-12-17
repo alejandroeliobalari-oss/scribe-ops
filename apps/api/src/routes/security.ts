@@ -1,5 +1,5 @@
 /**
- * Owned by workstream 1 (platform). Settings > Security (docs/adr/0014). Mounted at /api/security:
+ * Owned by workstream 1 (platform). Settings > Security (docs/adr/0016). Mounted at /api/security:
  *   GET    /settings                 idle sign-out, retention, alert address (settings permission)
  *   PUT    /settings
  *   GET    /sessions                 the signed-in user's own sessions (any user, portal too)
@@ -136,7 +136,7 @@ export const securityRoutes = new Hono<AppEnv>()
     const rows = await db(c.env.DB)
       .select()
       .from(opsErrors)
-      // Errors from cron jobs have no org; they are shown to every org until Roster has a platform admin (docs/adr/0014).
+      // Errors from cron jobs have no org; they are shown to every org until Roster has a platform admin (docs/adr/0016).
       .where(or(eq(opsErrors.orgId, c.var.user.orgId), isNull(opsErrors.orgId)))
       .orderBy(desc(opsErrors.lastAt))
       .limit(20);
@@ -150,10 +150,11 @@ export const securityRoutes = new Hono<AppEnv>()
     if (q.from) conds.push(gte(activityLog.createdAt, `${q.from}T00:00:00.000Z`));
     if (q.to) conds.push(lt(activityLog.createdAt, new Date(Date.parse(`${q.to}T00:00:00.000Z`) + 86_400_000).toISOString()));
     const rows = await db(c.env.DB).select().from(activityLog).where(and(...conds)).orderBy(desc(activityLog.createdAt)).limit(50_000);
-    const csv = toCsv(
-      ["Time (UTC)", "Who", "Role", "Action", "Area", "About", "What happened", "Fields changed"],
-      rows.map((r) => [r.createdAt, r.actorName, r.actorType, r.action, r.entityType, r.subject, r.summary, r.fields]),
-    );
+    // Shared CSV writer (workstream 2's export helper): defuses cells a spreadsheet would run as formulas.
+    const csv = toCsv({
+      columns: ["Time (UTC)", "Who", "Role", "Action", "Area", "About", "What happened", "Fields changed"],
+      rows: rows.map((r) => [r.createdAt, r.actorName, r.actorType, r.action, r.entityType, r.subject, r.summary, (r.fields ?? []).join("; ")]),
+    });
     const name = `roster-activity${q.from ? `-${q.from}` : ""}${q.to ? `-to-${q.to}` : ""}.csv`;
     // A download is a GET, which the activity middleware doesn't log; an export is worth recording.
     c.executionCtx.waitUntil(

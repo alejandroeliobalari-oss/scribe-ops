@@ -1,5 +1,5 @@
 /**
- * Database backups (SEC1, docs/adr/0014, restore steps in docs/runbooks/restore.md).
+ * Database backups (SEC1, docs/adr/0016, restore steps in docs/runbooks/restore.md).
  *
  * - Nightly (with the 07:00 UTC cron): every table as SQL, gzipped, to R2 under backups/,
  *   kept KEEP_DAYS days. Uses the BACKUPS bucket, else DOCS under _backups/, else records

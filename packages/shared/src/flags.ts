@@ -1,5 +1,5 @@
 /**
- * Feature flags (docs/adr/0013). Every new feature ships behind a flag, so it can be turned on
+ * Feature flags (docs/adr/0015). Every new feature ships behind a flag, so it can be turned on
  * for one Division first, then the whole org, then left on by default.
  *
  * Add a flag: one entry in FEATURE_FLAGS below (keep your workstream's entries together).

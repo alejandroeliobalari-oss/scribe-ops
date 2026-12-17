@@ -1,5 +1,5 @@
 /**
- * Security and ops settings (workstream 1, docs/adr/0014): session controls, data retention,
+ * Security and ops settings (workstream 1, docs/adr/0016): session controls, data retention,
  * backups, error alerts and the Activity Log export. Pure rules shared by the API and web app.
  */
 import { z } from "zod";
@@ -87,18 +87,4 @@ export function deviceName(ua: string | null | undefined): string {
   const browser = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "Browser";
   const os = /iPhone|iPad/.test(ua) ? "iPhone or iPad" : /Android/.test(ua) ? "Android" : /Mac OS X|Macintosh/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : /CrOS/.test(ua) ? "Chromebook" : /Linux/.test(ua) ? "Linux" : "";
   return os ? `${browser} on ${os}` : browser;
-}
-
-/**
- * One CSV cell. Quotes when needed, and defuses cells that a spreadsheet would run as a
- * formula (=, +, -, @, tab, CR), since exports are opened in Excel and Google Sheets.
- */
-export function csvCell(v: unknown): string {
-  let s = v == null ? "" : Array.isArray(v) ? v.join("; ") : String(v);
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-  return /[",\r\n]/.test(s) || s !== s.trim() ? `"${s.replace(/"/g, '""')}"` : s;
-}
-
-export function toCsv(header: string[], rows: unknown[][]): string {
-  return [header, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
 }

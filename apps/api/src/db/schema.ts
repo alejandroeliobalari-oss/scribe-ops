@@ -40,7 +40,7 @@ export const sessions = sqliteTable("sessions", {
   id: id(),
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   expiresAt: integer("expires_at").notNull(),
-  /** Session controls (docs/adr/0014): when it started, last used (ms, updated at most every 5 minutes), and a device name like "Chrome on Mac". */
+  /** Session controls (docs/adr/0016): when it started, last used (ms, updated at most every 5 minutes), and a device name like "Chrome on Mac". */
   createdAt: text("created_at"),
   lastSeenAt: integer("last_seen_at"),
   device: text("device"),
@@ -192,6 +192,14 @@ export const shifts = sqliteTable(
     /** Advance time off: the Chief Scribe responsible for finding coverage. */
     coverageOwnerUserId: text("coverage_owner_user_id").references(() => users.id, { onDelete: "set null" }),
     notes: text("notes"),
+    /**
+     * Draft: built but not yet published to Scribes (docs/adr/0013). Hidden from the Scribe Portal,
+     * Open Shift lists, Announcements, notifications and automatic emails until published.
+     * Filter with published() from shifts/published.ts.
+     */
+    draft: integer("draft", { mode: "boolean" }).notNull().default(false),
+    /** The Closure that cancelled this Shift; deleting the Closure restores it. */
+    closureId: text("closure_id"),
     createdAt: createdAt(),
   },
   (t) => [
@@ -600,10 +608,17 @@ export const scheduleSettings = sqliteTable("schedule_settings", {
   orgId: text("org_id").primaryKey().references(() => orgs.id),
   weeklyHoursLimit: integer("weekly_hours_limit").notNull().default(40),
   dailyHoursLimit: integer("daily_hours_limit"),
+  /**
+   * Draft schedules (docs/adr/0013): Shifts on Site-local dates after this are drafts until
+   * published. Null = draft schedules off; every Shift is published as soon as it is made.
+   */
+  publishedThrough: text("published_through"),
+  /** Warn when back-to-back Shifts at different Sites leave fewer minutes than this; null = off. */
+  travelMinutes: integer("travel_minutes"),
 });
 
 /**
- * Feature flags (packages/shared/src/flags.ts, docs/adr/0013): an org-wide choice (division_id "")
+ * Feature flags (packages/shared/src/flags.ts, docs/adr/0015): an org-wide choice (division_id "")
  * or a choice for one Division. No row = the flag's default.
  */
 export const featureFlags = sqliteTable(
@@ -620,7 +635,7 @@ export const featureFlags = sqliteTable(
   (t) => [primaryKey({ columns: [t.orgId, t.flag, t.divisionId] })],
 );
 
-/** Settings > Security (docs/adr/0014): idle sign-out, data retention, where error alerts go. One row per org. */
+/** Settings > Security (docs/adr/0016): idle sign-out, data retention, where error alerts go. One row per org. */
 export const securitySettings = sqliteTable("security_settings", {
   orgId: text("org_id").primaryKey().references(() => orgs.id),
   idleTimeoutMinutes: integer("idle_timeout_minutes").notNull().default(60),
@@ -677,3 +692,50 @@ export const rateLimits = sqliteTable("rate_limits", {
   count: integer("count").notNull(),
   expiresAt: integer("expires_at").notNull(),
 });
+
+/**
+ * Closures (holidays, Site closures, Provider out of office): days the generator makes no
+ * Shifts. A Closure matches a Shift on a date in [start_date, end_date] whose Site (when
+ * site_id is set) and Provider (when provider_id is set) match; neither set = the whole org.
+ */
+export const closures = sqliteTable(
+  "closures",
+  {
+    id: id(),
+    orgId: orgId(),
+    kind: text("kind", { enum: ["holiday", "site_closure", "provider_out"] }).notNull(),
+    name: text("name").notNull(),
+    startDate: text("start_date").notNull(),
+    endDate: text("end_date").notNull(),
+    siteId: text("site_id").references(() => sites.id, { onDelete: "cascade" }),
+    providerId: text("provider_id").references(() => providers.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("closures_org_dates_idx").on(t.orgId, t.startDate)],
+);
+
+/** Shift Presets: saved one-off Shift shapes (e.g. "Half day AM") to add in one tap. */
+export const shiftPresets = sqliteTable("shift_presets", {
+  id: id(),
+  orgId: orgId(),
+  name: text("name").notNull(),
+  startTime: text("start_time").notNull(),
+  endTime: text("end_time").notNull(),
+  siteId: text("site_id").references(() => sites.id, { onDelete: "cascade" }),
+  providerId: text("provider_id").references(() => providers.id, { onDelete: "cascade" }),
+  createdAt: createdAt(),
+});
+
+/** Saved calendar filters, per manager. `params` is the calendar's query string (site, provider, scribe, view). */
+export const savedViews = sqliteTable(
+  "saved_views",
+  {
+    id: id(),
+    orgId: orgId(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    params: text("params").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("saved_views_user_idx").on(t.userId)],
+);

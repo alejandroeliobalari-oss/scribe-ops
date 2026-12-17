@@ -1,8 +1,10 @@
 /** Create or edit one Shift. Owned by workstream: Shift calendar and weekly patterns. */
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Repeat } from "lucide-react";
-import { GENDER_PREFERENCE_LABEL, type CalendarLookups, type ShiftPatch, type ShiftView, type ShiftWarning } from "@scribe-ops/shared";
+import { BookmarkPlus, CalendarOff, Repeat, Scissors, X } from "lucide-react";
+import { GENDER_PREFERENCE_LABEL, snapshotOf, type CalendarLookups, type ShiftPatch, type ShiftPresetView, type ShiftView, type ShiftWarning, type UndoInput } from "@scribe-ops/shared";
+import { Badge } from "@/components/ui/badge";
+import { usePresets } from "./api";
 import { ShiftWarnings } from "@/features/shifts/warnings";
 import { get } from "@/lib/api";
 import { liveKey } from "@/lib/live";
@@ -40,7 +42,21 @@ interface Form {
   genderPreference: "" | "female" | "male";
 }
 
-export function ShiftDialog({ state, lookups, onClose }: { state: ShiftDialogState; lookups: CalendarLookups; onClose: () => void }) {
+export function ShiftDialog({
+  state,
+  lookups,
+  onClose,
+  onUndoable,
+  onAddClosure,
+}: {
+  state: ShiftDialogState;
+  lookups: CalendarLookups;
+  onClose: () => void;
+  /** Offers Undo after a save (SCH13). */
+  onUndoable?: (message: string, undo: UndoInput) => void;
+  /** Opens "Provider out of office" for this Shift's Provider and day (SCH5). */
+  onAddClosure?: (s: ShiftView) => void;
+}) {
   const shift = state?.mode === "edit" ? state.shift : null;
   const [form, setForm] = useState<Form | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -49,6 +65,8 @@ export function ShiftDialog({ state, lookups, onClose }: { state: ShiftDialogSta
   useEffect(() => {
     setError(null);
     setConfirmDelete(false);
+    setSplitAt(null);
+    setSplitScribe("");
     if (!state) return setForm(null);
     if (state.mode === "edit") {
       const s = state.shift;
@@ -92,20 +110,31 @@ export function ShiftDialog({ state, lookups, onClose }: { state: ShiftDialogSta
   );
 
   const toast = useToast();
-  const onDone = (message: string) => () => {
-    toast(message);
+  const onDone = (message: string, undo?: UndoInput) => () => {
+    if (undo && onUndoable) onUndoable(message, undo);
+    else toast(message);
     onClose();
   };
   const onError = (e: unknown) => setError(errorMessage(e));
   const save = useMutation({
     mutationFn: async (body: ShiftPatch) =>
-      shift ? patch(`/api/shifts/${shift.id}`, body) : post("/api/shifts", body),
-    onSuccess: (_r, body) =>
-      onDone(!shift ? "Shift added" : body.state === "cancelled" ? "Shift cancelled" : body.state === "active" ? "Shift restored" : "Shift saved")(),
+      shift ? patch<{ id: string }>(`/api/shifts/${shift.id}`, body) : post<{ id: string }>("/api/shifts", body),
+    onSuccess: (r, body) =>
+      onDone(
+        !shift ? "Shift added" : body.state === "cancelled" ? "Shift cancelled" : body.state === "active" ? "Shift restored" : "Shift saved",
+        shift ? { restore: [snapshotOf(shift)], removeIds: [] } : { restore: [], removeIds: [r.id] },
+      )(),
+    onError,
+  });
+  const [splitAt, setSplitAt] = useState<string | null>(null);
+  const [splitScribe, setSplitScribe] = useState("");
+  const split = useMutation({
+    mutationFn: () => post<{ secondId: string; undo: UndoInput }>(`/api/calendar/shifts/${shift!.id}/split`, { at: splitAt, secondScribeId: splitScribe || null }),
+    onSuccess: (r) => onDone(`Shift split at ${splitAt}`, r.undo)(),
     onError,
   });
   const remove = useMutation({ mutationFn: () => del(`/api/shifts/${shift!.id}`), onSuccess: onDone("Shift deleted"), onError });
-  const busy = save.isPending || remove.isPending;
+  const busy = save.isPending || remove.isPending || split.isPending;
 
   if (!form) return <Dialog open={false} onOpenChange={onClose} />;
   const set = (p: Partial<Form>) => setForm({ ...form, ...p });
@@ -138,6 +167,7 @@ export function ShiftDialog({ state, lookups, onClose }: { state: ShiftDialogSta
         <DialogTitle id="shift-dialog-title" className="flex items-center gap-2">
           {shift ? "Edit shift" : "New shift"}
           {shift && <StatusBadge status={shift.status} />}
+          {shift?.draft && <Badge variant="info">Draft</Badge>}
         </DialogTitle>
         <DialogDescription>
           {shift ? `${shift.providerName} · ${formatDay(form.date, { weekday: "long", month: "long", day: "numeric" })}` : "A one-off shift, not from a regular schedule."}
@@ -160,6 +190,7 @@ export function ShiftDialog({ state, lookups, onClose }: { state: ShiftDialogSta
           submit();
         }}
       >
+        {!shift && <PresetPicker form={form} onPick={(p) => set(p)} />}
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Site" id="sf-site">
             <NativeSelect className="w-full" id="sf-site" value={form.siteId} onChange={(e) => set({ siteId: e.target.value })}>
@@ -187,6 +218,7 @@ export function ShiftDialog({ state, lookups, onClose }: { state: ShiftDialogSta
             <p className="text-warning-foreground text-xs">This scribe has no Site Training for this site.</p>
           )}
           {!cancelled && <WarningsFor form={form} tz={tz} shiftId={shift?.id} />}
+          {cancelled && shift?.closureId && <p className="text-muted-foreground text-xs">Cancelled by a holiday or closure. Removing it there brings this shift back.</p>}
         </Field>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -259,6 +291,27 @@ export function ShiftDialog({ state, lookups, onClose }: { state: ShiftDialogSta
           <Textarea id="sf-notes" value={form.notes} onChange={(e) => set({ notes: e.target.value })} placeholder="Only admins see these notes." />
         </Field>
 
+        {shift && !cancelled && splitAt !== null && (
+          <div className="bg-muted/50 grid gap-2 rounded-md p-3" role="group" aria-label="Split shift">
+            <p className="text-sm font-medium">Split into two shifts</p>
+            <p className="text-muted-foreground text-xs">The first part keeps {shift.scribeName ?? "no scribe"}; the second is a new shift for the same provider.</p>
+            <div className="flex flex-wrap items-end gap-2">
+              <Field label="Split at" id="sf-split-at">
+                <Input id="sf-split-at" type="time" className="w-32" value={splitAt} onChange={(e) => setSplitAt(e.target.value)} />
+              </Field>
+              <Field label="Second part's scribe" id="sf-split-scribe" className="min-w-52 flex-1">
+                <NativeSelect id="sf-split-scribe" className="w-full" value={splitScribe} onChange={(e) => setSplitScribe(e.target.value)}>
+                  <NativeSelectOption value="">No scribe (open shift)</NativeSelectOption>
+                  <ScribeOptions scribes={lookups.scribes} siteId={form.siteId} />
+                </NativeSelect>
+              </Field>
+              <Button type="button" size="sm" loading={split.isPending} disabled={busy && !split.isPending} onClick={() => split.mutate()}>
+                Split
+              </Button>
+            </div>
+          </div>
+        )}
+
         {error && <p className="text-destructive text-sm" role="alert">{error}</p>}
 
         <DialogFooter className="sm:items-center sm:justify-between">
@@ -271,6 +324,16 @@ export function ShiftDialog({ state, lookups, onClose }: { state: ShiftDialogSta
             {shift && !cancelled && (
               <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => submit({ state: "cancelled" })}>
                 Cancel shift
+              </Button>
+            )}
+            {shift && !cancelled && splitAt === null && (
+              <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => setSplitAt(midpoint(form.start, form.end))}>
+                <Scissors /> Split
+              </Button>
+            )}
+            {shift && onAddClosure && (
+              <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => onAddClosure(shift)} title="Cancel this provider's shifts while they're away">
+                <CalendarOff /> Provider out…
               </Button>
             )}
             {shift && cancelled && (
@@ -315,14 +378,92 @@ function WarningsFor({ form, tz, shiftId }: { form: Form; tz: string; shiftId?: 
   const ready = !!(form.scribeId && form.siteId && form.date && form.start && form.end);
   const times = ready ? fromLocalFields(form, tz) : null;
   const q = useQuery({
-    queryKey: liveKey("shift", "warnings", form.scribeId, form.siteId, times?.startsAt, times?.endsAt, shiftId),
+    queryKey: liveKey("shift", "warnings", form.scribeId, form.siteId, form.providerId, times?.startsAt, times?.endsAt, shiftId),
     enabled: !!times,
     queryFn: () => {
       const p = new URLSearchParams({ scribeId: form.scribeId, siteId: form.siteId, startsAt: times!.startsAt, endsAt: times!.endsAt });
       if (shiftId) p.set("shiftId", shiftId);
+      if (form.providerId) p.set("providerId", form.providerId);
       return get<ShiftWarning[]>(`/api/shifts/warnings?${p}`);
     },
     staleTime: 15_000,
   });
   return <ShiftWarnings warnings={q.data} className="pt-1" />;
+}
+
+/** Halfway between two HH:MM times (same day), rounded to the half hour, for the split default. */
+function midpoint(start: string, end: string): string {
+  const m = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  let a = m(start);
+  let b = m(end);
+  if (b <= a) b += 24 * 60;
+  const mid = (Math.round((a + b) / 2 / 30) * 30) % (24 * 60);
+  a = mid;
+  return `${String(Math.floor(a / 60)).padStart(2, "0")}:${String(a % 60).padStart(2, "0")}`;
+}
+
+/** Shift Presets (SCH16): common odd shifts in one tap, and saving the current times as one. */
+function PresetPicker({ form, onPick }: { form: Form; onPick: (p: Partial<Form>) => void }) {
+  const presets = usePresets();
+  const toast = useToast();
+  const [naming, setNaming] = useState(false);
+  const [name, setName] = useState("");
+  const add = useMutation({
+    mutationFn: () => post<ShiftPresetView>("/api/calendar/presets", { name: name.trim(), startTime: form.start, endTime: form.end }),
+    onSuccess: () => {
+      setNaming(false);
+      setName("");
+      toast("Preset saved");
+    },
+    onError: (e) => toast(errorMessage(e), "error"),
+  });
+  const remove = useMutation({ mutationFn: (id: string) => del(`/api/calendar/presets/${id}`) });
+  const list = presets.data ?? [];
+  return (
+    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Shift presets">
+      {list.map((p) => {
+        const on = form.start === p.startTime && form.end === p.endTime;
+        return (
+          <span key={p.id} className={on ? "border-primary bg-primary/10 text-primary inline-flex items-center rounded-full border text-xs" : "bg-card inline-flex items-center rounded-full border text-xs"}>
+            <button
+              type="button"
+              className="py-1 pr-1 pl-2.5"
+              aria-pressed={on}
+              onClick={() => onPick({ start: p.startTime, end: p.endTime, ...(p.siteId ? { siteId: p.siteId } : {}), ...(p.providerId ? { providerId: p.providerId } : {}) })}
+            >
+              {p.name} <span className="text-muted-foreground tabular-nums">{p.startTime}–{p.endTime}</span>
+            </button>
+            <button type="button" className="hover:bg-accent mr-0.5 inline-flex size-5 items-center justify-center rounded-full" aria-label={`Delete preset ${p.name}`} onClick={() => remove.mutate(p.id)}>
+              <X className="size-3" />
+            </button>
+          </span>
+        );
+      })}
+      {naming ? (
+        <span className="inline-flex items-center gap-1">
+          <Input
+            aria-label="Preset name"
+            autoFocus
+            maxLength={40}
+            className="h-7 w-40 text-xs"
+            placeholder="e.g. Half day AM"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                if (name.trim()) add.mutate();
+              }
+            }}
+          />
+          <Button type="button" size="sm" className="h-7" loading={add.isPending} disabled={!name.trim()} onClick={() => add.mutate()}>Save</Button>
+          <Button type="button" size="sm" variant="ghost" className="h-7" onClick={() => setNaming(false)}>Cancel</Button>
+        </span>
+      ) : (
+        <Button type="button" size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setNaming(true)}>
+          <BookmarkPlus /> Save {form.start}–{form.end} as a preset
+        </Button>
+      )}
+    </div>
+  );
 }

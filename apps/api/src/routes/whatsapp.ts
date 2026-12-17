@@ -12,7 +12,7 @@ import type { AppEnv } from "../env";
 import { tasksFromWhatsApp } from "../whatsapp/service";
 
 export const WhatsAppTasksInput = z.object({
-  // Pasted messages are checked before the AI reads them (docs/adr/0013).
+  // Pasted messages are checked before the AI reads them (docs/adr/0015).
   text: patientSafe(z.string().trim().min(1).max(20_000)),
   fromScribeId: z.string().nullable().optional(),
 });

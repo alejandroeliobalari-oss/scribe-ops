@@ -21,6 +21,17 @@ export const ACTIONS: Record<string, Action> = {
   "PATCH /api/patterns/:id": ["pattern.update", "pattern", "Edited a regular schedule"],
   "DELETE /api/patterns/:id": ["pattern.delete", "pattern", "Deleted a regular schedule"],
   "POST /api/patterns/generate": ["pattern.generate", "pattern", "Generated shifts from regular schedules"],
+  "POST /api/calendar/closures": ["closure.create", "closure", "Added a holiday or closure"],
+  "DELETE /api/calendar/closures/:id": ["closure.delete", "closure", "Removed a holiday or closure"],
+  "PUT /api/calendar/publishing": ["schedule.draft_mode", "settings", "Changed draft schedules"],
+  "POST /api/calendar/publish": ["schedule.publish", "shift", "Published the schedule"],
+  "POST /api/calendar/bulk": ["shift.bulk", "shift", "Edited several shifts"],
+  "POST /api/calendar/copy": ["shift.copy", "shift", "Copied shifts"],
+  "POST /api/calendar/shifts/:id/split": ["shift.split", "shift", "Split a shift"],
+  "POST /api/calendar/undo": ["shift.undo", "shift", "Undid a calendar change"],
+  "POST /api/calendar/presets": ["preset.create", "settings", "Added a shift preset"],
+  "DELETE /api/calendar/presets/:id": ["preset.delete", "settings", "Deleted a shift preset"],
+  "PUT /api/calendar/travel": ["schedule.travel", "settings", "Changed travel time between sites"],
   "POST /api/sites": ["site.create", "site", "Added a site"],
   "PATCH /api/sites/:id": ["site.update", "site", "Edited a site"],
   "DELETE /api/sites/:id": ["site.delete", "site", "Deleted a site"],
@@ -87,7 +98,16 @@ export const ACTIONS: Record<string, Action> = {
 };
 
 /** Writes that are bookkeeping, not changes worth logging. */
-const SKIP = new Set(["POST /api/notifications/read", "POST /api/notifications/:id/read", "POST /api/email/preview"]);
+const SKIP = new Set([
+  "POST /api/notifications/read",
+  "POST /api/notifications/:id/read",
+  "POST /api/email/preview",
+  "POST /api/patterns/preview",
+  "POST /api/calendar/closures/preview",
+  "POST /api/calendar/views",
+  "DELETE /api/calendar/views/:id",
+  "POST /api/import/preview",
+]);
 
 const WRITE = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 

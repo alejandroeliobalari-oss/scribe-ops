@@ -1,6 +1,6 @@
 /**
  * Owned by workstream 1 (platform). Settings > Features: turn new features on for one Division
- * first, then everyone (docs/adr/0013).
+ * first, then everyone (docs/adr/0015).
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { DivisionView, FeatureFlagState, FlagOverrideInput } from "@scribe-ops/shared";

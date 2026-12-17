@@ -1,5 +1,5 @@
 /**
- * Data retention (SEC4, docs/adr/0014): deletes old records nightly, per org, by the days in
+ * Data retention (SEC4, docs/adr/0016): deletes old records nightly, per org, by the days in
  * Settings > Security. Preference Documents are never deleted here (managers remove them).
  */
 import { and, eq, isNotNull, lt } from "drizzle-orm";

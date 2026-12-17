@@ -1,17 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SECURITY_SETTINGS, SecuritySettings, csvCell, deviceName, toCsv } from "./security";
-
-describe("csv", () => {
-  it("quotes and defuses formulas", () => {
-    expect(csvCell("plain")).toBe("plain");
-    expect(csvCell('say "hi", ok')).toBe('"say ""hi"", ok"');
-    expect(csvCell("=HYPERLINK(1)")).toBe("'=HYPERLINK(1)");
-    expect(csvCell("-1+2")).toBe("'-1+2");
-    expect(csvCell(null)).toBe("");
-    expect(csvCell(["a", "b"])).toBe("a; b");
-    expect(toCsv(["a", "b"], [[1, "x\ny"]])).toBe('a,b\r\n1,"x\ny"\r\n');
-  });
-});
+import { DEFAULT_SECURITY_SETTINGS, SecuritySettings, deviceName } from "./security";
 
 describe("deviceName", () => {
   it("names common browsers", () => {

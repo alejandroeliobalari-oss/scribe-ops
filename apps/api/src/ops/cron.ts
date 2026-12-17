@@ -1,4 +1,4 @@
-/** Nightly ops jobs, run with the daily 07:00 UTC Cron Trigger (docs/adr/0014). */
+/** Nightly ops jobs, run with the daily 07:00 UTC Cron Trigger (docs/adr/0016). */
 import type { Bindings } from "../env";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../db/client";

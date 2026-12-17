@@ -1,5 +1,5 @@
 /**
- * Feature flags in the web app (packages/shared/src/flags.ts, docs/adr/0013). The API resolves
+ * Feature flags in the web app (packages/shared/src/flags.ts, docs/adr/0015). The API resolves
  * them for the signed-in user into /api/me; a change in Settings > Features reaches every
  * open device through live sync.
  *

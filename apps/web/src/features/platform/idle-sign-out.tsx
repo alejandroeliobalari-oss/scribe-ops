@@ -1,6 +1,6 @@
 /**
  * Owned by workstream 1 (platform). Signs the person out after the idle time in Settings >
- * Security, when the "Idle sign-out" Feature Flag is on (docs/adr/0014). The API enforces the
+ * Security, when the "Idle sign-out" Feature Flag is on (docs/adr/0016). The API enforces the
  * same limit; this makes the shared clinic computer show the sign-in page instead of stale data.
  */
 import { useEffect } from "react";

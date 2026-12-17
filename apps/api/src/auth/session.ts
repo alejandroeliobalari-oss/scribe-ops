@@ -8,7 +8,7 @@ import { deviceName, resolveFlag, type FlagScope } from "@scribe-ops/shared";
 import { loadFlagOverrides } from "../ops/flags";
 import { getSecuritySettings } from "../ops/settings";
 
-/** lastSeenAt is written at most this often, so most requests stay read-only (docs/adr/0014). */
+/** lastSeenAt is written at most this often, so most requests stay read-only (docs/adr/0016). */
 export const TOUCH_EVERY_MS = 5 * 60 * 1000;
 
 export const SESSION_COOKIE = "so_session";

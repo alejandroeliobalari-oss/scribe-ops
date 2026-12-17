@@ -3,7 +3,7 @@ import { ApiError } from "./api";
 
 /**
  * The message to show when the API refused text for patient information (422 patient_info,
- * docs/adr/0013), or null for any other error. Use in a mutation's onError.
+ * docs/adr/0015), or null for any other error. Use in a mutation's onError.
  */
 export function patientInfoMessage(e: unknown): string | null {
   if (!(e instanceof ApiError) || e.status !== 422) return null;

@@ -17,7 +17,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm --filter @scribe-ops/web build
-  # Key flows in a real browser, with an accessibility check on each page (docs/adr/0014).
+  # Key flows in a real browser, with an accessibility check on each page (docs/adr/0016).
   e2e:
     runs-on: ubuntu-latest
     steps:

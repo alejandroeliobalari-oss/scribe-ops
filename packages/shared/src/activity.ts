@@ -28,6 +28,7 @@ export const ACTIVITY_ENTITIES = [
   "intro_meeting",
   "sheet_source",
   "time_off",
+  "closure",
   "settings",
   "session",
   "other",
@@ -52,6 +53,7 @@ export const ACTIVITY_ENTITY_LABEL: Record<ActivityEntity, string> = {
   intro_meeting: "Intro meetings",
   sheet_source: "Google Sheets",
   time_off: "Time off requests",
+  closure: "Holidays and closures",
   settings: "Settings",
   session: "Sign-ins",
   other: "Other",
@@ -106,8 +108,10 @@ export const NOTIFICATION_KINDS = [
   "change_requested",
   "meeting_booked",
   "overtime_warning",
-  /** Something failed in Roster (error monitoring, docs/adr/0014); to senior roles. */
+  /** Something failed in Roster (error monitoring, docs/adr/0016); to senior roles. */
   "system_alert",
+  /** A regular schedule ends soon (workstream 3). */
+  "pattern_ending",
   // To Scribes
   "shift_added",
   "shift_removed",
@@ -115,6 +119,10 @@ export const NOTIFICATION_KINDS = [
   "time_off_denied",
   "time_off_approved",
   "open_shift",
+  /** Draft Shifts were published (docs/adr/0013). */
+  "schedule_published",
+  /** A Shift was cancelled for a holiday, Site closure or Provider out of office. */
+  "shift_cancelled",
 ] as const;
 export const NotificationKind = z.enum(NOTIFICATION_KINDS);
 export type NotificationKind = z.infer<typeof NotificationKind>;
@@ -146,7 +154,7 @@ export const ScheduleSettings = z.object({
 export type ScheduleSettings = z.infer<typeof ScheduleSettings>;
 export const DEFAULT_SCHEDULE_SETTINGS: ScheduleSettings = { weeklyHoursLimit: 40, dailyHoursLimit: null };
 
-export const ShiftWarningKind = z.enum(["conflict", "time_off", "after_last_day", "overtime_week", "overtime_day"]);
+export const ShiftWarningKind = z.enum(["conflict", "time_off", "after_last_day", "overtime_week", "overtime_day", "travel", "closed"]);
 export type ShiftWarningKind = z.infer<typeof ShiftWarningKind>;
 export const ShiftWarning = z.object({ kind: ShiftWarningKind, message: z.string() });
 export type ShiftWarning = z.infer<typeof ShiftWarning>;

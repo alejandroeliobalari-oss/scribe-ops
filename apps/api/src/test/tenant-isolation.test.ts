@@ -1,5 +1,5 @@
 /**
- * Tenant isolation (SAA7, docs/adr/0014): no org can ever read or change another org's data.
+ * Tenant isolation (SAA7, docs/adr/0016): no org can ever read or change another org's data.
  * Two orgs get the same demo data under different ids. Then, signed in as each kind of user in
  * org A, every API route is called, with org B's ids wherever a route takes an id. No answer
  * may contain an org B id, and org B's data must be byte-for-byte unchanged afterwards.
@@ -98,14 +98,17 @@ describe("tenant isolation", () => {
       const before = (await dumpDatabase(t.DB, { orgId: "org_b_demo" })).sql.replace(/^-- Roster backup .*$/m, "");
       const leaks: string[] = [];
       const statuses: Record<number, number> = {};
+      // Ids this user typed into a URL may come back (e.g. in their own Activity Log); only others count as leaks.
+      const supplied = new Set<string>();
       for (const r of routeList()) {
         const paths = r.path.includes(":")
           ? candidates(r.path).map((id) => r.path.replace(/:[A-Za-z]+/g, id))
           : [r.path];
         for (const p of paths) {
+          for (const id of bIds) if (p.includes(id)) supplied.add(id);
           const { status, body } = await call(who, r.method, p);
           statuses[status] = (statuses[status] ?? 0) + 1;
-          const leaked = bIds.find((id) => body.includes(id) && !p.includes(id));
+          const leaked = bIds.find((id) => body.includes(id) && !p.includes(id) && !supplied.has(id));
           if (leaked) leaks.push(`${r.method} ${r.path} (${status}) returned ${leaked}`);
           if (r.path.includes(":") && status >= 200 && status < 300 && r.method === "GET" && /"(name|title|email)"/.test(body) && body.includes("_b_")) {
             leaks.push(`${r.method} ${p} answered ${status} with org B data`);

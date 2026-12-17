@@ -11,16 +11,19 @@
  *   Shifts follow a pattern edit. Everything else (Admin edits, fills and drops from Open Shifts)
  *   is left exactly as it is.
  */
-import { and, eq, gt, inArray, sql } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, lte, sql } from "drizzle-orm";
 import {
   GENERATION_WEEKS,
   addDays,
+  closureCovers,
   expandPattern,
   localDate,
+  type ClosureLike,
   type DomainEvent,
   type GenerateResult,
 } from "@scribe-ops/shared";
 import { newId, schema, type DB } from "../db/client";
+import { startsAsDraft } from "./published";
 
 type PatternRow = typeof schema.weeklyPatterns.$inferSelect;
 type ShiftRow = typeof schema.shifts.$inferSelect;
@@ -54,27 +57,71 @@ async function siteTimezone(d: DB, siteId: string): Promise<string> {
   return site?.tz ?? "America/New_York";
 }
 
+/** Closures overlapping Site-local dates [from, to]. */
+export async function loadClosures(d: DB, orgId: string, from: string, to: string): Promise<ClosureLike[]> {
+  const c = schema.closures;
+  return d
+    .select({ startDate: c.startDate, endDate: c.endDate, siteId: c.siteId, providerId: c.providerId })
+    .from(c)
+    .where(and(eq(c.orgId, orgId), lte(c.startDate, to), gte(c.endDate, from)));
+}
+
+export async function publishedThroughOf(d: DB, orgId: string): Promise<string | null> {
+  const row = await d
+    .select({ through: schema.scheduleSettings.publishedThrough })
+    .from(schema.scheduleSettings)
+    .where(eq(schema.scheduleSettings.orgId, orgId))
+    .get();
+  return row?.through ?? null;
+}
+
+type Insert = typeof schema.shifts.$inferInsert;
+
+/** What syncing a pattern would do, before anything is written. */
+export interface PatternPlan {
+  tz: string;
+  existing: ShiftRow[];
+  toDelete: string[];
+  updates: { id: string; set: Partial<ShiftRow>; before: ShiftRow }[];
+  inserts: (Insert & { id: string; startsAt: string; endsAt: string })[];
+  events: DomainEvent[];
+  /** Days the pattern matches but a Closure covers, so no Shift is made. */
+  closedDays: string[];
+  /** Future Shifts from this pattern that were changed by hand and are left alone. */
+  keptExceptions: number;
+}
+
 /**
- * Brings one pattern's future Shifts in line with the pattern.
+ * Plans bringing one pattern's future Shifts in line with the pattern.
  * `previous` is the pattern before an edit, so Shifts that still match it count as untouched.
+ * Days a Closure covers get no new Shift; Shifts already there stay (closures cancel those when added).
+ * New Shifts after the org's publishedThrough date start as drafts (docs/adr/0013).
  */
-export async function syncPattern(
+export async function planPattern(
   d: DB,
   pattern: PatternRow,
-  opts: { previous?: PatternRow; now?: Date } = {},
-): Promise<SyncOutcome> {
-  const out = empty();
+  opts: { previous?: PatternRow; now?: Date; closures?: ClosureLike[]; publishedThrough?: string | null } = {},
+): Promise<PatternPlan> {
   const now = opts.now ?? new Date();
   const nowIso = now.toISOString();
   const tz = await siteTimezone(d, pattern.siteId);
   const from = localDate(now, tz);
   const to = addDays(from, GENERATION_WEEKS * 7 - 1);
+  const closures = opts.closures ?? (await loadClosures(d, pattern.orgId, from, to));
+  const publishedThrough = opts.publishedThrough !== undefined ? opts.publishedThrough : await publishedThroughOf(d, pattern.orgId);
+  const closedDays: string[] = [];
   // A pattern makes at most one Shift per Site-local day, so Shifts are keyed by that day.
   const desired = new Map(
     expandPattern(pattern, tz, from, to)
       .filter((o) => o.startsAt > nowIso)
+      .filter((o) => {
+        const closed = closures.some((c) => closureCovers(c, { date: o.date, siteId: pattern.siteId, providerId: pattern.providerId }));
+        if (closed) closedDays.push(o.date);
+        return !closed;
+      })
       .map((o) => [o.date, o]),
   );
+  const closedSet = new Set(closedDays);
   const dayOf = (row: Pick<ShiftRow, "patternStartsAt" | "startsAt">) => localDate(row.patternStartsAt ?? row.startsAt, tz);
 
   const t = schema.shifts;
@@ -93,15 +140,19 @@ export async function syncPattern(
   );
 
   const regular = (opts.previous ?? pattern).scribeId;
-  const toDelete: string[] = [];
-  const updates: { id: string; set: Partial<ShiftRow> }[] = [];
+  const plan: PatternPlan = { tz, existing, toDelete: [], updates: [], inserts: [], events: [], closedDays, keptExceptions: 0 };
 
   for (const row of existing) {
-    if (!isUntouched(row, regular)) continue;
+    if (!isUntouched(row, regular)) {
+      plan.keptExceptions++;
+      continue;
+    }
     const day = dayOf(row);
     const want = desired.get(day);
     if (!want) {
-      toDelete.push(row.id);
+      // A Closure keeps what is already there; the Admin chose what to do with it when adding the Closure.
+      if (closedSet.has(day)) continue;
+      plan.toDelete.push(row.id);
       takenDays.delete(day);
       continue;
     }
@@ -116,14 +167,17 @@ export async function syncPattern(
       set.status = pattern.scribeId ? "assigned" : "open";
       if (pattern.scribeId) set.filledAt = nowIso;
       else set.openedAt = nowIso;
-      out.events.push({ type: "shift.scribe_changed", shiftId: row.id, fromScribeId: row.scribeId, toScribeId: pattern.scribeId });
-      if (!pattern.scribeId) out.events.push({ type: "shift.opened", shiftId: row.id });
-      else if (!row.scribeId) out.events.push({ type: "shift.filled", shiftId: row.id, scribeId: pattern.scribeId });
+      // Draft Shifts raise no domain events until published.
+      if (!row.draft) {
+        plan.events.push({ type: "shift.scribe_changed", shiftId: row.id, fromScribeId: row.scribeId, toScribeId: pattern.scribeId });
+        if (!pattern.scribeId) plan.events.push({ type: "shift.opened", shiftId: row.id });
+        else if (!row.scribeId) plan.events.push({ type: "shift.filled", shiftId: row.id, scribeId: pattern.scribeId });
+      }
     }
-    if (Object.keys(set).length) updates.push({ id: row.id, set });
+    if (Object.keys(set).length) plan.updates.push({ id: row.id, set, before: row });
   }
 
-  const inserts = [...desired.values()]
+  plan.inserts = [...desired.values()]
     .filter((o) => !takenDays.has(o.date))
     .map((o) => ({
       id: newId("shf"),
@@ -139,7 +193,21 @@ export async function syncPattern(
       patternStartsAt: o.startsAt,
       isException: false,
       openedAt: pattern.scribeId ? null : nowIso,
+      draft: startsAsDraft(o.date, publishedThrough),
     }));
+  return plan;
+}
+
+/** Brings one pattern's future Shifts in line with the pattern (see planPattern). */
+export async function syncPattern(
+  d: DB,
+  pattern: PatternRow,
+  opts: { previous?: PatternRow; now?: Date; closures?: ClosureLike[]; publishedThrough?: string | null } = {},
+): Promise<SyncOutcome> {
+  const out = empty();
+  const plan = await planPattern(d, pattern, opts);
+  const t = schema.shifts;
+  const { toDelete, updates, inserts } = plan;
 
   // drizzle's batch wants a non-empty tuple of queries.
   const stmts: Parameters<DB["batch"]>[0][number][] = [];
@@ -153,6 +221,7 @@ export async function syncPattern(
   out.created = inserts.length;
   out.updated = updates.length;
   out.removed = toDelete.length;
+  out.events = plan.events;
   out.touchedIds = [...toDelete, ...updates.map((u) => u.id), ...inserts.map((r) => r.id)];
   return out;
 }
@@ -164,8 +233,19 @@ export async function generateAll(d: DB, orgId?: string, now?: Date): Promise<Sy
     .from(schema.weeklyPatterns)
     .where(orgId ? eq(schema.weeklyPatterns.orgId, orgId) : undefined);
   const total = empty();
+  const perOrg = new Map<string, { closures: ClosureLike[]; publishedThrough: string | null }>();
+  const today = (now ?? new Date()).toISOString().slice(0, 10);
   for (const p of patterns) {
-    const r = await syncPattern(d, p, { now });
+    let org = perOrg.get(p.orgId);
+    if (!org) {
+      org = {
+        // A day's slack either side covers Sites in other timezones.
+        closures: await loadClosures(d, p.orgId, addDays(today, -1), addDays(today, GENERATION_WEEKS * 7 + 1)),
+        publishedThrough: await publishedThroughOf(d, p.orgId),
+      };
+      perOrg.set(p.orgId, org);
+    }
+    const r = await syncPattern(d, p, { now, ...org });
     total.created += r.created;
     total.updated += r.updated;
     total.removed += r.removed;

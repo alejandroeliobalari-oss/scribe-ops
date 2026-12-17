@@ -1,5 +1,5 @@
 /**
- * API side of the patient-info guard (packages/shared/src/patient-info.ts, docs/adr/0013).
+ * API side of the patient-info guard (packages/shared/src/patient-info.ts, docs/adr/0015).
  * Zod schemas built with patientSafe() are handled for you by app.onError (422 patient_info).
  * For text that isn't parsed through a schema (uploads, pasted messages), call these.
  */

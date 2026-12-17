@@ -5,10 +5,12 @@
 import { Hono } from "hono";
 import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { ShiftInput, ShiftPatch, ShiftQuery, type CalendarLookups } from "@scribe-ops/shared";
+import { ShiftInput, ShiftPatch, ShiftQuery, localDate, type CalendarLookups } from "@scribe-ops/shared";
+import { publishedThroughOf } from "../shifts/generate";
+import { startsAsDraft } from "../shifts/published";
 import { setActivity } from "../activity/middleware";
 import { shiftLabel } from "../activity/record";
-import { warningsForCandidates } from "../shifts/warnings";
+import { closureWarnings, warningsForCandidates } from "../shifts/warnings";
 import { ORG_TIMEZONE } from "../assistant/util";
 import { requireAdmin } from "../auth/session";
 import { assertProvider, assertShift, providerFilter } from "../auth/scope";
@@ -64,7 +66,7 @@ export const shiftRoutes = new Hono<AppEnv>()
    */
   .get("/warnings", requireAdmin(), async (c) => {
     const q = z
-      .object({ scribeId: z.string().min(1), siteId: z.string().min(1), startsAt: z.string().min(1), endsAt: z.string().min(1), shiftId: z.string().optional() })
+      .object({ scribeId: z.string().min(1), siteId: z.string().min(1), startsAt: z.string().min(1), endsAt: z.string().min(1), shiftId: z.string().optional(), providerId: z.string().optional() })
       .parse(c.req.query());
     const orgId = c.var.user.orgId;
     const site = await db(c.env.DB)
@@ -74,9 +76,9 @@ export const shiftRoutes = new Hono<AppEnv>()
       .get();
     if (!site) return c.json({ error: "not_found" }, 404);
     const id = q.shiftId ?? "new";
-    const candidate = { id, startsAt: toUtcIso(q.startsAt), endsAt: toUtcIso(q.endsAt), timezone: site.tz || ORG_TIMEZONE };
+    const candidate = { id, startsAt: toUtcIso(q.startsAt), endsAt: toUtcIso(q.endsAt), timezone: site.tz || ORG_TIMEZONE, siteId: q.siteId };
     const res = await warningsForCandidates(c.env, orgId, q.scribeId, [candidate]);
-    return c.json(res.get(id) ?? []);
+    return c.json([...(res.get(id) ?? []), ...(await closureWarnings(db(c.env.DB), orgId, { ...candidate, providerId: q.providerId }))]);
   })
   .get("/:id", requireAdmin(), async (c) => {
     await assertShift(c, c.req.param("id"));
@@ -93,10 +95,15 @@ export const shiftRoutes = new Hono<AppEnv>()
     await assertProvider(c, input.providerId);
     if (input.endsAt <= input.startsAt) badRequest("A shift must end after it starts.");
     const now = nowIso();
+    const [through, site] = await Promise.all([
+      publishedThroughOf(d, orgId),
+      d.select({ tz: schema.sites.timezone }).from(schema.sites).where(eq(schema.sites.id, input.siteId)).get(),
+    ]);
     const row = {
       id: newId("shf"),
       orgId,
       ...input,
+      draft: startsAsDraft(localDate(input.startsAt, site?.tz || ORG_TIMEZONE), through),
       notes: input.notes ?? null,
       incentiveCents: input.incentiveCents ?? null,
       incentiveNote: input.incentiveNote || null,
@@ -110,7 +117,8 @@ export const shiftRoutes = new Hono<AppEnv>()
     await d.insert(t).values(row);
     setActivity(c, { entityId: row.id });
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "shift", id: row.id, op: "create" }));
-    for (const e of scribeChangeEvents(row.id, null, row.scribeId).filter((e) => e.type !== "shift.filled")) {
+    // Draft Shifts raise no domain events until published (docs/adr/0013).
+    for (const e of row.draft ? [] : scribeChangeEvents(row.id, null, row.scribeId).filter((e) => e.type !== "shift.filled")) {
       publish(c.executionCtx, { env: c.env, orgId }, e);
     }
     return c.json(row, 201);

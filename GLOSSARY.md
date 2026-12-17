@@ -77,6 +77,18 @@ It repeats every week, every N weeks (counted from its start date's week), or mo
 Shown in the app as "Regular schedule".
 _Avoid_: Template, recurring shift, rotation
 
+**Closure**:
+A day or days when no Shifts are made: a holiday (the whole org or one Site), a Site closure, or a Provider out of office. Adding one can cancel the Shifts already on those days; removing it restores them (docs/adr/0013).
+_Avoid_: Blackout, exception day
+
+**Draft Shift**:
+A Shift on a date after the schedule's "published through" date. Only managers see it until they Publish the schedule, which tells Scribes once (docs/adr/0013).
+_Avoid_: Tentative shift, hidden shift
+
+**Shift Preset**:
+A saved one-off Shift shape (name, times, optionally Site and Provider), such as "Half day AM", to add in one tap.
+_Avoid_: Template (that is an Email Template)
+
 ## Filling gaps
 
 **Open Shift**:
@@ -207,15 +219,15 @@ _Avoid_: Validation, error
 Flag on a Site, Provider or Scribe that was matched to a Sheet Source before and is missing from it now. Never deactivated automatically.
 
 **Feature Flag**:
-An on/off switch for a new feature, set in Settings > Features for everyone or for one Division (docs/adr/0013).
+An on/off switch for a new feature, set in Settings > Features for everyone or for one Division (docs/adr/0015).
 _Avoid_: Toggle, experiment, beta
 
 **Patient-Info Guard**:
-The check that refuses text and uploads that look like patient information, and warns on text that might be (docs/adr/0013).
+The check that refuses text and uploads that look like patient information, and warns on text that might be (docs/adr/0015).
 _Avoid_: PHI filter, HIPAA check
 
 **Backup**:
-A copy of Roster's data: nightly to Cloudflare R2 (off until Roster is paid for), or a download of your team's data from Settings > Security (docs/adr/0014).
+A copy of Roster's data: nightly to Cloudflare R2 (off until Roster is paid for), or a download of your team's data from Settings > Security (docs/adr/0016).
 _Avoid_: Snapshot, dump
 
 **Retention**:
@@ -225,6 +237,15 @@ _Avoid_: Purge, cleanup
 **Idle Sign-Out**:
 Signing a person out after a set time without using Roster, for shared clinic computers.
 _Avoid_: Timeout, auto-logout
+**Import**:
+Bringing Scribes or future Shifts into Roster from a CSV file, Excel workbook or Google Sheet, after a preview. Only adds; never overwrites or deletes.
+_Avoid_: Sync, migration, upload
+
+**Possible Duplicate**:
+Two Scribes, Providers or Sites that look like the same one: same email or phone, the same name written differently, or names one typo apart. Shown for a person to fix; never merged automatically.
+
+**Export**:
+A download of a list as CSV, or a copy opened as a new Google Sheet. The Full Data Export is every table the organization owns, one CSV each, in a zip.
 
 ## Relationships
 

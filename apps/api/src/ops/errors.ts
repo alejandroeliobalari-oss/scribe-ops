@@ -1,5 +1,5 @@
 /**
- * Error monitoring (PLA1, docs/adr/0014). Every unexpected API error and failed cron job is
+ * Error monitoring (PLA1, docs/adr/0016). Every unexpected API error and failed cron job is
  * logged (Workers Logs keeps the stack), counted in ops_errors, and raised to the senior roles:
  * a bell notification, plus an email to Settings > Security's alert address (or every Senior
  * Account Manager) when Google is connected. One alert per kind of failure every ALERT_EVERY_MS.
@@ -21,14 +21,17 @@ export interface ErrorReport {
   error: unknown;
 }
 
+/** Record ids look like "shf_3k9…"; blanked in stored messages, which may be shown to any org's senior roles. */
+const ID_RE = /\b[a-z]{2,4}_[A-Za-z0-9_]{6,}\b/g;
+
 export function errorMessage(error: unknown): string {
   const raw = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
-  return (raw.split("\n")[0] ?? raw).slice(0, 300);
+  return (raw.split("\n")[0] ?? raw).replace(ID_RE, "<id>").replace(/\S+@\S+\.\w+/g, "<email>").slice(0, 300);
 }
 
 /** Same kind of failure = same signature: numbers and ids are blanked so "shift shf_123" and "shift shf_456" group. */
 export async function errorSignature(where: string, message: string): Promise<string> {
-  const norm = `${where}|${message.replace(/\b[a-z]{2,4}_[A-Za-z0-9]{6,}\b/g, "<id>").replace(/\d+/g, "#")}`;
+  const norm = `${where}|${message.replace(ID_RE, "<id>").replace(/\d+/g, "#")}`;
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(norm));
   return [...new Uint8Array(digest)].slice(0, 12).map((b) => b.toString(16).padStart(2, "0")).join("");
 }

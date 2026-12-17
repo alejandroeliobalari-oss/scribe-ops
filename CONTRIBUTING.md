@@ -30,7 +30,7 @@ compact type, hairline borders over shadows, blue `primary` for actions, orange 
 
 Add your flag to `FEATURE_FLAGS` in `packages/shared/src/flags.ts`, guard API routes with `requireFlag("key")`
 (`apps/api/src/ops/flags.ts`) and hide UI with `useFlag("key")` (`apps/web/src/lib/flags.ts`). Managers turn it on in
-Settings > Features, for one Division first (docs/adr/0013).
+Settings > Features, for one Division first (docs/adr/0015).
 
 ## Free text and uploads
 

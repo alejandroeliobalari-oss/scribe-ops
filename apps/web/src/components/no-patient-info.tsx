@@ -5,7 +5,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 
 /**
  * Show above every notes field and upload area (docs/adr/0004). Pass the field's `value` to
- * check it as the person types (patient-info guard, docs/adr/0013): text the API would refuse
+ * check it as the person types (patient-info guard, docs/adr/0015): text the API would refuse
  * shows as an error, text that only might be patient data as a warning.
  */
 export function NoPatientInfo({ value }: { value?: string | null } = {}) {
