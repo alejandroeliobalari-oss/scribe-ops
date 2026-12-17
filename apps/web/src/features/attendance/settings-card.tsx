@@ -1,5 +1,5 @@
 /**
- * Settings > Attendance (workstream 7, docs/adr/0018): how clock-in checks location, timing rules,
+ * Settings > Attendance (workstream 7, docs/adr/0019): how clock-in checks location, timing rules,
  * clock-in types (Time Codes) with their Workday codes, Site locations, and the requirements list.
  */
 import { useEffect, useState } from "react";

@@ -1,4 +1,4 @@
-/** Attendance, people and provider tools: API hooks (workstream 7, docs/adr/0018). */
+/** Attendance, people and provider tools: API hooks (workstream 7, docs/adr/0019). */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   AttendanceRow,

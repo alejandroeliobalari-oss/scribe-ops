@@ -1,5 +1,5 @@
 /**
- * Owned by workstream 7. Onboarding and people (docs/adr/0018): the onboarding board from offer to
+ * Owned by workstream 7. Onboarding and people (docs/adr/0019): the onboarding board from offer to
  * solo, requirements expiring, offboarding checklists for Scribes leaving, and retention risk.
  */
 import { useSearchParams } from "react-router";

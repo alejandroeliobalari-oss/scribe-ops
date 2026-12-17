@@ -1,5 +1,5 @@
 /**
- * Attendance (workstream 7, docs/adr/0018): settings, clock in/out, the Attendance list,
+ * Attendance (workstream 7, docs/adr/0019): settings, clock in/out, the Attendance list,
  * the payroll timesheet and reliability. Rules live in @scribe-ops/shared (attendance.ts).
  */
 import { and, asc, eq, gte, lt, sql, type SQL } from "drizzle-orm";
@@ -373,7 +373,7 @@ export function reliability(rows: readonly AttendanceRow[]): ReliabilityRow[] {
 
 /**
  * Approved time card corrections (the time card thread's table, docs/adr/0018), by Shift.
- * Read with plain SQL so this works before and after that table exists on a server.
+ * Read with plain SQL to keep this module independent of that one.
  */
 async function approvedCorrections(d1: D1Database, orgId: string, from: string, to: string): Promise<{ ok: boolean; byShift: Map<string, { hours: number; in: string; out: string }> }> {
   const byShift = new Map<string, { hours: number; in: string; out: string }>();

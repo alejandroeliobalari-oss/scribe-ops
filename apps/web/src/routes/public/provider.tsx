@@ -1,5 +1,5 @@
 /**
- * Workstream 7 (docs/adr/0018): pages a Provider opens from a link, no sign-in.
+ * Workstream 7 (docs/adr/0019): pages a Provider opens from a link, no sign-in.
  * /p/:token is their read-only upcoming schedule (PRO5); /pulse/:token is the monthly
  * one-question check-in about their scribe (PRO4). The token in the URL is the secret.
  */

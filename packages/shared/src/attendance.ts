@@ -1,5 +1,5 @@
 /**
- * Attendance (workstream 7, docs/adr/0018): clock in and out, lateness and no-shows, the
+ * Attendance (workstream 7, docs/adr/0019): clock in and out, lateness and no-shows, the
  * payroll timesheet, hours reconciliation and overtime approval. Pure rules shared by the API
  * and the web app. Never patient information (docs/adr/0004).
  */

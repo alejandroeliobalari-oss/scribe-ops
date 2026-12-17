@@ -1,5 +1,5 @@
 /**
- * People tools (workstream 7, docs/adr/0018): requirements, onboarding pipeline, offboarding,
+ * People tools (workstream 7, docs/adr/0019): requirements, onboarding pipeline, offboarding,
  * manager notes, retention risk, probation and the training schedule. Rules live in
  * @scribe-ops/shared (people.ts). Never patient information (docs/adr/0004).
  */

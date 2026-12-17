@@ -1,5 +1,5 @@
 /**
- * Clock in and out in the scribe portal (workstream 7, docs/adr/0018). Shows the shift I can clock
+ * Clock in and out in the scribe portal (workstream 7, docs/adr/0019). Shows the shift I can clock
  * now, and "Clock in for something else" for clock-in types with no shift (staff meetings,
  * compliance training, precharting). The phone's location is asked for only when the site has one
  * and the setting checks it; Roster keeps only the distance.

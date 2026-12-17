@@ -29,6 +29,7 @@ export const ACTIVITY_ENTITIES = [
   "intro_meeting",
   "sheet_source",
   "time_off",
+  "time_card",
   "closure",
   "settings",
   "session",
@@ -56,6 +57,7 @@ export const ACTIVITY_ENTITY_LABEL: Record<ActivityEntity, string> = {
   intro_meeting: "Intro meetings",
   sheet_source: "Google Sheets",
   time_off: "Time off requests",
+  time_card: "Time card corrections",
   closure: "Holidays and closures",
   settings: "Settings",
   session: "Sign-ins",
@@ -127,12 +129,18 @@ export const NOTIFICATION_KINDS = [
   "call_out_prompt",
   /** To the Scribe: the chief approved or denied the call-out. */
   "call_out_decided",
+  /** A Scribe sent a Time Card Correction (docs/adr/0018); to the Shift's managers. */
+  "time_card_correction",
   // To Scribes
   "shift_added",
   "shift_removed",
   "request_denied",
   "time_off_denied",
   "time_off_approved",
+  /** A manager approved or denied my Time Card Correction. */
+  "time_card_decided",
+  /** Pay period cutoff is near: send any time card corrections. */
+  "time_card_reminder",
   "open_shift",
   /** A thank-you from a manager (POR11). */
   "kudos",
@@ -153,7 +161,7 @@ export const NOTIFICATION_KINDS = [
   "swap",
   /** A manager asked standby Scribes to take a Shift. */
   "standby_call",
-  // Attendance, people and providers (workstream 7, docs/adr/0018)
+  // Attendance, people and providers (workstream 7, docs/adr/0019)
   /** A Scribe hasn't clocked in to a Shift that started. To the Shift's managers. */
   "missing_clock_in",
   /** A badge, training or screening expires soon or has expired. To the Scribe and senior roles. */

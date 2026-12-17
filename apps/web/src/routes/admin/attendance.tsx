@@ -1,5 +1,5 @@
 /**
- * Owned by workstream 7. Attendance (docs/adr/0018): who clocked in today, lateness and
+ * Owned by workstream 7. Attendance (docs/adr/0019): who clocked in today, lateness and
  * no-shows, the payroll timesheet per pay period, hours to review, and overtime approvals.
  */
 import { useMemo, useState } from "react";

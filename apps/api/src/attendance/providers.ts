@@ -1,5 +1,5 @@
 /**
- * Provider tools (workstream 7, docs/adr/0018): onboarding checklist (PRO6), needed skills
+ * Provider tools (workstream 7, docs/adr/0019): onboarding checklist (PRO6), needed skills
  * (PEO6), satisfaction pulse (PRO4), read-only schedule link (PRO5) and the preference sheet
  * "Updated" badge (PRO3). Links carry a random token; only its SHA-256 is stored.
  */

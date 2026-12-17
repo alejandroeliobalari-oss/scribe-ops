@@ -1,5 +1,5 @@
 /**
- * Owned by workstream 7: attendance (docs/adr/0018). Behind the "attendance" flag; overtime
+ * Owned by workstream 7: attendance (docs/adr/0019). Behind the "attendance" flag; overtime
  * approval behind "overtime_approval".
  *
  * Mounted at /api/attendance (managers):
@@ -197,7 +197,7 @@ export const attendanceRoutes = new Hono<AppEnv>()
     return c.json({ ok: true });
   });
 
-/** The scribe portal's clock (docs/adr/0018). */
+/** The scribe portal's clock (docs/adr/0019). */
 export const portalClockRoutes = new Hono<AppEnv>()
   .use("*", requireUser("scribe"))
   .use("*", requireFlag("attendance"))

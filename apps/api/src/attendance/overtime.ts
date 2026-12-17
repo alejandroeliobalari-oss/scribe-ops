@@ -1,5 +1,5 @@
 /**
- * Overtime approval (TIM4, docs/adr/0018). When a Shift gets a Scribe and that crosses an
+ * Overtime approval (TIM4, docs/adr/0019). When a Shift gets a Scribe and that crosses an
  * overtime limit, a senior role is asked to approve. A senior role's own assignment is approved
  * at once; denying takes the Scribe off the Shift, which reopens it. Portal pickups only warn
  * (a manager approves those already), so this listens to shift.scribe_changed only.

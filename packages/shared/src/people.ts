@@ -1,5 +1,5 @@
 /**
- * People tools (workstream 7, docs/adr/0018): training schedule, onboarding pipeline,
+ * People tools (workstream 7, docs/adr/0019): training schedule, onboarding pipeline,
  * requirement expiry, offboarding, manager notes, skills, retention risk and probation
  * reviews; and provider tools: onboarding checklist, satisfaction pulse and read-only link.
  * Requirements are names and dates only, never health details (docs/adr/0004).

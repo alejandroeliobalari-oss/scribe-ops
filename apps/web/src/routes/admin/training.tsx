@@ -1,5 +1,5 @@
 /**
- * Owned by workstream 7. Training schedule builder (PEO1, docs/adr/0018): put a trainee on some of
+ * Owned by workstream 7. Training schedule builder (PEO1, docs/adr/0019): put a trainee on some of
  * a trainer's upcoming Shifts as Training Shifts (shadow or reverse shadow), and see every
  * trainee's progress toward their Solo From date.
  */

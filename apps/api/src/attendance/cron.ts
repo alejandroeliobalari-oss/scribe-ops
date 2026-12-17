@@ -1,5 +1,5 @@
 /**
- * Workstream 7 jobs (docs/adr/0018). No new Cron Triggers (free plan): these run from the
+ * Workstream 7 jobs (docs/adr/0019). No new Cron Triggers (free plan): these run from the
  * existing daily and hourly slots in index.ts's scheduled() dispatcher. Each org only does
  * work when its flag is on, and notify()'s dedupe keys make every reminder happen once.
  */

@@ -1,5 +1,5 @@
 /**
- * The people side of a Scribe's profile (workstream 7, docs/adr/0018): payroll id and skill tags,
+ * The people side of a Scribe's profile (workstream 7, docs/adr/0019): payroll id and skill tags,
  * onboarding stage, probation with a review date, requirement dates, and private manager notes.
  * Shown under the Scribe form when the people_tools flag is on.
  */

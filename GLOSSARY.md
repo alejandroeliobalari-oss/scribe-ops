@@ -111,6 +111,9 @@ _Avoid_: Bid, application
 An older, per-Shift ask to come off a Shift, sent before Time Off Requests existed. Only already-pending ones remain; on Admin approval the Shift becomes an Open Shift.
 _Avoid_: Cancellation, swap
 
+**Time Card Correction**:
+A Scribe's corrected in and out times (and unpaid break) for a past Shift, sent from the portal's Time card tab to the Chief Scribe of the Shift's Provider's Division. Due by 11:59 pm on the pay period's last day; one sent later is Late and needs a historical time card correction in Workday (docs/adr/0018).
+
 **Time Off Request**:
 A Scribe's ask for days off, under 30 days (longer is a leave of absence in Workday). Goes to the Chief Scribe of each affected Provider. **Advance** (at least 2 months' notice) is approved at once and its Shifts open for the Coverage Owner to fill; **Short Notice** (less, including same-day call-outs) posts the Shifts and is approved once other Scribes have taken them all (docs/adr/0012).
 _Avoid_: Drop, PTO, availability
@@ -264,6 +267,29 @@ WhatsApp messages the Admin shares or pastes into Roster. The AI turns each shif
 _Avoid_: WhatsApp import, forwarded message
 
 ## Records
+
+**Attendance Record**:
+Whether a Scribe showed up for one Shift (or one clock-in with no Shift): clock-in and clock-out times, present, late, no-show or excused, and how far from the Site the tap was. Never coordinates.
+_Avoid_: Punch, timecard
+
+**Time Code**:
+What a clock-in is for, such as clinic shift, training shift, staff meeting, compliance training or precharting. Carries an optional Workday code for payroll.
+_Avoid_: Clock type, pay code
+
+**Training Shift**:
+A trainee's Shift alongside a trainer's Shift with the same Provider, Site and time, as a shadow or reverse shadow.
+_Avoid_: Shadow shift (in code)
+
+**Overtime Approval**:
+A senior role's yes or no on an assignment that would take a Scribe past an overtime limit. No takes the Scribe off the Shift.
+
+**Requirement**:
+Something a Scribe must keep current, such as a site badge or HIPAA training: a name, a completed date and an expiry date. Never results or health details.
+_Avoid_: Credential, certification
+
+**Provider Pulse**:
+The monthly one-question email asking a Provider to rate scribe support from 1 to 5, with an optional comment.
+_Avoid_: Survey, NPS
 
 **Preference Document**:
 A file uploaded to a Provider's record describing how they like to work. Never contains patient information.

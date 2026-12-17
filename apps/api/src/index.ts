@@ -45,6 +45,8 @@ import { importRoutes } from "./routes/import";
 import { exportRoutes } from "./routes/export";
 import { activityMiddleware } from "./activity/middleware";
 import { EMAIL_CRON, runEmailCron } from "./email/cron";
+import { runTimeCardReminders } from "./time-cards/service";
+import { portalTimeCardRoutes, timeCardRoutes } from "./routes/time-cards";
 import "./events/subscribers";
 import { ASSISTANT_CRON, runAssistantCron } from "./assistant/cron";
 import { GENERATOR_CRON } from "./shifts/generate";
@@ -113,11 +115,13 @@ const api = new Hono<AppEnv>()
   // Before /portal so the portal's own routes don't shadow it (workstream 4).
   .route("/portal/coverage", coveragePortalRoutes)
   .route("/portal/clock", portalClockRoutes)
+  .route("/portal/time-cards", portalTimeCardRoutes)
   .route("/portal", portalRoutes)
   .route("/team", teamRoutes)
   .route("/activity", activityRoutes)
   .route("/notifications", notificationRoutes)
   .route("/time-off", timeOffRoutes)
+  .route("/time-cards", timeCardRoutes)
   .route("/kudos", kudosRoutes)
   // Private calendar feeds (POR1): no sign-in, the token in the URL is the secret.
   .route("/feeds", feedRoutes)
@@ -131,7 +135,7 @@ const api = new Hono<AppEnv>()
   .route("/messages", messageRoutes)
   .route("/notices", myNoticeRoutes)
   .route("/shift-comments", shiftCommentRoutes)
-  // Workstream 7: attendance, people and providers (docs/adr/0018)
+  // Workstream 7: attendance, people and providers (docs/adr/0019)
   .route("/attendance", attendanceRoutes)
   .route("/people", peopleRoutes)
   .route("/provider-tools", providerToolRoutes)
@@ -157,6 +161,8 @@ export default {
     // Notifications and messaging: queued push/SMS and send-later reminders every 5 minutes; weekly preview and bounce check hourly.
     if (event.cron === ASSISTANT_CRON) ctx.waitUntil(guarded(env, "cron messaging", () => runMessagingEvery5(env, new Date(event.scheduledTime))));
     if (event.cron === EMAIL_CRON) ctx.waitUntil(guarded(env, "cron messaging hourly", () => runMessagingHourly(env, new Date(event.scheduledTime))));
+    // Time card correction reminders before the pay period cutoff (time-cards/service.ts).
+    if (event.cron === EMAIL_CRON) ctx.waitUntil(guarded(env, "cron time card reminders", () => runTimeCardReminders(env, new Date(event.scheduledTime))));
     // Coverage: escalation ladder every 5 minutes, morning Open Shift Digest (coverage/cron.ts).
     if (event.cron === COVERAGE_CRON) ctx.waitUntil(guarded(env, "cron coverage", () => runCoverageCron(env, new Date(event.scheduledTime))));
     // Attendance, people and providers (attendance/cron.ts): missed clock-ins hourly; reminders and the monthly pulse daily.

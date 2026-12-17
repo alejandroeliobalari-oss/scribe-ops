@@ -23,6 +23,8 @@ const MetricsPage = lazy(() => import("@/routes/admin/metrics").then((m) => ({ d
 const SettingsPage = lazy(() => import("@/routes/admin/settings").then((m) => ({ default: m.SettingsPage })));
 const ActivityPage = lazy(() => import("@/routes/admin/activity").then((m) => ({ default: m.ActivityPage })));
 const TimeOffPage = lazy(() => import("@/routes/admin/time-off").then((m) => ({ default: m.TimeOffPage })));
+const TimeCardsPage = lazy(() => import("@/routes/admin/time-cards").then((m) => ({ default: m.TimeCardsPage })));
+const PortalTimeCardPage = lazy(() => import("@/portal/time-card").then((m) => ({ default: m.TimeCardPage })));
 const PortalTimeOffPage = lazy(() => import("@/portal/time-off").then((m) => ({ default: m.TimeOffPage })));
 const ReviewPage = lazy(() => import("@/routes/admin/review").then((m) => ({ default: m.ReviewPage })));
 const TasksPage = lazy(() => import("@/routes/admin/tasks").then((m) => ({ default: m.TasksPage })));
@@ -97,6 +99,7 @@ export function App() {
                   <Route index element={<PortalSchedulePage />} />
                   <Route path="open-shifts" element={<PortalPickupPage />} />
                   <Route path="time-off" element={<PortalTimeOffPage />} />
+                  <Route path="time-card" element={<PortalTimeCardPage />} />
                   <Route path="me" element={<PortalMePage />} />
                   <Route path="install" element={<PortalInstallPage />} />
                   <Route path="*" element={<Navigate to="/" replace />} />
@@ -121,6 +124,7 @@ export function App() {
                 <Route path="metrics" element={<MetricsPage />} />
                 <Route path="activity" element={<ActivityPage />} />
                 <Route path="time-off" element={<TimeOffPage />} />
+                <Route path="time-cards" element={<TimeCardsPage />} />
                 <Route path="settings" element={<SettingsPage />} />
                 <Route path="share" element={<SharePage />} />
                 <Route path="import" element={<ImportPage />} />

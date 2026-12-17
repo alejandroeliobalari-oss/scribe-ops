@@ -1,5 +1,5 @@
 /**
- * Owned by workstream 7: people tools (docs/adr/0018), behind the "people_tools" flag.
+ * Owned by workstream 7: people tools (docs/adr/0019), behind the "people_tools" flag.
  * Every manager reads; changing a Scribe's records needs edit_directory (senior roles),
  * except Manager Notes and onboarding moves, which every manager may add (Chief Scribes coach).
  *

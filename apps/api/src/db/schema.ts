@@ -75,7 +75,7 @@ export const sites = sqliteTable("sites", {
   parking: text("parking"),
   clinicContact: text("clinic_contact"),
   ehr: text("ehr"),
-  /** Where the Site is, for clock-in location checks (docs/adr/0018); null = not set. */
+  /** Where the Site is, for clock-in location checks (docs/adr/0019); null = not set. */
   latitude: real("latitude"),
   longitude: real("longitude"),
   createdAt: createdAt(),
@@ -94,7 +94,7 @@ export const providers = sqliteTable("providers", {
   language: text("language"),
   /** Scribe gender the Provider prefers. Scribes who don't match can't pick up in the portal (docs/adr/0014). */
   genderPreference: text("gender_preference", { enum: ["female", "male"] }),
-  /** Skill tags the Provider needs, e.g. ["ED"] (PEO6, docs/adr/0018). */
+  /** Skill tags the Provider needs, e.g. ["ED"] (PEO6, docs/adr/0019). */
   neededSkills: text("needed_skills", { mode: "json" }).$type<string[]>().notNull().default([]),
   /** Provider onboarding checklist (PRO6): item key to the date it was done. */
   onboarding: text("onboarding", { mode: "json" }).$type<Record<string, string>>().notNull().default({}),
@@ -141,7 +141,7 @@ export const scribes = sqliteTable(
     languages: text("languages", { mode: "json" }).$type<string[]>().notNull().default([]),
     /** Recorded only to match a Provider's gender preference; null = not on file. */
     gender: text("gender", { enum: ["female", "male"] }),
-    /** People tools (docs/adr/0018): payroll employee id, skill tags, onboarding stage, probation reason and review date. */
+    /** People tools (docs/adr/0019): payroll employee id, skill tags, onboarding stage, probation reason and review date. */
     employeeId: text("employee_id"),
     skills: text("skills", { mode: "json" }).$type<string[]>().notNull().default([]),
     onboardingStage: text("onboarding_stage", { enum: ["offer", "paperwork", "training", "shadowing", "solo"] }),
@@ -976,6 +976,53 @@ export const timeOffRules = sqliteTable("time_off_rules", {
   payPeriodAnchor: text("pay_period_anchor").notNull().default("2026-01-04"),
 });
 
+/**
+ * Time Card Corrections (docs/adr/0018): a Scribe's corrected in/out times for a past Shift,
+ * approved by the Chief Scribe of its Provider's Division. Shift details are copied in, so the
+ * record survives the Shift being edited or deleted.
+ */
+export const timeCardCorrections = sqliteTable(
+  "time_card_corrections",
+  {
+    id: id(),
+    orgId: orgId(),
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    shiftId: text("shift_id").references(() => shifts.id, { onDelete: "set null" }),
+    providerId: text("provider_id").references(() => providers.id, { onDelete: "set null" }),
+    providerName: text("provider_name"),
+    siteName: text("site_name"),
+    siteTimezone: text("site_timezone").notNull(),
+    workDate: text("work_date").notNull(),
+    scheduledStart: text("scheduled_start").notNull(),
+    scheduledEnd: text("scheduled_end").notNull(),
+    clockIn: text("clock_in").notNull(),
+    clockOut: text("clock_out").notNull(),
+    breakMinutes: integer("break_minutes").notNull().default(0),
+    reason: text("reason").notNull(),
+    /** Optional detail. Never patient information (docs/adr/0004). */
+    note: text("note"),
+    status: text("status", { enum: ["pending", "approved", "denied", "withdrawn"] }).notNull().default("pending"),
+    periodStart: text("period_start").notNull(),
+    periodEnd: text("period_end").notNull(),
+    /** Sent after the pay period's cutoff: needs a historical correction in Workday. */
+    late: integer("late", { mode: "boolean" }).notNull().default(false),
+    decidedBy: text("decided_by").references(() => users.id, { onDelete: "set null" }),
+    decidedByName: text("decided_by_name"),
+    decisionNote: text("decision_note"),
+    decidedAt: text("decided_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("time_card_scribe_idx").on(t.scribeId, t.workDate), index("time_card_org_status_idx").on(t.orgId, t.status, t.workDate)],
+);
+
+/** Settings > Time off > Time card corrections: reminder days and hour. One row per org, created on first save. */
+export const timeCardSettings = sqliteTable("time_card_settings", {
+  orgId: text("org_id").primaryKey().references(() => orgs.id),
+  /** Comma-separated days before the cutoff, e.g. "2,0". */
+  reminderDaysBefore: text("reminder_days_before").notNull().default("2,0"),
+  reminderHour: integer("reminder_hour").notNull().default(8),
+});
+
 /** Kudos (POR11): a manager's thank-you to a Scribe, usually for covering a Shift. */
 export const kudos = sqliteTable(
   "kudos",
@@ -1155,7 +1202,7 @@ export const coverageDrafts = sqliteTable(
 );
 
 // ---------------------------------------------------------------------------
-// Attendance, people and providers (workstream 7, docs/adr/0018)
+// Attendance, people and providers (workstream 7, docs/adr/0019)
 
 /** Settings > Attendance. One row per org, created on first save; defaults in DEFAULT_ATTENDANCE_SETTINGS. */
 export const attendanceSettings = sqliteTable("attendance_settings", {
