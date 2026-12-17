@@ -1,5 +1,5 @@
 /**
- * Exports (workstream 2: Humanity cutover and data export). Every download in Roster goes
+ * Exports (workstream 2: imports and data export). Every download in Roster goes
  * through these: a list page builds an ExportTable and calls the web helper
  * (apps/web/src/lib/export.ts), or asks the API for a named dataset.
  */
@@ -69,7 +69,7 @@ export function exportFileName(title: string, ext = "csv"): string {
 
 /**
  * Parses CSV text (RFC 4180: quoted fields, doubled quotes, CRLF or LF, a leading BOM).
- * Blank lines are dropped. Used for Humanity exports.
+ * Blank lines are dropped. Used for CSV imports.
  */
 export function parseCsv(text: string): string[][] {
   const src = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;

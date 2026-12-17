@@ -1,23 +1,27 @@
 /**
- * Humanity cutover (workstream 2): import employees and future Shifts from Humanity CSV
- * exports, the Parallel-Run Check, and the Duplicate Finder. Roster is the master record
- * (docs/adr/0003); these only read files Ale downloads from Humanity, never Humanity's API.
- *
- * The web app parses the CSV header to map columns (guessHumanityMapping pre-fills it); the
- * API reads the rows, matches names to Scribes, Providers and Sites, and returns a dry-run
- * plan before anything is written. Columns whose header looks like patient information are
- * never read (PATIENT_HEADER_RE, docs/adr/0004), and free-text notes are not imported.
+ * Table import (workstream 2): bring Scribes and future Shifts into Roster from a CSV file,
+ * an Excel workbook (.xlsx) or a Google Sheet. The web app reads the file (or asks the API
+ * for the Sheet's cells), maps columns (guessImportMapping pre-fills it from header names,
+ * including Humanity's usual exports), and sends the rows; the API matches names to Scribes,
+ * Providers and Sites and returns a dry-run plan before anything is written. Plus the
+ * Duplicate Finder. Columns whose header looks like patient information, notes or comments
+ * are never read (PATIENT_HEADER_RE, docs/adr/0004).
  */
 import { z } from "zod";
 import { PATIENT_HEADER_RE, normaliseHeader } from "./sheets";
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD");
 
-export const HUMANITY_KINDS = ["employees", "shifts"] as const;
-export const HumanityKind = z.enum(HUMANITY_KINDS);
-export type HumanityKind = z.infer<typeof HumanityKind>;
+export const IMPORT_KINDS = ["employees", "shifts"] as const;
+export const ImportKind = z.enum(IMPORT_KINDS);
+export type ImportKind = z.infer<typeof ImportKind>;
 
-export interface HumanityField {
+/** Where the rows came from; shown in the Activity Log. */
+export const IMPORT_SOURCES = ["csv", "excel", "google_sheet"] as const;
+export const ImportSource = z.enum(IMPORT_SOURCES);
+export type ImportSource = z.infer<typeof ImportSource>;
+
+export interface ImportField {
   key: string;
   label: string;
   help?: string;
@@ -25,7 +29,7 @@ export interface HumanityField {
   aliases: string[];
 }
 
-/** Columns of Humanity's Staff export. Name OR first + last name is required. */
+/** Columns of a staff list (Humanity's Staff export works as is). Name OR first + last name is required. */
 export const EMPLOYEE_FIELDS = [
   { key: "name", label: "Full name", aliases: ["name", "employee", "employeename", "fullname", "staff", "staffname"] },
   { key: "firstName", label: "First name", aliases: ["firstname", "first", "givenname"] },
@@ -34,12 +38,12 @@ export const EMPLOYEE_FIELDS = [
   { key: "phone", label: "Phone", aliases: ["mobile", "mobilephone", "cell", "cellphone", "phone", "phonenumber", "homephone"] },
   { key: "sites", label: "Trained sites", help: "Locations the scribe works at; several can be separated by commas.", aliases: ["locations", "location", "schedules", "sites"] },
   { key: "startDate", label: "Start date", aliases: ["hiredate", "startdate", "datehired", "hired", "employeestartdate"] },
-] as const satisfies readonly HumanityField[];
+] as const satisfies readonly ImportField[];
 
 /**
- * Columns of Humanity's Shifts (schedule) export. Humanity "Positions" usually name the
- * Provider; "Schedules"/"Locations" name the Site. Either a date with start/end times, or
- * full start/end date-times.
+ * Columns of a shift list. In Humanity's Shifts export "Position" usually names the Provider
+ * and "Schedule"/"Location" the Site. Either a date with start/end times, or full start/end
+ * date-times. Excel date and time cells (serial numbers) are read too.
  */
 export const SHIFT_FIELDS = [
   { key: "date", label: "Date", aliases: ["date", "shiftdate", "day", "startdate"] },
@@ -47,20 +51,20 @@ export const SHIFT_FIELDS = [
   { key: "end", label: "End time", aliases: ["end", "endtime", "to", "timeout", "shiftend", "enddate"] },
   { key: "employee", label: "Scribe (name)", help: "Empty = an open shift.", aliases: ["employee", "employeename", "name", "staff", "assignedto", "employees", "fullname"] },
   { key: "employeeEmail", label: "Scribe (email)", aliases: ["email", "employeeemail", "emailaddress"] },
-  { key: "provider", label: "Provider", help: "Usually Humanity's Position.", aliases: ["position", "positionname", "provider", "doctor", "physician", "role"] },
-  { key: "site", label: "Site", help: "Usually Humanity's Schedule or Location.", aliases: ["location", "schedule", "schedulename", "site", "locationname", "clinic", "remotesite"] },
-] as const satisfies readonly HumanityField[];
+  { key: "provider", label: "Provider", help: "In Humanity exports: Position.", aliases: ["position", "positionname", "provider", "doctor", "physician", "role"] },
+  { key: "site", label: "Site", help: "In Humanity exports: Schedule or Location.", aliases: ["location", "schedule", "schedulename", "site", "locationname", "clinic", "remotesite"] },
+] as const satisfies readonly ImportField[];
 
 export type EmployeeFieldKey = (typeof EMPLOYEE_FIELDS)[number]["key"];
 export type ShiftFieldKey = (typeof SHIFT_FIELDS)[number]["key"];
 
-export function humanityFields(kind: HumanityKind): readonly HumanityField[] {
+export function importFields(kind: ImportKind): readonly ImportField[] {
   return kind === "employees" ? EMPLOYEE_FIELDS : SHIFT_FIELDS;
 }
 
 /** Field key -> column index in the CSV (0-based); null or absent = not in the file. */
-export const HumanityMapping = z.record(z.string(), z.number().int().min(0).nullable());
-export type HumanityMapping = z.infer<typeof HumanityMapping>;
+export const ImportMapping = z.record(z.string(), z.number().int().min(0).nullable());
+export type ImportMapping = z.infer<typeof ImportMapping>;
 
 /** True when a header must never be read (patient information, or free-text notes). */
 export function isBlockedHeader(header: string): boolean {
@@ -71,11 +75,11 @@ export function isBlockedHeader(header: string): boolean {
  * Pre-fills the column mapping from header names. Each column is used once; exact alias
  * matches win over later fields. Blocked headers are never mapped.
  */
-export function guessHumanityMapping(kind: HumanityKind, headers: string[]): HumanityMapping {
+export function guessImportMapping(kind: ImportKind, headers: string[]): ImportMapping {
   const norm = headers.map(normaliseHeader);
   const used = new Set<number>();
-  const out: HumanityMapping = {};
-  for (const f of humanityFields(kind)) {
+  const out: ImportMapping = {};
+  for (const f of importFields(kind)) {
     let hit: number | null = null;
     for (const alias of f.aliases) {
       const i = norm.findIndex((h, idx) => h === alias && !used.has(idx) && !isBlockedHeader(headers[idx]!));
@@ -96,7 +100,7 @@ export function guessHumanityMapping(kind: HumanityKind, headers: string[]): Hum
 }
 
 /** What is missing from a mapping before the file can be read; empty when it's usable. */
-export function mappingProblems(kind: HumanityKind, m: HumanityMapping): string[] {
+export function mappingProblems(kind: ImportKind, m: ImportMapping): string[] {
   const has = (k: string) => m[k] !== undefined && m[k] !== null;
   const out: string[] = [];
   if (kind === "employees") {
@@ -104,27 +108,38 @@ export function mappingProblems(kind: HumanityKind, m: HumanityMapping): string[
     if (!has("email")) out.push("Pick the Work email column: Roster matches scribes by it.");
   } else {
     if (!has("start") || !has("end")) out.push("Pick Start and End columns.");
-    if (!has("provider")) out.push("Pick the Provider column (Humanity's Position).");
+    if (!has("provider")) out.push("Pick the Provider column.");
   }
   return out;
 }
 
-const csvText = z.string().min(1).max(5_000_000);
+/** Rows of the table, header row first, every cell as text. */
+export const ImportRows = z.array(z.array(z.string().max(2000)).max(100)).min(2).max(20_001);
 
-export const HumanityImportInput = z.object({
-  kind: HumanityKind,
-  csv: csvText,
-  mapping: HumanityMapping,
+export const TableImportInput = z.object({
+  kind: ImportKind,
+  source: ImportSource.default("csv"),
+  rows: ImportRows,
+  mapping: ImportMapping,
   /** Write nothing; return what would happen. */
   dryRun: z.boolean().default(true),
   /** Create Sites (and for Shifts, Providers) that Roster doesn't have yet; otherwise those rows are skipped. */
   createMissing: z.boolean().default(true),
-  /** Time zone for new Sites and for Shifts whose Site is unknown. */
+  /** Time zone for new Sites. */
   timezone: z.string().min(1).default("America/New_York"),
   /** Shifts: only import Shifts on or after this date (default: today). */
   from: isoDate.optional(),
 });
-export type HumanityImportInput = z.input<typeof HumanityImportInput>;
+export type TableImportInput = z.input<typeof TableImportInput>;
+
+/** A Google Sheet's tabs and the cells of one of them (the first, or the one asked for). */
+export interface GoogleSheetTable {
+  spreadsheetId: string;
+  title: string;
+  tabs: { sheetId: number; title: string }[];
+  tab: string;
+  rows: string[][];
+}
 
 export const IMPORT_ACTIONS = ["create", "update", "same", "skip", "problem"] as const;
 export type ImportAction = (typeof IMPORT_ACTIONS)[number];
@@ -140,7 +155,7 @@ export interface ImportPlanRow {
 }
 
 export interface ImportPlan {
-  kind: HumanityKind;
+  kind: ImportKind;
   dryRun: boolean;
   /** Counts by action, plus new Sites/Providers the import creates along the way. */
   counts: Record<ImportAction, number> & { newSites: number; newProviders: number };
@@ -148,58 +163,6 @@ export interface ImportPlan {
   newSites: string[];
   newProviders: string[];
   rows: ImportPlanRow[];
-}
-
-// ---------------------------------------------------------------------------
-// Parallel-Run Check
-
-export const ParallelCheckInput = z.object({
-  csv: csvText,
-  mapping: HumanityMapping,
-  from: isoDate,
-  to: isoDate,
-  timezone: z.string().min(1).default("America/New_York"),
-});
-export type ParallelCheckInput = z.input<typeof ParallelCheckInput>;
-
-export const MISMATCH_KINDS = ["missing_in_roster", "missing_in_humanity", "different_scribe", "different_time", "unknown_provider"] as const;
-export type MismatchKind = (typeof MISMATCH_KINDS)[number];
-
-export const MISMATCH_LABELS: Record<MismatchKind, string> = {
-  missing_in_roster: "Only in Humanity",
-  missing_in_humanity: "Only in Roster",
-  different_scribe: "Different scribe",
-  different_time: "Different time",
-  unknown_provider: "Provider not in Roster",
-};
-
-export interface ParallelSide {
-  /** Site-local "HH:MM". */
-  start: string;
-  end: string;
-  /** Scribe name, null = open. */
-  scribe: string | null;
-  site: string | null;
-}
-
-export interface Mismatch {
-  kind: MismatchKind;
-  /** Site-local date. */
-  date: string;
-  provider: string;
-  humanity?: ParallelSide & { row: number };
-  roster?: ParallelSide & { shiftId: string };
-}
-
-export interface ParallelReport {
-  from: string;
-  to: string;
-  humanityShifts: number;
-  rosterShifts: number;
-  matched: number;
-  mismatches: Mismatch[];
-  /** Rows that could not be read (bad date or time). */
-  unreadable: { row: number; detail: string }[];
 }
 
 // ---------------------------------------------------------------------------

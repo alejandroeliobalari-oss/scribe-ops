@@ -1,4 +1,4 @@
-/** Duplicate Finder (AI9): Scribes, Providers and Sites that look entered twice, e.g. after a Sheet or Humanity import. */
+/** Duplicate Finder (AI9): Scribes, Providers and Sites that look entered twice, e.g. after an import. */
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { CopyCheck } from "lucide-react";

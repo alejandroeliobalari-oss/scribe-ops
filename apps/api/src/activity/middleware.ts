@@ -106,8 +106,7 @@ const SKIP = new Set([
   "POST /api/calendar/closures/preview",
   "POST /api/calendar/views",
   "DELETE /api/calendar/views/:id",
-  "POST /api/import/humanity/preview",
-  "POST /api/import/parallel-check",
+  "POST /api/import/preview",
 ]);
 
 const WRITE = new Set(["POST", "PUT", "PATCH", "DELETE"]);
