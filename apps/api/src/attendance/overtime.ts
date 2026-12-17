@@ -5,11 +5,10 @@
  * (a manager approves those already), so this listens to shift.scribe_changed only.
  */
 import { and, desc, eq, inArray } from "drizzle-orm";
-import { resolveFlag, seesAllDivisions, type OvertimeApprovalView } from "@scribe-ops/shared";
+import { seesAllDivisions, type OvertimeApprovalView } from "@scribe-ops/shared";
 import { subscribe } from "../events/bus";
 import { db, newId, nowIso, schema, type DB } from "../db/client";
 import type { Bindings } from "../env";
-import { loadFlagOverrides } from "../ops/flags";
 import { warningsFor } from "../shifts/warnings";
 import { shiftLabel } from "../activity/record";
 import { notify, SENIOR_MANAGERS } from "../notifications/notify";
@@ -17,19 +16,7 @@ import { emitLive } from "../live/hub";
 
 const oa = schema.overtimeApprovals;
 
-/** The flag can be on for one Division first: use the Shift's Provider's Division. */
-async function flagOnForShift(env: Bindings, orgId: string, shiftId: string): Promise<boolean> {
-  const row = await db(env.DB)
-    .select({ divisionId: schema.providers.divisionId })
-    .from(schema.shifts)
-    .innerJoin(schema.providers, eq(schema.providers.id, schema.shifts.providerId))
-    .where(and(eq(schema.shifts.id, shiftId), eq(schema.shifts.orgId, orgId)))
-    .get();
-  return resolveFlag("overtime_approval", await loadFlagOverrides(env, orgId), row?.divisionId ? [row.divisionId] : []);
-}
-
 export async function checkOvertime(env: Bindings, orgId: string, shiftId: string, scribeId: string, actorUserId?: string): Promise<void> {
-  if (!(await flagOnForShift(env, orgId, shiftId))) return;
   const d = db(env.DB);
   const shift = await d.select({ draft: schema.shifts.draft, startsAt: schema.shifts.startsAt }).from(schema.shifts).where(eq(schema.shifts.id, shiftId)).get();
   if (!shift || Date.parse(shift.startsAt) < Date.now()) return;

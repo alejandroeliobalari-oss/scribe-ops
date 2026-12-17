@@ -14,6 +14,14 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-17.7",
+    title: "Every feature is on",
+    items: [
+      { for: "managers", text: "Settings > Features is gone: everything Roster can do is now on for everyone." },
+      { for: "managers", text: "Emails to providers and leadership, nightly backups and idle sign-out each have their own switch in Settings, and start off." },
+    ],
+  },
+  {
     id: "2026-12-17.6",
     title: "Scribe profiles and change requests",
     items: [
