@@ -87,7 +87,7 @@ export const ACTIONS: Record<string, Action> = {
 };
 
 /** Writes that are bookkeeping, not changes worth logging. */
-const SKIP = new Set(["POST /api/notifications/read", "POST /api/notifications/:id/read", "POST /api/email/preview"]);
+const SKIP = new Set(["POST /api/import/humanity/preview", "POST /api/import/parallel-check", "POST /api/notifications/read", "POST /api/notifications/:id/read", "POST /api/email/preview"]);
 
 const WRITE = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 

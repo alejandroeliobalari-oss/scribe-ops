@@ -50,5 +50,5 @@ opens with the text ready to turn into Tasks (docs/adr/0008). On a Mac, paste me
 
 1. `wrangler d1 create scribe-ops` and put the id in `apps/api/wrangler.jsonc`; `wrangler r2 bucket create scribe-ops-docs`.
 2. Create a Google OAuth client (Web), redirect URI `https://<api>/auth/google/callback`. Set `GOOGLE_CLIENT_ID`, `FIRST_ADMIN_EMAIL`, `APP_URL`, `API_URL` vars and `wrangler secret put GOOGLE_CLIENT_SECRET`.
-   In the same Google Cloud project, enable the Gmail, Calendar and Google Sheets APIs (Sheets is read-only, for directory Sheet Sources).
+   In the same Google Cloud project, enable the Gmail, Calendar and Google Sheets APIs (Sheets reads directory Sheet Sources, and "Open in Google Sheets" exports create new spreadsheets through the drive.file scope).
 3. `wrangler d1 migrations apply scribe-ops --remote`, `pnpm --filter @scribe-ops/api deploy`, deploy `apps/web/dist` to Cloudflare Pages with `VITE_API_URL` set.

@@ -2,6 +2,7 @@
  * Provider directory with per-provider Preference Documents.
  * Owned by workstream: Directories, documents and metrics.
  */
+import { ExportButton } from "@/features/export/export-button";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Paperclip, Plus, Stethoscope, Trash2, X } from "lucide-react";
@@ -63,13 +64,17 @@ export function ProvidersPage() {
         actions={
           canEdit ? (
             <div className="flex gap-2">
+              <ExportButton dataset="providers" />
               <SheetButton />
               <Button onClick={() => (setSelection({ mode: "new" }), revealEditor())}>
                 <Plus /> Add provider
               </Button>
             </div>
           ) : (
-            <SuggestChangeButton target={{ about: "other" }} />
+            <div className="flex gap-2">
+              <ExportButton dataset="providers" />
+              <SuggestChangeButton target={{ about: "other" }} />
+            </div>
           )
         }
       />
