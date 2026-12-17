@@ -183,7 +183,8 @@ export function App() {
 function Loading() {
   return (
     <div className="flex min-h-svh items-center justify-center" role="status" aria-label="Loading Roster">
-      <BrandMark className="text-muted-foreground/60 animate-pulse text-4xl" />
+      {/* Large bold text: 3:1 contrast even at the pulse's faintest, so axe passes if it runs mid-load. */}
+      <BrandMark className="text-foreground animate-pulse text-4xl" />
     </div>
   );
 }
