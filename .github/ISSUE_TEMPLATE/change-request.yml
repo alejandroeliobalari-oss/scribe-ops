@@ -1,0 +1,56 @@
+name: Change request
+description: Something to fix, change or add in Roster. Rough notes are fine; Claude cleans them up.
+title: "[Change] "
+labels: ["roster-inbox", "status: inbox"]
+assignees: ["alejandroeliobalari-oss"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write it however it comes out. One change per issue is best, but a list is OK too: Claude splits it.
+        **No patient information** in text or screenshots.
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What's wrong or missing?
+      description: What you saw, or what bugs you.
+      placeholder: "The open shifts list on my phone cuts off the site name..."
+    validations:
+      required: false
+  - type: textarea
+    id: want
+    attributes:
+      label: What do you want instead?
+      placeholder: "Show the full site name, or wrap it to two lines."
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where in Roster?
+      options:
+        - Admin app
+        - Scribe portal
+        - Both
+        - Not sure
+      default: 3
+    validations:
+      required: false
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: Tap here, then use the attach / image button to add screenshots from your phone.
+    validations:
+      required: false
+  - type: dropdown
+    id: urgency
+    attributes:
+      label: How soon?
+      options:
+        - Whenever
+        - Soon
+        - Blocking me now
+      default: 0
+    validations:
+      required: false

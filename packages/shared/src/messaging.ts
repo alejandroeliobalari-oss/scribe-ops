@@ -112,6 +112,9 @@ export const NOTIFICATION_KIND_LABELS: Partial<Record<NotificationKind, string>>
   clock_out_missing: "Forgot to clock out",
   pay_period_close: "Pay period close reminders",
   attendance_points: "Attendance points alerts",
+  job_missed: "Background jobs that missed a run",
+  usage_warning: "Free-plan limits near their cap",
+  access_review_due: "Quarterly access review due",
   chat_message: "Chat messages",
 };
 
@@ -142,6 +145,9 @@ export const MANAGER_KINDS: NotificationKind[] = [
   "leave_requested",
   "pay_period_close",
   "attendance_points",
+  "job_missed",
+  "usage_warning",
+  "access_review_due",
   "chat_message",
 ];
 export const SCRIBE_KINDS: NotificationKind[] = [

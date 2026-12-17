@@ -14,7 +14,7 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
-    id: "2026-12-17.9",
+    id: "2026-12-17.9.1",
     title: "Part-day time off, leaves and pay period close",
     items: [
       { for: "scribes", text: "Ask for part of a day off: only the hours you pick need coverage, and you work the rest." },
@@ -23,6 +23,14 @@ export const RELEASES: Release[] = [
       { for: "managers", text: "Attendance has a Close pay period checklist: corrections, missing punches and overtime, then sign off." },
       { for: "managers", text: "Timesheets flag holiday and weekend hours. Add holidays in Settings > Attendance." },
       { for: "managers", text: "Optional attendance points and an early clock-in rule are in Settings > Attendance." },
+    ],
+  },
+  {
+    id: "2026-12-17.9",
+    title: "System health",
+    items: [
+      { for: "managers", text: "Senior managers: the new System health page lists missing data with links to fix it, shows when background jobs last ran, and tracks the free-plan limits." },
+      { for: "managers", text: "Senior managers: see who changed which setting and put a change back, review manager access each quarter, and hand a manager's work to someone else in one step." },
     ],
   },
   {

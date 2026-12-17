@@ -33,7 +33,11 @@ import { scheduleRoutes } from "./routes/schedule";
 import { timeOffRoutes } from "./routes/time-off";
 import { patientInfoFromZod } from "./ops/patient-info";
 import { securityRoutes } from "./routes/security";
-import { guarded, reportError } from "./ops/errors";
+import { reportError } from "./ops/errors";
+import { job, checkMissedJobs } from "./ops/heartbeat";
+import { runAdminHealthHourly } from "./admin/health-cron";
+import { adminHealthRoutes } from "./routes/admin-health";
+import { settingsHistoryMiddleware } from "./admin/settings-history";
 import { BOOKING_READ, BOOKING_WRITE, SIGN_IN, rateLimit } from "./ops/rate-limit";
 import { runNightlyOps } from "./ops/cron";
 import { kudosRoutes } from "./routes/kudos";
@@ -107,6 +111,8 @@ app.get("/live", requireUser(), (c) => hubFor(c.env, c.var.user.orgId).fetch(c.r
 const api = new Hono<AppEnv>()
   // Every write by a signed-in user lands in the Activity Log.
   .use("*", activityMiddleware())
+  // Settings history (ADM4, docs/adr/0032): records each settings save with the values before and after.
+  .use("*", settingsHistoryMiddleware())
   .route("/me", meRoutes)
   .route("/sites", siteRoutes)
   .route("/shifts", shiftRoutes)
@@ -158,7 +164,9 @@ const api = new Hono<AppEnv>()
   .route("/public", publicProviderRoutes)
   // Workstream 5 round two: people, training and quality (docs/adr/0029)
   .route("/talent", talentRoutes)
-  .route("/public/ratings", publicRatingRoutes);
+  .route("/public/ratings", publicRatingRoutes)
+  // Round two workstream 8: admin and reliability (docs/adr/0032)
+  .route("/admin-health", adminHealthRoutes);
 app.route("/api", api);
 
 export type Api = typeof api;
@@ -169,35 +177,44 @@ export default {
   fetch: app.fetch,
   /** Cron Triggers, dispatched by schedule. Each module adds its own line (keep the list in wrangler.jsonc in step). */
   async scheduled(event: ScheduledController, env: AppEnv["Bindings"], ctx: ExecutionContext) {
-    // Every job is guarded: a failure is reported (ops/errors.ts) instead of vanishing.
-    if (event.cron === ASSISTANT_CRON) ctx.waitUntil(guarded(env, "cron assistant", () => runAssistantCron(env, new Date(event.scheduledTime))));
+    const now = new Date(event.scheduledTime);
+    // Every job runs through job() (ops/heartbeat.ts): a failure is reported (ops/errors.ts) instead of
+    // vanishing, and each run is recorded for the job heartbeat (OPS1, docs/adr/0032).
+    const run = (cron: string, name: string, fn: () => Promise<unknown>) => {
+      if (event.cron === cron) ctx.waitUntil(job(env, cron, name, fn));
+    };
+    run(ASSISTANT_CRON, "cron assistant", () => runAssistantCron(env, now));
     // Nightly backup and data retention (ops/cron.ts); the free plan allows 5 Cron Triggers per account, so this shares the daily one.
-    if (event.cron === GENERATOR_CRON) ctx.waitUntil(runNightlyOps(env, new Date(event.scheduledTime)));
+    run(GENERATOR_CRON, "cron nightly ops", () => runNightlyOps(env, now));
     // Restore deleted records (workstream 8): drop copies older than 90 days.
-    if (event.cron === GENERATOR_CRON) ctx.waitUntil(guarded(env, "cron purge deleted", () => purgeDeleted(env, new Date(event.scheduledTime))));
+    run(GENERATOR_CRON, "cron purge deleted", () => purgeDeleted(env, now));
     // Shift generator, then reminders about regular schedules that end soon (shifts/cron.ts).
-    if (event.cron === GENERATOR_CRON) ctx.waitUntil(guarded(env, "cron shift generator", () => runGeneratorCron(env)));
+    run(GENERATOR_CRON, "cron shift generator", () => runGeneratorCron(env));
     // Hourly Shift Reminders (email/cron.ts).
-    if (event.cron === EMAIL_CRON) ctx.waitUntil(guarded(env, "cron shift reminders", () => runEmailCron(env)));
+    run(EMAIL_CRON, "cron shift reminders", () => runEmailCron(env));
     // Notifications and messaging: queued push/SMS and send-later reminders every 5 minutes; weekly preview and bounce check hourly.
-    if (event.cron === ASSISTANT_CRON) ctx.waitUntil(guarded(env, "cron messaging", () => runMessagingEvery5(env, new Date(event.scheduledTime))));
-    if (event.cron === EMAIL_CRON) ctx.waitUntil(guarded(env, "cron messaging hourly", () => runMessagingHourly(env, new Date(event.scheduledTime))));
+    run(ASSISTANT_CRON, "cron messaging", () => runMessagingEvery5(env, now));
+    run(EMAIL_CRON, "cron messaging hourly", () => runMessagingHourly(env, now));
     // Time card correction reminders before the pay period cutoff (time-cards/service.ts).
-    if (event.cron === EMAIL_CRON) ctx.waitUntil(guarded(env, "cron time card reminders", () => runTimeCardReminders(env, new Date(event.scheduledTime))));
+    run(EMAIL_CRON, "cron time card reminders", () => runTimeCardReminders(env, now));
     // Reports (workstream 8): Monday briefing and monthly leadership report check the local hour themselves.
-    if (event.cron === EMAIL_CRON) ctx.waitUntil(guarded(env, "cron report emails", () => runReportEmails(env, new Date(event.scheduledTime))));
+    run(EMAIL_CRON, "cron report emails", () => runReportEmails(env, now));
     // Coverage: escalation ladder every 5 minutes, morning Open Shift Digest (coverage/cron.ts).
-    if (event.cron === COVERAGE_CRON) ctx.waitUntil(guarded(env, "cron coverage", () => runCoverageCron(env, new Date(event.scheduledTime))));
+    run(COVERAGE_CRON, "cron coverage", () => runCoverageCron(env, now));
     // Attendance, people and providers (attendance/cron.ts): missed clock-ins hourly; reminders and the monthly pulse daily.
-    if (event.cron === EMAIL_CRON) ctx.waitUntil(guarded(env, "cron attendance", () => runAttendanceHourly(env, new Date(event.scheduledTime))));
-    if (event.cron === GENERATOR_CRON) ctx.waitUntil(guarded(env, "cron people", () => runPeopleDaily(env, new Date(event.scheduledTime))));
+    run(EMAIL_CRON, "cron attendance", () => runAttendanceHourly(env, now));
+    run(GENERATOR_CRON, "cron people", () => runPeopleDaily(env, now));
     // Time off, attendance and payroll round two (payroll/cron.ts): clock-out nudges every 5 minutes,
     // pay period close reminders hourly, advance reminders, leave sync and points alerts daily.
-    if (event.cron === ASSISTANT_CRON) ctx.waitUntil(guarded(env, "cron clock-out nudges", () => runClockOutNudges(env, new Date(event.scheduledTime))));
-    if (event.cron === EMAIL_CRON) ctx.waitUntil(guarded(env, "cron pay period close", () => runPayPeriodClose(env, new Date(event.scheduledTime))));
-    if (event.cron === GENERATOR_CRON) ctx.waitUntil(guarded(env, "cron payroll daily", () => runPayrollDaily(env, new Date(event.scheduledTime))));
+    run(ASSISTANT_CRON, "cron clock-out nudges", () => runClockOutNudges(env, now));
+    run(EMAIL_CRON, "cron pay period close", () => runPayPeriodClose(env, now));
+    run(GENERATOR_CRON, "cron payroll daily", () => runPayrollDaily(env, now));
     // People, training and quality (talent/cron.ts): trainer sign-off nudges hourly; coaching follow-ups and departed data cleanup daily.
-    if (event.cron === EMAIL_CRON) ctx.waitUntil(guarded(env, "cron trainer sign-off", () => runTalentHourly(env, new Date(event.scheduledTime))));
-    if (event.cron === GENERATOR_CRON) ctx.waitUntil(guarded(env, "cron talent", () => runTalentDaily(env, new Date(event.scheduledTime))));
+    run(EMAIL_CRON, "cron trainer sign-off", () => runTalentHourly(env, now));
+    run(GENERATOR_CRON, "cron talent", () => runTalentDaily(env, now));
+    // Admin and reliability (round two, docs/adr/0032): missed-job check every 5 minutes; hourly the
+    // limits watch and the quarterly access review reminder.
+    run(ASSISTANT_CRON, "cron job heartbeat", () => checkMissedJobs(env, now));
+    run(EMAIL_CRON, "cron admin health", () => runAdminHealthHourly(env, now));
   },
 } satisfies ExportedHandler<AppEnv["Bindings"]>;

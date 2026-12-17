@@ -479,6 +479,27 @@ Typing a change in plain English in Search ("Move Sam's Tuesday shifts to Jordan
 **Automation Rule**:
 A "when this happens, do that" rule set up in Settings, e.g. "When a scribe goes On Probation, notify their Chief Scribe." Rules only notify or add a Task.
 
+**System Health**:
+The senior-only page with the Data Health Check, Background Jobs, Free-Plan Limits, Settings History, the Access Review and Manager Handover.
+
+**Data Health Check**:
+A list of records missing something Roster needs (a Provider without a Division, a regular schedule without a scribe, a Site without an address), each with a link to fix it.
+
+**Settings History**:
+Who changed which setting, when, and the values before and after. **Put Back** undoes the latest change to a setting.
+
+**Access Review**:
+Once a quarter, senior managers keep or remove each manager's access.
+
+**Manager Handover**:
+Moving one manager's Divisions, open Tasks, Automation Rules and Cover When Away dates to another manager in one step.
+
+**Job Heartbeat**:
+The record of when each background job last ran. A job that misses its run alerts senior managers.
+
+**Free-Plan Limits**:
+Cloudflare's and Gmail's daily caps (database reads and writes, Worker requests, emails sent). Roster warns at 80%.
+
 ## Relationships
 
 - A **Site** has many **Providers**; a **Provider** may work at several **Sites**
