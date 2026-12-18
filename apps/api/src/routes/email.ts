@@ -41,6 +41,9 @@ import { loadShiftContext, scribeValues, shiftValues } from "../email/context";
 import { deliver, resolveManual, retryEmail } from "../email/outbox";
 import { getEmailSettings, saveEmailSettings } from "../email/settings";
 import { ensureSystemTemplates } from "../email/templates";
+import { INBOX_PURPOSE_COOKIE, isTaskRulesConnect, taskRulesReturnPath } from "./task-rules";
+import { saveOwnInbox } from "../task-rules/inbox";
+import { can } from "@scribe-ops/shared";
 
 const t = schema.emailTemplates;
 const STATE_COOKIE = "so_gconnect_state";
@@ -151,8 +154,14 @@ export const emailRoutes = new Hono<AppEnv>()
     setCookie(c, VERIFIER_COOKIE, verifier, opts);
     return c.redirect(url.toString());
   })
-  .get("/google/callback", requireManager("settings"), async (c) => {
-    const back = (q: string) => c.redirect(`${c.env.APP_URL}/settings?google=${q}`);
+  // One redirect URI for both Google connects: Settings > Email (the org's account) and the
+  // first sign-in or Settings > You (one person's read-only Gmail, docs/adr/0037), told apart by a cookie.
+  .get("/google/callback", requireAdmin(), async (c) => {
+    const forRules = isTaskRulesConnect(c);
+    const rulesBack = taskRulesReturnPath(c);
+    deleteCookie(c, INBOX_PURPOSE_COOKIE, { path: "/" });
+    const back = (q: string) => c.redirect(forRules ? `${c.env.APP_URL}${rulesBack}${rulesBack.endsWith("&") ? "" : "?"}gmail=${q}` : `${c.env.APP_URL}/settings?google=${q}`);
+    if (!forRules && !can(c.var.user.role, "settings")) return c.json({ error: "forbidden" }, 403);
     const { code, state, error } = c.req.query();
     const expected = getCookie(c, STATE_COOKIE);
     const verifier = getCookie(c, VERIFIER_COOKIE);
@@ -160,6 +169,16 @@ export const emailRoutes = new Hono<AppEnv>()
     deleteCookie(c, VERIFIER_COOKIE, { path: "/" });
     if (error) return back(error === "access_denied" ? "denied" : "error");
     if (!code || !state || !verifier || state !== expected) return back("state");
+    if (forRules) {
+      const tokens = await googleClient(c.env).validateAuthorizationCode(code, verifier);
+      const claims = decodeIdToken(tokens.idToken()) as Record<string, unknown>;
+      const email = String(claims.email ?? "").toLowerCase();
+      if (!email || claims.email_verified !== true) return back("error");
+      if (!tokens.hasRefreshToken()) return back("no_refresh_token");
+      if (!(tokens.hasScopes() ? tokens.scopes() : []).includes("https://www.googleapis.com/auth/gmail.readonly")) return back("scopes");
+      await saveOwnInbox(c.env, { orgId: c.var.user.orgId, userId: c.var.user.userId, email, refreshToken: tokens.refreshToken(), accessToken: tokens.accessToken(), expiresAt: tokens.accessTokenExpiresAt() });
+      return back("connected");
+    }
 
     const tokens = await googleClient(c.env).validateAuthorizationCode(code, verifier);
     const claims = decodeIdToken(tokens.idToken()) as Record<string, unknown>;

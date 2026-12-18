@@ -11,6 +11,7 @@ import { getSettings } from "./settings";
 import type { AiRunner } from "./extract";
 import { runAutoCloseTasks } from "./auto-close";
 import { runAutomationRules } from "../automation/rules";
+import { runTaskRules } from "../task-rules/engine";
 
 export const ASSISTANT_CRON = "*/5 * * * *";
 
@@ -28,6 +29,8 @@ export async function runAssistantCron(env: Bindings, now = new Date()): Promise
       await processInbox(env, orgId, env.AI as unknown as AiRunner, now);
       await runAutoCloseTasks(env, orgId);
       await runAutomationRules(env, orgId, now);
+      // Each manager's own Task rules (docs/adr/0037). Own try, so one bad inbox can't stop the LDA step.
+      await runTaskRules(env, orgId, now).catch((e) => console.error("task rules failed for org", orgId, e));
       if (isLdaSendWindow(now)) {
         const settings = await getSettings(env, orgId);
         if (settings.ldaRequestsEnabled) await sendDueLdaRequests(env, orgId, now);

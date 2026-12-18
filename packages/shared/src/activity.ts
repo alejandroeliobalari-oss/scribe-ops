@@ -179,6 +179,8 @@ export const NOTIFICATION_KINDS = [
   // Reports, AI and admin tools (workstream 8)
   /** An automation rule a manager set up (docs/adr/0022). */
   "automation_rule",
+  /** One of your own Task rules added a task (docs/adr/0037). To the rule's owner. */
+  "task_rule",
   // Open shifts and coverage, round two (workstream 2, docs/adr/0026)
   /** A Scribe said they're running late. To the Shift's managers. */
   "running_late",

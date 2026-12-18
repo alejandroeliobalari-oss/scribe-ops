@@ -5,9 +5,10 @@
  */
 import { patientInfoMessage } from "@/lib/patient-info";
 import { useRef, useState } from "react";
+import { Link } from "react-router";
 import { MENTION_HINT, useMentionPicker } from "@/features/manager-ai/mention-picker";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { AlarmClock, Check, CheckSquare, ExternalLink, Hand, Mail, MessageCircle, MessageSquarePlus, MessagesSquare, RotateCcw, Trash2, X } from "lucide-react";
+import { AlarmClock, Check, CheckSquare, ExternalLink, Hand, Mail, MessageCircle, MessageSquarePlus, MessagesSquare, RotateCcw, Trash2, X, Zap } from "lucide-react";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { useConfirm } from "@/components/confirm";
 import { useToast } from "@/components/toast";
@@ -60,6 +61,7 @@ function SourceTag({ t }: { t: TaskView }) {
     : t.source === "whatsapp" ? [MessageCircle, "From WhatsApp"]
     : t.source === "change_request" ? [MessageSquarePlus, `Change request${t.createdByName ? ` from ${t.createdByName}` : ""}`]
     : t.source === "feedback" ? [MessagesSquare, `Feedback${t.scribeName ? ` from ${t.scribeName}` : " from a scribe"}`]
+    : t.source === "rule" ? [Zap, "From your rule"]
     : [Hand, t.createdByName ? `Added by ${t.createdByName}` : "Added by hand"];
   return (
     <Badge variant="outline">
@@ -219,9 +221,16 @@ export function TasksPage() {
             : "Work through your to-dos for your divisions, including the change requests you've sent."
         }
         actions={
-          <Button variant={whatsapp ? "secondary" : "outline"} aria-expanded={whatsapp} onClick={() => setWhatsapp((v) => !v)}>
-            <MessageCircle /> Add from WhatsApp
-          </Button>
+          <>
+            <Button variant="outline" asChild>
+              <Link to="/tasks/rules">
+                <Zap /> Task rules
+              </Link>
+            </Button>
+            <Button variant={whatsapp ? "secondary" : "outline"} aria-expanded={whatsapp} onClick={() => setWhatsapp((v) => !v)}>
+              <MessageCircle /> Add from WhatsApp
+            </Button>
+          </>
         }
       />
       {whatsapp && <WhatsAppImport />}

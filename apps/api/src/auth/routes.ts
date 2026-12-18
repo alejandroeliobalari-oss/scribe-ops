@@ -80,6 +80,7 @@ async function admit(c: Context<AppEnv>, who: Identity) {
   ]);
   return { ok: true as const, userId };
 }
+import { askForGmailOnSignIn } from "../task-rules/inbox";
 
 export const authRoutes = new Hono<AppEnv>()
   .get("/google/login", (c) => {
@@ -113,6 +114,9 @@ export const authRoutes = new Hono<AppEnv>()
     if (!result.ok) return c.redirect(`${c.env.APP_URL}/login?error=${result.reason}&tried=${encodeURIComponent(String(claims.email ?? "").slice(0, 200))}`);
     await createSession(c, result.userId);
     c.executionCtx.waitUntil(logSignIn(c, result.userId));
+    // A manager's first sign-in also connects their Gmail for Task rules (docs/adr/0037), once.
+    const u = await db(c.env.DB).select({ orgId: schema.users.orgId, role: schema.users.role }).from(schema.users).where(eq(schema.users.id, result.userId)).get();
+    if (u && (await askForGmailOnSignIn(c.env, u.orgId, result.userId, u.role))) return c.redirect(`${c.env.API_URL}/api/task-rules/google/connect?from=signin`);
     return c.redirect(c.env.APP_URL);
   })
   /** Local development only: sign in as an email without Google. Disabled unless DEV_LOGIN=1. */

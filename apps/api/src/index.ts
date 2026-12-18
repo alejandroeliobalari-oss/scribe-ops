@@ -78,6 +78,7 @@ import { runTalentDaily, runTalentHourly } from "./talent/cron";
 import { photoRoutes, portalHubRoutes, scribePortalAdminRoutes } from "./routes/scribe-portal";
 import { runPortalNudges, runWeeklyScheduleEmails } from "./scribe-portal/cron";
 import { managerAiRoutes } from "./routes/manager-ai";
+import { taskRuleRoutes } from "./routes/task-rules";
 import { runStaleNudges } from "./manager-ai/stale";
 import { runUnusualDaily } from "./manager-ai/unusual";
 
@@ -141,6 +142,7 @@ const api = new Hono<AppEnv>()
   .route("/admin-tools", adminToolRoutes)
   .route("/assistant", assistantRoutes)
   .route("/tasks", taskRoutes)
+  .route("/task-rules", taskRuleRoutes)
   .route("/sheets", sheetRoutes)
   .route("/whatsapp", whatsappRoutes)
   // Before /portal so the portal's own routes don't shadow it (workstream 4).

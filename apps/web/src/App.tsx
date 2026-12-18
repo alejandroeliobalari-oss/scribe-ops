@@ -49,6 +49,7 @@ const PortalTimeCardPage = lazy(() => import("@/portal/time-card").then((m) => (
 const PortalTimeOffPage = lazy(() => import("@/portal/time-off").then((m) => ({ default: m.TimeOffPage })));
 const ReviewPage = lazy(() => import("@/routes/admin/review").then((m) => ({ default: m.ReviewPage })));
 const TasksPage = lazy(() => import("@/routes/admin/tasks").then((m) => ({ default: m.TasksPage })));
+const TaskRulesPage = lazy(() => import("@/routes/admin/task-rules").then((m) => ({ default: m.TaskRulesPage })));
 const SharePage = lazy(() => import("@/routes/admin/share").then((m) => ({ default: m.SharePage })));
 const ScribePortalAdminPage = lazy(() => import("@/routes/admin/scribe-portal").then((m) => ({ default: m.ScribePortalPage })));
 const PortalShell = lazy(() => import("@/portal/portal-shell").then((m) => ({ default: m.PortalShell })));
@@ -196,6 +197,7 @@ function AppRoutes() {
                 <Route path="approvals" element={<ApprovalsPage />} />
                 <Route path="review" element={<ReviewPage />} />
                 <Route path="tasks" element={<TasksPage />} />
+                <Route path="tasks/rules" element={<TaskRulesPage />} />
                 <Route path="scribes" element={<ScribesPage />} />
                 <Route path="scribes/:id" element={<ScribeProfilePage />} />
                 <Route path="change-requests" element={<ChangeRequestsPage />} />

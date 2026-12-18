@@ -1,0 +1,240 @@
+/**
+ * Task rules (docs/adr/0037): each manager's own "when this happens, add a task" rules, the inbox
+ * their email rules read, and a tester that shows what a rule would have caught, without acting.
+ * Every rule belongs to the person who made it: nobody else sees or changes it.
+ */
+import { Hono } from "hono";
+import { getCookie, setCookie } from "hono/cookie";
+import { generateCodeVerifier, generateState } from "arctic";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import {
+  TaskRuleInput,
+  eventMatches,
+  isEmailTrigger,
+  taskRuleSentence,
+  type RuleTrigger,
+  type TaskRuleInboxView,
+  type TaskRuleTestResult,
+  type TaskRuleView,
+} from "@scribe-ops/shared";
+import { requireAdmin } from "../auth/session";
+import { providerFilter, providerScope } from "../auth/scope";
+import { db, newId, nowIso, schema } from "../db/client";
+import type { AppEnv } from "../env";
+import { emitLive } from "../live/hub";
+import { setActivity } from "../activity/middleware";
+import { googleClient } from "../google/token";
+import { findMatches } from "../automation/rules";
+import { visibleScribeIds } from "../clients/wall";
+import { emailTaskTitle, loadRules, matchEmail, senderDirectory, type LoadedRule } from "../task-rules/engine";
+import { disconnectOwnInbox, openRuleInbox, ruleInboxFor, RULE_INBOX_SCOPES } from "../task-rules/inbox";
+import { fillTaskTitle } from "@scribe-ops/shared";
+
+const t = schema.taskRules;
+export const MAX_RULES_PER_PERSON = 25;
+/** Cookies the shared Google callback (routes/email.ts) reads to tell a Task rules connect apart. */
+export const INBOX_PURPOSE_COOKIE = "so_gconnect_purpose";
+
+async function names(c: { env: AppEnv["Bindings"] }, orgId: string, ids: string[]): Promise<Map<string, string>> {
+  const d = db(c.env.DB);
+  const out = new Map<string, string>();
+  const uniq = [...new Set(ids)].slice(0, 400);
+  if (!uniq.length) return out;
+  for (const [table, col] of [
+    [schema.scribes, schema.scribes.id],
+    [schema.providers, schema.providers.id],
+    [schema.sites, schema.sites.id],
+  ] as const) {
+    for (let i = 0; i < uniq.length; i += 80) {
+      const rows = await d.select({ id: table.id, name: table.name }).from(table).where(and(eq(table.orgId, orgId), inArray(col, uniq.slice(i, i + 80))));
+      for (const r of rows) out.set(r.id, r.name);
+    }
+  }
+  return out;
+}
+
+const idsOf = (r: { conditions: { scribeIds: string[]; providerIds: string[]; siteIds: string[] } }) => [...r.conditions.scribeIds, ...r.conditions.providerIds, ...r.conditions.siteIds];
+
+/** Ids picked in conditions must be this org's, and providers must be ones the person sees. */
+async function checkIds(c: Parameters<typeof providerScope>[0], input: { conditions: { scribeIds: string[]; providerIds: string[]; siteIds: string[] } }): Promise<boolean> {
+  const orgId = c.var.user.orgId;
+  const d = db(c.env.DB);
+  const { scribeIds, providerIds, siteIds } = input.conditions;
+  const count = async (table: typeof schema.scribes | typeof schema.providers | typeof schema.sites, ids: string[]) =>
+    ids.length ? Number((await d.select({ n: sql<number>`count(*)` }).from(table).where(and(eq(table.orgId, orgId), inArray(table.id, ids))).get())?.n ?? 0) : 0;
+  if ((await count(schema.scribes, scribeIds)) !== scribeIds.length) return false;
+  if ((await count(schema.providers, providerIds)) !== providerIds.length) return false;
+  if ((await count(schema.sites, siteIds)) !== siteIds.length) return false;
+  const scope = await providerScope(c);
+  if (scope !== "all" && !providerIds.every((p) => scope.includes(p))) return false;
+  const seen = await visibleScribeIds(d, c.var.user);
+  return seen === "all" || scribeIds.every((s) => seen.has(s));
+}
+
+export const taskRuleRoutes = new Hono<AppEnv>()
+  .get("/", requireAdmin(), async (c) => {
+    const { orgId, userId } = c.var.user;
+    const d = db(c.env.DB);
+    const rows = await d.select().from(t).where(and(eq(t.orgId, orgId), eq(t.ownerUserId, userId))).orderBy(t.createdAt);
+    const parsed = rows.flatMap((r) => {
+      const p = TaskRuleInput.safeParse({ name: r.name, trigger: r.trigger, conditions: r.conditions, task: r.task, enabled: r.enabled });
+      return p.success ? [{ row: r, rule: p.data }] : [];
+    });
+    const ids = parsed.map((p) => p.row.id).concat("-");
+    const stats = await d
+      .select({ ruleId: schema.taskRuleHits.ruleId, n: sql<number>`count(*)`, last: sql<string | null>`max(${schema.taskRuleHits.createdAt})` })
+      .from(schema.taskRuleHits)
+      .where(and(inArray(schema.taskRuleHits.ruleId, ids.slice(0, 80)), eq(schema.taskRuleHits.acted, true)))
+      .groupBy(schema.taskRuleHits.ruleId);
+    const by = new Map(stats.map((s) => [s.ruleId, s]));
+    const nm = await names(c, orgId, parsed.flatMap((p) => idsOf(p.rule)));
+    return c.json(
+      parsed.map(({ row, rule }) => ({
+        ...rule,
+        id: row.id,
+        sentence: taskRuleSentence(rule, (id) => nm.get(id)),
+        fired: Number(by.get(row.id)?.n ?? 0),
+        lastFiredAt: by.get(row.id)?.last ?? null,
+        createdAt: row.createdAt,
+      })) satisfies TaskRuleView[],
+    );
+  })
+  /** Choices for the rule editor: scribes, the person's providers, and sites. */
+  .get("/options", requireAdmin(), async (c) => {
+    const orgId = c.var.user.orgId;
+    const d = db(c.env.DB);
+    const pf = await providerFilter(c, schema.providers.id);
+    const seen = await visibleScribeIds(d, c.var.user);
+    const [allScribes, providers, sites] = await Promise.all([
+      d.select({ id: schema.scribes.id, name: schema.scribes.name }).from(schema.scribes).where(and(eq(schema.scribes.orgId, orgId), eq(schema.scribes.active, true))).orderBy(schema.scribes.name),
+      d.select({ id: schema.providers.id, name: schema.providers.name }).from(schema.providers).where(and(eq(schema.providers.orgId, orgId), pf)).orderBy(schema.providers.name),
+      d.select({ id: schema.sites.id, name: schema.sites.name }).from(schema.sites).where(eq(schema.sites.orgId, orgId)).orderBy(schema.sites.name),
+    ]);
+    // The Client wall (docs/adr/0035): a Chief Scribe only picks from the scribes they see.
+    const scribes = seen === "all" ? allScribes : allScribes.filter((s) => seen.has(s.id));
+    return c.json({ scribes, providers, sites });
+  })
+  .get("/inbox", requireAdmin(), async (c) => {
+    const { orgId, userId } = c.var.user;
+    const which = await ruleInboxFor(c.env, orgId, userId);
+    const row = await db(c.env.DB).select().from(schema.ruleInboxes).where(and(eq(schema.ruleInboxes.userId, userId), eq(schema.ruleInboxes.orgId, orgId))).get();
+    return c.json({ source: which?.source ?? null, email: which?.email ?? null, lastCheckedAt: row?.lastRunAt ?? null, error: row?.lastError ?? null } satisfies TaskRuleInboxView);
+  })
+  /** Full-page navigation from first sign-in or Settings > You: Google consent for read-only Gmail. Comes back through /api/email/google/callback. */
+  .get("/google/connect", requireAdmin(), (c) => {
+    const state = generateState();
+    const verifier = generateCodeVerifier();
+    const url = googleClient(c.env).createAuthorizationURL(state, verifier, [...RULE_INBOX_SCOPES]);
+    url.searchParams.set("access_type", "offline");
+    url.searchParams.set("prompt", "consent select_account");
+    url.searchParams.set("login_hint", c.var.user.email);
+    const opts = { httpOnly: true, secure: c.env.API_URL.startsWith("https"), sameSite: "Lax" as const, path: "/", maxAge: 600 };
+    setCookie(c, "so_gconnect_state", state, opts);
+    setCookie(c, "so_gconnect_verifier", verifier, opts);
+    setCookie(c, INBOX_PURPOSE_COOKIE, c.req.query("from") === "signin" ? "task_rules_signin" : "task_rules", opts);
+    return c.redirect(url.toString());
+  })
+  .delete("/google", requireAdmin(), async (c) => {
+    await disconnectOwnInbox(c.env, c.var.user.orgId, c.var.user.userId);
+    return c.body(null, 204);
+  })
+  /** Shows what a rule (saved or not) would have caught lately: events now, or the last 7 days of email. Adds nothing. */
+  .post("/test", requireAdmin(), async (c) => {
+    const input = TaskRuleInput.parse(await c.req.json());
+    const { orgId, userId, role } = c.var.user;
+    if (!(await checkIds(c, input))) return c.json({ error: "invalid_input", message: "Choose scribes, providers and sites from the lists." }, 400);
+    const now = new Date();
+    const rule: LoadedRule = { ...input, id: "test", ownerUserId: userId, ownerRole: role, primedAt: null, createdAt: new Date(now.getTime() - 7 * 86_400_000).toISOString() };
+    const res: TaskRuleTestResult = { checked: 0, matches: [], note: null };
+    if (!isEmailTrigger(input.trigger)) {
+      const scope = await providerScope(c);
+      const matches = await findMatches(c.env, orgId, input.trigger as RuleTrigger, now);
+      const shiftIds = matches.flatMap((m) => (m.shiftId ? [m.shiftId] : []));
+      const shifts = new Map(
+        (shiftIds.length ? await db(c.env.DB).select({ id: schema.shifts.id, providerId: schema.shifts.providerId, siteId: schema.shifts.siteId }).from(schema.shifts).where(inArray(schema.shifts.id, shiftIds.slice(0, 200))) : []).map((s) => [s.id, s]),
+      );
+      res.checked = matches.length;
+      for (const m of matches) {
+        const s = m.shiftId ? shifts.get(m.shiftId) : undefined;
+        const facts = { scribeId: m.scribeId, providerId: s?.providerId ?? null, siteId: s?.siteId ?? null };
+        // A chief's test leaves out shift events outside their divisions; the engine also checks scribe-only events.
+        if (scope !== "all" && m.shiftId && !(facts.providerId && scope.includes(facts.providerId))) continue;
+        if (!eventMatches(input.conditions, facts)) continue;
+        res.matches.push({ key: m.key, title: fillTaskTitle(input.task.title, { event: m.title }), when: null });
+        if (res.matches.length >= 10) break;
+      }
+      if (!res.matches.length) res.note = res.checked ? "Nothing that's happening now matches. The rule acts on new events from now on." : "Nothing like this is happening right now. The rule acts on new events from now on.";
+      return c.json(res);
+    }
+    const inbox = await openRuleInbox(c.env, orgId, userId);
+    if (!inbox) return c.json({ ...res, note: "Connect your Gmail first, then test again." });
+    try {
+      const after = Math.floor(now.getTime() / 1000) - 7 * 86_400;
+      const ids = (await inbox.reader.list(after, 15)).slice(0, 15);
+      const dir = await senderDirectory(c.env, orgId);
+      let bodies = 0;
+      for (const id of ids) {
+        const h = await inbox.reader.headers(id);
+        res.checked++;
+        const hit = await matchEmail([rule], h, dir, async () => (bodies++ < 5 ? inbox.reader.body(id) : ""));
+        for (const { facts } of hit) res.matches.push({ key: id, title: emailTaskTitle(rule, facts), when: h.receivedAt });
+      }
+      if (!res.matches.length) res.note = `None of your last ${res.checked} emails match.`;
+    } catch (e) {
+      res.note = e instanceof Error && e.name === "GoogleNotConnectedError" ? e.message : "Couldn't read your inbox. Try again in a minute.";
+    }
+    return c.json(res);
+  })
+  .post("/", requireAdmin(), async (c) => {
+    const input = TaskRuleInput.parse(await c.req.json());
+    const { orgId, userId } = c.var.user;
+    const d = db(c.env.DB);
+    const n = await d.select({ n: sql<number>`count(*)` }).from(t).where(and(eq(t.orgId, orgId), eq(t.ownerUserId, userId))).get();
+    if (Number(n?.n ?? 0) >= MAX_RULES_PER_PERSON) return c.json({ error: "too_many", message: `You have ${MAX_RULES_PER_PERSON} rules already. Delete one first.` }, 400);
+    if (!(await checkIds(c, input))) return c.json({ error: "invalid_input", message: "Choose scribes, providers and sites from the lists." }, 400);
+    const id = newId("trl");
+    await d.insert(t).values({ id, orgId, ownerUserId: userId, name: input.name, trigger: input.trigger, conditions: input.conditions, task: input.task, enabled: input.enabled });
+    setActivity(c, { entityId: id, subject: input.name });
+    c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "task_rule", id, op: "create" }));
+    return c.json({ id }, 201);
+  })
+  .patch("/:id", requireAdmin(), async (c) => {
+    const { orgId, userId } = c.var.user;
+    const d = db(c.env.DB);
+    const id = c.req.param("id");
+    const row = await d.select().from(t).where(and(eq(t.id, id), eq(t.orgId, orgId), eq(t.ownerUserId, userId))).get();
+    if (!row) return c.json({ error: "not_found" }, 404);
+    const body = (await c.req.json()) as Record<string, unknown>;
+    if (Object.keys(body).length === 1 && typeof body.enabled === "boolean") {
+      await d.update(t).set({ enabled: body.enabled, updatedAt: nowIso() }).where(eq(t.id, id));
+    } else {
+      const input = TaskRuleInput.parse(body);
+      if (!(await checkIds(c, input))) return c.json({ error: "invalid_input", message: "Choose scribes, providers and sites from the lists." }, 400);
+      // A new trigger starts fresh: its first run only records what already matches.
+      const fresh = input.trigger !== row.trigger;
+      await d
+        .update(t)
+        .set({ name: input.name, trigger: input.trigger, conditions: input.conditions, task: input.task, enabled: input.enabled, updatedAt: nowIso(), ...(fresh ? { primedAt: null } : {}) })
+        .where(eq(t.id, id));
+      if (fresh) await d.delete(schema.taskRuleHits).where(eq(schema.taskRuleHits.ruleId, id));
+    }
+    setActivity(c, { entityId: id, subject: row.name });
+    c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "task_rule", id, op: "update" }));
+    return c.json({ ok: true });
+  })
+  .delete("/:id", requireAdmin(), async (c) => {
+    const { orgId, userId } = c.var.user;
+    const res = await db(c.env.DB)
+      .delete(t)
+      .where(and(eq(t.id, c.req.param("id")), eq(t.orgId, orgId), eq(t.ownerUserId, userId)))
+      .returning({ id: t.id, name: t.name });
+    if (!res[0]) return c.json({ error: "not_found" }, 404);
+    setActivity(c, { entityId: res[0].id, subject: res[0].name });
+    c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "task_rule", id: res[0].id, op: "delete" }));
+    return c.body(null, 204);
+  });
+
+/** Used by the shared Google callback: true when this Google consent connects one person's Gmail for Task rules. */
+export const isTaskRulesConnect = (c: Parameters<typeof getCookie>[0]) => getCookie(c, INBOX_PURPOSE_COOKIE)?.startsWith("task_rules") ?? false;
+/** Where Google sends people back: the app after sign-in, else Settings > You. */
+export const taskRulesReturnPath = (c: Parameters<typeof getCookie>[0]) => (getCookie(c, INBOX_PURPOSE_COOKIE) === "task_rules_signin" ? "/" : "/settings?page=you&");

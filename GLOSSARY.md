@@ -388,8 +388,12 @@ _Avoid_: Shutdown, incident
 ## Assistant
 
 **Task**:
-A to-do for the Admin, made by hand, from an approved Suggestion, or from a Shared Message.
+A to-do for the Admin, made by hand, from an approved Suggestion, from a Shared Message, or by a Task Rule.
 _Avoid_: Ticket, action item, reminder
+
+**Task Rule**:
+One manager's own "when this happens, add a task" rule: an email arriving in their Gmail (from a Scribe, a Provider or an address, with words in it) or a Roster event adds a Task for them. Only its owner sees it. Not an Automation Rule, which belongs to the team and lives in Settings.
+_Avoid_: Filter, trigger, workflow
 
 **Suggestion**:
 A change the AI proposes after reading an email from a known Provider or Scribe (for example an LDA update or a new Task). Nothing changes until the Admin approves it.

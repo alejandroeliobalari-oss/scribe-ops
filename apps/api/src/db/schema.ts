@@ -366,7 +366,9 @@ export const tasks = sqliteTable(
     status: text("status", { enum: ["open", "done", "dismissed"] }).notNull().default("open"),
     dueDate: text("due_date"),
     /** change_request: a Chief Scribe asked a senior role to update Sites, Providers or Scribes (docs/adr/0011). */
-    source: text("source", { enum: ["manual", "email", "whatsapp", "change_request", "feedback"] }).notNull().default("manual"),
+    source: text("source", { enum: ["manual", "email", "whatsapp", "change_request", "feedback", "rule"] }).notNull().default("manual"),
+    /** The Task rule that added it (source "rule", docs/adr/0037). */
+    ruleId: text("rule_id"),
     /** The manager who created it by hand or as a Change Request; null for automatic Tasks. */
     createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
     providerId: text("provider_id").references(() => providers.id),
@@ -1373,6 +1375,63 @@ export const automationRuleHits = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.ruleId, t.key] })],
 );
+
+/**
+ * Task rules (docs/adr/0037): one manager's own "when this happens, add a task" rule. Watches
+ * email in that person's inbox or a Roster event; adds a Task they own. Shapes in
+ * packages/shared/src/task-rules.ts.
+ */
+export const taskRules = sqliteTable(
+  "task_rules",
+  {
+    id: id(),
+    orgId: orgId(),
+    ownerUserId: text("owner_user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** "email_received", or one of RULE_TRIGGERS. */
+    trigger: text("trigger").notNull(),
+    conditions: text("conditions", { mode: "json" }).notNull().$type<Record<string, unknown>>(),
+    task: text("task", { mode: "json" }).notNull().$type<Record<string, unknown>>(),
+    enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
+    /** Event rules: set on the first run, which only records what already matches. Email rules only look at mail received after createdAt. */
+    primedAt: text("primed_at"),
+    createdAt: createdAt(),
+    updatedAt: text("updated_at"),
+  },
+  (t) => [index("task_rules_org_owner_idx").on(t.orgId, t.ownerUserId)],
+);
+
+/** What each Task rule already acted on: a Gmail message id or an event key. */
+export const taskRuleHits = sqliteTable(
+  "task_rule_hits",
+  {
+    ruleId: text("rule_id").notNull().references(() => taskRules.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    acted: integer("acted", { mode: "boolean" }).notNull().default(true),
+    taskId: text("task_id"),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.ruleId, t.key] })],
+);
+
+/**
+ * The inbox one person's email rules read (docs/adr/0037). With a refresh token: their own Gmail
+ * (read-only), connected on first sign-in or in Settings > You. Without: the org's Google connection, used only
+ * by the person who connected it. Only message ids are ever kept, never email text.
+ */
+export const ruleInboxes = sqliteTable("rule_inboxes", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  orgId: orgId(),
+  email: text("email"),
+  refreshTokenEnc: text("refresh_token_enc"),
+  accessToken: text("access_token"),
+  accessTokenExpiresAt: integer("access_token_expires_at"),
+  /** Unix seconds: mail after this has been looked at. */
+  cursor: integer("cursor"),
+  lastRunAt: text("last_run_at"),
+  lastError: text("last_error"),
+  connectedAt: text("connected_at"),
+});
 
 // ---------------------------------------------------------------------------
 // Attendance, people and providers (workstream 7, docs/adr/0019)
