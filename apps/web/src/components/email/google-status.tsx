@@ -23,7 +23,7 @@ export function GoogleStatusBanner({ calendar = false }: { calendar?: boolean })
       variant="setup"
       action={
         <Button size="sm" variant="outline" asChild>
-          <Link to="/settings">Connect in Settings</Link>
+          <Link to="/settings?page=email">Connect in Settings</Link>
         </Button>
       }
     >

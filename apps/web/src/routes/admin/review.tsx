@@ -210,7 +210,7 @@ export function ReviewPage() {
           <AlertDescription>
             <span>
               Gmail isn't connected, so the assistant can't read email or send LDA Requests.{" "}
-              <Link to="/settings" className="font-medium underline underline-offset-4">Connect Google in Settings</Link>
+              <Link to="/settings?page=email" className="font-medium underline underline-offset-4">Connect Google in Settings</Link>
             </span>
           </AlertDescription>
         </Alert>
@@ -219,7 +219,7 @@ export function ReviewPage() {
         <p className="text-muted-foreground text-xs">
           Inbox last checked {timeAgo(status.data.lastInboxRunAt)}.
           {status.data.lastInboxError && <span className="text-destructive"> Last check failed: {status.data.lastInboxError}</span>}{" "}
-          <Link to="/settings" className="hover:text-foreground underline underline-offset-4">Assistant settings</Link>
+          <Link to="/settings?page=automation" className="hover:text-foreground underline underline-offset-4">Assistant settings</Link>
         </p>
       )}
 

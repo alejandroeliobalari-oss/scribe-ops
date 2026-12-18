@@ -76,7 +76,7 @@ test("Explain this shift, and add a ready-made rule", async ({ page }) => {
   await shot(page, "explain-shift");
   await page.keyboard.press("Escape");
 
-  await page.goto("/settings");
+  await page.goto("/settings?page=automation");
   const templates = page.getByRole("list", { name: "Ready-made templates" });
   await templates.getByRole("button", { name: "Add ready-made rule: Chase missed clock-ins" }).click();
   const rules = page.getByRole("list", { name: "Rules" });

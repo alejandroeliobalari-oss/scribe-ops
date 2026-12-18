@@ -121,4 +121,6 @@ export interface TeamMemberView {
   divisionIds: string[];
   /** False until they first sign in with Google. */
   hasSignedIn: boolean;
+  /** When they were added (invited). Optional for older API responses. */
+  invitedAt?: string;
 }

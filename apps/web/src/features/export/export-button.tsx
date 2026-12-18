@@ -4,20 +4,36 @@
  *   <ExportButton dataset="shifts" params={{ from, to }} />
  *   <ExportButton table={() => ({ title, columns, rows })} />  what the page shows
  */
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Download, ExternalLink, FileSpreadsheet } from "lucide-react";
 import { EXPORT_DATASET_LABELS, type ExportDataset, type ExportParams, type ExportTable } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { datasetToSheets, downloadDataset, downloadTable, exportErrorMessage, tableToSheets } from "@/lib/export";
 
-type Props = { label?: string; size?: "sm" | "default" } & (
-  | { dataset: ExportDataset; params?: ExportParams; table?: never }
-  | { table: () => ExportTable; dataset?: never; params?: never }
-);
+type Source = { dataset: ExportDataset; params?: ExportParams; table?: never } | { table: () => ExportTable; dataset?: never; params?: never };
+type Props = { label?: string; size?: "sm" | "default" } & Source;
 
 export function ExportButton(props: Props) {
+  const ex = useExportDialog(props);
+  return (
+    <>
+      <Button variant="outline" size={props.size ?? "default"} onClick={ex.open}>
+        <Download /> {props.label ?? "Export"}
+      </Button>
+      {ex.dialog}
+    </>
+  );
+}
+
+/**
+ * DAT9: the same export as a dialog you open from anywhere, e.g. a chart card's ⋯ menu.
+ *   const ex = useExportDialog({ table: () => ({ title, columns, rows }) });
+ *   <MenuItem onSelect={ex.open}>Export…</MenuItem> … {ex.dialog}
+ */
+export function useExportDialog(props: Source) {
   const [open, setOpen] = useState(false);
+  const titleId = useId();
   const [busy, setBusy] = useState<"csv" | "sheets" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sheetUrl, setSheetUrl] = useState<string | null>(null);
@@ -47,14 +63,10 @@ export function ExportButton(props: Props) {
     }
   };
 
-  return (
-    <>
-      <Button variant="outline" size={props.size ?? "default"} onClick={() => (setOpen(true), setError(null), setSheetUrl(null))}>
-        <Download /> {props.label ?? "Export"}
-      </Button>
-      <Dialog open={open} onOpenChange={setOpen} aria-labelledby="export-title">
+  const dialog = (
+      <Dialog open={open} onOpenChange={setOpen} aria-labelledby={titleId}>
         <DialogHeader>
-          <DialogTitle id="export-title">Export {title.toLowerCase()}</DialogTitle>
+          <DialogTitle id={titleId}>Export {title.toLowerCase()}</DialogTitle>
           <DialogDescription>Save a CSV for Excel, or open it as a new Google Sheet in your connected Google account.</DialogDescription>
         </DialogHeader>
         {error && <p role="alert" className="text-destructive text-sm">{error}</p>}
@@ -75,6 +87,6 @@ export function ExportButton(props: Props) {
           </Button>
         </DialogFooter>
       </Dialog>
-    </>
   );
+  return { open: () => (setOpen(true), setError(null), setSheetUrl(null)), dialog };
 }
