@@ -4,7 +4,7 @@
  * (OFF2, OFF5, POR4).
  */
 import { useEffect, useState } from "react";
-import { Ban, Heart, Trash2, Users } from "lucide-react";
+import { Ban, Heart, Plus, Trash2, Users } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatShiftWhen, type Blackout, type TimeOffImpact, type TimeOffRules } from "@scribe-ops/shared";
 import { NoPatientInfo } from "@/components/no-patient-info";
@@ -115,6 +115,7 @@ export function ThanksButton({ scribeId, scribeName, shiftId }: { scribeId: stri
 // ---------------------------------------------------------------------------
 // Blackout Dates (OFF3)
 
+/** Existing blackout dates as a list; the form opens from "Add blackout" (CVG14). */
 export function BlackoutPanel() {
   const me = useMe();
   const qc = useQueryClient();
@@ -124,6 +125,7 @@ export function BlackoutPanel() {
   // A Chief Scribe sets blackouts for their own Divisions; senior roles for everyone or one Division.
   const mine = me.divisionIds;
   const choices = (divisions.data ?? []).filter((d) => !mine || mine.includes(d.id));
+  const [adding, setAdding] = useState(false);
   const [form, setForm] = useState({ startDate: "", endDate: "", label: "", divisionId: "" });
   useEffect(() => {
     if (mine && !form.divisionId && choices[0]) setForm((f) => ({ ...f, divisionId: choices[0]!.id }));
@@ -133,23 +135,31 @@ export function BlackoutPanel() {
     mutationFn: () => post("/api/time-off/blackouts", { ...form, endDate: form.endDate || form.startDate, divisionId: form.divisionId || null }),
     onSuccess: () => {
       setForm({ startDate: "", endDate: "", label: "", divisionId: mine ? form.divisionId : "" });
+      setAdding(false);
       toast("Blackout dates added");
     },
     onSettled: done,
   });
-  const remove = useMutation({ mutationFn: (id: string) => del(`/api/time-off/blackouts/${id}`), onSettled: done });
+  const remove = useMutation({ mutationFn: (id: string) => del(`/api/time-off/blackouts/${id}`), onSuccess: () => toast("Blackout removed"), onSettled: done });
   return (
     <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-stack">
-          <Ban className="size-4" aria-hidden /> Blackout dates
-        </CardTitle>
-        <CardDescription>
-          Days when coverage is thin, like holidays or a go-live. Scribes can't plan time off on them; sudden call-outs still go through.
-        </CardDescription>
+      <CardHeader className="flex flex-wrap items-start justify-between gap-stack">
+        <div className="space-y-1">
+          <CardTitle className="flex items-center gap-stack">
+            <Ban className="size-4" aria-hidden /> Blackout dates
+          </CardTitle>
+          <CardDescription>Days when coverage is thin, like holidays or a go-live. Scribes can't plan time off on them; sudden call-outs still go through.</CardDescription>
+        </div>
+        <Button variant="outline" onClick={() => setAdding(true)}>
+          <Plus /> Add blackout
+        </Button>
       </CardHeader>
-      <CardContent className="space-y-3">
-        {list.data && list.data.length > 0 && (
+      <CardContent>
+        {list.isPending ? (
+          <Skeleton className="h-10" />
+        ) : !list.data?.length ? (
+          <p className="text-muted-foreground text-sm">No blackout dates.</p>
+        ) : (
           <ul className="divide-y rounded-control border text-sm">
             {list.data.map((b) => (
               <li key={b.id} className="flex items-center justify-between gap-stack px-3 py-1.5">
@@ -168,35 +178,36 @@ export function BlackoutPanel() {
             ))}
           </ul>
         )}
+      </CardContent>
+      <Dialog open={adding} onOpenChange={setAdding} className="sm:max-w-md">
         <form
-          className="grid gap-stack sm:grid-cols-[1fr_1fr_1.5fr_1fr_auto] sm:items-end"
+          className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
             add.mutate();
           }}
         >
-          <div className="space-y-1">
-            <Label htmlFor="bo-start" className="text-xs">
-              From
-            </Label>
-            <Input id="bo-start" type="date" required value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} />
+          <DialogHeader>
+            <DialogTitle>Add blackout dates</DialogTitle>
+            <DialogDescription>Scribes can't plan time off on these days. Leave To empty for a single day.</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-stack sm:grid-cols-2">
+            <div className="space-y-1">
+              <Label htmlFor="bo-start">From</Label>
+              <Input id="bo-start" type="date" required value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="bo-end">To</Label>
+              <Input id="bo-end" type="date" min={form.startDate} value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} />
+            </div>
           </div>
           <div className="space-y-1">
-            <Label htmlFor="bo-end" className="text-xs">
-              To
-            </Label>
-            <Input id="bo-end" type="date" min={form.startDate} value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} />
+            <Label htmlFor="bo-label">Reason scribes see</Label>
+            <Input id="bo-label" required maxLength={80} value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} />
+            <p className="text-muted-foreground text-xs">For example: Epic go-live.</p>
           </div>
           <div className="space-y-1">
-            <Label htmlFor="bo-label" className="text-xs">
-              Reason scribes see
-            </Label>
-            <Input id="bo-label" required maxLength={80} placeholder="e.g. Epic go-live" value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="bo-div" className="text-xs">
-              For
-            </Label>
+            <Label htmlFor="bo-div">For</Label>
             <NativeSelect id="bo-div" className="w-full" value={form.divisionId} onChange={(e) => setForm({ ...form, divisionId: e.target.value })}>
               {!mine && <option value="">Everyone</option>}
               {choices.map((d) => (
@@ -206,16 +217,21 @@ export function BlackoutPanel() {
               ))}
             </NativeSelect>
           </div>
-          <Button type="submit" loading={add.isPending}>
-            Add
-          </Button>
+          {add.isError && (
+            <Alert variant="destructive">
+              <AlertDescription>{errorMessage(add.error)}</AlertDescription>
+            </Alert>
+          )}
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => setAdding(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={add.isPending}>
+              Add blackout
+            </Button>
+          </DialogFooter>
         </form>
-        {add.isError && (
-          <Alert variant="destructive">
-            <AlertDescription>{errorMessage(add.error)}</AlertDescription>
-          </Alert>
-        )}
-      </CardContent>
+      </Dialog>
     </Card>
   );
 }
