@@ -320,6 +320,11 @@
 
 @layer base {
   * { @apply border-border; }
+  /* Phones: the app header is sticky, so anything scrolled into view (today's column, a
+     focused field) stops below it instead of under it. */
+  @media (width < 48rem) {
+    html { scroll-padding-top: calc(3.5rem + env(safe-area-inset-top)); }
+  }
   html {
     scrollbar-gutter: stable;
     -webkit-tap-highlight-color: transparent;
