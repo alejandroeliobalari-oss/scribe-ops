@@ -1,12 +1,13 @@
 /** Calendar helpers. Owned by workstream: Shift calendar and weekly patterns. */
 import { patientInfoMessage } from "@/lib/patient-info";
 import { useQuery } from "@tanstack/react-query";
-import { addDays, localDate, localTime, zonedTimeToUtc, type CalendarLookups, type ShiftView } from "@scribe-ops/shared";
+import { addDays, localDate, localTime, orgToday, zonedTimeToUtc, type CalendarLookups, type ShiftView } from "@scribe-ops/shared";
 import { get } from "@/lib/api";
 import { liveKey } from "@/lib/live";
 
 export const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
-export const todayLocal = () => localDate(new Date(), browserTimeZone());
+/** Today in the organization's time zone: the same date Today and the portal use (TDY3). */
+export const todayLocal = () => orgToday();
 
 /** Sites, providers and scribes for filters and forms. Refetched on site changes and every minute. */
 export function useLookups() {
@@ -75,4 +76,76 @@ export function errorMessage(e: unknown): string {
   if (phi) return phi;
   const body = (e as { body?: { message?: string; error?: string } } | null)?.body;
   return body?.message ?? (body?.error === "invalid_input" ? "Some fields are not valid." : "Something went wrong. Try again.");
+}
+
+/** "8–5", "7:30–3:30", "11–7:30" (CAL1): short times for a chip, in the Site's zone. */
+export function shortRange(s: Pick<ShiftView, "startsAt" | "endsAt" | "siteTimezone">): string {
+  const t = (iso: string) => {
+    const [h, m] = localTime(iso, s.siteTimezone).split(":").map(Number) as [number, number];
+    const h12 = h % 12 === 0 ? 12 : h % 12;
+    return m ? `${h12}:${String(m).padStart(2, "0")}` : String(h12);
+  };
+  return `${t(s.startsAt)}–${t(s.endsAt)}`;
+}
+
+/** "Rivera" from "Sam Rivera" and "Lin" from "Dr. Jordan Lin" (CAL1). */
+export function lastName(name: string | null | undefined): string {
+  const parts = (name ?? "").trim().split(/\s+/).filter((p) => !/^(dr|md|do|np|pa)\.?$/i.test(p) && !/^[A-Z]{2,4}(,)?$/.test(p.replace(/,$/, "")));
+  return parts[parts.length - 1]?.replace(/,$/, "") ?? "";
+}
+
+/** A short site code for chips (CAL1): "Central Hospital ED" → "CHE", "Northside Clinic" → "NC". */
+export function siteCode(name: string): string {
+  const words = name.replace(/[^A-Za-z0-9 ]/g, " ").split(/\s+/).filter(Boolean);
+  if (words.length === 1) return words[0]!.slice(0, 3).toUpperCase();
+  return words
+    .filter((w) => !/^(of|the|and|at|for)$/i.test(w))
+    .map((w) => (/^[A-Z0-9]{2,4}$/.test(w) ? w : w[0]!.toUpperCase()))
+    .join("")
+    .slice(0, 4);
+}
+
+/**
+ * Site colors (CAL2): each Site gets one of eight dot colors, in name order, so a week can be
+ * scanned by location. Automatic for now; choosing a color per Site needs a Sites setting (issue).
+ */
+export const SITE_DOT = ["bg-[oklch(60%_.15_250)]", "bg-[oklch(62%_.14_150)]", "bg-[oklch(68%_.15_70)]", "bg-[oklch(58%_.17_25)]", "bg-[oklch(58%_.15_300)]", "bg-[oklch(62%_.11_195)]", "bg-[oklch(60%_.15_340)]", "bg-[oklch(55%_.06_100)]"] as const;
+export function siteColors(sites: { id: string; name: string }[]): Map<string, string> {
+  return new Map([...sites].sort((a, b) => a.name.localeCompare(b.name)).map((s, i) => [s.id, SITE_DOT[i % SITE_DOT.length]!]));
+}
+
+/** "9 h", "8.5 h" for a start and end "HH:MM" (overnight runs into the next day). FRM14. */
+export function lengthLabel(start: string, end: string): string {
+  const m = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  if (!/^\d\d:\d\d$/.test(start) || !/^\d\d:\d\d$/.test(end)) return "";
+  let d = m(end) - m(start);
+  if (d <= 0) d += 24 * 60;
+  return `${Math.round((d / 60) * 10) / 10} h`;
+}
+
+/** The usual start and end times at a Site, most common first (FRM14), from shifts already loaded. */
+export function usualTimes(shifts: Pick<ShiftView, "siteId" | "startsAt" | "endsAt" | "siteTimezone" | "status">[], siteId: string, max = 3): { start: string; end: string }[] {
+  const count = new Map<string, number>();
+  for (const s of shifts) {
+    if (s.siteId !== siteId || s.status === "cancelled") continue;
+    const k = `${localTime(s.startsAt, s.siteTimezone)}|${localTime(s.endsAt, s.siteTimezone)}`;
+    count.set(k, (count.get(k) ?? 0) + 1);
+  }
+  return [...count]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, max)
+    .map(([k]) => {
+      const [start, end] = k.split("|") as [string, string];
+      return { start, end };
+    });
+}
+
+/** "7–3" for "07:00"–"15:00" (FRM14 chips). */
+export function shortHm(start: string, end: string): string {
+  const t = (hm: string) => {
+    const [h, m] = hm.split(":").map(Number) as [number, number];
+    const h12 = h % 12 === 0 ? 12 : h % 12;
+    return m ? `${h12}:${String(m).padStart(2, "0")}` : String(h12);
+  };
+  return `${t(start)}–${t(end)}`;
 }

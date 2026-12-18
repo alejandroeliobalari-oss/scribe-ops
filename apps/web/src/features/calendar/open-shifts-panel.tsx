@@ -93,8 +93,8 @@ export function OpenShiftsPanel({
     errorMessage(actions.approveRequest.error) ?? errorMessage(actions.denyRequest.error) ?? errorMessage(actions.assign.error);
 
   return (
-    <aside
-      aria-labelledby="open-shifts-panel-title"
+    // The page wraps this in the "Open shifts" landmark (one per page, LOO11), so it's a plain box here.
+    <div
       className={cn("bg-card flex min-h-0 flex-col overflow-hidden rounded-card border", className)}
       onMouseLeave={() => onHighlight(null)}
     >
@@ -185,7 +185,7 @@ export function OpenShiftsPanel({
           </Link>
         </Button>
       </footer>
-    </aside>
+    </div>
   );
 }
 

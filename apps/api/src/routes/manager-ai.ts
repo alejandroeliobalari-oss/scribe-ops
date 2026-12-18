@@ -28,7 +28,7 @@ const ai = (env: AppEnv["Bindings"]) => (env.AI as unknown as AiRunner | undefin
 export const managerAiRoutes = new Hono<AppEnv>()
   .get("/today", requireManager(), async (c) => {
     const v = await viewerOf(c);
-    return c.json(await buildToday(db(c.env.DB), v, new Date()));
+    return c.json(await buildToday(db(c.env.DB), v, new Date(), c.req.query("division") || null));
   })
   .put("/start-page", requireManager(), async (c) => {
     const { startPage } = z.object({ startPage: StartPage }).parse(await c.req.json());

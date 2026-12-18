@@ -117,7 +117,26 @@ export async function mentionsFor(d: DB, v: Viewer, now: Date): Promise<MentionV
   return rows.map((r) => ({ id: r.id, byName: r.byName, where: r.where, excerpt: r.excerpt, link: r.link, createdAt: r.createdAt }));
 }
 
-export async function buildToday(d: DB, v: Viewer, now: Date): Promise<TodayView> {
+/**
+ * The Division chips on Today (TDY8): the Divisions this manager looks after (only when there are
+ * several), and the viewer narrowed to one of them when `divisionId` is one of those.
+ */
+export async function narrowToDivision(d: DB, v: Viewer, divisionId: string | null | undefined): Promise<{ viewer: Viewer; divisions: { id: string; name: string }[]; division: string | null }> {
+  const dv = schema.divisions;
+  const rows = await d
+    .select({ id: dv.id, name: dv.name })
+    .from(dv)
+    .where(and(eq(dv.orgId, v.orgId), v.divisionIds === null ? undefined : v.divisionIds.length ? inArray(dv.id, v.divisionIds) : sql`0`))
+    .orderBy(dv.name);
+  const divisions = rows.length > 1 ? rows : [];
+  if (!divisionId || !divisions.some((x) => x.id === divisionId)) return { viewer: v, divisions, division: null };
+  const inDivision = await d.select({ id: providers.id }).from(providers).where(and(eq(providers.orgId, v.orgId), eq(providers.divisionId, divisionId)));
+  const ids = inDivision.map((p) => p.id).filter((id) => v.providers === "all" || v.providers.includes(id));
+  return { viewer: { ...v, providers: ids, divisionIds: [divisionId] }, divisions, division: divisionId };
+}
+
+export async function buildToday(d: DB, viewer: Viewer, now: Date, divisionId?: string | null): Promise<TodayView> {
+  const { viewer: v, divisions, division } = await narrowToDivision(d, viewer, divisionId);
   const today = dateIn(now);
   const co = schema.callOuts;
   const dn = schema.dayNotes;
@@ -185,6 +204,8 @@ export async function buildToday(d: DB, v: Viewer, now: Date): Promise<TodayView
     date: today,
     dateLabel,
     startPage: (me?.startPage ?? "calendar") as StartPage,
+    divisions,
+    division,
     callOuts: outs.map((r) => ({
       id: r.id,
       title: r.scribe,
