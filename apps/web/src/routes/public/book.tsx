@@ -54,9 +54,9 @@ export function BookingPage({ token }: { token: string }) {
   return (
     <div className="bg-background min-h-svh">
       <header className="bg-card flex h-16 items-center justify-center border-b px-4">
-        <BrandMark className="text-[1.75rem]" />
+        <BrandMark className="text-3xl" />
       </header>
-      <main className="mx-auto w-full max-w-xl p-4 md:p-8">
+      <main className="mx-auto w-full max-w-form p-4 md:p-8">
         {booking.isPending && <Skeleton className="h-40" />}
         {booking.isError && (
           <Card>
@@ -78,8 +78,8 @@ export function BookingPage({ token }: { token: string }) {
             </CardHeader>
             <CardContent className="space-y-4">
               {booking.data.status === "booked" && booking.data.startsAt && (
-                <div className="space-y-2 rounded-md border p-4">
-                  <div className="flex items-center gap-2 font-medium">
+                <div className="space-y-2 rounded-control border p-4">
+                  <div className="flex items-center gap-stack font-medium">
                     <CalendarCheck className="text-success size-5" /> You're booked
                   </div>
                   <div className="text-sm">{fullFmt.format(new Date(booking.data.startsAt))}</div>
@@ -94,18 +94,18 @@ export function BookingPage({ token }: { token: string }) {
                 </div>
               )}
               {(booking.data.status === "done" || booking.data.status === "cancelled") && (
-                <p className="text-muted-foreground text-sm">This meeting can't be booked anymore. If you still need one, reply to the email you got and ask for a new link.</p>
+                <p className="text-sm">This meeting can't be booked anymore. If you still need one, reply to the email you got and ask for a new link.</p>
               )}
               {booking.data.status === "link_sent" && !booking.data.calendarConnected && (
-                <p className="text-muted-foreground text-sm">Booking isn't available just yet. Please check back later or reply to the email you received.</p>
+                <p className="text-sm">Booking isn't available just yet. Please check back later or reply to the email you received.</p>
               )}
               {booking.data.status === "link_sent" && booking.data.calendarConnected && (
                 <>
-                  {days.size === 0 && <p className="text-muted-foreground text-sm">No free times right now. Please check back tomorrow.</p>}
+                  {days.size === 0 && <p className="text-sm">No free times right now. Please check back tomorrow.</p>}
                   {[...days.entries()].map(([day, slots]) => (
                     <fieldset key={day} className="space-y-1.5">
                       <legend className="mb-1.5 text-sm font-medium">{day}</legend>
-                      <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4">
+                      <div className="grid grid-cols-3 gap-inner sm:grid-cols-4">
                         {slots.map((s) => (
                           <button
                             key={s}
@@ -113,7 +113,7 @@ export function BookingPage({ token }: { token: string }) {
                             onClick={() => setPicked(s)}
                             aria-pressed={picked === s}
                             className={cn(
-                              "focus-visible:ring-ring/50 h-10 rounded-md border px-3 text-sm tabular-nums outline-none transition-colors focus-visible:ring-[3px]",
+                              "h-10 rounded-control border px-3 text-sm tabular-nums transition-colors",
                               picked === s ? "bg-primary text-primary-foreground border-primary" : "bg-card hover:bg-accent",
                             )}
                           >
@@ -124,7 +124,7 @@ export function BookingPage({ token }: { token: string }) {
                     </fieldset>
                   ))}
                   {bookError && <p role="alert" className="text-destructive text-sm">{bookError}</p>}
-                  <div className="bg-card sticky bottom-0 -mx-5 flex flex-wrap items-center justify-between gap-3 border-t px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                  <div className="bg-card sticky bottom-0 -mx-5 flex flex-wrap items-center justify-between gap-stack border-t px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
                     <span className="text-sm" aria-live="polite">{picked ? fullFmt.format(new Date(picked)) : "Pick a time above"}</span>
                     <Button disabled={!picked} loading={book.isPending} onClick={() => picked && book.mutate(picked)}>
                       {book.isPending ? "Booking…" : "Book this time"}

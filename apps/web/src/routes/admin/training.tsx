@@ -34,7 +34,7 @@ export function TrainingPage() {
   return (
     <div className="space-y-4">
       <PageHeader title="Training" description="Plan who shadows whom. Each training shift puts the trainee with a trainer on the trainer's own shift, and counts toward their solo date." />
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+      <div className="grid gap-group lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <Builder />
         <Card>
           <CardHeader>
@@ -61,7 +61,7 @@ export function TrainingPage() {
                         <span className="font-medium">{t.name}</span>
                         <span className="text-muted-foreground text-xs">{t.soloFrom ? `Solo ${formatDay(t.soloFrom)}` : "No solo date"}</span>
                       </div>
-                      <div className="bg-muted h-2 overflow-hidden rounded-full" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${t.name} training shifts done`}>
+                      <div className="bg-muted h-2 overflow-hidden rounded-pill" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${t.name} training shifts done`}>
                         <div className="bg-primary h-full" style={{ width: `${pct}%` }} />
                       </div>
                       <div className="text-muted-foreground text-xs">
@@ -76,7 +76,7 @@ export function TrainingPage() {
         </Card>
       </div>
       <SignoffsCard />
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+      <div className="grid items-start gap-group lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
         <TrainersCard />
         <SkillsMatrixCard />
       </div>
@@ -148,7 +148,7 @@ function Builder() {
         <CardDescription>Pick a trainee and a trainer, then the trainer's shifts to shadow.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-stack sm:grid-cols-2">
           <div className="space-y-1">
             <Label htmlFor="tr-trainee">Trainee</Label>
             <NativeSelect id="tr-trainee" value={trainee} onChange={(e) => setTrainee(e.target.value)}>
@@ -201,12 +201,12 @@ function Builder() {
           (shifts.isPending ? (
             <Skeleton className="h-20" />
           ) : !shifts.data?.length ? (
-            <p className="text-muted-foreground text-sm">This trainer has no upcoming shifts.</p>
+            <p className="text-sm">This trainer has no upcoming shifts.</p>
           ) : (
-            <fieldset className="max-h-72 space-y-1 overflow-y-auto rounded-md border p-2">
+            <fieldset className="max-h-72 space-y-1 overflow-y-auto rounded-control border p-2">
               <legend className="sr-only">Trainer's shifts</legend>
               {shifts.data.map((s) => (
-                <label key={s.id} className="hover:bg-muted/50 flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-sm">
+                <label key={s.id} className="hover:bg-muted/50 flex cursor-pointer items-center gap-stack rounded-control px-1.5 py-1 text-sm">
                   <input type="checkbox" className="accent-primary size-4" checked={picked.has(s.id)} onChange={() => toggle(s.id)} />
                   <span className="tabular-nums">
                     {formatDay(new Date(s.startsAt).toLocaleDateString("en-CA", { timeZone: s.timezone }))} {formatTime(s.startsAt, s.timezone)}
@@ -223,7 +223,7 @@ function Builder() {
             {tr!.name} {fit.reason}. You can still add these shifts.
           </p>
         )}
-        {trainer && trainerIds.size > 0 && !tr && <p className="text-muted-foreground text-sm">Not set up as a trainer. Set capacity on their profile or below.</p>}
+        {trainer && trainerIds.size > 0 && !tr && <p className="text-sm">Not set up as a trainer. Set capacity on their profile or below.</p>}
         <Button
           disabled={!trainee || !trainer || !picked.size || create.isPending}
           onClick={() =>

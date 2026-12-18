@@ -23,7 +23,7 @@ function Section({ id, title, icon: Icon, count, empty, children }: { id: string
   return (
     <Card aria-labelledby={id} role="region">
       <CardHeader className="pb-0">
-        <CardTitle className="flex items-center gap-2 text-sm">
+        <CardTitle className="flex items-center gap-stack text-sm">
           <Icon className="text-muted-foreground size-4" aria-hidden />
           <h2 id={id} className="font-semibold">
             {title}
@@ -31,7 +31,7 @@ function Section({ id, title, icon: Icon, count, empty, children }: { id: string
           {count > 0 && <Badge variant="secondary">{count}</Badge>}
         </CardTitle>
       </CardHeader>
-      <CardContent>{count ? children : <p className="text-muted-foreground text-sm">{empty}</p>}</CardContent>
+      <CardContent>{count ? children : <p className="text-sm">{empty}</p>}</CardContent>
     </Card>
   );
 }
@@ -68,7 +68,7 @@ export function TodayPage() {
         description={t ? `${t.dateLabel}. What needs you today, for the divisions you look after.` : "What needs you today, for the divisions you look after."}
         actions={
           t && (
-            <label className="flex items-center gap-2 text-sm">
+            <label className="flex items-center gap-stack text-sm">
               <Switch
                 checked={t.startPage === "today"}
                 disabled={startPage.isPending}
@@ -85,13 +85,13 @@ export function TodayPage() {
       {today.isError ? (
         <QueryError onRetry={() => today.refetch()} />
       ) : !t ? (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-group md:grid-cols-2">
           {Array.from({ length: 4 }, (_, i) => (
             <Skeleton key={i} className="h-36" />
           ))}
         </div>
       ) : (
-        <div className="grid items-start gap-4 md:grid-cols-2">
+        <div className="grid items-start gap-group md:grid-cols-2">
           <Section id="today-callouts" title="Call-outs today" icon={CalendarX} count={t.callOuts.length} empty="No call-outs today.">
             <Rows rows={t.callOuts} label="Call-outs today" />
           </Section>
@@ -134,7 +134,7 @@ export function TodayPage() {
           <Section id="today-unusual" title="Unusual patterns" icon={TrendingUp} count={t.unusual.length} empty="No unusual call-out or lateness patterns in the last two weeks.">
             <ul className="divide-y text-sm" aria-label="Unusual patterns">
               {t.unusual.map((u) => (
-                <li key={u.id} className="flex items-start gap-2 py-2 first:pt-0 last:pb-0">
+                <li key={u.id} className="flex items-start gap-stack py-2 first:pt-0 last:pb-0">
                   <div className="min-w-0 flex-1">
                     <Link to={u.link} className="font-medium hover:underline">
                       {u.subjectName}

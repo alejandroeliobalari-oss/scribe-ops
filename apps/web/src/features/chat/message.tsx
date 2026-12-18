@@ -73,10 +73,10 @@ export function Message({
           {m.authorRole === "manager" && <span className="text-info-foreground ml-1.5">{t("Manager")}</span>}
         </p>
       )}
-      <div className={cn("flex max-w-[85%] items-end gap-1", mine && "flex-row-reverse")}>
+      <div className={cn("flex max-w-[85%] items-end gap-inner", mine && "flex-row-reverse")}>
         <div className="min-w-0">
           {removed ? (
-            <p className="text-muted-foreground rounded-2xl border border-dashed px-3 py-1.5 text-sm italic">
+            <p className="text-muted-foreground rounded-sheet border border-dashed px-3 py-1.5 text-sm italic">
               {m.removedBy === "manager" ? t("Removed by a manager") : t("Message removed")}
             </p>
           ) : (
@@ -84,7 +84,7 @@ export function Message({
               {m.body && (
                 <div
                   className={cn(
-                    "rounded-2xl px-3 py-1.5 text-sm",
+                    "rounded-sheet px-3 py-1.5 text-sm",
                     mine ? "bg-primary text-primary-foreground rounded-br-md" : "bg-muted rounded-bl-md",
                     m.pinnedAt && "ring-warning/60 ring-2",
                   )}
@@ -95,7 +95,7 @@ export function Message({
               {m.shift && <div className={cn(m.body && "mt-1")}>{<ShiftCard shift={m.shift} scribe={scribe} />}</div>}
             </>
           )}
-          <p className={cn("text-muted-foreground mt-0.5 flex items-center gap-1 px-1 text-[0.6875rem]", mine && "justify-end")}>
+          <p className={cn("text-muted-foreground mt-0.5 flex items-center gap-inner px-1 text-xs", mine && "justify-end")}>
             {m.pinnedAt && (
               <>
                 <Pin className="size-3" aria-hidden /> <span>{t("Pinned")}</span> ·
@@ -118,7 +118,7 @@ export function Message({
         )}
       </div>
       {menu && (
-        <div className="mt-1 flex gap-1" role="group" aria-label={t("Message options")}>
+        <div className="mt-1 flex gap-inner" role="group" aria-label={t("Message options")}>
           {canPin && (
             <Button
               size="sm"

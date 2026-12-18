@@ -39,19 +39,19 @@ export function TimeOffReasonsPanel() {
         ) : q.isPending ? (
           <Skeleton className="h-24" />
         ) : !sorted.length ? (
-          <p className="text-muted-foreground text-sm">No time off this year yet.</p>
+          <p className="text-sm">No time off this year yet.</p>
         ) : (
           <ul className="space-y-2 text-sm">
             {sorted.map(([c, t]) => (
               <li key={c} className="space-y-1">
-                <div className="flex justify-between gap-2">
+                <div className="flex justify-between gap-stack">
                   <span>{label(c as TimeOffReasonCategory | "none")}</span>
                   <span className="text-muted-foreground tabular-nums">
                     {t.days} day{t.days === 1 ? "" : "s"} · {t.requests} request{t.requests === 1 ? "" : "s"}
                   </span>
                 </div>
-                <div className="bg-muted h-1.5 rounded-full" aria-hidden>
-                  <div className="bg-primary h-1.5 rounded-full" style={{ width: `${(t.days / max) * 100}%` }} />
+                <div className="bg-muted h-1.5 rounded-pill" aria-hidden>
+                  <div className="bg-primary h-1.5 rounded-pill" style={{ width: `${(t.days / max) * 100}%` }} />
                 </div>
               </li>
             ))}

@@ -100,11 +100,11 @@ export function ComposePanel({ templates, initialTemplateId }: { templates: Emai
     const noEmail = preview.data.filter((e) => !e.recipient.email);
     return (
       <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-stack">
           <div className="text-sm">
             Review {preview.data.length} email{preview.data.length === 1 ? "" : "s"} before sending.
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-stack">
             <Button variant="outline" onClick={() => setStep("write")}>
               Back
             </Button>
@@ -131,9 +131,9 @@ export function ComposePanel({ templates, initialTemplateId }: { templates: Emai
         {send.isError && <p className="text-destructive text-sm">Sending failed. Try again.</p>}
         <div className="space-y-2">
           {preview.data.map((e) => (
-            <Card key={refKey(e.recipient)} className="gap-2 py-3">
+            <Card key={refKey(e.recipient)} className="gap-stack py-3">
               <CardHeader className="px-4">
-                <div className="flex flex-wrap items-center gap-2 text-sm">
+                <div className="flex flex-wrap items-center gap-stack text-sm">
                   <span className="font-medium">{e.recipient.name}</span>
                   <span className="text-muted-foreground">{e.recipient.email ?? "no email"}</span>
                   <Badge variant="outline">{e.recipient.type === "provider" ? "Provider" : "Scribe"}</Badge>
@@ -144,7 +144,7 @@ export function ComposePanel({ templates, initialTemplateId }: { templates: Emai
                 </div>
               </CardHeader>
               <CardContent className="px-4">
-                <div className="bg-muted/50 rounded-md border p-3 text-sm whitespace-pre-wrap">{e.body}</div>
+                <div className="bg-muted/50 rounded-control border p-3 text-sm whitespace-pre-wrap">{e.body}</div>
               </CardContent>
             </Card>
           ))}
@@ -154,13 +154,13 @@ export function ComposePanel({ templates, initialTemplateId }: { templates: Emai
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
+    <div className="grid gap-group lg:grid-cols-[1fr_20rem]">
       <Card>
         <CardHeader>
           <CardTitle>Write</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-stack sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="compose-template">Template</Label>
               <NativeSelect className="w-full" id="compose-template" value={templateId} onChange={(e) => applyTemplate(e.target.value)}>
@@ -198,7 +198,7 @@ export function ComposePanel({ templates, initialTemplateId }: { templates: Emai
             <Textarea id="compose-body" rows={12} value={body} onChange={(e) => setBody(e.target.value)} />
             <p className="text-muted-foreground text-xs">Placeholders like {"{{provider.name}}"} are filled per recipient. Edits here don't change the template.</p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-stack">
             <Button onClick={() => preview.mutate()} disabled={!subject.trim() || !body.trim() || selected.size === 0 || preview.isPending}>
               {preview.isPending ? "Preparing…" : `Review ${selected.size || ""} email${selected.size === 1 ? "" : "s"}`}
             </Button>
@@ -226,7 +226,7 @@ export function ComposePanel({ templates, initialTemplateId }: { templates: Emai
                   {list.map((r) => {
                     const k = refKey(r);
                     return (
-                      <label key={k} className="hover:bg-accent flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-sm">
+                      <label key={k} className="hover:bg-accent flex cursor-pointer items-center gap-stack rounded-control px-1.5 py-1 text-sm">
                         <Checkbox checked={selected.has(k)} onChange={() => toggle(k)} />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate">{r.name}</span>
@@ -266,7 +266,7 @@ function SendResults({ result, onAgain }: { result: SendEmailResult; onAgain: ()
       <Card className="py-0">
         <CardContent className="divide-y px-0">
           {result.results.map((r) => (
-            <div key={refKey(r.recipient)} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
+            <div key={refKey(r.recipient)} className="flex items-center justify-between gap-stack px-4 py-2.5 text-sm">
               <div className="min-w-0">
                 <div className="font-medium">{r.recipient.name}</div>
                 <div className="text-muted-foreground truncate text-xs">{r.error && r.status !== "needs_manual" ? r.error : (r.recipient.email ?? "")}</div>

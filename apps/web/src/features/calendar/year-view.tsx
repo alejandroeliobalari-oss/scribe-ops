@@ -18,7 +18,7 @@ const BAND: Record<CoverageBand, { cls: string; label: string }> = {
   full: { cls: "bg-success/70", label: "All covered" },
   high: { cls: "bg-success/35", label: "90% or more" },
   mid: { cls: "bg-warning/50", label: "70 to 89%" },
-  low: { cls: "bg-destructive/60", label: "Under 70%" },
+  low: { cls: "bg-warning/70", label: "Under 70%" },
   none: { cls: "bg-muted", label: "No shifts" },
 };
 
@@ -30,32 +30,32 @@ export function YearView({ onOpenWeek }: { onOpenWeek: (weekStart: string, provi
   const thisWeek = startOfWeek(todayLocal());
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-stack">
+        <div className="flex items-center gap-inner">
           <Button variant="outline" size="icon" aria-label="Previous year" onClick={() => setYear(year - 1)}><ChevronLeft /></Button>
-          <h2 className="min-w-16 text-center text-base font-semibold tabular-nums" aria-live="polite">{year}</h2>
+          <h2 className="min-w-16 text-center text-title-card font-semibold tabular-nums" aria-live="polite">{year}</h2>
           <Button variant="outline" size="icon" aria-label="Next year" onClick={() => setYear(year + 1)}><ChevronRight /></Button>
         </div>
-        <ul className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:ml-auto" aria-label="Legend">
+        <ul className="text-muted-foreground flex flex-wrap items-center gap-x-stack gap-y-inner text-xs sm:ml-auto" aria-label="Legend">
           {(["full", "high", "mid", "low", "none"] as const).map((b) => (
-            <li key={b} className="flex items-center gap-1"><span className={cn("inline-block size-3 rounded-sm", BAND[b].cls)} aria-hidden />{BAND[b].label}</li>
+            <li key={b} className="flex items-center gap-inner"><span className={cn("inline-block size-3 rounded-control", BAND[b].cls)} aria-hidden />{BAND[b].label}</li>
           ))}
         </ul>
       </div>
-      <p className="text-muted-foreground text-sm">Each square is a week. Shifts are made 8 weeks ahead, so later weeks stay empty until then.</p>
+      <p className="text-sm">Each square is a week. Shifts are made 8 weeks ahead, so later weeks stay empty until then.</p>
       {q.isPending ? (
         <Skeleton className="h-64" />
       ) : q.isError ? (
-        <QueryError message="Couldn't load the year." onRetry={() => q.refetch()} className="rounded-lg border" />
+        <QueryError message="Couldn't load the year." onRetry={() => q.refetch()} className="rounded-card border" />
       ) : !q.data.providers.length ? (
-        <EmptyState title={`No shifts in ${year}`} className="rounded-lg border" />
+        <EmptyState title={`No shifts in ${year}`} className="rounded-card border" />
       ) : (
-        <div className="overflow-x-auto rounded-lg border">
+        <div className="overflow-x-auto rounded-card border">
           <table className="border-separate border-spacing-0 text-xs">
             <caption className="sr-only">Coverage by provider and week, {year}</caption>
             <thead>
               <tr>
-                <th scope="col" className="bg-card sticky left-0 z-10 min-w-36 border-b px-2 py-1.5 text-left font-medium">Provider</th>
+                <th scope="col" className="bg-card sticky left-0 z-sticky min-w-36 border-b px-2 py-1.5 text-left font-medium">Provider</th>
                 {q.data.weeks.map((w, i) => {
                   const month = Number(w.slice(5, 7)) - 1;
                   const first = i === 0 || Number(q.data.weeks[i - 1]!.slice(5, 7)) - 1 !== month;
@@ -71,7 +71,7 @@ export function YearView({ onOpenWeek }: { onOpenWeek: (weekStart: string, provi
             <tbody>
               {q.data.providers.map((p) => (
                 <tr key={p.id}>
-                  <th scope="row" className="bg-card sticky left-0 z-10 max-w-44 truncate border-b px-2 py-1 text-left font-medium">{p.name}</th>
+                  <th scope="row" className="bg-card sticky left-0 z-sticky max-w-44 truncate border-b px-2 py-1 text-left font-medium">{p.name}</th>
                   {q.data.weeks.map((w) => {
                     const c = p.cells[w];
                     const band = coverageBand(c);
@@ -84,12 +84,12 @@ export function YearView({ onOpenWeek }: { onOpenWeek: (weekStart: string, provi
                             title={label}
                             aria-label={label}
                             onClick={() => onOpenWeek(w, p.id)}
-                            className="group focus-visible:ring-ring flex size-6 items-center justify-center rounded-sm outline-none focus-visible:ring-2"
+                            className="group flex size-6 items-center justify-center rounded-control"
                           >
-                            <span aria-hidden className={cn("block size-4 rounded-sm group-hover:scale-110", BAND[band].cls, w === thisWeek && "ring-foreground/60 ring-1")} />
+                            <span aria-hidden className={cn("block size-4 rounded-control group-hover:scale-110", BAND[band].cls, w === thisWeek && "ring-foreground/60 ring-1")} />
                           </button>
                         ) : (
-                          <span className="flex size-6 items-center justify-center" aria-hidden><span className={cn("block size-4 rounded-sm", BAND.none.cls, w === thisWeek && "ring-foreground/60 ring-1")} /></span>
+                          <span className="flex size-6 items-center justify-center" aria-hidden><span className={cn("block size-4 rounded-control", BAND.none.cls, w === thisWeek && "ring-foreground/60 ring-1")} /></span>
                         )}
                       </td>
                     );

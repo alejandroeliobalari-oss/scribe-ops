@@ -36,7 +36,7 @@ export function SettingsPage() {
       {team && <CoverCard />}
       {settings && (
         <section className="space-y-4">
-          <h2 id="schedule" className="scroll-mt-6 text-base font-semibold">Schedule</h2>
+          <h2 id="schedule" className="scroll-mt-6 text-title-section font-semibold">Schedule</h2>
           <ScheduleSettingsCard />
           <DivisionSettingsCard />
           <CoverageSettingsCard />
@@ -50,37 +50,37 @@ export function SettingsPage() {
       {settings && <EmailSettingsSection />}
       {settings && (
         <section className="space-y-4">
-          <h2 id="automation" className="scroll-mt-6 text-base font-semibold">Automation</h2>
+          <h2 id="automation" className="scroll-mt-6 text-title-section font-semibold">Automation</h2>
           <RulesCard />
         </section>
       )}
       {settings && (
         <section className="space-y-4">
-          <h2 id="security" className="scroll-mt-6 text-base font-semibold">Security</h2>
+          <h2 id="security" className="scroll-mt-6 text-title-section font-semibold">Security</h2>
           <SecuritySettingsSection />
         </section>
       )}
       {settings && (
         <section className="space-y-4">
-          <h2 id="messaging" className="scroll-mt-6 text-base font-semibold">Notifications and messaging</h2>
+          <h2 id="messaging" className="scroll-mt-6 text-title-section font-semibold">Notifications and messaging</h2>
           <MessagingSettingsCard />
         </section>
       )}
       {settings && (
         <section className="space-y-4">
-          <h2 id="scribe-portal" className="scroll-mt-6 text-base font-semibold">Scribe portal</h2>
+          <h2 id="scribe-portal" className="scroll-mt-6 text-title-section font-semibold">Scribe portal</h2>
           <PortalSettingsCard />
         </section>
       )}
       {settings && (
         <section className="space-y-4">
-          <h2 id="reports" className="scroll-mt-6 text-base font-semibold">Reports</h2>
+          <h2 id="reports" className="scroll-mt-6 text-title-section font-semibold">Reports</h2>
           <ReportSettingsCard />
         </section>
       )}
       {settings && (
         <section className="space-y-4">
-          <h2 id="assistant" className="scroll-mt-6 text-base font-semibold">Assistant</h2>
+          <h2 id="assistant" className="scroll-mt-6 text-title-section font-semibold">Assistant</h2>
           <AssistantSettingsCard />
         </section>
       )}

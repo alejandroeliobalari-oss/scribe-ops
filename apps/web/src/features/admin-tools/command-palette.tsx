@@ -169,7 +169,7 @@ export function CommandPalette({ open, onOpenChange, extras = [] }: { open: bool
         aria-selected={i === active}
         onMouseMove={() => setActive(i)}
         onClick={() => it.run()}
-        className={cn("flex cursor-pointer items-center gap-2.5 rounded-md px-3 py-2 text-sm", i === active && "bg-accent")}
+        className={cn("flex cursor-pointer items-center gap-stack rounded-control px-3 py-2 text-sm", i === active && "bg-accent")}
       >
         <it.icon className="text-muted-foreground size-4 shrink-0" aria-hidden />
         <span className="min-w-0 flex-1 truncate">{it.label}</span>
@@ -182,8 +182,8 @@ export function CommandPalette({ open, onOpenChange, extras = [] }: { open: bool
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange} dirty={false} data-command-palette aria-label="Search and commands" className="sm:mt-[12vh] sm:mb-auto sm:max-w-xl">
-        <div className="-m-1 grid gap-2">
-          <div className="flex items-center gap-2 border-b pr-8 pb-2">
+        <div className="-m-1 grid gap-stack">
+          <div className="flex items-center gap-stack border-b pr-8 pb-2">
             <Search className="text-muted-foreground size-4 shrink-0" aria-hidden />
             <input
               ref={inputRef}
@@ -220,7 +220,7 @@ export function SearchButton({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring/50 mb-2 flex h-8 w-full items-center gap-2 rounded-md border px-2.5 text-sm outline-none focus-visible:ring-[3px]"
+      className="text-muted-foreground hover:bg-accent hover:text-foreground mb-2 flex h-8 w-full items-center gap-stack rounded-control border px-2.5 text-sm"
     >
       <Search className="size-4" aria-hidden />
       <span className="flex-1 text-left">Search</span>

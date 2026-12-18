@@ -45,7 +45,7 @@ const EMPTY_EVAL = () => ({ auditedOn: todayLocal(), score: "", charts: "", prov
 /** One QAA item: its sheet number, label and an infraction count. */
 function QaaItemInput({ id, n, label, value, onChange }: { id: string; n: number; label: string; value: number; onChange: (v: number) => void }) {
   return (
-    <li className="flex items-center justify-between gap-3 py-1.5">
+    <li className="flex items-center justify-between gap-stack py-1.5">
       <Label htmlFor={`qaa-${id}`} className="text-sm leading-snug font-normal">
         <span className="text-muted-foreground tabular-nums">{n}.</span> {label}
       </Label>
@@ -97,14 +97,14 @@ export function QualitySection({ scribeId }: { scribeId: string }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex flex-wrap items-center gap-2">
+        <CardTitle className="flex flex-wrap items-center gap-stack">
           QAA Evals
           {summary.belowTarget && <Badge variant="warning">Below target</Badge>}
         </CardTitle>
         <CardDescription>Monthly chart audits: charts reviewed and infractions found, plus provider ratings. Only managers see this.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-stack text-sm">
           {audits[0] && (
             <div>
               <div className="text-muted-foreground text-xs">Last eval</div>
@@ -126,7 +126,7 @@ export function QualitySection({ scribeId }: { scribeId: string }) {
           {ratings.length > 0 && (
             <div>
               <div className="text-muted-foreground text-xs">Providers</div>
-              <div className="flex items-center gap-1 font-semibold tabular-nums">
+              <div className="flex items-center gap-inner font-semibold tabular-nums">
                 <Star className="fill-warning text-warning size-4" aria-hidden />
                 {Math.round((ratings.reduce((n, r) => n + r.rating, 0) / ratings.length) * 10) / 10} / 5
               </div>
@@ -136,7 +136,7 @@ export function QualitySection({ scribeId }: { scribeId: string }) {
 
         {open ? (
           <form
-            className="space-y-3 rounded-md border p-3"
+            className="space-y-3 rounded-control border p-3"
             aria-label="New QAA Eval"
             onSubmit={(e) => {
               e.preventDefault();
@@ -150,7 +150,7 @@ export function QualitySection({ scribeId }: { scribeId: string }) {
               });
             }}
           >
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-stack sm:grid-cols-2">
               <div className="space-y-1">
                 <Label htmlFor="audit-charts">Charts reviewed</Label>
                 <Input id="audit-charts" type="number" inputMode="numeric" required min={1} max={500} value={form.charts} onChange={(e) => setForm({ ...form, charts: e.target.value })} />
@@ -162,7 +162,7 @@ export function QualitySection({ scribeId }: { scribeId: string }) {
             </div>
             <p className="text-muted-foreground text-xs">Count each infraction. Leave the rest at 0.</p>
             {QAA_CATEGORIES.map((cat) => (
-              <fieldset key={cat} className="rounded-md border px-3 pt-1 pb-2">
+              <fieldset key={cat} className="rounded-control border px-3 pt-1 pb-2">
                 <legend className="px-1 text-sm font-medium">{QAA_CATEGORY_LABELS[cat]}</legend>
                 <ul className="divide-y">
                   {QAA_ITEMS.filter((i) => i.category === cat).map((i) => (
@@ -171,11 +171,11 @@ export function QualitySection({ scribeId }: { scribeId: string }) {
                 </ul>
               </fieldset>
             ))}
-            <div className="flex items-center justify-between rounded-md bg-muted/60 px-3 py-2 text-sm" aria-live="polite">
+            <div className="flex items-center justify-between rounded-control bg-muted/60 px-3 py-2 text-sm" aria-live="polite">
               <span className="font-medium">Total infractions</span>
               <span className="font-semibold tabular-nums">{total}</span>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-stack sm:grid-cols-2">
               <div className="space-y-1">
                 <Label htmlFor="audit-score">Score (optional) {settings.qualityScale === "percent" ? "0 to 100" : "1 to 5"}</Label>
                 <Input
@@ -206,7 +206,7 @@ export function QualitySection({ scribeId }: { scribeId: string }) {
               <NoPatientInfo value={form.note} />
               <Textarea id="audit-note" rows={2} maxLength={280} value={form.note} placeholder="e.g. Review of systems missed twice; strong HPI" onChange={(e) => setForm({ ...form, note: e.target.value })} />
             </div>
-            <div className="flex gap-2">
+            <div className="flex gap-stack">
               <Button type="submit" size="sm" disabled={add.isPending || !form.charts}>
                 Save eval
               </Button>
@@ -226,10 +226,10 @@ export function QualitySection({ scribeId }: { scribeId: string }) {
             {audits.slice(0, 10).map((a) => {
               const found = Object.entries(a.counts).filter(([, v]) => v > 0);
               return (
-                <li key={a.id} className="flex items-start justify-between gap-2 py-2">
+                <li key={a.id} className="flex items-start justify-between gap-stack py-2">
                   <div className="min-w-0">
                     <div>
-                      <span className={a.deficiencies > 0 ? "text-destructive font-medium tabular-nums" : "font-medium tabular-nums"}>
+                      <span className={a.deficiencies > 0 ? "text-warning-foreground font-medium tabular-nums" : "font-medium tabular-nums"}>
                         {a.deficiencies === 0 ? "No deficiencies" : `${a.deficiencies} ${a.deficiencies === 1 ? "deficiency" : "deficiencies"}`}
                       </span>
                       <span className="text-muted-foreground">
@@ -261,7 +261,7 @@ export function QualitySection({ scribeId }: { scribeId: string }) {
         )}
         {ratings.length > 0 && (
           <div className="space-y-1">
-            <h3 className="text-sm font-medium">Provider ratings</h3>
+            <h3 className="text-title-card font-semibold">Provider ratings</h3>
             <ul className="divide-y text-sm">
               {ratings.slice(0, 8).map((r) => (
                 <li key={r.id} className="py-1.5">
@@ -304,7 +304,7 @@ export function CoachingSection({ scribeId }: { scribeId: string }) {
           <Label htmlFor={`goal-${scribeId}`}>New goal</Label>
           <NoPatientInfo value={goal} />
           <Input id={`goal-${scribeId}`} value={goal} maxLength={200} placeholder="e.g. Close every chart before leaving the clinic" onChange={(e) => setGoal(e.target.value)} />
-          <div className="flex flex-wrap items-end gap-2">
+          <div className="flex flex-wrap items-end gap-stack">
             <div className="space-y-1">
               <Label htmlFor={`goal-date-${scribeId}`}>Follow up on</Label>
               <Input id={`goal-date-${scribeId}`} type="date" value={followUpOn} min={todayLocal()} onChange={(e) => setFollowUpOn(e.target.value)} className="w-44" />
@@ -342,7 +342,7 @@ export function TrainingSection({ scribeId, canEdit }: { scribeId: string; canEd
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
+        <CardTitle className="flex items-center gap-stack">
           <GraduationCap className="size-4" aria-hidden /> Training
         </CardTitle>
         <CardDescription>Sign-offs from their trainers, and whether they train others.</CardDescription>
@@ -352,7 +352,7 @@ export function TrainingSection({ scribeId, canEdit }: { scribeId: string; canEd
           <ul className="divide-y text-sm">
             {list.slice(0, 8).map((s) => (
               <li key={s.shiftId} className="py-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-stack">
                   <span>
                     {formatDay(s.startsAt.slice(0, 10))} · {s.providerName} · with {s.trainerName}
                   </span>
@@ -370,14 +370,14 @@ export function TrainingSection({ scribeId, canEdit }: { scribeId: string; canEd
           </ul>
         )}
         {canEdit && (
-          <fieldset className="space-y-2 rounded-md border p-3">
+          <fieldset className="space-y-2 rounded-control border p-3">
             <legend className="px-1 text-sm font-medium">Trains others</legend>
-            <div className="flex flex-wrap items-end gap-3">
+            <div className="flex flex-wrap items-end gap-stack">
               <div className="space-y-1">
                 <Label htmlFor={`max-${scribeId}`}>Trainees at once</Label>
                 <Input id={`max-${scribeId}`} type="number" min={1} max={10} className="w-24" value={max ?? me?.maxTrainees ?? 1} onChange={(e) => setMax(Number(e.target.value) || 1)} />
               </div>
-              <div role="group" aria-label="Days they can train" className="flex flex-wrap gap-1">
+              <div role="group" aria-label="Days they can train" className="flex flex-wrap gap-inner">
                 {WEEK_ORDER.map((d) => (
                   <Button
                     key={d}
@@ -393,7 +393,7 @@ export function TrainingSection({ scribeId, canEdit }: { scribeId: string; canEd
               </div>
             </div>
             <p className="text-muted-foreground text-xs">No days picked means any day.{me ? ` Training ${me.currentTrainees} now.` : ""}</p>
-            <div className="flex gap-2">
+            <div className="flex gap-stack">
               <Button size="sm" disabled={save.isPending} onClick={() => save.mutate(undefined, { onSuccess: () => toast(me ? "Saved" : "Added as a trainer"), onError: (e) => toast(errText(e)) })}>
                 {me ? "Save" : "Make a trainer"}
               </Button>

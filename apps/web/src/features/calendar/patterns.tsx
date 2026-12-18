@@ -50,11 +50,11 @@ export function PatternsPanel({ lookups }: { lookups: CalendarLookups }) {
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-muted-foreground max-w-prose text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-stack">
+        <p className="max-w-reading text-sm">
           Each regular schedule repeats weekly, every few weeks, or on set weeks of the month (like the 2nd Tuesday), and creates shifts {GENERATION_WEEKS} weeks ahead. Edit single shifts on the calendar.
         </p>
-        <div className="flex gap-2">
+        <div className="flex gap-stack">
           <Button variant="outline" onClick={() => generate.mutate()} loading={generate.isPending} title="Create any missing shifts from every regular schedule">
             <RefreshCw /> Generate shifts now
           </Button>
@@ -64,7 +64,7 @@ export function PatternsPanel({ lookups }: { lookups: CalendarLookups }) {
         </div>
       </div>
       {notice && (
-        <p className="bg-success/10 text-success rounded-md px-3 py-2 text-sm" role="status">{notice}</p>
+        <p className="bg-success/10 text-success rounded-control px-3 py-2 text-sm" role="status">{notice}</p>
       )}
 
       <Card className="py-0">
@@ -97,7 +97,7 @@ export function PatternsPanel({ lookups }: { lookups: CalendarLookups }) {
                       <td className="px-4 py-2">{p.siteName}</td>
                       <td className="px-4 py-2">{describeRepeat(p)}</td>
                       <td className="px-4 py-2 whitespace-nowrap">{time12(p.startTime)} – {time12(p.endTime)}</td>
-                      <td className="px-4 py-2">{p.scribeName ?? <Badge variant="warning">Open</Badge>}</td>
+                      <td className="px-4 py-2">{p.scribeName ?? <Badge variant="open">Open</Badge>}</td>
                       <td className="text-muted-foreground px-4 py-2 whitespace-nowrap">
                         {formatDay(p.validFrom, { month: "short", day: "numeric", year: "numeric" })}
                         {p.validUntil ? ` – ${formatDay(p.validUntil, { month: "short", day: "numeric", year: "numeric" })}` : " onward"}

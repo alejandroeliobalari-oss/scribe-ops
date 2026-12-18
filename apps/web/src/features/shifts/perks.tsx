@@ -29,7 +29,7 @@ export function ShiftPerks({ s, personalFrom }: { s: PerkFields; personalFrom?: 
         </Badge>
       )}
       {personal && (
-        <Badge variant="outline" className="border-dashed border-amber-500/70 text-amber-800 dark:text-amber-300" title="Paid by the scribe personally, not by the company">
+        <Badge variant="outline" className="border-dashed border-warning/70 text-warning-foreground" title="Paid by the scribe personally, not by the company">
           <HandCoins /> {personal}
         </Badge>
       )}
@@ -64,7 +64,7 @@ export const hasPerks = (s: PerkFields) =>
 export function PostNote({ note }: { note: string | null | undefined }) {
   if (!note) return null;
   return (
-    <p className="text-muted-foreground mt-1 flex items-start gap-1.5 text-xs">
+    <p className="text-muted-foreground mt-1 flex items-start gap-inner text-xs">
       <MessageSquareText className="mt-px size-3.5 shrink-0" aria-hidden /> {note}
     </p>
   );

@@ -26,7 +26,7 @@ export function AskRoster() {
         <form
           role="search"
           aria-label="Ask Roster"
-          className="flex gap-2"
+          className="flex gap-stack"
           onSubmit={(e) => {
             e.preventDefault();
             run(question);
@@ -41,14 +41,14 @@ export function AskRoster() {
           </Button>
         </form>
         {!a && !asked.isPending && (
-          <div className="flex flex-wrap gap-1.5" aria-label="Example questions">
+          <div className="flex flex-wrap gap-inner" aria-label="Example questions">
             {ASK_EXAMPLES.map((q) => (
               <Button
                 key={q}
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-7 rounded-full text-xs font-normal"
+                className="h-7 rounded-pill text-xs font-normal"
                 onClick={() => {
                   setQuestion(q);
                   run(q);
@@ -65,14 +65,14 @@ export function AskRoster() {
             {a.heading && <p className="text-muted-foreground text-xs font-medium">{a.heading}</p>}
             <p className="text-sm font-medium">{a.answer}</p>
             {a.byAi && (
-              <p className="text-muted-foreground flex items-center gap-1 text-[0.6875rem]">
+              <p className="text-muted-foreground flex items-center gap-inner text-xs">
                 <Sparkles className="size-3" aria-hidden /> Worded by AI from Roster's numbers: {a.facts}
               </p>
             )}
             {a.rows.length > 0 && (
-              <ul className="divide-y rounded-md border text-sm" aria-label="Answer details">
+              <ul className="divide-y rounded-control border text-sm" aria-label="Answer details">
                 {a.rows.map((r) => (
-                  <li key={r.id} className="flex flex-wrap items-baseline justify-between gap-x-3 px-3 py-1.5">
+                  <li key={r.id} className="flex flex-wrap items-baseline justify-between gap-x-stack px-3 py-1.5">
                     {r.link ? (
                       <Link to={r.link} className="font-medium hover:underline">
                         {r.title}

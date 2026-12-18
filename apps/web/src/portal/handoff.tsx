@@ -47,7 +47,7 @@ function TipEditor({ providerId, providerName, mine, onDone }: { providerId: str
           <AlertDescription>{hubError(saveTip.error ?? removeTip.error)}</AlertDescription>
         </Alert>
       )}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-stack">
         <Button type="submit" size="sm" disabled={body.trim().length < 3} loading={saveTip.isPending}>
           Save tip
         </Button>
@@ -68,7 +68,7 @@ function TipList({ notes }: { notes: HandoffNoteView[] }) {
   return (
     <ul className="space-y-1.5">
       {notes.map((n) => (
-        <li key={n.id} className="bg-muted/50 rounded-md px-3 py-2 text-sm">
+        <li key={n.id} className="bg-muted/50 rounded-control px-3 py-2 text-sm">
           <p className="break-words whitespace-pre-line">{n.body}</p>
           <p className="text-muted-foreground mt-0.5 text-xs">
             {n.mine ? "You" : n.authorName}
@@ -92,8 +92,8 @@ export function ProviderTips({ providerId, providerName }: { providerId: string 
   const mine = q.data.find((n) => n.mine) ?? null;
   return (
     <div className="space-y-1.5">
-      <div className="flex items-center gap-1.5 text-xs font-medium">
-        <Lightbulb className="size-3.5 text-amber-500" aria-hidden /> Tips from other scribes
+      <div className="flex items-center gap-inner text-xs font-medium">
+        <Lightbulb className="size-3.5 text-warning" aria-hidden /> Tips from other scribes
       </div>
       {q.data.length === 0 && !editing && <p className="text-muted-foreground text-xs">No tips yet. After your shift, leave one for the next scribe.</p>}
       {q.data.length > 0 && <TipList notes={q.data} />}
@@ -113,12 +113,12 @@ export function MyTipsSection() {
   const q = useMyTipProviders();
   const [open, setOpen] = useState<string | null>(null);
   if (q.isPending) return <Skeleton className="h-20" />;
-  if (!q.data?.length) return <p className="text-muted-foreground text-sm">Once you've worked with a provider, you can leave a tip for the next scribe here.</p>;
+  if (!q.data?.length) return <p className="text-sm">Once you've worked with a provider, you can leave a tip for the next scribe here.</p>;
   return (
     <ul className="divide-y text-sm">
       {q.data.map((p) => (
         <li key={p.providerId} className="space-y-1.5 py-2">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-stack">
             <div className="min-w-0">
               <div className="truncate font-medium">{p.providerName}</div>
               {p.note ? (

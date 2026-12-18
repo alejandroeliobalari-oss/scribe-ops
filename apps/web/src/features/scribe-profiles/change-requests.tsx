@@ -34,11 +34,11 @@ export function requestError(e: unknown): string {
 /** "Phone: None → 555-0123" as a small table. */
 export function ChangeLines({ lines }: { lines: ScribeChangeLine[] }) {
   return (
-    <dl className="grid gap-1.5 text-sm">
+    <dl className="grid gap-inner text-sm">
       {lines.map((l) => (
-        <div key={l.field} className="grid gap-x-3 sm:grid-cols-[9rem_minmax(0,1fr)]">
+        <div key={l.field} className="grid gap-x-stack sm:grid-cols-[9rem_minmax(0,1fr)]">
           <dt className="text-muted-foreground">{l.label}</dt>
-          <dd className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <dd className="flex min-w-0 flex-wrap items-center gap-inner">
             <span className="text-muted-foreground line-through decoration-1">{l.from}</span>
             <ArrowRight className="text-muted-foreground size-3.5 shrink-0" aria-label="becomes" />
             <span className="font-medium">{l.to}</span>
@@ -74,7 +74,7 @@ export function SendChangeRequestDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange} aria-labelledby="scq-title">
       <form
-        className="grid gap-4"
+        className="grid gap-group"
         onSubmit={(e) => {
           e.preventDefault();
           onSend(note.trim());
@@ -85,7 +85,7 @@ export function SendChangeRequestDialog({
           <DialogDescription>{scribeName} is in another division. {approvers} approves or declines it; nothing changes until then.</DialogDescription>
         </DialogHeader>
         <ChangeLines lines={lines} />
-        <div className="grid gap-1.5">
+        <div className="grid gap-inner">
           <Label htmlFor="scq-note">Why (optional)</Label>
           <Textarea id="scq-note" rows={3} placeholder="e.g. Trained at Central ED last week." value={note} onChange={(e) => setNote(e.target.value)} />
         </div>
@@ -124,10 +124,10 @@ export function ChangeRequestCard({ request: r, showScribe = true }: { request: 
   const s = STATUS[r.status];
   return (
     <Card className="py-0" data-testid="change-request">
-      <CardContent className="grid gap-3 px-4 py-3">
-        <div className="flex flex-wrap items-start justify-between gap-2">
+      <CardContent className="grid gap-stack px-4 py-3">
+        <div className="flex flex-wrap items-start justify-between gap-stack">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2 font-medium">
+            <div className="flex flex-wrap items-center gap-stack font-medium">
               {showScribe ? (
                 <Link to={`/scribes/${r.scribeId}`} className="hover:underline">
                   {r.scribeName}
@@ -147,7 +147,7 @@ export function ChangeRequestCard({ request: r, showScribe = true }: { request: 
             </p>
           </div>
           {r.canDecide && !declining && (
-            <div className="flex gap-2">
+            <div className="flex gap-stack">
               <Button
                 size="sm"
                 loading={decide.isPending && decide.variables?.approve}
@@ -167,7 +167,7 @@ export function ChangeRequestCard({ request: r, showScribe = true }: { request: 
           )}
         </div>
         <ChangeLines lines={r.lines} />
-        {r.note && <p className="bg-muted/50 rounded-md px-3 py-2 text-sm">“{r.note}”</p>}
+        {r.note && <p className="bg-muted/50 rounded-control px-3 py-2 text-sm">“{r.note}”</p>}
         {r.decidedBy && r.status !== "withdrawn" && (
           <p className="text-muted-foreground text-xs">
             {r.status === "approved" ? "Approved" : "Declined"} by {r.decidedBy.name}
@@ -177,7 +177,7 @@ export function ChangeRequestCard({ request: r, showScribe = true }: { request: 
         )}
         {declining && (
           <form
-            className="grid gap-2"
+            className="grid gap-stack"
             onSubmit={(e) => {
               e.preventDefault();
               decide.mutate({ id: r.id, approve: false, note: note.trim() }, { onSuccess: () => (toast("Declined. Nothing changed."), setDeclining(false)) });
@@ -186,7 +186,7 @@ export function ChangeRequestCard({ request: r, showScribe = true }: { request: 
             <Label htmlFor={`decline-${r.id}`}>Tell {r.requestedBy.name} why (optional)</Label>
             <Textarea id={`decline-${r.id}`} rows={2} autoFocus value={note} onChange={(e) => setNote(e.target.value)} />
             <NoPatientInfo value={note} />
-            <div className="flex gap-2">
+            <div className="flex gap-stack">
               <Button type="submit" size="sm" variant="destructive" loading={decide.isPending}>
                 Decline
               </Button>

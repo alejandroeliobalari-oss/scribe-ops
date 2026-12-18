@@ -67,7 +67,7 @@ export function ProvidersPage() {
         }
         actions={
           canEdit ? (
-            <div className="flex gap-2">
+            <div className="flex gap-stack">
               <ExportButton dataset="providers" />
               <SheetButton />
               <Button onClick={() => (setSelection({ mode: "new" }), revealEditor())}>
@@ -75,14 +75,14 @@ export function ProvidersPage() {
               </Button>
             </div>
           ) : (
-            <div className="flex gap-2">
+            <div className="flex gap-stack">
               <ExportButton dataset="providers" />
               <SuggestChangeButton target={{ about: "other" }} />
             </div>
           )
         }
       />
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-stack">
         <SearchInput value={q} onChange={setQ} placeholder="Search name, email or specialty" />
         <NativeSelect aria-label="Filter by site" className="w-full sm:w-48" value={siteFilter} onChange={(e) => setSiteFilter(e.target.value)}>
           <option value="">All sites</option>
@@ -99,7 +99,7 @@ export function ProvidersPage() {
         )}
       </div>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_400px]">
+      <div className="grid items-start gap-group lg:grid-cols-[minmax(0,1fr)_400px]">
         <Card className="py-0">
           <CardContent className="px-0">
             {providers.isPending ? (
@@ -134,7 +134,7 @@ export function ProvidersPage() {
                       {...rowProps(selected?.id === p.id, () => (setSelection({ mode: "edit", id: p.id }), revealEditor()), `Edit ${p.name}`)}
                     >
                       <TableCell>
-                        <div className="flex items-center gap-2 font-medium">
+                        <div className="flex items-center gap-stack font-medium">
                           {p.name}
                           {notInSheet.data?.has(p.id) && <NotInSheetBadge />}
                         </div>
@@ -149,7 +149,7 @@ export function ProvidersPage() {
                       <TableCell className="max-w-48 truncate" title={siteNames(sites.data, p.siteIds)}>{siteNames(sites.data, p.siteIds)}</TableCell>
                       <TableCell className="text-right">
                         {p.documentCount > 0 && (
-                          <span className="text-muted-foreground inline-flex items-center gap-1 text-xs" aria-label={`${p.documentCount} documents`}>
+                          <span className="text-muted-foreground inline-flex items-center gap-inner text-xs" aria-label={`${p.documentCount} documents`}>
                             <Paperclip className="size-3" aria-hidden />
                             {p.documentCount}
                           </span>
@@ -256,20 +256,20 @@ function ProviderForm({ provider, onDone }: { provider?: DirectoryProvider; onDo
       </CardHeader>
       <CardContent>
         <form
-          className="grid gap-3"
+          className="grid gap-stack"
           onSubmit={(e) => {
             e.preventDefault();
             save.mutate();
           }}
         >
-          <fieldset disabled={!canEdit} className="grid gap-3">
+          <fieldset disabled={!canEdit} className="grid gap-stack">
           <Field label="Name" htmlFor="p-name">
             <Input id="p-name" required autoFocus={!provider} autoComplete="off" placeholder="Dr. Avery Lin" value={form.name} onChange={(e) => set("name", e.target.value)} />
           </Field>
           <Field label="Specialty" htmlFor="p-spec">
             <Input id="p-spec" placeholder="Emergency medicine" value={form.specialty} onChange={(e) => set("specialty", e.target.value)} />
           </Field>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-stack">
             <Field label="Language needed" htmlFor="p-lang">
               <Input id="p-lang" placeholder="e.g. Spanish" maxLength={40} value={form.language} onChange={(e) => set("language", e.target.value)} />
             </Field>
@@ -282,7 +282,7 @@ function ProviderForm({ provider, onDone }: { provider?: DirectoryProvider; onDo
             </Field>
             <p className="text-muted-foreground col-span-2 -mt-1 text-xs">Shown to scribes on every shift with this provider. Information only: it never stops anyone from picking up.</p>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-stack">
             <Field label="Email" htmlFor="p-email" className="col-span-2">
               <Input id="p-email" type="email" aria-describedby="p-email-hint" value={form.email} onChange={(e) => set("email", e.target.value)} />
               <p id="p-email-hint" className="text-muted-foreground text-xs">Provider Notices go here.</p>
@@ -314,7 +314,7 @@ function ProviderForm({ provider, onDone }: { provider?: DirectoryProvider; onDo
               <SuggestChangeButton target={{ about: "provider", providerId: provider.id, name: provider.name }} />
             </div>
           )}
-          {canEdit && <div className="flex items-center gap-2">
+          {canEdit && <div className="flex items-center gap-stack">
             <Button type="submit" loading={save.isPending}>
               {provider ? "Save changes" : "Add provider"}
             </Button>
@@ -345,7 +345,7 @@ function ProviderForm({ provider, onDone }: { provider?: DirectoryProvider; onDo
         {provider && (
           <>
             <Separator className="my-4" />
-            <div className="grid gap-3">
+            <div className="grid gap-stack">
               <div>
                 <div className="text-sm font-medium">Preference Documents</div>
                 <p className="text-muted-foreground text-xs">Scribes with shifts for this provider can view these.</p>

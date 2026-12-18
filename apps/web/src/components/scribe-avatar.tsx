@@ -12,7 +12,7 @@ export function ScribeAvatar({ name, photoUrl, size = "md", className }: { name:
   const [broken, setBroken] = useState(false);
   const dim = size === "sm" ? "size-8 text-xs" : size === "lg" ? "size-20 text-xl" : "size-10 text-sm";
   return (
-    <span aria-hidden className={cn("bg-muted text-muted-foreground inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold", dim, className)}>
+    <span aria-hidden className={cn("bg-avatar text-avatar-foreground inline-flex shrink-0 items-center justify-center overflow-hidden rounded-pill font-semibold", dim, className)}>
       {photoUrl && !broken ? (
         <img src={`${API_URL}${photoUrl}`} alt="" loading="lazy" decoding="async" className="size-full object-cover" onError={() => setBroken(true)} />
       ) : (

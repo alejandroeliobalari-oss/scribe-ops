@@ -33,7 +33,7 @@ import { NoPatientInfo } from "@/components/no-patient-info";
 import { PageHeader } from "@/components/placeholder-page";
 import { useToast } from "@/components/toast";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
+import { Badge, timeOffStatusVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -76,7 +76,7 @@ export function TimeOffPage() {
           <RequestForm schedule={schedule.data ?? []} />
           <section className="space-y-2">
             <BlackoutList />
-            <h2 className="text-sm font-semibold">{t("My requests")}</h2>
+            <h2 className="text-title-card font-semibold">{t("My requests")}</h2>
             {requests.isPending ? (
               <Skeleton className="h-20" />
             ) : requests.isError ? (
@@ -84,7 +84,7 @@ export function TimeOffPage() {
                 <QueryError message={t("Couldn't load your requests.")} onRetry={() => requests.refetch()} />
               </Card>
             ) : !requests.data.length ? (
-              <p className="text-muted-foreground text-sm">{t("No upcoming time off.")}</p>
+              <p className="text-sm">{t("No upcoming time off.")}</p>
             ) : (
               requests.data.map((r) => <RequestCard key={r.id} r={r} schedule={schedule.data ?? []} />)
             )}
@@ -192,7 +192,7 @@ function RequestForm({ schedule }: { schedule: PortalShift[] }) {
     <Card>
       <CardContent>
         <form onSubmit={submit} className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-stack sm:grid-cols-2">
             <div className="space-y-1">
               <Label htmlFor="to-start">{t("First day off")}</Label>
               <Input id="to-start" type="date" min={today} value={start} onChange={(e) => setStart(e.target.value)} />
@@ -207,12 +207,12 @@ function RequestForm({ schedule }: { schedule: PortalShift[] }) {
 
           {oneDay && (
             <div className="space-y-2">
-              <label className="flex items-center gap-2 text-sm">
+              <label className="flex items-center gap-stack text-sm">
                 <Checkbox checked={partial} onChange={(e) => setPartial(e.target.checked)} />
                 {t("Only part of the day")}
               </label>
               {partial && (
-                <div className="grid grid-cols-2 gap-3 sm:max-w-sm">
+                <div className="grid grid-cols-2 gap-stack sm:max-w-sm">
                   <div className="space-y-1">
                     <Label htmlFor="to-from-time">{t("From")}</Label>
                     <Input id="to-from-time" type="time" value={fromTime} onChange={(e) => setFromTime(e.target.value)} />
@@ -297,20 +297,20 @@ function RequestForm({ schedule }: { schedule: PortalShift[] }) {
                   : t("You have no shifts on {range}.", { range: range(start, last) })}
               </div>
               {affected.map((s) => (
-                <div key={s.id} className="space-y-2 rounded-lg border p-3">
+                <div key={s.id} className="space-y-2 rounded-card border p-3">
                   <div>
                     <div className="text-sm font-medium tabular-nums">{fmtShiftWhen(locale, s)}</div>
                     <div className="text-muted-foreground text-xs">
                       {s.providerName} · {s.siteName}
                     </div>
-                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    <div className="mt-1.5 flex flex-wrap gap-inner">
                       <ShiftPerks s={{ ...s, personalIncentiveCents: null }} />
                       <CoverageHint impact={preview.data} shiftId={s.id} />
                     </div>
                   </div>
                   {notice === "short" && !leave && (
-                    <div className="grid gap-2 sm:grid-cols-[auto_8rem_1fr] sm:items-end">
-                      <label className="flex h-9 items-center gap-2 text-sm">
+                    <div className="grid gap-stack sm:grid-cols-[auto_8rem_1fr] sm:items-end">
+                      <label className="flex h-9 items-center gap-stack text-sm">
                         <Checkbox checked={draft(s.id).precharted} onChange={(e) => setDraft(s.id, { precharted: e.target.checked })} />
                         {t("Precharted")}
                       </label>
@@ -403,7 +403,7 @@ function RequestCard({ r, schedule }: { r: TimeOffView; schedule: PortalShift[] 
   return (
     <Card className="py-0">
       <CardContent className="space-y-2 px-4 py-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-stack">
           <div className="font-medium">
             {range(r.startDate, r.endDate)}
             {describeTimes(r.startTime, r.endTime) && (
@@ -413,9 +413,9 @@ function RequestCard({ r, schedule }: { r: TimeOffView; schedule: PortalShift[] 
               </span>
             )}
           </div>
-          <div className="flex gap-1.5">
+          <div className="flex gap-inner">
             <Badge variant={r.notice === "call_out" ? "warning" : "secondary"}>{t(TIME_OFF_KIND_LABEL[r.notice])}</Badge>
-            <Badge variant={r.status === "approved" ? "success" : r.status === "finding_coverage" || r.status === "pending_leave" ? "warning" : "secondary"}>
+            <Badge variant={timeOffStatusVariant(r.status)}>
               {t(TIME_OFF_STATUS_LABEL[r.status])}
             </Badge>
           </div>
@@ -439,22 +439,22 @@ function RequestCard({ r, schedule }: { r: TimeOffView; schedule: PortalShift[] 
             const mine = open.find((o) => o.id === s.id);
             return (
               <li key={s.id} className="text-sm">
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-stack">
                   <span className="tabular-nums">{fmtShiftWhen(locale, s)}</span>
                   <span className="text-muted-foreground text-xs">{s.providerName}</span>
                   {s.coveredBy ? (
                     <Badge variant="success">{t("Covered by {name}", { name: s.coveredBy })}</Badge>
                   ) : r.status === "pending_leave" ? (
-                    <Badge variant="secondary">{t("Pending leave")}</Badge>
+                    <Badge variant="requested">{t("Pending leave")}</Badge>
                   ) : r.notice === "advance" || r.notice === "leave" ? (
                     <Badge variant="secondary">{t("{name} finding coverage", { name: s.coverageOwner ?? "" })}</Badge>
                   ) : (
-                    <Badge variant="warning">{t("Needs coverage")}</Badge>
+                    <Badge variant="open">{t("Needs coverage")}</Badge>
                   )}
                 </div>
                 {mine && (
                   <>
-                    <div className="mt-1 flex flex-wrap gap-1.5">
+                    <div className="mt-1 flex flex-wrap gap-inner">
                       <ShiftPerks s={mine} personalFrom="you" />
                     </div>
                     <PostNote note={mine.postNote} />
@@ -465,7 +465,7 @@ function RequestCard({ r, schedule }: { r: TimeOffView; schedule: PortalShift[] 
           })}
         </ul>
         {(r.status === "finding_coverage" || r.status === "pending_leave") && (
-          <div className="flex flex-wrap gap-2 pt-1">
+          <div className="flex flex-wrap gap-stack pt-1">
             {open.length > 0 && r.status === "finding_coverage" && (
               <Button size="sm" onClick={share}>
                 <Share2 /> {t("Post in group chat")}

@@ -27,7 +27,7 @@ function CoverForm({ onDone, allowOthers }: { onDone?: () => void; allowOthers: 
   const people = managers.data ?? [];
   return (
     <form
-      className="grid gap-3 sm:grid-cols-2"
+      className="grid gap-stack sm:grid-cols-2"
       onSubmit={(e) => {
         e.preventDefault();
         save.mutate(
@@ -43,7 +43,7 @@ function CoverForm({ onDone, allowOthers }: { onDone?: () => void; allowOthers: 
       }}
     >
       {allowOthers && (
-        <div className="grid gap-1 sm:col-span-2">
+        <div className="grid gap-inner sm:col-span-2">
           <Label htmlFor="cover-from">Who's away</Label>
           <NativeSelect id="cover-from" className="w-full" value={from} onChange={(e) => setFrom(e.target.value)}>
             {people.map((p) => (
@@ -54,7 +54,7 @@ function CoverForm({ onDone, allowOthers }: { onDone?: () => void; allowOthers: 
           </NativeSelect>
         </div>
       )}
-      <div className="grid gap-1 sm:col-span-2">
+      <div className="grid gap-inner sm:col-span-2">
         <Label htmlFor="cover-to">Covered by</Label>
         <NativeSelect id="cover-to" className="w-full" required value={to} onChange={(e) => setTo(e.target.value)}>
           <NativeSelectOption value="">Pick a manager</NativeSelectOption>
@@ -67,11 +67,11 @@ function CoverForm({ onDone, allowOthers }: { onDone?: () => void; allowOthers: 
             ))}
         </NativeSelect>
       </div>
-      <div className="grid gap-1">
+      <div className="grid gap-inner">
         <Label htmlFor="cover-start">From</Label>
         <Input id="cover-start" type="date" required value={startsOn} onChange={(e) => setStartsOn(e.target.value)} />
       </div>
-      <div className="grid gap-1">
+      <div className="grid gap-inner">
         <Label htmlFor="cover-end">To</Label>
         <Input id="cover-end" type="date" required min={startsOn} value={endsOn} onChange={(e) => setEndsOn(e.target.value)} />
       </div>
@@ -88,11 +88,11 @@ function CoverForm({ onDone, allowOthers }: { onDone?: () => void; allowOthers: 
 function CoverList() {
   const q = useDelegations();
   const remove = useRemoveDelegation();
-  if (!q.data?.length) return <p className="text-muted-foreground text-sm">No cover set.</p>;
+  if (!q.data?.length) return <p className="text-sm">No cover set.</p>;
   return (
     <ul className="divide-y">
       {q.data.map((d) => (
-        <li key={d.id} className="flex items-center gap-2 py-2 text-sm">
+        <li key={d.id} className="flex items-center gap-stack py-2 text-sm">
           <span className="flex-1">
             <strong>{d.to.name}</strong> covers for <strong>{d.from.name}</strong>, {formatDate(d.startsOn)} to {formatDate(d.endsOn)}
           </span>
@@ -117,7 +117,7 @@ export function CoverDialog({ open, onOpenChange }: { open: boolean; onOpenChang
         <DialogDescription>{EXPLAIN}</DialogDescription>
       </DialogHeader>
       {open && <CoverForm onDone={() => onOpenChange(false)} allowOthers={false} />}
-      <div className="grid gap-1">
+      <div className="grid gap-inner">
         <div className="text-sm font-medium">Current and upcoming</div>
         {open && <CoverList />}
       </div>

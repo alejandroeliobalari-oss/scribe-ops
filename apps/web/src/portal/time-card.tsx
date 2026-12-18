@@ -78,9 +78,9 @@ export function TimeCardPage() {
           <CorrectionForm shifts={q.data.shifts} />
           <PayCalendarSection />
           <section className="space-y-2">
-            <h2 className="text-sm font-semibold">{t("My corrections")}</h2>
+            <h2 className="text-title-card font-semibold">{t("My corrections")}</h2>
             {!q.data.corrections.length ? (
-              <p className="text-muted-foreground text-sm">{t("No corrections yet.")}</p>
+              <p className="text-sm">{t("No corrections yet.")}</p>
             ) : (
               q.data.corrections.map((c) => <CorrectionCard key={c.id} c={c} />)
             )}
@@ -172,7 +172,7 @@ function CorrectionForm({ shifts }: { shifts: TimeCardShift[] }) {
             send.mutate({ shiftId: shift.id, clockIn: f.clockIn, clockOut: f.clockOut, breakMinutes, reason: f.reason, note: f.note.trim() || undefined });
           }}
         >
-          <h2 className="text-sm font-semibold">{t("Send a correction")}</h2>
+          <h2 className="text-title-card font-semibold">{t("Send a correction")}</h2>
           <div className="space-y-1">
             <Label htmlFor="tc-shift">{t("Shift")}</Label>
             <NativeSelect id="tc-shift" className="w-full" required value={shiftId} onChange={(e) => setShiftId(e.target.value)}>
@@ -207,7 +207,7 @@ function CorrectionForm({ shifts }: { shifts: TimeCardShift[] }) {
           )}
           {shift && (
             <>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-3 gap-stack">
                 <div className="space-y-1">
                   <Label htmlFor="tc-in">{t("Clocked in")}</Label>
                   <Input id="tc-in" type="time" required value={f.clockIn} onChange={(e) => setF({ ...f, clockIn: e.target.value })} />
@@ -272,10 +272,10 @@ function CorrectionCard({ c }: { c: TimeCardCorrectionView }) {
   return (
     <Card className="py-0">
       <CardContent className="space-y-1.5 px-4 py-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-stack">
           <div className="font-medium">{day(locale, c.workDate)}</div>
-          <div className="flex gap-1.5">
-            {c.late && <Badge variant="warning">{t("Late")}</Badge>}
+          <div className="flex gap-inner">
+            {c.late && <Badge variant="late">{t("Late")}</Badge>}
             <Badge variant={c.status === "approved" ? "success" : c.status === "pending" ? "secondary" : c.status === "denied" ? "destructive" : "outline"}>
               {c.status === "approved" ? <CheckCircle2 /> : null}
               {t(TIME_CARD_STATUS_LABEL[c.status])}

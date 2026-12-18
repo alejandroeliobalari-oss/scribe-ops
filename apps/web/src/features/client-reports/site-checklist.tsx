@@ -30,25 +30,25 @@ export function SiteChecklistCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
+        <CardTitle className="flex items-center gap-stack">
           <ClipboardCheck className="size-4" aria-hidden /> New site checklist
         </CardTitle>
         <CardDescription>Get these ready before the first shift at a new site. Senior roles get a reminder two weeks before if anything is missing.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {shown.length === 0 && <p className="text-muted-foreground text-sm">No new sites. Every site has had its first shift.</p>}
+        {shown.length === 0 && <p className="text-sm">No new sites. Every site has had its first shift.</p>}
         {shown.map((s) => (
           <section key={s.siteId} aria-label={s.name} className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-stack">
               <span className="font-medium">{s.name}</span>
               <Badge variant={s.done === s.total ? "success" : "warning"}>
                 {s.done} of {s.total} done
               </Badge>
               <span className="text-muted-foreground text-xs">{s.firstShift ? `First shift ${day(s.firstShift)}` : "No shifts booked yet"}</span>
             </div>
-            <div className="grid gap-1.5 sm:grid-cols-2">
+            <div className="grid gap-inner sm:grid-cols-2">
               {s.items.map((i) => (
-                <label key={i.key} className="flex items-center gap-2 text-sm">
+                <label key={i.key} className="flex items-center gap-stack text-sm">
                   <Checkbox
                     checked={i.done}
                     disabled={!canEdit || i.auto}

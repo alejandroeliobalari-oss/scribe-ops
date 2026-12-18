@@ -80,12 +80,12 @@ export function UnfilledRiskCard({ limit = 10 }: { limit?: number }) {
         {!q.data ? (
           <Skeleton className="h-16" />
         ) : rows.length === 0 ? (
-          <p className="text-muted-foreground text-sm">No open shift looks at risk.</p>
+          <p className="text-sm">No open shift looks at risk.</p>
         ) : (
           <ul className="divide-y">
             {rows.slice(0, limit).map((r) => (
-              <li key={r.shiftId} className="grid gap-1 py-2 first:pt-0 last:pb-0">
-                <div className="flex flex-wrap items-center gap-2 text-sm">
+              <li key={r.shiftId} className="grid gap-inner py-2 first:pt-0 last:pb-0">
+                <div className="flex flex-wrap items-center gap-stack text-sm">
                   <Badge variant={LEVEL[r.level].variant}>{LEVEL[r.level].label}</Badge>
                   <span className="font-medium">{formatDateTime(r.startsAt)}</span>
                   <span>

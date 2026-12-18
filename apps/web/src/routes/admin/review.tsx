@@ -102,9 +102,9 @@ function SuggestionCard({ s }: { s: SuggestionView }) {
   const low = s.confidence !== null && s.confidence < 50;
 
   return (
-    <Card className={cn("gap-3 py-4", low && s.status === "pending" && "border-warning/50")}>
+    <Card className={cn("gap-stack py-4", low && s.status === "pending" && "border-warning/50")}>
       <CardContent className="space-y-2 px-4">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-stack">
           <Badge variant="secondary">{KIND_LABEL[s.kind]}</Badge>
           {who && <span className="text-sm font-medium">{who}</span>}
           {s.confidence !== null && (
@@ -137,7 +137,7 @@ function SuggestionCard({ s }: { s: SuggestionView }) {
             onApprove={(payload) => approve.mutate(payload)}
           />
         ) : (
-          <div className="flex flex-wrap items-center gap-2 pt-1">
+          <div className="flex flex-wrap items-center gap-stack pt-1">
             {s.status === "pending" && (
               <>
                 <Button size="sm" disabled={busy && !approve.isPending} loading={approve.isPending} onClick={() => approve.mutate(undefined)}>
@@ -223,7 +223,7 @@ export function ReviewPage() {
         </p>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid gap-group lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="space-y-3">
           <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
             <TabsList aria-label="Suggestion status">
@@ -235,7 +235,7 @@ export function ReviewPage() {
           {list.isPending && <Skeleton className="h-24" />}
           {list.isError && <Card className="py-0"><QueryError message="Couldn't load suggestions." onRetry={() => list.refetch()} /></Card>}
           {list.data?.length === 0 && (
-            <div className="rounded-lg border border-dashed">
+            <div className="rounded-card border border-dashed">
               <EmptyState icon={Inbox} title={tab === "pending" ? "All caught up" : `No ${TAB_LABEL[tab].toLowerCase()} suggestions`}>
                 {tab === "pending" ? "New suggestions appear here as email arrives." : undefined}
               </EmptyState>

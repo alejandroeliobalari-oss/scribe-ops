@@ -67,14 +67,14 @@ export function SitesPage() {
             : "Clinics and hospitals where shifts happen, shared by every division. To change one, suggest a change and the Senior Chief Scribe gets a task."
         }
         actions={
-          <div className="flex gap-2">
+          <div className="flex gap-stack">
             <ExportButton dataset="sites" />
             {!canEdit && <SuggestChangeButton target={{ about: "other" }} />}
           </div>
         }
       />
       {canEdit && <form
-        className="flex flex-wrap gap-2"
+        className="flex flex-wrap gap-stack"
         onSubmit={(e) => {
           e.preventDefault();
           if (name.trim()) create.mutate(name.trim());
@@ -100,9 +100,9 @@ export function SitesPage() {
             editing === s.id ? (
               <SiteEditor key={s.id} site={s} onDone={() => setEditing(null)} />
             ) : (
-              <div key={s.id} className="flex items-center justify-between gap-4 px-4 py-2.5">
+              <div key={s.id} className="flex items-center justify-between gap-group px-4 py-2.5">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 font-medium">
+                  <div className="flex items-center gap-stack font-medium">
                     {s.name}
                     {notInSheet.data?.has(s.id) && <NotInSheetBadge />}
                   </div>
@@ -110,7 +110,7 @@ export function SitesPage() {
                     {[s.address, tzLabel(s.timezone)].filter(Boolean).join(" · ")}
                   </div>
                 </div>
-                <div className="flex items-center gap-4">
+                <div className="flex items-center gap-group">
                   <div className="text-muted-foreground hidden text-xs tabular-nums sm:block">
                     {counts(s.id).providers} {counts(s.id).providers === 1 ? "provider" : "providers"}, {counts(s.id).trained} trained{" "}
                     {counts(s.id).trained === 1 ? "scribe" : "scribes"}
@@ -164,7 +164,7 @@ function SiteEditor({ site, onDone }: { site: Site; onDone: () => void }) {
   });
   return (
     <form
-      className="grid gap-2 px-4 py-3 sm:grid-cols-[1fr_1.5fr_auto_auto]"
+      className="grid gap-stack px-4 py-3 sm:grid-cols-[1fr_1.5fr_auto_auto]"
       onSubmit={(e) => {
         e.preventDefault();
         save.mutate();
@@ -179,7 +179,7 @@ function SiteEditor({ site, onDone }: { site: Site; onDone: () => void }) {
           </option>
         ))}
       </NativeSelect>
-      <div className="flex gap-1">
+      <div className="flex gap-inner">
         <Button type="submit" loading={save.isPending}>Save</Button>
         <Button type="button" variant="ghost" onClick={onDone}>Cancel</Button>
       </div>

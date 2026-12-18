@@ -138,7 +138,7 @@ export function SourcePicker({ label, help, t, onChange }: { label: string; help
       <NoPatientInfo />
       <label
         htmlFor={id}
-        className="border-input hover:bg-muted/40 focus-within:ring-ring/50 flex cursor-pointer flex-col items-center gap-1 rounded-lg border border-dashed px-4 py-6 text-center focus-within:ring-[3px]"
+        className="border-input hover:bg-muted/40 focus-within:ring-ring/50 flex cursor-pointer flex-col items-center gap-inner rounded-card border border-dashed px-4 py-6 text-center focus-within:ring-[3px]"
       >
         <FileUp className="text-muted-foreground size-5" aria-hidden />
         <span className="text-sm font-medium">{label}</span>
@@ -152,13 +152,13 @@ export function SourcePicker({ label, help, t, onChange }: { label: string; help
         />
       </label>
       <form
-        className="flex flex-col gap-2 sm:flex-row sm:items-end"
+        className="flex flex-col gap-stack sm:flex-row sm:items-end"
         onSubmit={(e) => {
           e.preventDefault();
           if (link.trim()) (onChange?.(), t.loadSheet(link.trim()));
         }}
       >
-        <div className="grid flex-1 gap-1.5">
+        <div className="grid flex-1 gap-inner">
           <Label htmlFor={`${id}-link`}>Or paste a Google Sheets link</Label>
           <Input id={`${id}-link`} value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://docs.google.com/spreadsheets/d/…" />
         </div>
@@ -176,7 +176,7 @@ export function TabPicker({ t, onChange }: { t: TableMapping; onChange?: () => v
   const id = useId();
   if (!t.table || t.table.tabs.length < 2) return null;
   return (
-    <div className="grid gap-1.5">
+    <div className="grid gap-inner">
       <Label htmlFor={id}>{t.table.source === "excel" ? "Sheet" : "Tab"}</Label>
       <NativeSelect id={id} value={t.table.tab ?? ""} onChange={(e) => (onChange?.(), t.pickTab(e.target.value))} disabled={t.loading}>
         {t.table.tabs.map((x) => <option key={x} value={x}>{x}</option>)}
@@ -190,12 +190,12 @@ export function MappingEditor({ kind, table, mapping, onChange }: { kind: Import
   const h = header(table);
   const first = sample(table);
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid gap-stack sm:grid-cols-2">
       {importFields(kind).map((f) => {
         const col = mapping[f.key] ?? null;
         const id = `${base}-${f.key}`;
         return (
-          <div key={f.key} className="grid gap-1.5">
+          <div key={f.key} className="grid gap-inner">
             <Label htmlFor={id}>{f.label}</Label>
             <NativeSelect id={id} className="w-full" value={col === null ? "" : String(col)} onChange={(e) => onChange(f.key, e.target.value === "" ? null : Number(e.target.value))}>
               <option value="">Not in this table</option>

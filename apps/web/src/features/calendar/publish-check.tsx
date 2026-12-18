@@ -22,12 +22,12 @@ export function PrePublishCheck({ through, onGo }: { through: string; onGo: () =
     staleTime: 10_000,
   });
   if (q.isPending) return <Skeleton className="h-16" />;
-  if (q.isError || !q.data) return <p className="text-muted-foreground text-sm">Couldn't run the pre-publish check. You can still publish.</p>;
+  if (q.isError || !q.data) return <p className="text-sm">Couldn't run the pre-publish check. You can still publish.</p>;
   const r = q.data;
   const kinds = ORDER.filter((k) => r.counts[k]);
   return (
-    <section aria-labelledby="ppc-title" className="grid gap-2 rounded-lg border p-3">
-      <h3 id="ppc-title" className="flex items-center gap-1.5 text-sm font-semibold">
+    <section aria-labelledby="ppc-title" className="grid gap-stack rounded-card border p-3">
+      <h3 id="ppc-title" className="flex items-center gap-inner text-title-card font-semibold">
         {r.issues.length ? <TriangleAlert className="text-warning-foreground size-4" aria-hidden /> : <CircleCheck className="text-success size-4" aria-hidden />}
         Pre-publish check
       </h3>
@@ -37,9 +37,9 @@ export function PrePublishCheck({ through, onGo }: { through: string; onGo: () =
         {r.issues.length ? `${r.issues.length} ${r.issues.length === 1 ? "thing" : "things"} to look at.` : "Nothing to fix."}
       </p>
       {kinds.length > 0 && (
-        <ul className="flex flex-wrap gap-1.5" aria-label="Problems by type">
+        <ul className="flex flex-wrap gap-inner" aria-label="Problems by type">
           {kinds.map((k) => (
-            <li key={k} className={cn("rounded-md px-1.5 py-0.5 text-xs font-medium tabular-nums", SERIOUS.has(k) ? "bg-destructive/10 text-destructive" : "bg-warning/15 text-warning-foreground")}>
+            <li key={k} className={cn("rounded-control px-1.5 py-0.5 text-xs font-medium tabular-nums", SERIOUS.has(k) ? "bg-destructive/10 text-destructive" : "bg-warning/15 text-warning-foreground")}>
               {PRE_PUBLISH_LABELS[k]}: {r.counts[k]}
             </li>
           ))}
@@ -48,7 +48,7 @@ export function PrePublishCheck({ through, onGo }: { through: string; onGo: () =
       {r.issues.length > 0 && (
         <details>
           <summary className="text-primary cursor-pointer text-sm font-medium">Show each one</summary>
-          <ul className="mt-2 grid max-h-56 gap-1.5 overflow-y-auto pr-1">
+          <ul className="mt-2 grid max-h-56 gap-inner overflow-y-auto pr-1">
             {r.issues
               .slice()
               .sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || a.date.localeCompare(b.date))

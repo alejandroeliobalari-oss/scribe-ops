@@ -83,7 +83,7 @@ export function SchedulePage() {
             <div className="space-y-4">
               {[...groups.entries()].map(([day, items]) => (
                 <section key={day}>
-                  <h2 className="mb-1.5 text-sm font-semibold first-letter:uppercase">
+                  <h2 className="mb-1.5 text-title-card font-semibold first-letter:uppercase">
                     {day === today ? t("Today") : day === addDays(today, 1) ? t("Tomorrow") : fmtDay(locale, day, { weekday: "long", month: "short", day: "numeric" })}
                   </h2>
                   <Card className="py-0">
@@ -114,28 +114,28 @@ function ShiftRow({ shift: s }: { shift: PortalShift }) {
 
   return (
     <div className="space-y-2 px-4 py-3">
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-stack">
         <div className="min-w-0">
           <div className={cancelled ? "text-muted-foreground font-medium tabular-nums line-through" : "font-medium tabular-nums"}>{when}</div>
           <div className="truncate text-sm">{s.providerName}</div>
           <div className="text-muted-foreground truncate text-xs">{s.siteName}</div>
           <PostNote note={s.postNote} />
         </div>
-        <div className="flex shrink-0 flex-col items-end gap-1">
-          {cancelled && <Badge variant="secondary">{t("Cancelled")}</Badge>}
+        <div className="flex shrink-0 flex-col items-end gap-inner">
+          {cancelled && <Badge variant="cancelled">{t("Cancelled")}</Badge>}
           {s.timeOff?.status === "pending_leave" ? (
-            <Badge variant="secondary">{t("Pending leave")}</Badge>
+            <Badge variant="requested">{t("Pending leave")}</Badge>
           ) : s.timeOff ? (
             <Badge variant="warning">{t("Time off: needs coverage")}</Badge>
           ) : (
-            s.postedAt && <Badge variant="info">{t("Posted for pickup")}</Badge>
+            s.postedAt && <Badge variant="open">{t("Posted for pickup")}</Badge>
           )}
           <ShiftPerks s={s} personalFrom="you" />
         </div>
       </div>
 
       {!cancelled && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-stack">
           <RunningLate shift={s} />
           {s.timeOff ? (
             <Button size="sm" variant="outline" asChild>

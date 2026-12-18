@@ -11,7 +11,7 @@ export function ScribePhotoRow({ id, name, photoUrl, canEdit }: { id: string; na
   const confirm = useConfirm();
   const { removePhoto } = usePortalAdminActions();
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex items-center gap-stack">
       <ScribeAvatar name={name} photoUrl={photoUrl} size="lg" />
       {canEdit && (
         <Button

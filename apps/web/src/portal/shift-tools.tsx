@@ -114,14 +114,14 @@ export function RunningLate({ shift: s }: { shift: PortalShift }) {
           <DialogTitle id={`late-${s.id}`}>{t("Running late")}</DialogTitle>
           <DialogDescription>{t("How late will you be? Your chief scribe is told right away.")}</DialogDescription>
         </DialogHeader>
-        <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label={t("Minutes late")}>
+        <div className="grid grid-cols-4 gap-stack" role="radiogroup" aria-label={t("Minutes late")}>
           {LATE_MINUTES.map((m) => (
             <Button key={m} type="button" role="radio" aria-checked={minutes === m} variant={minutes === m ? "default" : "outline"} onClick={() => setMinutes(m)}>
               {label(m)}
             </Button>
           ))}
         </div>
-        <Label className="flex items-center gap-2 text-sm font-normal">
+        <Label className="flex items-center gap-stack text-sm font-normal">
           <Checkbox checked={tellClinic} onChange={(e) => setTellClinic(e.target.checked)} />
           {t("Also email the clinic contact")}
         </Label>
@@ -171,7 +171,7 @@ export function FollowProviderButton({ shift: s }: { shift: PortalPickup }) {
         )
       }
     >
-      <Star className={on ? "fill-current text-amber-500" : undefined} />
+      <Star className={on ? "fill-current text-warning" : undefined} />
     </Button>
   );
 }
@@ -222,14 +222,14 @@ export function FollowSection() {
         <p className="text-muted-foreground text-xs">{t("You hear about the ones you follow up to 60 days ahead, sooner than usual.")}</p>
       </div>
       {follows.length > 0 && (
-        <ul className="flex flex-wrap gap-1.5" aria-label={t("Following")}>
+        <ul className="flex flex-wrap gap-inner" aria-label={t("Following")}>
           {follows.map((f) => (
             <li key={`${f.kind}:${f.targetId}`}>
-              <Badge variant="secondary" className="gap-1 pr-1">
+              <Badge variant="secondary" className="gap-inner pr-1">
                 <Star /> {f.name}
                 <button
                   type="button"
-                  className="hover:bg-muted rounded px-1"
+                  className="hover:bg-muted rounded-control px-1"
                   aria-label={t("Stop following {name}", { name: f.name })}
                   onClick={() => act.mutate({ kind: f.kind, targetId: f.targetId, on: false })}
                 >
@@ -241,7 +241,7 @@ export function FollowSection() {
         </ul>
       )}
       {choices.length > 0 && (
-        <div className="flex gap-2">
+        <div className="flex gap-stack">
           <NativeSelect aria-label={t("Provider or site to follow")} value={pick} onChange={(e) => setPick(e.target.value)} className="min-w-0 flex-1">
             <option value="">{t("Follow a provider or site…")}</option>
             {choices.map((c) => (
@@ -305,7 +305,7 @@ export function PartialPickupButton({ shift: s, disabled }: { shift: PortalPicku
             })}
           </DialogDescription>
         </DialogHeader>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-stack">
           <div className="space-y-1.5">
             <Label htmlFor={`part-from-${s.id}`}>{t("From")}</Label>
             <Input id={`part-from-${s.id}`} type="time" value={start} onChange={(e) => setStart(e.target.value)} />
@@ -350,7 +350,7 @@ export function HomeZipField() {
   return (
     <div className="space-y-1.5">
       <Label htmlFor="home-zip">{t("Home ZIP code (optional)")}</Label>
-      <div className="flex gap-2">
+      <div className="flex gap-stack">
         <Input
           id="home-zip"
           inputMode="numeric"

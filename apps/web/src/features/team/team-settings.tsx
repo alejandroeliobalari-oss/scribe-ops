@@ -47,7 +47,7 @@ const message = (e: unknown) => {
 export function TeamSettings() {
   return (
     <section className="space-y-4">
-      <h2 id="team" className="scroll-mt-6 text-base font-semibold">Team</h2>
+      <h2 id="team" className="scroll-mt-6 text-title-section font-semibold">Team</h2>
       <DivisionsCard />
       <MembersCard />
     </section>
@@ -78,7 +78,7 @@ function DivisionsCard() {
       </CardHeader>
       <CardContent className="space-y-3">
         <form
-          className="flex flex-wrap gap-2"
+          className="flex flex-wrap gap-stack"
           onSubmit={(e) => {
             e.preventDefault();
             if (name.trim()) create.mutate();
@@ -92,13 +92,13 @@ function DivisionsCard() {
         {(create.isError || rename.isError || remove.isError) && <p role="alert" className="text-destructive text-sm">{message(create.error ?? rename.error ?? remove.error)}</p>}
         {divisions.isPending && <Skeleton className="h-6" />}
         {divisions.isError && <QueryError message="Couldn't load divisions." onRetry={() => divisions.refetch()} />}
-        {divisions.data?.length === 0 && <p className="text-muted-foreground text-sm">No divisions yet.</p>}
-        <ul className="divide-y rounded-md border">
+        {divisions.data?.length === 0 && <p className="text-sm">No divisions yet.</p>}
+        <ul className="divide-y rounded-control border">
           {divisions.data?.map((d) => (
-            <li key={d.id} className="flex items-center gap-3 px-3 py-2">
+            <li key={d.id} className="flex items-center gap-stack px-3 py-2">
               {editing?.id === d.id ? (
                 <form
-                  className="flex flex-1 gap-2"
+                  className="flex flex-1 gap-stack"
                   onSubmit={(e) => {
                     e.preventDefault();
                     if (editing.name.trim()) rename.mutate(editing);
@@ -155,7 +155,7 @@ function MembersCard() {
   return (
     <Card>
       <CardHeader className="grid-cols-[1fr_auto]">
-        <div className="grid gap-1.5">
+        <div className="grid gap-inner">
           <CardTitle>Managers</CardTitle>
           <CardDescription>People who sign in to this app. They sign in with Google using the email you add here. Scribes are invited from the Scribes page.</CardDescription>
         </div>
@@ -169,16 +169,16 @@ function MembersCard() {
         {editing === "new" && <MemberForm onDone={() => setEditing(null)} />}
         {members.isPending && <Skeleton className="h-6" />}
         {members.isError && <QueryError message="Couldn't load the team." onRetry={() => members.refetch()} />}
-        <ul className="divide-y rounded-md border">
+        <ul className="divide-y rounded-control border">
           {members.data?.map((m) =>
             editing === m.userId ? (
               <li key={m.userId} className="p-3">
                 <MemberForm member={m} onDone={() => setEditing(null)} />
               </li>
             ) : (
-              <li key={m.userId} className="flex items-center gap-3 px-3 py-2">
+              <li key={m.userId} className="flex items-center gap-stack px-3 py-2">
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-stack">
                     <span className="font-medium">{m.name}</span>
                     <Badge variant="secondary">{ROLE_LABELS[m.role]}</Badge>
                     {m.userId === me.userId && <span className="text-muted-foreground text-xs">You</span>}
@@ -239,7 +239,7 @@ function MemberForm({ member, onDone }: { member?: TeamMemberView; onDone: () =>
 
   return (
     <form
-      className="grid gap-3 rounded-md border p-3"
+      className="grid gap-stack rounded-control border p-3"
       onSubmit={(e) => {
         e.preventDefault();
         save.mutate();
@@ -251,7 +251,7 @@ function MemberForm({ member, onDone }: { member?: TeamMemberView; onDone: () =>
           <X />
         </Button>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-stack sm:grid-cols-2">
         <Field label="Name" htmlFor="tm-name">
           <Input id="tm-name" required autoFocus={!member} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
         </Field>
@@ -280,12 +280,12 @@ function MemberForm({ member, onDone }: { member?: TeamMemberView; onDone: () =>
         </p>
       </Field>
       {form.role === "chief_scribe" && (
-        <fieldset className="grid gap-1.5">
+        <fieldset className="grid gap-inner">
           <legend className="mb-1.5 text-sm font-medium">Divisions they manage</legend>
           {divisions.data?.length === 0 && <p className="text-muted-foreground text-xs">Add divisions above first.</p>}
-          <div className="flex flex-wrap gap-x-4 gap-y-2">
+          <div className="flex flex-wrap gap-x-group gap-y-stack">
             {divisions.data?.map((d) => (
-              <label key={d.id} className="flex items-center gap-2 text-sm">
+              <label key={d.id} className="flex items-center gap-stack text-sm">
                 <Checkbox checked={form.divisionIds.includes(d.id)} onChange={(e) => toggle(d.id, e.target.checked)} />
                 {d.name}
               </label>
@@ -294,7 +294,7 @@ function MemberForm({ member, onDone }: { member?: TeamMemberView; onDone: () =>
         </fieldset>
       )}
       {(save.isError || remove.isError) && <p role="alert" className="text-destructive text-sm">{message(save.error ?? remove.error)}</p>}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-stack">
         <Button type="submit" loading={save.isPending}>{member ? "Save" : "Add manager"}</Button>
         <Button type="button" variant="ghost" onClick={onDone}>Cancel</Button>
         {member && member.userId !== me.userId && (

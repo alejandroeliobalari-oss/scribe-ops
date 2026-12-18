@@ -48,7 +48,7 @@ export function DayNotesLine({ day, data, onOpen, className }: { day: string; da
         type="button"
         onClick={() => onOpen(day)}
         title="Add a day note"
-        className={cn("text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 inline-flex items-center gap-1 rounded text-[11px] outline-none focus-visible:ring-[3px]", className)}
+        className={cn("text-muted-foreground hover:text-foreground inline-flex items-center gap-inner rounded-control text-xs", className)}
       >
         {/* Visible text first in the name (WCAG 2.5.3): "Note for Monday, January 5". */}
         <StickyNote className="size-3.5" aria-hidden /> <span>Note</span>
@@ -60,7 +60,7 @@ export function DayNotesLine({ day, data, onOpen, className }: { day: string; da
     <button
       type="button"
       onClick={() => onOpen(day)}
-      className={cn("bg-info/8 hover:bg-info/15 focus-visible:ring-ring/50 flex w-full min-w-0 items-start gap-1 rounded px-1.5 py-1 text-left text-[11px] outline-none focus-visible:ring-[3px]", className)}
+      className={cn("bg-info/8 hover:bg-info/15 flex w-full min-w-0 items-start gap-inner rounded-control px-1.5 py-1 text-left text-xs", className)}
     >
       <StickyNote className="text-info mt-px size-3.5 shrink-0" aria-hidden />
       <span className="sr-only">Note for {dayName}: </span>
@@ -94,7 +94,7 @@ export function DayNotesDialog({ day, onClose }: { day: string | null; onClose: 
         <DialogDescription>Only managers see these.</DialogDescription>
       </DialogHeader>
       {!data ? (
-        <p className="text-muted-foreground text-sm">Loading…</p>
+        <p className="text-sm">Loading…</p>
       ) : (
         <div className="grid gap-5">
           <NoPatientInfo />
@@ -108,9 +108,9 @@ export function DayNotesDialog({ day, onClose }: { day: string | null; onClose: 
             readOnlyHint="The Senior Chief Scribe or Account Manager writes this one."
           />
           {data.divisions.length > 0 && (
-            <section aria-labelledby="dn-div" className="grid gap-3 border-t pt-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 id="dn-div" className="text-sm font-semibold">Division</h3>
+            <section aria-labelledby="dn-div" className="grid gap-stack border-t pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-stack">
+                <h3 id="dn-div" className="text-title-card font-semibold">Division</h3>
                 <NativeSelect aria-label="Division" className="w-48" value={divisionId} onChange={(e) => setDivisionId(e.target.value)}>
                   {data.divisions.map((d) => <NativeSelectOption key={d.id} value={d.id}>{d.name}</NativeSelectOption>)}
                 </NativeSelect>
@@ -152,9 +152,9 @@ function NoteEditor({ day, divisionId, title, note, canWrite, readOnlyHint }: { 
   });
   if (!canWrite) {
     return (
-      <div className="grid gap-1">
+      <div className="grid gap-inner">
         <p className="text-sm font-medium">{title}</p>
-        {note ? <p className="text-sm whitespace-pre-wrap">{note.body}</p> : <p className="text-muted-foreground text-sm">No note.</p>}
+        {note ? <p className="text-sm whitespace-pre-wrap">{note.body}</p> : <p className="text-sm">No note.</p>}
         {note ? <p className="text-muted-foreground text-xs">{note.authorName}</p> : <p className="text-muted-foreground text-xs">{readOnlyHint}</p>}
       </div>
     );
@@ -162,7 +162,7 @@ function NoteEditor({ day, divisionId, title, note, canWrite, readOnlyHint }: { 
   const changed = body.trim() !== (note?.body ?? "");
   return (
     <form
-      className="grid gap-1.5"
+      className="grid gap-inner"
       onSubmit={(e) => {
         e.preventDefault();
         save.mutate();
@@ -171,7 +171,7 @@ function NoteEditor({ day, divisionId, title, note, canWrite, readOnlyHint }: { 
       <Label htmlFor={id}>{title}</Label>
       <PatientInfoCheck value={body} />
       <Textarea id={id} rows={2} maxLength={DAY_NOTE_MAX} value={body} placeholder="e.g. Dr. Lee in surgery in the morning; clinic starts at 1 PM" onChange={(e) => setBody(e.target.value)} />
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-stack">
         <span className="text-muted-foreground text-xs">{note ? `Last saved by ${note.authorName}` : ""}</span>
         <Button type="submit" size="sm" variant="outline" disabled={!changed} loading={save.isPending}>{body.trim() || !note ? "Save note" : "Remove note"}</Button>
       </div>
@@ -192,12 +192,12 @@ function OpsLog({ day, division, entries }: { day: string; division: { id: strin
   const remove = useMutation({ mutationFn: (id: string) => del(`/api/planning/day-notes/${id}`), onError: (e) => toast(errorMessage(e), "error") });
   const sorted = useMemo(() => [...entries].sort((a, b) => a.createdAt.localeCompare(b.createdAt)), [entries]);
   return (
-    <div className="grid gap-2">
+    <div className="grid gap-stack">
       <p className="text-sm font-medium" id={`ops-${division.id}`}>Ops log</p>
       {sorted.length ? (
-        <ol className="grid gap-1.5" aria-labelledby={`ops-${division.id}`}>
+        <ol className="grid gap-inner" aria-labelledby={`ops-${division.id}`}>
           {sorted.map((e) => (
-            <li key={e.id} className="bg-muted/40 flex items-start gap-2 rounded-md px-2 py-1.5 text-sm">
+            <li key={e.id} className="bg-muted/40 flex items-start gap-stack rounded-control px-2 py-1.5 text-sm">
               <span className="min-w-0 flex-1">
                 <span className="whitespace-pre-wrap">{e.body}</span>
                 <span className="text-muted-foreground block text-xs">
@@ -213,11 +213,11 @@ function OpsLog({ day, division, entries }: { day: string; division: { id: strin
           ))}
         </ol>
       ) : (
-        <p className="text-muted-foreground text-sm">Nothing logged for {division.name} yet.</p>
+        <p className="text-sm">Nothing logged for {division.name} yet.</p>
       )}
       {division.canWrite && (
         <form
-          className="grid gap-1.5"
+          className="grid gap-inner"
           onSubmit={(e) => {
             e.preventDefault();
             if (body.trim()) add.mutate();

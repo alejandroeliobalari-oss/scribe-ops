@@ -55,7 +55,7 @@ function SmartAssignDialog({ shiftId, title, onClose }: { shiftId: string; title
       <div className="max-h-[60vh] space-y-1.5 overflow-y-auto">
         {q.isPending && <Skeleton className="h-24" />}
         {q.isError && <QueryError message="Couldn't rank scribes." onRetry={() => q.refetch()} />}
-        {q.data && eligible.length === 0 && !showAll && <p className="text-muted-foreground py-4 text-center text-sm">Nobody is free for this shift without a conflict.</p>}
+        {q.data && eligible.length === 0 && !showAll && <p className="py-4 text-center text-sm">Nobody is free for this shift without a conflict.</p>}
         {shown.map((c, i) => (
           <CandidateRow
             key={c.scribeId}
@@ -90,9 +90,9 @@ function SmartAssignDialog({ shiftId, title, onClose }: { shiftId: string; title
 
 function CandidateRow({ c, top, loading, onAssign }: { c: Candidate; top: boolean; loading: boolean; onAssign: () => void }) {
   return (
-    <div className={cn("flex items-start justify-between gap-3 rounded-md border px-3 py-2", top && "border-primary/40 bg-primary/5", !c.eligible && "opacity-70")}>
+    <div className={cn("flex items-start justify-between gap-stack rounded-control border px-3 py-2", top && "selected border-brand/40", !c.eligible && "opacity-70")}>
       <div className="min-w-0 space-y-1">
-        <div className="flex flex-wrap items-center gap-1.5 font-medium">
+        <div className="flex flex-wrap items-center gap-inner font-medium">
           {c.name}
           {top && (
             <Badge variant="info">

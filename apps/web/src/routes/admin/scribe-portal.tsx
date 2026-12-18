@@ -116,7 +116,7 @@ function DocumentDialog({ doc, onClose }: { doc: PortalDocumentView | "new"; onC
           else editDocument.mutate({ id: doc.id, doc: input() }, { onSuccess });
         }}
       >
-        <fieldset className="flex flex-wrap gap-1.5">
+        <fieldset className="flex flex-wrap gap-inner">
           <legend className="mb-1 text-sm font-medium">Kind</legend>
           <Button type="button" size="sm" variant={f.kind === "link" ? "default" : "outline"} aria-pressed={f.kind === "link"} onClick={() => setF({ ...f, kind: "link" })}>
             <ExternalLink /> Link
@@ -125,7 +125,7 @@ function DocumentDialog({ doc, onClose }: { doc: PortalDocumentView | "new"; onC
             <FileText /> Short page
           </Button>
         </fieldset>
-        <div className="grid gap-3 sm:grid-cols-[1fr_12rem]">
+        <div className="grid gap-stack sm:grid-cols-[1fr_12rem]">
           <div className="space-y-1">
             <Label htmlFor="doc-name">Title</Label>
             <Input id="doc-name" maxLength={120} required value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="e.g. Scribe handbook" />
@@ -158,7 +158,7 @@ function DocumentDialog({ doc, onClose }: { doc: PortalDocumentView | "new"; onC
           <Label htmlFor="doc-summary">One-line summary (optional)</Label>
           <Input id="doc-summary" maxLength={300} value={f.summary} onChange={(e) => setF({ ...f, summary: e.target.value })} />
         </div>
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex items-center gap-stack text-sm">
           <Checkbox checked={f.pinned} onChange={(e) => setF({ ...f, pinned: e.target.checked })} /> Pin to the top of its section
         </label>
         {save.isError && (
@@ -188,8 +188,8 @@ function DocumentsTab() {
   const [editing, setEditing] = useState<PortalDocumentView | "new" | null>(null);
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-muted-foreground text-sm">Scribes find these under Me &gt; Documents. Link one from a Notice on the Messages page.</p>
+      <div className="flex flex-wrap items-center justify-between gap-stack">
+        <p className="text-sm">Scribes find these under Me &gt; Documents. Link one from a Notice on the Messages page.</p>
         {canEdit && (
           <Button size="sm" onClick={() => setEditing("new")}>
             <Plus /> Add a document
@@ -210,10 +210,10 @@ function DocumentsTab() {
         <Card className="py-0">
           <CardContent className="divide-y p-0">
             {q.data.map((d) => (
-              <div key={d.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
+              <div key={d.id} className="flex flex-wrap items-center gap-stack px-4 py-2.5">
                 {d.kind === "link" ? <ExternalLink className="text-muted-foreground size-4" aria-hidden /> : <FileText className="text-muted-foreground size-4" aria-hidden />}
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5 text-sm font-medium">
+                  <div className="flex flex-wrap items-center gap-inner text-sm font-medium">
                     {d.title}
                     {d.pinned && <Pin className="text-primary size-3.5" aria-label="Pinned" />}
                     <Badge variant="secondary">{DOCUMENT_CATEGORY_LABELS[d.category]}</Badge>
@@ -224,7 +224,7 @@ function DocumentsTab() {
                   </p>
                 </div>
                 {canEdit && (
-                  <div className="flex gap-1">
+                  <div className="flex gap-inner">
                     <Button size="icon-sm" variant="ghost" aria-label={`Edit ${d.title}`} onClick={() => setEditing(d)}>
                       <Pencil />
                     </Button>
@@ -265,10 +265,10 @@ function TipsTab() {
   }, [q.data, search]);
   return (
     <div className="space-y-3">
-      <p className="text-muted-foreground text-sm">Scribes write these for the next scribe with a provider; they show on the prep card. Hide one that's wrong or unkind.</p>
-      <div className="flex flex-wrap items-center gap-3">
+      <p className="text-sm">Scribes write these for the next scribe with a provider; they show on the prep card. Hide one that's wrong or unkind.</p>
+      <div className="flex flex-wrap items-center gap-stack">
         <Input type="search" aria-label="Search tips" placeholder="Search provider, scribe or text" className="max-w-xs" value={search} onChange={(e) => setSearch(e.target.value)} />
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex items-center gap-stack text-sm">
           <Checkbox checked={hiddenOnly} onChange={(e) => setHiddenOnly(e.target.checked)} /> Hidden only
         </label>
       </div>
@@ -286,9 +286,9 @@ function TipsTab() {
         <Card className="py-0">
           <CardContent className="divide-y p-0">
             {rows.map((n) => (
-              <div key={n.id} className="flex items-start gap-3 px-4 py-2.5">
+              <div key={n.id} className="flex items-start gap-stack px-4 py-2.5">
                 <div className="min-w-0 flex-1 space-y-0.5">
-                  <div className="flex flex-wrap items-center gap-1.5 text-sm">
+                  <div className="flex flex-wrap items-center gap-inner text-sm">
                     <span className="font-medium">{n.providerName}</span>
                     <span className="text-muted-foreground">· {n.authorName} · {day(n.updatedAt)}</span>
                     {n.hidden && <Badge variant="warning">Hidden{n.hiddenByName ? ` by ${n.hiddenByName}` : ""}</Badge>}
@@ -327,7 +327,7 @@ function PulseMonth({ m }: { m: PulseMonthResult }) {
     <Card className="py-0">
       <CardContent className="space-y-2 px-4 py-3">
         <div>
-          <h3 className="text-sm font-semibold">{monthLabel(m.period)}</h3>
+          <h3 className="text-title-card font-semibold">{monthLabel(m.period)}</h3>
           <p className="text-muted-foreground text-xs">“{m.question}”</p>
         </div>
         <div className="overflow-x-auto">
@@ -358,9 +358,9 @@ function PulseMonth({ m }: { m: PulseMonthResult }) {
                   <td className="py-1.5 pr-3 text-right font-semibold tabular-nums">{g.average ?? "—"}</td>
                   <td className="py-1.5">
                     {g.counts ? (
-                      <span className="flex h-3 w-40 overflow-hidden rounded-sm" role="img" aria-label={g.counts.map((c, i) => `${PULSE_LABELS[i + 1]}: ${c}`).join(", ")}>
+                      <span className="flex h-3 w-40 overflow-hidden rounded-control" role="img" aria-label={g.counts.map((c, i) => `${PULSE_LABELS[i + 1]}: ${c}`).join(", ")}>
                         {g.counts.map((c, i) =>
-                          c ? <span key={i} style={{ flexGrow: c }} className={["bg-red-500", "bg-orange-400", "bg-slate-400", "bg-emerald-400", "bg-emerald-600"][i]} /> : null,
+                          c ? <span key={i} style={{ flexGrow: c }} className={["bg-destructive", "bg-status-late-foreground", "bg-status-cancelled-foreground", "bg-success/60", "bg-success"][i]} /> : null,
                         )}
                       </span>
                     ) : (
@@ -381,7 +381,7 @@ function PulseTab() {
   const q = usePulseResults();
   return (
     <div className="space-y-3">
-      <p className="text-muted-foreground text-sm">
+      <p className="text-sm">
         One anonymous question a month on the scribes' schedule page. Roster keeps only totals per division, never who gave which answer. Set the question in Settings &gt; Scribe portal.
       </p>
       {q.isPending ? (
@@ -410,8 +410,8 @@ function ExitTab() {
   const s = q.data;
   return (
     <div className="space-y-3">
-      <p className="text-muted-foreground text-sm">Three questions scribes answer once their last day is confirmed. The last 12 months.</p>
-      <dl className="grid grid-cols-3 gap-3">
+      <p className="text-sm">Three questions scribes answer once their last day is confirmed. The last 12 months.</p>
+      <dl className="grid grid-cols-3 gap-stack">
         {(
           [
             ["Answered", s.answered],
@@ -435,11 +435,11 @@ function ExitTab() {
         <>
           <Card className="py-0">
             <CardContent className="space-y-1.5 px-4 py-3">
-              <h3 className="text-sm font-semibold">Main reasons for leaving</h3>
+              <h3 className="text-title-card font-semibold">Main reasons for leaving</h3>
               <ul className="space-y-1 text-sm">
                 {s.reasons.map((r) => (
-                  <li key={r.reason} className="flex items-center gap-2">
-                    <span className="bg-primary/70 h-2 rounded-sm" style={{ width: `${Math.max(6, (r.count / s.answered) * 160)}px` }} aria-hidden />
+                  <li key={r.reason} className="flex items-center gap-stack">
+                    <span className="bg-primary/70 h-2 rounded-control" style={{ width: `${Math.max(6, (r.count / s.answered) * 160)}px` }} aria-hidden />
                     <span className="flex-1">{EXIT_REASON_LABELS[r.reason]}</span>
                     <span className="tabular-nums">{r.count}</span>
                   </li>
@@ -451,7 +451,7 @@ function ExitTab() {
             <CardContent className="divide-y p-0">
               {s.rows.map((r) => (
                 <div key={r.id} className="space-y-0.5 px-4 py-2.5 text-sm">
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-inner">
                     <span className="font-medium">{r.scribeName}</span>
                     <span className="text-muted-foreground">· last day {day(`${r.lastDayAvailable}T12:00:00Z`)}</span>
                     <Badge variant="secondary">{EXIT_REASON_LABELS[r.reason]}</Badge>

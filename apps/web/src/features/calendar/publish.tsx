@@ -31,7 +31,7 @@ export function PublishBar() {
   const s = state.data;
   if (!s?.publishedThrough) return null;
   return (
-    <div className="bg-info/8 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-dashed px-3 py-2 text-sm">
+    <div className="bg-info/8 flex flex-wrap items-center gap-x-stack gap-y-stack rounded-card border border-dashed px-3 py-2 text-sm">
       <EyeOff className="text-info size-4 shrink-0" aria-hidden />
       <span className="min-w-0 flex-1">
         Scribes see shifts through <strong>{nice(s.publishedThrough)}</strong>.{" "}
@@ -99,13 +99,13 @@ function PublishDialog({ open, state, onClose }: { open: boolean; state: Publish
         </DialogDescription>
       </DialogHeader>
       <form
-        className="grid gap-3"
+        className="grid gap-stack"
         onSubmit={(e) => {
           e.preventDefault();
           publish.mutate();
         }}
       >
-        <div className="grid gap-1.5">
+        <div className="grid gap-inner">
           <Label htmlFor="publish-through">Publish through</Label>
           <Input id="publish-through" type="date" required min={todayLocal()} value={through} onChange={(e) => setThrough(e.target.value)} />
         </div>
@@ -139,8 +139,8 @@ export function DraftSchedulesSetting() {
   });
   const on = !!state.data?.publishedThrough;
   return (
-    <div className="grid gap-2">
-      <div className="flex items-start justify-between gap-4">
+    <div className="grid gap-stack">
+      <div className="flex items-start justify-between gap-group">
         <div>
           <p className="text-sm font-medium" id="drafts-label">Draft schedules</p>
           <p className="text-muted-foreground text-xs">
@@ -160,7 +160,7 @@ export function DraftSchedulesSetting() {
         />
       </div>
       {!on && (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-stack">
           <Label htmlFor="drafts-from" className="text-muted-foreground text-xs font-normal">Scribes already see shifts through</Label>
           <Input id="drafts-from" type="date" className="h-8 w-40" value={through} min={todayLocal()} onChange={(e) => setThrough(e.target.value)} />
         </div>
@@ -189,7 +189,7 @@ function TravelSetting() {
   });
   return (
     <form
-      className="grid gap-1.5"
+      className="grid gap-inner"
       onSubmit={(e) => {
         e.preventDefault();
         save.mutate();
@@ -197,7 +197,7 @@ function TravelSetting() {
     >
       <Label htmlFor="travel-min">Travel time between sites <span className="text-muted-foreground font-normal">(minutes, blank = off)</span></Label>
       <p className="text-muted-foreground text-xs">Warn when a scribe's back-to-back shifts at different sites leave less time than this to get there.</p>
-      <div className="flex gap-2">
+      <div className="flex gap-stack">
         <Input id="travel-min" type="number" min={5} max={240} className="w-28" value={minutes} onChange={(e) => setMinutes(e.target.value)} />
         <Button type="submit" variant="outline" loading={save.isPending}>Save</Button>
       </div>

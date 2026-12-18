@@ -34,10 +34,10 @@ export function siteInfoPayload(f: SiteInfoForm): Pick<Site, Field> {
 
 export function SiteInfoFields({ value, onChange, className }: { value: SiteInfoForm; onChange: (v: SiteInfoForm) => void; className?: string }) {
   return (
-    <fieldset className={cn("space-y-2 rounded-md border p-3", className)}>
+    <fieldset className={cn("space-y-2 rounded-control border p-3", className)}>
       <legend className="px-1 text-xs font-medium">Shown to scribes before their shift</legend>
       <NoPatientInfo />
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid gap-stack sm:grid-cols-2">
         {SITE_INFO_FIELDS.map((f) => (
           <div key={f} className="space-y-1">
             <Label htmlFor={`site-${f}`} className="text-xs">

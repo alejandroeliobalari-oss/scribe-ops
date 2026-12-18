@@ -27,15 +27,15 @@ function DeletedInner() {
     <Card>
       <CardHeader>
         <CardTitle>Recently deleted</CardTitle>
-        <CardDescription>Shifts, providers and tasks deleted in the last {DELETED_KEEP_DAYS} days. Restore puts them back as they were (a provider's preference documents can't come back).</CardDescription>
+        <CardDescription>Shifts, providers and tasks deleted in the last {DELETED_KEEP_DAYS}&nbsp;days. Restore puts them back as they were (a provider's preference documents can't come back).</CardDescription>
       </CardHeader>
       <CardContent>
         {q.isPending ? null : rows.length === 0 ? (
-          <p className="text-muted-foreground text-sm">Nothing deleted lately.</p>
+          <p className="text-sm">Nothing deleted lately.</p>
         ) : (
           <ul className="divide-y">
             {rows.slice(0, 20).map((r) => (
-              <li key={r.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
+              <li key={r.id} className="flex flex-wrap items-center gap-stack py-2 text-sm">
                 <Badge variant="secondary">{KIND[r.entityType]}</Badge>
                 <span className="min-w-0 flex-1 truncate">{r.label}</span>
                 <span className="text-muted-foreground text-xs">

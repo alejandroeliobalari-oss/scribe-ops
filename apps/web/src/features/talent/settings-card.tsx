@@ -56,7 +56,7 @@ export function PeopleSettingsSection() {
   if (q.isPending) return <Skeleton className="h-48" />;
   return (
     <section className="space-y-4">
-      <h2 id="people" className="scroll-mt-6 text-base font-semibold">
+      <h2 id="people" className="scroll-mt-6 text-title-section font-semibold">
         People
       </h2>
       <Card>
@@ -72,7 +72,7 @@ export function PeopleSettingsSection() {
               save.mutate(undefined, { onSuccess: () => toast("People settings saved"), onError: (err) => toast(errText(err)) });
             }}
           >
-            <fieldset className="flex flex-wrap gap-4">
+            <fieldset className="flex flex-wrap gap-group">
               <legend className="mb-2 text-sm font-medium">QAA Eval scores (optional)</legend>
               <div className="space-y-1">
                 <Label htmlFor="ps-scale">Score as</Label>
@@ -94,7 +94,7 @@ export function PeopleSettingsSection() {
               </div>
               <Num id="ps-target" label="Target" value={form.qualityTarget} min={form.qualityScale === "percent" ? 0 : 1} max={form.qualityScale === "percent" ? 100 : 5} onChange={(n) => set("qualityTarget", n)} hint="Averages below it are flagged." />
             </fieldset>
-            <fieldset className="flex flex-wrap gap-4">
+            <fieldset className="flex flex-wrap gap-group">
               <legend className="mb-2 text-sm font-medium">Hiring planner</legend>
               <Num id="ps-hours" label="Hours a week per scribe" value={form.hoursPerScribe} min={4} max={60} onChange={(n) => set("hoursPerScribe", n)} />
               <Num id="ps-train" label="Weeks of training" value={form.trainingWeeks} min={0} max={26} onChange={(n) => set("trainingWeeks", n)} hint="Start to solo." />
@@ -103,7 +103,7 @@ export function PeopleSettingsSection() {
             <fieldset className="space-y-3">
               <legend className="mb-2 text-sm font-medium">Trainer sign-off</legend>
               <Num id="ps-signoffs" label="Full sign-offs before Solo From is suggested" value={form.signoffsForSolo} min={1} max={20} onChange={(n) => set("signoffsForSolo", n)} />
-              <div className="max-w-xl space-y-1">
+              <div className="max-w-form space-y-1">
                 <Label htmlFor="ps-items">Checklist, one item per line</Label>
                 <NoPatientInfo value={items} />
                 <Textarea id="ps-items" rows={5} value={items} onChange={(e) => setItems(e.target.value)} />

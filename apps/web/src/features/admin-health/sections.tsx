@@ -44,11 +44,11 @@ function ago(iso: string | null): string {
   if (!iso) return "never";
   const mins = Math.round((Date.now() - Date.parse(iso)) / 60_000);
   if (mins < 1) return "just now";
-  if (mins < 60) return `${mins} min ago`;
-  if (mins < 48 * 60) return `${Math.round(mins / 60)} h ago`;
+  if (mins < 60) return `${mins}\u00a0min ago`;
+  if (mins < 48 * 60) return `${Math.round(mins / 60)}\u00a0h ago`;
   return formatDateTime(iso);
 }
-const every = (m: number) => (m >= 1440 ? "daily" : m >= 60 ? "hourly" : `every ${m} min`);
+const every = (m: number) => (m >= 1440 ? "daily" : m >= 60 ? "hourly" : `every ${m}\u00a0min`);
 
 function Loading() {
   return (
@@ -86,7 +86,7 @@ export function DataHealthSection() {
             .map((g) => (
               <Card key={g.check} className="gap-0 py-0">
                 <details className="group">
-                  <summary className="flex cursor-pointer list-none items-start gap-3 px-4 py-3">
+                  <summary className="flex cursor-pointer list-none items-start gap-stack px-4 py-3">
                     <AlertTriangle className="text-warning-foreground mt-0.5 size-4 shrink-0" aria-hidden />
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-medium">{g.title}</span>
@@ -98,7 +98,7 @@ export function DataHealthSection() {
                   <ul className="divide-y border-t">
                     {g.items.map((i) => (
                       <li key={i.id}>
-                        <Link to={i.href} className="hover:bg-muted/60 flex min-h-11 items-center gap-3 px-4 py-2 text-sm">
+                        <Link to={i.href} className="hover:bg-muted/60 flex min-h-11 items-center gap-stack px-4 py-2 text-sm">
                           <span className="min-w-0 flex-1">
                             <span className="block truncate">{i.name}</span>
                             {i.detail && <span className="text-muted-foreground block truncate text-xs">{i.detail}</span>}
@@ -137,7 +137,7 @@ export function JobsSection() {
         <Card className="gap-0 py-0">
           <ul className="divide-y">
             {q.data!.map((j) => (
-              <li key={j.job} className="flex items-start gap-3 px-4 py-3">
+              <li key={j.job} className="flex items-start gap-stack px-4 py-3">
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium">{j.label}</span>
                   <span className="text-muted-foreground block text-xs">
@@ -177,7 +177,7 @@ export function LimitsSection() {
                 const pct = m.share === null ? null : Math.min(100, Math.round(m.share * 100));
                 return (
                   <li key={m.metric} className="space-y-1.5 px-4 py-3">
-                    <div className="flex items-baseline justify-between gap-3 text-sm">
+                    <div className="flex items-baseline justify-between gap-stack text-sm">
                       <span className="font-medium">{m.label}</span>
                       <span className={m.warn ? "text-destructive font-medium tabular-nums" : "text-muted-foreground tabular-nums"}>
                         {m.value === null ? "Not connected" : `${n(m.value)} of ${n(m.limit)}`}
@@ -190,7 +190,7 @@ export function LimitsSection() {
                         aria-valuenow={pct}
                         aria-valuemin={0}
                         aria-valuemax={100}
-                        className="bg-muted h-1.5 overflow-hidden rounded-full"
+                        className="bg-muted h-1.5 overflow-hidden rounded-pill"
                       >
                         <div className={m.warn ? "bg-destructive h-full" : pct >= USAGE_WARN_AT * 100 * 0.75 ? "bg-warning h-full" : "bg-primary h-full"} style={{ width: `${pct}%` }} />
                       </div>
@@ -201,7 +201,7 @@ export function LimitsSection() {
             </ul>
           </Card>
           {!q.data!.cloudflareConnected && (
-            <p className="text-muted-foreground text-sm">
+            <p className="text-sm">
               Database and Worker numbers come from Cloudflare. To turn them on, create a Cloudflare API token with <strong>Account Analytics: Read</strong> and set it as
               the secret <code>CLOUDFLARE_API_TOKEN</code>, with your account id as <code>CLOUDFLARE_ACCOUNT_ID</code>. Gmail sends are counted by Roster already.
             </p>
@@ -221,7 +221,7 @@ function ChangeRow({ c }: { c: SettingsChangeView }) {
   const toast = useToast();
   return (
     <li className="space-y-1.5 px-4 py-3">
-      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+      <div className="flex flex-wrap items-start justify-between gap-x-stack gap-y-inner">
         <span className="min-w-0">
           <span className="block text-sm font-medium">{c.revertOf ? `${c.areaLabel} put back` : c.areaLabel}</span>
           <span className="text-muted-foreground block text-xs">
@@ -309,7 +309,7 @@ export function AccessReviewSection() {
           <Card className="gap-0 py-0">
             <ul className="divide-y">
               {v!.people.map((p) => (
-                <li key={p.userId} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center">
+                <li key={p.userId} className="flex flex-col gap-stack px-4 py-3 sm:flex-row sm:items-center">
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-medium">{p.name}</span>
                     <span className="text-muted-foreground block text-xs break-words">
@@ -325,7 +325,7 @@ export function AccessReviewSection() {
                   {p.decision === "remove" ? (
                     <Badge variant="outline">Removed</Badge>
                   ) : (
-                    <span className="flex gap-2">
+                    <span className="flex gap-stack">
                       <Button
                         size="sm"
                         variant={p.decision === "keep" ? "secondary" : "outline"}
@@ -361,7 +361,7 @@ export function AccessReviewSection() {
           </Card>
           {v!.history.length > 0 && (
             <div className="space-y-1">
-              <h3 className="text-sm font-medium">Earlier reviews</h3>
+              <h3 className="text-title-card font-semibold">Earlier reviews</h3>
               <ul className="text-muted-foreground space-y-0.5 text-sm">
                 {v!.history.map((h) => (
                   <li key={h.quarter}>
@@ -402,9 +402,9 @@ export function HandoverSection() {
   return (
     <section className="space-y-3" aria-labelledby="handover-h">
       <SectionHeader id="handover-h" title="Manager handover" description="When a manager leaves or changes job, move their work to another manager in one step. You see what moves before anything changes." />
-      <Card className="gap-4 px-4 py-4">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="grid gap-1">
+      <Card className="gap-group px-4 py-4">
+        <div className="grid gap-stack sm:grid-cols-2">
+          <div className="grid gap-inner">
             <Label htmlFor="handover-from">From</Label>
             <NativeSelect id="handover-from" className="w-full" value={from} onChange={(e) => (setFrom(e.target.value), reset())}>
               <NativeSelectOption value="">Pick a manager</NativeSelectOption>
@@ -415,7 +415,7 @@ export function HandoverSection() {
               ))}
             </NativeSelect>
           </div>
-          <div className="grid gap-1">
+          <div className="grid gap-inner">
             <Label htmlFor="handover-to">To</Label>
             <NativeSelect id="handover-to" className="w-full" value={to} onChange={(e) => (setTo(e.target.value), reset())}>
               <NativeSelectOption value="">Pick a manager</NativeSelectOption>
@@ -429,10 +429,10 @@ export function HandoverSection() {
             </NativeSelect>
           </div>
         </div>
-        <fieldset className="grid gap-2">
+        <fieldset className="grid gap-stack">
           <legend className="mb-1 text-sm font-medium">What to move</legend>
           {HANDOVER_PARTS.map((p) => (
-            <label key={p} className="flex min-h-8 items-center gap-2 text-sm">
+            <label key={p} className="flex min-h-8 items-center gap-stack text-sm">
               <Checkbox
                 checked={parts.includes(p)}
                 onChange={(e) => {
@@ -445,7 +445,7 @@ export function HandoverSection() {
             </label>
           ))}
         </fieldset>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-stack">
           <Button
             variant="outline"
             disabled={!ready || checking}
@@ -484,7 +484,7 @@ export function HandoverSection() {
         </div>
         {error && <p className="text-destructive text-sm">{error}</p>}
         {preview && (
-          <div className="bg-muted/50 space-y-1 rounded-md p-3 text-sm" aria-live="polite">
+          <div className="bg-muted/50 space-y-1 rounded-control p-3 text-sm" aria-live="polite">
             <p className="font-medium">
               From {preview.from.name} to {preview.to.name}:
             </p>
@@ -506,7 +506,7 @@ export function HandoverSection() {
       </Card>
       {!!history.data?.length && (
         <div className="space-y-1">
-          <h3 className="text-sm font-medium">Recent handovers</h3>
+          <h3 className="text-title-card font-semibold">Recent handovers</h3>
           <ul className="text-muted-foreground space-y-0.5 text-sm">
             {history.data.map((h) => (
               <li key={h.id}>
