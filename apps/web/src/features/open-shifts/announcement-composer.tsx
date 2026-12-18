@@ -1,10 +1,14 @@
-/** Owned by workstream: Open shifts, requests and WhatsApp. Drafts the Announcement and hands it to WhatsApp. */
+/**
+ * Owned by workstream: Open shifts, requests and WhatsApp. Drafts the Announcement and hands it to WhatsApp.
+ * On phones (FIL5) it opens as a WhatsApp-style preview with one Open WhatsApp button; Edit shows the text box.
+ */
 import { useEffect, useState } from "react";
-import { Check, Copy, MessageCircle, X } from "lucide-react";
+import { Check, Copy, MessageCircle, Pencil, X } from "lucide-react";
 import { formatAnnouncement, type OpenShiftView } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 import { useOpenShiftActions } from "./api";
 import { shareAnnouncement } from "./share";
 import { AnnouncementExtras } from "@/features/notifications/announcement-extras";
@@ -13,6 +17,7 @@ export function AnnouncementComposer({ shifts, onClose }: { shifts: OpenShiftVie
   const draft = formatAnnouncement(shifts, { appUrl: window.location.origin });
   const [text, setText] = useState(draft);
   const [copied, setCopied] = useState(false);
+  const [editing, setEditing] = useState(false);
   const { logAnnouncement } = useOpenShiftActions();
 
   // Re-draft when the selection changes; the Admin's edits apply to the current selection only.
@@ -44,17 +49,30 @@ export function AnnouncementComposer({ shifts, onClose }: { shifts: OpenShiftVie
         </Button>
       </CardHeader>
       <CardContent className="space-y-3">
-        <Textarea
-          aria-label="Announcement text"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          className="min-h-48 text-sm leading-relaxed"
-        />
-        <p className="text-muted-foreground text-xs tabular-nums">{text.length} characters</p>
+        {!editing && (
+          <div className="space-y-2 sm:hidden">
+            <p className="text-muted-foreground text-xs">What the group will see</p>
+            <div className="bg-success/10 rounded-card rounded-tl-none border px-3 py-2 text-sm leading-relaxed whitespace-pre-line">{text}</div>
+          </div>
+        )}
+        <div className={cn("space-y-1", !editing && "hidden sm:block")}>
+          <Textarea
+            aria-label="Announcement text"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            className="min-h-48 text-sm leading-relaxed"
+          />
+          <p className="text-muted-foreground text-xs tabular-nums">{text.length} characters</p>
+        </div>
         <div className="flex flex-wrap gap-stack">
-          <Button onClick={send} disabled={!text.trim()}>
+          <Button onClick={send} disabled={!text.trim()} className="max-sm:w-full">
             <MessageCircle /> Open WhatsApp
           </Button>
+          {!editing && (
+            <Button variant="outline" onClick={() => setEditing(true)} className="sm:hidden">
+              <Pencil /> Edit text
+            </Button>
+          )}
           <Button variant="outline" onClick={copy} disabled={!text.trim()}>
             {copied ? <Check /> : <Copy />} {copied ? "Copied" : "Copy text"}
             <span className="sr-only" aria-live="polite">{copied ? "Announcement copied" : ""}</span>
