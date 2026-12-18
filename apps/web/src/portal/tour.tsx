@@ -75,7 +75,7 @@ export function PortalTour() {
   return (
     <Dialog open={open} onOpenChange={(o) => (o ? setOpen(true) : close())} aria-labelledby="tour-title">
         <DialogHeader>
-          <div className="bg-primary/10 text-primary mb-1 flex size-10 items-center justify-center rounded-pill">
+          <div className="bg-primary/10 text-link mb-1 flex size-10 items-center justify-center rounded-pill">
             <s.icon className="size-5" aria-hidden />
           </div>
           <DialogTitle id="tour-title">{t(s.title)}</DialogTitle>

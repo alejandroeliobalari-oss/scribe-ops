@@ -59,7 +59,7 @@ export function PortalShell() {
   return (
     <div className="flex min-h-svh flex-col">
       <header className="bg-card/95 supports-[backdrop-filter]:bg-card/80 sticky top-0 z-panel border-b pt-[env(safe-area-inset-top)] backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-form items-center justify-between px-4">
+        <div className="mx-auto flex min-h-14 max-w-form flex-wrap items-center justify-between gap-x-stack px-4">
           <BrandMark className="text-2xl" />
           {/* gap-1 so the bell, feedback and sign-out buttons still fit at the largest phone text size. */}
           <div className="flex min-w-0 items-center gap-inner">

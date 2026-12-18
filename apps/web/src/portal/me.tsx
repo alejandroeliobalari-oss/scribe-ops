@@ -9,6 +9,7 @@ import { CalendarPlus, Copy, Heart, Smartphone, Trash2 } from "lucide-react";
 import { WEEKDAY_SHORT, type RecurringUnavailability, type ScribePreferences } from "@scribe-ops/shared";
 import { NoPatientInfo } from "@/components/no-patient-info";
 import { PageHeader } from "@/components/placeholder-page";
+import { DensityToggle } from "@/components/density-toggle";
 import { useToast } from "@/components/toast";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -80,6 +81,9 @@ export function MePage() {
         <WeeklyEmailSection />
       </Section>
       <LanguageSection />
+      <Section title="Display" description="Applies to Roster on this device.">
+        <DensityToggle />
+      </Section>
       <CalendarSection />
       <PreferencesSection />
       <Section title={t("Open shift alerts")} description={t("Follow the providers and sites you like working with.")}>

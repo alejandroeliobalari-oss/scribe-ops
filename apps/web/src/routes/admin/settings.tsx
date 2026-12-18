@@ -4,6 +4,7 @@
  * managers with the matching permission (docs/adr/0011).
  */
 import { PageHeader } from "@/components/placeholder-page";
+import { DensityToggle } from "@/components/density-toggle";
 import { EmailSettingsSection } from "@/components/email/email-settings";
 import { AssistantSettingsCard } from "@/components/assistant/assistant-settings-card";
 import { ScheduleSettingsCard } from "@/features/availability/schedule-settings-card";
@@ -32,6 +33,12 @@ export function SettingsPage() {
         title="Settings"
         description="Divisions and managers, overtime limits, your Google connection, which emails go out on their own, Booking Link hours, and the assistant."
       />
+      <section className="space-y-4" aria-labelledby="display">
+        <h2 id="display" className="scroll-mt-6 text-title-section font-semibold">Display on this device</h2>
+        <div className="bg-card rounded-card border p-4">
+          <DensityToggle />
+        </div>
+      </section>
       {team && <TeamSettings />}
       {team && <CoverCard />}
       {settings && (

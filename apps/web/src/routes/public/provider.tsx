@@ -69,7 +69,7 @@ export function ProviderSchedulePage({ token }: { token: string }) {
                   const day = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: s.timezone }).format(new Date(s.startsAt));
                   const tf = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: s.timezone });
                   return (
-                    <li key={s.startsAt + s.siteName} className="flex items-start gap-stack py-2.5 text-sm">
+                    <li key={s.startsAt + s.siteName} className="flex items-start gap-stack py-row text-sm">
                       <CalendarDays className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden />
                       <div className="min-w-0 flex-1">
                         <div className="font-medium">

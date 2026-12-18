@@ -267,7 +267,7 @@ function FilterChip({ active, onClick, label, count }: { active: boolean; onClic
       onClick={onClick}
       className={cn(
         "inline-flex h-9 shrink-0 items-center gap-inner rounded-pill border px-3 text-sm",
-        active ? "border-primary bg-primary/10 text-primary font-medium" : "text-muted-foreground hover:bg-accent",
+        active ? "border-primary bg-primary/10 text-link font-medium" : "text-muted-foreground hover:bg-accent",
       )}
     >
       {label}

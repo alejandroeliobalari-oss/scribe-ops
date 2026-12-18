@@ -133,7 +133,7 @@ function ImportFlow({ kind }: { kind: ImportKind }) {
             <CardDescription>
               {csv.table.name}
               {csv.table.tab && csv.table.tabs.length > 1 ? ` · ${csv.table.tab}` : ""} · {Math.max(0, csv.table.rows.length - 1)} rows.{" "}
-              <button type="button" className="text-primary underline-offset-4 hover:underline" onClick={() => (csv.reset(), setPlan(null))}>
+              <button type="button" className="text-link underline-offset-4 hover:underline" onClick={() => (csv.reset(), setPlan(null))}>
                 Choose another file
               </button>
             </CardDescription>

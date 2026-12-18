@@ -61,7 +61,7 @@ export function ExportButton(props: Props) {
         {sheetUrl && (
           <p className="text-sm" role="status">
             Sheet created.{" "}
-            <a href={sheetUrl} target="_blank" rel="noreferrer" className="text-primary inline-flex items-center gap-inner underline-offset-4 hover:underline">
+            <a href={sheetUrl} target="_blank" rel="noreferrer" className="text-link inline-flex items-center gap-inner underline-offset-4 hover:underline">
               Open it <ExternalLink className="size-3.5" />
             </a>
           </p>

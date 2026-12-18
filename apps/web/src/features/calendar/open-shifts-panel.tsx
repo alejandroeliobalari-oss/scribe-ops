@@ -210,7 +210,7 @@ function PanelRow({
   const title = `${formatDay(shiftDate(s))} ${formatRange(s)} · ${s.providerName}`;
   return (
     <li
-      className="hover:bg-accent/40 focus-within:bg-accent/40 space-y-1.5 px-3 py-2 transition-colors"
+      className="hover:bg-accent/40 focus-within:bg-accent/40 space-y-1.5 px-3 py-row transition-colors"
       onMouseEnter={() => onHighlight(s.id)}
       onFocus={() => onHighlight(s.id)}
     >

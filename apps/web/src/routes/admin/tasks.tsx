@@ -150,7 +150,7 @@ function TaskRow({ t }: { t: TaskView }) {
         <div className="text-muted-foreground mt-0.5 flex flex-wrap gap-stack text-xs">
           {links && <span>{links}</span>}
           {t.gmailMessageId && (
-            <a className="text-primary inline-flex items-center gap-inner hover:underline" href={`https://mail.google.com/mail/u/0/#all/${t.gmailMessageId}`} target="_blank" rel="noreferrer">
+            <a className="text-link inline-flex items-center gap-inner hover:underline" href={`https://mail.google.com/mail/u/0/#all/${t.gmailMessageId}`} target="_blank" rel="noreferrer">
               Open email <ExternalLink className="size-3" />
             </a>
           )}

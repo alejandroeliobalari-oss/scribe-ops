@@ -36,13 +36,14 @@ export function PageHeader({
 }) {
   useDocumentTitle(title);
   return (
-    <div className={cn("flex flex-col gap-stack sm:flex-row sm:items-start sm:justify-between sm:gap-6", className)}>
-      <div className="min-w-0">
+    <div className={cn("flex flex-col gap-stack sm:flex-row sm:flex-wrap sm:items-start sm:justify-between sm:gap-x-6", className)}>
+      {/* The title keeps at least 20rem; when the actions don't fit beside it (large text sizes), they wrap below. */}
+      <div className="min-w-0 sm:min-w-[min(100%,20rem)] sm:flex-1">
         <h1 className="text-title-page font-title font-semibold">{title}</h1>
         {description && <p className="mt-1 max-w-reading text-sm">{description}</p>}
         <HelpButton />
       </div>
-      {actions && <div className="flex shrink-0 flex-wrap items-center gap-stack">{actions}</div>}
+      {actions && <div className="flex max-w-full min-w-0 flex-wrap items-center gap-stack">{actions}</div>}
     </div>
   );
 }

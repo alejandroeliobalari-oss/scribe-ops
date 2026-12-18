@@ -72,7 +72,7 @@ function GoogleAccess() {
           {g
             ? "Your Google connection was made before the app could read Sheets. Reconnect it and allow “See your Google Sheets spreadsheets”."
             : "The app reads Sheets as your connected Google account."}{" "}
-          <Link to="/settings" className="text-primary underline-offset-4 hover:underline">
+          <Link to="/settings" className="text-link underline-offset-4 hover:underline">
             Open Settings
           </Link>
         </span>
@@ -175,7 +175,7 @@ function TabRow({ tab, onToggle, busy }: { tab: TabReading; onToggle: (on: boole
   const used = tab.kind !== "other" && !tab.excluded;
   const defs = tab.kind === "other" ? [] : SHEET_FIELDS[tab.kind];
   return (
-    <li className="grid gap-inner px-3 py-2 sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-stack">
+    <li className="grid gap-inner px-3 py-row sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-stack">
       <Switch checked={!tab.excluded} onCheckedChange={onToggle} disabled={busy} aria-label={`Read tab ${tab.title}`} className="mt-0.5" />
       <div className="min-w-0 space-y-1">
         <div className="flex flex-wrap items-center gap-stack text-sm">
@@ -376,7 +376,7 @@ function ChangeTable({
                   </div>
                   <div className="mt-1 flex flex-wrap gap-inner">
                     {c.sources.map((s) => (
-                      <a key={s.url} href={s.url} target="_blank" rel="noreferrer" className="text-muted-foreground hover:text-primary text-xs">
+                      <a key={s.url} href={s.url} target="_blank" rel="noreferrer" className="text-muted-foreground hover:text-link text-xs">
                         {s.spreadsheetTitle} › {s.sheetTitle} row {s.cell.replace(/^[A-Z]+/, "")}
                       </a>
                     ))}

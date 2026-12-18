@@ -23,6 +23,8 @@
   --popover-foreground: oklch(21% 0.006 285.885);
   --primary: oklch(0.53 0.2324 260);      /* action blue: buttons and links. Passes 4.5:1 with white text */
   --primary-foreground: oklch(98.5% 0 0);
+  --link: var(--primary);                 /* link and blue text on any surface */
+  --primary-hover: color-mix(in oklch, var(--primary), black 12%); /* darker on hover, so white text keeps 4.5:1 */
   --secondary: oklch(97% 0 0);            /* kumo-tint */
   --secondary-foreground: oklch(21% 0.006 285.885);
   --muted: oklch(96% 0 0);                /* kumo-recessed */
@@ -105,6 +107,7 @@
   --popover-foreground: oklch(97% 0 0);
   --primary: color-mix(in oklch, oklch(0.5772 0.2324 260), black 10%);
   --primary-foreground: oklch(98.5% 0 0);
+  --link: oklch(78% 0.12 255);            /* the dark fill is too dark as text: a lighter step for links (8:1 on the dark card) */
   --secondary: oklch(26.9% 0 0);
   --secondary-foreground: oklch(97% 0 0);
   --muted: oklch(15% 0 0);
@@ -148,7 +151,7 @@
 }
 
 /* Density (TYP10). Comfortable is the default on touch screens, compact with a mouse. */
-:root[data-density="compact"] { --row-y: 0.375rem; }
+:root[data-density="compact"] { --row-y: 0.5rem; }
 :root[data-density="comfortable"] { --row-y: 0.75rem; }
 
 /*
@@ -230,6 +233,8 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-link: var(--link);
+  --color-primary-hover: var(--primary-hover);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -332,6 +337,8 @@
   h1, h2, h3 { text-wrap: balance; font-weight: 600; }
   h1 { font-family: var(--font-title); letter-spacing: -0.01em; }
   p { text-wrap: pretty; }
+  /* Long emails and links wrap instead of pushing the page sideways at large text sizes. */
+  p, li, dd, dt, td, h1, h2, h3, label { overflow-wrap: break-word; }
   /* Longer than one line reads at 1.5 (TYP6); card text stops at about 70 characters (TYP7). */
   [data-slot="card"] p, [data-slot="card-description"] { max-inline-size: 70ch; }
 
@@ -361,6 +368,9 @@
   @media (pointer: coarse) {
     :where(div, li, label):has(> [data-slot="switch"], > [data-slot="checkbox"]) { min-height: var(--control-touch); }
   }
+
+  /* Fields shrink with their column instead of pushing the page sideways (date fields at large text sizes, ACC1). */
+  :where(.grid, .flex) > :where(:has(> [data-slot="input"], > [data-slot="native-select"], > [data-slot="textarea"])) { min-width: 0; }
 
   /* Icons (TOK9): one stroke width everywhere. */
   svg.lucide { stroke-width: 2; }

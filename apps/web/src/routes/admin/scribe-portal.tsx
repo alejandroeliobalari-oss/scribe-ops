@@ -215,7 +215,7 @@ function DocumentsTab() {
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-inner text-sm font-medium">
                     {d.title}
-                    {d.pinned && <Pin className="text-primary size-3.5" aria-label="Pinned" />}
+                    {d.pinned && <Pin className="text-link size-3.5" aria-label="Pinned" />}
                     <Badge variant="secondary">{DOCUMENT_CATEGORY_LABELS[d.category]}</Badge>
                   </div>
                   <p className="text-muted-foreground truncate text-xs">

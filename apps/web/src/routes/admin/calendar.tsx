@@ -402,7 +402,7 @@ function Calendar() {
             )}
           </p>
 
-          <div className={cn(panel && "grid items-start gap-group xl:grid-cols-[minmax(0,1fr)_20rem]")}>
+          <div className={cn(panel && "grid items-start gap-group xl:grid-cols-[minmax(0,1fr)_min(20rem,40%)]")}>
           <div className="min-w-0">
           {shifts.isError ? (
             <QueryError message="Couldn't load shifts." onRetry={() => shifts.refetch()} className="rounded-card border" />

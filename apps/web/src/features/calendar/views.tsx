@@ -292,7 +292,7 @@ function SiteSection({ site, siteId, list, actions, onDropSite }: { site: string
                 )}
               >
                 <span className={cn("font-medium whitespace-nowrap tabular-nums", s.status === "cancelled" && "text-muted-foreground line-through")}>
-                  {isSelected && <Check className="text-primary mr-1 inline size-3.5" aria-hidden />}
+                  {isSelected && <Check className="text-link mr-1 inline size-3.5" aria-hidden />}
                   {formatRange(s)}
                 </span>
                 <span className="col-start-2 row-start-1 sm:hidden"><StatusBadge status={s.status} /></span>
@@ -308,7 +308,7 @@ function SiteSection({ site, siteId, list, actions, onDropSite }: { site: string
             </li>
           );
         })}
-        {list.length === 0 && <li className="text-muted-foreground px-4 py-2.5 text-sm">Drop a shift here to move it to {site}.</li>}
+        {list.length === 0 && <li className="text-muted-foreground px-4 py-row text-sm">Drop a shift here to move it to {site}.</li>}
       </ul>
     </section>
   );
@@ -447,7 +447,7 @@ export function TimelineView({
               {group === "provider" ? "Provider" : "Scribe"}
             </th>
             {days.map((d) => (
-              <th key={d} scope="col" className={cn("border-l px-2 py-2 text-left text-xs font-medium", d === todayLocal() && "text-primary")}>
+              <th key={d} scope="col" className={cn("border-l px-2 py-2 text-left text-xs font-medium", d === todayLocal() && "text-link")}>
                 {formatDay(d, { weekday: "short", day: "numeric" })}
                 {closuresOn(closures, d).some((c) => !c.providerId) && <CalendarOff className="text-muted-foreground ml-1 inline size-3" aria-label="Holiday or closure" />}
               </th>

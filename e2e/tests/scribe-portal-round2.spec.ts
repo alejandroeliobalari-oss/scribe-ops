@@ -68,6 +68,8 @@ test("a scribe uses the round-two portal @phone", async ({ page }) => {
   await expect(weekly).toHaveAttribute("aria-checked", "true");
   await weekly.click();
   await expect(weekly).toHaveAttribute("aria-checked", "false");
+  // Axe counts a field half-hidden under the sticky portal header as too small to tap; check the page from the top.
+  await page.evaluate(() => window.scrollTo(0, 0));
   await expectAccessible(page);
   await shot(page, "portal-me");
   const download = page.waitForEvent("download");

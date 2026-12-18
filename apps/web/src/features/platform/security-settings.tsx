@@ -48,7 +48,7 @@ export function SessionsCard() {
       <CardContent className="space-y-3">
         <ul className="divide-y rounded-control border" aria-label="Signed-in devices">
           {list.map((s) => (
-            <li key={s.id} className="flex flex-wrap items-center justify-between gap-stack px-3 py-2">
+            <li key={s.id} className="flex flex-wrap items-center justify-between gap-stack px-3 py-row">
               <div>
                 <p className="text-sm font-medium">
                   {s.device} {s.current && <Badge variant="secondary" className="ml-1">This device</Badge>}
@@ -69,7 +69,7 @@ export function SessionsCard() {
               )}
             </li>
           ))}
-          {sessions.isSuccess && list.length === 0 && <li className="text-muted-foreground px-3 py-2 text-sm">No devices.</li>}
+          {sessions.isSuccess && list.length === 0 && <li className="text-muted-foreground px-3 py-row text-sm">No devices.</li>}
         </ul>
         {list.length > 1 && (
           <Button
@@ -184,7 +184,7 @@ function RecentErrors() {
       <h3 className="text-title-card font-semibold">Recent errors</h3>
       <ul className="divide-y rounded-control border text-sm">
         {errors.data.map((e) => (
-          <li key={e.id} className="px-3 py-2">
+          <li key={e.id} className="px-3 py-row">
             <p className="font-medium">{e.where}</p>
             <p className="text-muted-foreground break-words">{e.message}</p>
             <p className="text-muted-foreground text-xs">
@@ -249,7 +249,7 @@ function BackupsCard() {
         {!!data?.runs.length && (
           <ul className="divide-y rounded-control border text-sm" aria-label="Recent backups">
             {data.runs.slice(0, 5).map((r) => (
-              <li key={r.id} className="flex flex-wrap items-center justify-between gap-stack px-3 py-2">
+              <li key={r.id} className="flex flex-wrap items-center justify-between gap-stack px-3 py-row">
                 <span>
                   {when(r.startedAt)} <span className="text-muted-foreground">· {r.trigger === "nightly" ? "nightly" : "by hand"}</span>
                 </span>

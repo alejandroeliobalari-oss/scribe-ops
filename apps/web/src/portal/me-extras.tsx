@@ -45,7 +45,7 @@ export function PhotoSection() {
   const [problem, setProblem] = useState<string | null>(null);
   if (q.isPending) return <Skeleton className="h-20" />;
   return (
-    <div className="flex items-center gap-group">
+    <div className="flex flex-wrap items-center gap-group">
       <ScribeAvatar name={me.name} photoUrl={q.data?.photoUrl} size="lg" />
       <div className="space-y-2">
         <p className="text-muted-foreground text-xs">Optional. Colleagues see it in Scribes, and your managers next to your name.</p>

@@ -130,7 +130,7 @@ function Request({ r }: { r: TimeOffView }) {
         {r.shifts.length > 0 && (
           <ul className="divide-y rounded-control border text-sm">
             {r.shifts.map((s) => (
-              <li key={s.id} className="flex flex-wrap items-center justify-between gap-stack px-3 py-2">
+              <li key={s.id} className="flex flex-wrap items-center justify-between gap-stack px-3 py-row">
                 <span>
                   <span className="tabular-nums">{formatShiftWhen(s)}</span>
                   <span className="text-muted-foreground ml-2 text-xs">

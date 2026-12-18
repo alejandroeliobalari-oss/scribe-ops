@@ -202,7 +202,7 @@ export function AppShell() {
               className={({ isActive }) =>
                 cn(
                   "text-muted-foreground relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium",
-                  isActive && "text-primary",
+                  isActive && "text-link",
                 )
               }
             >
@@ -220,7 +220,7 @@ export function AppShell() {
               aria-haspopup="dialog"
               className={cn(
                 "text-muted-foreground flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium",
-                inMore && "text-primary",
+                inMore && "text-link",
               )}
             >
               <Menu className="size-5" aria-hidden />

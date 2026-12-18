@@ -86,11 +86,11 @@ export function DirectoryPage() {
                   {!r.me && (
                     <div className="flex flex-wrap gap-x-group gap-y-inner">
                       {r.phone && (
-                        <a className="text-primary inline-flex w-fit items-center gap-inner text-sm hover:underline" href={`tel:${r.phone}`}>
+                        <a className="text-link inline-flex w-fit items-center gap-inner text-sm hover:underline" href={`tel:${r.phone}`}>
                           <Phone className="size-3.5" aria-hidden /> {r.phone}
                         </a>
                       )}
-                      <a className="text-primary inline-flex w-fit items-center gap-inner text-sm hover:underline" href={`mailto:${r.workEmail}`}>
+                      <a className="text-link inline-flex w-fit items-center gap-inner text-sm hover:underline" href={`mailto:${r.workEmail}`}>
                         <Mail className="size-3.5" aria-hidden /> {r.workEmail}
                       </a>
                     </div>

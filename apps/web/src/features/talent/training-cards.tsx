@@ -92,7 +92,7 @@ export function SignoffsCard() {
         ) : (
           <ul className="divide-y">
             {trainees.data.map((t) => (
-              <li key={t.scribeId} className="flex flex-wrap items-center justify-between gap-stack py-2">
+              <li key={t.scribeId} className="flex flex-wrap items-center justify-between gap-stack py-row">
                 <div>
                   <Link to={`/scribes/${t.scribeId}`} className="text-sm font-medium hover:underline">
                     {t.name}
@@ -125,7 +125,7 @@ export function SignoffsCard() {
             <h3 className="text-title-card font-semibold">Waiting for sign-off ({toSign.length})</h3>
             <ul className="divide-y rounded-control border">
               {toSign.slice(0, 12).map((s) => (
-                <li key={s.shiftId} className="space-y-2 px-3 py-2">
+                <li key={s.shiftId} className="space-y-2 px-3 py-row">
                   <div className="flex flex-wrap items-center justify-between gap-stack text-sm">
                     <span>
                       <span className="font-medium">{s.traineeName}</span> with {s.trainerName}
@@ -194,7 +194,7 @@ export function TrainersCard() {
         ) : (
           <ul className="divide-y">
             {trainers.data.map((t) => (
-              <li key={t.scribeId} className="flex flex-wrap items-center justify-between gap-stack py-2 text-sm">
+              <li key={t.scribeId} className="flex flex-wrap items-center justify-between gap-stack py-row text-sm">
                 <div>
                   <Link to={`/scribes/${t.scribeId}`} className="font-medium hover:underline">
                     {t.name}

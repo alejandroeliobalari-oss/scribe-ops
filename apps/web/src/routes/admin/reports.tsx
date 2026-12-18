@@ -81,7 +81,7 @@ export function ReportsPage() {
         <TabsContent value="clients" className="pt-4">
           <p className="text-sm">
             Clients, with their sites, divisions and scribes, now have their own page.{" "}
-            <Link to="/clients" className="text-primary underline-offset-2 hover:underline">
+            <Link to="/clients" className="text-link underline-offset-2 hover:underline">
               Go to Clients
             </Link>
           </p>

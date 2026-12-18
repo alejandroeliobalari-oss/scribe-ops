@@ -21,7 +21,7 @@ function DocRow({ d }: { d: PortalDocumentView }) {
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-inner font-medium">
           {d.title}
-          {d.pinned && <Pin className="text-primary size-3.5" aria-label="Pinned" />}
+          {d.pinned && <Pin className="text-link size-3.5" aria-label="Pinned" />}
         </span>
         {d.summary && <span className="text-muted-foreground block text-xs">{d.summary}</span>}
       </span>

@@ -35,7 +35,7 @@ export function SavedViews({ params, onApply, suggestName }: { params: URLSearch
       {list.map((v) => {
         const active = v.params === current;
         return (
-          <span key={v.id} className={cn("inline-flex items-center rounded-pill border text-xs", active ? "border-primary bg-primary/10 text-primary" : "bg-card")}>
+          <span key={v.id} className={cn("inline-flex items-center rounded-pill border text-xs", active ? "border-primary bg-primary/10 text-link" : "bg-card")}>
             <button type="button" className="inline-flex items-center gap-inner py-1 pr-1 pl-2.5" aria-pressed={active} onClick={() => onApply(v.params)}>
               <Bookmark className="size-3" aria-hidden /> {v.name}
             </button>

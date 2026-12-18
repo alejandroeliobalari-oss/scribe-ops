@@ -384,14 +384,14 @@ function ScribeForm({ scribe, divisions, onDone }: { scribe?: DirectoryScribe; d
   return (
     <Card
       id="directory-editor"
-      className="h-fit scroll-mt-20 lg:sticky lg:top-6"
+      className="h-fit scroll-mt-20 lg:sticky lg:top-6 lg:max-h-[calc(100svh-3rem)] lg:overflow-y-auto"
       onKeyDown={(e) => e.key === "Escape" && !(e.target as HTMLElement).closest("input, textarea, select") && onDone()}
     >
       <CardHeader className="grid-cols-[1fr_auto]">
         <div className="grid gap-inner">
           <CardTitle>{scribe ? scribe.name : "New scribe"}</CardTitle>
           {scribe && profilesOn && (
-            <Link to={`/scribes/${scribe.id}`} className="text-primary inline-flex w-fit items-center gap-inner text-xs font-medium hover:underline">
+            <Link to={`/scribes/${scribe.id}`} className="text-link inline-flex w-fit items-center gap-inner text-xs font-medium hover:underline">
               <IdCard className="size-3.5" aria-hidden /> Open profile
             </Link>
           )}

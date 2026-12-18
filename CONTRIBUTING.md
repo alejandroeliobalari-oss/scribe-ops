@@ -24,7 +24,9 @@ Replace the placeholder in `apps/web/src/routes/admin/<page>.tsx` (or `routes/sc
 Fetch with `useQuery({ queryKey: liveKey("<entity>", ...), queryFn })`; live events invalidate that key on every device.
 Copy `routes/admin/sites.tsx`. Use the shadcn components in `src/components/ui`; add more from
 https://ui.shadcn.com (`pnpm dlx shadcn@latest add <name>` in `apps/web`) and keep the Kumo theme tokens in `src/index.css`:
-compact type, hairline borders over shadows, blue `primary` for actions, orange `brand` only for brand marks.
+hairline borders over shadows, blue `primary` for actions and links, teal `brand` for the wordmark and selected items.
+The rules (type scale, spacing steps, layers, widths, status colors, density) are in `docs/design/foundations.md`:
+no one-off font sizes, raw palette colors, hex codes or bare z-index numbers.
 
 ## Ship behind a Feature Flag
 
