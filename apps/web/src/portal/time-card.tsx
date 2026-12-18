@@ -1,6 +1,6 @@
 /**
  * Scribe portal: Time Card Corrections (docs/adr/0018). Missed a clock-in or clock-out, or
- * worked different hours than scheduled? Pick the shift, enter the real times and why; the
+ * worked different hours than scheduled? Choose the shift, enter the real times and why; the
  * correction goes to the chief scribe of that provider's division. Corrections are due by
  * 11:59 pm on the last day of the pay period; one sent later is still taken, marked Late, and
  * needs a historical time card correction in Workday (Ale, 2026-12-17).
@@ -270,7 +270,7 @@ function CorrectionForm({ shifts }: { shifts: TimeCardShift[] }) {
               <div className="space-y-1">
                 <Label htmlFor="tc-reason">{t("What happened")}</Label>
                 <NativeSelect id="tc-reason" className="w-full" required value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value as TimeCardReason })}>
-                  <option value="">{t("Pick a reason")}</option>
+                  <option value="">{t("Choose a reason")}</option>
                   {TIME_CARD_REASONS.map((r) => (
                     <option key={r} value={r}>
                       {t(TIME_CARD_REASON_LABEL[r])}

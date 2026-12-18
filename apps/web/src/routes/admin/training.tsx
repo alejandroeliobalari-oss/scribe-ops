@@ -40,7 +40,7 @@ export function TrainingPage() {
     <div className="space-y-4">
       <PageHeader
         title="Training"
-        description="Where each trainee is on the way to solo. A training shift puts the trainee with a trainer on the trainer's own shift."
+        description="Plan who shadows whom and see where each trainee is on the way to solo."
         actions={
           <Button onClick={() => setPlanning(true)}>
             <Plus /> Plan training
@@ -174,14 +174,14 @@ function Builder({ onDone }: { onDone: () => void }) {
     <>
       <DialogHeader>
         <DialogTitle id="plan-training-title">Plan training</DialogTitle>
-        <DialogDescription>Pick a trainee and a trainer, then the trainer's shifts to shadow.</DialogDescription>
+        <DialogDescription>Choose a trainee and a trainer, then the trainer's shifts to shadow.</DialogDescription>
       </DialogHeader>
       <DialogBody>
         <div className="grid gap-stack sm:grid-cols-2">
           <div className="space-y-1">
             <Label htmlFor="tr-trainee">Trainee</Label>
             <NativeSelect id="tr-trainee" value={trainee} onChange={(e) => setTrainee(e.target.value)}>
-              <option value="">Choose…</option>
+              <option value="">Choose a trainee</option>
               {scribes.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
@@ -192,7 +192,7 @@ function Builder({ onDone }: { onDone: () => void }) {
           <div className="space-y-1">
             <Label htmlFor="tr-trainer">Trainer</Label>
             <NativeSelect id="tr-trainer" value={trainer} onChange={(e) => (setTrainer(e.target.value), setPicked(new Set()))}>
-              <option value="">Choose…</option>
+              <option value="">Choose a trainer</option>
               {trainerIds.size > 0 && (
                 <optgroup label="Trainers">
                   {(trainers.data ?? [])

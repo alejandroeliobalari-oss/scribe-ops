@@ -134,7 +134,7 @@ function AddCommitment() {
         ))}
       </NativeSelect>
       <NativeSelect aria-label={COMMITMENT_KIND_LABELS[kind]} className="min-w-0 flex-1 basis-40" value={targetId} onChange={(e) => setTargetId(e.target.value)}>
-        <option value="">Pick a {COMMITMENT_KIND_LABELS[kind].toLowerCase()}</option>
+        <option value="">Choose a {COMMITMENT_KIND_LABELS[kind].toLowerCase()}</option>
         {options.map((o) => (
           <option key={o.id} value={o.id}>
             {o.name}
@@ -221,7 +221,7 @@ export function WorkloadCard({ range }: { range: Range }) {
       flush
       title="Chief workload"
       description="What each manager did in this range, and open shifts in their Divisions over the next 14 days."
-      info="Counted from the Activity Log: approvals, Tasks closed and scheduling changes each manager made."
+      info="Counted from the activity log: approvals, Tasks closed and scheduling changes each manager made."
       table={q.data && (() => ({ title: "Chief workload", columns: ["Manager", "Role", "Approvals", "Tasks", "Scheduling", "Total", "Open shifts ahead"], rows: q.data.map((r) => [r.user.name, ROLE_LABELS[r.role as Role] ?? r.role, r.approvals, r.tasks, r.scheduling, r.total, r.openGaps]) }))}
     >
         {q.isError && <QueryError message={errText(q.error)} onRetry={() => q.refetch()} />}

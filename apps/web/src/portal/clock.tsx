@@ -282,10 +282,10 @@ function FreeIn({ divided }: { divided: boolean }) {
       <div className="flex flex-wrap items-end gap-stack">
         <div className="max-w-full space-y-1">
           <Label htmlFor="free-code" className="sr-only">
-            {t("What for")}
+            {t("Reason")}
           </Label>
           <NativeSelect id="free-code" value={code} onChange={(e) => (setCode(e.target.value), setProvider(""))} className="w-52 max-w-full">
-            <option value="">{t("What for…")}</option>
+            <option value="">{t("Choose a reason")}</option>
             {codes.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -299,7 +299,7 @@ function FreeIn({ divided }: { divided: boolean }) {
               {t("Provider")}
             </Label>
             <NativeSelect id="free-provider" value={provider} onChange={(e) => setProvider(e.target.value)} className="w-48 max-w-full">
-              <option value="">{chosen.providerIds.length ? t("Which provider…") : t("No provider")}</option>
+              <option value="">{chosen.providerIds.length ? t("Choose a provider") : t("No provider")}</option>
               {providers.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}

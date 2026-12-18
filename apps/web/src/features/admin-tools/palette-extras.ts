@@ -35,7 +35,7 @@ export function usePaletteExtras(): PaletteExtra[] {
           .then((r) => {
             if (r.status !== "proposed") return toast(r.message ?? "I couldn't turn that into a change.", "error");
             const n = r.suggestionIds.length;
-            toast(`${n} change${n === 1 ? "" : "s"} ready for review. Nothing has changed yet.`);
+            toast(`${n} change${n === 1 ? "" : "s"} added to Suggested changes. Nothing has changed yet.`);
             navigate("/review");
           })
           .catch((e: unknown) => {

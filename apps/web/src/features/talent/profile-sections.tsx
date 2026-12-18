@@ -98,7 +98,7 @@ export function QualitySection({ scribeId }: { scribeId: string }) {
     <Card>
       <CardHeader>
         <CardTitle className="flex flex-wrap items-center gap-stack">
-          QAA Evals
+          Quality assurance audits (QAA)
           {summary.belowTarget && <Badge variant="warning">Below target</Badge>}
         </CardTitle>
         <CardDescription>Monthly chart audits: charts reviewed and infractions found, plus provider ratings. Only managers see this.</CardDescription>
@@ -137,14 +137,14 @@ export function QualitySection({ scribeId }: { scribeId: string }) {
         {open ? (
           <form
             className="space-y-3 rounded-control border p-3"
-            aria-label="New QAA Eval"
+            aria-label="New QAA eval"
             onSubmit={(e) => {
               e.preventDefault();
               add.mutate(undefined, {
                 onSuccess: () => {
                   setOpen(false);
                   setForm(EMPTY_EVAL());
-                  toast("QAA Eval saved");
+                  toast("QAA eval saved.");
                 },
                 onError: (err) => toast(errText(err)),
               });
@@ -208,7 +208,7 @@ export function QualitySection({ scribeId }: { scribeId: string }) {
             </div>
             <div className="flex gap-stack">
               <Button type="submit" size="sm" disabled={add.isPending || !form.charts}>
-                Save eval
+                Save
               </Button>
               <Button type="button" size="sm" variant="ghost" onClick={() => setOpen(false)}>
                 Cancel
@@ -217,7 +217,7 @@ export function QualitySection({ scribeId }: { scribeId: string }) {
           </form>
         ) : (
           <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
-            <Plus /> Log a QAA Eval
+            <Plus /> Log a QAA eval
           </Button>
         )}
 
@@ -251,7 +251,7 @@ export function QualitySection({ scribeId }: { scribeId: string }) {
                     )}
                     {a.note && <div className="text-muted-foreground text-xs break-words">{a.note}</div>}
                   </div>
-                  <Button size="icon-sm" variant="ghost" aria-label={`Delete the QAA Eval from ${formatDay(a.auditedOn)}`} onClick={() => remove.mutate(a.id, { onError: (e) => toast(errText(e)) })}>
+                  <Button size="icon-sm" variant="ghost" aria-label={`Delete the QAA eval from ${formatDay(a.auditedOn)}`} onClick={() => remove.mutate(a.id, { onError: (e) => toast(errText(e)) })}>
                     <Trash2 />
                   </Button>
                 </li>

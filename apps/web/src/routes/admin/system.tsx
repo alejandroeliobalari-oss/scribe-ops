@@ -43,7 +43,7 @@ export function SystemPage() {
     <div className="space-y-6">
       <PageHeader
         title="System health"
-        description="Missing data, background jobs, free-plan limits, who changed which setting, and who has manager access."
+        description="Fix missing data, check background jobs and free-plan limits, see who changed which setting, and review manager access."
         actions={<Button variant="outline" size="sm" asChild><Link to="/system/components">Component gallery</Link></Button>}
       />
       <Tabs value={tab} onValueChange={pick}>

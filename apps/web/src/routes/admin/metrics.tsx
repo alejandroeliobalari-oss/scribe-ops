@@ -39,11 +39,11 @@ import { openSummary } from "@/features/reports/share-summary";
 import { CommitmentsCard, LeadTimeCard, UtilisationCard, WorkloadCard } from "@/features/client-reports/metrics-cards";
 
 export const AUTOMATION_LABELS: Record<AutomationKind, string> = {
-  provider_notice: "Provider Notices",
-  shift_reminder: "Shift Reminders",
+  provider_notice: "Provider notices",
+  shift_reminder: "Shift reminders",
   announcement: "Announcements",
   booking_invite: "Booking invites",
-  lda_request: "LDA Requests",
+  lda_request: "Last day available (LDA) requests",
   suggestion_approved: "Suggestions approved",
   task_from_email: "Tasks from email",
   task_from_whatsapp: "Tasks from WhatsApp",
@@ -86,7 +86,7 @@ export function MetricsPage() {
     <div className="space-y-4">
       <PageHeader
         title="Metrics"
-        description="How well shifts are covered, how the team is doing, and how much admin time automation saves."
+        description="See how well shifts are covered, how the team is doing, and how much admin time automation saves."
         actions={
           <Button variant="outline" disabled={!m} onClick={() => m && openSummary({ m, b, vs, range, reports: r })}>
             <Share2 /> Share a summary

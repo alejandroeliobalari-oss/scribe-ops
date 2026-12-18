@@ -9,7 +9,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { CheckCircle2, ChevronDown, ChevronRight, Crosshair, ExternalLink, Megaphone, UserCheck, X } from "lucide-react";
-import { FILL_MODE_LABEL, type CalendarLookups, type OpenShiftView, type ShiftRequestView } from "@scribe-ops/shared";
+import { FILL_MODE_HINT, FILL_MODE_LABEL, type CalendarLookups, type OpenShiftView, type ShiftRequestView } from "@scribe-ops/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -230,8 +230,8 @@ function PanelRow({
         {s.postedBy ? (
           <Badge variant="info">{s.forTimeOff ? `Time off for ${s.postedBy.name}` : `Posted by ${s.postedBy.name}`}</Badge>
         ) : (
-          <Badge variant="outline" title="Fill Mode: change it on the full board">
-            {s.fillMode === "request" ? "Scribes request it" : FILL_MODE_LABEL[s.fillMode]}
+          <Badge variant="outline" title={`${FILL_MODE_HINT[s.fillMode]} Change the fill mode on Open shifts.`}>
+            {FILL_MODE_LABEL[s.fillMode]}
           </Badge>
         )}
         {s.coverageOwner && (
@@ -253,7 +253,7 @@ function PanelRow({
             if (scribeId) actions.assign.mutate({ shiftId: s.id, scribeId }, { onSuccess: () => toast(`Assigned to ${name}`) });
           }}
         >
-          <NativeSelectOption value="">Assign scribe…</NativeSelectOption>
+          <NativeSelectOption value="">Choose a scribe</NativeSelectOption>
           <ScribeOptions scribes={scribes.filter((x) => x.id !== s.postedBy?.scribeId)} siteId={s.siteId} />
         </NativeSelect>
         <SmartAssignButton shiftId={s.id} title={title} />
@@ -270,7 +270,7 @@ function PanelRow({
             {requests.length} {requests.length === 1 ? "request" : "requests"}
           </button>
           {expanded && (
-            <ul className="mt-1 space-y-1" aria-label="Shift Requests">
+            <ul className="mt-1 space-y-1" aria-label="Shift requests">
               {requests.map((r) => (
                 <li key={r.id} className="bg-muted/50 rounded-control px-2 py-1.5 text-xs">
                   <div className="flex items-center gap-inner">

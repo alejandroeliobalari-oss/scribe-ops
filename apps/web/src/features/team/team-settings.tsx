@@ -269,7 +269,7 @@ function MemberForm({ member, onDone }: { member?: TeamMemberView; onDone: () =>
           {form.role === "chief_scribe"
             ? "Runs shifts, open shifts, approvals, time off and tasks for their divisions. Sees directories but suggests changes instead of editing."
             : form.role === "senior_chief"
-              ? "Sees every division. Manages sites, the scribe roster, Site Training, provider assignments, settings and the team."
+              ? "Sees every division. Manages sites, the scribe roster, site training, provider assignments, settings and the team."
               : "Oversees everything, with full access."}
         </p>
       </Field>

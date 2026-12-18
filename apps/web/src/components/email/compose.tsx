@@ -123,7 +123,7 @@ export function ComposePanel({ templates, initialTemplateId }: { templates: Emai
           <Alert variant="warning">
             <TriangleAlert />
             <AlertDescription>
-              Some placeholders have no value and will be blank ({[...new Set(missing.flatMap((e) => e.missing))].map((k) => `{{${k}}}`).join(", ")}). Pick a
+              Some placeholders have no value and will be blank ({[...new Set(missing.flatMap((e) => e.missing))].map((k) => `{{${k}}}`).join(", ")}). Choose a
               Shift or edit the text.
             </AlertDescription>
           </Alert>
@@ -202,7 +202,7 @@ export function ComposePanel({ templates, initialTemplateId }: { templates: Emai
             <Button onClick={() => preview.mutate()} disabled={!subject.trim() || !body.trim() || selected.size === 0 || preview.isPending}>
               {preview.isPending ? "Preparing…" : `Review ${selected.size || ""} email${selected.size === 1 ? "" : "s"}`}
             </Button>
-            {selected.size === 0 && <span className="text-muted-foreground text-sm">Pick at least one recipient.</span>}
+            {selected.size === 0 && <span className="text-muted-foreground text-sm">Choose at least one recipient.</span>}
           </div>
         </CardContent>
       </Card>

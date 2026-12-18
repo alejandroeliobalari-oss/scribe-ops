@@ -146,7 +146,7 @@ export interface TimeOffReasonRow {
 /** Shown to the Scribe when they send a leave notice; editable in Settings > Time off. */
 export const DEFAULT_LEAVE_STEPS = [
   "Request the leave in Workday: Absence, then Request Leave of Absence.",
-  "Pick the leave type and your first and last day, and add any documents HR asks for.",
+  "Choose the leave type and your first and last day, and add any documents HR asks for.",
   "Submit it. HR or your manager will follow up in Workday.",
   "Tell your chief scribe and the providers you work with.",
 ].join("\n");

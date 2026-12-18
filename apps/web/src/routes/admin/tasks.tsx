@@ -211,8 +211,8 @@ export function TasksPage() {
         title="Tasks"
         description={
           canReview
-            ? "Your to-dos. Tasks the assistant finds in email land here once you approve them in Review, shift requests you share from WhatsApp land here directly, and Chief Scribes' change requests land here too."
-            : "Your to-dos for your divisions, shift requests you share from WhatsApp, and the change requests you've sent."
+            ? "Work through your to-dos. Each task says what created it."
+            : "Work through your to-dos for your divisions, including the change requests you've sent."
         }
         actions={
           <Button variant={whatsapp ? "secondary" : "outline"} aria-expanded={whatsapp} onClick={() => setWhatsapp((v) => !v)}>
@@ -238,7 +238,7 @@ export function TasksPage() {
           {tasks.isError && <QueryError message="Couldn't load tasks." onRetry={() => tasks.refetch()} />}
           {tasks.data?.length === 0 && (
             <EmptyState icon={CheckSquare} title={tab === "open" ? "Nothing to do" : `No ${TAB_LABEL[tab].toLowerCase()} tasks`}>
-              {tab === "open" ? "Add one above, or approve a task the assistant found in Review." : undefined}
+              {tab === "open" ? "Add one above, or approve a task the assistant found in Suggested changes." : undefined}
             </EmptyState>
           )}
           {tasks.data?.map((t) => <TaskRow key={t.id} t={t} />)}

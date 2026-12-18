@@ -50,7 +50,7 @@ export function OrganizationPage() {
     <div className="space-y-4">
       <PageHeader
         title="Organization"
-        description="Every client, division and site, with who works where. Tap a count to open that list; change things on the page each one links to."
+        description="See every client, division and site, and who works where. Tap a count to open that list."
       />
       {loading ? (
         <Skeleton className="h-64" />

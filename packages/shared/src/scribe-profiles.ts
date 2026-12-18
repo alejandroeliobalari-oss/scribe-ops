@@ -79,13 +79,13 @@ export const SCRIBE_CHANGE_LABELS: Record<ScribeChangeField, string> = {
   personalEmail: "Personal email",
   phone: "Phone",
   startDate: "Start date",
-  lastDayAvailable: "Last Day Available",
+  lastDayAvailable: "Last day available",
   active: "Active",
   soloFrom: "Solo from",
   onProbation: "On probation",
   languages: "Other languages",
   gender: "Gender",
-  siteIds: "Site Training",
+  siteIds: "Site training",
 };
 
 const sameValue = (a: unknown, b: unknown) => {

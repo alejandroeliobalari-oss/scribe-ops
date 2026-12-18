@@ -87,7 +87,7 @@ export function ActivityPage() {
   const [tab, setTab] = usePageTab(["changes", "deleted"] as const, "changes");
   return (
     <div className="space-y-6">
-      <PageHeader title="Activity" description="Every change made in Roster, who made it and when, plus what Roster did on its own." />
+      <PageHeader title="Activity" description="Look up any change: who made it, when, and what Roster did on its own." />
       <PageTabs label="Activity sections" value={tab} onValueChange={setTab} items={[{ value: "changes", label: "Changes" }, { value: "deleted", label: "Recently deleted" }]}>
         <TabsContent value="changes" className="pt-4">
           <ChangesList />

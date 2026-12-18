@@ -45,7 +45,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
       { id: "coverage", to: "/coverage", label: "Coverage", icon: LifeBuoy, count: "coverage" },
       { id: "approvals", to: "/approvals", label: "Approvals", short: "Approve", icon: BadgeCheck, count: "approvals" },
       { id: "tasks", to: "/tasks", label: "Tasks", icon: CheckSquare },
-      { id: "review", to: "/review", label: "Review", icon: Inbox, permission: "edit_directory", count: "review" },
+      { id: "review", to: "/review", label: "Suggested changes", short: "Suggested", icon: Inbox, permission: "edit_directory", count: "review" },
     ],
   },
   {
@@ -65,7 +65,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
       { id: "organization", to: "/organization", label: "Organization", short: "Org", icon: Network },
       { id: "clients", to: "/clients", label: "Clients", icon: Hospital },
       { id: "scribes", to: "/scribes", label: "Scribes", icon: Users },
-      { id: "change-requests", to: "/change-requests", label: "Change requests", short: "Requests", icon: GitPullRequestArrow, flag: "scribe_profiles", count: "change_requests" },
+      { id: "change-requests", to: "/change-requests", label: "Profile changes", short: "Profiles", icon: GitPullRequestArrow, flag: "scribe_profiles", count: "change_requests" },
       { id: "people", to: "/people", label: "Onboarding and people", short: "People", icon: UserCheck, flag: "people_tools" },
       { id: "training", to: "/training", label: "Training", icon: GraduationCap, flag: "people_tools" },
       { id: "providers", to: "/providers", label: "Providers", icon: Stethoscope },

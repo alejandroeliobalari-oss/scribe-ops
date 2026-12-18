@@ -6,10 +6,10 @@ import type { SuggestionPayload, SuggestionView } from "@scribe-ops/shared";
 import { formatDate } from "@/components/assistant/api";
 
 export const KIND_LABEL: Record<SuggestionView["kind"], string> = {
-  lda_update: "LDA update",
+  lda_update: "Last day available (LDA) update",
   create_task: "New task",
-  drop_request: "Drop Request",
-  shift_request: "Shift Request",
+  drop_request: "Drop request",
+  shift_request: "Shift request",
   provider_contact_update: "Provider contact",
   preference_note: "Preference note",
   new_scribe: "New scribe",
@@ -25,9 +25,9 @@ export function describeSuggestion(p: SuggestionPayload): string {
     case "create_task":
       return `Add task: ${p.task.title}${p.task.dueDate ? ` (due ${formatDate(p.task.dueDate)})` : ""}`;
     case "drop_request":
-      return `Create a ${p.isCallOut ? "same-day call-out " : ""}Drop Request${p.reason ? `: ${p.reason}` : ""}`;
+      return `Create a ${p.isCallOut ? "same-day call-out " : ""}drop request${p.reason ? `: ${p.reason}` : ""}`;
     case "shift_request":
-      return "Create a Shift Request for this open shift";
+      return "Create a shift request for this open shift";
     case "provider_contact_update":
       return `Update contact: ${[p.email, p.phone].filter(Boolean).join(", ")}`;
     case "preference_note":

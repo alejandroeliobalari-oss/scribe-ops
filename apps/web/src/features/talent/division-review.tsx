@@ -97,7 +97,7 @@ function WeeklyTable({ r }: { r: WeeklyReview }) {
           ))}
         </TableRow>
         <TableRow>
-          <TableCell className={firstCol}>Open Shifts for Next Week</TableCell>
+          <TableCell className={firstCol}>Open shifts next week</TableCell>
           {r.columns.map((c) => (
             <TableCell key={c.id} className="min-w-56 align-top whitespace-normal last:pr-5">
               <div className={cn("text-right", c.id === "total" && "font-semibold")}>{c.values.openNextWeek}</div>
@@ -191,7 +191,7 @@ export function DivisionReview() {
             <CardDescription>
               {period === "weekly"
                 ? "Staffing for the week: expected, worked and open shifts, trained scribes and hires needed."
-                : "The monthly numbers: shifts, coverage, staff, leavers and QAA Evals."}
+                : "The monthly numbers: shifts, coverage, staff, leavers and quality assurance audit (QAA) evals."}
             </CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-stack">
@@ -244,7 +244,7 @@ export function DivisionReview() {
           <p className="text-muted-foreground px-5 pt-3 pb-3 text-xs">
             {period === "weekly"
               ? "Expected shifts count every published shift; with current scribe assignments counts providers who have a regular scribe. Worked = assigned shifts, less no-shows (call-outs reopen the shift). Staffing % = worked ÷ expected. Need to hire comes from People > Hiring."
-              : `Staff and the next 30 days are counted from ${formatDay((q.data as MonthlyReview).asOf)}. Coverage = filled shifts ÷ all shifts. QAA numbers come from the QAA Evals logged on scribe profiles that month.`}
+              : `Staff and the next 30 days are counted from ${formatDay((q.data as MonthlyReview).asOf)}. Coverage = filled shifts ÷ all shifts. QAA numbers come from the QAA evals logged on scribe profiles that month.`}
           </p>
         )}
       </CardContent>

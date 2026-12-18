@@ -453,7 +453,7 @@ export function HandoverSection() {
           <div className="grid gap-inner">
             <Label htmlFor="handover-from">From</Label>
             <NativeSelect id="handover-from" className="w-full" value={from} onChange={(e) => (setFrom(e.target.value), reset())}>
-              <NativeSelectOption value="">Pick a manager</NativeSelectOption>
+              <NativeSelectOption value="">Choose a manager</NativeSelectOption>
               {list.map((m) => (
                 <NativeSelectOption key={m.userId} value={m.userId}>
                   {m.name} · {ROLE_LABELS[m.role]}
@@ -464,7 +464,7 @@ export function HandoverSection() {
           <div className="grid gap-inner">
             <Label htmlFor="handover-to">To</Label>
             <NativeSelect id="handover-to" className="w-full" value={to} onChange={(e) => (setTo(e.target.value), reset())}>
-              <NativeSelectOption value="">Pick a manager</NativeSelectOption>
+              <NativeSelectOption value="">Choose a manager</NativeSelectOption>
               {list
                 .filter((m) => m.userId !== from)
                 .map((m) => (

@@ -40,7 +40,7 @@ export function ClientsPage() {
     <div className="space-y-4">
       <PageHeader
         title="Clients"
-        description="Each client is a university or health system with its own sites, divisions and scribes. Scribes of different clients never see each other's shifts, directory or chats."
+        description="Add and edit the health systems you staff. Scribes of one client never see another client's shifts, people or chats."
         actions={
           <Button variant="outline" asChild>
             <Link to="/organization">

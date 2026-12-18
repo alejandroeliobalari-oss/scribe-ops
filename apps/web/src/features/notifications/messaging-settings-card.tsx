@@ -65,7 +65,7 @@ export function MessagingSettingsCard() {
       <CardContent className="space-y-5">
         <Row id="ms-push" title="Phone notifications" control={<Badge variant={info.pushConfigured ? "success" : "secondary"}>{info.pushConfigured ? "Ready" : "Not set up"}</Badge>}>
           {info.pushConfigured
-            ? "Managers and scribes can turn them on from the bell, on Android, desktop, and iPhone with Roster on the Home Screen."
+            ? "Managers and scribes can turn them on from the bell, on Android, desktop, and iPhone with Roster on the home screen."
             : "Needs the VAPID keys set as Worker secrets (see the deploy notes) before anyone can turn them on."}
           {/* STG9: see what a notification looks like where you get yours. */}
           <div className="mt-2">

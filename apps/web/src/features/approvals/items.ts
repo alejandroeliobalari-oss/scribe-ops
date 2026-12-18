@@ -254,7 +254,7 @@ function suggestionItems(rows: SuggestionView[]): ApprovalItem[] {
     }));
 }
 
-/** Review Queue suggestions still waiting (the Review page shares this cache entry). Senior roles only. */
+/** Review Queue suggestions still waiting (the Suggested changes page shares this cache entry). Senior roles only. */
 const useSuggestions = (enabled: boolean) =>
   useQuery({
     queryKey: liveKey("suggestion", "list", "pending"),

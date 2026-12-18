@@ -9,7 +9,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { CheckCircle2, LifeBuoy, Megaphone, PhoneOff, UserCheck } from "lucide-react";
-import { formatShiftWhen, type CalendarLookups, type OpenShiftView, type ShiftRequestView } from "@scribe-ops/shared";
+import { FILL_MODE_HINT, formatShiftWhen, type CalendarLookups, type OpenShiftView, type ShiftRequestView } from "@scribe-ops/shared";
 import { PageHeader, SectionHeader } from "@/components/placeholder-page";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { useToast } from "@/components/toast";
@@ -91,7 +91,7 @@ export function AdminOpenShiftsPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Open Shifts"
+        title="Open shifts"
         description="Pick who gets each open or posted shift, decide scribes' requests, or announce shifts on WhatsApp."
         actions={
           <div className="flex flex-col items-start gap-inner sm:items-end">
@@ -188,7 +188,7 @@ export function AdminOpenShiftsPage() {
         <Card className="py-0">
           <CardContent className="divide-y px-0">
             {open.isPending && <Skeleton className="m-4 h-6" />}
-            {open.isError && <QueryError message="Couldn't load Open Shifts." onRetry={() => open.refetch()} />}
+            {open.isError && <QueryError message="Couldn't load open shifts." onRetry={() => open.refetch()} />}
             {open.data?.length === 0 && (
               <EmptyState icon={CheckCircle2} title="Every shift has a scribe">
                 Shifts show up here when they have no scribe, or when a scribe posts one for pickup.
@@ -288,7 +288,7 @@ function OpenShiftRow({
                 : `${s.postedBy.name} keeps this shift until you give it to someone else.`}
             </p>
           )}
-          {!s.postedBy && s.fillMode === "first_claim" && <p className="text-muted-foreground mt-1 text-xs">The first scribe to claim it in the portal gets it.</p>}
+          {!s.postedBy && s.fillMode === "first_claim" && <p className="text-muted-foreground mt-1 text-xs">{FILL_MODE_HINT.first_claim}</p>}
         </div>
         {requests.length > 0 && (
           <ul className="space-y-1.5" aria-label="Shift requests">

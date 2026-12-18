@@ -154,7 +154,7 @@ export const RELEASES: Release[] = [
       { for: "managers", text: "Type a change in Search, like “Give Sam's Tuesday shifts to Jordan”. It shows up in Review for you to approve." },
       { for: "managers", text: "When a provider emails a new regular schedule, the assistant suggests the change in Review." },
       { for: "managers", text: "Tasks about a shift close on their own once the shift is filled or cancelled." },
-      { for: "managers", text: "Set simple rules in Settings, like telling a scribe's Chief Scribe when they go On Probation." },
+      { for: "managers", text: "Set simple rules in Settings, like telling a scribe's Chief Scribe when they go on probation." },
     ],
   },
   {
@@ -190,7 +190,7 @@ export const RELEASES: Release[] = [
       { for: "everyone", text: "Notes and messages now warn you as you type if something looks like patient information, and refuse record numbers and birth dates." },
       { for: "everyone", text: "See where you're signed in and sign out a shared computer from another device." },
       { for: "managers", text: "Settings > Features lets you try new features with one Division before everyone." },
-      { for: "managers", text: "Settings > Security: how long records are kept, error alerts, a download of your data, and an Activity Log export for audits." },
+      { for: "managers", text: "Settings > Security: how long records are kept, error alerts, a download of your data, and an activity log export for audits." },
     ],
   },
 ];

@@ -54,7 +54,7 @@ export function BulkBar({ ids, divisions, onClear }: { ids: string[]; divisions:
         <Label htmlFor="bulk-value">{needsDivision ? "Division" : isSkill ? "Skill" : "Status"}</Label>
         {needsDivision ? (
           <NativeSelect id="bulk-value" value={value} onChange={(e) => setValue(e.target.value)}>
-            <option value="">Choose…</option>
+            <option value="">Choose a division</option>
             {divisions.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.name}
@@ -72,7 +72,7 @@ export function BulkBar({ ids, divisions, onClear }: { ids: string[]; divisions:
           </>
         ) : (
           <NativeSelect id="bulk-value" value={value} onChange={(e) => setValue(e.target.value)}>
-            <option value="">Choose…</option>
+            <option value="">Choose a status</option>
             {BULK_STATUSES.map((s) => (
               <option key={s} value={s}>
                 {BULK_STATUS_LABELS[s]}

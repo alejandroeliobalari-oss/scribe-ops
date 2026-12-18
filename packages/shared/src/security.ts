@@ -12,7 +12,7 @@ export const RETENTION_LABELS: Record<RetentionKind, { label: string; help: stri
   processedEmails: { label: "Processed email ids", help: "Ids of inbox emails the assistant already read (never their text).", min: 7 },
   emailOutbox: { label: "Sent email log", help: "Recent emails under Settings > Email, with their subject and text.", min: 30 },
   automationLog: { label: "Automation counts", help: "What the app did on its own, used by Metrics.", min: 90 },
-  activityLog: { label: "Activity Log", help: "Who changed what. Kept at least a year for audits.", min: 365 },
+  activityLog: { label: "Activity log", help: "Who changed what. Kept at least a year for audits.", min: 365 },
 };
 
 export const SecuritySettings = z.object({

@@ -164,7 +164,7 @@ export function PayHolidaysCard() {
             <Input id="hol-name" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Day after Thanksgiving" />
           </div>
           <Button type="submit" variant="outline" disabled={!date || !name.trim()} loading={add.isPending}>
-            Add
+            Add holiday
           </Button>
         </form>
       </CardContent>

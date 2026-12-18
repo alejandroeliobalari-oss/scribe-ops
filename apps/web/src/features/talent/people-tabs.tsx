@@ -146,7 +146,7 @@ function Cohorts() {
     <Card>
       <CardHeader>
         <CardTitle>Retention by hiring month</CardTitle>
-        <CardDescription>Of the scribes who started each month, how many were still here 90 and 180 days later. Uses Start date and Last Day Available; trainer and site come from their training shifts.</CardDescription>
+        <CardDescription>Of the scribes who started each month, how many were still here 90 and 180 days later. Uses Start date and last day available; trainer and site come from their training shifts.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="space-y-1">
@@ -205,7 +205,7 @@ export function QualityTab() {
     <div className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-stack">
         <p className="max-w-reading text-sm">
-          QAA Eval scores (target {fmtScore(settings.qualityTarget, settings.qualityScale)}) and providers' ratings from their schedule link. Log a QAA Eval on the scribe's profile. Numbers and short notes only, never patient details.
+          Quality assurance audit (QAA) eval scores (target {fmtScore(settings.qualityTarget, settings.qualityScale)}) and providers' ratings from their schedule link. Log a QAA eval on the scribe's profile. Numbers and short notes only, never patient details.
         </p>
         <div className="space-y-1">
           <Label htmlFor="quality-filter">Show</Label>
@@ -219,7 +219,7 @@ export function QualityTab() {
       {!shown.length ? (
         <Card>
           <EmptyState icon={BadgeCheck} title={filter === "below" ? "Nobody is below target" : "No audits yet"}>
-            Open a scribe's profile and choose Log a QAA Eval.
+            Open a scribe's profile and choose Log a QAA eval.
           </EmptyState>
         </Card>
       ) : (

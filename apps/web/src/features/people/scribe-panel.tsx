@@ -121,7 +121,7 @@ function Basics({ scribeId, employeeId, skills }: { scribeId: string; employeeId
               ))}
             </datalist>
             <Button type="submit" size="sm" variant="outline">
-              Add
+              Add skill
             </Button>
           </form>
         )}

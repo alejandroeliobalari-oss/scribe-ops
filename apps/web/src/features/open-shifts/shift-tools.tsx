@@ -165,7 +165,7 @@ export function SiteEmergencyButton() {
           <DialogTitle id="emergency-title">{step === "write" ? "Close a site for today" : `Close ${siteName} today?`}</DialogTitle>
           <DialogDescription>
             {step === "write"
-              ? "Pick the site and write the message. You'll see who is told before anything is sent."
+              ? "Choose the site and write the message. You'll see who is told before anything is sent."
               : "Nothing is sent until you press Close site and send. Delete the closure on the Calendar to bring the shifts back."}
           </DialogDescription>
         </DialogHeader>
@@ -174,7 +174,7 @@ export function SiteEmergencyButton() {
             <div className="space-y-1.5">
               <Label htmlFor="emergency-site">Site</Label>
               <NativeSelect id="emergency-site" value={siteId} onChange={(e) => setSiteId(e.target.value)}>
-                <option value="">Pick a site…</option>
+                <option value="">Choose a site</option>
                 {(sites.data ?? []).map((x) => (
                   <option key={x.id} value={x.id}>
                     {x.name}
@@ -365,7 +365,7 @@ export function ScribeCoverageFields({ scribeId }: { scribeId: string }) {
             loading={save.isPending}
             onClick={() => save.mutate({ homeZip: value || null }, { onSuccess: () => setZip(null) })}
           >
-            Save ZIP
+            Save
           </Button>
         </div>
         <p className="text-muted-foreground text-xs">

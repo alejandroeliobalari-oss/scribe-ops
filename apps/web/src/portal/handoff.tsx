@@ -49,7 +49,7 @@ function TipEditor({ providerId, providerName, mine, onDone }: { providerId: str
       )}
       <div className="flex flex-wrap gap-stack">
         <Button type="submit" size="sm" disabled={body.trim().length < 3} loading={saveTip.isPending}>
-          Save tip
+          Save
         </Button>
         <Button type="button" size="sm" variant="ghost" onClick={onDone}>
           Cancel

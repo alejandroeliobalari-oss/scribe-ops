@@ -45,7 +45,7 @@ export function InstallPage() {
     platform === "ios"
       ? [
           { icon: Share, text: t("Open Roster in Safari (not Chrome or another app), then tap the Share button at the bottom of the screen.") },
-          { icon: PlusSquare, text: t("Scroll down and tap Add to Home Screen. If you don't see it, tap Edit Actions and add it.") },
+          { icon: PlusSquare, text: t("Scroll down and tap Add to home screen. If you don't see it, tap Edit Actions and add it.") },
           { icon: Check, text: t("Tap Add. Roster now opens from its own icon, full screen, and you stay signed in.") },
         ]
       : [

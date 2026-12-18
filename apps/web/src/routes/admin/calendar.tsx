@@ -79,11 +79,11 @@ const VIEWS: { value: View; label: string; key: string }[] = [
 
 /** CLV3: the description says what this view is for. */
 const DESCRIPTION: Record<View, string> = {
-  day: "Every shift on this day, by site. Drag a shift to another site to move it.",
-  week: "Every shift this week. Drag a shift to another day, or open it to change its scribe, times or notes.",
-  month: "Shifts and open shifts for each day of the month. Pick a day to open it.",
-  timeline: "One row per provider or scribe across the week, so gaps stand out. Drag a shift to another day or row.",
-  year: "How well each provider's weeks were covered. Pick a square to open that week.",
+  day: "Check every shift on this day, by site. Drag a shift to another site to move it.",
+  week: "Drag a shift to another day, or open it to change its scribe, times or notes.",
+  month: "See shifts and open shifts for each day of the month. Choose a day to open it.",
+  timeline: "Spot gaps with one row per provider or scribe across the week. Drag a shift to another day or row.",
+  year: "See how well each provider's weeks were covered. Choose a square to open that week.",
 };
 
 const PANEL_KEY = "roster.calendar.openShiftsPanel";
@@ -148,7 +148,7 @@ function RegularSchedulesPage() {
     <div className="space-y-4">
       <PageHeader
         title="Regular schedules"
-        description="Shifts that repeat every week, every few weeks or on a set day of the month. Roster makes their shifts 8 weeks ahead."
+        description="Set up shifts that repeat every week, every few weeks or on a set day of the month. Roster adds their shifts 8 weeks ahead."
         actions={
           <Button variant="outline" onClick={() => setParams(new URLSearchParams(), { replace: true })}>
             <ArrowLeft /> Calendar
@@ -676,7 +676,7 @@ function Calendar() {
             <button
               type="button"
               className="hover:bg-accent inline-flex min-h-9 items-center rounded-control px-1 text-left text-title-card font-semibold tabular-nums pointer-coarse:min-h-11 sm:min-w-52"
-              aria-label={`${title}. Pick a date to jump to`}
+              aria-label={`${title}. Choose a date to jump to`}
               onClick={() => {
                 const el = datePicker.current;
                 if (!el) return;

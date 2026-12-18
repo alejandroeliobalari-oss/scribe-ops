@@ -31,7 +31,7 @@ export function SavedViews({ params, onApply, suggestName }: { params: URLSearch
   const hasFilter = /(^|&)(site|provider|scribe)=/.test(current);
   if (!list.length && !hasFilter) return null;
   return (
-    <div className="flex flex-wrap items-center gap-inner" aria-label="Saved filters" role="group">
+    <div className="flex flex-wrap items-center gap-inner" aria-label="Saved views" role="group">
       {list.map((v) => {
         const active = v.params === current;
         return (
@@ -55,7 +55,7 @@ export function SavedViews({ params, onApply, suggestName }: { params: URLSearch
             setNaming(true);
           }}
         >
-          <BookmarkPlus /> Save this filter
+          <BookmarkPlus /> Save view
         </Button>
       )}
       {naming && (

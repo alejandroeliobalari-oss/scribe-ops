@@ -660,7 +660,7 @@ function clashes(rows: DraftRow[]) {
 }
 
 function Steps({ step }: { step: 1 | 2 | 3 }) {
-  const names = ["Pick the week", "Review proposals", "Approve all or some"];
+  const names = ["Choose the week", "Review proposals", "Approve all or some"];
   return (
     <ol className="flex flex-wrap gap-x-group gap-y-inner text-sm" aria-label="Steps">
       {names.map((n, i) => (
@@ -946,7 +946,7 @@ function PairingDetail({ providerId, providerName, onBack }: { providerId: strin
                   Add a preference for another scribe
                 </Label>
                 <NativeSelect id="pair-add" value={adding} onChange={(e) => setAdding(e.target.value)} className="max-w-xs">
-                  <NativeSelectOption value="">Pick a scribe…</NativeSelectOption>
+                  <NativeSelectOption value="">Choose a scribe</NativeSelectOption>
                   {others.map((s) => (
                     <NativeSelectOption key={s.id} value={s.id}>
                       {s.name}

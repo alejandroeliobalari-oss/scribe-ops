@@ -75,7 +75,7 @@ export function ChatPage({ variant }: { variant: Variant }) {
       ) : (
         twoPane && (
           <div className="hidden min-w-0 flex-1 lg:flex">
-            <EmptyState icon={MessagesSquare} title={t("Pick a conversation")} className="flex-1 justify-center rounded-card border py-16">
+            <EmptyState icon={MessagesSquare} title={t("Choose a conversation")} className="flex-1 justify-center rounded-card border py-16">
               {t("Or start one with New message.")}
             </EmptyState>
           </div>

@@ -120,7 +120,7 @@ export function BookingPage({ token }: { token: string }) {
                   ))}
                   {bookError && <p role="alert" className="text-destructive text-sm">{bookError}</p>}
                   <div className="bg-card sticky bottom-0 -mx-5 flex flex-wrap items-center justify-between gap-stack border-t px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-                    <span className="text-sm" aria-live="polite">{picked ? fullFmt.format(new Date(picked)) : "Pick a time above"}</span>
+                    <span className="text-sm" aria-live="polite">{picked ? fullFmt.format(new Date(picked)) : "Choose a time above"}</span>
                     <Button disabled={!picked} loading={book.isPending} onClick={() => picked && book.mutate(picked)}>
                       {book.isPending ? "Booking…" : "Book this time"}
                     </Button>

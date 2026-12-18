@@ -412,7 +412,7 @@ export function SwapDialog({ shift: s, onClose }: { shift: PortalShift; onClose:
         <div className="space-y-1">
           <Label htmlFor={`sw-${s.id}`}>Their shift</Label>
           <NativeSelect id={`sw-${s.id}`} value={pick} onChange={(e) => setPick(e.target.value)} required disabled={!q.data}>
-            <NativeSelectOption value="">{q.isPending ? "Loading…" : q.data?.length ? "Choose a shift…" : "No shifts to swap with"}</NativeSelectOption>
+            <NativeSelectOption value="">{q.isPending ? "Loading…" : q.data?.length ? "Choose a shift" : "No shifts to swap with"}</NativeSelectOption>
             {q.data?.map((o) => (
               <NativeSelectOption key={o.id} value={o.id}>
                 {o.scribeName}: {formatShiftWhen(o)} · {o.providerName}

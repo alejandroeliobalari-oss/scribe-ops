@@ -129,7 +129,7 @@ export function prePublishCheck(input: PrePublishInput): PrePublishReport {
       limits: input.limits,
     });
     for (const w of warnings) add(w.kind, w.message);
-    if (!s.remote && !input.trained.has(`${s.scribeId}|${s.siteId}`)) add("untrained", `${s.scribeName ?? "The scribe"} has no Site Training for ${s.siteName}`);
+    if (!s.remote && !input.trained.has(`${s.scribeId}|${s.siteId}`)) add("untrained", `${s.scribeName ?? "The scribe"} has no site training for ${s.siteName}`);
     if (input.avoid.has(`${s.providerId}|${s.scribeId}`)) add("avoid", `${s.providerName} asked not to work with ${s.scribeName ?? "this scribe"}`);
   }
   issues.sort((a, b) => a.date.localeCompare(b.date) || a.shift.localeCompare(b.shift));
@@ -295,7 +295,7 @@ export function scheduleHealth(input: HealthInput): HealthIssue[] {
       out.push({ ...base, kind: "leaving", message: `${p.scribeName ?? "The regular scribe"}'s last day is ${shortDay(lda)}${s?.ldaConfirmed ? "" : " (not confirmed yet)"}` });
     }
     if (!p.remote && !input.trained.has(`${p.scribeId}|${p.siteId}`)) {
-      out.push({ ...base, kind: "untrained", message: `${p.scribeName ?? "The regular scribe"} has no Site Training for ${p.siteName}` });
+      out.push({ ...base, kind: "untrained", message: `${p.scribeName ?? "The regular scribe"} has no site training for ${p.siteName}` });
     }
     const days = patternDates(p, next.from, next.to);
     if (days.length >= 2) {

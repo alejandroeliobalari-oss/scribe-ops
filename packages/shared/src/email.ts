@@ -14,7 +14,7 @@ export const PLACEHOLDERS = [
   { key: "shift.date", label: "Shift date", sample: "Tuesday, Jan 5" },
   { key: "shift.time", label: "Shift time", sample: "8:00 AM – 5:00 PM" },
   { key: "site.name", label: "Site name", sample: "North Clinic" },
-  { key: "booking.link", label: "Booking Link", sample: "https://app.example.com/book/abc123" },
+  { key: "booking.link", label: "Booking link", sample: "https://app.example.com/book/abc123" },
   { key: "scribe.lda", label: "Scribe LDA", sample: "Friday, Mar 12" },
   { key: "picked_up_by.name", label: "Scribe who picked up the shift", sample: "Jordan Lee" },
   { key: "admin.name", label: "Your name", sample: "Ale" },
@@ -88,7 +88,7 @@ export function formatShiftTimeRange(startIso: string, endIso: string, timeZone:
 /** Default text for the system templates. Seeded per org; the Admin can edit or reset them. */
 export const DEFAULT_SYSTEM_TEMPLATES: Record<EmailTemplateSystemKey, { name: string; subject: string; body: string; description: string }> = {
   provider_notice: {
-    name: "Provider Notice: scribe changed",
+    name: "Provider notice: scribe changed",
     description: "Sent automatically to a Provider when the Scribe on their Shift changes.",
     subject: "Scribe update for your shift on {{shift.date}}",
     body: `Hi {{provider.name}},
@@ -99,7 +99,7 @@ Thanks,
 {{admin.name}}`,
   },
   provider_unfilled: {
-    name: "Provider Notice: shift unfilled",
+    name: "Provider notice: shift unfilled",
     description: "Sent automatically to a Provider when their Shift has no Scribe.",
     subject: "Your shift on {{shift.date}} doesn't have a scribe yet",
     body: `Hi {{provider.name}},
@@ -110,7 +110,7 @@ Thanks,
 {{admin.name}}`,
   },
   shift_reminder: {
-    name: "Shift Reminder",
+    name: "Shift reminder",
     description: "Sent automatically to a Scribe's personal email the day before their Shift.",
     subject: "Reminder: your shift tomorrow at {{site.name}}",
     body: `Hi {{scribe.first_name}},
@@ -123,9 +123,9 @@ Thanks,
 {{admin.name}}`,
   },
   booking_invite: {
-    name: "Booking Link invite",
-    description: "Sent to a new Scribe with their Booking Link for an Intro Meeting.",
-    subject: "Welcome! Pick a time for our intro meeting",
+    name: "Booking link invite",
+    description: "Sent to a new Scribe with their booking link for an intro meeting.",
+    subject: "Welcome! Choose a time for our intro meeting",
     body: `Hi {{scribe.first_name}},
 
 Welcome to the team! I'd like to set up a short intro meeting. Please pick a time that works for you here:
@@ -136,8 +136,8 @@ Thanks,
 {{admin.name}}`,
   },
   lda_request: {
-    name: "LDA Request",
-    description: "Sent automatically to ask a Scribe to confirm their Last Day Available.",
+    name: "LDA request",
+    description: "Sent automatically to ask a Scribe to confirm their last day available.",
     subject: "Please confirm your last day available",
     body: `Hi {{scribe.first_name}},
 

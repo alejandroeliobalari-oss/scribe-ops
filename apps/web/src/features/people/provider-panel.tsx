@@ -103,7 +103,7 @@ export function ProviderToolsPanel({ providerId }: { providerId: string }) {
                 ))}
               </datalist>
               <Button type="submit" size="sm" variant="outline">
-                Add
+                Add skill
               </Button>
             </form>
           )}

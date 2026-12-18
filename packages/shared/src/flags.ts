@@ -39,7 +39,7 @@ export const FEATURE_FLAGS = [
   { key: "command_bar", label: "Command bar", description: "Type a change in plain English in Search (\"Move Sam's Tuesday shifts to Jordan\"); it becomes a suggestion to approve.", defaultOn: false, audience: "managers" },
   { key: "clinic_schedule_emails", label: "Read clinic schedule emails", description: "When a provider emails a new regular schedule, the assistant proposes the change for review.", defaultOn: false, audience: "managers", orgOnly: true },
   { key: "auto_close_tasks", label: "Auto-close linked tasks", description: "Tasks about a shift close on their own when the shift is filled or cancelled, or the request is decided.", defaultOn: false, audience: "managers", orgOnly: true },
-  { key: "automation_rules", label: "Automation rules", description: "Simple when-this-then-that rules, such as notifying a scribe's Chief Scribe when they go On Probation.", defaultOn: false, audience: "managers", orgOnly: true },
+  { key: "automation_rules", label: "Automation rules", description: "Simple when-this-then-that rules, such as notifying a scribe's Chief Scribe when they go on probation.", defaultOn: false, audience: "managers", orgOnly: true },
   { key: "scribe_summary", label: "Scribe history summary", description: "One-paragraph AI summary of a scribe's record for reviews and references.", defaultOn: false, audience: "managers" },
   // Workstream 7: attendance, people and providers (docs/adr/0019)
   { key: "attendance", label: "Clock in and attendance", description: "Scribes clock in and out from the portal; managers see lateness, no-shows, the payroll timesheet and hours reconciliation.", defaultOn: false, audience: "everyone" },
@@ -50,7 +50,7 @@ export const FEATURE_FLAGS = [
   // Scribe directory and profiles (docs/adr/0023)
   { key: "scribe_profiles", label: "Scribe profiles and change requests", description: "Scribes belong to one or more divisions, get a full profile page; Chief Scribes edit their divisions' scribes and send change requests for others; scribes get a directory with phones and see what's on file.", defaultOn: false, audience: "everyone" },
   // Chat (docs/adr/0024)
-  { key: "chat", label: "Chat", description: "A live chat in Roster: a Main chat for open shifts and call-outs, Announcements, Division channels, topic channels managers create, and direct messages.", defaultOn: false, audience: "everyone" },
+  { key: "chat", label: "Chat", description: "A live chat in Roster: a Main chat for open shifts and call-outs, Announcements, division channels, topic channels managers create, and direct messages.", defaultOn: false, audience: "everyone" },
 ] as const satisfies readonly FeatureFlagDef[];
 
 export type FeatureFlagKey = (typeof FEATURE_FLAGS)[number]["key"];

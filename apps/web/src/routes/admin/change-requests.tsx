@@ -17,9 +17,9 @@ import { useChangeRequests, type Box } from "@/features/scribe-profiles/api";
 import { errorMessage } from "@/features/directory/shared";
 
 const EMPTY: Record<Box, string> = {
-  inbox: "Nothing waiting for you. When a chief scribe in another division asks to change one of your scribes, it shows up here.",
-  sent: "You haven't asked for any changes. Open a scribe in another division, edit their details and send the request.",
-  all: "No change requests yet.",
+  inbox: "No profile changes waiting. When a Chief Scribe in another division asks to change one of your scribes, it shows up here.",
+  sent: "No profile changes sent. Open a scribe in another division, edit their details and send the change.",
+  all: "No profile changes yet. Edits other chiefs ask for, and the ones you send, show up here.",
 };
 
 export function ChangeRequestsPage() {
@@ -30,15 +30,15 @@ export function ChangeRequestsPage() {
   const inbox = useChangeRequests("inbox");
   const list = useChangeRequests(box);
 
-  if (!on) return <PageHeader title="Change requests" description="Turn on Scribe profiles and change requests in Settings > Features." />;
+  if (!on) return <PageHeader title="Profile changes" description="Scribe profiles are turned off for your organization." />;
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Change requests"
-        description="Chief scribes edit the scribes in their own division. For a scribe in another division they send a request here, and that division's chief scribe approves or declines it."
+        title="Profile changes"
+        description="Approve or decline the edits other chiefs want to make to scribes in your divisions."
       />
       <Tabs value={box} onValueChange={(v) => setParams(v === "inbox" ? {} : { box: v }, { replace: true })}>
-        <TabsList aria-label="Change requests">
+        <TabsList aria-label="Profile changes">
           <TabsTrigger value="inbox">
             Waiting for me {inbox.data && inbox.data.length > 0 && <TabsCount>{inbox.data.length}</TabsCount>}
           </TabsTrigger>

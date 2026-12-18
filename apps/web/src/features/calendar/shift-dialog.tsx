@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { BookmarkPlus, CalendarOff, ChevronRight, Repeat, Scissors, X } from "lucide-react";
-import { GENDER_PREFERENCE_LABEL, snapshotOf, type CalendarLookups, type ShiftPatch, type ShiftPresetView, type ShiftView, type ShiftWarning, type UndoInput } from "@scribe-ops/shared";
+import { FILL_MODE_HINT, FILL_MODE_LABEL, GENDER_PREFERENCE_LABEL, snapshotOf, type CalendarLookups, type ShiftPatch, type ShiftPresetView, type ShiftView, type ShiftWarning, type UndoInput } from "@scribe-ops/shared";
 import { Badge } from "@/components/ui/badge";
 import { usePresets } from "./api";
 import { ShiftWarnings } from "@/features/shifts/warnings";
@@ -198,7 +198,7 @@ export function ShiftDialog({
 
   const submit = (extra: ShiftPatch = {}) => {
     setError(null);
-    if (!form.providerId || !form.siteId) return setError(!form.providerId ? "Pick a provider." : "Pick a site.");
+    if (!form.providerId || !form.siteId) return setError(!form.providerId ? "Choose a provider." : "Choose a site.");
     save.mutate({
       siteId: form.siteId,
       providerId: form.providerId,
@@ -221,7 +221,7 @@ export function ShiftDialog({
   const providerPrefs = shift && shift.providerId === form.providerId ? { language: shift.providerLanguage, genderPreference: shift.providerGenderPreference } : null;
   // What's set under More options, so it isn't hidden by surprise.
   const moreSet = [
-    !form.scribeId && form.fillMode === "first_claim" ? "First Claim" : null,
+    !form.scribeId && form.fillMode === "first_claim" ? FILL_MODE_LABEL.first_claim : null,
     dollarsToCents(form.bonus) ? `$${form.bonus} bonus` : null,
     form.precharted ? "precharted" : null,
     form.remote ? "virtual" : null,
@@ -274,7 +274,7 @@ export function ShiftDialog({
                 set({ providerId, siteId });
               }}
             >
-              <NativeSelectOption value="">Pick a provider</NativeSelectOption>
+              <NativeSelectOption value="">Choose a provider</NativeSelectOption>
               {form.siteId && atSite.length > 0 ? (
                 <>
                   <NativeSelectOptGroup label="At this site">
@@ -299,7 +299,7 @@ export function ShiftDialog({
           </Field>
           <Field label="Site" id="sf-site">
             <NativeSelect className="w-full" id="sf-site" required value={form.siteId} onChange={(e) => set({ siteId: e.target.value })}>
-              {(!form.siteId || providerSites.length > 1) && <NativeSelectOption value="">{provider ? "Pick one of their sites" : "Pick a site"}</NativeSelectOption>}
+              {(!form.siteId || providerSites.length > 1) && <NativeSelectOption value="">{provider ? "Choose one of their sites" : "Choose a site"}</NativeSelectOption>}
               {providerSites.map((s) => (
                 <NativeSelectOption key={s.id} value={s.id}>{s.name}</NativeSelectOption>
               ))}
@@ -348,7 +348,7 @@ export function ShiftDialog({
             <ScribeOptions scribes={lookups.scribes} siteId={form.siteId || undefined} currentId={shift?.scribeId ?? undefined} />
           </NativeSelect>
           {form.scribeId && form.siteId && !lookups.scribes.find((s) => s.id === form.scribeId)?.siteIds.includes(form.siteId) && (
-            <p className="text-warning-foreground text-xs">This scribe has no Site Training for this site.</p>
+            <p className="text-warning-foreground text-xs">This scribe has no site training for this site.</p>
           )}
           {!cancelled && <WarningsFor form={form} tz={tz} shiftId={shift?.id} />}
           {cancelled && shift?.closureId && <p className="text-muted-foreground text-xs">Cancelled by a holiday or closure. Removing it there brings this shift back.</p>}
@@ -364,8 +364,8 @@ export function ShiftDialog({
             {!form.scribeId && (
               <Field label="Fill mode" id="sf-fill">
                 <NativeSelect className="w-full" id="sf-fill" value={form.fillMode} onChange={(e) => set({ fillMode: e.target.value as Form["fillMode"] })}>
-                  <NativeSelectOption value="request">Request: scribes ask, you pick</NativeSelectOption>
-                  <NativeSelectOption value="first_claim">First Claim: first scribe to claim gets it</NativeSelectOption>
+                  <NativeSelectOption value="request">{FILL_MODE_LABEL.request}: {FILL_MODE_HINT.request}</NativeSelectOption>
+                  <NativeSelectOption value="first_claim">{FILL_MODE_LABEL.first_claim}: {FILL_MODE_HINT.first_claim}</NativeSelectOption>
                 </NativeSelect>
               </Field>
             )}

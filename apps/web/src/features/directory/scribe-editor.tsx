@@ -136,7 +136,7 @@ export function ScribeEditor({
   });
   const saveTrainings = useMutation({
     mutationFn: (siteIds: string[]) => api<DirectoryScribe>(`/api/directory/scribes/${scribe.id}/trainings`, { method: "PUT", body: JSON.stringify({ siteIds }) }),
-    onSuccess: () => toast("Site Training saved"),
+    onSuccess: () => toast("Site training saved"),
     onError: () => setTrainings(scribe.siteIds),
   });
 
@@ -231,7 +231,7 @@ export function ScribeEditor({
           <Field label="Personal email" htmlFor="s-personal">
             <Input id="s-personal" type="email" aria-describedby="s-personal-hint" value={form.personalEmail} onChange={(e) => set("personalEmail", e.target.value)} />
             <p id="s-personal-hint" className="text-muted-foreground text-xs">
-              Shift Reminders and Booking Links go here.
+              Shift reminders and booking links go here.
             </p>
           </Field>
           <Field label="Phone" htmlFor="s-phone">
@@ -266,7 +266,7 @@ export function ScribeEditor({
             <Field label="Start date" htmlFor="s-start">
               <Input id="s-start" type="date" value={form.startDate} onChange={(e) => set("startDate", e.target.value)} />
             </Field>
-            <Field label="Last Day Available" htmlFor="s-lda">
+            <Field label="Last day available" htmlFor="s-lda">
               <Input id="s-lda" type="date" value={form.lastDayAvailable} onChange={(e) => set("lastDayAvailable", e.target.value)} />
             </Field>
           </div>
@@ -274,7 +274,7 @@ export function ScribeEditor({
             <LdaConfirmation lastDayAvailable={scribe.lastDayAvailable} ldaConfirmedAt={scribe.ldaConfirmedAt} />
             {form.lastDayAvailable && (
               <Button type="button" variant="ghost" size="sm" onClick={() => set("lastDayAvailable", "")}>
-                Clear Last Day Available
+                Clear last day available
               </Button>
             )}
           </div>
@@ -304,7 +304,7 @@ export function ScribeEditor({
             </p>
           </Field>
           <div className="grid gap-inner">
-            <div className="text-sm font-medium">Site Training</div>
+            <div className="text-sm font-medium">Site training</div>
             <p className="text-muted-foreground text-xs">
               Trained scribes are listed first when you assign a shift at that site.
               {canEdit ? " Ticks save straight away." : " Ticks go into your change request."}
@@ -497,7 +497,7 @@ export function AddScribeDialog({
       >
         <DialogHeader>
           <DialogTitle id="add-scribe-title">Add a scribe</DialogTitle>
-          <DialogDescription>Two fields now. Phone, divisions, Site Training and the rest can wait until you have them.</DialogDescription>
+          <DialogDescription>Two fields now. Phone, divisions, site training and the rest can wait until you have them.</DialogDescription>
         </DialogHeader>
         <DialogBody>
           <Field label="Name" htmlFor="new-name">
@@ -534,7 +534,7 @@ export function AddScribeDialog({
             <Mail /> Add and invite
           </Button>
           <Button type="submit" disabled={!valid || !canEdit} loading={add.isPending && add.variables === false}>
-            Add
+            Add scribe
           </Button>
         </DialogFooter>
       </form>

@@ -89,8 +89,8 @@ export function CoverageSettingsCard() {
           </fieldset>
 
           <fieldset className="space-y-3">
-            <SubHeading as="legend">Fair First Claim</SubHeading>
-            <Field id="cv-cap" label="Most First Claim pickups per scribe per week" optional hint={s.fairClaimLimit === null ? "Empty means no limit." : def("fairClaimLimit", "a week")}>
+            <SubHeading as="legend">Fair share of first to claim</SubHeading>
+            <Field id="cv-cap" label="Most first-to-claim pickups per scribe a week" optional hint={s.fairClaimLimit === null ? "Empty means no limit." : def("fairClaimLimit", "a week")}>
               <NumberField className="w-32" min={1} max={50} placeholder="No limit" value={s.fairClaimLimit ?? ""} onValueChange={(v) => setS({ ...s, fairClaimLimit: v === "" ? null : v })} />
             </Field>
             {flag("fairClaimBonusOnly", "Only count shifts with a bonus", "Scribes can still claim plain shifts past the limit, and can always ask for a shift.")}

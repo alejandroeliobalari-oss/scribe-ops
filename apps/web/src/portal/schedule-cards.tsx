@@ -115,7 +115,7 @@ export function PrepCardView({ hero, heroShiftId, shifts }: { hero?: ReactNode; 
     [DoorOpen, t("Entrance"), p.site.entrance],
     [Car, t("Parking"), p.site.parking],
     [Phone, t("Clinic contact"), p.site.clinicContact],
-    [Monitor, t("EHR"), p.site.ehr],
+    [Monitor, t("Health record (EHR)"), p.site.ehr],
   ];
   return (
     <>

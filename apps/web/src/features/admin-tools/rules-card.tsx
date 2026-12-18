@@ -54,7 +54,7 @@ function AddRule() {
         <div className="grid gap-inner sm:col-span-2">
           <Label htmlFor="rule-who">Who to notify</Label>
           <NativeSelect id="rule-who" className="w-full" required value={target} onChange={(e) => setTarget(e.target.value)}>
-            <NativeSelectOption value="">Pick a manager</NativeSelectOption>
+            <NativeSelectOption value="">Choose a manager</NativeSelectOption>
             {(managers.data ?? []).map((m) => (
               <NativeSelectOption key={m.userId} value={m.userId}>
                 {m.name} · {m.roleLabel}
@@ -95,7 +95,7 @@ function Templates({ rules }: { rules: AutomationRuleView[] }) {
               disabled={add.isPending}
               onClick={() => add.mutate({ trigger: t.trigger, action: t.action, targetUserId: null }, { onSuccess: () => toast(`Added: ${t.title}.`) })}
             >
-              <Plus /> Add
+              <Plus /> Add rule
             </Button>
           </li>
         ))}

@@ -39,7 +39,7 @@ export function AnnouncementExtras({ text, shiftIds }: { text: string; shiftIds:
       setRemindOpen(false);
       toast(`We'll remind you ${new Date(at).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" })}`);
     },
-    onError: () => toast("Pick a time in the next two weeks.", "error"),
+    onError: () => toast("Choose a time in the next two weeks.", "error"),
   });
   // A new draft makes an old translation stale.
   useEffect(() => setSpanish(null), [text]);

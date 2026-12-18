@@ -217,7 +217,7 @@ export function ApprovalsPage() {
     <div className="space-y-4 pb-16">
       <PageHeader
         title="Approvals"
-        description="Everything waiting for your yes or no. Swipe right to approve and left to decline, or tick several and approve them together."
+        description="Say yes or no to scribes' requests. Swipe right to approve and left to decline, or tick several and approve them together."
       />
 
       {items.length > 0 && counts.size > 1 && (

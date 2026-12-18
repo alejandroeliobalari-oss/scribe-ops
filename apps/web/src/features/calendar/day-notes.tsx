@@ -161,7 +161,7 @@ function NoteEditor({ day, divisionId, title, note, canWrite, readOnlyHint }: { 
       <Textarea id={id} rows={2} maxLength={DAY_NOTE_MAX} value={body} placeholder="e.g. Dr. Lee in surgery in the morning; clinic starts at 1 PM" onChange={(e) => setBody(e.target.value)} />
       <div className="flex items-center justify-between gap-stack">
         <span className="text-muted-foreground text-xs">{note ? `Last saved by ${note.authorName}` : ""}</span>
-        <Button type="submit" size="sm" variant="outline" disabled={!changed} loading={save.isPending}>{body.trim() || !note ? "Save note" : "Remove note"}</Button>
+        <Button type="submit" size="sm" variant="outline" disabled={!changed} loading={save.isPending}>{body.trim() || !note ? "Save" : "Remove note"}</Button>
       </div>
     </form>
   );

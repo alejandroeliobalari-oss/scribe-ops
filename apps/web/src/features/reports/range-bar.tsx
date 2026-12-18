@@ -89,7 +89,7 @@ export function RangeBar({
       {children}
       <Dialog open={open} onOpenChange={setOpen} aria-labelledby="range-title" className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle id="range-title">Pick dates</DialogTitle>
+          <DialogTitle id="range-title">Choose dates</DialogTitle>
           <DialogDescription>Every tab on Metrics uses these dates.</DialogDescription>
         </DialogHeader>
         <DialogBody className="grid gap-group sm:grid-cols-2">

@@ -56,7 +56,7 @@ export function TimeOffPage() {
   const reports = useCan("settings");
   return (
     <div className="space-y-4">
-      <PageHeader title="Time off" description="Find coverage for scribes' time off, record leave answers from Workday, and set blackout dates. How notice works is under How this works." />
+      <PageHeader title="Time off" description="Find cover for scribes' time off, record leave answers from Workday, and set blackout dates." />
       <ToggleGroup variant="pills" aria-label="Show">
         {FILTERS.map(([v, label]) => {
           const n = count(v);

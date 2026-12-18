@@ -68,7 +68,7 @@ export function AttendancePage() {
     <div className="space-y-4">
       <PageHeader
         title="Attendance"
-        description="Scribes clock in and out from their portal. Late, no-show and missed clock-ins show here; the timesheet is what goes to payroll."
+        description="Check who is late, missing or hasn't clocked in, and send the timesheet to payroll."
       />
       <PageTabs
         label="Attendance sections"

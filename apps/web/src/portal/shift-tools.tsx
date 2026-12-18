@@ -298,7 +298,7 @@ export function PartialPickupButton({ shift: s, disabled }: { shift: PortalPicku
         <DialogHeader>
           <DialogTitle id={`part-${s.id}`}>{t("Take part of this shift")}</DialogTitle>
           <DialogDescription>
-            {t("{provider}, {from} – {to}. Pick the hours you can work (at least 2). Your chief scribe approves it.", {
+            {t("{provider}, {from} – {to}. Choose the hours you can work (at least 2). Your chief scribe approves it.", {
               provider: s.providerName,
               from: local.start,
               to: local.end,

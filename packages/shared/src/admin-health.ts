@@ -24,7 +24,7 @@ export const DATA_HEALTH_LABELS: Record<DataHealthCheck, { title: string; why: s
   pattern_no_scribe: { title: "Regular schedules without a regular scribe", why: "Every shift they make starts open." },
   scribe_no_phone: { title: "Active scribes without a phone", why: "Managers can't call or text them about same-day changes." },
   scribe_no_personal_email: { title: "Active scribes without a personal email", why: "Reminders, booking links and invites go to the personal email." },
-  site_no_address: { title: "Sites without an address", why: "Scribes see no address on their Prep Card." },
+  site_no_address: { title: "Sites without an address", why: "Scribes see no address on their prep card." },
   site_no_map_pin: { title: "Sites without a map pin", why: "Clock-in location checks can't work there." },
 };
 

@@ -46,7 +46,7 @@ export function DangerZone() {
       <div className="grid max-w-form justify-items-start gap-stack">
         <Field className="w-full" label="Delete a Division" hint="Its providers stay but leave the Division, so only senior roles see them until you move them. Its Chief Scribes lose access to them.">
           <NativeSelect value={divisionId} onChange={(e) => setDivisionId(e.target.value)} className="w-full">
-            <NativeSelectOption value="">Pick a Division</NativeSelectOption>
+            <NativeSelectOption value="">Choose a Division</NativeSelectOption>
             {divisions.data?.map((d) => (
               <NativeSelectOption key={d.id} value={d.id}>
                 {d.name}
@@ -72,7 +72,7 @@ export function DangerZone() {
       <div className="grid max-w-form justify-items-start gap-stack">
         <Field className="w-full" label="Remove a manager's access" hint="They're signed out and can't sign in again unless you add them back. Their history stays.">
           <NativeSelect value={userId} onChange={(e) => setUserId(e.target.value)} className="w-full">
-            <NativeSelectOption value="">Pick a manager</NativeSelectOption>
+            <NativeSelectOption value="">Choose a manager</NativeSelectOption>
             {removable.map((m) => (
               <NativeSelectOption key={m.userId} value={m.userId}>
                 {m.name}

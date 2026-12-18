@@ -47,7 +47,7 @@ export function TemplatesPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Templates" description="Emails you reuse, and the wording of the ones Roster sends on its own. Edit any of them." />
+      <PageHeader title="Templates" description="Write emails you reuse, and change the wording of the ones Roster sends on its own." />
       <GoogleStatusBanner />
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList>

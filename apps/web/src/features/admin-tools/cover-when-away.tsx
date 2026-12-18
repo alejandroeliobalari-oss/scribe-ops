@@ -57,7 +57,7 @@ function CoverForm({ onDone, allowOthers }: { onDone?: () => void; allowOthers: 
       <div className="grid gap-inner sm:col-span-2">
         <Label htmlFor="cover-to">Covered by</Label>
         <NativeSelect id="cover-to" className="w-full" required value={to} onChange={(e) => setTo(e.target.value)}>
-          <NativeSelectOption value="">Pick a manager</NativeSelectOption>
+          <NativeSelectOption value="">Choose a manager</NativeSelectOption>
           {people
             .filter((p) => p.userId !== from)
             .map((p) => (
@@ -78,7 +78,7 @@ function CoverForm({ onDone, allowOthers }: { onDone?: () => void; allowOthers: 
       {save.isError && <p className="text-destructive text-sm sm:col-span-2">{errorMessage(save.error)}</p>}
       <div className="sm:col-span-2">
         <Button type="submit" disabled={save.isPending || !to}>
-          Save cover
+          Save
         </Button>
       </div>
     </form>

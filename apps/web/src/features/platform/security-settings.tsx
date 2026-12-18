@@ -170,7 +170,7 @@ function SettingsForm({ initial }: { initial: SecuritySettings }) {
         </CardContent>
       </Card>
 
-      <Button type="submit" loading={save.isPending}>Save security settings</Button>
+      <Button type="submit" loading={save.isPending}>Save</Button>
     </form>
   );
 }
@@ -273,7 +273,7 @@ function ActivityExportCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Export the Activity Log</CardTitle>
+        <CardTitle>Export the activity log</CardTitle>
         <CardDescription>A spreadsheet of who changed what, for HR or a client audit. Leave the dates empty for everything.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-wrap items-end gap-stack">

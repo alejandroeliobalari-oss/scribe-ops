@@ -155,8 +155,8 @@ export function ReviewPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Review"
-        description="Changes the assistant proposes from email and the command bar. Nothing changes until you approve."
+        title="Suggested changes"
+        description="Approve or decline the changes the assistant drafted from email and the command bar. Nothing changes until you approve."
         actions={
           <Button
             variant="outline"
@@ -173,7 +173,7 @@ export function ReviewPage() {
         <Alert variant="setup">
           <AlertDescription>
             <span>
-              Gmail isn't connected, so the assistant can't read email or send LDA Requests.{" "}
+              Gmail isn't connected, so the assistant can't read email or send last day available (LDA) requests.{" "}
               <Link to="/settings?page=email" className="font-medium underline underline-offset-4">Connect Google in Settings</Link>
             </span>
           </AlertDescription>
@@ -188,7 +188,7 @@ export function ReviewPage() {
       )}
 
       <p className="text-muted-foreground flex items-center gap-inner text-sm">
-        <UserMinus className="size-4" aria-hidden /> Leaving soon and LDA Requests are on{" "}
+        <UserMinus className="size-4" aria-hidden /> Leaving soon and LDA requests are on{" "}
         <Link to="/people#leaving" className="text-link underline underline-offset-2">
           People
         </Link>

@@ -22,9 +22,9 @@ export const RuleTrigger = z.enum(RULE_TRIGGERS);
 export type RuleTrigger = z.infer<typeof RuleTrigger>;
 
 export const RULE_TRIGGER_LABELS: Record<RuleTrigger, string> = {
-  scribe_on_probation: "A scribe goes On Probation",
+  scribe_on_probation: "A scribe goes on probation",
   scribe_deactivated: "A scribe is made inactive",
-  scribe_last_day_set: "A scribe's Last Day Available is set or changed",
+  scribe_last_day_set: "A scribe's last day available is set or changed",
   call_out: "A scribe calls out",
   time_off_requested: "A scribe asks for time off",
   open_shift_soon: "A shift is still open 2 days before it starts",
@@ -98,5 +98,5 @@ export const RULE_TEMPLATES: RuleTemplate[] = [
   { id: "requirement_task", title: "Task for expiring requirements", why: "Badges and screenings are renewed before they lapse.", trigger: "requirement_expiring", action: "create_task" },
   { id: "swap_chief", title: "Tell the chief about proposed swaps", why: "The chief sees swaps coming before they need approval.", trigger: "swap_proposed", action: "notify_chiefs" },
   { id: "lda_seniors", title: "Tell senior managers about departures", why: "Replacements and the exit steps start the same day.", trigger: "scribe_last_day_set", action: "notify_seniors" },
-  { id: "probation_task", title: "Task when a scribe goes On Probation", why: "Every probation gets a follow-up plan.", trigger: "scribe_on_probation", action: "create_task" },
+  { id: "probation_task", title: "Task when a scribe goes on probation", why: "Every probation gets a follow-up plan.", trigger: "scribe_on_probation", action: "create_task" },
 ];

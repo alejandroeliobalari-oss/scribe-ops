@@ -21,7 +21,7 @@ export function ImportPage() {
   const tab = TABS.some((t) => t.value === params.get("tab")) ? params.get("tab")! : "import";
   return (
     <div className="space-y-4">
-      <PageHeader title="Import and export" description="Bring scribes and shifts in from spreadsheets, tidy duplicates, and get your data out as CSV or Google Sheets." />
+      <PageHeader title="Import and export" description="Bring scribes and shifts in from spreadsheets, tidy duplicates, and get your data out as CSV files or Google Sheets." />
       <Tabs value={tab} onValueChange={(v) => setParams({ tab: v }, { replace: true })}>
         <TabsList aria-label="Import and export">
           {TABS.map((t) => <TabsTrigger key={t.value} value={t.value}>{t.label}</TabsTrigger>)}

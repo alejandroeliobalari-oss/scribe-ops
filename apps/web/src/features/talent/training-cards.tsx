@@ -239,7 +239,7 @@ export function TrainersCard() {
             <div className="min-w-48 flex-1 space-y-1">
               <Label htmlFor="new-trainer">Scribe</Label>
               <NativeSelect id="new-trainer" value={scribeId} onChange={(e) => setScribeId(e.target.value)}>
-                <option value="">Choose…</option>
+                <option value="">Choose a scribe</option>
                 {(lookups.data?.scribes ?? [])
                   .filter((s) => s.active && !ids.has(s.id))
                   .map((s) => (

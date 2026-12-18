@@ -48,7 +48,7 @@ export function PeoplePage() {
   const dueCount = req.data?.due.filter((d) => d.state !== "missing").length ?? 0;
   return (
     <div className="space-y-4">
-      <PageHeader title="Onboarding and people" description="New scribes from offer to solo, who is leaving, badges and trainings that expire, who to hire, chart quality and coaching." />
+      <PageHeader title="Onboarding and people" description="Move new scribes from offer to solo, and keep track of who is leaving, expiring badges and trainings, hiring, chart quality and coaching." />
       <PageTabs
         label="People sections"
         value={tab}
@@ -265,7 +265,7 @@ function Offboarding() {
     return (
       <Card>
         <EmptyState icon={LogOut} title="Nobody is leaving">
-          A checklist starts here when a scribe's Last Day Available is confirmed.
+          A checklist starts here when a scribe's last day available is confirmed.
         </EmptyState>
       </Card>
     );

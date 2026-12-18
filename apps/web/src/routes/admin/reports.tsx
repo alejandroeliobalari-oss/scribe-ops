@@ -151,7 +151,7 @@ function ReportBuilder() {
           <div className="flex items-center justify-between border-b px-4 py-2.5">
             <h2 className="text-title-card font-semibold">Saved reports</h2>
             <Button size="sm" variant="ghost" onClick={() => open(null)}>
-              <Plus /> New
+              <Plus /> New report
             </Button>
           </div>
           {saved.isPending && <Skeleton className="m-4 h-6" />}
@@ -300,7 +300,7 @@ function ReportBuilder() {
               {fresh && mine ? (
                 <>
                   <Button disabled={!name.trim()} loading={update.isPending} onClick={() => update.mutate(undefined, { onSuccess: () => toast("Report saved"), onError: (e) => toast(errText(e)) })}>
-                    <Save /> Save changes
+                    <Save /> Save
                   </Button>
                   <Button variant="outline" disabled={!name.trim()} loading={create.isPending} onClick={() => create.mutate(undefined, { onSuccess: (s) => (open(s), toast("Saved as a new report")), onError: (e) => toast(errText(e)) })}>
                     Save as new
@@ -319,7 +319,7 @@ function ReportBuilder() {
                 </>
               ) : (
                 <Button disabled={!name.trim()} loading={create.isPending} onClick={() => create.mutate(undefined, { onSuccess: (s) => (open(s), toast("Report saved for every manager")), onError: (e) => toast(errText(e)) })}>
-                  <Save /> Save report
+                  <Save /> Save
                 </Button>
               )}
             </div>

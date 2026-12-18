@@ -240,7 +240,7 @@ export function SpendCard({ r }: { r: ReportsSummary | undefined }) {
   return (
     <ChartCard
       title="Overtime and incentive spend"
-      description={r ? `Hours scheduled past the ${r.weeklyHoursLimit}\u00a0h weekly limit, and Shift Incentives on covered shifts, by month.` : "By month."}
+      description={r ? `Hours scheduled past the ${r.weeklyHoursLimit}\u00a0h weekly limit, and shift incentives on covered shifts, by month.` : "By month."}
       info="Overtime counts scheduled hours past each scribe's weekly limit. Incentives add up the bonus on every covered shift that had one."
       flush
       table={r && (() => ({ title: "Overtime and incentive spend", columns: ["Month", "Overtime hours", "Incentives ($)", "Incentive shifts"], rows: r.spend.map((m) => [monthLabel(m.month), m.overtimeHours, m.incentiveCents / 100, m.incentiveShifts]) }))}
@@ -284,7 +284,7 @@ export function HeadcountCard({ r }: { r: ReportsSummary | undefined }) {
     <ChartCard
       title="Headcount and turnover"
       description="Active scribes at each month's end, with hires and departures."
-      info="Active means not departed on the month's last day. Left counts scribes whose Last Day Available fell in the month."
+      info="Active means not departed on the month's last day. Left counts scribes whose last day available fell in the month."
       flush
       table={r && (() => ({ title: "Headcount and turnover", columns: ["Month", "Active", "Hired", "Left"], rows: r.headcount.map((m) => [monthLabel(m.month), m.active, m.hires, m.departures]) }))}
     >

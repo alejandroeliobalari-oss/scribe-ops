@@ -56,7 +56,7 @@ const errorText = (e: unknown) => {
     if (code === "patient_info") return "That looks like it has patient information (a record number, birth date or patient name). Take it out and try again.";
     if (code === "forbidden_segment") return "You can only message scribes in your own divisions.";
     if (code === "empty_segment") return "Nobody is in that group.";
-    if (code === "too_many") return "That's more than 40 scribes. Narrow the group, or send a Notice instead.";
+    if (code === "too_many") return "That's more than 40 scribes. Narrow the group, or send a notice instead.";
   }
   return "Something went wrong. Try again.";
 };
@@ -106,7 +106,7 @@ function WhichOne() {
     { icon: MessagesSquare, name: "Chat", text: "Talk back and forth. The Announcements channel there is for news from managers.", to: "/chat" },
     { icon: Megaphone, name: "Notices", text: "Something every scribe must read, with a tap to say they have." },
     { icon: Mail, name: "Email scribes", text: "One email to each scribe in a group, from your Gmail." },
-    { icon: AlarmClock, name: "Reminders", text: "A nudge to you to post an Announcement later." },
+    { icon: AlarmClock, name: "Reminders", text: "A nudge to you to post an announcement later." },
   ];
   // Open on wide screens; one line on a phone, tap to see all four.
   const wide = useMediaQuery("(min-width: 40rem)");
@@ -221,7 +221,7 @@ function SegmentReach({ segment }: { segment: Segment }) {
     queryFn: () => post<SegmentPreview>("/api/messages/segments/preview", { segment }),
     enabled: segmentReady(segment),
   });
-  if (!segmentReady(segment)) return <p className="text-sm">Pick at least one.</p>;
+  if (!segmentReady(segment)) return <p className="text-sm">Choose at least one.</p>;
   if (!q.data) return <p className="text-sm">Counting…</p>;
   return (
     <p className="text-sm" aria-live="polite">
@@ -583,7 +583,7 @@ function RemindersTab() {
     <section className="space-y-4">
       <SectionHeader
         title="Announcement reminders"
-        description='Set one from the Announcement on Open Shifts ("Remind me later"). At that time you get a notification; tap it and send the Announcement in one tap.'
+        description='Set one from the announcement on open shifts ("Remind me later"). At that time you get a notification; tap it and send the announcement in one tap.'
       />
       {!q.data?.length ? (
         <EmptyState icon={AlarmClock} title="No reminders set">
