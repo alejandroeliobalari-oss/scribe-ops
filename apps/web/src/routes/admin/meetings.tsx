@@ -191,7 +191,7 @@ function CreatedLink({ result }: { result: CreateBookingLinkResult }) {
           <AlertDescription>
             <span>
               Google isn't connected, so the email wasn't sent.{" "}
-              <a href={email.composeUrl} target="_blank" rel="noreferrer" className="text-link inline-flex items-center gap-inner underline-offset-4 hover:underline">
+              <a href={email.composeUrl} target="_blank" rel="noreferrer" className="text-link inline-flex items-center gap-inner underline underline-offset-4">
                 Open it in Gmail <ExternalLink className="size-3" />
               </a>
             </span>

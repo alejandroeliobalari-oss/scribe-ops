@@ -258,6 +258,26 @@ export const EmailSettingsInput = z.object({
 });
 export type EmailSettingsInput = z.infer<typeof EmailSettingsInput>;
 
+/** CHT9: how much each template is used: last send and sends since the start of this month. */
+export const TemplateStats = z.object({
+  templateId: z.string(),
+  lastSentAt: z.string().nullable(),
+  sentThisMonth: z.number(),
+});
+export type TemplateStats = z.infer<typeof TemplateStats>;
+
+/**
+ * CHT9: the Settings > Email switch that turns each automatic email on or off. Automatic emails
+ * not listed here have no switch of their own (they go out when you act, e.g. a Booking Link).
+ */
+export const SYSTEM_TEMPLATE_SWITCH: Partial<Record<EmailTemplateSystemKey, "providerNoticesOn" | "shiftRemindersOn" | "pickupEmailsOn">> = {
+  provider_notice: "providerNoticesOn",
+  provider_unfilled: "providerNoticesOn",
+  shift_reminder: "shiftRemindersOn",
+  pickup_confirmation: "pickupEmailsOn",
+  posted_shift_taken: "pickupEmailsOn",
+};
+
 export const EmailStatus = z.object({
   google: z
     .object({ email: z.string(), scopes: z.array(z.string()), missingScopes: z.array(z.string()), connectedAt: z.string() })
