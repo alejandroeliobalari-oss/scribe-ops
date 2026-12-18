@@ -43,6 +43,15 @@ export async function closeWhatsNew(page: Page) {
 
 /** Fails on serious or critical WCAG 2.2 AA problems on the current page (PLA4). */
 export async function expectAccessible(page: Page) {
+  // Let fade-ins (toasts, menus) finish first: half-faded text reads as low contrast.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  );
   const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   const bad = result.violations
     .filter((v) => v.impact === "serious" || v.impact === "critical")
