@@ -36,6 +36,8 @@ export interface NotifyInput {
   urgent?: boolean;
   /** One-tap actions (e.g. approve a pickup request) in the bell and on the phone notification. */
   actions?: NotificationAction[];
+  /** Only the people named, not whoever covers for them (tests you send yourself). */
+  noCovers?: boolean;
 }
 
 export async function recipients(env: Bindings, orgId: string, to: Recipients): Promise<string[]> {
@@ -103,7 +105,8 @@ export async function withCovers(env: Bindings, orgId: string, userIds: string[]
 
 export async function notify(env: Bindings, n: NotifyInput): Promise<number> {
   try {
-    const users = (await withCovers(env, n.orgId, await recipients(env, n.orgId, n.to))).filter((u) => u !== n.exceptUserId);
+    const named = await recipients(env, n.orgId, n.to);
+    const users = (n.noCovers ? named : await withCovers(env, n.orgId, named)).filter((u) => u !== n.exceptUserId);
     if (!users.length) return 0;
     const d = db(env.DB);
     const rows = users.map((userId) => ({

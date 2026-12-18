@@ -671,7 +671,7 @@ function DeliveryTab({ q }: { q: ReturnType<typeof useQuery<DeliveryProblem[]>> 
                   )}
                   {why.fix === "connect" && (
                     <Button asChild size="sm" variant="outline">
-                      <Link to="/settings">Connect Google</Link>
+                      <Link to="/settings?page=email">Connect Google</Link>
                     </Button>
                   )}
                   <Button size="sm" variant={why.fix === "retry" ? "default" : "ghost"} onClick={() => retry.mutate(p.id)} loading={retry.isPending && retry.variables === p.id}>

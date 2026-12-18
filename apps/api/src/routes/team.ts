@@ -51,7 +51,7 @@ async function setDivisions(d: DB, userId: string, role: ManagerRole, divisionId
 
 async function memberViews(d: DB, orgId: string): Promise<TeamMemberView[]> {
   const rows = await d
-    .select({ userId: users.id, name: users.name, email: users.email, role: users.role, googleSub: users.googleSub })
+    .select({ userId: users.id, name: users.name, email: users.email, role: users.role, googleSub: users.googleSub, createdAt: users.createdAt })
     .from(users)
     .where(and(eq(users.orgId, orgId), inArray(users.role, [...MANAGER_ROLES]), isNull(users.removedAt)))
     .orderBy(asc(users.name));
@@ -63,6 +63,7 @@ async function memberViews(d: DB, orgId: string): Promise<TeamMemberView[]> {
     role: r.role as ManagerRole,
     divisionIds: links.filter((l) => l.userId === r.userId).map((l) => l.divisionId),
     hasSignedIn: !!r.googleSub,
+    invitedAt: r.createdAt,
   }));
 }
 
