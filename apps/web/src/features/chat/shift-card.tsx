@@ -26,7 +26,7 @@ export function ShiftCard({ shift: s, scribe }: { shift: ChatShiftCard; scribe: 
   const locale = useLocale();
   const live = s.state === "open" || s.state === "posted";
   return (
-    <div className={cn("bg-card text-card-foreground w-full max-w-sm rounded-card border p-3", !live && "opacity-75")}>
+    <div className={cn("bg-card text-card-foreground w-full max-w-sm rounded-card border p-3", !live && "bg-muted/50 border-dashed")}>
       <div className="flex items-center gap-inner text-xs font-medium">
         <Megaphone className={cn("size-3.5", live ? "text-link" : "text-muted-foreground")} aria-hidden />
         <span className={live ? "text-link" : "text-muted-foreground"}>{t(STATE_LABEL[s.state])}</span>

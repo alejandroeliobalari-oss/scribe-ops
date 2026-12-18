@@ -187,6 +187,8 @@ export function unusualSentence(kind: UnusualKind, scope: UnusualScope, j: Pick<
 export interface Mentionable {
   userId: string;
   name: string;
+  /** Their manager role, e.g. for the Tasks "For" list. */
+  role?: string;
 }
 
 const norm = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
