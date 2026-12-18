@@ -700,7 +700,7 @@ function Calendar() {
             />
           </div>
         )}
-        <ToggleGroup aria-label="View" className="max-w-full overflow-x-auto sm:ml-auto">
+        <ToggleGroup aria-label="View" className="max-w-full overflow-x-auto max-sm:w-full max-sm:[&>*]:flex-1 max-sm:[&>*]:px-1 sm:ml-auto">
           {VIEWS.map((v) => (
             <ToggleGroupItem key={v.value} pressed={view === v.value} onClick={() => update({ view: v.value === "week" ? undefined : v.value })} title={`${v.label} (${v.key})`}>
               {v.label}
