@@ -126,7 +126,7 @@ test("the people pages read well on a 390px phone", async ({ page }) => {
   await page.waitForLoadState("networkidle");
   await shot(page, "people-hiring-phone");
   await page.goto("/scribes/scr_1");
-  await expect(page.getByText("QAA Evals")).toBeVisible();
+  await expect(page.getByText("Quality assurance audits (QAA)")).toBeVisible();
   await page.waitForLoadState("networkidle");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(392);
   await shot(page, "scribe-profile-phone");
