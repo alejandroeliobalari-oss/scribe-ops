@@ -70,7 +70,7 @@ function DivisionHiring({ d }: { d: HiringDivision }) {
       <CardHeader>
         <CardTitle className="flex items-center justify-between gap-stack text-base">
           {d.name}
-          {d.hires ? <Badge variant={d.plan.some((p) => p.late) ? "destructive" : "warning"}>Hire {d.hires}</Badge> : <Badge variant="success">No hires needed</Badge>}
+          {d.hires ? <Badge variant="attention">Hire {d.hires}</Badge> : <Badge variant="success">No hires needed</Badge>}
         </CardTitle>
         <CardDescription>
           {d.departures ? `${d.departures} leaving in this time. ` : ""}
