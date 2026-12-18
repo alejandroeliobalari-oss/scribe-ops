@@ -3,8 +3,11 @@
  * "notification" event; each user only ever loads their own. The same notifications go out as
  * phone push, email or texts per each user's notification settings (gear icon, docs/adr/0013),
  * and the unread count shows on the installed app's icon.
+ *
+ * W3 (SHL10): an inbox with two tabs, "Needs you" (approve or deny, urgent) and "Updates", grouped
+ * by day, with Mark all read. The account menu opens its settings directly.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, Check, CheckCheck, Settings2, X } from "lucide-react";
@@ -17,6 +20,9 @@ import { useToast } from "@/components/toast";
 import { ApiError, get, post } from "@/lib/api";
 import { liveKey } from "@/lib/live";
 import { cn } from "@/lib/utils";
+import { formatDate } from "@/lib/format";
+import { Tabs, TabsContent, TabsCount, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { onShellOpen } from "@/layouts/shell-events";
 import { NotificationPrefsPanel } from "./prefs";
 import { setBadge } from "./push";
 
@@ -32,9 +38,22 @@ export function NotificationBell({ className }: { className?: string }) {
   useEffect(() => {
     if (q.data) setBadge(unread);
   }, [q.data, unread]);
+  // "Notification settings" in the account menu. The shell has two bells (rail and header); only
+  // the one on screen answers.
+  const [self, setSelf] = useState<HTMLButtonElement | null>(null);
+  useEffect(
+    () =>
+      onShellOpen((o) => {
+        if (o !== "notification-settings" || !self || self.offsetParent === null) return;
+        setSettings(true);
+        setOpen(true);
+      }),
+    [self],
+  );
   return (
     <>
       <Button
+        ref={setSelf}
         variant="ghost"
         size="icon-sm"
         className={cn("relative", className)}
@@ -56,6 +75,7 @@ export function NotificationBell({ className }: { className?: string }) {
           setOpen(v);
           if (!v) setSettings(false);
         }}
+        aria-label={settings ? "Notification settings" : "Notifications"}
         className="sm:max-w-md"
       >
         {settings ? (
@@ -68,6 +88,20 @@ export function NotificationBell({ className }: { className?: string }) {
   );
 }
 
+/** Needs a decision or is urgent: the "Needs you" tab. */
+const needsYou = (n: NotificationView) => !!n.actions?.length || (!!n.urgent && !n.readAt);
+
+/** "Today", "Yesterday", or "Mon, Dec 15", in this device's time. */
+function dayLabel(iso: string, now = new Date()): string {
+  const d = new Date(iso);
+  const ymd = (x: Date) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+  const y = new Date(now);
+  y.setDate(now.getDate() - 1);
+  if (ymd(d) === ymd(now)) return "Today";
+  if (ymd(d) === ymd(y)) return "Yesterday";
+  return formatDate(ymd(d));
+}
+
 function NotificationPanel({ items, unread, onClose, onSettings }: { items: NotificationView[]; unread: number; onClose: () => void; onSettings: () => void }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -78,6 +112,51 @@ function NotificationPanel({ items, unread, onClose, onSettings }: { items: Noti
     if (!n.readAt) readOne.mutate(n.id);
     onClose();
     if (n.link) navigate(n.link);
+  };
+  const mine = useMemo(() => items.filter(needsYou), [items]);
+  const updates = useMemo(() => items.filter((n) => !needsYou(n)), [items]);
+  const [tab, setTab] = useState(() => (mine.length ? "needs" : "updates"));
+  const list = (rows: NotificationView[], empty: React.ReactNode) => {
+    if (!rows.length) return empty;
+    const days: { label: string; rows: NotificationView[] }[] = [];
+    for (const n of rows) {
+      const label = dayLabel(n.createdAt);
+      const last = days[days.length - 1];
+      if (last?.label === label) last.rows.push(n);
+      else days.push({ label, rows: [n] });
+    }
+    return (
+      <div className="-mx-2 max-h-[55svh] overflow-y-auto" tabIndex={0} role="region" aria-label="Notifications list">
+        {days.map((d) => (
+          <section key={d.label} aria-label={d.label}>
+            <h3 className="text-muted-foreground bg-popover sticky top-0 px-2 pt-2 pb-1 text-xs font-medium">{d.label}</h3>
+            <ul className="divide-y">
+              {d.rows.map((n) => (
+                <li key={n.id}>
+                  {n.actions?.length ? <ActionRow n={n} /> : null}
+                  <button
+                    type="button"
+                    onClick={() => open(n)}
+                    className="hover:bg-muted/60 focus-visible:bg-muted/60 flex w-full gap-stack rounded-control px-2 py-2.5 text-left"
+                  >
+                    <span className={cn("mt-1.5 size-2 shrink-0 rounded-pill", n.readAt ? "bg-transparent" : "bg-primary")} aria-hidden />
+                    <span className="min-w-0 flex-1">
+                      <span className={cn("block text-sm", !n.readAt && "font-medium")}>
+                        {n.urgent && <span className="text-warning-foreground mr-1 text-xs font-semibold">Urgent</span>}
+                        {n.title}
+                      </span>
+                      {n.body && <span className="text-muted-foreground block text-sm">{n.body}</span>}
+                      <span className="text-muted-foreground block text-xs">{timeAgo(n.createdAt)}</span>
+                    </span>
+                    {!n.readAt && <span className="sr-only">Unread</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    );
   };
   return (
     <div className="space-y-3">
@@ -100,29 +179,22 @@ function NotificationPanel({ items, unread, onClose, onSettings }: { items: Noti
           Pickup requests, posted shifts, time-off requests and schedule changes show up here.
         </EmptyState>
       ) : (
-        <ul className="-mx-2 max-h-[60svh] divide-y overflow-y-auto">
-          {items.map((n) => (
-            <li key={n.id}>
-              {n.actions?.length ? <ActionRow n={n} /> : null}
-              <button
-                type="button"
-                onClick={() => open(n)}
-                className="hover:bg-muted/60 focus-visible:bg-muted/60 flex w-full gap-stack rounded-control px-2 py-2.5 text-left"
-              >
-                <span className={cn("mt-1.5 size-2 shrink-0 rounded-pill", n.readAt ? "bg-transparent" : "bg-primary")} aria-hidden />
-                <span className="min-w-0 flex-1">
-                  <span className={cn("block text-sm", !n.readAt && "font-medium")}>
-                    {n.urgent && <span className="text-warning-foreground mr-1 text-xs font-semibold">Urgent</span>}
-                    {n.title}
-                  </span>
-                  {n.body && <span className="text-muted-foreground block text-sm">{n.body}</span>}
-                  <span className="text-muted-foreground block text-xs">{timeAgo(n.createdAt)}</span>
-                </span>
-                {!n.readAt && <span className="sr-only">Unread</span>}
-              </button>
-            </li>
-          ))}
-        </ul>
+        <Tabs value={tab} onValueChange={setTab}>
+          <TabsList aria-label="Notifications">
+            <TabsTrigger value="needs">
+              Needs you {mine.length > 0 && <TabsCount>{mine.length}</TabsCount>}
+            </TabsTrigger>
+            <TabsTrigger value="updates">
+              Updates {updates.some((n) => !n.readAt) && <TabsCount>{updates.filter((n) => !n.readAt).length}</TabsCount>}
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value="needs">
+            {list(mine, <EmptyState size="compact" icon={CheckCheck} title="Nothing needs you right now." />)}
+          </TabsContent>
+          <TabsContent value="updates">
+            {list(updates, <EmptyState size="compact" icon={Bell} title="No updates." />)}
+          </TabsContent>
+        </Tabs>
       )}
     </div>
   );

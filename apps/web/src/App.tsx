@@ -1,4 +1,6 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import type { Me } from "@scribe-ops/shared";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { BrandMark } from "@/components/brand";
 import { ConfirmProvider } from "@/components/confirm";
@@ -9,6 +11,13 @@ import { useLiveSync } from "@/lib/live";
 import { LoginPage } from "@/routes/login";
 import { IdleSignOut } from "@/features/platform/idle-sign-out";
 import { ViewAsBanner } from "@/features/admin-tools/view-as-banner";
+import { ErrorBoundary } from "@/features/platform/error-boundary";
+import { SignInAgain } from "@/features/platform/sign-in-again";
+import { isSigningOut, resetSigningOut } from "@/lib/session";
+import { clearPersistedCache } from "@/lib/query-persist";
+
+/** When this page loaded: a "me" fetched after this is live, not a saved copy. */
+const PAGE_START = Date.now();
 
 // Each page loads on first visit, so the first screen appears sooner. The admin shell, the
 // public booking page and What's new load on demand too, so scribes on a phone download only
@@ -61,10 +70,39 @@ const ProviderSchedulePage = lazy(() => import("@/routes/public/provider").then(
 const ReportsPage = lazy(() => import("@/routes/admin/reports").then((m) => ({ default: m.ReportsPage })));
 const BusinessReviewPage = lazy(() => import("@/routes/admin/business-review").then((m) => ({ default: m.BusinessReviewPage })));
 const PulsePage = lazy(() => import("@/routes/public/provider").then((m) => ({ default: m.PulsePage })));
+const NotFoundPage = lazy(() => import("@/features/platform/not-found").then((m) => ({ default: m.NotFoundPage })));
 const EmergencyPage = lazy(() => import("@/routes/public/provider").then((m) => ({ default: m.EmergencyPage })));
 
 export function App() {
+  return (
+    <ErrorBoundary fullPage>
+      <AppRoutes />
+    </ErrorBoundary>
+  );
+}
+
+function AppRoutes() {
   const me = useMeQuery();
+  // PUB5: when the session ends by itself (not a sign-out), keep the page and ask to sign in again.
+  // Only for a person this page has seen signed in: a saved copy from an earlier visit (PRF3)
+  // never keeps a page open for someone whose session has ended.
+  const qc = useQueryClient();
+  const lastMe = useRef<Me | null>(null);
+  const onSignIn = window.location.pathname === "/login";
+  const expired = !me.data && !me.isPending && !me.isError && !!lastMe.current && !isSigningOut() && !onSignIn;
+  if (me.data && me.dataUpdatedAt >= PAGE_START) lastMe.current = me.data;
+  // Signed out on purpose and now on the sign-in page: forget the last person.
+  else if (!me.data && !me.isPending && !expired) lastMe.current = null;
+  // Signed in again after a deliberate sign-out: the next ending is unexpected again.
+  if (me.data && isSigningOut()) resetSigningOut();
+  const user = me.data ?? (expired ? lastMe.current : null);
+  // Signed out (here or elsewhere): drop every saved list, so the next person sees none of it.
+  const signedOut = !user && !me.isPending && !me.isError;
+  useEffect(() => {
+    if (!signedOut) return;
+    clearPersistedCache();
+    qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" });
+  }, [signedOut, qc]);
   useLiveSync(!!me.data);
 
   // Public Booking Link: works signed in or not (email workstream).
@@ -80,9 +118,12 @@ export function App() {
     return <Suspense fallback={null}>{providerLink[1] === "p" ? <ProviderSchedulePage token={token} /> : <PulsePage token={token} />}</Suspense>;
   }
 
-  if (me.isPending) return <Loading />;
+  // A saved copy of "me" (PRF3) waits for the server to confirm who is signed in, so nobody sees
+  // the last person's lists on a shared computer. Offline (paused or failed), the copy is used.
+  const unconfirmed = !!me.data && me.dataUpdatedAt < PAGE_START && me.fetchStatus === "fetching";
+  if (me.isPending || unconfirmed) return <Loading />;
 
-  if (me.isError) {
+  if (me.isError && !user) {
     return (
       <div className="flex min-h-svh flex-col items-center justify-center gap-stack p-6 text-center">
         <BrandMark className="text-4xl" />
@@ -99,21 +140,22 @@ export function App() {
     <TitleTooltips />
     <ConfirmProvider>
     <BrowserRouter>
-      {!me.data ? (
+      {!user ? (
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
       ) : (
-        <MeProvider me={me.data}>
+        <MeProvider me={user}>
+          <SignInAgain expired={expired} />
           <IdleSignOut />
           <ViewAsBanner />
-          {!me.data.viewAsBy && (
+          {!user.viewAsBy && (
             <Suspense fallback={null}>
               <WhatsNew />
             </Suspense>
           )}
-          {me.data.role === "scribe" ? (
+          {user.role === "scribe" ? (
             // Scribes only ever see the portal (docs/adr/0009); the API keeps every other route admin-only.
             <Suspense fallback={<Loading />}>
               <Routes>
@@ -179,7 +221,11 @@ export function App() {
                 <Route path="system" element={<SystemPage />} />
                 <Route path="system/components" element={<ComponentsPage />} />
                 <Route path="scribe-portal" element={<ScribePortalAdminPage />} />
-                <Route path="*" element={<Navigate to="/" replace />} />
+                {/* Signed in already (or just now): the sign-in page's address opens the Calendar. */}
+                <Route path="login" element={<Navigate to="/" replace />} />
+                <Route path="calendar" element={<Navigate to="/" replace />} />
+                {/* PUB3: an unknown address says so instead of quietly opening the Calendar. */}
+                <Route path="*" element={<NotFoundPage />} />
               </Route>
             </Routes>
             </Suspense>

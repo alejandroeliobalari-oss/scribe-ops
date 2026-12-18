@@ -97,6 +97,9 @@ test("menus work from the keyboard and title hints become tooltips", async ({ pa
   await expect(menu).toBeHidden();
   await expect(trigger).toBeFocused();
 
+  // Scroll first: any scroll hides a tooltip, and the shell's breadcrumb puts this button at the fold.
+  await page.getByRole("button", { name: "Hover me" }).scrollIntoViewIfNeeded();
+  await page.waitForTimeout(100);
   await page.getByRole("button", { name: "Hover me" }).hover();
   await expect(page.getByRole("tooltip").filter({ hasText: "An old-style title hint, upgraded" })).toBeVisible();
 });

@@ -9,7 +9,7 @@ test("Command bar offers to propose a change, and rules can be added", async ({ 
 
   // A plain search stays a search; a change gets the offer, first in the list.
   await page.keyboard.press("ControlOrMeta+k");
-  const box = page.getByRole("combobox", { name: "Search Roster or type a command" });
+  const box = page.getByRole("combobox", { name: "Search Roster, go to a page or ask a question" });
   const results = page.getByRole("listbox", { name: "Results" });
   await box.fill("Sam Riv");
   await expect(results.getByRole("option", { name: /Sam Rivera/ }).first()).toBeVisible();
