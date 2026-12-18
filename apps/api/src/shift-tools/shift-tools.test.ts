@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 vi.mock("../live/hub", () => ({ emitLive: async () => undefined }));
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { createHmac } from "node:crypto";
 import { testD1 } from "../test/d1";
 import type { Bindings } from "../env";
@@ -149,12 +149,15 @@ describe("Why it's open", () => {
 
 describe("Site Emergency", () => {
   it("closes the Site today, tells scribes and providers, and tracks who read it", async () => {
-    // A Shift 10 minutes from now, declared at its own start time: "today" at the Site is the
-    // Shift's day, and it is still in the future, since closures only cancel Shifts that haven't
-    // started (coveredShifts reads the real clock). A fixed midday failed after 18:00 UTC.
-    const soon = Date.now() + 10 * 60_000;
-    await shift("shf_e", 0, { scribe: "scr_ana", status: "assigned", site: "site_2" }, soon);
-    const res = await declareEmergency(env, { orgId: "org_a", userId: "usr_senior", name: "Senior" }, { siteId: "site_2", message: "Power outage. Please go home." }, "all", new Date(soon));
+    // Midday in New York, so "today" is the same day at the Site whenever the suite runs.
+    const midday = new Date();
+    midday.setUTCHours(16, 0, 0, 0);
+    // The clock reads midday too: closing a Site only cancels Shifts that haven't started yet.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(midday);
+    onTestFinished(() => void vi.useRealTimers());
+    await shift("shf_e", 2, { scribe: "scr_ana", status: "assigned", site: "site_2" }, midday.getTime());
+    const res = await declareEmergency(env, { orgId: "org_a", userId: "usr_senior", name: "Senior" }, { siteId: "site_2", message: "Power outage. Please go home." }, "all", midday);
     expect(res).toMatchObject({ ok: true, scribes: 1, providers: 1 });
     expect((await t.DB.prepare("SELECT status FROM shifts WHERE id = 'shf_e'").first())?.status).toBe("cancelled");
     expect((await notes("usr_ana")).map((n) => [n.kind, n.title])).toEqual([["site_emergency", "South Clinic is closed today"]]);

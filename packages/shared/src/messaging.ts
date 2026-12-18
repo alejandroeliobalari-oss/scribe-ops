@@ -31,8 +31,6 @@ export const NotificationPrefs = z.object({
   muted: z.array(NotificationKind).max(40),
   /** Number for texts. Managers set it here; for Scribes it defaults to the phone in the directory. */
   smsPhone: z.string().trim().max(40).nullable().optional(),
-  /** Managers only: show smsPhone to their own scribes when they call out. Off unless turned on. */
-  sharePhone: z.boolean().optional(),
 });
 export type NotificationPrefs = z.infer<typeof NotificationPrefs>;
 

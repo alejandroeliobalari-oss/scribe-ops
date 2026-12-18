@@ -877,8 +877,6 @@ export const notificationPrefs = sqliteTable("notification_prefs", {
   muted: text("muted", { mode: "json" }).$type<string[]>().notNull().default(sql`'[]'`),
   /** Number for texts (managers; Scribes default to their directory phone). */
   smsPhone: text("sms_phone"),
-  /** Managers: show smsPhone to their own scribes in the call-out dialog. Off unless turned on. */
-  sharePhone: integer("share_phone", { mode: "boolean" }).notNull().default(false),
   updatedAt: text("updated_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
 });
 
