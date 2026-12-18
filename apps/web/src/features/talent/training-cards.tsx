@@ -350,7 +350,8 @@ export function SkillsMatrixCard() {
                   ))}
               </ul>
             </div>
-            <div className="hidden max-h-[28rem] overflow-auto rounded-md border md:block" tabIndex={0} role="region" aria-label="Skills matrix table">
+            {/* Focusable so keyboard users can scroll it when the matrix outgrows the box (axe scrollable-region-focusable). */}
+            <div tabIndex={0} role="region" aria-label={`Scribes against ${kind}`} className="focus-visible:ring-ring/50 hidden max-h-[28rem] overflow-auto rounded-md border outline-none focus-visible:ring-[3px] md:block">
               <table className="w-full border-collapse text-xs">
                 <caption className="sr-only">Scribes against {kind}</caption>
                 <thead className="bg-card sticky top-0 z-10">

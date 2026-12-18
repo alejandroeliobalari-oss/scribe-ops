@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ES } from "./i18n-es";
-import { translate } from "./i18n";
+import { loadSpanish, translate } from "./i18n";
 
 const portalDir = join(import.meta.dirname, "..", "portal");
 const sources = readdirSync(portalDir)
@@ -18,7 +18,8 @@ describe("Spanish portal strings", () => {
   it("keeps the same {placeholders}", () => {
     for (const [en, es] of Object.entries(ES)) expect(placeholders(es), en).toEqual(placeholders(en));
   });
-  it("fills placeholders and falls back to English", () => {
+  it("fills placeholders and falls back to English", async () => {
+    await loadSpanish();
     expect(translate("es", "{n} scribes free", { n: 3 })).toBe("3 escribas libres");
     expect(translate("es", "Not in the dictionary")).toBe("Not in the dictionary");
     expect(translate("en", "Covered by {name}", { name: "Sam" })).toBe("Covered by Sam");

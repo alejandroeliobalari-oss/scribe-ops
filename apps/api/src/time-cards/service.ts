@@ -28,6 +28,7 @@ import { db, newId, nowIso, schema, type DB } from "../db/client";
 import { addDays, dateIn, ORG_TIMEZONE } from "../assistant/util";
 import { getTimeOffRules } from "../portal/rules";
 import { notify } from "../notifications/notify";
+import { approvalActions } from "../notifications/actions";
 import { emitLive } from "../live/hub";
 import { published } from "../shifts/published";
 import type { Bindings } from "../env";
@@ -251,6 +252,8 @@ export async function createCorrection(
       link: "/time-cards",
       dedupeKey: `tcc:${id}`,
       exceptUserId: actor.userId,
+      // Approve or deny from the phone notification (COM2, docs/adr/0033).
+      actions: approvalActions(`/api/time-cards/${id}`),
     }),
   );
   return { ok: true, correction: correction! };

@@ -14,6 +14,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-17.9.9",
+    title: "Approve from your phone",
+    items: [
+      { for: "managers", text: "Approvals: every pickup, swap, time card correction, time off and call-out waiting for you in one list. Swipe right to approve, left to decline, or tick several and approve them together." },
+      { for: "managers", text: "Approve or deny pickups, swaps, time card corrections and time off straight from the notification on your phone." },
+      { for: "managers", text: "Every page has How this works, in Roster's own words." },
+      { for: "everyone", text: "Long-press the Roster icon on your phone for Clock in, Pick up and Time off." },
+      { for: "everyone", text: "Roster opens faster on phones, and the portal works with the largest text size." },
+    ],
+  },
+  {
     id: "2026-12-17.9.8",
     title: "Today page, Ask Roster and @mentions",
     items: [

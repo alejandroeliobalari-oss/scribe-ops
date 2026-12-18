@@ -4,7 +4,8 @@
  * compliance training, precharting). The phone's location is asked for only when the site has one
  * and the setting checks it; Roster keeps only the distance.
  */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router";
 import { Clock, LogIn, LogOut, MapPin } from "lucide-react";
 import type { ClockInput, PortalClockShift } from "@scribe-ops/shared";
 import { useToast } from "@/components/toast";
@@ -34,12 +35,15 @@ export function ClockCard() {
   const on = useFlag("attendance");
   const q = usePortalClock(on);
   const t = useT();
+  const card = useRef<HTMLDivElement>(null);
+  const shown = !!q.data && (q.data.shifts.length > 0 || q.data.freeCodes.length > 0 || q.data.free.some((f) => !f.clockOutAt));
+  useClockShortcut(on && !!q.data, shown, card);
   if (!on || !q.data) return null;
   const { shifts, freeCodes, free } = q.data;
   const openFree = free.find((f) => !f.clockOutAt);
-  if (!shifts.length && !freeCodes.length && !openFree) return null;
+  if (!shown) return null;
   return (
-    <Card className="border-primary/40 py-0">
+    <Card ref={card} id="clock" tabIndex={-1} className="border-primary/40 scroll-mt-20 py-0 outline-none">
       <CardContent className="space-y-3 px-4 py-3">
         <div className="flex items-center gap-2 text-sm font-semibold">
           <Clock className="text-primary size-4" aria-hidden /> {t("Clock in and out")}
@@ -51,6 +55,25 @@ export function ClockCard() {
       </CardContent>
     </Card>
   );
+}
+
+/**
+ * The "Clock in" home screen shortcut (MOB4, docs/adr/0033) opens /?go=clock: bring this card
+ * into view and focus it, or say there is nothing to clock in to today.
+ */
+function useClockShortcut(ready: boolean, shown: boolean, card: React.RefObject<HTMLDivElement | null>) {
+  const [params, setParams] = useSearchParams();
+  const toast = useToast();
+  const t = useT();
+  const go = params.get("go") === "clock";
+  useEffect(() => {
+    if (!go || !ready) return;
+    if (shown && card.current) {
+      card.current.scrollIntoView({ block: "start" });
+      card.current.focus({ preventScroll: true });
+    } else toast(t("No shift to clock in to right now."));
+    setParams({}, { replace: true });
+  }, [go, ready, shown, card, setParams, toast, t]);
 }
 
 function useClockError() {
@@ -134,11 +157,11 @@ function FreeIn({ divided }: { divided: boolean }) {
     <div className={divided ? "space-y-2 border-t pt-3" : "space-y-2"}>
       <div className="text-xs font-medium">{t("Clock in for something else")}</div>
       <div className="flex flex-wrap items-end gap-2">
-        <div className="space-y-1">
+        <div className="max-w-full space-y-1">
           <Label htmlFor="free-code" className="sr-only">
             {t("What for")}
           </Label>
-          <NativeSelect id="free-code" value={code} onChange={(e) => (setCode(e.target.value), setProvider(""))} className="w-52">
+          <NativeSelect id="free-code" value={code} onChange={(e) => (setCode(e.target.value), setProvider(""))} className="w-52 max-w-full">
             <option value="">{t("What for…")}</option>
             {codes.map((c) => (
               <option key={c.id} value={c.id}>
@@ -148,11 +171,11 @@ function FreeIn({ divided }: { divided: boolean }) {
           </NativeSelect>
         </div>
         {chosen && providers.length > 0 && (
-          <div className="space-y-1">
+          <div className="max-w-full space-y-1">
             <Label htmlFor="free-provider" className="sr-only">
               {t("Provider")}
             </Label>
-            <NativeSelect id="free-provider" value={provider} onChange={(e) => setProvider(e.target.value)} className="w-48">
+            <NativeSelect id="free-provider" value={provider} onChange={(e) => setProvider(e.target.value)} className="w-48 max-w-full">
               <option value="">{chosen.providerIds.length ? t("Which provider…") : t("No provider")}</option>
               {providers.map((p) => (
                 <option key={p.id} value={p.id}>

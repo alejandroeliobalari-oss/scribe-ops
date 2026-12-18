@@ -3,17 +3,19 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { BrandMark } from "@/components/brand";
 import { ConfirmProvider } from "@/components/confirm";
 import { ToastProvider } from "@/components/toast";
-import { AppShell } from "@/layouts/app-shell";
 import { MeProvider, useMeQuery } from "@/lib/auth";
 import { useLiveSync } from "@/lib/live";
 import { LoginPage } from "@/routes/login";
-import { BookingPage } from "@/routes/public/book";
 import { IdleSignOut } from "@/features/platform/idle-sign-out";
-import { WhatsNew } from "@/features/platform/whats-new";
 import { ViewAsBanner } from "@/features/admin-tools/view-as-banner";
-import { SystemPage } from "./routes/admin/system";
 
-// Each page loads on first visit, so the first screen appears sooner.
+// Each page loads on first visit, so the first screen appears sooner. The admin shell, the
+// public booking page and What's new load on demand too, so scribes on a phone download only
+// the portal (MOB3 speed pass, docs/adr/0033).
+const AppShell = lazy(() => import("@/layouts/app-shell").then((m) => ({ default: m.AppShell })));
+const BookingPage = lazy(() => import("@/routes/public/book").then((m) => ({ default: m.BookingPage })));
+const WhatsNew = lazy(() => import("@/features/platform/whats-new").then((m) => ({ default: m.WhatsNew })));
+const SystemPage = lazy(() => import("@/routes/admin/system").then((m) => ({ default: m.SystemPage })));
 const CalendarPage = lazy(() => import("@/routes/admin/calendar").then((m) => ({ default: m.CalendarPage })));
 const TodayPage = lazy(() => import("@/routes/admin/today").then((m) => ({ default: m.TodayPage })));
 const AdminOpenShiftsPage = lazy(() => import("@/routes/admin/open-shifts").then((m) => ({ default: m.AdminOpenShiftsPage })));
@@ -42,6 +44,7 @@ const PortalMePage = lazy(() => import("@/portal/me").then((m) => ({ default: m.
 const PortalInstallPage = lazy(() => import("@/portal/install").then((m) => ({ default: m.InstallPage })));
 const PortalPickupPage = lazy(() => import("@/portal/pickup").then((m) => ({ default: m.PickupPage })));
 const ChatPage = lazy(() => import("@/features/chat/chat-page").then((m) => ({ default: m.ChatPage })));
+const ApprovalsPage = lazy(() => import("@/routes/admin/approvals").then((m) => ({ default: m.ApprovalsPage })));
 const CoveragePage = lazy(() => import("@/routes/admin/coverage").then((m) => ({ default: m.CoveragePage })));
 const ImportPage = lazy(() => import("@/routes/admin/import").then((m) => ({ default: m.ImportPage })));
 const MessagesPage = lazy(() => import("@/routes/admin/messages").then((m) => ({ default: m.MessagesPage })));
@@ -61,7 +64,7 @@ export function App() {
 
   // Public Booking Link: works signed in or not (email workstream).
   const booking = window.location.pathname.match(/^\/book\/([^/]+)\/?$/);
-  if (booking) return <BookingPage token={decodeURIComponent(booking[1]!)} />;
+  if (booking) return <Suspense fallback={null}><BookingPage token={decodeURIComponent(booking[1]!)} /></Suspense>;
   // Provider links (workstream 7): read-only schedule and the monthly pulse, no sign-in.
   // Site Emergency (docs/adr/0026): a Provider confirms they got the "closed today" notice.
   const emergencyLink = window.location.pathname.match(/^\/emergency\/([^/]+)\/?$/);
@@ -72,13 +75,7 @@ export function App() {
     return <Suspense fallback={null}>{providerLink[1] === "p" ? <ProviderSchedulePage token={token} /> : <PulsePage token={token} />}</Suspense>;
   }
 
-  if (me.isPending) {
-    return (
-      <div className="flex min-h-svh items-center justify-center" role="status" aria-label="Loading Roster">
-        <BrandMark className="text-muted-foreground/60 animate-pulse text-4xl" />
-      </div>
-    );
-  }
+  if (me.isPending) return <Loading />;
 
   if (me.isError) {
     return (
@@ -105,10 +102,14 @@ export function App() {
         <MeProvider me={me.data}>
           <IdleSignOut />
           <ViewAsBanner />
-          {!me.data.viewAsBy && <WhatsNew />}
+          {!me.data.viewAsBy && (
+            <Suspense fallback={null}>
+              <WhatsNew />
+            </Suspense>
+          )}
           {me.data.role === "scribe" ? (
             // Scribes only ever see the portal (docs/adr/0009); the API keeps every other route admin-only.
-            <Suspense fallback={null}>
+            <Suspense fallback={<Loading />}>
               <Routes>
                 <Route element={<PortalShell />}>
                   <Route index element={<PortalSchedulePage />} />
@@ -125,6 +126,7 @@ export function App() {
               </Routes>
             </Suspense>
           ) : (
+            <Suspense fallback={<Loading />}>
             <Routes>
               {/* Printable business review pack (round two WS6): outside the shell so it prints clean. */}
               <Route
@@ -140,6 +142,7 @@ export function App() {
                 <Route path="today" element={<TodayPage />} />
                 <Route path="open-shifts" element={<AdminOpenShiftsPage />} />
                 <Route path="coverage" element={<CoveragePage />} />
+                <Route path="approvals" element={<ApprovalsPage />} />
                 <Route path="review" element={<ReviewPage />} />
                 <Route path="tasks" element={<TasksPage />} />
                 <Route path="scribes" element={<ScribesPage />} />
@@ -169,11 +172,21 @@ export function App() {
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Route>
             </Routes>
+            </Suspense>
           )}
         </MeProvider>
       )}
     </BrowserRouter>
     </ConfirmProvider>
     </ToastProvider>
+  );
+}
+
+function Loading() {
+  return (
+    <div className="flex min-h-svh items-center justify-center" role="status" aria-label="Loading Roster">
+      {/* Large bold text: 3:1 contrast even at the pulse's faintest, so axe passes if it runs mid-load. */}
+      <BrandMark className="text-foreground animate-pulse text-4xl" />
+    </div>
   );
 }

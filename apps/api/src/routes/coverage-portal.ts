@@ -24,6 +24,7 @@ import { requireUser } from "../auth/session";
 import { db, nowIso, schema } from "../db/client";
 import { emitLive } from "../live/hub";
 import { notify } from "../notifications/notify";
+import { approvalActions } from "../notifications/actions";
 import { setActivity } from "../activity/middleware";
 import { shiftLabel } from "../activity/record";
 import { addDays, dateIn } from "../assistant/util";
@@ -167,7 +168,7 @@ export const coveragePortalRoutes = new Hono<AppEnv>()
     c.executionCtx.waitUntil(
       (async () => {
         for (const shiftId of [s.fromShiftId, s.toShiftId])
-          await notify(c.env, { orgId, to: { managersOfShift: shiftId }, kind: "swap_requested", title: "Two scribes want to swap shifts", body: text, link: "/open-shifts", dedupeKey: `swap:${id}:manager` });
+          await notify(c.env, { orgId, to: { managersOfShift: shiftId }, kind: "swap_requested", title: "Two scribes want to swap shifts", body: text, link: "/approvals", dedupeKey: `swap:${id}:manager`, actions: approvalActions(`/api/coverage/swaps/${id}`) });
         await notify(c.env, { orgId, to: { scribeIds: [s.fromScribeId] }, kind: "swap", title: `${c.var.user.name} agreed to swap. Waiting for a manager.`, body: text, link: "/", dedupeKey: `swap:${id}:accepted` });
       })(),
     );
