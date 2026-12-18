@@ -1,4 +1,5 @@
 import { Card, CardDescription, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { useEffect, useRef, useState } from "react";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { cn } from "@/lib/utils";
 import { HelpButton } from "@/features/help/help-drawer";
@@ -40,10 +41,41 @@ export function PageHeader({
       {/* The title keeps at least 20rem; when the actions don't fit beside it (large text sizes), they wrap below. */}
       <div className="min-w-0 sm:min-w-[min(100%,20rem)] sm:flex-1">
         <h1 className="text-title-page font-title font-semibold">{title}</h1>
-        {description && <p className="mt-1 max-w-reading text-sm">{description}</p>}
+        {description && <Description>{description}</Description>}
         <HelpButton />
       </div>
       {actions && <div className="flex max-w-full min-w-0 flex-wrap items-center gap-stack">{actions}</div>}
+    </div>
+  );
+}
+
+/**
+ * PHO15: on phones a page description shows one line with "More", so the page itself starts
+ * higher; computers show it whole.
+ */
+function Description({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  const [cut, setCut] = useState(false);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || open) return;
+    const check = () => setCut(el.scrollHeight > el.clientHeight + 1);
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [open]);
+  return (
+    <div className="mt-1 max-w-reading">
+      <p ref={ref} className={cn("text-sm", !open && "max-sm:line-clamp-1")}>
+        {children}
+      </p>
+      {cut && !open && (
+        <button type="button" onClick={() => setOpen(true)} className="text-link inline-flex min-h-8 items-center text-sm font-medium sm:hidden">
+          More<span className="sr-only"> about this page</span>
+        </button>
+      )}
     </div>
   );
 }

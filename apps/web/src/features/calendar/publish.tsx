@@ -20,6 +20,8 @@ import { liveKey } from "@/lib/live";
 import { errorMessage, formatDay, todayLocal } from "./lib";
 import { usePublishing, useRefreshShifts } from "./api";
 import { PrePublishCheck } from "./publish-check";
+import { DRAFT_HATCH } from "./chip";
+import { cn } from "@/lib/utils";
 
 const nice = (d: string) => formatDay(d, { month: "short", day: "numeric", year: "numeric" });
 
@@ -30,22 +32,33 @@ export function PublishBar() {
   const [open, setOpen] = useState(false);
   const s = state.data;
   if (!s?.publishedThrough) return null;
+  const drafts = s.draftCount > 0;
   return (
-    <div className="bg-info/8 flex flex-wrap items-center gap-x-stack gap-y-stack rounded-card border border-dashed px-3 py-2 text-sm">
-      <EyeOff className="text-info size-4 shrink-0" aria-hidden />
+    <div
+      role="region"
+      aria-label="Draft schedule"
+      className={cn(
+        "flex flex-wrap items-center gap-x-stack gap-y-stack rounded-card border border-dashed px-3 py-2 text-sm",
+        // CLV15: while there are unpublished shifts, the bar stays in view.
+        drafts ? cn("bg-popover shadow-raised border-status-draft-foreground/50 sticky top-[calc(4rem+env(safe-area-inset-top))] z-tabbar md:top-2", DRAFT_HATCH) : "bg-info/8",
+      )}
+    >
+      <EyeOff className={cn("size-4 shrink-0", drafts ? "text-status-draft-foreground" : "text-info")} aria-hidden />
       <span className="min-w-0 flex-1">
-        Scribes see shifts through <strong>{nice(s.publishedThrough)}</strong>.{" "}
-        {s.draftCount > 0 ? (
+        {drafts ? (
           <>
-            <strong className="tabular-nums">{s.draftCount}</strong> draft {s.draftCount === 1 ? "shift" : "shifts"} after that, shown dashed.
+            <strong className="tabular-nums">{s.draftCount}</strong> unpublished {s.draftCount === 1 ? "shift" : "shifts"} (hatched). Scribes see shifts through{" "}
+            <strong>{nice(s.publishedThrough)}</strong>.
           </>
         ) : (
-          "Shifts after that are drafts until you publish."
+          <>
+            Scribes see shifts through <strong>{nice(s.publishedThrough)}</strong>. Shifts after that are drafts until you publish.
+          </>
         )}
       </span>
       {canPublish ? (
         <Button size="sm" onClick={() => setOpen(true)}>
-          <Send /> {s.draftCount ? "Publish…" : "Send changes…"}
+          <Send /> {drafts ? "Publish…" : "Send changes…"}
         </Button>
       ) : (
         <span className="text-muted-foreground text-xs">A senior manager publishes the schedule.</span>
@@ -184,7 +197,7 @@ function TravelSetting() {
   }, [q.data]);
   const save = useMutation({
     mutationFn: () => api("/api/calendar/travel", { method: "PUT", body: JSON.stringify({ travelMinutes: minutes ? Number(minutes) : null }) }),
-    onSuccess: () => toast(minutes ? `Travel warnings at under ${minutes} minutes` : "Travel warnings off"),
+    onSuccess: () => toast(minutes ? `Travel warnings at under ${minutes} minutes.` : "Travel warnings off."),
     onError: (e) => toast(errorMessage(e), "error"),
   });
   return (

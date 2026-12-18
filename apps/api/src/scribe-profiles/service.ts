@@ -419,12 +419,25 @@ export async function portalOnFile(env: Bindings, orgId: string, scribeId: strin
     .innerJoin(sites, eq(sites.id, siteTrainings.siteId))
     .where(eq(siteTrainings.scribeId, scribeId))
     .orderBy(asc(sites.name));
+  const chiefList = await chiefsOf(d, orgId, divisionIds);
+  const phones = new Map(
+    chiefList.length
+      ? (
+          await d
+            .select({ userId: schema.notificationPrefs.userId, phone: schema.notificationPrefs.smsPhone })
+            .from(schema.notificationPrefs)
+            // Only chiefs who chose to share their number (Notifications settings).
+            .where(and(inArray(schema.notificationPrefs.userId, chiefList.map((x) => x.userId)), eq(schema.notificationPrefs.sharePhone, true)))
+        ).map((p) => [p.userId, p.phone] as const)
+      : [],
+  );
   return {
     name: row.name,
     workEmail: row.workEmail,
     employeeId: row.employeeId,
     divisionNames: (await divisionsNamed(d, divisionIds)).map((x) => x.name),
-    chiefs: (await chiefsOf(d, orgId, divisionIds)).map((x) => x.name),
+    chiefs: chiefList.map((x) => x.name),
+    chiefContacts: chiefList.map((x) => ({ name: x.name, phone: phones.get(x.userId) ?? null })),
     startDate: row.startDate,
     soloFrom: row.soloFrom,
     lastDayAvailable: row.lastDayAvailable,

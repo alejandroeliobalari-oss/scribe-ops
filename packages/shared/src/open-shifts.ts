@@ -105,6 +105,8 @@ export const PortalShift = z.object({
   remote: z.boolean().optional(),
   /** The Time Off Request this Shift is posted for, if any. */
   timeOff: z.object({ id, status: z.enum(["finding_coverage", "pending_leave", "approved", "withdrawn", "denied"]) }).nullable(),
+  /** POR16: other Scribes working at the same Site that day (names only). */
+  coworkers: z.array(z.string()).optional(),
 }).merge(ShiftDetails);
 export type PortalShift = z.infer<typeof PortalShift>;
 
@@ -117,6 +119,8 @@ export const PortalPickup = OpenShiftView.extend({
   firstChanceUntil: z.string().nullable().optional(),
   /** I follow its Provider or Site (OPE5). */
   followed: z.boolean().optional(),
+  /** Miles from my home ZIP to the Site (PRT7); null without a saved ZIP or for remote Shifts. */
+  commuteMiles: z.number().nullable().optional(),
 });
 export type PortalPickup = z.infer<typeof PortalPickup>;
 
@@ -141,9 +145,16 @@ export type PortalPickups = z.infer<typeof PortalPickups>;
 export const FillModeInput = z.object({ fillMode: FillMode });
 export const AnnouncementInput = z.object({ shiftIds: z.array(id).min(1).max(50) });
 
+/** The one name for each fill mode (docs/design/words.md). */
 export const FILL_MODE_LABEL: Record<FillMode, string> = {
-  request: "Request",
-  first_claim: "First Claim",
+  request: "Scribes ask",
+  first_claim: "First to claim",
+};
+
+/** The one description for each fill mode, shown beside or under its name. */
+export const FILL_MODE_HINT: Record<FillMode, string> = {
+  request: "You choose from the scribes who ask.",
+  first_claim: "The first eligible scribe to claim it gets it.",
 };
 
 /** Calendar date (YYYY-MM-DD) of an instant in a time zone. */

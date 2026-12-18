@@ -49,7 +49,7 @@ test("managers plan hiring, log quality and coaching, and set up trainers", asyn
   await page.getByLabel("Score (optional) 0 to 100").fill("84");
   await page.getByLabel("Short note (optional)").fill("Review of systems missed twice; strong HPI");
   await shot(page, "qaa-eval-form");
-  await page.getByRole("button", { name: "Save eval" }).click();
+  await page.getByLabel("New QAA eval").getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("3 deficiencies").first()).toBeVisible();
   await expect(page.getByText("Below target")).toBeVisible();
   await page.getByLabel("New goal").fill("Close every chart before leaving the clinic");
@@ -79,7 +79,6 @@ test("managers plan hiring, log quality and coaching, and set up trainers", asyn
 
   // Bulk edit: add a skill to two scribes.
   await page.goto("/scribes");
-  await page.getByRole("button", { name: "Select", exact: true }).click();
   await page.getByRole("checkbox", { name: "Select Sam Rivera" }).check();
   await page.getByRole("checkbox", { name: "Select Taylor Kim" }).check();
   await page.getByLabel("Skill").fill("Telehealth");
@@ -127,7 +126,7 @@ test("the people pages read well on a 390px phone", async ({ page }) => {
   await page.waitForLoadState("networkidle");
   await shot(page, "people-hiring-phone");
   await page.goto("/scribes/scr_1");
-  await expect(page.getByText("QAA Evals")).toBeVisible();
+  await expect(page.getByText("Quality assurance audits (QAA)")).toBeVisible();
   await page.waitForLoadState("networkidle");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(392);
   await shot(page, "scribe-profile-phone");

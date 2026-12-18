@@ -174,6 +174,8 @@ export const bookingRoutes = new Hono<AppEnv>()
       meetLink: meeting.meetLink,
       slots,
       calendarConnected,
+      // PUB8: who the visitor will meet, shown before and after booking.
+      hostName: await adminName(c.env, meeting.orgId).catch(() => null),
     };
     c.header("cache-control", "no-store");
     return c.json(body);

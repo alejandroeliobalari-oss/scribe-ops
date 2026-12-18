@@ -57,7 +57,7 @@ export function SuggestionEditor({
               checked={p.lastDayAvailable === null}
               onChange={(e) => setP({ ...p, lastDayAvailable: e.target.checked ? null : initial.kind === "lda_update" ? initial.lastDayAvailable ?? "" : "" })}
             />
-            Not leaving (clear the LDA)
+            Not leaving (clear the last day available)
           </label>
         </>
       );

@@ -3,15 +3,20 @@
  * From suggestions (PEO5), trainer capacity (PEO6) and the skills matrix (PEO7).
  */
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import type { DirectoryProvider, Site } from "@scribe-ops/shared";
+import { get } from "@/lib/api";
+import { liveKey } from "@/lib/live";
 import { Link } from "react-router";
-import { ClipboardCheck, Grid3x3, UserCog } from "lucide-react";
+import { ClipboardCheck, Grid3x3, Plus, UserCog } from "lucide-react";
 import { MATRIX_STATE_LABELS, WEEKDAY_SHORT, matrixState, signoffComplete, type MatrixCellFacts, type MatrixState, type SignoffView } from "@scribe-ops/shared";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { NoPatientInfo } from "@/components/no-patient-info";
 import { useToast } from "@/components/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -38,7 +43,7 @@ export function SignoffForm({ s, onDone, path }: { s: SignoffView; onDone?: () =
       className="space-y-2"
       onSubmit={(e) => {
         e.preventDefault();
-        save.mutate(undefined, { onSuccess: () => (toast("Signed off"), onDone?.()), onError: (err) => toast(errText(err)) });
+        save.mutate(undefined, { onSuccess: () => (toast("Signed off."), onDone?.()), onError: (err) => toast(errText(err)) });
       }}
     >
       <fieldset className="space-y-1.5">
@@ -108,7 +113,7 @@ export function SignoffsCard() {
                     size="sm"
                     disabled={setSolo.isPending}
                     onClick={() =>
-                      setSolo.mutate({ id: t.scribeId, soloFrom: t.suggestedSoloFrom! }, { onSuccess: () => toast(`${t.name} goes solo ${formatDay(t.suggestedSoloFrom!)}`), onError: (e) => toast(errText(e)) })
+                      setSolo.mutate({ id: t.scribeId, soloFrom: t.suggestedSoloFrom! }, { onSuccess: () => toast(`${t.name} goes solo ${formatDay(t.suggestedSoloFrom!)}.`), onError: (e) => toast(errText(e)) })
                     }
                   >
                     Set solo {formatDay(t.suggestedSoloFrom)}
@@ -176,6 +181,7 @@ export function TrainersCard() {
   const [scribeId, setScribeId] = useState("");
   const [max, setMax] = useState(1);
   const [days, setDays] = useState<number[]>([]);
+  const [adding, setAdding] = useState(false);
   const add = useAct(() => put("/api/talent/trainers", { scribeId, maxTrainees: max, days }), ["scribe"]);
   const ids = new Set((trainers.data ?? []).map((t) => t.scribeId));
   return (
@@ -184,6 +190,12 @@ export function TrainersCard() {
         <CardTitle className="flex items-center gap-stack">
           <UserCog className="size-4" aria-hidden /> Trainers
         </CardTitle>
+        <CardAction>
+          {/* PPL12: the form waits behind a button so the page leads with trainees. */}
+          <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
+            <Plus /> Add a trainer
+          </Button>
+        </CardAction>
         <CardDescription>Who can train, how many trainees at once, and on which days. Plan training warns when a trainer is full or off that day.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -203,25 +215,31 @@ export function TrainersCard() {
                     {t.days.length ? WEEK_ORDER.filter((d) => t.days.includes(d)).map((d) => WEEKDAY_SHORT[d]).join(", ") : "Any day"} · {t.upcomingShifts} training shift{t.upcomingShifts === 1 ? "" : "s"} in 2 weeks
                   </div>
                 </div>
-                <Badge variant={t.full ? "warning" : "success"}>
+                <Badge variant={t.full ? "attention" : "secondary"}>
                   {t.currentTrainees} of {t.maxTrainees} trainees
                 </Badge>
               </li>
             ))}
           </ul>
         )}
+      </CardContent>
+      <Dialog open={adding} onOpenChange={setAdding} aria-labelledby="add-trainer-title">
         <form
-          className="space-y-2 rounded-control border p-3"
+          className="grid gap-group"
           onSubmit={(e) => {
             e.preventDefault();
-            add.mutate(undefined, { onSuccess: () => (setScribeId(""), setDays([]), setMax(1), toast("Trainer saved")), onError: (err) => toast(errText(err)) });
+            add.mutate(undefined, { onSuccess: () => (setScribeId(""), setDays([]), setMax(1), setAdding(false), toast("Trainer saved.")), onError: (err) => toast(errText(err)) });
           }}
         >
+          <DialogHeader>
+            <DialogTitle id="add-trainer-title">Add a trainer</DialogTitle>
+          </DialogHeader>
+          <DialogBody>
           <div className="flex flex-wrap items-end gap-stack">
             <div className="min-w-48 flex-1 space-y-1">
-              <Label htmlFor="new-trainer">Add a trainer</Label>
+              <Label htmlFor="new-trainer">Scribe</Label>
               <NativeSelect id="new-trainer" value={scribeId} onChange={(e) => setScribeId(e.target.value)}>
-                <option value="">Choose…</option>
+                <option value="">Choose a scribe</option>
                 {(lookups.data?.scribes ?? [])
                   .filter((s) => s.active && !ids.has(s.id))
                   .map((s) => (
@@ -244,23 +262,49 @@ export function TrainersCard() {
             ))}
           </div>
           <p className="text-muted-foreground text-xs">No days picked means any day.</p>
-          <Button type="submit" size="sm" disabled={!scribeId || add.isPending}>
-            Save trainer
-          </Button>
+          </DialogBody>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => setAdding(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={!scribeId} loading={add.isPending}>
+              Save
+            </Button>
+          </DialogFooter>
         </form>
-      </CardContent>
+      </Dialog>
     </Card>
   );
 }
 
-const CELL: Record<MatrixState, string> = {
-  worked: "bg-success/15 text-success",
-  trained: "bg-primary/10 text-foreground ring-1 ring-inset ring-primary/40",
-  preferred: "bg-info/12 text-info-foreground",
-  avoid: "bg-destructive/10 text-destructive",
-  never: "text-muted-foreground",
+/**
+ * PPL11: one mark per cell, read at a glance: filled = worked there, half = trained, ring =
+ * would like to, cross = provider asked to avoid, nothing = never. The legend sits above.
+ */
+const MARK_CLASS: Record<MatrixState, string> = {
+  worked: "text-success",
+  trained: "text-brand",
+  preferred: "text-info-foreground",
+  avoid: "text-destructive",
+  never: "text-muted-foreground/50",
 };
-const CELL_SHORT: Record<MatrixState, string> = { worked: "Worked", trained: "Trained", preferred: "Prefers", avoid: "Avoid", never: "–" };
+function Mark({ state }: { state: MatrixState }) {
+  const cls = cn("size-4 shrink-0", MARK_CLASS[state]);
+  if (state === "never") return <span className={cn("inline-block w-4 text-center", MARK_CLASS[state])} aria-hidden>–</span>;
+  if (state === "avoid")
+    return (
+      <svg viewBox="0 0 16 16" className={cls} aria-hidden>
+        <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      </svg>
+    );
+  return (
+    <svg viewBox="0 0 16 16" className={cls} aria-hidden>
+      <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.75" />
+      {state === "worked" && <circle cx="8" cy="8" r="6" fill="currentColor" />}
+      {state === "trained" && <path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor" />}
+    </svg>
+  );
+}
 
 function cellTitle(name: string, col: string, f: MatrixCellFacts | undefined) {
   const facts = f ?? { recent: 0, upcoming: 0 };
@@ -279,8 +323,13 @@ export function SkillsMatrixCard() {
   const [divisionId, setDivisionId] = useState("");
   const [col, setCol] = useState("");
   const divisions = useDivisions();
+  const [siteId, setSiteId] = useState("");
+  const sites = useQuery({ queryKey: liveKey("site"), queryFn: () => get<Site[]>("/api/sites") });
+  const providers = useQuery({ queryKey: liveKey("provider"), queryFn: () => get<DirectoryProvider[]>("/api/directory/providers"), enabled: kind === "providers" });
   const q = useMatrix(kind, divisionId);
-  const columns = q.data?.columns ?? [];
+  const providerSites = new Map((providers.data ?? []).map((p) => [p.id, p.siteIds]));
+  // Filter by Site: one site's column, or the providers who work there.
+  const columns = (q.data?.columns ?? []).filter((c) => !siteId || (kind === "sites" ? c.id === siteId : (providerSites.get(c.id) ?? []).includes(siteId)));
   const picked = columns.find((c) => c.id === col) ?? columns[0];
   return (
     <Card className="min-w-0">
@@ -310,10 +359,22 @@ export function SkillsMatrixCard() {
               ))}
             </NativeSelect>
           </div>
+          <div className="space-y-1">
+            <Label htmlFor="mx-site">Site</Label>
+            <NativeSelect id="mx-site" value={siteId} onChange={(e) => (setSiteId(e.target.value), setCol(""))} className="w-44">
+              <option value="">All sites</option>
+              {sites.data?.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
+              ))}
+            </NativeSelect>
+          </div>
         </div>
-        <ul className="flex flex-wrap gap-inner text-xs" aria-label="Key">
-          {(["worked", "trained", "preferred", "avoid"] as MatrixState[]).map((s) => (
-            <li key={s} className={cn("rounded-control px-1.5 py-0.5", CELL[s])}>
+        <ul className="flex flex-wrap gap-x-group gap-y-inner text-xs" aria-label="Key">
+          {(["worked", "trained", "preferred", "avoid", "never"] as MatrixState[]).map((s) => (
+            <li key={s} className="flex items-center gap-inner">
+              <Mark state={s} />
               {MATRIX_STATE_LABELS[s]}
             </li>
           ))}
@@ -323,7 +384,7 @@ export function SkillsMatrixCard() {
         ) : q.isError ? (
           <QueryError message="Couldn't load the matrix." onRetry={() => q.refetch()} />
         ) : !q.data.rows.length || !columns.length ? (
-          <EmptyState icon={Grid3x3} title="Nothing to show" />
+          <EmptyState icon={Grid3x3} title="No trainees or sites to show">Trainees and the sites they train at show up here.</EmptyState>
         ) : (
           <>
             {/* Phones: one site or provider at a time, as a list (UI audit round 2: no sideways tables). */}
@@ -345,7 +406,10 @@ export function SkillsMatrixCard() {
                   .map(({ r, st }) => (
                     <li key={r.scribeId} className="flex items-center justify-between gap-stack px-3 py-1.5 text-sm">
                       <span>{r.name}</span>
-                      <span className={cn("rounded-control px-1.5 py-0.5 text-xs", CELL[st])}>{MATRIX_STATE_LABELS[st]}</span>
+                      <span className="flex items-center gap-inner text-xs">
+                        <Mark state={st} />
+                        {MATRIX_STATE_LABELS[st]}
+                      </span>
                     </li>
                   ))}
               </ul>
@@ -377,10 +441,11 @@ export function SkillsMatrixCard() {
                         {columns.map((c) => {
                           const st = matrixState(r.cells[c.id] ?? { recent: 0, upcoming: 0 });
                           return (
-                            <td key={c.id} className="px-1 py-1" title={cellTitle(r.name, c.name, r.cells[c.id])}>
-                              <span className={cn("block rounded-control px-1.5 py-0.5 text-center whitespace-nowrap", CELL[st])}>
-                                {CELL_SHORT[st]}
-                                {st === "worked" && only(c.id) ? " (only)" : ""}
+                            <td key={c.id} className="px-2 py-1.5 text-center" title={cellTitle(r.name, c.name, r.cells[c.id])}>
+                              <span className="inline-flex items-center gap-1">
+                                <Mark state={st} />
+                                <span className="sr-only">{MATRIX_STATE_LABELS[st]}</span>
+                                {st === "worked" && only(c.id) && <span className="text-warning-foreground text-xs font-medium">Only</span>}
                               </span>
                             </td>
                           );

@@ -16,7 +16,7 @@ test("a scribe asks for part of a day off and sends a leave notice @phone", asyn
     const s = list.find((x) => x.status === "assigned" && !x.timeOff && x.startsAt.slice(0, 10) >= after);
     return s ? new Date(s.startsAt).toLocaleDateString("en-CA") : null;
   }, inDays(21));
-  await page.getByRole("link", { name: "Time off", exact: true }).click();
+  await page.getByRole("link", { name: "Requests", exact: true }).click();
   await page.getByLabel("First day off").fill(day ?? inDays(22));
   await page.getByText("Only part of the day").click();
   await page.getByLabel("From").fill("12:00");
@@ -59,7 +59,7 @@ test("a manager records Workday's answer on a leave", async ({ page }) => {
 
 test("a manager sets pay holidays and points, then checks the pay period close", async ({ page }) => {
   await signIn(page, ADMIN);
-  await page.goto("/settings");
+  await page.goto("/settings?page=attendance");
   const year = new Date().getFullYear();
   await page.getByRole("button", { name: `Add US holidays for ${year}` }).click();
   await expect(page.getByText("Thanksgiving").first()).toBeVisible();
@@ -67,7 +67,7 @@ test("a manager sets pay holidays and points, then checks the pay period close",
   await page.getByLabel("Clocking in earlier than the window").selectOption("flag");
   await page.locator('[data-slot="card"]', { hasText: "Early clock-ins, clock-outs and points" }).getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Attendance rules saved")).toBeVisible();
-  await page.getByText("Pay holidays").scrollIntoViewIfNeeded();
+  await page.getByRole("heading", { name: "Pay holidays" }).scrollIntoViewIfNeeded();
   await shot(page, "settings-attendance-rules");
 
   await page.goto("/attendance?tab=close");

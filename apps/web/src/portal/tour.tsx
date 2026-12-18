@@ -16,7 +16,7 @@ const STEPS = [
   {
     icon: Megaphone,
     title: "Pick up shifts",
-    body: "Open shifts and shifts other scribes posted are under Pick up. Some are yours the moment you tap; others go to your chief scribe to approve.",
+    body: "Open shifts and shifts other scribes posted are under Pick up. Some are yours the moment you tap; others go to your Chief Scribe to approve.",
   },
   {
     icon: Repeat,

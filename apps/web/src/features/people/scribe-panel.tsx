@@ -85,14 +85,14 @@ function Basics({ scribeId, employeeId, skills }: { scribeId: string; employeeId
           value={emp}
           disabled={!canEdit}
           onChange={(e) => setEmp(e.target.value)}
-          onBlur={() => emp !== (employeeId ?? "") && save.mutate({ employeeId: emp || null }, { onSuccess: () => toast("Employee ID saved"), onError: (e) => toast(errText(e)) })}
+          onBlur={() => emp !== (employeeId ?? "") && save.mutate({ employeeId: emp || null }, { onSuccess: () => toast("Employee ID saved."), onError: (e) => toast(errText(e)) })}
           className="w-48"
         />
       </div>
       <div className="space-y-1.5">
         <div className="text-sm font-medium">Skills and specialties</div>
         <div className="flex flex-wrap gap-inner">
-          {tags.length === 0 && <span className="text-muted-foreground text-sm">None yet.</span>}
+          {tags.length === 0 && <span className="text-muted-foreground text-sm">No skills yet.</span>}
           {tags.map((t) => (
             <Badge key={t} variant="secondary">
               {t}
@@ -121,7 +121,7 @@ function Basics({ scribeId, employeeId, skills }: { scribeId: string; employeeId
               ))}
             </datalist>
             <Button type="submit" size="sm" variant="outline">
-              Add
+              Add skill
             </Button>
           </form>
         )}
@@ -172,7 +172,7 @@ function Probation({ scribeId, on, reason, reviewOn }: { scribeId: string; on: b
           onCheckedChange={(v: boolean) =>
             save.mutate(
               { onProbation: v, reason: why || null, reviewOn: date || null },
-              { onSuccess: (r) => toast(v ? `On probation until the review on ${r.reviewOn}` : "Off probation"), onError: (e) => toast(errText(e)) },
+              { onSuccess: (r) => toast(v ? `On probation until the review on ${r.reviewOn}.` : "Off probation."), onError: (e) => toast(errText(e)) },
             )
           }
         />
@@ -192,7 +192,7 @@ function Probation({ scribeId, on, reason, reviewOn }: { scribeId: string; on: b
               <Input id={`prob-date-${scribeId}`} type="date" value={date} disabled={!canEdit} onChange={(e) => setDate(e.target.value)} className="w-40" />
             </div>
             {canEdit && (
-              <Button size="sm" variant="outline" onClick={() => save.mutate({ onProbation: true, reason: why || null, reviewOn: date || null }, { onSuccess: () => toast("Probation saved"), onError: (e) => toast(errText(e)) })}>
+              <Button size="sm" variant="outline" onClick={() => save.mutate({ onProbation: true, reason: why || null, reviewOn: date || null }, { onSuccess: () => toast("Probation saved."), onError: (e) => toast(errText(e)) })}>
                 Save
               </Button>
             )}

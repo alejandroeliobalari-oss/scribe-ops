@@ -6,7 +6,7 @@
  * Failed and never-sent emails are listed with bounces on Messages > Delivery.
  */
 import { and, desc, eq, gte, inArray, or } from "drizzle-orm";
-import { bouncedRecipient, type DeliveryProblem } from "@scribe-ops/shared";
+import { bounceError, bouncedRecipient, type DeliveryProblem } from "@scribe-ops/shared";
 import { db, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { GoogleApiError, GoogleNotConnectedError, getGoogleConnection, googleFetch } from "../google/token";
@@ -35,29 +35,35 @@ export async function checkBounces(env: Bindings, now = new Date()): Promise<num
     try {
       const q = encodeURIComponent("from:(mailer-daemon OR postmaster) newer_than:2d");
       const list = (await (await googleFetch(env, org.id, `${GMAIL}/messages?q=${q}&maxResults=${MAX_BOUNCES}`)).json()) as { messages?: { id: string }[] };
-      const failedTo = new Set<string>();
+      // Address -> the start of its bounce message, which says why (CHT11).
+      const failedTo = new Map<string, string>();
       for (const m of list.messages ?? []) {
         const meta = (await (
           await googleFetch(env, org.id, `${GMAIL}/messages/${m.id}?format=metadata&metadataHeaders=X-Failed-Recipients&metadataHeaders=Subject`)
         ).json()) as GmailMeta;
         const headers = Object.fromEntries((meta.payload?.headers ?? []).map((h) => [h.name, h.value]));
         const to = bouncedRecipient(headers, meta.snippet ?? "");
-        if (to) failedTo.add(to);
+        if (to && !failedTo.has(to)) failedTo.set(to, meta.snippet ?? "");
       }
       if (!failedTo.size) continue;
       const since = new Date(now.getTime() - MATCH_DAYS * 86_400_000).toISOString();
-      const hit = await d
-        .update(schema.emailOutbox)
-        .set({ status: "bounced", error: "Bounced: the address may be wrong or the mailbox is full." })
-        .where(
-          and(
-            eq(schema.emailOutbox.orgId, org.id),
-            eq(schema.emailOutbox.status, "sent"),
-            gte(schema.emailOutbox.createdAt, since),
-            inArray(schema.emailOutbox.toEmail, [...failedTo]),
-          ),
-        )
-        .returning({ id: schema.emailOutbox.id, to: schema.emailOutbox.toEmail, toName: schema.emailOutbox.toName });
+      const hit: { id: string; to: string; toName: string | null }[] = [];
+      for (const [to, snippet] of failedTo) {
+        hit.push(
+          ...(await d
+            .update(schema.emailOutbox)
+            .set({ status: "bounced", error: bounceError(snippet) })
+            .where(
+              and(
+                eq(schema.emailOutbox.orgId, org.id),
+                eq(schema.emailOutbox.status, "sent"),
+                gte(schema.emailOutbox.createdAt, since),
+                eq(schema.emailOutbox.toEmail, to),
+              ),
+            )
+            .returning({ id: schema.emailOutbox.id, to: schema.emailOutbox.toEmail, toName: schema.emailOutbox.toName })),
+        );
+      }
       // One notification per address, however many emails to it bounced.
       const byAddress = new Map(hit.map((h) => [h.to, h]));
       for (const h of byAddress.values()) {

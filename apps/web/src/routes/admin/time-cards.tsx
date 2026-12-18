@@ -2,10 +2,12 @@
  * Time card corrections (docs/adr/0018): what scribes sent from the portal for past shifts.
  * Chief Scribes see the ones for their Divisions' Providers; senior roles see all. Approve or
  * deny each, with an optional note back. Late ones (sent after the pay period's 11:59 pm
- * cutoff) need a historical time card correction in Workday (Ale, 2026-12-17). Reminder
- * timing is at the end, for managers with the settings permission.
+ * cutoff) need a historical time card correction in Workday (Ale, 2026-12-17). Round 3 (W5):
+ * reminder timing moved to Settings (CVG15), filters show counts, and an empty list says when the
+ * pay period closes and how many came in last period (FLO3).
  */
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { Link } from "react-router";
 import { AlarmClock, Check, Clock, X } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -16,21 +18,20 @@ import {
   type TimeCardCorrectionView,
   type TimeCardSettings,
 } from "@scribe-ops/shared";
+import { addDays } from "@scribe-ops/shared";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { NoPatientInfo } from "@/components/no-patient-info";
 import { PageHeader } from "@/components/placeholder-page";
 import { useToast } from "@/components/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
-import { NativeSelect } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { formatDay } from "@/features/calendar/lib";
-import { api, get, post } from "@/lib/api";
+import { get, post } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { liveKey } from "@/lib/live";
 import { patientInfoMessage } from "@/lib/patient-info";
@@ -43,25 +44,28 @@ const fmtH = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).repl
 export function TimeCardsPage() {
   const [filter, setFilter] = useState<Filter>("pending");
   const q = useQuery({ queryKey: liveKey("time_card", "list", filter), queryFn: () => get<TimeCardCorrectionView[]>(`/api/time-cards?status=${filter}`) });
+  // The waiting count is shared with Approvals; "all" also feeds the empty state's last-period count.
+  const waiting = useQuery({ queryKey: liveKey("time_card", "list", "pending"), queryFn: () => get<TimeCardCorrectionView[]>("/api/time-cards?status=pending") });
   const settings = useQuery({ queryKey: liveKey("time_card", "settings"), queryFn: () => get<TimeCardSettings & { period: PayPeriodCutoff }>("/api/time-cards/settings") });
   const period = settings.data?.period;
+  const canSettings = useCan("settings");
   return (
     <div className="space-y-4">
       <PageHeader
         title="Time card corrections"
         description={
           <>
-            Scribes send these from the portal when a clock-in or clock-out was missed or wrong. Each goes to the chief scribe of the provider's division.
+            Approve or deny the clock-in and clock-out fixes scribes send from the portal.
             {period && (
               <>
                 {" "}
-                This pay period ({day(period.start)} to {day(period.end)}) closes {day(period.end)} at 11:59 pm.
+                This pay period ({day(period.start)} to {day(period.end)}) closes {day(period.end)} at 11:59 PM.
               </>
             )}
           </>
         }
       />
-      <ToggleGroup aria-label="Show">
+      <ToggleGroup variant="pills" aria-label="Show">
         {(
           [
             ["pending", "Waiting"],
@@ -71,19 +75,20 @@ export function TimeCardsPage() {
         ).map(([v, l]) => (
           <ToggleGroupItem key={v} pressed={filter === v} onClick={() => setFilter(v)}>
             {l}
+            {v === "pending" && !!waiting.data?.length && <span className="tabular-nums">{waiting.data.length}</span>}
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
       {q.isPending ? (
         <Skeleton className="h-40" />
       ) : q.isError ? (
-        <Card className="py-0">
+        <Card className="max-w-row py-0">
           <QueryError message="Couldn't load time card corrections." onRetry={() => q.refetch()} />
         </Card>
       ) : !q.data.length ? (
         <Card>
-          <EmptyState icon={Clock} title={filter === "pending" ? "Nothing waiting" : "No corrections yet"}>
-            Scribes are reminded 2 days before each pay period closes and on the morning it closes.
+          <EmptyState icon={Clock} title={filter === "pending" ? "No corrections waiting" : "No corrections yet"}>
+            {filter === "pending" && period ? <LastPeriod period={period} /> : "Scribes are reminded before each pay period closes."}
           </EmptyState>
         </Card>
       ) : (
@@ -93,8 +98,29 @@ export function TimeCardsPage() {
           ))}
         </div>
       )}
-      <ReminderSettingsCard />
+      {canSettings && (
+        <p className="text-muted-foreground text-sm">
+          When scribes are reminded is set in{" "}
+          <Link to="/settings?page=time-off#time-card-reminders" className="text-link underline underline-offset-2">
+            Settings, Time card reminders
+          </Link>
+          .
+        </p>
+      )}
     </div>
+  );
+}
+
+/** FLO3: "This pay period closes Dec 20 at 11:59 PM. 4 corrections came in last period." */
+function LastPeriod({ period }: { period: PayPeriodCutoff }) {
+  const all = useQuery({ queryKey: liveKey("time_card", "list", "all"), queryFn: () => get<TimeCardCorrectionView[]>("/api/time-cards?status=all") });
+  const lastEnd = addDays(period.start, -1);
+  const last = (all.data ?? []).filter((c) => c.periodEnd === lastEnd).length;
+  return (
+    <>
+      This pay period closes {day(period.end)} at 11:59 PM. Scribes are reminded before then.
+      {all.data && ` ${last === 0 ? "No corrections" : last === 1 ? "1 correction" : `${last} corrections`} came in last period.`}
+    </>
   );
 }
 
@@ -105,13 +131,13 @@ function CorrectionRow({ c }: { c: TimeCardCorrectionView }) {
   const [open, setOpen] = useState(false);
   const decide = useMutation({
     mutationFn: (outcome: "approve" | "deny") => post<TimeCardCorrectionView>(`/api/time-cards/${c.id}/${outcome}`, { note: note.trim() || undefined }),
-    onSuccess: (r) => toast(r.status === "approved" ? (r.late ? "Approved. Enter it as a historical correction in Workday." : "Approved") : "Denied"),
-    onError: (e) => toast(patientInfoMessage(e) ?? "Couldn't save. It may have been decided already."),
+    onSuccess: (r) => toast(r.status === "approved" ? (r.late ? "Correction approved. Enter it in Workday as a historical correction." : "Correction approved.") : "Correction denied."),
+    onError: (e) => toast(patientInfoMessage(e) ?? "Couldn't save. Someone may have decided it already: refresh the list."),
     onSettled: () => qc.invalidateQueries({ queryKey: ["time_card"] }),
   });
   const scheduled = c.scheduledStart === c.clockIn && c.scheduledEnd === c.clockOut;
   return (
-    <Card className="py-0">
+    <Card className="max-w-row py-0">
       <CardContent className="space-y-2 px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-stack">
           <div className="min-w-0">
@@ -186,76 +212,6 @@ function CorrectionRow({ c }: { c: TimeCardCorrectionView }) {
             </div>
           </div>
         )}
-      </CardContent>
-    </Card>
-  );
-}
-
-const DAY_CHOICES = [
-  [3, "3 days before"],
-  [2, "2 days before"],
-  [1, "The day before"],
-  [0, "The day it closes"],
-] as const;
-
-function ReminderSettingsCard() {
-  const canEdit = useCan("settings");
-  const qc = useQueryClient();
-  const toast = useToast();
-  const q = useQuery({ queryKey: liveKey("time_card", "settings"), queryFn: () => get<TimeCardSettings & { period: PayPeriodCutoff }>("/api/time-cards/settings") });
-  const [f, setF] = useState<TimeCardSettings | null>(null);
-  useEffect(() => {
-    if (q.data) setF({ reminderDaysBefore: q.data.reminderDaysBefore, reminderHour: q.data.reminderHour });
-  }, [q.data]);
-  const save = useMutation({
-    mutationFn: (v: TimeCardSettings) => api<TimeCardSettings>("/api/time-cards/settings", { method: "PUT", body: JSON.stringify(v) }),
-    onSuccess: () => toast("Reminders saved"),
-    onSettled: () => qc.invalidateQueries({ queryKey: ["time_card"] }),
-  });
-  if (!f) return null;
-  const toggle = (d: number, on: boolean) => setF({ ...f, reminderDaysBefore: on ? [...f.reminderDaysBefore, d] : f.reminderDaysBefore.filter((x) => x !== d) });
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Deadline reminders</CardTitle>
-        <CardDescription>
-          Scribes who worked this pay period get a notification to send any corrections before 11:59 pm on its last day. The pay period itself is set in
-          Settings, under Time off rules.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form
-          className="space-y-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            save.mutate(f);
-          }}
-        >
-          <fieldset className="space-y-1.5">
-            <legend className="mb-1 text-sm font-medium">Remind scribes</legend>
-            {DAY_CHOICES.map(([d, l]) => (
-              <Label key={d} className="flex items-center gap-stack font-normal">
-                <Checkbox disabled={!canEdit} checked={f.reminderDaysBefore.includes(d)} onChange={(e) => toggle(d, e.target.checked)} />
-                {l}
-              </Label>
-            ))}
-          </fieldset>
-          <div className="max-w-56 space-y-1">
-            <Label htmlFor="tc-hour">At</Label>
-            <NativeSelect id="tc-hour" className="w-full" disabled={!canEdit} value={f.reminderHour} onChange={(e) => setF({ ...f, reminderHour: Number(e.target.value) })}>
-              {Array.from({ length: 16 }, (_, i) => i + 6).map((h) => (
-                <option key={h} value={h}>
-                  {hm(`${String(h).padStart(2, "0")}:00`)} (Eastern)
-                </option>
-              ))}
-            </NativeSelect>
-          </div>
-          {canEdit && (
-            <Button type="submit" loading={save.isPending}>
-              Save
-            </Button>
-          )}
-        </form>
       </CardContent>
     </Card>
   );

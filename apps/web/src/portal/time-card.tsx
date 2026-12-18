@@ -1,7 +1,7 @@
 /**
  * Scribe portal: Time Card Corrections (docs/adr/0018). Missed a clock-in or clock-out, or
- * worked different hours than scheduled? Pick the shift, enter the real times and why; the
- * correction goes to the chief scribe of that provider's division. Corrections are due by
+ * worked different hours than scheduled? Choose the shift, enter the real times and why; the
+ * correction goes to the Chief Scribe of that provider's division. Corrections are due by
  * 11:59 pm on the last day of the pay period; one sent later is still taken, marked Late, and
  * needs a historical time card correction in Workday (Ale, 2026-12-17).
  */
@@ -37,6 +37,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { del, get, post } from "@/lib/api";
+import { cn } from "@/lib/utils";
 import { useMe } from "@/lib/auth";
 import { fmtDay, useLocale, useT, type Locale } from "@/lib/i18n";
 import { liveKey } from "@/lib/live";
@@ -59,7 +60,7 @@ export function TimeCardPage() {
   const q = useMyTimeCards();
   return (
     <div className="space-y-4">
-      <PageHeader title={t("Time card")} description={t("Missed a clock-in or clock-out, or worked different hours? Send a correction to your chief scribe.")} />
+      <PageHeader title={t("Time card")} description={t("Missed a clock-in or clock-out, or worked different hours? Send a correction to your Chief Scribe.")} />
       {!me.scribeId ? (
         <Card>
           <EmptyState icon={Clock} title={t("Your account isn't linked to a scribe profile yet")}>
@@ -126,16 +127,33 @@ function CorrectionForm({ shifts }: { shifts: TimeCardShift[] }) {
   const [params] = useSearchParams();
   const choices = shifts.filter((s) => !s.correctionId);
   const [shiftId, setShiftId] = useState(() => params.get("shift") ?? "");
+  const [more, setMore] = useState(false);
   const shift = choices.find((s) => s.id === shiftId);
   const [f, setF] = useState<Draft>({ clockIn: "", clockOut: "", breakMinutes: "0", reason: "", note: "" });
-  // Start from the scheduled times; the scribe changes what was different.
+  // Start from the clocked times, else the scheduled ones; the scribe changes what was different.
+  // Filled in the same update as the pick, so nothing typed right after is overwritten.
+  const startFrom = (s: (typeof choices)[number]) =>
+    setF((d) => ({ ...d, clockIn: s.clockIn ?? s.scheduledStart, clockOut: s.clockOut ?? s.scheduledEnd }));
+  const pick = (id: string) => {
+    setShiftId(id);
+    const s = choices.find((x) => x.id === id);
+    if (s) startFrom(s);
+  };
+  // A shift linked from elsewhere (?shift=) starts the same way once the list has loaded.
+  const linked = params.get("shift");
+  const [linkedDone, setLinkedDone] = useState(false);
   useEffect(() => {
-    if (shift) setF((d) => ({ ...d, clockIn: shift.scheduledStart, clockOut: shift.scheduledEnd }));
-  }, [shift?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (linkedDone || !linked) return;
+    const s = choices.find((x) => x.id === linked);
+    if (s) {
+      startFrom(s);
+      setLinkedDone(true);
+    }
+  }, [linked, linkedDone, choices]); // eslint-disable-line react-hooks/exhaustive-deps
   const send = useMutation({
     mutationFn: (v: TimeCardCorrectionInput) => post<TimeCardCorrectionView>(base, v),
     onSuccess: (c) => {
-      toast(c.late ? t("Sent, marked late. Your chief scribe will enter it in Workday.") : t("Sent to your chief scribe."));
+      toast(c.late ? t("Sent, marked late. Your Chief Scribe will enter it in Workday.") : t("Sent to your Chief Scribe."));
       setShiftId("");
       setF({ clockIn: "", clockOut: "", breakMinutes: "0", reason: "", note: "" });
     },
@@ -150,7 +168,6 @@ function CorrectionForm({ shifts }: { shifts: TimeCardShift[] }) {
     const closed = choices.filter((s) => s.closed);
     return { open, closed };
   }, [choices]);
-  const label = (s: TimeCardShift) => `${day(locale, s.workDate)} · ${hm(locale, s.scheduledStart)} – ${hm(locale, s.scheduledEnd)} · ${s.providerName}, ${s.siteName}`;
 
   if (!shifts.length) {
     return (
@@ -173,31 +190,51 @@ function CorrectionForm({ shifts }: { shifts: TimeCardShift[] }) {
           }}
         >
           <h2 className="text-title-card font-semibold">{t("Send a correction")}</h2>
-          <div className="space-y-1">
-            <Label htmlFor="tc-shift">{t("Shift")}</Label>
-            <NativeSelect id="tc-shift" className="w-full" required value={shiftId} onChange={(e) => setShiftId(e.target.value)}>
-              <option value="">{t("Pick a shift")}</option>
-              {byPeriod.open.length > 0 && (
-                <optgroup label={t("This pay period")}>
-                  {byPeriod.open.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {label(s)}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-              {byPeriod.closed.length > 0 && (
-                <optgroup label={t("Closed pay periods (late)")}>
-                  {byPeriod.closed.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {label(s)}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-            </NativeSelect>
+          {/* PRT10: recent shifts as rows with their clocked times; tap one to correct it. */}
+          <fieldset className="min-w-0 space-y-2">
+            <legend className="text-sm font-medium">{t("Shift")}</legend>
+            {([
+              ["This pay period", byPeriod.open],
+              ["Closed pay periods (late)", byPeriod.closed],
+            ] as const).map(
+              ([title, list]) =>
+                list.length > 0 && (
+                  <div key={title} className="space-y-1">
+                    <div className="text-muted-foreground text-xs font-medium">{t(title)}</div>
+                    <ul className="divide-y rounded-control border">
+                      {(more || list.length <= 6 ? list : list.slice(0, 6)).map((s) => (
+                        <li key={s.id}>
+                          <label
+                            className={cn(
+                              "flex min-h-11 cursor-pointer items-center gap-stack px-3 py-2 text-sm",
+                              shiftId === s.id ? "selected" : "hover:bg-accent",
+                            )}
+                          >
+                            <input type="radio" name="tc-shift" className="accent-brand size-4 shrink-0" value={s.id} checked={shiftId === s.id} onChange={() => pick(s.id)} />
+                            <span className="min-w-0 flex-1">
+                              <span className="block font-medium break-words">
+                                {day(locale, s.workDate)} · {s.providerName}
+                              </span>
+                              <span className="text-muted-foreground block text-xs tabular-nums">
+                                Scheduled {hm(locale, s.scheduledStart)} – {hm(locale, s.scheduledEnd)} ·{" "}
+                                {s.clockIn ? `clocked ${hm(locale, s.clockIn)} – ${s.clockOut ? hm(locale, s.clockOut) : "no clock-out"}` : "no clock-in"}
+                              </span>
+                            </span>
+                            {(!s.clockIn || !s.clockOut) && <Badge variant="warning">{s.clockIn ? "Missing out" : "Missing in"}</Badge>}
+                          </label>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ),
+            )}
+            {!more && Math.max(byPeriod.open.length, byPeriod.closed.length) > 6 && (
+              <Button type="button" size="sm" variant="ghost" onClick={() => setMore(true)}>
+                Show all shifts
+              </Button>
+            )}
             {choices.length < shifts.length && <p className="text-muted-foreground text-xs">{t("Shifts you've already sent a correction for aren't listed.")}</p>}
-          </div>
+          </fieldset>
           {shift?.closed && (
             <Alert variant="warning">
               <AlarmClock />
@@ -227,13 +264,13 @@ function CorrectionForm({ shifts }: { shifts: TimeCardShift[] }) {
                   : problem === "too_long"
                     ? t("That's more than 18 hours. Check the times; an out time earlier than the in time counts as the next day.")
                     : hours !== null && scheduled !== null
-                      ? t("{h} h paid (scheduled {s} h)", { h: fmtH(hours), s: fmtH(scheduled) })
+                      ? t("{h} hours paid (scheduled {s} hours)", { h: fmtH(hours), s: fmtH(scheduled) })
                       : null}
               </p>
               <div className="space-y-1">
                 <Label htmlFor="tc-reason">{t("What happened")}</Label>
                 <NativeSelect id="tc-reason" className="w-full" required value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value as TimeCardReason })}>
-                  <option value="">{t("Pick a reason")}</option>
+                  <option value="">{t("Choose a reason")}</option>
                   {TIME_CARD_REASONS.map((r) => (
                     <option key={r} value={r}>
                       {t(TIME_CARD_REASON_LABEL[r])}
@@ -242,13 +279,13 @@ function CorrectionForm({ shifts }: { shifts: TimeCardShift[] }) {
                 </NativeSelect>
               </div>
               <div className="space-y-1">
-                <Label htmlFor="tc-note">{t("Details for your chief scribe (optional)")}</Label>
+                <Label htmlFor="tc-note">{t("Details for your Chief Scribe (optional)")}</Label>
                 <NoPatientInfo value={f.note} />
                 <Textarea id="tc-note" rows={2} maxLength={300} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
               </div>
               {send.isError && <p className="text-destructive text-sm">{t(portalError(send.error) ?? "")}</p>}
               <Button type="submit" loading={send.isPending} disabled={!f.reason || !!problem}>
-                {t("Send to chief scribe")}
+                {t("Send to Chief Scribe")}
               </Button>
             </>
           )}
@@ -274,7 +311,7 @@ function CorrectionCard({ c }: { c: TimeCardCorrectionView }) {
       <CardContent className="space-y-1.5 px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-stack">
           <div className="font-medium">{day(locale, c.workDate)}</div>
-          <div className="flex gap-inner">
+          <div className="flex flex-wrap gap-inner">
             {c.late && <Badge variant="late">{t("Late")}</Badge>}
             <Badge variant={c.status === "approved" ? "success" : c.status === "pending" ? "secondary" : c.status === "denied" ? "destructive" : "outline"}>
               {c.status === "approved" ? <CheckCircle2 /> : null}
@@ -294,7 +331,7 @@ function CorrectionCard({ c }: { c: TimeCardCorrectionView }) {
         {c.late && c.status !== "withdrawn" && <p className="text-muted-foreground text-xs">{t(LATE_CORRECTION_MESSAGE)}</p>}
         {c.decisionNote && (
           <p className="text-sm">
-            <span className="text-muted-foreground">{c.decidedByName ?? t("Your chief scribe")}:</span> {c.decisionNote}
+            <span className="text-muted-foreground">{c.decidedByName ?? t("Your Chief Scribe")}:</span> {c.decisionNote}
           </p>
         )}
         {c.status === "pending" && (

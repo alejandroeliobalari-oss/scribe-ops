@@ -3,7 +3,7 @@
  * Owned by workstream: Directories, documents and metrics.
  */
 import { useQuery } from "@tanstack/react-query";
-import type { Site } from "@scribe-ops/shared";
+import { orgToday, type Site } from "@scribe-ops/shared";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ApiError, get } from "@/lib/api";
@@ -16,17 +16,16 @@ export function useSites() {
   return useQuery({ queryKey: liveKey("site"), queryFn: () => get<Site[]>("/api/sites") });
 }
 
-/** Today in the user's time zone, YYYY-MM-DD. */
+/** Today in the organization's time zone, YYYY-MM-DD (one "today" across Roster, TDY3). */
 export function todayLocal(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return orgToday();
 }
 
 export function daysUntil(date: string): number {
   const [y, m, d] = date.split("-").map(Number);
   const target = new Date(y!, m! - 1, d!);
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const [ty, tm, td] = orgToday().split("-").map(Number);
+  const today = new Date(ty!, tm! - 1, td!);
   return Math.round((target.getTime() - today.getTime()) / 86_400_000);
 }
 
@@ -57,7 +56,7 @@ export function errorMessage(e: unknown): string {
     };
     return (code && known[code]) || `That didn't work (error ${e.status}). Try again.`;
   }
-  return "Something went wrong. Check your connection and try again.";
+  return "That didn't work. Check your connection and try again.";
 }
 
 /** A labelled form field. */

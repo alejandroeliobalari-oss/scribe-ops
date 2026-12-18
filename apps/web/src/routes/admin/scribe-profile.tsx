@@ -5,7 +5,15 @@
  * Never shows patient information (docs/adr/0004): only directory, schedule and HR fields.
  */
 import { Link, useParams } from "react-router";
-import { ArrowLeft, Mail, Pencil, Phone, Send } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowLeft, Eye, ListChecks, Mail, Pencil, Phone, Send } from "lucide-react";
+import type { DirectoryScribe } from "@scribe-ops/shared";
+import { ScribeAvatar } from "@/components/scribe-avatar";
+import { get } from "@/lib/api";
+import { useCan } from "@/lib/auth";
+import { liveKey } from "@/lib/live";
+import { startViewAs, useViewAsTargets } from "@/features/admin-tools/api";
+import { ContactButtons } from "@/features/directory/people-ui";
 import type { ScribeProfileView } from "@scribe-ops/shared";
 import { PageHeader } from "@/components/placeholder-page";
 import { ScribePhotoRow } from "@/features/scribe-portal/scribe-photo-row";
@@ -50,7 +58,7 @@ export function ScribeProfilePage() {
   const { id } = useParams();
   const on = useFlag("scribe_profiles");
   const profile = useScribeProfile(on ? id : undefined);
-  if (!on) return <PageHeader title="Scribe profile" description="Turn on Scribe profiles and change requests in Settings > Features." />;
+  if (!on) return <PageHeader title="Scribe profile" description="Scribe profiles are turned off for your organization." />;
   if (profile.isPending) return <Skeleton className="h-64" />;
   if (profile.isError)
     return (
@@ -72,7 +80,11 @@ function Profile({ p }: { p: ScribeProfileView }) {
           <ArrowLeft /> Scribes
         </Link>
       </Button>
-      {p.photoUrl && <ScribePhotoRow id={p.id} name={p.name} photoUrl={p.photoUrl} canEdit={p.canEdit} />}
+      {p.photoUrl ? (
+        <ScribePhotoRow id={p.id} name={p.name} photoUrl={p.photoUrl} canEdit={p.canEdit} />
+      ) : (
+        <ScribeAvatar name={p.name} photoUrl={null} size="lg" />
+      )}
       <PageHeader
         title={p.name}
         description={
@@ -86,19 +98,24 @@ function Profile({ p }: { p: ScribeProfileView }) {
             ) : (
               <Badge variant="secondary">No division</Badge>
             )}
-            {!p.active && <Badge variant="secondary">Inactive</Badge>}
-            {p.onProbation && <Badge variant="warning">Probation</Badge>}
+            {!p.active && <Badge variant="cancelled">Inactive</Badge>}
+            {p.onProbation && <Badge variant="attention">Probation</Badge>}
             {inTraining && <Badge variant="info">In training</Badge>}
             {p.lastDayAvailable && <LdaBadge lastDayAvailable={p.lastDayAvailable} />}
-            {p.pendingRequests > 0 && <Badge variant="warning">{p.pendingRequests === 1 ? "1 change waiting" : `${p.pendingRequests} changes waiting`}</Badge>}
+            {p.pendingRequests > 0 && <Badge variant="requested">{p.pendingRequests === 1 ? "1 change waiting" : `${p.pendingRequests} changes waiting`}</Badge>}
           </span>
         }
         actions={
-          <Button asChild variant={p.canEdit ? "default" : "outline"}>
-            <Link to={`/scribes?id=${p.id}`}>{p.canEdit ? <><Pencil /> Edit</> : <><Send /> Ask to change</>}</Link>
-          </Button>
+          <div className="flex flex-wrap items-center gap-stack">
+            <ContactButtons phone={p.phone} name={p.name} />
+            <SeeWhatTheySee scribeId={p.id} name={p.name} />
+            <Button asChild variant={p.canEdit ? "default" : "outline"}>
+              <Link to={`/scribes?id=${p.id}`}>{p.canEdit ? <><Pencil /> Edit</> : <><Send /> Ask to change</>}</Link>
+            </Button>
+          </div>
         }
       />
+      <CompleteProfile p={p} />
       {!p.canEdit && (
         <p className="text-sm">
           {p.name} is managed by {p.divisions.length ? `the ${p.divisions.map((d) => d.name).join(" and ")} ${p.divisions.length === 1 ? "division" : "divisions"}` : "the senior roles"}. Changes you ask for go to {approvers}.
@@ -131,13 +148,13 @@ function Profile({ p }: { p: ScribeProfileView }) {
           <dl className="divide-y">
             <Row label={p.divisions.length > 1 ? "Divisions" : "Division"}>
               {p.divisions.length ? p.divisions.map((d) => d.name).join(", ") : none}
-              {p.divisionChiefs.length > 0 && <span className="text-muted-foreground block text-xs">Chief scribe: {p.divisionChiefs.map((c) => c.name).join(", ")}</span>}
+              {p.divisionChiefs.length > 0 && <span className="text-muted-foreground block text-xs">Chief Scribe: {p.divisionChiefs.map((c) => c.name).join(", ")}</span>}
             </Row>
             <Row label="Employee ID">{p.employeeId ?? none}</Row>
             <Row label="Start date">{p.startDate ? formatDate(p.startDate) : none}</Row>
             <Row label="Solo from">{p.soloFrom ? `${formatDate(p.soloFrom)}${inTraining ? " (in training)" : ""}` : <span className="text-muted-foreground">Past training</span>}</Row>
             {p.onboardingStage && <Row label="Onboarding">{STAGE[p.onboardingStage] ?? p.onboardingStage}</Row>}
-            <Row label="Last Day Available">{p.lastDayAvailable ? formatDate(p.lastDayAvailable) : <span className="text-muted-foreground">None set</span>}</Row>
+            <Row label="Last day available">{p.lastDayAvailable ? formatDate(p.lastDayAvailable) : <span className="text-muted-foreground">None set</span>}</Row>
             <Row label="Probation">{p.onProbation ? p.probationReason || "Yes" : "No"}</Row>
           </dl>
         </Section>
@@ -162,7 +179,7 @@ function Profile({ p }: { p: ScribeProfileView }) {
           </dl>
         </Section>
 
-        <Section title="Site Training">
+        <Section title="Site training">
           {p.sites.length ? (
             <ul className="divide-y text-sm">
               {p.sites.map((s) => (
@@ -220,17 +237,65 @@ function Profile({ p }: { p: ScribeProfileView }) {
       </div>
 
       <section className="space-y-2">
-        <h2 className="text-title-card font-semibold">Change requests</h2>
+        <h2 className="text-title-card font-semibold">Profile changes</h2>
         {history.isPending ? (
           <Skeleton className="h-16" />
         ) : history.data?.length ? (
           history.data.map((r) => <ChangeRequestCard key={r.id} request={r} showScribe={false} />)
         ) : (
           <Card className="py-0">
-            <EmptyState title="No change requests">Requests from chief scribes in other divisions show up here.</EmptyState>
+            <EmptyState title="No profile changes">Edits that Chief Scribes in other divisions ask for show up here.</EmptyState>
           </Card>
         )}
       </section>
     </div>
+  );
+}
+
+/** DIR9: what's missing from a profile, each with a link to the editor section that holds it. */
+function CompleteProfile({ p }: { p: ScribeProfileView }) {
+  const missing = [
+    !p.phone && { label: "Phone", section: "details" },
+    !p.personalEmail && { label: "Personal email (reminders go here)", section: "details" },
+    !p.divisions.length && { label: "Home division", section: "work" },
+    !p.startDate && { label: "Start date", section: "work" },
+  ].filter((x): x is { label: string; section: string } => !!x);
+  if (!missing.length || !p.canEdit) return null;
+  return (
+    <Card className="border-dashed" data-print="hide">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-stack">
+          <ListChecks className="size-4" aria-hidden /> Complete profile
+        </CardTitle>
+        <CardDescription>
+          {missing.length === 1 ? "One thing is" : `${missing.length} things are`} missing from {p.name.split(/\s+/)[0]}'s record.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <ul className="flex flex-wrap gap-stack">
+          {missing.map((m) => (
+            <li key={m.label}>
+              <Button asChild variant="outline" size="sm">
+                <Link to={`/scribes?id=${p.id}&section=${m.section}`}>Add {m.label.charAt(0).toLowerCase() + m.label.slice(1)}</Link>
+              </Button>
+            </li>
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** FIR5: open Roster as this scribe sees it (read-only, logged), using View as. */
+function SeeWhatTheySee({ scribeId, name }: { scribeId: string; name: string }) {
+  const can = useCan("team");
+  const scribes = useQuery({ queryKey: liveKey("scribe"), queryFn: () => get<DirectoryScribe[]>("/api/directory/scribes"), enabled: can });
+  const targets = useViewAsTargets(can);
+  const userId = scribes.data?.find((s) => s.id === scribeId)?.userId;
+  if (!can || !userId || !targets.data?.some((t) => t.userId === userId)) return null;
+  return (
+    <Button variant="outline" onClick={() => void startViewAs(userId)}>
+      <Eye /> See what {name.split(/\s+/)[0]} sees
+    </Button>
   );
 }

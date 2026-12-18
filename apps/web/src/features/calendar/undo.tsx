@@ -42,7 +42,7 @@ export function UndoProvider({ children }: { children: React.ReactNode }) {
     setBusy(true);
     try {
       await post("/api/calendar/undo", pending.undo);
-      toast("Change undone");
+      toast("Change undone.");
       setPending(null);
       refresh();
     } catch (e) {

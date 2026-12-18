@@ -7,8 +7,14 @@ import { liveKey } from "@/lib/live";
 /** Under "shift" so shift changes refresh it; once a minute too, for clock-ins and stale items. */
 export const todayKey = liveKey("shift", "today");
 
-export function useToday() {
-  return useQuery({ queryKey: todayKey, queryFn: () => get<TodayView>("/api/ai/today"), refetchInterval: 60_000 });
+/** division: narrow Today to one of the manager's Divisions (TDY8). refetchMs: the wall display refreshes faster. */
+export function useToday(division?: string | null, refetchMs = 60_000) {
+  return useQuery({
+    queryKey: [...todayKey, division ?? "all"],
+    queryFn: () => get<TodayView>(`/api/ai/today${division ? `?division=${encodeURIComponent(division)}` : ""}`),
+    refetchInterval: refetchMs,
+    placeholderData: (prev) => prev,
+  });
 }
 
 export function useStartPage() {
@@ -27,8 +33,9 @@ export function useDismissUnusual() {
   return useMutation({ mutationFn: (id: string) => post(`/api/ai/unusual/${id}/dismiss`), onSuccess: () => qc.invalidateQueries({ queryKey: todayKey }) });
 }
 
-export function useAsk() {
-  return useMutation({ mutationFn: (question: string) => post<AskAnswer>("/api/ai/ask", { question }) });
+/** `signal` gives the current request's AbortSignal, so Cancel can stop it (MOT9). */
+export function useAsk(signal?: () => AbortSignal | undefined) {
+  return useMutation({ mutationFn: (question: string) => post<AskAnswer>("/api/ai/ask", { question }, { signal: signal?.() }) });
 }
 
 export function useShiftStory(shiftId: string, enabled: boolean) {

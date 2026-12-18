@@ -53,9 +53,13 @@ export function BulkBar({
   });
   const n = ids.length;
   return (
-    <div className="bg-card sticky top-2 z-tabbar grid gap-stack rounded-card border p-2 shadow-raised" role="region" aria-label="Bulk edit">
+    // CLV13: a bar pinned to the bottom of the screen with the count and the actions.
+    <div className="bg-popover sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-tabbar grid gap-stack rounded-card border p-2 shadow-modal md:bottom-4" role="region" aria-label="Selected shifts">
       <div className="flex flex-wrap items-center gap-inner">
-        <span className="px-1 text-sm font-medium tabular-nums" aria-live="polite">{n} selected</span>
+        <span className="px-1 text-sm font-medium tabular-nums" aria-live="polite">
+          {n} selected
+          {n === 0 && <span className="text-muted-foreground font-normal"> · Tap shifts to select them (shift-click selects a range)</span>}
+        </span>
         <Button variant="ghost" size="sm" onClick={onSelectAll}>All in view</Button>
         <Button variant="ghost" size="sm" onClick={onSelectOpen}>Open only</Button>
         <span className="bg-border mx-1 hidden h-5 w-px sm:block" />

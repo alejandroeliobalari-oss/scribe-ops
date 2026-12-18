@@ -1,13 +1,15 @@
 /**
- * Owned by workstream: Notifications and messaging (docs/adr/0013).
- * Messages: Notices scribes acknowledge (POR8), emailing a group of scribes (COM5),
- * send-later Announcement reminders (COM9), email delivery problems (COM8) and Clinic Contacts (COM6).
+ * Owned by workstream: Notifications and messaging (docs/adr/0013); redesigned in UI round 3 (W7).
+ * Broadcasts (was Messages, CHT7): Notices scribes acknowledge (POR8), emailing a group of scribes
+ * (COM5), send-later Announcement reminders (COM9), email delivery problems (COM8, CHT11) and
+ * Clinic Contacts (COM6). The address stays /messages so old links and notifications still work.
  */
 import { useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlarmClock, Archive, BellRing, Building2, CheckCircle2, Mail, MailWarning, Megaphone, Plus, Send, Trash2, Users } from "lucide-react";
+import { AlarmClock, Archive, BellRing, Building2, Check, CheckCircle2, ChevronDown, Eye, FileText, Mail, MailWarning, Megaphone, MessagesSquare, Pencil, Plus, RotateCw, Send, Trash2, Users } from "lucide-react";
 import {
+  deliveryReason,
   type AnnouncementReminder,
   type ClinicContact,
   type ClinicContactInput,
@@ -24,6 +26,7 @@ import { PageHeader, SectionHeader } from "@/components/placeholder-page";
 import { useConfirm } from "@/components/confirm";
 import { useToast } from "@/components/toast";
 import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -40,6 +43,9 @@ import { ApiError, api, del, get, post } from "@/lib/api";
 import { useCan, useMe } from "@/lib/auth";
 import { liveKey } from "@/lib/live";
 import { usePortalDocuments } from "@/features/scribe-portal/api";
+import { useDraft } from "@/lib/drafts";
+import { useMediaQuery } from "@/features/chat/layout";
+import { DraftRestore } from "@/components/ui/draft-restore";
 
 const TABS = ["notices", "send", "reminders", "delivery", "contacts"] as const;
 type Tab = (typeof TABS)[number];
@@ -50,9 +56,9 @@ const errorText = (e: unknown) => {
     if (code === "patient_info") return "That looks like it has patient information (a record number, birth date or patient name). Take it out and try again.";
     if (code === "forbidden_segment") return "You can only message scribes in your own divisions.";
     if (code === "empty_segment") return "Nobody is in that group.";
-    if (code === "too_many") return "That's more than 40 scribes. Narrow the group, or send a Notice instead.";
+    if (code === "too_many") return "That's more than 40 scribes. Narrow the group, or send a notice instead.";
   }
-  return "Something went wrong. Try again.";
+  return "That didn't work. Check your connection and try again.";
 };
 
 export function MessagesPage() {
@@ -62,12 +68,10 @@ export function MessagesPage() {
   const problems = (delivery.data ?? []).filter((d) => d.status !== "needs_manual").length;
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Messages"
-        description="Notices scribes acknowledge, emails to a group of scribes, reminders to send Announcements, emails that didn't arrive, and clinic contacts."
-      />
+      <PageHeader title="Broadcasts" description="Send one thing to many scribes at once, and check that it arrived." />
+      <WhichOne />
       <Tabs value={tab} onValueChange={(v) => setParams(v === "notices" ? {} : { tab: v }, { replace: true })}>
-        <TabsList aria-label="Messages">
+        <TabsList aria-label="Broadcasts">
           <TabsTrigger value="notices">Notices</TabsTrigger>
           <TabsTrigger value="send">Email scribes</TabsTrigger>
           <TabsTrigger value="reminders">Reminders</TabsTrigger>
@@ -93,6 +97,43 @@ export function MessagesPage() {
         </TabsContent>
       </Tabs>
     </div>
+  );
+}
+
+/** CHT7: four ways to reach scribes, each in one line, so the right one is easy to pick. */
+function WhichOne() {
+  const ways = [
+    { icon: MessagesSquare, name: "Chat", text: "Talk back and forth. The Announcements channel there is for news from managers.", to: "/chat" },
+    { icon: Megaphone, name: "Notices", text: "Something every scribe must read, with a tap to say they have." },
+    { icon: Mail, name: "Email scribes", text: "One email to each scribe in a group, from your Gmail." },
+    { icon: AlarmClock, name: "Reminders", text: "A nudge to you to post an announcement later." },
+  ];
+  // Open on wide screens; one line on a phone, tap to see all four.
+  const wide = useMediaQuery("(min-width: 40rem)");
+  return (
+    <details key={String(wide)} open={wide} className="group rounded-card border">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-stack px-3 py-2.5 text-sm font-medium [&::-webkit-details-marker]:hidden">
+        Chat, notice, email or reminder: which one to use
+        <ChevronDown className="text-muted-foreground size-4 transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
+      <ul aria-label="Ways to reach scribes" className="grid gap-stack border-t p-3 sm:grid-cols-2 xl:grid-cols-4">
+        {ways.map((w) => (
+          <li key={w.name} className="flex items-start gap-stack">
+            <w.icon className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden />
+            <p className="text-sm">
+              {w.to ? (
+                <Link to={w.to} className="text-link font-medium underline underline-offset-4">
+                  {w.name}
+                </Link>
+              ) : (
+                <span className="font-medium">{w.name}</span>
+              )}
+              <span className="text-muted-foreground">: {w.text}</span>
+            </p>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
@@ -180,7 +221,7 @@ function SegmentReach({ segment }: { segment: Segment }) {
     queryFn: () => post<SegmentPreview>("/api/messages/segments/preview", { segment }),
     enabled: segmentReady(segment),
   });
-  if (!segmentReady(segment)) return <p className="text-sm">Pick at least one.</p>;
+  if (!segmentReady(segment)) return <p className="text-sm">Choose at least one.</p>;
   if (!q.data) return <p className="text-sm">Counting…</p>;
   return (
     <p className="text-sm" aria-live="polite">
@@ -227,10 +268,26 @@ function NoticesTab() {
                 </p>
               </div>
               {n.requireAck ? (
-                <Button variant="outline" size="sm" onClick={() => setAcksFor(n)}>
-                  {n.acknowledged === n.recipients ? <CheckCircle2 className="text-success" /> : null}
-                  {n.acknowledged} of {n.recipients} acknowledged
-                </Button>
+                <button
+                  type="button"
+                  onClick={() => setAcksFor(n)}
+                  className="hover:bg-accent w-full rounded-control px-2 py-1.5 text-left sm:w-56"
+                >
+                  <span className="sr-only">{`${n.acknowledged} of ${n.recipients} acknowledged. See who hasn't.`}</span>
+                  <Progress
+                    aria-label="Acknowledged"
+                    value={n.acknowledged}
+                    max={n.recipients}
+                    tone={n.acknowledged === n.recipients ? "success" : "default"}
+                    label={
+                      <span className="flex items-center gap-inner">
+                        {n.acknowledged === n.recipients && <CheckCircle2 className="text-success size-3.5" aria-hidden />}
+                        Acknowledged
+                      </span>
+                    }
+                    showValue
+                  />
+                </button>
               ) : (
                 <Badge variant="secondary">Sent to {n.recipients}</Badge>
               )}
@@ -256,21 +313,50 @@ function NewNotice({ onDone }: { onDone: () => void }) {
   const [body, setBody] = useState("");
   const [requireAck, setRequireAck] = useState(true);
   const [documentId, setDocumentId] = useState("");
+  // CHT10: look at it as a scribe will, on a phone, before it goes out.
+  const [step, setStep] = useState<"write" | "preview">("write");
   const docs = usePortalDocuments();
+  const draft = useDraft("notice:new", body);
   const send = useMutation({
     mutationFn: () => post<{ recipients: number }>("/api/messages/notices", { title, body, segment, requireAck, documentId: documentId || null }),
     onSuccess: (r) => {
-      toast(`Notice sent to ${r.recipients} scribe${r.recipients === 1 ? "" : "s"}`);
+      draft.clear();
+      toast(`Notice sent to ${r.recipients} scribe${r.recipients === 1 ? "" : "s"}.`);
       qc.invalidateQueries({ queryKey: ["notice"] });
       onDone();
     },
   });
+  const ready = !!title.trim() && !!body.trim() && segmentReady(segment);
+  const doc = docs.data?.find((d) => d.id === documentId);
+  if (step === "preview") {
+    return (
+      <div className="space-y-4">
+        <DialogHeader>
+          <DialogTitle>Check your notice</DialogTitle>
+          <DialogDescription>This is how it shows at the top of each scribe's portal until they {requireAck ? "tap I've read this" : "close it"}.</DialogDescription>
+        </DialogHeader>
+        <SegmentReach segment={segment} />
+        <PhoneFrame>
+          <NoticePreview title={title} body={body} requireAck={requireAck} document={doc?.title ?? null} />
+        </PhoneFrame>
+        {send.isError && <p className="text-destructive text-sm">{errorText(send.error)}</p>}
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => setStep("write")}>
+            <Pencil /> Edit
+          </Button>
+          <Button onClick={() => send.mutate()} loading={send.isPending} disabled={!ready}>
+            <Send /> Send notice
+          </Button>
+        </DialogFooter>
+      </div>
+    );
+  }
   return (
     <form
       className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
-        send.mutate();
+        if (ready) setStep("preview");
       }}
     >
       <DialogHeader>
@@ -286,6 +372,15 @@ function NewNotice({ onDone }: { onDone: () => void }) {
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="notice-body">Notice</Label>
+        {draft.saved && (
+          <DraftRestore
+            onRestore={() => {
+              setBody(draft.saved!);
+              draft.dismiss();
+            }}
+            onDiscard={draft.clear}
+          />
+        )}
         <Textarea id="notice-body" value={body} onChange={(e) => setBody(e.target.value)} maxLength={3000} rows={6} required />
       </div>
       {!!docs.data?.length && (
@@ -306,16 +401,59 @@ function NewNotice({ onDone }: { onDone: () => void }) {
         <Switch checked={requireAck} onCheckedChange={setRequireAck} aria-label="Scribes must acknowledge" />
         Scribes must tap "I've read this"
       </label>
-      {send.isError && <p className="text-destructive text-sm">{errorText(send.error)}</p>}
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onDone}>
           Cancel
         </Button>
-        <Button type="submit" disabled={send.isPending || !title.trim() || !body.trim() || !segmentReady(segment)}>
-          <Send /> Send notice
+        <Button type="submit" disabled={!ready}>
+          <Eye /> Preview
         </Button>
       </DialogFooter>
     </form>
+  );
+}
+
+/** A phone outline, for showing something as a scribe will see it. */
+function PhoneFrame({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex justify-center">
+      <div className="bg-foreground/90 w-full max-w-[18rem] rounded-[2rem] p-2 shadow-raised" role="figure" aria-label="Preview on a scribe's phone">
+        <div className="bg-background overflow-hidden rounded-[1.5rem]">
+          <div className="flex items-center justify-between border-b px-3 py-2">
+            <span className="text-brand font-title text-sm font-semibold">Roster</span>
+            <span className="bg-muted h-1.5 w-10 rounded-pill" aria-hidden />
+          </div>
+          <div className="max-h-96 overflow-y-auto p-3">{children}</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Mirrors the notice card at the top of the scribe portal (features/notifications/portal-notices.tsx). */
+function NoticePreview({ title, body, requireAck, document }: { title: string; body: string; requireAck: boolean; document: string | null }) {
+  return (
+    <section className="border-primary/30 bg-primary/5 rounded-card border p-3">
+      <div className="flex items-start gap-stack">
+        <Megaphone className="text-link mt-0.5 size-4 shrink-0" aria-hidden />
+        <div className="min-w-0 flex-1 space-y-1">
+          <p className="text-title-card font-semibold">{title}</p>
+          <p className="text-sm break-words whitespace-pre-wrap">{body}</p>
+          {document && (
+            <span className="text-link inline-flex items-center gap-inner text-sm font-medium">
+              <FileText className="size-3.5" aria-hidden /> {document}
+            </span>
+          )}
+        </div>
+      </div>
+      {requireAck && (
+        <div className="mt-2 flex justify-end">
+          <span className="bg-primary text-primary-foreground inline-flex h-8 items-center gap-inner rounded-control px-3 text-sm font-medium" aria-hidden>
+            <Check className="size-4" /> I've read this
+          </span>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -326,7 +464,7 @@ function AckList({ notice, onClose }: { notice: NoticeView; onClose: () => void 
   const q = useQuery({ queryKey: liveKey("notice", notice.id, "acks"), queryFn: () => get<NoticeAckList>(`/api/messages/notices/${notice.id}/acks`) });
   const remind = useMutation({
     mutationFn: () => post<{ reminded: number }>(`/api/messages/notices/${notice.id}/remind`),
-    onSuccess: (r) => toast(`Reminded ${r.reminded} scribe${r.reminded === 1 ? "" : "s"}`),
+    onSuccess: (r) => toast(`Reminded ${r.reminded} scribe${r.reminded === 1 ? "" : "s"}.`),
   });
   const archive = useMutation({
     mutationFn: () => post(`/api/messages/notices/${notice.id}/archive`),
@@ -344,6 +482,7 @@ function AckList({ notice, onClose }: { notice: NoticeView; onClose: () => void 
           {notice.acknowledged} of {notice.recipients} acknowledged · {notice.audience}
         </DialogDescription>
       </DialogHeader>
+      <Progress aria-label="Acknowledged" value={notice.acknowledged} max={notice.recipients} tone={notice.acknowledged === notice.recipients ? "success" : "default"} label="Acknowledged" showValue />
       <p className="bg-muted/50 max-h-32 overflow-y-auto rounded-control p-3 text-sm whitespace-pre-wrap">{notice.body}</p>
       <div className="grid gap-group sm:grid-cols-2">
         <div>
@@ -444,7 +583,7 @@ function RemindersTab() {
     <section className="space-y-4">
       <SectionHeader
         title="Announcement reminders"
-        description='Set one from the Announcement on Open Shifts ("Remind me later"). At that time you get a notification; tap it and send the Announcement in one tap.'
+        description='Set one from the announcement on open shifts ("Remind me later"). At that time you get a notification; tap it and send the announcement in one tap.'
       />
       {!q.data?.length ? (
         <EmptyState icon={AlarmClock} title="No reminders set">
@@ -484,6 +623,13 @@ function DeliveryTab({ q }: { q: ReturnType<typeof useQuery<DeliveryProblem[]>> 
     failed: { label: "Failed", variant: "destructive" },
     needs_manual: { label: "Not sent yet", variant: "warning" },
   };
+  const toast = useToast();
+  const qc = useQueryClient();
+  const retry = useMutation({
+    mutationFn: (id: string) => post<{ status: string; error: string | null }>(`/api/email/outbox/${id}/retry`),
+    onSuccess: (r) => toast(r.status === "sent" ? "Sent." : `Still not sent: ${deliveryReason({ status: r.status === "needs_manual" ? "needs_manual" : "failed", error: r.error }).reason}.`, r.status === "sent" ? "success" : "error"),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["email"] }),
+  });
   return (
     <section className="space-y-4">
       <SectionHeader
@@ -498,27 +644,43 @@ function DeliveryTab({ q }: { q: ReturnType<typeof useQuery<DeliveryProblem[]>> 
         </EmptyState>
       ) : (
         <ul className="divide-y rounded-card border">
-          {q.data.map((p) => (
-            <li key={p.id} className="flex flex-col gap-inner p-3 sm:flex-row sm:items-center sm:gap-stack">
-              <Badge variant={STATUS[p.status].variant} className="w-fit">
-                {STATUS[p.status].label}
-              </Badge>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">
-                  {p.toName ? `${p.toName} · ` : ""}
-                  <span className="font-mono text-xs">{p.to}</span>
-                </p>
-                <p className="text-muted-foreground truncate text-xs">
-                  {p.subject} · {timeAgo(p.createdAt)}
-                </p>
-              </div>
-              {p.person && (
-                <a className="text-link text-sm underline-offset-4 hover:underline" href={p.person.type === "scribe" ? "/scribes" : "/providers"}>
-                  Check {p.person.name}'s email
-                </a>
-              )}
-            </li>
-          ))}
+          {q.data.map((p) => {
+            // CHT11: why it failed, in plain words, and the one thing that fixes it.
+            const why = deliveryReason(p);
+            const fixHref = p.person ? (p.person.type === "scribe" ? `/scribes/${p.person.id}` : "/providers") : null;
+            return (
+              <li key={p.id} className="flex flex-col gap-stack p-3 sm:flex-row sm:items-center">
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <p className="flex flex-wrap items-center gap-inner text-sm">
+                    <Badge variant={STATUS[p.status].variant}>{STATUS[p.status].label}</Badge>
+                    <span className="font-medium">{p.toName ?? p.to}</span>
+                    {p.toName && <span className="text-muted-foreground break-all">{p.to}</span>}
+                  </p>
+                  <p className="text-sm">{why.reason}</p>
+                  <p className="text-muted-foreground truncate text-xs">
+                    {p.subject} · {timeAgo(p.createdAt)}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-inner">
+                  {why.fix === "fix_address" && fixHref && (
+                    <Button asChild size="sm" variant="outline">
+                      <Link to={fixHref}>
+                        <Pencil /> Fix address
+                      </Link>
+                    </Button>
+                  )}
+                  {why.fix === "connect" && (
+                    <Button asChild size="sm" variant="outline">
+                      <Link to="/settings?page=email">Connect Google</Link>
+                    </Button>
+                  )}
+                  <Button size="sm" variant={why.fix === "retry" ? "default" : "ghost"} onClick={() => retry.mutate(p.id)} loading={retry.isPending && retry.variables === p.id}>
+                    <RotateCw /> Retry
+                  </Button>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>
@@ -579,7 +741,7 @@ function ContactsTab() {
                     size="icon-sm"
                     aria-label={`Remove ${c.name}`}
                     onClick={async () => {
-                      if (await confirm({ title: `Remove ${c.name}?`, confirmLabel: "Remove contact", destructive: true })) remove.mutate(c.id);
+                      if (await confirm({ title: `Remove ${c.name}?`, description: "They stop getting provider notices about who's coming.", confirmLabel: "Remove contact", destructive: true })) remove.mutate(c.id);
                     }}
                   >
                     <Trash2 />

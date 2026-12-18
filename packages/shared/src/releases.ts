@@ -30,7 +30,7 @@ export const RELEASES: Release[] = [
       { for: "scribes", text: "Under Me: documents, a profile photo and your work history. Time card shows paydays and cutoffs." },
       { for: "scribes", text: "The new speech-bubble button at the top sends feedback to the managers." },
       { for: "managers", text: "Scribe portal page: add documents, hide a provider tip, and see the anonymous monthly pulse by division. Senior roles also see exit surveys." },
-      { for: "managers", text: "Feedback from scribes arrives as Tasks with the page and device." },
+      { for: "managers", text: "Feedback from scribes arrives as tasks with the page and device." },
     ],
   },
   {
@@ -72,7 +72,7 @@ export const RELEASES: Release[] = [
       { for: "scribes", text: "Not picked for a shift? You're on its waitlist and get the first chance if it opens again." },
       { for: "scribes", text: "Can only do part of a shift? Ask for just those hours (2 hours or more)." },
       { for: "managers", text: "Open shifts show why they're open, and Coverage counts them by reason." },
-      { for: "managers", text: "Mark float scribes; Smart Assign suggests them when a division's own scribes can't take a shift. Same-day suggestions favor scribes who live closer (home ZIP only)." },
+      { for: "managers", text: "Mark float scribes; Smart assign suggests them when a division's own scribes can't take a shift. Same-day suggestions favor scribes who live closer (home ZIP only)." },
       { for: "managers", text: "Site emergency on Coverage closes a site for today, tells its scribes and providers, and shows who has read it." },
     ],
   },
@@ -83,7 +83,7 @@ export const RELEASES: Release[] = [
       { for: "managers", text: "Before you publish, a check lists double bookings, time off, untrained sites, overtime and do-not-pair across the drafts." },
       { for: "scribes", text: "When the schedule is published, you get one notice with only what changed for you." },
       { for: "managers", text: "Calendar > Planning: regular schedules at risk, a replacement for each schedule of a scribe who is leaving, and one-off shifts that could become regular." },
-      { for: "managers", text: "Add a note to any day, keep a daily ops log per Division, and see a whole year of coverage in Calendar > Year." },
+      { for: "managers", text: "Add a note to any day, keep a daily ops log per division, and see a whole year of coverage in Calendar > Year." },
       { for: "everyone", text: "Shifts can be virtual (remote): no site travel and no clock-in location check." },
     ],
   },
@@ -92,9 +92,9 @@ export const RELEASES: Release[] = [
     title: "Clients, business reviews and your own reports",
     items: [
       { for: "managers", text: "Reports: build your own report (pick the data, grouping and dates), save it for everyone, and keep it in a Google Sheet that refreshes every night." },
-      { for: "managers", text: "Group sites into Clients and print a quarterly business review for each one." },
+      { for: "managers", text: "Group sites into clients and print a quarterly business review for each one." },
       { for: "managers", text: "Set a coverage target for a provider, site or client on Metrics; you'll get an alert when the month is tracking below it." },
-      { for: "managers", text: "Metrics now shows who wants more hours, each chief's workload, how far ahead each Division publishes, and a compare with last year." },
+      { for: "managers", text: "Metrics now shows who wants more hours, each chief's workload, how far ahead each division publishes, and a compare with last year." },
       { for: "managers", text: "New sites get a checklist before their first shift, and you can switch on a short intro email to providers a week before a new regular scribe starts (Settings > Reports)." },
     ],
   },
@@ -154,7 +154,7 @@ export const RELEASES: Release[] = [
       { for: "managers", text: "Type a change in Search, like “Give Sam's Tuesday shifts to Jordan”. It shows up in Review for you to approve." },
       { for: "managers", text: "When a provider emails a new regular schedule, the assistant suggests the change in Review." },
       { for: "managers", text: "Tasks about a shift close on their own once the shift is filled or cancelled." },
-      { for: "managers", text: "Set simple rules in Settings, like telling a scribe's Chief Scribe when they go On Probation." },
+      { for: "managers", text: "Set simple rules in Settings, like telling a scribe's Chief Scribe when they go on probation." },
     ],
   },
   {
@@ -170,7 +170,7 @@ export const RELEASES: Release[] = [
     id: "2026-12-17.3",
     title: "Reports and a Monday briefing",
     items: [
-      { for: "managers", text: "Metrics compares Divisions, shows coverage per provider, call-out patterns, overtime and incentive spend, headcount and hours saved." },
+      { for: "managers", text: "Metrics compares divisions, shows coverage per provider, call-out patterns, overtime and incentive spend, headcount and hours saved." },
       { for: "managers", text: "See expected gaps for the next 8 weeks and which open shifts are likely to go unfilled." },
       { for: "managers", text: "A Monday briefing email and a monthly report for leadership (Settings > Reports)." },
     ],
@@ -189,8 +189,8 @@ export const RELEASES: Release[] = [
     items: [
       { for: "everyone", text: "Notes and messages now warn you as you type if something looks like patient information, and refuse record numbers and birth dates." },
       { for: "everyone", text: "See where you're signed in and sign out a shared computer from another device." },
-      { for: "managers", text: "Settings > Features lets you try new features with one Division before everyone." },
-      { for: "managers", text: "Settings > Security: how long records are kept, error alerts, a download of your data, and an Activity Log export for audits." },
+      { for: "managers", text: "Settings > Features lets you try new features with one division before everyone." },
+      { for: "managers", text: "Settings > Security: how long records are kept, error alerts, a download of your data, and an activity log export for audits." },
     ],
   },
 ];

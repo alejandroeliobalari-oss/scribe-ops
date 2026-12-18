@@ -166,8 +166,8 @@ export function commitmentState(targetPct: number, shifts: number, covered: numb
 export const SITE_CHECKLIST = [
   { key: "badges", label: "Badges arranged for scribes" },
   { key: "parking", label: "Parking details", auto: "Filled from the site's parking info" },
-  { key: "ehr_access", label: "EHR access set up" },
-  { key: "clinic_contact", label: "Clinic Contact on file", auto: "Filled when the site has a clinic contact" },
+  { key: "ehr_access", label: "Electronic health record (EHR) access set up" },
+  { key: "clinic_contact", label: "Clinic contact on file", auto: "Filled when the site has a clinic contact" },
 ] as const;
 export type SiteChecklistKey = (typeof SITE_CHECKLIST)[number]["key"];
 export const SiteChecklistKey = z.enum(SITE_CHECKLIST.map((i) => i.key) as [SiteChecklistKey, ...SiteChecklistKey[]]);
@@ -291,7 +291,7 @@ export const RANGE_PRESET_LABELS: Record<RangePreset, string> = {
   this_year: "This year",
   next_14: "Next 14 days",
   next_30: "Next 30 days",
-  custom: "Pick dates",
+  custom: "Choose dates",
 };
 
 /** A rolling range, so a saved report (and its live Sheet) always shows current dates. */
@@ -332,7 +332,7 @@ export const ReportSpec = z
   .object({
     dataset: ReportDataset,
     groupBy: ReportGroup,
-    measures: z.array(ReportMeasure).min(1, "Pick at least one number to show.").max(REPORT_MEASURES.length),
+    measures: z.array(ReportMeasure).min(1, "Choose at least one number to show.").max(REPORT_MEASURES.length),
     range: z.object({ preset: RangePreset, from: isoDate.nullable().default(null), to: isoDate.nullable().default(null) }),
     filters: z
       .object({

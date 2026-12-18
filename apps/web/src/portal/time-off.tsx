@@ -48,6 +48,7 @@ import { useMe } from "@/lib/auth";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { fmtDay, fmtShiftWhen, useLocale, useT, type Locale } from "@/lib/i18n";
 import { portalError, useMySchedule, useMyTimeOff, usePortalActions, useTimeOffPreview, useTimeOffRules } from "./api";
+import { RangeCalendar } from "./range-calendar";
 
 const day = (l: Locale, d: string) => fmtDay(l, d, { weekday: "short", month: "short", day: "numeric" });
 function useRange() {
@@ -176,10 +177,10 @@ function RequestForm({ schedule }: { schedule: PortalShift[] }) {
                 ? "Leave notice sent. Finish the request in Workday; your shifts are marked Pending leave until it's approved."
                 : r.status === "approved"
                 ? r.shiftIds.length
-                  ? "Approved. Your chief scribe will find coverage."
+                  ? "Approved. Your Chief Scribe will find coverage."
                   : "Approved. You had no shifts on those days."
                 : r.status === "awaiting_chief"
-                  ? "Sent to your chief scribe. Once they approve, your shifts are posted. If they don't answer soon, you'll be asked to confirm you told them and your provider."
+                  ? "Sent to your Chief Scribe. Once they approve, your shifts are posted. If they don't answer soon, you'll be asked to confirm you told them and your provider."
                   : "Sent. Your shifts are posted: share them in the group chat to find coverage.",
             ),
           );
@@ -192,6 +193,23 @@ function RequestForm({ schedule }: { schedule: PortalShift[] }) {
     <Card>
       <CardContent>
         <form onSubmit={submit} className="space-y-4">
+          <RangeCalendar
+            start={start}
+            end={end}
+            min={today}
+            marked={new Set(schedule.filter((s) => s.status === "assigned").map(shiftDate))}
+            onChange={(r) => {
+              setStart(r.start);
+              setEnd(r.end);
+            }}
+          />
+          {/* POR10: the rule, before anything is picked. */}
+          {!start && (
+            <p className="text-muted-foreground text-xs">
+              With {months} months' notice (from {day(locale, addMonths(today, months))}) it's approved at once. Sooner, you find coverage. Today and tomorrow
+              count as a call-out.
+            </p>
+          )}
           <div className="grid gap-stack sm:grid-cols-2">
             <div className="space-y-1">
               <Label htmlFor="to-start">{t("First day off")}</Label>
@@ -232,7 +250,7 @@ function RequestForm({ schedule }: { schedule: PortalShift[] }) {
               <Briefcase />
               <AlertTitle>{t("That's a leave of absence")}</AlertTitle>
               <AlertDescription>
-                <p>{t("Leaves of 30 days or more are decided in Workday. Send this notice so your chief scribe can plan, then:")}</p>
+                <p>{t("Leaves of 30 days or more are decided in Workday. Send this notice so your Chief Scribe can plan, then:")}</p>
                 <ol className="mt-1 list-decimal space-y-0.5 pl-5">
                   {(rules.data?.leaveSteps ?? "")
                     .split("\n")
@@ -241,7 +259,7 @@ function RequestForm({ schedule }: { schedule: PortalShift[] }) {
                       <li key={i}>{x}</li>
                     ))}
                 </ol>
-                <p className="mt-1">{t("Your shifts stay yours, marked Pending leave, until the leave is approved in Workday. Then your chief scribe finds coverage.")}</p>
+                <p className="mt-1">{t("Your shifts stay yours, marked Pending leave, until the leave is approved in Workday. Then your Chief Scribe finds coverage.")}</p>
               </AlertDescription>
             </Alert>
           ) : loa ? (
@@ -254,7 +272,7 @@ function RequestForm({ schedule }: { schedule: PortalShift[] }) {
               <Ban />
               <AlertTitle>{t("Blackout dates: {label}", { label: preview.data.blackout.label })}</AlertTitle>
               <AlertDescription>
-                {t("Time off can't be requested from {from} to {to}. Talk to your chief scribe if it's an emergency.", {
+                {t("Time off can't be requested from {from} to {to}. Talk to your Chief Scribe if it's an emergency.", {
                   from: day(locale, preview.data.blackout.startDate),
                   to: day(locale, preview.data.blackout.endDate),
                 })}
@@ -265,7 +283,7 @@ function RequestForm({ schedule }: { schedule: PortalShift[] }) {
               <CheckCircle2 />
               <AlertTitle>{t("Advance notice: approved right away")}</AlertTitle>
               <AlertDescription>
-                {t("It starts at least {n} months from now, so your shifts go back to your chief scribe, who finds coverage.", { n: months })}
+                {t("It starts at least {n} months from now, so your shifts go back to your Chief Scribe, who finds coverage.", { n: months })}
               </AlertDescription>
             </Alert>
           ) : kind === "call_out" ? (
@@ -273,7 +291,7 @@ function RequestForm({ schedule }: { schedule: PortalShift[] }) {
               <Siren />
               <AlertTitle>{t("Call-out")}</AlertTitle>
               <AlertDescription>
-                {t("Your chief scribe is told right away and approves it. If they don't answer in time, you confirm you told them and your provider. Then your shifts are posted as urgent and your chief scribe helps find coverage.")}
+                {t("Your Chief Scribe is told right away and approves it. If they don't answer in time, you confirm you told them and your provider. Then your shifts are posted as urgent and your Chief Scribe helps find coverage.")}
               </AlertDescription>
             </Alert>
           ) : kind === "short" ? (
@@ -413,7 +431,7 @@ function RequestCard({ r, schedule }: { r: TimeOffView; schedule: PortalShift[] 
               </span>
             )}
           </div>
-          <div className="flex gap-inner">
+          <div className="flex flex-wrap gap-inner">
             <Badge variant={r.notice === "call_out" ? "warning" : "secondary"}>{t(TIME_OFF_KIND_LABEL[r.notice])}</Badge>
             <Badge variant={timeOffStatusVariant(r.status)}>
               {t(TIME_OFF_STATUS_LABEL[r.status])}
@@ -430,7 +448,7 @@ function RequestCard({ r, schedule }: { r: TimeOffView; schedule: PortalShift[] 
         ) : r.shifts.length > 0 && (
           <div className="text-muted-foreground text-xs">
             {r.notice === "advance" || r.notice === "leave"
-              ? t("{done} of {total} covered by your chief scribe", { done, total: r.shifts.length })
+              ? t("{done} of {total} covered by your Chief Scribe", { done, total: r.shifts.length })
               : t("{done} of {total} covered", { done, total: r.shifts.length })}
           </div>
         )}

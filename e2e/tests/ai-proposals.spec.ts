@@ -9,7 +9,7 @@ test("Command bar offers to propose a change, and rules can be added", async ({ 
 
   // A plain search stays a search; a change gets the offer, first in the list.
   await page.keyboard.press("ControlOrMeta+k");
-  const box = page.getByRole("combobox", { name: "Search Roster or type a command" });
+  const box = page.getByRole("combobox", { name: "Search Roster, go to a page or ask a question" });
   const results = page.getByRole("listbox", { name: "Results" });
   await box.fill("Sam Riv");
   await expect(results.getByRole("option", { name: /Sam Rivera/ }).first()).toBeVisible();
@@ -20,10 +20,10 @@ test("Command bar offers to propose a change, and rules can be added", async ({ 
   await page.keyboard.press("Escape");
 
   // Automation rules in Settings.
-  await page.goto("/settings");
-  await page.getByLabel("When this happens").selectOption({ label: "A scribe goes On Probation" });
+  await page.goto("/settings?page=automation");
+  await page.getByLabel("When this happens").selectOption({ label: "A scribe goes on probation" });
   await page.getByLabel("Then do this").selectOption({ label: "Notify their Chief Scribe" });
-  await page.getByRole("button", { name: "Add rule" }).click();
+  await page.getByRole("button", { name: "Add rule", exact: true }).click();
   const rules = page.getByRole("list", { name: "Rules" });
   const rule = rules.getByRole("listitem").filter({ hasText: "When a scribe goes On Probation, notify their Chief Scribe." }).first();
   await expect(rule).toBeVisible();

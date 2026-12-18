@@ -182,7 +182,7 @@ export function milesBetween(a: { lat: number; lng: number }, b: { lat: number; 
 export const COMMUTE_SAME_DAY_HOURS = 24;
 
 /**
- * Smart Assign points for distance from home (ZIP centre) to the Site. Only same-day gaps get
+ * Smart assign points for distance from home (ZIP centre) to the Site. Only same-day gaps get
  * points (who can get there soonest); otherwise the distance is shown for information.
  */
 export function commutePoints(miles: number | null | undefined, sameDay: boolean): [number, string] | null {
@@ -277,7 +277,7 @@ export function smsReplyText(outcome: "claimed" | "requested" | "taken" | "not_o
     case "claimed":
       return `It's yours${what}. Check your email for the confirmation.`;
     case "requested":
-      return `Requested${what}. Your chief scribe will confirm.`;
+      return `Requested${what}. Your Chief Scribe will confirm.`;
     case "taken":
       return `Sorry, someone already took that shift${what}.`;
     case "not_open":

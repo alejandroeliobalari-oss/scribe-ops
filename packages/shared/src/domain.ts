@@ -257,6 +257,10 @@ export const TaskInput = z.object({
   title: patientSafe(z.string().min(1)),
   details: patientSafe(z.string()).optional(),
   dueDate: isoDate.nullable().optional(),
+  /** Deadline time on dueDate, in the organization's time zone; null = end of that day. */
+  dueTime: hhmm.nullable().optional(),
+  /** A Chief Scribe (or Senior Chief) a senior role gave this Task to; only senior roles set it. */
+  assignedTo: id.nullable().optional(),
   providerId: id.nullable().optional(),
   scribeId: id.nullable().optional(),
   shiftId: id.nullable().optional(),
@@ -267,6 +271,12 @@ export const Task = TaskInput.extend({
   status: z.enum(["open", "done", "dismissed"]),
   source: z.enum(["manual", "email", "whatsapp", "change_request", "feedback"]),
   createdBy: id.nullable(),
+  /** Who assigned it (a senior role). */
+  assignedBy: id.nullable(),
+  /** Why the assignee last moved the deadline, who did and when; the assigner is told. */
+  deadlineReason: z.string().nullable(),
+  deadlineMovedBy: id.nullable(),
+  deadlineMovedAt: isoDateTime.nullable(),
   gmailMessageId: z.string().nullable(),
   completedAt: isoDateTime.nullable(),
   createdAt: isoDateTime,

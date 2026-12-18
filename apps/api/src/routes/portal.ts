@@ -57,6 +57,7 @@ import { portalExtraRoutes } from "../portal/extras";
 import type { AppEnv } from "../env";
 import { clientScopeOf, loadWall } from "../clients/wall";
 import { published } from "../shifts/published";
+import { commuteMiles } from "../shift-tools/commute";
 
 const { shifts, shiftRequests: reqs, sites, providers, scribes, users, timeOffRequests: tor } = schema;
 type C = Context<AppEnv>;
@@ -98,6 +99,7 @@ export const portalRoutes = new Hono<AppEnv>()
         id: shifts.id,
         providerName: providers.name,
         siteName: sites.name,
+        siteId: shifts.siteId,
         siteTimezone: sites.timezone,
         startsAt: shifts.startsAt,
         endsAt: shifts.endsAt,
@@ -117,9 +119,36 @@ export const portalRoutes = new Hono<AppEnv>()
       .where(and(eq(shifts.orgId, c.var.user.orgId), eq(shifts.scribeId, scribeId), notOver, published()))
       .orderBy(byStart)
       .limit(120);
-    const out: PortalShift[] = rows.map(({ timeOffStatus, ...r }) => ({
+    // POR16: who else is scribing at the same Site that day, names only (same Site = same Client).
+    const siteIds = [...new Set(rows.map((r) => r.siteId))];
+    const others = rows.length
+      ? await db(c.env.DB)
+          .select({ siteId: shifts.siteId, startsAt: shifts.startsAt, name: scribes.name, tz: sites.timezone })
+          .from(shifts)
+          .innerJoin(scribes, eq(scribes.id, shifts.scribeId))
+          .innerJoin(sites, eq(sites.id, shifts.siteId))
+          .where(
+            and(
+              eq(shifts.orgId, c.var.user.orgId),
+              inArray(shifts.siteId, siteIds),
+              eq(shifts.status, "assigned"),
+              ne(shifts.scribeId, scribeId),
+              published(),
+              sql`${shifts.startsAt} >= ${dateIn(new Date(Date.parse(rows[0]!.startsAt) - 86_400_000))}`,
+              sql`${shifts.startsAt} <= ${rows[rows.length - 1]!.endsAt}`,
+            ),
+          )
+          .limit(2000)
+      : [];
+    const team = new Map<string, Set<string>>();
+    for (const o of others) {
+      const k = `${o.siteId}|${dateIn(new Date(o.startsAt), o.tz)}`;
+      team.set(k, (team.get(k) ?? new Set()).add(o.name));
+    }
+    const out: PortalShift[] = rows.map(({ timeOffStatus, siteId, ...r }) => ({
       ...shiftDetails(r),
       timeOff: r.timeOffRequestId && timeOffStatus ? { id: r.timeOffRequestId, status: timeOffStatus } : null,
+      coworkers: [...(team.get(`${siteId}|${dateIn(new Date(r.startsAt), r.siteTimezone)}`) ?? [])].sort(),
     }));
     return c.json(out);
   })
@@ -177,10 +206,12 @@ export const portalRoutes = new Hono<AppEnv>()
           .orderBy(asc(reqs.createdAt))
       : [];
     const myReq = new Map(mine.map((r) => [r.shiftId, { id: r.id, status: r.status }]));
-    const [warnings, holds, follows] = await Promise.all([
+    const [warnings, holds, follows, milesTo] = await Promise.all([
       warningsForScribe(c.env, c.var.user.orgId, scribeId, ids),
       holdsFor(c.env, c.var.user.orgId, ids),
       myFollows(c.env, c.var.user.orgId, scribeId),
+      // PRT7: distance from the Scribe's home ZIP centre (only when they saved one).
+      commuteMiles(c.env, c.var.user.orgId, [...new Set(rows.map((r) => r.siteId))]),
     ]);
     // Pickup Waitlist (OPE6): while a reopened Shift is held for the waitlisted, only they see it.
     const visible = rows.filter((r) => {
@@ -197,6 +228,7 @@ export const portalRoutes = new Hono<AppEnv>()
       warnings: warnings.get(r.id) ?? [],
       firstChanceUntil: holds.get(r.id)?.until ?? null,
       followed: follows.providers.has(r.providerId) || follows.sites.has(r.siteId),
+      commuteMiles: r.remote ? null : milesTo(scribeId, r.siteId),
     }));
     return c.json({ blocked: null, soloFrom, shifts: out } satisfies PortalPickups);
   })

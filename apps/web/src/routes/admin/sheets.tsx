@@ -40,7 +40,7 @@ export function SheetsPage() {
     <div className="space-y-4">
       <PageHeader
         title="Sheets"
-        description="Connect Google spreadsheets that list sites, providers or scribes. The AI reads each tab when you press Check; every value comes from a cell you can open. Nothing changes until you apply."
+        description="Connect Google spreadsheets that list sites, providers or scribes. Press Check to read them; nothing changes until you apply."
       />
       <GoogleAccess />
       {sources.isPending ? (
@@ -72,7 +72,8 @@ function GoogleAccess() {
           {g
             ? "Your Google connection was made before the app could read Sheets. Reconnect it and allow “See your Google Sheets spreadsheets”."
             : "The app reads Sheets as your connected Google account."}{" "}
-          <Link to="/settings" className="text-link underline-offset-4 hover:underline">
+          {/* Underlined: a link inside a sentence must not rely on color alone (axe link-in-text-block). */}
+          <Link to="/settings?page=email" className="text-link underline underline-offset-4">
             Open Settings
           </Link>
         </span>
@@ -376,7 +377,7 @@ function ChangeTable({
                   </div>
                   <div className="mt-1 flex flex-wrap gap-inner">
                     {c.sources.map((s) => (
-                      <a key={s.url} href={s.url} target="_blank" rel="noreferrer" className="text-muted-foreground hover:text-link text-xs">
+                      <a key={s.url} href={s.url} target="_blank" rel="noreferrer" className="text-muted-foreground hover:text-link text-xs underline underline-offset-2">
                         {s.spreadsheetTitle} › {s.sheetTitle} row {s.cell.replace(/^[A-Z]+/, "")}
                       </a>
                     ))}

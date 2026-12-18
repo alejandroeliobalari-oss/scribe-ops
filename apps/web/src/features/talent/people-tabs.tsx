@@ -70,7 +70,7 @@ function DivisionHiring({ d }: { d: HiringDivision }) {
       <CardHeader>
         <CardTitle className="flex items-center justify-between gap-stack text-base">
           {d.name}
-          {d.hires ? <Badge variant={d.plan.some((p) => p.late) ? "destructive" : "warning"}>Hire {d.hires}</Badge> : <Badge variant="success">No hires needed</Badge>}
+          {d.hires ? <Badge variant="attention">Hire {d.hires}</Badge> : <Badge variant="success">No hires needed</Badge>}
         </CardTitle>
         <CardDescription>
           {d.departures ? `${d.departures} leaving in this time. ` : ""}
@@ -94,7 +94,7 @@ function DivisionHiring({ d }: { d: HiringDivision }) {
           {d.weeks.map((w) => (
             <div
               key={w.weekStart}
-              title={`Week of ${formatDay(w.weekStart)}: ${Math.round(w.gapHours)}\u00a0h uncovered, ${w.traineesReady} trainees solo, ${w.hiresNeeded} to hire`}
+              title={`Week of ${formatDay(w.weekStart)}: ${Math.round(w.gapHours)}\u00a0hours uncovered, ${w.traineesReady} trainees solo, ${w.hiresNeeded} to hire`}
               className={w.hiresNeeded ? "bg-warning flex-1 rounded-control" : "bg-muted flex-1 rounded-control"}
               style={{ height: `${Math.max(4, (w.gapHours / peak) * 100)}%` }}
             />
@@ -146,7 +146,7 @@ function Cohorts() {
     <Card>
       <CardHeader>
         <CardTitle>Retention by hiring month</CardTitle>
-        <CardDescription>Of the scribes who started each month, how many were still here 90 and 180 days later. Uses Start date and Last Day Available; trainer and site come from their training shifts.</CardDescription>
+        <CardDescription>Of the scribes who started each month, how many were still here 90 and 180 days later. Uses Start date and last day available; trainer and site come from their training shifts.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="space-y-1">
@@ -163,7 +163,7 @@ function Cohorts() {
           <QueryError message="Couldn't load retention." onRetry={() => q.refetch()} />
         ) : !q.data[by].length ? (
           <EmptyState icon={Briefcase} title="No hires in the last 18 months">
-            Add Start dates to scribes to see this.
+            Add start dates to scribes to see this.
           </EmptyState>
         ) : (
           <div className="overflow-x-auto">
@@ -205,7 +205,7 @@ export function QualityTab() {
     <div className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-stack">
         <p className="max-w-reading text-sm">
-          QAA Eval scores (target {fmtScore(settings.qualityTarget, settings.qualityScale)}) and providers' ratings from their schedule link. Log a QAA Eval on the scribe's profile. Numbers and short notes only, never patient details.
+          Quality assurance audit (QAA) eval scores (target {fmtScore(settings.qualityTarget, settings.qualityScale)}) and providers' ratings from their schedule link. Log a QAA eval on the scribe's profile. Numbers and short notes only, never patient details.
         </p>
         <div className="space-y-1">
           <Label htmlFor="quality-filter">Show</Label>
@@ -218,8 +218,8 @@ export function QualityTab() {
       </div>
       {!shown.length ? (
         <Card>
-          <EmptyState icon={BadgeCheck} title={filter === "below" ? "Nobody is below target" : "No audits yet"}>
-            Open a scribe's profile and choose Log a QAA Eval.
+          <EmptyState icon={BadgeCheck} title={filter === "below" ? "No scribes below target" : "No QAA evals yet"}>
+            Open a scribe's profile and choose Log a QAA eval.
           </EmptyState>
         </Card>
       ) : (
@@ -302,7 +302,7 @@ export function CoachingRow({ g, showScribe = true }: { g: CoachingGoalView; sho
               disabled={update.isPending}
               onClick={() => {
                 const next = new Date(Date.parse(`${g.followUpOn < new Date().toISOString().slice(0, 10) ? new Date().toISOString().slice(0, 10) : g.followUpOn}T00:00:00Z`) + 14 * 86_400_000).toISOString().slice(0, 10);
-                update.mutate({ followUpOn: next }, { onSuccess: () => toast(`Next follow-up ${formatDay(next)}`), onError: (e) => toast(errText(e)) });
+                update.mutate({ followUpOn: next }, { onSuccess: () => toast(`Next follow-up ${formatDay(next)}.`), onError: (e) => toast(errText(e)) });
               }}
             >
               +2 weeks

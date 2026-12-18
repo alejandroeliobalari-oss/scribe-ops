@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import type { LiveEvent } from "@scribe-ops/shared";
 import type { Bindings } from "../env";
+import { liveActor } from "./actor";
 
 /**
  * One LiveHub per org. Clients connect over WebSocket (hibernation API, so
@@ -44,6 +45,8 @@ export function hubFor(env: Bindings, orgId: string) {
 
 /** Tell every connected client in the org that an entity changed. Call after each successful write. */
 export async function emitLive(env: Bindings, orgId: string, event: Omit<LiveEvent, "at">): Promise<void> {
-  const payload: LiveEvent = { ...event, at: new Date().toISOString() };
+  const by = event.by ?? liveActor.getStore();
+  const payload: LiveEvent = { ...event, ...(by ? { by } : {}), at: new Date().toISOString() };
   await hubFor(env, orgId).fetch("https://live/broadcast", { method: "POST", body: JSON.stringify(payload) });
 }
+

@@ -42,7 +42,7 @@ export function DocumentList({ documents, canDelete }: { documents: PreferenceDo
   const toast = useToast();
   const remove = useMutation({
     mutationFn: (id: string) => del(`/api/documents/${id}`),
-    onSuccess: () => toast("Document deleted"),
+    onSuccess: () => toast("Document deleted."),
     onError: (e) => setError(errorMessage(e)),
   });
   if (documents.length === 0) return <p className="text-sm">No Preference Documents yet.</p>;
@@ -74,7 +74,7 @@ export function DocumentList({ documents, canDelete }: { documents: PreferenceDo
               aria-label={`Delete ${d.fileName}`}
               loading={remove.isPending && remove.variables === d.id}
               onClick={async () => {
-                const ok = await confirm({ title: `Delete ${d.fileName}?`, description: "Scribes can no longer open it.", confirmLabel: "Delete document", destructive: true });
+                const ok = await confirm({ title: `Delete ${d.fileName}?`, description: "Scribes can no longer open it. This can't be undone.", confirmLabel: "Delete document", destructive: true });
                 if (ok) remove.mutate(d.id);
               }}
             >
@@ -93,7 +93,7 @@ export function DocumentUpload({ providerId }: { providerId: string }) {
   const [confirmed, setConfirmed] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const toast = useToast();
-  const upload = useMutation({ mutationFn: (file: File) => uploadDocument(providerId, file), onSuccess: () => toast("Document uploaded") });
+  const upload = useMutation({ mutationFn: (file: File) => uploadDocument(providerId, file), onSuccess: () => toast("Document uploaded.") });
 
   const onFile = (file: File | undefined) => {
     setLocalError(null);

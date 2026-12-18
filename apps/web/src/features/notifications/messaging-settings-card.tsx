@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
 import { api, get } from "@/lib/api";
+import { SendTestButton } from "@/features/settings/kit";
 import { liveKey } from "@/lib/live";
 
 const hourLabel = (h: number) => new Date(2000, 0, 1, h).toLocaleTimeString("en-US", { hour: "numeric" });
@@ -44,7 +45,7 @@ export function MessagingSettingsCard() {
   const save = useMutation({
     mutationFn: (s: MessagingSettings) => api("/api/messages/settings", { method: "PUT", body: JSON.stringify(s) }),
     onSuccess: () => {
-      toast("Messaging settings saved");
+      toast("Messaging settings saved.");
       qc.invalidateQueries({ queryKey: ["messaging"] });
     },
     onError: () => toast("Couldn't save. Try again.", "error"),
@@ -64,8 +65,12 @@ export function MessagingSettingsCard() {
       <CardContent className="space-y-5">
         <Row id="ms-push" title="Phone notifications" control={<Badge variant={info.pushConfigured ? "success" : "secondary"}>{info.pushConfigured ? "Ready" : "Not set up"}</Badge>}>
           {info.pushConfigured
-            ? "Managers and scribes can turn them on from the bell, on Android, desktop, and iPhone with Roster on the Home Screen."
+            ? "Managers and scribes can turn them on from the bell, on Android, desktop, and iPhone with Roster on the home screen."
             : "Needs the VAPID keys set as Worker secrets (see the deploy notes) before anyone can turn them on."}
+          {/* STG9: see what a notification looks like where you get yours. */}
+          <div className="mt-2">
+            <SendTestButton what="notification" title="An open shift needs a scribe" body="Tomorrow 8:00 AM to 5:00 PM at North Clinic with Dr. Patel. Tap to see it." />
+          </div>
         </Row>
 
         <Row id="ms-preview" title="Provider weekly preview" control={<Switch checked={v.providerPreviewOn} onCheckedChange={(x) => set({ providerPreviewOn: x })} aria-labelledby="ms-preview" />}>
@@ -92,6 +97,9 @@ export function MessagingSettingsCard() {
 
         <Row id="ms-clinic" title="Clinic coverage emails" control={<Switch checked={v.clinicNoticesOn} onCheckedChange={(x) => set({ clinicNoticesOn: x })} aria-labelledby="ms-clinic" />}>
           Clinic contacts who asked for it hear when a shift at their site in the next 7 days changes scribe or has none. Add contacts on Messages.
+          <div className="mt-2">
+            <SendTestButton what="clinic notice" title="Coverage change at North Clinic" body="Tuesday 8:00 AM to 5:00 PM: Sam Rivera now scribes for Dr. Patel instead of Alex Kim." />
+          </div>
         </Row>
 
         <Row
@@ -121,7 +129,7 @@ export function MessagingSettingsCard() {
           title="WhatsApp Business number"
           control={<Switch checked={v.whatsappNumberOn} onCheckedChange={(x) => set({ whatsappNumberOn: x })} disabled={!info.whatsappConfigured && !v.whatsappNumberOn} aria-labelledby="ms-wa" />}
         >
-          Scribes message a dedicated number one to one and their shift requests become Tasks, without you sharing anything.
+          Scribes message a dedicated number one to one and their shift requests become tasks, without you sharing anything.
           {info.whatsappConfigured ? (
             <p className="mt-1 text-xs">
               Webhook URL for the Meta app: <code className="font-mono">{info.whatsappWebhookUrl}</code>

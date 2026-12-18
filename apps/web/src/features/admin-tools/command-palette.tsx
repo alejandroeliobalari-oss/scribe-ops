@@ -1,18 +1,31 @@
 /**
- * Command palette and global search (ADM3, ADM4, workstream 8, flag "admin_search"). Cmd-K / Ctrl-K
- * (or the Search button) opens one box: jump to any page, find any scribe, provider, site, shift or
- * task, and run a few actions (View as, Cover while I'm away, and the plain-English command bar).
- * Keyboard: arrows move, Enter runs, Esc closes. Built as an ARIA combobox with a listbox.
+ * Command bar (ADM3, ADM4; W3 round 3): the one place to find, go and ask (SHL7). Cmd-K / Ctrl-K,
+ * "/" or the Search button opens one box that:
+ * - opens with the places you visited last (NAV7), then every page;
+ * - finds any scribe, provider, site, shift or task, with the matched letters marked (SHL9);
+ * - offers actions on what it found: "Add shift for Sam", "Message Sam" (SHL9);
+ * - asks Roster a question and shows the answer right here (SHL7, the same engine as Today's Ask);
+ * - adds a task from anywhere (FLO7), pins the current page (SHL6), switches the theme, View as,
+ *   Cover while I'm away and the plain-English command bar (palette extras).
+ * Keyboard: arrows move, Enter runs, Esc closes. On touch screens rows are 48px and the keyboard
+ * hints are hidden (SHL8). Built as an ARIA combobox with a listbox.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useNavigate } from "react-router";
-import { ArrowRight, Building2, CalendarDays, CheckSquare, Eye, Search, Stethoscope, UserRoundCog, Users, type LucideIcon } from "lucide-react";
-import { matchRank, seesAllDivisions, type SearchHit, type SearchKind } from "@scribe-ops/shared";
+import { Link, useLocation, useNavigate } from "react-router";
+import {
+  ArrowRight, Building2, CalendarDays, CalendarPlus, CheckSquare, Clock, Eye, MessageCircle, MessageCircleQuestion, Moon, Pin, PinOff, Plus, Search, Stethoscope, Sun, UserRoundCog, Users, type LucideIcon,
+} from "lucide-react";
+import { matchRank, normalizeSearch, seesAllDivisions, type AskAnswer, type SearchHit, type SearchKind } from "@scribe-ops/shared";
 import { Dialog, isDialogOpen } from "@/components/ui/dialog";
+import { useToast } from "@/components/toast";
+import { useAsk, useMentionable } from "@/features/manager-ai/api";
+import { ApiError, post } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { useFlag } from "@/lib/flags";
+import { isDark, setTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
-import { navFor } from "@/routes/nav";
+import { isNavActive, navFor } from "@/routes/nav";
+import { togglePinned, useNavPrefs } from "@/layouts/nav-prefs";
 import { searchRoster, startViewAs, useViewAsTargets } from "./api";
 import { CoverDialog } from "./cover-when-away";
 
@@ -31,6 +44,8 @@ interface Item {
   id: string;
   group: string;
   label: string;
+  /** Letters of the label to mark as matching the query (SHL9). */
+  mark?: boolean;
   detail?: string | null;
   icon: LucideIcon;
   run: () => void;
@@ -38,6 +53,48 @@ interface Item {
 
 const KIND_ICON: Record<SearchKind, LucideIcon> = { scribe: Users, provider: Stethoscope, site: Building2, shift: CalendarDays, task: CheckSquare };
 const KIND_GROUP: Record<SearchKind, string> = { scribe: "Scribes", provider: "Providers", site: "Sites", shift: "Upcoming shifts", task: "Tasks" };
+
+/** A query that reads like a question for Ask Roster rather than a name to find. */
+export const looksLikeQuestion = (q: string) => {
+  const t = q.trim();
+  return t.length >= 8 && t.includes(" ") && (/\?$/.test(t) || /^(who|what|when|where|which|how|is|are|any|show|list|does|do|did)\b/i.test(t));
+};
+
+/**
+ * The parts of `text` that match `q`, for marking (SHL9): the first place the whole query appears,
+ * ignoring case and accents, else nothing. Returned as [before, match, after] pieces.
+ */
+export function matchParts(text: string, q: string): [string, string, string] | null {
+  const query = normalizeSearch(q);
+  if (!query) return null;
+  // Normalizing can change lengths (é → e + accent), so search a per-character normalized copy.
+  const chars = [...text];
+  const flat = chars.map((c) => normalizeSearch(c) || c.toLowerCase());
+  for (let i = 0; i < chars.length; i++) {
+    let j = i;
+    let k = 0;
+    while (j < chars.length && k < query.length) {
+      const f = flat[j]!;
+      if (!query.startsWith(f, k) || !f) break;
+      k += f.length;
+      j++;
+    }
+    if (k >= query.length) return [chars.slice(0, i).join(""), chars.slice(i, j).join(""), chars.slice(j).join("")];
+  }
+  return null;
+}
+
+function Marked({ text, q }: { text: string; q: string }) {
+  const parts = matchParts(text, q);
+  if (!parts) return <>{text}</>;
+  return (
+    <>
+      {parts[0]}
+      <mark className="text-foreground bg-transparent font-semibold underline decoration-brand/60 underline-offset-2">{parts[1]}</mark>
+      {parts[2]}
+    </>
+  );
+}
 
 /** Opens on Cmd-K / Ctrl-K anywhere in the admin app. */
 export function useCommandPaletteShortcut(open: () => void, enabled: boolean) {
@@ -55,9 +112,25 @@ export function useCommandPaletteShortcut(open: () => void, enabled: boolean) {
   }, [open, enabled]);
 }
 
-export function CommandPalette({ open, onOpenChange, extras = [] }: { open: boolean; onOpenChange: (o: boolean) => void; extras?: PaletteExtra[] }) {
+const coarse = () => typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches;
+
+export function CommandPalette({
+  open,
+  onOpenChange,
+  extras = [],
+  mode: startMode = "main",
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  extras?: PaletteExtra[];
+  /** Open straight into "View as" (from the account menu). */
+  mode?: "main" | "view-as";
+}) {
   const me = useMe();
   const navigate = useNavigate();
+  const location = useLocation();
+  const toast = useToast();
+  const prefs = useNavPrefs();
   const viewAsOn = useFlag("view_as") && seesAllDivisions(me.role);
   const coverOn = useFlag("cover_when_away");
   const [q, setQ] = useState("");
@@ -66,18 +139,26 @@ export function CommandPalette({ open, onOpenChange, extras = [] }: { open: bool
   const [searching, setSearching] = useState(false);
   const [active, setActive] = useState(0);
   const [cover, setCover] = useState(false);
+  const [answer, setAnswer] = useState<AskAnswer | null>(null);
+  const ask = useAsk();
+  const people = useMentionable(open);
   const targets = useViewAsTargets(open && mode === "view-as");
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
+  const touch = coarse();
 
   useEffect(() => {
     if (open) {
       setQ("");
-      setMode("main");
+      setMode(startMode);
       setHits([]);
       setActive(0);
+      setAnswer(null);
+      ask.reset();
       setTimeout(() => inputRef.current?.focus(), 0);
     }
+    // Only when opening.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   // Search as you type, after a short pause.
@@ -106,28 +187,98 @@ export function CommandPalette({ open, onOpenChange, extras = [] }: { open: bool
     navigate(to);
   };
 
+  const { groups, settings } = navFor(me.permissions, me.flags ?? {});
+  const pages = [...groups.flatMap((g) => g.items), ...(settings ? [settings] : [])];
+  const here = pages.find((p) => isNavActive(p, location.pathname, location.search));
+
+  const runAsk = (question: string) => {
+    setAnswer(null);
+    ask.mutate(question, {
+      onSuccess: (a) => setAnswer(a),
+      onError: (e) => {
+        const b = e instanceof ApiError ? (e.body as { message?: string } | null) : null;
+        toast(b?.message ?? "Roster couldn't answer that. Try asking another way.", "error");
+      },
+    });
+  };
+
+  const addTask = (title: string) => {
+    close();
+    post("/api/tasks", { title })
+      .then(() => toast(`Task added: ${title}.`, { action: { label: "View", onClick: () => navigate("/tasks") } }))
+      .catch((e: unknown) => {
+        const b = e instanceof ApiError ? (e.body as { message?: string } | null) : null;
+        toast(b?.message ?? "Couldn't add the task. Try again.", "error");
+      });
+  };
+
   const items = useMemo<Item[]>(() => {
     if (mode === "view-as") {
       return (targets.data ?? [])
         .filter((t) => !q.trim() || matchRank(t.name, q) !== null)
-        .map((t) => ({ id: `va-${t.userId}`, group: "View Roster as", label: t.name, detail: t.roleLabel, icon: Eye, run: () => void startViewAs(t.userId) }));
+        .map((t) => ({ id: `va-${t.userId}`, group: "View Roster as", label: t.name, mark: true, detail: t.roleLabel, icon: Eye, run: () => void startViewAs(t.userId) }));
     }
-    const { groups, settings } = navFor(me.permissions);
-    const pages = [...groups.flatMap((g) => g.items), ...(settings ? [settings] : [])];
     const query = q.trim();
-    const pageItems = pages
+    const pageItems: Item[] = pages
       .filter((p) => !query || matchRank(p.label, query) !== null)
-      .map((p) => ({ id: `page-${p.to}`, group: "Go to", label: p.label, icon: p.icon, run: () => go(p.to) }));
-    const actions: Item[] = [
-      ...extras.filter((x) => !x.when || x.when(query)).map((x) => ({ id: x.id, group: "Actions", label: typeof x.label === "function" ? x.label(query) : x.label, icon: x.icon, run: () => (close(), x.run(query)) })),
+      .map((p) => ({ id: `page-${p.id}`, group: "Go to", label: p.label, mark: true, icon: p.icon, run: () => go(p.to + (p.to.includes("?") ? "" : (prefs.filters[p.to] ?? ""))) }));
+
+    // NAV7: the last places visited, when nothing is typed.
+    const recent: Item[] = query
+      ? []
+      : prefs.recents
+          .filter((r) => r.to !== location.pathname)
+          .slice(0, 5)
+          .map((r) => ({ id: `recent-${r.to}`, group: "Recent", label: r.title, detail: pages.find((p) => r.to !== p.to && r.to.startsWith(`${p.to}/`))?.label ?? null, icon: Clock, run: () => go(r.to) }));
+
+    // SHL9: actions on what was found.
+    const found: Item[] = [];
+    for (const h of hits) {
+      found.push({ id: `${h.kind}-${h.id}`, group: KIND_GROUP[h.kind], label: h.title, mark: true, detail: h.detail, icon: KIND_ICON[h.kind], run: () => go(h.href) });
+    }
+    const hitActions: Item[] = [];
+    const scribes = hits.filter((h) => h.kind === "scribe").slice(0, 2);
+    for (const s of scribes) {
+      const first = s.title.split(" ")[0];
+      hitActions.push({ id: `add-${s.id}`, group: "Actions", label: `Add shift for ${s.title}`, icon: CalendarPlus, run: () => go(`/?new=1&scribe=${encodeURIComponent(s.id)}`) });
+      const person = people.data?.find((p) => normalizeSearch(p.name) === normalizeSearch(s.title));
+      if (person && person.userId !== me.userId) hitActions.push({ id: `dm-${s.id}`, group: "Actions", label: `Message ${first}`, icon: MessageCircle, run: () => go(`/chat?dm=${encodeURIComponent(person.userId)}`) });
+    }
+    const provider = hits.find((h) => h.kind === "provider");
+    if (provider) hitActions.push({ id: `add-p-${provider.id}`, group: "Actions", label: `Add shift with ${provider.title}`, icon: CalendarPlus, run: () => go(`/?new=1&provider=${encodeURIComponent(provider.id)}`) });
+
+    const typed: Item[] = [];
+    if (query && looksLikeQuestion(query)) {
+      typed.push({ id: "ask", group: "Ask Roster", label: `Ask Roster: “${query}”`, icon: MessageCircleQuestion, run: () => runAsk(query) });
+    }
+    const extraItems: Item[] = extras
+      .filter((x) => !x.when || x.when(query))
+      .map((x) => ({ id: x.id, group: "Actions", label: typeof x.label === "function" ? x.label(query) : x.label, icon: x.icon, run: () => (close(), x.run(query)) }));
+
+    const general: Item[] = [
+      ...(query.length >= 3 ? [{ id: "task", group: "Actions", label: `New task: “${query}”`, icon: Plus, run: () => addTask(query) }] : []),
+      ...(here
+        ? [
+            {
+              id: "pin",
+              group: "Actions",
+              label: prefs.pinned.includes(here.id) ? `Unpin ${here.label} from the menu` : `Pin ${here.label} to the top of the menu`,
+              icon: prefs.pinned.includes(here.id) ? PinOff : Pin,
+              run: () => (close(), togglePinned(here.id)),
+            },
+          ]
+        : []),
+      { id: "theme", group: "Actions", label: isDark() ? "Switch to the light theme" : "Switch to the dark theme", icon: isDark() ? Sun : Moon, run: () => (close(), setTheme(isDark() ? "light" : "dark")) },
       ...(viewAsOn ? [{ id: "view-as", group: "Actions", label: "View Roster as someone else…", icon: Eye, run: () => (setMode("view-as"), setQ(""), setActive(0)) }] : []),
       ...(coverOn ? [{ id: "cover", group: "Actions", label: "Cover while I'm away…", icon: UserRoundCog, run: () => (close(), setCover(true)) }] : []),
-    ].filter((a) => !query || a.id.startsWith("ai") || matchRank(a.label, query) !== null);
-    const found = hits.map((h) => ({ id: `${h.kind}-${h.id}`, group: KIND_GROUP[h.kind], label: h.title, detail: h.detail, icon: KIND_ICON[h.kind], run: () => go(h.href) }));
-    // With a query, results first; without one, pages first.
-    return query ? [...actions.filter((a) => a.id.startsWith("ai")), ...found, ...pageItems.slice(0, 5), ...actions.filter((a) => !a.id.startsWith("ai"))] : [...pageItems, ...actions];
+    ].filter((a) => !query || a.id === "task" || matchRank(a.label, query) !== null);
+
+    // A question first; then what was found and what to do with it; then pages; then everything else.
+    return query
+      ? [...typed, ...extraItems.filter((a) => a.id.startsWith("ai")), ...found, ...hitActions, ...pageItems.slice(0, 5), ...general, ...extraItems.filter((a) => !a.id.startsWith("ai"))]
+      : [...recent, ...pageItems, ...general, ...extraItems];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, targets.data, q, hits, me.permissions, extras, viewAsOn, coverOn]);
+  }, [mode, targets.data, q, hits, me.permissions, extras, viewAsOn, coverOn, prefs, people.data, location.pathname, here]);
 
   useEffect(() => setActive(0), [items.length, mode]);
   useEffect(() => {
@@ -169,12 +320,12 @@ export function CommandPalette({ open, onOpenChange, extras = [] }: { open: bool
         aria-selected={i === active}
         onMouseMove={() => setActive(i)}
         onClick={() => it.run()}
-        className={cn("flex cursor-pointer items-center gap-stack rounded-control px-3 py-2 text-sm", i === active && "bg-accent")}
+        className={cn("flex min-h-9 cursor-pointer items-center gap-stack rounded-control px-3 py-1.5 text-sm pointer-coarse:min-h-12", i === active && "bg-accent")}
       >
         <it.icon className="text-muted-foreground size-4 shrink-0" aria-hidden />
-        <span className="min-w-0 flex-1 truncate">{it.label}</span>
+        <span className="min-w-0 flex-1 truncate">{it.mark && q.trim() ? <Marked text={it.label} q={q} /> : it.label}</span>
         {it.detail && <span className="text-muted-foreground max-w-[45%] truncate text-xs">{it.detail}</span>}
-        {i === active && <ArrowRight className="text-muted-foreground size-3.5" aria-hidden />}
+        {i === active && !touch && <ArrowRight className="text-muted-foreground size-3.5" aria-hidden />}
       </li>,
     );
   });
@@ -191,21 +342,68 @@ export function CommandPalette({ open, onOpenChange, extras = [] }: { open: bool
               aria-expanded
               aria-controls="cmdk-list"
               aria-activedescendant={items[active] ? `cmdk-${active}` : undefined}
-              aria-label={mode === "view-as" ? "Find a person to view as" : "Search Roster or type a command"}
-              placeholder={mode === "view-as" ? "Who do you want to view as?" : "Search scribes, providers, sites, shifts… or type a command"}
+              aria-label={mode === "view-as" ? "Find a person to view as" : "Search Roster, go to a page or ask a question"}
+              placeholder={mode === "view-as" ? "Who do you want to view as?" : touch ? "Search or ask" : "Search people, pages and shifts, or ask a question"}
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={(e) => {
+                setQ(e.target.value);
+                setAnswer(null);
+              }}
               onKeyDown={onKeyDown}
-              className="placeholder:text-muted-foreground h-9 flex-1 bg-transparent text-sm outline-none"
+              enterKeyHint="go"
+              className="placeholder:text-muted-foreground h-9 min-w-0 flex-1 bg-transparent text-base outline-none sm:text-sm"
             />
-            {searching && <span className="text-muted-foreground text-xs" role="status">Searching…</span>}
+            {searching && (
+              <span className="text-muted-foreground text-xs" role="status">
+                Searching…
+              </span>
+            )}
           </div>
+          {(ask.isPending || answer) && (
+            <section aria-live="polite" aria-label="Answer" className="bg-muted/60 space-y-2 rounded-card p-3 text-sm">
+              {ask.isPending ? (
+                <p className="text-muted-foreground">Working it out…</p>
+              ) : (
+                answer && (
+                  <>
+                    {answer.heading && <p className="text-muted-foreground text-xs font-medium">{answer.heading}</p>}
+                    <p>{answer.answer}</p>
+                    {answer.rows.length > 0 && (
+                      <ul className="divide-y">
+                        {answer.rows.slice(0, 6).map((r) => (
+                          <li key={r.id} className="py-1.5">
+                            {r.link ? (
+                              <Link to={r.link} onClick={close} className="text-link font-medium">
+                                {r.title}
+                              </Link>
+                            ) : (
+                              <span className="font-medium">{r.title}</span>
+                            )}
+                            {r.detail && <span className="text-muted-foreground"> · {r.detail}</span>}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {answer.more + Math.max(0, answer.rows.length - 6) > 0 && (
+                      <p className="text-muted-foreground text-xs">and {answer.more + Math.max(0, answer.rows.length - 6)} more</p>
+                    )}
+                  </>
+                )
+              )}
+            </section>
+          )}
           <ul id="cmdk-list" ref={listRef} role="listbox" aria-label="Results" className="max-h-[55svh] overflow-y-auto">
-            {rows.length ? rows : <li className="text-muted-foreground px-3 py-6 text-center text-sm">{mode === "view-as" && targets.isPending ? "Loading…" : "Nothing found."}</li>}
+            {rows.length ? (
+              rows
+            ) : (
+              <li className="text-muted-foreground px-3 py-6 text-center text-sm">{mode === "view-as" && targets.isPending ? "Loading…" : "Nothing found."}</li>
+            )}
           </ul>
-          <p className="text-muted-foreground border-t pt-2 text-xs">
-            <kbd>↑</kbd> <kbd>↓</kbd> to move · <kbd>Enter</kbd> to open · <kbd>Esc</kbd> to close
-          </p>
+          {!touch && (
+            <p className="text-muted-foreground border-t pt-2 text-xs">
+              <kbd>↑</kbd> <kbd>↓</kbd> to move · <kbd>Enter</kbd> to open · <kbd>Esc</kbd> to close · <kbd>?</kbd> for all shortcuts
+            </p>
+          )}
         </div>
       </Dialog>
       <CoverDialog open={cover} onOpenChange={setCover} />
@@ -213,19 +411,19 @@ export function CommandPalette({ open, onOpenChange, extras = [] }: { open: bool
   );
 }
 
-/** The sidebar's search button. */
+/** The sidebar's search button (NAV6): says what it does and how to open it from the keyboard. */
 export function SearchButton({ onClick }: { onClick: () => void }) {
   const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
   return (
     <button
       type="button"
       onClick={onClick}
-      className="text-muted-foreground hover:bg-accent hover:text-foreground mb-2 flex h-8 w-full items-center gap-stack rounded-control border px-2.5 text-sm"
+      title="Search or ask"
+      className="text-muted-foreground hover:bg-accent hover:text-foreground flex h-8 w-full items-center gap-stack rounded-control border px-2.5 text-sm md:max-lg:size-10 md:max-lg:justify-center md:max-lg:border-0 md:max-lg:px-0"
     >
       <Search className="size-4" aria-hidden />
-      <span className="flex-1 text-left">Search</span>
-      <kbd className="text-xs">{mac ? "⌘K" : "Ctrl K"}</kbd>
+      <span className="flex-1 text-left md:max-lg:sr-only">Search or ask…</span>
+      <kbd className="text-xs md:max-lg:hidden">{mac ? "⌘K" : "Ctrl K"}</kbd>
     </button>
   );
 }
-

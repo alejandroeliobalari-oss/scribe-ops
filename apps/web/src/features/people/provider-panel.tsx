@@ -43,7 +43,7 @@ export function ProviderToolsPanel({ providerId }: { providerId: string }) {
   if (!p) return null;
   const copy = async (url: string) => {
     await navigator.clipboard?.writeText(url).catch(() => undefined);
-    toast("Link copied");
+    toast("Link copied.");
   };
   return (
     <Card>
@@ -103,7 +103,7 @@ export function ProviderToolsPanel({ providerId }: { providerId: string }) {
                 ))}
               </datalist>
               <Button type="submit" size="sm" variant="outline">
-                Add
+                Add skill
               </Button>
             </form>
           )}
@@ -137,7 +137,7 @@ export function ProviderToolsPanel({ providerId }: { providerId: string }) {
                 <Link2 /> {p.hasShareLink ? "New link" : "Make a link"}
               </Button>
               {p.hasShareLink && (
-                <Button size="sm" variant="ghost" onClick={() => dropLink.mutate(undefined, { onSuccess: () => (setLink(null), toast("Link turned off")) })}>
+                <Button size="sm" variant="ghost" onClick={() => dropLink.mutate(undefined, { onSuccess: () => (setLink(null), toast("Link turned off.")) })}>
                   Turn off
                 </Button>
               )}
@@ -176,7 +176,7 @@ export function ProviderToolsPanel({ providerId }: { providerId: string }) {
               title={p.email ? undefined : "Add the provider's email first"}
               onClick={() =>
                 pulse.mutate(undefined, {
-                  onSuccess: (r) => toast(r.status === "sent" ? "Pulse sent" : "Pulse saved as a Gmail draft to send"),
+                  onSuccess: (r) => toast(r.status === "sent" ? "Pulse sent." : "Pulse saved as a Gmail draft to send."),
                   onError: (e) => toast(errText(e)),
                 })
               }

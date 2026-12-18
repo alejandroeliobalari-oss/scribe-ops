@@ -27,12 +27,17 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     ...init,
     headers: { "content-type": "application/json", ...viewAsHeader(), ...init.headers },
   });
-  if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => null));
+  if (!res.ok) {
+    // The session ended mid-visit: the shell asks to sign in again without leaving the page (PUB5).
+    if (res.status === 401 && !path.startsWith("/auth") && path !== "/api/me") window.dispatchEvent(new Event("roster:session-ended"));
+    throw new ApiError(res.status, await res.json().catch(() => null));
+  }
   return (res.status === 204 ? undefined : await res.json()) as T;
 }
 
 export const get = <T,>(path: string) => api<T>(path);
-export const post = <T,>(path: string, body?: unknown) =>
-  api<T>(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
+/** `signal` lets a long job be cancelled (MOT9): the request stops and the promise rejects with an AbortError. */
+export const post = <T,>(path: string, body?: unknown, opts: { signal?: AbortSignal } = {}) =>
+  api<T>(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body), signal: opts.signal });
 export const patch = <T,>(path: string, body: unknown) => api<T>(path, { method: "PATCH", body: JSON.stringify(body) });
 export const del = (path: string) => api<void>(path, { method: "DELETE" });

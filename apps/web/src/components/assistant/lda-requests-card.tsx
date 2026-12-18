@@ -1,6 +1,7 @@
 /** Owned by workstream: AI assistant. Scribes due an LDA Request today, with send-now or compose fallback. */
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Mail, Send } from "lucide-react";
+import { Copy, Mail, Send } from "lucide-react";
+import { useToast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { post } from "@/lib/api";
@@ -18,17 +19,19 @@ export function LdaRequestsCard({ className }: { className?: string }) {
   const markSent = useMutation({ mutationFn: (id: string) => post(`/api/assistant/lda-requests/${id}/mark-sent`), onSuccess: refresh });
   const connected = status.data?.googleConnected ?? false;
   const list = due.data ?? [];
+  const toast = useToast();
+  const emails = list.flatMap((s) => (s.personalEmail ? [s.personalEmail] : []));
 
   return (
     <Card className={className}>
       <CardHeader>
-        <CardTitle>LDA Requests due</CardTitle>
+        <CardTitle>Last day available (LDA) requests due</CardTitle>
         <CardDescription>
           {connected ? "Sent automatically on weekday mornings." : "Gmail isn't connected, so send these by hand."}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-2 text-sm">
-        {due.isSuccess && list.length === 0 && <p className="text-muted-foreground">Nobody is due an LDA Request today.</p>}
+        {due.isSuccess && list.length === 0 && <p className="text-muted-foreground">No LDA requests due today. Scribes show up here when it's time to confirm their last day.</p>}
         <ul className="divide-y">
           {list.map((s) => (
             <li key={s.scribeId} className="flex items-center justify-between gap-stack py-1.5">
@@ -52,6 +55,19 @@ export function LdaRequestsCard({ className }: { className?: string }) {
         {connected && list.some((s) => s.personalEmail) && (
           <Button size="sm" onClick={() => sendAll.mutate()} loading={sendAll.isPending}>
             <Send /> Send all now
+          </Button>
+        )}
+        {/* Round 2 FLO6: without Gmail, copy every address at once for one email in your own mail. */}
+        {!connected && emails.length > 1 && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={async () => {
+              await navigator.clipboard.writeText(emails.join(", "));
+              toast(`Copied ${emails.length} emails.`);
+            }}
+          >
+            <Copy /> Copy all {emails.length} emails
           </Button>
         )}
         {sendAll.data && (

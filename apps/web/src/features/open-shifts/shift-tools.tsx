@@ -35,7 +35,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { get, patch, post } from "@/lib/api";
 import { liveKey } from "@/lib/live";
-import { errorMessage, formatRange, formatTime } from "@/features/calendar/lib";
+import { errorMessage, formatRange, formatTime, useShifts } from "@/features/calendar/lib";
 import { todayLocal } from "@/features/calendar/lib";
 
 const base = "/api/shift-tools";
@@ -52,7 +52,7 @@ export function OpenReasonSelect({ shift: s }: { shift: OpenShiftView }) {
   const toast = useToast();
   const set = useMutation({
     mutationFn: (reason: OpenReason) => patch(`${base}/shifts/${s.id}/open-reason`, { reason }),
-    onSuccess: () => toast("Reason saved"),
+    onSuccess: () => toast("Reason saved."),
     onSettled: done,
   });
   if (!s.openReason) return null;
@@ -93,7 +93,7 @@ export function PartBadge({ request: r, timezone }: { request: ShiftRequestView;
   );
 }
 
-/** Coverage: shifts that opened in the last 90 days, by reason. */
+/** Coverage: shifts that opened in the last 90 days, by reason. Reasons with none are left out (CVG2). */
 export function OpenReasonsCard() {
   const today = todayLocal();
   const q = useQuery({
@@ -101,20 +101,21 @@ export function OpenReasonsCard() {
     queryFn: () => get<OpenReasonCounts>(`${base}/open-reasons?from=${addDays(today, -90)}&to=${today}`),
   });
   if (!q.data || !q.data.total) return null;
-  const max = Math.max(...q.data.counts.map((c) => c.n), 1);
+  const rows = q.data.counts.filter((c) => c.n > 0);
+  const max = Math.max(...rows.map((c) => c.n), 1);
   return (
     <section className="space-y-2">
-      <SectionHeader title="Why shifts opened" description={`Last 90 days: ${q.data.total} shifts opened.`} />
+      <SectionHeader title="Why shifts opened" description={`Last 90 days: ${q.data.total} ${q.data.total === 1 ? "shift" : "shifts"} opened.`} />
       <Card className="py-0">
         <CardContent className="space-y-2 px-4 py-3">
-          {q.data.counts.map((c) => (
-            <div key={c.reason} className="grid grid-cols-[7rem_1fr_auto] items-center gap-stack text-sm">
+          {rows.map((c) => (
+            <div key={c.reason} className="grid grid-cols-[minmax(6rem,8rem)_1fr] items-center gap-x-stack gap-y-inner text-sm sm:grid-cols-[8rem_1fr_auto]">
               <span>{c.label}</span>
               <span className="bg-muted h-2 overflow-hidden rounded-pill" aria-hidden>
                 <span className="bg-primary block h-full rounded-pill" style={{ width: `${(c.n / max) * 100}%` }} />
               </span>
-              <span className="text-muted-foreground tabular-nums">
-                {c.n} · {c.n ? Math.round((c.filled / c.n) * 100) : 0}% filled
+              <span className="text-muted-foreground col-start-2 tabular-nums sm:col-start-auto">
+                {c.n} opened, {c.filled} filled
               </span>
             </div>
           ))}
@@ -128,79 +129,129 @@ export function OpenReasonsCard() {
 const useEmergencies = () => useQuery({ queryKey: liveKey("coverage", "emergencies"), queryFn: () => get<SiteEmergencyView[]>(`${base}/emergencies`) });
 const useSites = () => useQuery({ queryKey: liveKey("site", "list"), queryFn: () => get<{ id: string; name: string }[]>("/api/sites") });
 
+/**
+ * Closing a site for today is serious (CVG4): the button looks it, and the dialog shows who will be
+ * told and which shifts are cancelled before anything is sent.
+ */
 export function SiteEmergencyButton() {
   const [open, setOpen] = useState(false);
   const sites = useSites();
   const toast = useToast();
   const [siteId, setSiteId] = useState("");
   const [message, setMessage] = useState("");
-  const [sure, setSure] = useState(false);
+  const [step, setStep] = useState<"write" | "preview">("write");
+  const siteName = sites.data?.find((x) => x.id === siteId)?.name ?? "the site";
   const done = useRefetch("coverage", "shift", "closure");
+  const close = () => {
+    setOpen(false);
+    setStep("write");
+  };
   const send = useMutation({
     mutationFn: () => post<{ cancelled: number; scribes: number; providers: number }>(`${base}/emergencies`, { siteId, message }),
     onSuccess: (r) => {
-      setOpen(false);
+      close();
       setMessage("");
-      setSure(false);
       toast(`Closed for today. ${r.cancelled} shifts cancelled; ${r.scribes} scribes and ${r.providers} providers told.`);
     },
     onSettled: done,
   });
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)}>
+      <Button variant="outline" className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => setOpen(true)}>
         <AlertTriangle /> Site emergency
       </Button>
-      <Dialog open={open} onOpenChange={setOpen} aria-labelledby="emergency-title">
+      <Dialog open={open} onOpenChange={(o) => (o ? setOpen(true) : close())} aria-labelledby="emergency-title">
         <DialogHeader>
-          <DialogTitle id="emergency-title">Close a site for today</DialogTitle>
+          <DialogTitle id="emergency-title">{step === "write" ? "Close a site for today" : `Close ${siteName} today?`}</DialogTitle>
           <DialogDescription>
-            Today's shifts there that haven't started are cancelled. Every scribe and provider with a shift there today is told at once, and you'll see who has read it. Delete the
-            closure on the Calendar to bring the shifts back.
+            {step === "write"
+              ? "Choose the site and write the message. You'll see who is told before anything is sent."
+              : "Nothing is sent until you press Close site and send. Delete the closure on the Calendar to bring the shifts back."}
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-1.5">
-          <Label htmlFor="emergency-site">Site</Label>
-          <NativeSelect id="emergency-site" value={siteId} onChange={(e) => setSiteId(e.target.value)}>
-            <option value="">Pick a site…</option>
-            {(sites.data ?? []).map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </NativeSelect>
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="emergency-message">Message</Label>
-          <NoPatientInfo value={message} />
-          <Textarea
-            id="emergency-message"
-            rows={3}
-            maxLength={500}
-            placeholder="e.g. Power outage, the clinic is closed. Please don't come in."
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-          />
-        </div>
-        <label className="flex items-start gap-stack text-sm">
-          <Checkbox className="mt-0.5" checked={sure} onChange={(e) => setSure(e.target.checked)} />
-          <span>Cancel today's shifts at this site and send the message now</span>
-        </label>
+        {step === "write" ? (
+          <>
+            <div className="space-y-1.5">
+              <Label htmlFor="emergency-site">Site</Label>
+              <NativeSelect id="emergency-site" value={siteId} onChange={(e) => setSiteId(e.target.value)}>
+                <option value="">Choose a site</option>
+                {(sites.data ?? []).map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="emergency-message">Message</Label>
+              <NoPatientInfo value={message} />
+              <Textarea id="emergency-message" rows={3} maxLength={500} value={message} onChange={(e) => setMessage(e.target.value)} />
+              <p className="text-muted-foreground text-xs">For example: Power outage, the clinic is closed. Please don't come in.</p>
+            </div>
+          </>
+        ) : (
+          <EmergencyPreview siteId={siteId} message={message} />
+        )}
         {send.error && (
           <Alert variant="destructive">
             <AlertDescription>{(send.error as { body?: { error?: string } }).body?.error === "nobody_in_scope" ? "None of your providers have shifts there today." : errorMessage(send.error)}</AlertDescription>
           </Alert>
         )}
         <DialogFooter>
-          <Button variant="ghost" onClick={() => setOpen(false)}>
-            Cancel
-          </Button>
-          <Button variant="destructive" disabled={!siteId || message.trim().length < 3 || !sure} loading={send.isPending} onClick={() => send.mutate()}>
-            Close site today
-          </Button>
+          {step === "write" ? (
+            <>
+              <Button variant="ghost" onClick={close}>
+                Cancel
+              </Button>
+              <Button disabled={!siteId || message.trim().length < 3} onClick={() => setStep("preview")}>
+                Preview
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant="ghost" onClick={() => setStep("write")}>
+                Back
+              </Button>
+              <Button variant="destructive" loading={send.isPending} onClick={() => send.mutate()}>
+                Close site and send
+              </Button>
+            </>
+          )}
         </DialogFooter>
       </Dialog>
     </>
+  );
+}
+
+/** Who a Site Emergency tells and which shifts it cancels, from today's calendar. */
+function EmergencyPreview({ siteId, message }: { siteId: string; message: string }) {
+  const today = todayLocal();
+  const shifts = useShifts(today, today, { siteId });
+  const now = new Date().toISOString();
+  const affected = (shifts.data ?? []).filter((x) => x.siteId === siteId && x.status !== "cancelled" && x.startsAt > now);
+  const scribes = [...new Set(affected.flatMap((x) => (x.scribeName ? [x.scribeName] : [])))];
+  const providers = [...new Set(affected.map((x) => x.providerName))];
+  if (shifts.isPending) return <p className="text-muted-foreground text-sm">Checking today's shifts…</p>;
+  return (
+    <div className="space-y-3 text-sm">
+      <div className="bg-destructive/5 border-destructive/30 rounded-control border px-3 py-2">
+        <p className="font-medium">
+          {affected.length ? `${affected.length} ${affected.length === 1 ? "shift" : "shifts"} still to start today will be cancelled.` : "No shifts left to start there today."}
+        </p>
+        <p className="text-muted-foreground mt-0.5 whitespace-pre-line">“{message.trim()}”</p>
+      </div>
+      <div>
+        <p className="font-medium">Who is told</p>
+        {scribes.length + providers.length === 0 ? (
+          <p className="text-muted-foreground">Nobody you look after has a shift there today.</p>
+        ) : (
+          <ul className="text-muted-foreground mt-1 space-y-0.5">
+            {scribes.length > 0 && <li>Scribes: {scribes.join(", ")}</li>}
+            {providers.length > 0 && <li>Providers: {providers.join(", ")}</li>}
+          </ul>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -244,8 +295,8 @@ export function SiteEmergencies() {
                       variant="outline"
                       loading={remind.isPending && remind.variables === e.id}
                       onClick={async () => {
-                        if (await confirm({ title: `Remind ${unread} who haven't read it?`, confirmLabel: "Send reminder" }))
-                          remind.mutate(e.id, { onSuccess: (r) => toast(`Reminded ${r.scribes} scribes and ${r.providers} providers`) });
+                        if (await confirm({ title: `Remind the ${unread} who haven't read it?`, description: "They're sent the message again now.", confirmLabel: "Send reminder" }))
+                          remind.mutate(e.id, { onSuccess: (r) => toast(`Reminded ${r.scribes} scribes and ${r.providers} providers.`) });
                       }}
                     >
                       Remind unread
@@ -286,7 +337,7 @@ export function ScribeCoverageFields({ scribeId }: { scribeId: string }) {
   const [zip, setZip] = useState<string | null>(null);
   const save = useMutation({
     mutationFn: (v: { isFloat?: boolean; homeZip?: string | null }) => patch(`${base}/scribes/${scribeId}`, v),
-    onSuccess: () => toast("Saved"),
+    onSuccess: () => toast("Float and home ZIP saved."),
     onSettled: done,
   });
   if (!row) return null;
@@ -299,7 +350,7 @@ export function ScribeCoverageFields({ scribeId }: { scribeId: string }) {
         <Checkbox className="mt-0.5" checked={row.isFloat} onChange={(e) => save.mutate({ isFloat: e.target.checked })} />
         <span>
           Float scribe
-          <span className="text-muted-foreground block text-xs">Works across Divisions. Smart Assign puts them first when a Division's own scribes can't take a shift.</span>
+          <span className="text-muted-foreground block text-xs">Works across divisions. Smart assign puts them first when a division's own scribes can't take a shift.</span>
         </span>
       </label>
       <div className="space-y-1">
@@ -314,11 +365,11 @@ export function ScribeCoverageFields({ scribeId }: { scribeId: string }) {
             loading={save.isPending}
             onClick={() => save.mutate({ homeZip: value || null }, { onSuccess: () => setZip(null) })}
           >
-            Save ZIP
+            Save
           </Button>
         </div>
         <p className="text-muted-foreground text-xs">
-          <MapPin className="inline size-3" aria-hidden /> Only the ZIP. For same-day gaps, Smart Assign favours scribes who live near the site (sites need a map pin).
+          <MapPin className="inline size-3" aria-hidden /> Only the ZIP. For same-day gaps, Smart assign favours scribes who live near the site (sites need a map pin).
         </p>
       </div>
     </fieldset>
@@ -328,7 +379,7 @@ export function ScribeCoverageFields({ scribeId }: { scribeId: string }) {
 export function FloatBadge({ isFloat }: { isFloat?: boolean }) {
   if (!isFloat) return null;
   return (
-    <Badge variant="outline" title="Float scribe: works across Divisions">
+    <Badge variant="outline" title="Float scribe: works across divisions">
       <Map /> Float
     </Badge>
   );

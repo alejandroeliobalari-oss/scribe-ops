@@ -12,6 +12,11 @@
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
+/* TAB8: hide-until-hover only when every pointer can hover. A Chromebook or tablet with a mouse
+   also has touch, so hover-only actions stay visible there. */
+@custom-variant mouse-only {
+  @media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) { @slot; }
+}
 
 :root {
   --radius: 0.375rem;
@@ -193,6 +198,7 @@
   --container-form: 40rem;
   --container-reading: 45rem;
   --container-page: 80rem;
+  --container-row: 60rem;               /* TAB1: list rows stop here on wide monitors, so actions stay near their words */
 
   /* Radius by role (TOK4). */
   --radius-control: 0.375rem;
@@ -320,6 +326,11 @@
 
 @layer base {
   * { @apply border-border; }
+  /* Phones: the app header is sticky, so anything scrolled into view (today's column, a
+     focused field) stops below it instead of under it. */
+  @media (width < 48rem) {
+    html { scroll-padding-top: calc(3.5rem + env(safe-area-inset-top)); }
+  }
   html {
     scrollbar-gutter: stable;
     -webkit-tap-highlight-color: transparent;
@@ -385,6 +396,76 @@
 
 @keyframes backdrop-in { from { opacity: 0; } }
 
+/* ---------------------------------------------------------------------------------------------
+ * UI round 3 W11 polish: motion, access, wide screens, print, long lists.
+ * ------------------------------------------------------------------------------------------- */
+
+/* MOT2: page and tab changes cross-fade with a short rise (lib/view-transition.ts starts them).
+   The sidebar, header and phone tab bar keep still, so only the page moves. */
+::view-transition-old(root) { animation: vt-out var(--duration-fast) var(--ease-exit) both; }
+::view-transition-new(root) { animation: vt-in var(--duration-base) var(--ease-standard) both; }
+[data-vt-static="nav"] { view-transition-name: shell-nav; }
+[data-vt-static="header"] { view-transition-name: shell-header; }
+[data-vt-static="tabbar"] { view-transition-name: shell-tabbar; }
+::view-transition-group(shell-nav), ::view-transition-group(shell-header), ::view-transition-group(shell-tabbar) { animation: none; }
+::view-transition-old(shell-nav), ::view-transition-old(shell-header), ::view-transition-old(shell-tabbar) { display: none; }
+::view-transition-new(shell-nav), ::view-transition-new(shell-header), ::view-transition-new(shell-tabbar) { animation: none; }
+@keyframes vt-out { to { opacity: 0; } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(6px); } }
+
+/* MOT4: a handled row folds away over 200ms instead of the list jumping (lib/leaving.ts). */
+@utility collapse-out {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  animation: row-collapse var(--duration-base) var(--ease-exit) forwards;
+  pointer-events: none;
+}
+@keyframes row-collapse {
+  from { block-size: auto; opacity: 1; }
+  to { block-size: 0; opacity: 0; padding-block: 0; margin-block: 0; border-width: 0; }
+}
+
+/* MOT5: a shift someone else just changed flashes, with their initials, for a few seconds (lib/live-flash.ts). */
+/* In the base layer, so a chip that is already absolutely placed keeps its own position. */
+@layer base { [data-live-flash] { position: relative; } }
+[data-live-flash] { animation: live-flash 2.4s var(--ease-standard); }
+[data-live-flash]::after {
+  content: attr(data-live-flash);
+  position: absolute;
+  inset-block-start: -0.5rem;
+  inset-inline-end: -0.25rem;
+  z-index: var(--z-sticky);
+  min-inline-size: 1.25rem;
+  padding: 0 0.25rem;
+  border-radius: var(--radius-pill);
+  background: var(--brand);
+  color: var(--brand-foreground);
+  font-size: 0.625rem;
+  font-weight: 600;
+  line-height: 1rem;
+  text-align: center;
+  pointer-events: none;
+}
+@keyframes live-flash {
+  0%, 30% { box-shadow: 0 0 0 2px var(--brand), 0 0 0 6px color-mix(in oklch, var(--brand) 25%, transparent); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+/* MOT11: sticky headers and toolbars get their hairline only once something scrolls under them.
+   lib/scroll-state.ts sets html[data-scrolled] while the page is scrolled down. */
+@utility scroll-line {
+  border-block-end-color: transparent;
+  transition: border-color var(--duration-fast) ease-out;
+  :root[data-scrolled] & { border-block-end-color: var(--border); }
+}
+
+/* PRF4: rows of a long list skip layout and paint until they are near the screen (lib/long-list.ts).
+   The browser keeps them in the page, so find-in-page, links and screen readers still reach them. */
+@utility offscreen-skip {
+  content-visibility: auto;
+  contain-intrinsic-size: auto var(--row-estimate, 3rem);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after, dialog::backdrop {
     animation-duration: 0.01ms !important;
@@ -392,4 +473,78 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+  /* The flash becomes a steady outline with the initials: still says who, without moving. */
+  [data-live-flash] { animation: none; outline: 2px solid var(--brand); outline-offset: 1px; }
+}
+
+/* ACC7: the system's "more contrast" setting: stronger borders, darker helper text, solid status edges. */
+@media (prefers-contrast: more) {
+  :root {
+    --border: oklch(55% 0 0);
+    --input: oklch(40% 0 0);
+    --muted-foreground: oklch(35% 0 0);
+    --sidebar-border: oklch(55% 0 0);
+    --status-tint: 18%;
+  }
+  .dark {
+    --border: oklch(65% 0 0);
+    --input: oklch(75% 0 0);
+    --muted-foreground: oklch(85% 0 0);
+    --sidebar-border: oklch(65% 0 0);
+  }
+  [data-slot="badge"], [data-slot="status-badge"] { border: 1px solid currentColor; }
+  .selected, .selectable:is([aria-selected="true"], [aria-current="page"], [data-selected="true"]) { box-shadow: inset 4px 0 0 var(--brand); }
+}
+
+/* ACC7: Windows high contrast (forced colors). Tints vanish there, so chips and badges keep a
+   border, selected rows keep an outline, and icons follow the text color. */
+@media (forced-colors: active) {
+  [data-slot="badge"], [data-slot="status-badge"], [data-shift-id], [data-slot="card"], [role="tab"][aria-selected="true"] {
+    border: 1px solid CanvasText;
+    forced-color-adjust: none;
+    background: Canvas;
+    color: CanvasText;
+  }
+  [data-shift-id][data-status="open"], [data-shift-id][data-status="callout"] { border-style: dashed; border-width: 2px; }
+  [role="tab"][aria-selected="true"] { border-block-end: 3px solid Highlight; }
+  .selected, .selectable:is([aria-selected="true"], [aria-current="page"], [data-selected="true"]) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  [data-slot="switch"][aria-checked="true"], [data-slot="checkbox"]:checked { forced-color-adjust: auto; }
+  [data-live-flash] { outline: 2px solid Highlight; }
+  [data-live-flash]::after { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  :focus-visible { outline-color: Highlight; }
+  svg.lucide { color: currentColor; }
+}
+
+/* TAB7: printing. Every page prints its content without the app around it: no sidebar, header,
+   tab bar, buttons or toasts, on white, with cards kept whole. Pages add `print:` classes for
+   anything specific (Metrics, Reports, scribe profile, timesheet). */
+@media print {
+  @page { margin: 0.5in; }
+  :root, .dark {
+    --background: oklch(100% 0 0);
+    --foreground: oklch(0% 0 0);
+    --card: oklch(100% 0 0);
+    --card-foreground: oklch(0% 0 0);
+    --muted-foreground: oklch(35% 0 0);
+    --border: oklch(80% 0 0);
+    color-scheme: light;
+  }
+  html, body { background: white !important; }
+  body { font-size: 10.5pt; }
+  [data-print="hide"], [data-vt-static], [data-slot="toast"], [role="tablist"],
+  button:not([data-print="keep"]), [data-slot="button"]:not([data-print="keep"]), dialog:not([open]) {
+    display: none !important;
+  }
+  main { padding: 0 !important; margin: 0 !important; max-width: none !important; }
+  [data-slot="card"], tr, figure, li { break-inside: avoid; }
+  h1, h2, h3 { break-after: avoid; }
+  [data-slot="card"] { box-shadow: none !important; }
+  .overflow-x-auto, .overflow-auto, .overflow-hidden { overflow: visible !important; }
+  a[href] { color: inherit; text-decoration: none; }
+  .offscreen-skip { content-visibility: visible; }
+  * { animation: none !important; transition: none !important; }
 }

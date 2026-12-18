@@ -1,11 +1,12 @@
 /**
- * Scribe portal: Me. My contact details (POR5), language (POR6), calendar link (POR1),
- * preferred days, sites and hours (POR3), weekly unavailable times (OFF6, warning only),
- * my record (POR10) and thank-yous (POR11), plus the install guide (MOB3) and the tour (POR12).
+ * Scribe portal: Me, in short groups with a jump list at the top (POR12): Profile (photo, on file,
+ * contact details), Work (when I'd like to work, times I'm not available, alerts, home ZIP),
+ * Calendar and email, Record, and Help (install guide, documents, tour, feedback, sign out).
+ * Roster is English only, so there is no language picker (PRT15).
  */
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { CalendarPlus, Copy, Heart, Smartphone, Trash2 } from "lucide-react";
+import { CalendarPlus, Copy, Heart, LogOut, Smartphone, Trash2 } from "lucide-react";
 import { WEEKDAY_SHORT, type RecurringUnavailability, type ScribePreferences } from "@scribe-ops/shared";
 import { NoPatientInfo } from "@/components/no-patient-info";
 import { PageHeader } from "@/components/placeholder-page";
@@ -19,7 +20,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { fmtDay, LOCALES, setLocale, useLocale, useT, type Locale } from "@/lib/i18n";
+import { fmtDay, useLocale, useT } from "@/lib/i18n";
+import { useSignOut } from "@/lib/sign-out";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { useMe } from "@/lib/auth";
 import { useFlag } from "@/lib/flags";
@@ -29,6 +31,7 @@ import { FollowSection, HomeZipField } from "./shift-tools";
 import { TrainingSignoffSection } from "./training-signoff";
 import { MyTipsSection } from "./handoff";
 import { DocumentsLink, PhotoSection, WeeklyEmailSection, WorkHistorySection } from "./me-extras";
+import { FeedbackButton } from "./feedback";
 
 const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
 const WEEKDAY_PLURAL = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
@@ -46,13 +49,56 @@ function Section({ title, description, children }: { title: string; description?
   return (
     <section className="space-y-2">
       <div>
-        <h2 className="text-title-card font-semibold">{title}</h2>
+        <h3 className="text-title-card font-semibold">{title}</h3>
         {description && <p className="text-muted-foreground text-xs">{description}</p>}
       </div>
       <Card className="py-0">
         <CardContent className="space-y-3 px-4 py-3">{children}</CardContent>
       </Card>
     </section>
+  );
+}
+
+const GROUPS = [
+  { id: "profile", label: "Profile" },
+  { id: "work", label: "Work" },
+  { id: "calendar", label: "Calendar and email" },
+  { id: "record", label: "Record" },
+  { id: "help", label: "Help" },
+] as const;
+
+/** A group of Me sections with its own heading, the target of the jump list. */
+function Group({ id, children }: { id: (typeof GROUPS)[number]["id"]; children: React.ReactNode }) {
+  const label = GROUPS.find((g) => g.id === id)!.label;
+  return (
+    <section id={`me-${id}`} aria-labelledby={`me-${id}-title`} className="scroll-mt-32 space-y-4 border-t pt-4 first-of-type:border-t-0 first-of-type:pt-0">
+      <h2 id={`me-${id}-title`} className="text-title-section font-semibold">
+        {label}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+function HelpButtons() {
+  const t = useT();
+  const signOut = useSignOut();
+  return (
+    <div className="flex flex-wrap gap-stack">
+      <Button size="sm" variant="outline" asChild>
+        <Link to="/install">
+          <Smartphone /> {t("Put Roster on your phone")}
+        </Link>
+      </Button>
+      <DocumentsLink />
+      <FeedbackButton />
+      <Button size="sm" variant="ghost" onClick={showTour}>
+        {t("Show the tour again")}
+      </Button>
+      <Button size="sm" variant="ghost" onClick={signOut}>
+        <LogOut /> Sign out
+      </Button>
+    </div>
   );
 }
 
@@ -63,61 +109,69 @@ export function MePage() {
   if (!me.scribeId) {
     return (
       <div className="space-y-4">
-        <PageHeader title={t("Me")} />
-        <LanguageSection />
+        <PageHeader title={t("Me")} description={me.email} />
+        <HelpButtons />
       </div>
     );
   }
   return (
     <div className="space-y-5">
       <PageHeader title={me.name} description={me.email} />
+      <nav aria-label="Sections on this page" className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none]">
+        <ul className="flex gap-inner">
+          {GROUPS.map((g) => (
+            <li key={g.id}>
+              <a href={`#me-${g.id}`} className="hover:bg-accent inline-flex min-h-9 items-center rounded-pill border px-3 text-sm whitespace-nowrap pointer-coarse:min-h-11">
+                {g.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
       <TrainingSignoffSection />
-      <Section title="Profile photo">
-        <PhotoSection />
-      </Section>
-      <OnFileSection />
-      <ContactSection />
-      <Section title="Emails">
-        <WeeklyEmailSection />
-      </Section>
-      <LanguageSection />
-      <Section title="Display" description="Applies to Roster on this device.">
-        <DensityToggle />
-      </Section>
-      <CalendarSection />
-      <PreferencesSection />
-      <Section title={t("Open shift alerts")} description={t("Follow the providers and sites you like working with.")}>
-        <FollowSection />
-      </Section>
-      <Section title={t("Shifts near you")}>
-        <HomeZipField />
-      </Section>
-      <UnavailableSection />
-      <Section title="Provider tips" description="Leave a tip for the next scribe who works with a provider. No patient information.">
-        <MyTipsSection />
-      </Section>
-      <RecordSection />
-      <Section title="My work history" description="Your worked shifts and hours for any dates, as a spreadsheet.">
-        <WorkHistorySection />
-      </Section>
-      <Section title={t("Help")}>
-        <div className="flex flex-wrap gap-stack">
-          <Button size="sm" variant="outline" asChild>
-            <Link to="/install">
-              <Smartphone /> {t("Put Roster on your phone")}
-            </Link>
-          </Button>
-          <DocumentsLink />
-          <Button size="sm" variant="ghost" onClick={showTour}>
-            {t("Show the tour again")}
-          </Button>
-        </div>
-      </Section>
+      <Group id="profile">
+        <Section title="Profile photo">
+          <PhotoSection />
+        </Section>
+        <OnFileSection />
+        <ContactSection />
+      </Group>
+      <Group id="work">
+        <PreferencesSection />
+        <UnavailableSection />
+        <Section title={t("Open shift alerts")} description={t("Follow the providers and sites you like working with.")}>
+          <FollowSection />
+        </Section>
+        <Section title={t("Shifts near you")}>
+          <HomeZipField />
+        </Section>
+      </Group>
+      <Group id="calendar">
+        <CalendarSection />
+        <Section title="Emails">
+          <WeeklyEmailSection />
+        </Section>
+        <Section title="Display" description="Applies to Roster on this device.">
+          <DensityToggle />
+        </Section>
+      </Group>
+      <Group id="record">
+        <RecordSection />
+        <Section title="My work history" description="Your worked shifts and hours for any dates, as a spreadsheet.">
+          <WorkHistorySection />
+        </Section>
+        <Section title="Provider tips" description="Leave a tip for the next scribe who works with a provider. No patient information.">
+          <MyTipsSection />
+        </Section>
+      </Group>
+      <Group id="help">
+        <HelpButtons />
+      </Group>
     </div>
   );
 }
 
-/** Everything on file about me (docs/adr/0023), read-only: my chief scribe changes it. */
+/** Everything on file about me (docs/adr/0023), read-only: my Chief Scribe changes it. */
 function OnFileSection() {
   const t = useT();
   const locale = useLocale();
@@ -130,7 +184,7 @@ function OnFileSection() {
   const day = (d: string | null) => (d ? fmtDay(locale, d, { month: "short", day: "numeric", year: "numeric" }) : t("Not on file"));
   const rows: [string, string][] = [
     [t("Division"), p.divisionNames.length ? p.divisionNames.join(", ") : t("Not on file")],
-    [t("Chief scribe"), p.chiefs.length ? p.chiefs.join(", ") : t("Senior Chief Scribe")],
+    [t("Chief Scribe"), p.chiefs.length ? p.chiefs.join(", ") : t("Senior Chief Scribe")],
     [t("Employee ID"), p.employeeId ?? t("Not on file")],
     [t("Start date"), day(p.startDate)],
     ...(p.soloFrom ? [[t("Solo from"), day(p.soloFrom)] as [string, string]] : []),
@@ -140,7 +194,7 @@ function OnFileSection() {
     ...(p.skills.length ? [[t("Skills"), p.skills.join(", ")] as [string, string]] : []),
   ];
   return (
-    <Section title={t("On file")} description={t("What Roster has about you. If something is wrong, tell your chief scribe.")}>
+    <Section title={t("On file")} description={t("What Roster has about you. If something is wrong, tell your Chief Scribe.")}>
       <dl className="divide-y text-sm">
         {rows.map(([label, value]) => (
           <div key={label} className="grid grid-cols-[8rem_minmax(0,1fr)] gap-stack py-1.5">
@@ -165,14 +219,14 @@ function ContactSection() {
   }, [profile.data]);
   if (profile.isPending) return <Skeleton className="h-28" />;
   return (
-    <Section title={t("Contact details")} description={t("Your chief scribe uses these to reach you. Your work email can't be changed here.")}>
+    <Section title={t("Contact details")} description={t("Your Chief Scribe uses these to reach you. Your work email can't be changed here.")}>
       <form
         className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault();
           save.mutate(
             { phone: form.phone.trim() || null, personalEmail: form.personalEmail.trim() || null, ...(directoryOn ? { phoneHidden: form.phoneHidden } : {}) },
-            { onSuccess: () => toast(t("Saved")) },
+            { onSuccess: () => toast(t("Saved.")) },
           );
         }}
       >
@@ -215,25 +269,6 @@ function ContactSection() {
   );
 }
 
-function LanguageSection() {
-  const t = useT();
-  const locale = useLocale();
-  return (
-    <Section title={t("Language")}>
-      <div className="flex flex-wrap items-center gap-stack">
-        <NativeSelect aria-label={t("Language")} value={locale} onChange={(e) => setLocale(e.target.value as Locale)}>
-          {LOCALES.map((l) => (
-            <option key={l.value} value={l.value}>
-              {l.label}
-            </option>
-          ))}
-        </NativeSelect>
-        {locale === "es" && <p className="text-muted-foreground text-xs">{t("Some details, like warnings and shift badges, are still in English.")}</p>}
-      </div>
-    </Section>
-  );
-}
-
 function CalendarSection() {
   const t = useT();
   const toast = useToast();
@@ -245,7 +280,7 @@ function CalendarSection() {
     url &&
     navigator.clipboard
       .writeText(url)
-      .then(() => toast(t("Link copied")))
+      .then(() => toast(t("Link copied.")))
       .catch(() => toast(t("Couldn't copy. Select the link and copy it.")));
   return (
     <Section
@@ -301,12 +336,15 @@ function PreferencesSection() {
   if (!p) return <Skeleton className="h-40" />;
   const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   return (
-    <Section title={t("What I like to work")} description={t("Helps your chief scribe offer you the right shifts. Leave anything blank for no preference.")}>
+    <Section
+      title="When I'd like to work"
+      description="Your Chief Scribe sees this when offering shifts, and Pick up marks the ones that fit. Leave anything blank for no preference."
+    >
       <form
         className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault();
-          save.mutate(p, { onSuccess: () => toast(t("Saved")) });
+          save.mutate(p, { onSuccess: () => toast(t("Saved.")) });
         }}
       >
         <fieldset className="space-y-1.5">
@@ -408,7 +446,7 @@ function UnavailableSection() {
   return (
     <Section
       title={t("Times I'm usually not available")}
-      description={t("For school or a second job, e.g. every Tuesday after 3 pm. Your chief scribe sees it when scheduling. It doesn't stop you picking up shifts.")}
+      description={t("For school or a second job, e.g. every Tuesday after 3 pm. Your Chief Scribe sees it when scheduling. It doesn't stop you picking up shifts.")}
     >
       {list.data && list.data.length > 0 && (
         <ul className="divide-y rounded-control border text-sm">
@@ -441,7 +479,7 @@ function UnavailableSection() {
             {
               onSuccess: () => {
                 setNote("");
-                toast(t("Added"));
+                toast(t("Added."));
               },
             },
           );
@@ -465,7 +503,8 @@ function UnavailableSection() {
           {(mode === "before" || mode === "between") && <Input type="time" aria-label={t("To")} className="w-28" value={to} onChange={(e) => setTo(e.target.value)} />}
         </div>
         <Input maxLength={120} placeholder={t("Note (optional), e.g. Class")} value={note} onChange={(e) => setNote(e.target.value)} aria-label={t("Note")} />
-        <NoPatientInfo />
+        {/* POR14: the reminder shows once something is typed, like other fields. */}
+        <NoPatientInfo value={note} />
         {addUnavailable.isError && (
           <Alert variant="destructive">
             <AlertDescription>{t(portalError(addUnavailable.error) ?? "")}</AlertDescription>

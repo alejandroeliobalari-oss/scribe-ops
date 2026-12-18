@@ -80,7 +80,7 @@ export async function listTimeCodes(d: DB, orgId: string): Promise<TimeCode[]> {
 
 export class ClockError extends Error {
   constructor(
-    public code: "not_found" | "too_early" | "ended" | "already_in" | "not_in" | "already_out" | "too_far" | "location_needed",
+    public code: "not_found" | "too_early" | "ended" | "already_in" | "not_in" | "already_out" | "too_far" | "location_needed" | "too_late",
     message: string,
   ) {
     super(message);
@@ -162,6 +162,24 @@ export async function clockIn(d: DB, orgId: string, scribeId: string, shiftId: s
   if (existing) await d.update(ar).set(values).where(eq(ar.id, existing.id));
   else await d.insert(ar).values({ id: newId("att"), orgId, shiftId, scribeId, ...values });
   return { clockInAt: at, status, lateMinutes, farFromSite: far, distanceMeters: distance, earlyMinutes: early.flagged ? early.minutesEarly : 0 };
+}
+
+/** PRT4: how long after a clock-in the Scribe can take it back (a mis-tap). */
+export const CLOCK_UNDO_MS = 60_000;
+
+/** Takes back a clock-in made in the last minute (PRT4), as if it never happened. */
+export async function undoClockIn(d: DB, orgId: string, scribeId: string, shiftId: string, now = Date.now()) {
+  const s = await clockShift(d, orgId, scribeId, shiftId);
+  if (!s) throw new ClockError("not_found", "That shift isn't on your schedule.");
+  const rec = await d.select().from(ar).where(and(eq(ar.shiftId, shiftId), eq(ar.orgId, orgId))).get();
+  if (!rec?.clockInAt || rec.source !== "clock") throw new ClockError("not_in", "You're not clocked in.");
+  if (rec.clockOutAt) throw new ClockError("already_out", "You're already clocked out.");
+  if (now - Date.parse(rec.clockInAt) > CLOCK_UNDO_MS) throw new ClockError("too_late", "It's been more than a minute. Ask your chief scribe to fix your times.");
+  await d
+    .update(ar)
+    .set({ clockInAt: null, inDistanceM: null, farFromSite: false, status: null, lateMinutes: 0, earlyMinutes: 0 })
+    .where(eq(ar.id, rec.id));
+  return { ok: true as const };
 }
 
 export async function clockOut(d: DB, orgId: string, scribeId: string, shiftId: string, input: ClockInput, now = Date.now()) {

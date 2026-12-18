@@ -35,7 +35,7 @@ test("clients, the business review pack and the report builder", async ({ page }
   await expect(page.getByRole("columnheader", { name: "Shifts last year" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Mercy Health" })).toBeVisible();
   await page.getByLabel("Report name").fill("Coverage by client");
-  await page.getByRole("button", { name: "Save report" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("button", { name: /Coverage by client/ })).toBeVisible();
   await expect(page.getByText("Live Google Sheet", { exact: true })).toBeVisible();
   await expectAccessible(page);
@@ -54,10 +54,12 @@ test("coverage commitments and team metrics on Metrics", async ({ page }) => {
   await card.getByLabel("Target coverage percent").fill("100");
   await card.getByRole("button", { name: "Set target" }).click();
   await expect(card.getByRole("button", { name: "Remove the target for Dr. Jordan Patel" })).toBeVisible();
-  await expect(page.getByText("Utilisation")).toBeVisible();
-  await expect(page.getByText("Chief workload")).toBeVisible();
-  await expect(page.getByText("Publish lead time")).toBeVisible();
-  await page.getByRole("switch", { name: "Compare with the same dates last year" }).click();
+  await page.getByRole("tab", { name: "People" }).click();
+  await expect(page.getByRole("heading", { name: /^Utilisation/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Chief workload/ })).toBeVisible();
+  await page.getByRole("tab", { name: "Divisions" }).click();
+  await expect(page.getByRole("heading", { name: /^Publish lead time/ })).toBeVisible();
+  await page.getByRole("switch", { name: "Compare with last year" }).click();
   await page.waitForLoadState("networkidle");
   await expectAccessible(page);
   await shot(page, "metrics");
@@ -65,9 +67,11 @@ test("coverage commitments and team metrics on Metrics", async ({ page }) => {
 
 test("chief scribes don't see the chief workload comparison", async ({ page }) => {
   await signIn(page, CHIEF);
-  await page.goto("/metrics");
-  await expect(page.getByText("Publish lead time")).toBeVisible();
-  await expect(page.getByText("Chief workload")).toBeHidden();
+  await page.goto("/metrics#divisions");
+  await expect(page.getByRole("heading", { name: /^Publish lead time/ })).toBeVisible();
+  await page.getByRole("tab", { name: "People" }).click();
+  await expect(page.getByRole("heading", { name: /^Utilisation/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Chief workload/ })).toBeHidden();
   expect(await page.evaluate(async () => (await fetch("/api/client-reports/team/workload")).status)).toBe(404);
 });
 

@@ -187,6 +187,7 @@ export const ACTIONS: Record<string, Action> = {
   "POST /api/attendance/free/:id/review": ["attendance.free_review", "scribe", "Reviewed a clock-in with no shift"],
   "POST /api/attendance/overtime/:id/:decision{approve|deny}": ["attendance.overtime", "shift", "Decided an overtime approval"],
   "POST /api/portal/clock/shifts/:id/:dir{in|out}": ["attendance.clock", "shift", "Clocked in or out"],
+  "POST /api/portal/clock/shifts/:id/undo": ["attendance.clock_undo", "shift", "Took back a clock-in"],
   "POST /api/portal/clock/free/in": ["attendance.free_in", "scribe", "Clocked in with no shift"],
   // Workstream 4, round two: time off, attendance and payroll (docs/adr/0028).
   "PUT /api/payroll/policy": ["attendance.policy", "settings", "Changed the attendance rules (early clock-ins, clock-out nudge, points)"],

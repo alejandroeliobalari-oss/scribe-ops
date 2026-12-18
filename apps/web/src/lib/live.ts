@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { LiveEvent, type LiveEntity } from "@scribe-ops/shared";
 import { API_URL } from "./api";
+import { flashShiftSoon } from "./live-flash";
 
 /**
  * Query keys start with the LiveEntity name, e.g. ["shift", { week }].
@@ -12,7 +13,31 @@ export function liveKey(entity: LiveEntity, ...rest: unknown[]) {
   return [entity, ...rest] as const;
 }
 
-export function useLiveSync(enabled: boolean) {
+/**
+ * Connection status (SHL14): whether live updates are flowing, and since when they stopped.
+ * The shell shows "Offline, last updated 2 min ago" from this.
+ */
+export interface LiveStatus {
+  connected: boolean;
+  /** When the connection was lost (ms), or null while connected. */
+  lostAt: number | null;
+}
+let status: LiveStatus = { connected: true, lostAt: null };
+const statusListeners = new Set<() => void>();
+function setStatus(connected: boolean) {
+  if (status.connected === connected) return;
+  status = { connected, lostAt: connected ? null : Date.now() };
+  statusListeners.forEach((l) => l());
+}
+export const getLiveStatus = () => status;
+export function subscribeLiveStatus(cb: () => void): () => void {
+  statusListeners.add(cb);
+  return () => statusListeners.delete(cb);
+}
+/** Try to reconnect now instead of waiting for the next retry. */
+export const reconnectLive = () => window.dispatchEvent(new Event("roster:reconnect"));
+
+export function useLiveSync(enabled: boolean, myUserId?: string) {
   const qc = useQueryClient();
   useEffect(() => {
     if (!enabled) return;
@@ -26,6 +51,7 @@ export function useLiveSync(enabled: boolean) {
       ws = new WebSocket(`${base.replace(/^http/, "ws")}/live`);
       ws.onopen = () => {
         retry = 0;
+        setStatus(true);
         // Refetch everything after (re)connecting in case events were missed.
         void qc.invalidateQueries();
         ping = setInterval(() => ws?.readyState === WebSocket.OPEN && ws.send("ping"), 30_000);
@@ -35,7 +61,13 @@ export function useLiveSync(enabled: boolean) {
         const parsed = LiveEvent.safeParse(JSON.parse(String(msg.data)));
         if (!parsed.success) return;
         if (parsed.data.entity === "chat") return chatEvent(qc, parsed.data);
-        void qc.invalidateQueries({ queryKey: [parsed.data.entity] });
+        const ev = parsed.data;
+        const refetched = qc.invalidateQueries({ queryKey: [ev.entity] });
+        // MOT5: someone else changed a shift: flash it, with their initials, once it's redrawn.
+        if (ev.entity === "shift" && ev.op !== "delete" && ev.by && ev.by.id !== myUserId) {
+          const by = ev.by;
+          void refetched.then(() => flashShiftSoon(ev.id, by.initials));
+        } else void refetched;
         // A new direct message to me shows up as a notification first (features/chat).
         if (parsed.data.entity === "notification") void qc.invalidateQueries({ queryKey: ["chat", "channels"] });
         // Feature flags are resolved into /api/me.
@@ -43,16 +75,39 @@ export function useLiveSync(enabled: boolean) {
       };
       ws.onclose = () => {
         clearInterval(ping);
-        if (!stopped) setTimeout(connect, Math.min(30_000, 1000 * 2 ** retry++));
+        if (stopped) return;
+        setStatus(false);
+        timer = setTimeout(connect, Math.min(30_000, 1000 * 2 ** retry++));
       };
     };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const now = () => {
+      if (stopped || ws?.readyState === WebSocket.CONNECTING) return;
+      if (ws?.readyState === WebSocket.OPEN) {
+        setStatus(true);
+        void qc.invalidateQueries();
+        return;
+      }
+      clearTimeout(timer);
+      retry = 0;
+      connect();
+    };
+    // Back online or asked to retry: reconnect at once (onopen refetches everything).
+    window.addEventListener("online", now);
+    window.addEventListener("roster:reconnect", now);
+    const offline = () => setStatus(false);
+    window.addEventListener("offline", offline);
     connect();
     return () => {
       stopped = true;
+      clearTimeout(timer);
+      window.removeEventListener("online", now);
+      window.removeEventListener("roster:reconnect", now);
+      window.removeEventListener("offline", offline);
       clearInterval(ping);
       ws?.close();
     };
-  }, [enabled, qc]);
+  }, [enabled, qc, myUserId]);
 }
 
 /**

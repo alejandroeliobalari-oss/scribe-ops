@@ -1,11 +1,13 @@
 /**
  * Chat (docs/adr/0024), for the scribe portal and the admin app. Phone first: the channel list
- * is one screen and a conversation another; on a wide admin screen they sit side by side.
- * The page scrolls as a whole and the composer sticks to the bottom, like a messaging app.
+ * is one screen and a conversation another, a full-screen layer that keeps the composer above
+ * the keyboard (CHT6). On wider screens chat fills the window (CHT1): channels on the left,
+ * messages in the middle and, in the admin app on a wide screen, people and shared shifts on
+ * the right. The list and the messages scroll on their own.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useMentionPicker } from "@/features/manager-ai/mention-picker";
-import { Link, NavLink, useParams } from "react-router";
+import { Link, NavLink, useNavigate, useParams, useSearchParams } from "react-router";
 import {
   ArrowLeft,
   Bell,
@@ -20,7 +22,9 @@ import {
   Pin,
   Plus,
   SendHorizontal,
+  PanelRight,
   Settings2,
+  ShieldAlert,
   SquarePen,
 } from "lucide-react";
 import { checkPatientInfo, type ChatChannelView, type ChatMessageView } from "@scribe-ops/shared";
@@ -31,12 +35,15 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMe } from "@/lib/auth";
-import { fmtDay, intlLocale, useLocale, useT } from "@/lib/i18n";
+import { fmtDay, fmtShiftWhen, intlLocale, useLocale, useT } from "@/lib/i18n";
+import { useDraft } from "@/lib/drafts";
 import { patientInfoMessage } from "@/lib/patient-info";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { cn } from "@/lib/utils";
 import { ApiError } from "@/lib/api";
 import { flatMessages, useChannels, useChatActions, useChatMentionable, useMessages } from "./api";
+import { useFillHeight, useMediaQuery, useVisualViewport, WIDE_QUERY } from "./layout";
+import { LONG_LIST } from "@/lib/long-list";
 import { Avatar, ChannelDialog, NewMessageDialog, PinnedDialog, ShareShiftDialog, SnoozeAllDialog, SnoozeDialog, snoozeLabel, snoozeUntilShort } from "./dialogs";
 import { Message, timeOf } from "./message";
 
@@ -46,18 +53,31 @@ export function ChatPage({ variant }: { variant: Variant }) {
   const { channelId } = useParams();
   const t = useT();
   useDocumentTitle(t("Chat"));
+  useOpenDirect();
+  const wide = useMediaQuery(WIDE_QUERY);
+  const box = useRef<HTMLDivElement>(null);
+  // CHT1: on wider screens chat fills the window; the list and the messages scroll on their own.
+  useFillHeight(box, wide);
   const twoPane = variant === "admin";
   return (
-    <div className={cn(twoPane && "lg:grid lg:grid-cols-[19rem_minmax(0,1fr)] lg:gap-6")}>
-      <aside className={cn(channelId && (twoPane ? "hidden lg:block" : "hidden"))}>
+    <div ref={box} data-wide={twoPane || undefined} className="min-[600px]:flex min-[600px]:min-h-0 min-[600px]:gap-group">
+      <aside
+        aria-label={t("Chats")}
+        className={cn(
+          "min-w-0 min-[600px]:min-h-0 min-[600px]:flex-col",
+                    // TAB3: list and conversation side by side from 600px (tablets, unfolded foldables).
+          twoPane ? "min-[600px]:w-[min(var(--panel-width,360px),40%)] min-[600px]:flex-none" : "min-[600px]:flex-1",
+          !channelId ? "min-[600px]:flex" : twoPane ? "hidden min-[600px]:flex" : "hidden",
+        )}
+      >
         <ChannelList variant={variant} activeId={channelId} />
       </aside>
       {channelId ? (
-        <Conversation key={channelId} channelId={channelId} variant={variant} />
+        <Conversation key={channelId} channelId={channelId} variant={variant} wide={wide} />
       ) : (
         twoPane && (
-          <div className="hidden lg:block">
-            <EmptyState icon={MessagesSquare} title={t("Pick a conversation")} className="rounded-card border py-16">
+          <div className="hidden min-w-0 flex-1 min-[600px]:flex">
+            <EmptyState icon={MessagesSquare} title={t("Choose a conversation")} className="flex-1 justify-center rounded-card border py-16">
               {t("Or start one with New message.")}
             </EmptyState>
           </div>
@@ -65,6 +85,23 @@ export function ChatPage({ variant }: { variant: Variant }) {
       )}
     </div>
   );
+}
+
+/** /chat?dm=<userId> opens (or starts) a direct message with that person, e.g. from the command bar. */
+function useOpenDirect() {
+  const [params] = useSearchParams();
+  const dm = params.get("dm");
+  const navigate = useNavigate();
+  const direct = useChatActions().direct.mutate;
+  const asked = useRef<string | null>(null);
+  useEffect(() => {
+    if (!dm || asked.current === dm) return;
+    asked.current = dm;
+    direct(dm, {
+      onSuccess: ({ id }) => navigate(`/chat/${id}`, { replace: true }),
+      onError: () => navigate("/chat", { replace: true }),
+    });
+  }, [dm, direct, navigate]);
 }
 
 function ChannelIcon({ c }: { c: ChatChannelView }) {
@@ -90,21 +127,32 @@ function shortWhen(locale: "en" | "es", iso: string): string {
   return new Intl.DateTimeFormat(intlLocale(locale), { month: "short", day: "numeric" }).format(d);
 }
 
+function channelName(t: ReturnType<typeof useT>, c: ChatChannelView): string {
+  return c.kind === "everyone" || c.kind === "announcements" ? t(c.name) : c.name;
+}
+
+const sectionOf = (c: ChatChannelView) => (c.kind === "direct" ? "Direct messages" : c.kind === "topic" ? "Channels" : null);
+
 function ChannelList({ variant, activeId }: { variant: Variant; activeId?: string }) {
   const t = useT();
-  const locale = useLocale();
   const me = useMe();
   const channels = useChannels();
   const [newMsg, setNewMsg] = useState(false);
   const [newChannel, setNewChannel] = useState(false);
   const [snoozeAll, setSnoozeAll] = useState(false);
   const manager = me.role !== "scribe";
+  // CHT2: chats with something new come first, newest first; the rest keep their usual order.
+  const all = channels.data ?? [];
+  const unread = all
+    .filter((c) => c.unread > 0 && !c.muted)
+    .sort((a, b) => (b.lastMessage?.at ?? "").localeCompare(a.lastMessage?.at ?? ""));
+  const rest = all.filter((c) => !unread.includes(c));
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 min-[600px]:flex min-[600px]:min-h-0 min-[600px]:flex-1 min-[600px]:flex-col min-[600px]:space-y-0 min-[600px]:gap-stack">
       <div className="flex flex-wrap items-center justify-between gap-stack">
-        <h1 className="text-title-page font-semibold">{t("Chat")}</h1>
+        <h1 className="text-title-page font-title font-semibold">{t("Chat")}</h1>
         <div className="flex flex-wrap items-center gap-inner">
-          <Button size="icon-sm" variant="ghost" aria-label={t("Snooze all chats")} title={t("Snooze all chats")} aria-haspopup="dialog" onClick={() => setSnoozeAll(true)} disabled={!channels.data?.length}>
+          <Button size="icon-sm" variant="ghost" aria-label={t("Snooze all chats")} title={t("Snooze all chats")} aria-haspopup="dialog" onClick={() => setSnoozeAll(true)} disabled={!all.length}>
             <BellOff />
           </Button>
           {manager && (
@@ -117,7 +165,7 @@ function ChannelList({ variant, activeId }: { variant: Variant; activeId?: strin
           </Button>
         </div>
       </div>
-      <nav aria-label={t("Conversations")} className="bg-card -mx-4 border-y sm:mx-0 sm:rounded-card sm:border">
+      <nav aria-label={t("Conversations")} className="bg-card -mx-4 border-y sm:mx-0 sm:rounded-card sm:border min-[600px]:min-h-0 min-[600px]:flex-1 min-[600px]:overflow-y-auto">
         {channels.isPending && (
           <div className="space-y-2 p-3">
             <Skeleton className="h-10" />
@@ -126,58 +174,92 @@ function ChannelList({ variant, activeId }: { variant: Variant; activeId?: strin
           </div>
         )}
         {channels.isError && <QueryError message={t("Couldn't load chat.")} onRetry={() => channels.refetch()} />}
+        {unread.length > 0 && (
+          <>
+            <SectionLabel>{t("Unread")}</SectionLabel>
+            <ul className="divide-y border-b">
+              {unread.map((c) => (
+                <ChannelRow key={c.id} c={c} active={c.id === activeId} />
+              ))}
+            </ul>
+          </>
+        )}
         <ul className="divide-y">
-          {channels.data?.map((c, i) => {
-            const prev = channels.data[i - 1];
-            const heading = c.kind === "direct" && prev?.kind !== "direct" ? t("Direct messages") : c.kind === "topic" && prev?.kind !== "topic" ? t("Channels") : null;
+          {rest.map((c, i) => {
+            const prev = rest[i - 1];
+            const heading = prev ? (sectionOf(c) !== sectionOf(prev) ? sectionOf(c) : null) : (sectionOf(c) ?? (unread.length > 0 ? "Other chats" : null));
             return (
               <li key={c.id}>
-                {heading && <p className="bg-muted/40 text-muted-foreground px-4 py-1.5 text-xs font-medium">{heading}</p>}
-                <NavLink
-                  to={`/chat/${c.id}`}
-                  className={cn("hover:bg-accent/60 flex items-center gap-stack px-4 py-2.5 focus-visible:bg-accent", c.id === activeId && "bg-accent")}
-                  aria-current={c.id === activeId ? "page" : undefined}
-                >
-                  <ChannelIcon c={c} />
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-baseline justify-between gap-stack">
-                      <span className={cn("truncate text-sm", c.unread ? "font-semibold" : "font-medium")}>{c.kind === "everyone" || c.kind === "announcements" ? t(c.name) : c.name}</span>
-                      {c.lastMessage && <span className="text-muted-foreground shrink-0 text-xs tabular-nums">{shortWhen(locale, c.lastMessage.at)}</span>}
-                    </span>
-                    <span className="flex items-center justify-between gap-stack">
-                      <span className={cn("truncate text-xs", c.unread ? "text-foreground" : "text-muted-foreground")}>
-                        {c.lastMessage
-                          ? `${c.kind === "direct" ? "" : `${c.lastMessage.authorName}: `}${c.lastMessage.preview === "Open shift" ? t("Open shift") : c.lastMessage.preview}`
-                          : c.description
-                            ? t(c.description)
-                            : t("No messages yet")}
-                      </span>
-                      <span className="flex shrink-0 items-center gap-inner">
-                        {c.muted && (
-                          <span className="text-muted-foreground flex items-center gap-inner text-xs" title={t(snoozeLabel(c, intlLocale(locale)) ?? "Snoozed")}>
-                            <BellOff className="size-3.5" aria-label={t(snoozeLabel(c, intlLocale(locale)) ?? "Snoozed")} />
-                            {c.snoozedUntil && <span className="tabular-nums">{snoozeUntilShort(c.snoozedUntil, intlLocale(locale))}</span>}
-                          </span>
-                        )}
-                        {c.unread > 0 && (
-                          <Badge className={cn("h-5 min-w-5 justify-center rounded-pill px-1.5 tabular-nums", c.muted && "bg-muted-foreground")} aria-label={t("{n} unread", { n: c.unread })}>
-                            {c.unread >= 99 ? "99+" : c.unread}
-                          </Badge>
-                        )}
-                      </span>
-                    </span>
-                  </span>
-                </NavLink>
+                {heading && <SectionLabel>{t(heading)}</SectionLabel>}
+                <ChannelLink c={c} active={c.id === activeId} />
               </li>
             );
           })}
         </ul>
       </nav>
-      {variant === "portal" && <p className="text-muted-foreground px-1 text-xs">{t("Never share patient information in chat.")}</p>}
       <NewMessageDialog open={newMsg} onOpenChange={setNewMsg} />
-      {snoozeAll && <SnoozeAllDialog channels={channels.data ?? []} open={snoozeAll} onOpenChange={setSnoozeAll} />}
+      {snoozeAll && <SnoozeAllDialog channels={all} open={snoozeAll} onOpenChange={setSnoozeAll} />}
       {manager && newChannel && <ChannelDialog open={newChannel} onOpenChange={setNewChannel} />}
     </div>
+  );
+}
+
+function SectionLabel({ children }: { children: React.ReactNode }) {
+  return <p className="bg-muted/40 text-muted-foreground px-4 py-1.5 text-xs font-medium">{children}</p>;
+}
+
+function ChannelRow({ c, active }: { c: ChatChannelView; active: boolean }) {
+  return (
+    <li>
+      <ChannelLink c={c} active={active} />
+    </li>
+  );
+}
+
+function ChannelLink({ c, active }: { c: ChatChannelView; active: boolean }) {
+  const t = useT();
+  const locale = useLocale();
+  const preview = c.lastMessage
+    ? `${c.kind === "direct" || c.lastMessage.authorName === "" ? "" : `${c.lastMessage.authorName}: `}${c.lastMessage.preview === "Open shift" ? t("Open shift") : c.lastMessage.preview}`
+    : c.description
+      ? t(c.description)
+      : t("No messages yet");
+  const snoozed = c.muted ? t(snoozeLabel(c, intlLocale(locale)) ?? "Snoozed") : null;
+  return (
+    <NavLink
+      to={`/chat/${c.id}`}
+      className={cn("selectable hover:bg-accent/60 flex items-center gap-stack px-4 py-2.5 focus-visible:bg-accent", active && "bg-accent")}
+      aria-current={active ? "page" : undefined}
+      data-selected={active || undefined}
+    >
+      <ChannelIcon c={c} />
+      <span className="min-w-0 flex-1">
+        <span className="flex items-baseline justify-between gap-stack">
+          <span className={cn("truncate text-sm", c.unread ? "font-semibold" : "font-medium")}>{channelName(t, c)}</span>
+          {c.lastMessage && (
+            <time dateTime={c.lastMessage.at} className={cn("shrink-0 text-xs tabular-nums", c.unread && !c.muted ? "text-brand font-medium" : "text-muted-foreground")}>
+              {shortWhen(locale, c.lastMessage.at)}
+            </time>
+          )}
+        </span>
+        <span className="flex items-center justify-between gap-stack">
+          <span className={cn("truncate text-xs", c.unread ? "text-foreground font-medium" : "text-muted-foreground")}>{preview}</span>
+          <span className="flex shrink-0 items-center gap-inner">
+            {snoozed && (
+              <span className="text-muted-foreground flex items-center gap-inner text-xs" title={snoozed}>
+                <BellOff className="size-3.5" aria-label={snoozed} />
+                {c.snoozedUntil && <span className="tabular-nums">{snoozeUntilShort(c.snoozedUntil, intlLocale(locale))}</span>}
+              </span>
+            )}
+            {c.unread > 0 && (
+              <Badge className={cn("bg-brand text-brand-foreground h-5 min-w-5 justify-center rounded-pill px-1.5 tabular-nums", c.muted && "bg-muted-foreground text-background")} aria-label={t("{n} unread", { n: c.unread })}>
+                {c.unread >= 99 ? "99+" : c.unread}
+              </Badge>
+            )}
+          </span>
+        </span>
+      </span>
+    </NavLink>
   );
 }
 
@@ -188,12 +270,13 @@ function dayLabel(t: ReturnType<typeof useT>, locale: "en" | "es", iso: string):
   if (d.toDateString() === today.toDateString()) return t("Today");
   if (d.toDateString() === yesterday.toDateString()) return t("Yesterday");
   const local = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  return fmtDay(locale, local, { weekday: "long", month: "short", day: "numeric" });
+  return fmtDay(locale, local, { weekday: "long", month: "short", day: "numeric", ...(d.getFullYear() !== today.getFullYear() ? { year: "numeric" } : {}) });
 }
 
-const nearBottom = () => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 240;
+/** Within this distance of the bottom, new messages scroll into view. */
+const NEAR_BOTTOM = 240;
 
-function Conversation({ channelId, variant }: { channelId: string; variant: Variant }) {
+function Conversation({ channelId, variant, wide }: { channelId: string; variant: Variant; wide: boolean }) {
   const t = useT();
   const locale = useLocale();
   const me = useMe();
@@ -203,137 +286,301 @@ function Conversation({ channelId, variant }: { channelId: string; variant: Vari
   const actions = useChatActions(channelId);
   const list = useMemo(() => flatMessages(messages.data), [messages.data]);
   const newest = list.at(-1)?.id;
+  const oldest = list[0]?.id;
   const [pinnedOpen, setPinnedOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [snoozeOpen, setSnoozeOpen] = useState(false);
+  const scroller = useRef<HTMLDivElement>(null);
   const first = useRef(true);
   const wasNearBottom = useRef(true);
+  const olderFrom = useRef<number | null>(null);
+  // CHT6: on a phone the conversation is its own layer that follows the visible area, so the
+  // keyboard pushes the composer up instead of covering it, and the tab bar stays out of the way.
+  const viewport = useVisualViewport(!wide);
 
   // Keep the newest message in view: on opening, and when something new arrives while you're at the bottom.
   useLayoutEffect(() => {
-    if (!newest) return;
-    if (first.current || wasNearBottom.current) window.scrollTo({ top: document.documentElement.scrollHeight });
+    const el = scroller.current;
+    if (!newest || !el) return;
+    if (first.current || wasNearBottom.current) el.scrollTop = el.scrollHeight;
     first.current = false;
   }, [newest]);
-  useEffect(() => {
-    const onScroll = () => (wasNearBottom.current = nearBottom());
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+  // Earlier messages load above without moving what you're reading.
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (el && olderFrom.current !== null) {
+      el.scrollTop += el.scrollHeight - olderFrom.current;
+      olderFrom.current = null;
+    }
+  }, [oldest]);
+  // The keyboard opening shrinks the view: stay at the newest message if you were there.
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (el && wasNearBottom.current) el.scrollTop = el.scrollHeight;
+  }, [viewport.height]);
   // Opening the channel, or a new message while it's open, marks it read.
   const read = actions.read.mutate;
   useEffect(() => {
     if (newest && document.visibilityState === "visible") read(channelId);
   }, [newest, channelId, read]);
 
+  const layer = wide ? undefined : { height: viewport.height, transform: viewport.top ? `translateY(${viewport.top}px)` : undefined };
+  const frame = cn(
+    "bg-background flex min-w-0 flex-col",
+    wide ? "min-h-0 flex-1 overflow-hidden rounded-card border" : "fixed inset-x-0 top-0 z-dialog",
+  );
+
   if (channels.isSuccess && !channel) {
     return (
-      <EmptyState icon={MessagesSquare} title={t("This conversation isn't available")} action={<Link to="/chat" className="text-link text-sm font-medium">{t("Back to chat")}</Link>}>
-        {t("It may have been archived, or it's for another division.")}
-      </EmptyState>
+      <section aria-label={t("Conversation")} className={frame} style={layer}>
+        <EmptyState
+          icon={MessagesSquare}
+          title={t("This conversation isn't available")}
+          className="flex-1 justify-center"
+          action={
+            <Link to="/chat" className="text-link text-sm font-medium underline underline-offset-4">
+              {t("Back to chat")}
+            </Link>
+          }
+        >
+          {t("It may have been archived, or it's for another division.")}
+        </EmptyState>
+      </section>
     );
   }
   const scribe = me.role === "scribe";
-  const title = channel ? (channel.kind === "everyone" || channel.kind === "announcements" ? t(channel.name) : channel.name) : "";
+  const title = channel ? channelName(t, channel) : "";
+  const [detailsOpen, setDetailsOpen] = useDetailsOpen();
+  // The third pane only fits on a laptop and up; tablets get the list and the conversation (TAB3).
+  const large = useMediaQuery("(min-width: 64rem)");
+  const details = variant === "admin" && channel && wide && large && detailsOpen;
   return (
-    <section aria-label={title || t("Conversation")} className="flex min-h-[60svh] flex-col">
-      <header className="flex items-center gap-stack border-b pb-3">
-        <Button asChild variant="ghost" size="icon-sm" className={cn(variant === "admin" && "lg:hidden")} aria-label={t("Back to chat")}>
-          <Link to="/chat">
-            <ArrowLeft />
-          </Link>
-        </Button>
-        {channel ? <ChannelIcon c={channel} /> : <Skeleton className="size-9 rounded-pill" />}
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-base leading-tight font-semibold">{title}</h1>
-          {channel?.description && <p className="text-muted-foreground truncate text-xs">{channel.kind === "everyone" || channel.kind === "announcements" ? t(channel.description) : channel.description}</p>}
-        </div>
-        {channel && (
-          <div className="flex items-center">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={channel.muted ? t(snoozeLabel(channel, intlLocale(locale)) ?? "Snoozed") : t("Snooze alerts")}
-              title={channel.muted ? t(snoozeLabel(channel, intlLocale(locale)) ?? "Snoozed") : t("Snooze alerts")}
-              aria-haspopup="dialog"
-              onClick={() => setSnoozeOpen(true)}
-            >
-              {channel.muted ? <BellOff /> : <Bell />}
-            </Button>
-            {channel.kind === "topic" && channel.canModerate && (
-              <Button variant="ghost" size="icon-sm" aria-label={t("Channel settings")} title={t("Channel settings")} onClick={() => setSettingsOpen(true)}>
-                <Settings2 />
+    <div className={cn("min-w-0 min-[600px]:flex min-[600px]:min-h-0 min-[600px]:flex-1 min-[600px]:gap-group", !wide && "contents")}>
+      <section aria-label={title || t("Conversation")} className={frame} style={layer}>
+        <header className={cn("flex shrink-0 items-center gap-stack border-b px-2 py-2 sm:px-3", !wide && "pt-[max(0.5rem,env(safe-area-inset-top))]")}>
+          <Button asChild variant="ghost" size="icon" className={cn(variant === "admin" && "min-[600px]:hidden")} aria-label={t("Back to chat")}>
+            <Link to="/chat">
+              <ArrowLeft />
+            </Link>
+          </Button>
+          {channel ? <ChannelIcon c={channel} /> : <Skeleton className="size-9 rounded-pill" />}
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-base leading-tight font-semibold">{title}</h1>
+            {channel?.description && <p className="text-muted-foreground truncate text-xs">{channel.kind === "everyone" || channel.kind === "announcements" ? t(channel.description) : channel.description}</p>}
+          </div>
+          {channel && (
+            <div className="flex items-center">
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={channel.muted ? t(snoozeLabel(channel, intlLocale(locale)) ?? "Snoozed") : t("Snooze alerts")}
+                title={channel.muted ? t(snoozeLabel(channel, intlLocale(locale)) ?? "Snoozed") : t("Snooze alerts")}
+                aria-haspopup="dialog"
+                onClick={() => setSnoozeOpen(true)}
+              >
+                {channel.muted ? <BellOff /> : <Bell />}
               </Button>
-            )}
-          </div>
+              {variant === "admin" && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="hidden lg:inline-flex"
+                  aria-label={t("People and shared shifts")}
+                  title={t("People and shared shifts")}
+                  aria-pressed={detailsOpen}
+                  onClick={() => setDetailsOpen(!detailsOpen)}
+                >
+                  <PanelRight />
+                </Button>
+              )}
+              {channel.kind === "topic" && channel.canModerate && (
+                <Button variant="ghost" size="icon" aria-label={t("Channel settings")} title={t("Channel settings")} onClick={() => setSettingsOpen(true)}>
+                  <Settings2 />
+                </Button>
+              )}
+            </div>
+          )}
+        </header>
+        {channel && channel.pinned > 0 && (
+          <button
+            type="button"
+            onClick={() => setPinnedOpen(true)}
+            className="bg-warning/10 hover:bg-warning/15 flex shrink-0 items-center gap-stack border-b px-4 py-2 text-left text-sm"
+          >
+            <Pin className="text-warning-foreground size-4" aria-hidden />
+            <span className="font-medium">{channel.pinned === 1 ? t("1 pinned message") : t("{n} pinned messages", { n: channel.pinned })}</span>
+          </button>
         )}
-      </header>
-      {channel && channel.pinned > 0 && (
-        <button
-          type="button"
-          onClick={() => setPinnedOpen(true)}
-          className="bg-warning/10 hover:bg-warning/15 mt-2 flex items-center gap-stack rounded-control px-3 py-2 text-left text-sm"
+
+        <div
+          ref={scroller}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            wasNearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_BOTTOM;
+          }}
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3 sm:px-4"
+          aria-live="polite"
+          aria-relevant="additions"
         >
-          <Pin className="text-warning-foreground size-4" aria-hidden />
-          <span className="font-medium">{channel.pinned === 1 ? t("1 pinned message") : t("{n} pinned messages", { n: channel.pinned })}</span>
-        </button>
-      )}
+          {messages.hasNextPage && (
+            <div className="mt-2 flex justify-center">
+              <Button
+                variant="ghost"
+                size="sm"
+                loading={messages.isFetchingNextPage}
+                onClick={() => {
+                  olderFrom.current = scroller.current?.scrollHeight ?? null;
+                  void messages.fetchNextPage();
+                }}
+              >
+                {t("Show earlier messages")}
+              </Button>
+            </div>
+          )}
+          {messages.isPending && (
+            <div className="space-y-3 pt-3">
+              <Skeleton className="h-8 w-2/3" />
+              <Skeleton className="ml-auto h-8 w-1/2" />
+              <Skeleton className="h-8 w-3/5" />
+            </div>
+          )}
+          {messages.isError && <QueryError message={t("Couldn't load messages.")} onRetry={() => messages.refetch()} />}
+          {messages.isSuccess && list.length === 0 && (
+            <EmptyState icon={MessageCircle} title={t("No messages yet")} className="h-full justify-center">
+              {channel?.canPost ? t("Say hello, or share a shift someone could pick up.") : t("Messages from the managers show up here.")}
+            </EmptyState>
+          )}
+          {channel &&
+            list.map((m, i) => {
+              const prev: ChatMessageView | undefined = list[i - 1];
+              const newDay = !prev || new Date(prev.createdAt).toDateString() !== new Date(m.createdAt).toDateString();
+              // CHT5: a run from one person stacks under one name, unless 5 minutes pass.
+              const gap = prev ? new Date(m.createdAt).getTime() - new Date(prev.createdAt).getTime() > 5 * 60_000 : true;
+              const showAuthor = newDay || !prev || gap || prev.authorUserId !== m.authorUserId || prev.authorRole !== m.authorRole;
+              return (
+                <div key={m.id} id={`msg-${m.id}`} className={cn(list.length > LONG_LIST && "offscreen-skip [--row-estimate:4rem]")}>
+                  {newDay && (
+                    <p className="text-muted-foreground sticky top-2 z-sticky my-3 text-center text-xs font-medium">
+                      <span className="bg-background rounded-pill border px-2.5 py-0.5 shadow-raised">{dayLabel(t, locale, m.createdAt)}</span>
+                    </p>
+                  )}
+                  <Message m={m} channel={channel} showAuthor={showAuthor} scribe={scribe} />
+                </div>
+              );
+            })}
+        </div>
 
-      <div className="flex-1 py-3" aria-live="polite" aria-relevant="additions">
-        {messages.hasNextPage && (
-          <div className="mb-2 flex justify-center">
-            <Button variant="ghost" size="sm" loading={messages.isFetchingNextPage} onClick={() => messages.fetchNextPage()}>
-              {t("Show earlier messages")}
-            </Button>
-          </div>
-        )}
-        {messages.isPending && (
-          <div className="space-y-3">
-            <Skeleton className="h-8 w-2/3" />
-            <Skeleton className="ml-auto h-8 w-1/2" />
-            <Skeleton className="h-8 w-3/5" />
-          </div>
-        )}
-        {messages.isError && <QueryError message={t("Couldn't load messages.")} onRetry={() => messages.refetch()} />}
-        {messages.isSuccess && list.length === 0 && (
-          <EmptyState icon={MessageCircle} title={t("No messages yet")}>
-            {channel?.canPost ? t("Say hello, or share a shift someone could pick up.") : t("Messages from the managers show up here.")}
-          </EmptyState>
-        )}
-        {channel &&
-          list.map((m, i) => {
-            const prev: ChatMessageView | undefined = list[i - 1];
-            const newDay = !prev || new Date(prev.createdAt).toDateString() !== new Date(m.createdAt).toDateString();
-            const showAuthor = newDay || !prev || prev.authorUserId !== m.authorUserId || prev.authorRole !== m.authorRole;
-            return (
-              <div key={m.id}>
-                {newDay && (
-                  <p className="text-muted-foreground my-3 text-center text-xs font-medium">
-                    <span className="bg-background rounded-pill border px-2.5 py-0.5">{dayLabel(t, locale, m.createdAt)}</span>
-                  </p>
-                )}
-                <Message m={m} channel={channel} showAuthor={showAuthor} scribe={scribe} />
-              </div>
-            );
-          })}
-      </div>
-
-      {channel && <Composer channel={channel} variant={variant} />}
+        {channel && <Composer channel={channel} />}
+      </section>
+      {details && <ConversationDetails channel={channel} list={list} />}
       {channel && pinnedOpen && <PinnedDialog channel={channel} open={pinnedOpen} onOpenChange={setPinnedOpen} />}
       {channel && snoozeOpen && <SnoozeDialog channel={channel} open={snoozeOpen} onOpenChange={setSnoozeOpen} />}
       {channel && settingsOpen && <ChannelDialog channel={channel} open={settingsOpen} onOpenChange={setSettingsOpen} />}
-    </section>
+    </div>
   );
 }
+
+const DETAILS_KEY = "roster.chat.details";
+
+/** The people and shared shifts panel: open by default on very wide screens, remembered once changed. */
+function useDetailsOpen(): [boolean, (open: boolean) => void] {
+  const roomy = useMediaQuery("(min-width: 96rem)");
+  const [chosen, setChosen] = useState<boolean | null>(() => {
+    try {
+      const v = localStorage.getItem(DETAILS_KEY);
+      return v === null ? null : v === "1";
+    } catch {
+      return null;
+    }
+  });
+  const set = (open: boolean) => {
+    setChosen(open);
+    try {
+      localStorage.setItem(DETAILS_KEY, open ? "1" : "0");
+    } catch {
+      /* private mode */
+    }
+  };
+  return [chosen ?? roomy, set];
+}
+
+/** CHT1: on a wide screen, who's in the chat and the shifts shared in it, beside the messages. */
+function ConversationDetails({ channel, list }: { channel: ChatChannelView; list: ChatMessageView[] }) {
+  const t = useT();
+  const locale = useLocale();
+  const people = useChatMentionable(channel.id, true);
+  const shifts = list.filter((m) => m.shift && !m.removedBy).slice(-6).reverse();
+  const shown = (people.data ?? []).slice(0, 12);
+  const more = (people.data?.length ?? 0) - shown.length;
+  return (
+    <aside aria-label={t("About this chat")} className="hidden w-[var(--panel-width,360px)] shrink-0 flex-col gap-group overflow-y-auto rounded-card border p-4 lg:flex">
+      <section className="space-y-2">
+        <h2 className="text-title-card font-semibold">{t("Shared shifts")}</h2>
+        {shifts.length === 0 ? (
+          <p className="text-muted-foreground text-sm">{t("Shifts shared here show up in this list.")}</p>
+        ) : (
+          <ul className="space-y-1">
+            {shifts.map((m) => (
+              <li key={m.id}>
+                <button
+                  type="button"
+                  className="hover:bg-accent w-full rounded-control px-2 py-1.5 text-left"
+                  onClick={() => document.getElementById(`msg-${m.id}`)?.scrollIntoView({ block: "center", behavior: "smooth" })}
+                >
+                  <span className="block text-sm font-medium tabular-nums">{fmtShiftWhen(locale, m.shift!)}</span>
+                  <span className="text-muted-foreground block truncate text-xs">
+                    {m.shift!.siteName} · {t(SHIFT_STATE[m.shift!.state])}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <section className="space-y-2">
+        <h2 className="text-title-card font-semibold">
+          {t("People")} {people.data && <span className="text-muted-foreground font-normal tabular-nums">({people.data.length})</span>}
+        </h2>
+        {people.isPending && <Skeleton className="h-16" />}
+        <ul className="space-y-1.5">
+          {shown.map((p) => (
+            <li key={p.userId} className="flex items-center gap-stack text-sm">
+              <Avatar name={p.name} className="size-7" />
+              <span className="truncate">{p.name}</span>
+            </li>
+          ))}
+        </ul>
+        {more > 0 && <p className="text-muted-foreground text-xs">{t("and {n} more", { n: more })}</p>}
+      </section>
+    </aside>
+  );
+}
+
+const SHIFT_STATE: Record<NonNullable<ChatMessageView["shift"]>["state"], string> = {
+  open: "Open",
+  posted: "Posted for pickup",
+  filled: "Filled",
+  cancelled: "Cancelled",
+  started: "Already started",
+};
 
 /** Coarse pointers (phones) get Enter for a new line, like most phone messaging apps; keyboards send on Enter. */
 const sendsOnEnter = () => typeof window !== "undefined" && !window.matchMedia?.("(pointer: coarse)").matches;
 
-function Composer({ channel, variant }: { channel: ChatChannelView; variant: Variant }) {
+function Composer({ channel }: { channel: ChatChannelView }) {
   const t = useT();
   const actions = useChatActions(channel.id);
   const [text, setText] = useState("");
   const [share, setShare] = useState(false);
+  // FRM15: a half-written message survives a reload or a call, per chat.
+  const draft = useDraft(`chat:${channel.id}`, text);
+  const restored = useRef(false);
+  useEffect(() => {
+    if (restored.current || !draft.saved) return;
+    restored.current = true;
+    setText(draft.saved);
+    draft.dismiss();
+  }, [draft]);
   // Mentions (COM5, docs/adr/0031): "@" opens a list of everyone in this chat, Scribes included
   // (inbox #53). A mention alerts them even while they've snoozed the chat.
   const field = useRef<HTMLTextAreaElement>(null);
@@ -345,23 +592,31 @@ function Composer({ channel, variant }: { channel: ChatChannelView; variant: Var
   const error =
     patientInfoMessage(send.error) ??
     (send.error instanceof ApiError && send.error.status === 409 ? t("That shift can't be shared any more.") : send.error ? t("Couldn't send. Check your connection and try again.") : null);
-  // Above the admin app's phone tab bar; the portal has none.
-  const bottom = variant === "admin" ? "bottom-[calc(3.5rem+env(safe-area-inset-bottom))] md:bottom-0" : "bottom-0";
+  const keyboard = sendsOnEnter();
 
   if (!channel.canPost) {
     return (
-      <p className={cn("bg-muted/60 text-muted-foreground sticky rounded-control px-3 py-2.5 text-center text-sm", bottom)}>
+      <p className="bg-muted/60 text-muted-foreground shrink-0 border-t px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-center text-sm">
         {channel.kind === "announcements" || channel.managersOnly ? t("Only managers post here.") : t("You can't post here.")}
       </p>
     );
   }
+  const sent = () => {
+    setText("");
+    draft.clear();
+  };
   const submit = () => {
     const body = text.trim();
     if (!body || blocked) return;
-    send.mutate({ body }, { onSuccess: () => setText("") });
+    send.mutate({ body }, { onSuccess: sent });
   };
   return (
-    <div className={cn("bg-background/95 supports-[backdrop-filter]:bg-background/80 sticky -mx-4 space-y-2 border-t px-4 pt-2 pb-2 backdrop-blur sm:mx-0 sm:px-0", bottom)}>
+    <div data-composer className="bg-background shrink-0 space-y-2 border-t px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-4">
+      {/* CHT4: one fixed line, instead of the placeholder and a note under the list. */}
+      <p className="text-muted-foreground flex items-center gap-inner text-xs">
+        <ShieldAlert className="size-3.5 shrink-0" aria-hidden />
+        {t("No patient information in chat.")}
+      </p>
       {findings.length > 0 && <NoPatientInfo value={text} />}
       {error && (
         <Alert variant="destructive">
@@ -369,16 +624,14 @@ function Composer({ channel, variant }: { channel: ChatChannelView; variant: Var
         </Alert>
       )}
       <form
-        className="relative flex items-end gap-inner"
+        className="bg-card focus-within:border-ring @container relative rounded-sheet border aria-invalid:border-destructive"
+        aria-invalid={blocked || undefined}
         onSubmit={(e) => {
           e.preventDefault();
           submit();
         }}
       >
-        {mention.popup && <div className="absolute bottom-full left-10 mb-1 [&>ul]:mt-0">{mention.popup}</div>}
-        <Button type="button" variant="ghost" size="icon" aria-label={t("Share a shift")} title={t("Share a shift")} onClick={() => setShare(true)}>
-          <CalendarPlus />
-        </Button>
+        {mention.popup && <div className="absolute bottom-full left-2 mb-1 [&>ul]:mt-0">{mention.popup}</div>}
         <textarea
           ref={field}
           {...mention.fieldProps}
@@ -394,13 +647,22 @@ function Composer({ channel, variant }: { channel: ChatChannelView; variant: Var
           rows={1}
           maxLength={2000}
           aria-label={t("Message")}
-          placeholder={t("Message (no patient info)")}
+          placeholder={t("Message {name}", { name: channelName(t, channel) })}
           aria-invalid={blocked || undefined}
-          className="border-input placeholder:text-muted-foreground focus-visible:border-ring aria-invalid:border-destructive field-sizing-content max-h-36 min-h-9 flex-1 resize-none rounded-sheet border bg-transparent px-3.5 py-2 text-sm"
+          enterKeyHint={keyboard ? "send" : "enter"}
+          autoComplete="off"
+          // CHT3: grows with what you write, up to 5 lines, then scrolls.
+          className="placeholder:text-muted-foreground field-sizing-content block max-h-[calc(5lh+1rem)] min-h-11 w-full resize-none bg-transparent px-3.5 py-2.5 text-base outline-none md:text-sm"
         />
-        <Button type="submit" size="icon" className="rounded-pill" aria-label={t("Send")} disabled={!text.trim() || blocked} loading={send.isPending}>
-          <SendHorizontal />
-        </Button>
+        <div className="flex items-center gap-inner px-1.5 pb-1.5">
+          <Button type="button" variant="ghost" size="sm" className="whitespace-nowrap" onClick={() => setShare(true)} aria-haspopup="dialog">
+            <CalendarPlus /> {t("Share a shift")}
+          </Button>
+          {keyboard && <span className="text-muted-foreground ml-auto hidden truncate text-xs @md:inline">{t("Enter to send, shift+Enter for a new line")}</span>}
+          <Button type="submit" size="sm" className={cn("ml-auto rounded-pill whitespace-nowrap", keyboard && "@md:ml-0")} disabled={blocked} loading={send.isPending}>
+            <SendHorizontal /> {t("Send")}
+          </Button>
+        </div>
       </form>
       {share && (
         <ShareShiftDialog
@@ -414,7 +676,7 @@ function Composer({ channel, variant }: { channel: ChatChannelView; variant: Var
               {
                 onSuccess: () => {
                   setShare(false);
-                  setText("");
+                  sent();
                 },
               },
             )

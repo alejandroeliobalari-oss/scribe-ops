@@ -79,7 +79,7 @@ export function ClosuresDialog({ state, lookups, onClose }: { state: ClosuresDia
   const add = useMutation({
     mutationFn: () => post<ClosureResult>("/api/calendar/closures", body),
     onSuccess: (r) => {
-      toast(r.cancelled ? `${describeClosure(r.closure)} added. ${r.cancelled} shifts cancelled.` : `${describeClosure(r.closure)} added`);
+      toast(r.cancelled ? `${describeClosure(r.closure)} added. ${r.cancelled} shifts cancelled.` : `${describeClosure(r.closure)} added.`);
       refresh();
       setForm(blank());
     },
@@ -88,7 +88,7 @@ export function ClosuresDialog({ state, lookups, onClose }: { state: ClosuresDia
   const remove = useMutation({
     mutationFn: (id: string) => del(`/api/calendar/closures/${id}`),
     onSuccess: () => {
-      toast("Removed. Shifts it cancelled are back.");
+      toast("Closure removed. The shifts it cancelled are back.");
       refresh();
     },
     onError: (e) => toast(errorMessage(e), "error"),
@@ -132,11 +132,11 @@ export function ClosuresDialog({ state, lookups, onClose }: { state: ClosuresDia
         onSubmit={(e) => {
           e.preventDefault();
           setError(null);
-          if (!ready) return setError(form.kind === "provider_out" ? "Pick the provider." : form.kind === "site_closure" ? "Pick the site." : "Give it a name.");
+          if (!ready) return setError(form.kind === "provider_out" ? "Choose the provider." : form.kind === "site_closure" ? "Choose the site." : "Give it a name.");
           add.mutate();
         }}
       >
-        <p className="text-sm font-medium">Add</p>
+        <p className="text-sm font-medium">Add a closure</p>
         <div className="grid gap-stack sm:grid-cols-2">
           <Field label="What" id="cl-kind">
             <NativeSelect id="cl-kind" className="w-full" value={form.kind} onChange={(e) => set({ kind: e.target.value as ClosureKind })}>
@@ -148,14 +148,14 @@ export function ClosuresDialog({ state, lookups, onClose }: { state: ClosuresDia
           {form.kind === "provider_out" ? (
             <Field label="Provider" id="cl-provider">
               <NativeSelect id="cl-provider" className="w-full" value={form.providerId} onChange={(e) => set({ providerId: e.target.value })}>
-                <NativeSelectOption value="">Pick a provider</NativeSelectOption>
+                <NativeSelectOption value="">Choose a provider</NativeSelectOption>
                 {lookups.providers.map((p) => <NativeSelectOption key={p.id} value={p.id}>{p.name}</NativeSelectOption>)}
               </NativeSelect>
             </Field>
           ) : (
             <Field label="Site" id="cl-site">
               <NativeSelect id="cl-site" className="w-full" value={form.siteId} onChange={(e) => set({ siteId: e.target.value })}>
-                {form.kind === "holiday" ? <NativeSelectOption value="">Every site</NativeSelectOption> : <NativeSelectOption value="">Pick a site</NativeSelectOption>}
+                {form.kind === "holiday" ? <NativeSelectOption value="">Every site</NativeSelectOption> : <NativeSelectOption value="">Choose a site</NativeSelectOption>}
                 {lookups.sites.map((s) => <NativeSelectOption key={s.id} value={s.id}>{s.name}</NativeSelectOption>)}
               </NativeSelect>
             </Field>

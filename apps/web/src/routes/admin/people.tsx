@@ -2,8 +2,9 @@
  * Owned by workstream 7. Onboarding and people (docs/adr/0019): the onboarding board from offer to
  * solo, requirements expiring, offboarding checklists for Scribes leaving, and retention risk.
  */
-import { useSearchParams } from "react-router";
-import { AlertTriangle, BadgeCheck, LogOut, UserPlus } from "lucide-react";
+import { useState } from "react";
+import { Link } from "react-router";
+import { AlertTriangle, BadgeCheck, LogOut } from "lucide-react";
 import {
   ONBOARDING_STAGES,
   ONBOARDING_STAGE_LABELS,
@@ -17,10 +18,16 @@ import { useToast } from "@/components/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsContent, TabsCount, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DataTable } from "@/components/ui/data-table";
+import { PageTabs } from "@/components/ui/page-tabs";
+import { useSectionTab } from "@/features/people/section-tab";
+import { TabsContent } from "@/components/ui/tabs";
+import { LeavingSoonCard } from "@/components/assistant/leaving-soon-card";
+import { LdaRequestsCard } from "@/components/assistant/lda-requests-card";
+import { cn } from "@/lib/utils";
 import { formatDay } from "@/features/calendar/lib";
 import { api } from "@/lib/api";
 import { useAct, useOffboarding, useOnboarding, useRequirements, useRetention } from "@/features/attendance/api";
@@ -29,50 +36,61 @@ import { CoachingTab, HiringTab, QualityTab } from "@/features/talent/people-tab
 
 const put = <T,>(path: string, body: unknown) => api<T>(path, { method: "PUT", body: JSON.stringify(body) });
 
+const TABS = ["onboarding", "leaving", "requirements", "offboarding", "retention", "hiring", "quality", "coaching"] as const;
+
 export function PeoplePage() {
-  const [params, setParams] = useSearchParams();
-  const tab = params.get("tab") ?? "onboarding";
+  // Sections live in the address (#leaving), so Today and Review can link straight to one.
+  const [tab, setTab] = useSectionTab(TABS, "onboarding");
   const req = useRequirements();
   const off = useOffboarding();
   const risk = useRetention();
   const openOff = (off.data ?? []).filter((o) => o.items.some((i) => !i.doneAt)).length;
+  const dueCount = req.data?.due.filter((d) => d.state !== "missing").length ?? 0;
   return (
     <div className="space-y-4">
-      <PageHeader title="Onboarding and people" description="New scribes from offer to solo, badges and trainings that expire, who is leaving, who to hire, chart quality and coaching." />
-      <Tabs value={tab} onValueChange={(v) => setParams({ tab: v }, { replace: true })}>
-        <TabsList>
-          <TabsTrigger value="onboarding">Onboarding</TabsTrigger>
-          <TabsTrigger value="requirements">
-            Requirements {!!req.data?.due.filter((d) => d.state !== "missing").length && <TabsCount>{req.data.due.filter((d) => d.state !== "missing").length}</TabsCount>}
-          </TabsTrigger>
-          <TabsTrigger value="offboarding">Offboarding {openOff > 0 && <TabsCount>{openOff}</TabsCount>}</TabsTrigger>
-          <TabsTrigger value="retention">Retention {!!risk.data?.length && <TabsCount>{risk.data.length}</TabsCount>}</TabsTrigger>
-          <TabsTrigger value="hiring">Hiring</TabsTrigger>
-          <TabsTrigger value="quality">Quality</TabsTrigger>
-          <TabsTrigger value="coaching">Coaching</TabsTrigger>
-        </TabsList>
-        <TabsContent value="onboarding" className="pt-4">
+      <PageHeader title="Onboarding and people" description="Move new scribes from offer to solo, and keep track of who is leaving, expiring badges and trainings, hiring, chart quality and coaching." />
+      <PageTabs
+        label="People sections"
+        value={tab}
+        onValueChange={setTab}
+        items={[
+          { value: "onboarding", label: "Onboarding" },
+          { value: "leaving", label: "Leaving" },
+          { value: "requirements", label: "Requirements", count: dueCount },
+          { value: "offboarding", label: "Offboarding", count: openOff },
+          { value: "retention", label: "Retention", count: risk.data?.length },
+          { value: "hiring", label: "Hiring" },
+          { value: "quality", label: "Quality" },
+          { value: "coaching", label: "Coaching" },
+        ]}
+      >
+        <TabsContent value="onboarding" className="pt-2">
           <Board />
         </TabsContent>
-        <TabsContent value="requirements" className="pt-4">
+        <TabsContent value="leaving" className="grid items-start gap-group pt-2 lg:grid-cols-2">
+          {/* Moved from Review (W5, CVG16): Review keeps only suggestions. */}
+          <LeavingSoonCard />
+          <LdaRequestsCard />
+        </TabsContent>
+        <TabsContent value="requirements" className="pt-2">
           <RequirementsDue />
         </TabsContent>
-        <TabsContent value="offboarding" className="pt-4">
+        <TabsContent value="offboarding" className="pt-2">
           <Offboarding />
         </TabsContent>
-        <TabsContent value="retention" className="pt-4">
+        <TabsContent value="retention" className="pt-2">
           <Retention />
         </TabsContent>
-        <TabsContent value="hiring" className="pt-4">
+        <TabsContent value="hiring" className="pt-2">
           <HiringTab />
         </TabsContent>
-        <TabsContent value="quality" className="pt-4">
+        <TabsContent value="quality" className="pt-2">
           <QualityTab />
         </TabsContent>
-        <TabsContent value="coaching" className="pt-4">
+        <TabsContent value="coaching" className="pt-2">
           <CoachingTab />
         </TabsContent>
-      </Tabs>
+      </PageTabs>
     </div>
   );
 }
@@ -88,24 +106,55 @@ function Board() {
     );
   if (!q.data?.length)
     return (
-      <Card>
-        <EmptyState icon={UserPlus} title="Nobody is onboarding">
-          Open a scribe on the Scribes page and set their onboarding stage to put them on this board.
-        </EmptyState>
-      </Card>
+      <div className="space-y-3">
+        <p className="text-sm">
+          Nobody is onboarding. Open a scribe and set their onboarding stage under People to put them on this board.
+        </p>
+        <BoardColumns cards={[]} />
+      </div>
     );
+  return <BoardColumns cards={q.data} />;
+}
+
+/**
+ * PPL13: a column per stage. Drag a card to another column with a mouse; on phones and from the
+ * keyboard, the stage menu on each card does the same.
+ */
+function BoardColumns({ cards }: { cards: OnboardingCard[] }) {
+  const toast = useToast();
+  const [over, setOver] = useState<OnboardingStage | null>(null);
+  const move = useAct(({ scribeId, stage }: { scribeId: string; stage: OnboardingStage }) => put(`/api/people/scribes/${scribeId}/onboarding`, { stage }), ["scribe"]);
   return (
     <div className="grid gap-stack md:grid-cols-3 xl:grid-cols-5">
       {ONBOARDING_STAGES.map((stage) => {
-        const cards = q.data.filter((c) => c.stage === stage);
+        const inStage = cards.filter((c) => c.stage === stage);
         return (
-          <section key={stage} aria-labelledby={`col-${stage}`} className="bg-muted/40 space-y-2 rounded-card p-2">
+          <section
+            key={stage}
+            aria-labelledby={`col-${stage}`}
+            onDragOver={(e) => {
+              if (!e.dataTransfer.types.includes("text/x-roster-scribe")) return;
+              e.preventDefault();
+              setOver(stage);
+            }}
+            onDragLeave={() => setOver((o) => (o === stage ? null : o))}
+            onDrop={(e) => {
+              e.preventDefault();
+              setOver(null);
+              const id = e.dataTransfer.getData("text/x-roster-scribe");
+              const card = cards.find((c) => c.scribeId === id);
+              if (!card || card.stage === stage) return;
+              move.mutate({ scribeId: id, stage }, { onSuccess: () => toast(`${card.name} moved to ${ONBOARDING_STAGE_LABELS[stage]}.`), onError: (err) => toast(errText(err)) });
+            }}
+            className={cn("bg-muted/40 min-h-24 space-y-2 rounded-card p-2 transition-colors", over === stage && "selected")}
+          >
             <h2 id={`col-${stage}`} className="flex items-center justify-between px-1 text-title-card font-semibold">
-              {ONBOARDING_STAGE_LABELS[stage]} <span className="text-muted-foreground text-xs tabular-nums">{cards.length}</span>
+              {ONBOARDING_STAGE_LABELS[stage]} <span className="text-muted-foreground text-xs tabular-nums">{inStage.length}</span>
             </h2>
-            {cards.map((c) => (
+            {inStage.map((c) => (
               <BoardCard key={c.scribeId} c={c} />
             ))}
+            {!inStage.length && <p className="text-muted-foreground px-1 text-xs">Drag a card here</p>}
           </section>
         );
       })}
@@ -117,12 +166,21 @@ function BoardCard({ c }: { c: OnboardingCard }) {
   const toast = useToast();
   const move = useAct((stage: OnboardingStage | null) => put(`/api/people/scribes/${c.scribeId}/onboarding`, { stage }), ["scribe"]);
   return (
-    <Card className="py-0">
+    <Card
+      className="py-0 pointer-fine:cursor-grab active:cursor-grabbing"
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.setData("text/x-roster-scribe", c.scribeId);
+        e.dataTransfer.effectAllowed = "move";
+      }}
+    >
       <CardContent className="space-y-1.5 px-3 py-2.5">
-        <div className="text-sm font-medium">{c.name}</div>
+        <Link to={`/scribes/${c.scribeId}`} className="text-sm font-medium hover:underline">
+          {c.name}
+        </Link>
         <div className="flex flex-wrap gap-inner">
           {c.stalled && (
-            <Badge variant="warning">
+            <Badge variant="attention">
               <AlertTriangle /> {c.daysInStage}&nbsp;days here
             </Badge>
           )}
@@ -135,7 +193,7 @@ function BoardCard({ c }: { c: OnboardingCard }) {
           {!c.stalled && c.daysInStage != null ? ` · ${c.daysInStage} d in stage` : ""}
         </div>
         <NativeSelect
-          aria-label={`Move ${c.name}`}
+          aria-label={`Stage for ${c.name}`}
           value={c.stage}
           onChange={(e) => move.mutate((e.target.value || null) as OnboardingStage | null, { onError: (err) => toast(errText(err)) })}
           className="h-8 text-xs"
@@ -169,32 +227,23 @@ function RequirementsDue() {
       </p>
       {!due.length ? (
         <Card>
-          <EmptyState icon={BadgeCheck} title="Everyone is up to date" />
+          <EmptyState icon={BadgeCheck} title="No requirements due">Badges, trainings and documents show up here before they expire.</EmptyState>
         </Card>
       ) : (
         <Card className="py-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Scribe</TableHead>
-                <TableHead>Requirement</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Expires</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {due.map((r) => (
-                <TableRow key={`${r.scribeId}-${r.typeId}`}>
-                  <TableCell className="font-medium">{r.scribeName}</TableCell>
-                  <TableCell>{r.name}</TableCell>
-                  <TableCell>
-                    <Badge variant={REQ_VARIANT[r.state]}>{REQUIREMENT_STATE_LABELS[r.state]}</Badge>
-                  </TableCell>
-                  <TableCell className="tabular-nums">{r.expiresOn ? formatDay(r.expiresOn) : "–"}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <DataTable
+            label="Requirements due"
+            rows={due}
+            getRowId={(r) => `${r.scribeId}-${r.typeId}`}
+            rowHref={(r) => `/scribes/${r.scribeId}`}
+            defaultSort={{ id: "expires", dir: "asc" }}
+            columns={[
+              { id: "scribe", header: "Scribe", sortValue: (r) => r.scribeName, cell: (r) => <span className="font-medium">{r.scribeName}</span> },
+              { id: "req", header: "Requirement", sortValue: (r) => r.name, cell: (r) => r.name },
+              { id: "state", header: "Status", sortValue: (r) => r.state, cell: (r) => <Badge variant={REQ_VARIANT[r.state]}>{REQUIREMENT_STATE_LABELS[r.state]}</Badge> },
+              { id: "expires", header: "Expires", sortValue: (r) => r.expiresOn, cell: (r) => (r.expiresOn ? formatDay(r.expiresOn) : "–") },
+            ]}
+          />
         </Card>
       )}
     </div>
@@ -215,8 +264,8 @@ function Offboarding() {
   if (!q.data?.length)
     return (
       <Card>
-        <EmptyState icon={LogOut} title="Nobody is leaving">
-          A checklist starts here when a scribe's Last Day Available is confirmed.
+        <EmptyState icon={LogOut} title="No departures">
+          A checklist starts here when a scribe's last day available is confirmed.
         </EmptyState>
       </Card>
     );
@@ -233,10 +282,8 @@ function Offboarding() {
             <ul className="space-y-1.5">
               {o.items.map((i) => (
                 <li key={i.key} className="flex items-center gap-stack text-sm">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     id={`ob-${o.scribeId}-${i.key}`}
-                    className="accent-primary size-4"
                     checked={!!i.doneAt}
                     onChange={(e) => tick.mutate({ scribeId: o.scribeId, key: i.key, done: e.target.checked }, { onError: (err) => toast(errText(err)) })}
                   />
@@ -294,7 +341,7 @@ function Retention() {
       <p className="text-sm">Hours dropping and more dropped shifts, time off or call-outs often come before a resignation. A check-in now can help.</p>
       {!q.data?.length ? (
         <Card>
-          <EmptyState icon={BadgeCheck} title="Nobody stands out right now" />
+          <EmptyState icon={BadgeCheck} title="No scribes to check in with">Scribes whose hours drop or who drop more shifts show up here.</EmptyState>
         </Card>
       ) : (
         <div className="space-y-2">
@@ -309,7 +356,7 @@ function Retention() {
                     ))}
                   </ul>
                 </div>
-                <Badge variant={r.level === "high" ? "destructive" : "warning"}>{r.level === "high" ? "High" : "Watch"}</Badge>
+                <Badge variant={r.level === "high" ? "attention" : "secondary"}>{r.level === "high" ? "High" : "Watch"}</Badge>
               </CardContent>
             </Card>
           ))}

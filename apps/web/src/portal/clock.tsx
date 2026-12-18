@@ -1,17 +1,20 @@
 /**
- * Clock in and out in the scribe portal (workstream 7, docs/adr/0019). Shows the shift I can clock
- * now, and "Clock in for something else" for clock-in types with no shift (staff meetings,
- * compliance training, precharting). The phone's location is asked for only when the site has one
- * and the setting checks it; Roster keeps only the distance.
+ * Clock in and out in the scribe portal (workstream 7, docs/adr/0019). From 30 minutes before a
+ * shift, one large "Clock in for Dr. Lin, 8:00 AM" button leads the schedule (PRT3); after the tap a
+ * full confirmation shows the time and Site, buzzes the phone and offers Undo for a minute (PRT4).
+ * "Clock in for something else" covers clock-in types with no shift (staff meetings, compliance
+ * training, precharting). The phone's location is asked for only when the site has one and the
+ * setting checks it; Roster keeps only the distance.
  */
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
-import { Clock, LogIn, LogOut, MapPin } from "lucide-react";
+import { CheckCircle2, ChevronDown, Clock, LogIn, LogOut, MapPin, Undo2 } from "lucide-react";
 import type { ClockInput, PortalClockShift } from "@scribe-ops/shared";
 import { useToast } from "@/components/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { ApiError } from "@/lib/api";
@@ -31,29 +34,132 @@ function position(): Promise<ClockInput> {
   });
 }
 
-export function ClockCard() {
+/** The shift to put the big Clock in (or Clock out) button on: from 30 minutes before it starts until I clock out. */
+export function useHeroClock(): PortalClockShift | null {
+  const on = useFlag("attendance");
+  const q = usePortalClock(on);
+  const now = useMinute();
+  if (!on || !q.data) return null;
+  return q.data.shifts.find((s) => !s.clockOutAt && (s.clockInAt || now >= Date.parse(s.startsAt) - 30 * 60_000)) ?? null;
+}
+
+function useMinute() {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(t);
+  }, []);
+  return now;
+}
+
+/** Other clockable shifts and "Clock in for something else" (the hero shift has its own button). */
+export function ClockCard({ heroId }: { heroId?: string | null }) {
   const on = useFlag("attendance");
   const q = usePortalClock(on);
   const t = useT();
   const card = useRef<HTMLDivElement>(null);
-  const shown = !!q.data && (q.data.shifts.length > 0 || q.data.freeCodes.length > 0 || q.data.free.some((f) => !f.clockOutAt));
-  useClockShortcut(on && !!q.data, shown, card);
-  if (!on || !q.data) return null;
-  const { shifts, freeCodes, free } = q.data;
-  const openFree = free.find((f) => !f.clockOutAt);
-  if (!shown) return null;
+  const shifts = (q.data?.shifts ?? []).filter((s) => s.shiftId !== heroId);
+  const openFree = q.data?.free.find((f) => !f.clockOutAt);
+  const freeCodes = q.data?.freeCodes ?? [];
+  const shown = !!q.data && (shifts.length > 0 || freeCodes.length > 0 || !!openFree);
+  useClockShortcut(on && !!q.data, shown || !!heroId, card);
+  if (!on || !q.data || !shown) return null;
   return (
-    <Card ref={card} id="clock" tabIndex={-1} className="border-brand/40 scroll-mt-20 py-0 outline-none">
+    <Card ref={card} id="clock" tabIndex={-1} className="scroll-mt-20 py-0 outline-none">
       <CardContent className="space-y-3 px-4 py-3">
-        <div className="flex items-center gap-stack text-sm font-semibold">
-          <Clock className="text-link size-4" aria-hidden /> {t("Clock in and out")}
-        </div>
+        {shifts.length > 0 && (
+          <div className="flex items-center gap-stack text-sm font-semibold">
+            <Clock className="text-link size-4" aria-hidden /> {t("Clock in and out")}
+          </div>
+        )}
         {shifts.map((s) => (
           <ShiftClock key={s.shiftId} s={s} />
         ))}
-        {openFree ? <FreeOut id={openFree.id} name={openFree.timeCodeName} since={openFree.clockInAt} divided={shifts.length > 0} /> : freeCodes.length > 0 && <FreeIn divided={shifts.length > 0} />}
+        {openFree ? (
+          <FreeOut id={openFree.id} name={openFree.timeCodeName} since={openFree.clockInAt} divided={shifts.length > 0} />
+        ) : (
+          freeCodes.length > 0 && <FreeIn divided={shifts.length > 0} />
+        )}
       </CardContent>
     </Card>
+  );
+}
+
+/** PRT3: one large button at shift time. */
+export function ClockHero({ s }: { s: PortalClockShift }) {
+  const locale = useLocale();
+  const { tap, busy, locating, confirm, setConfirm } = useClockTap(s);
+  const time = (iso: string) => fmtTime(locale, iso, s.timezone);
+  return (
+    <div id="clock" className="space-y-1.5">
+      {s.clockInAt ? (
+        <Button size="lg" variant="outline" className="h-14 w-full text-base" disabled={busy} onClick={() => tap("out")}>
+          <LogOut /> Clock out of {s.providerName}
+        </Button>
+      ) : (
+        <Button size="lg" className="h-14 w-full text-base" disabled={busy} onClick={() => tap("in")}>
+          <LogIn /> {locating ? "Finding you…" : `Clock in for ${s.providerName}, ${time(s.startsAt)}`}
+        </Button>
+      )}
+      <p className="text-muted-foreground text-center text-xs">
+        {s.clockInAt
+          ? `In at ${time(s.clockInAt)}. Shift ends at ${time(s.endsAt)}.`
+          : s.earlyFlag
+            ? "This is earlier than usual, so your Chief Scribe will see it flagged as early."
+            : s.siteHasLocation
+              ? "Your location is checked once when you tap."
+              : `${s.siteName} · until ${time(s.endsAt)}`}
+      </p>
+      {confirm && <ClockedIn s={s} at={confirm} onClose={() => setConfirm(null)} />}
+    </div>
+  );
+}
+
+/** PRT4: a full confirmation after clocking in, with Undo for one minute. */
+function ClockedIn({ s, at, onClose }: { s: PortalClockShift; at: { time: string; note: string | null } ; onClose: () => void }) {
+  const locale = useLocale();
+  const toast = useToast();
+  const onError = useClockError();
+  const undo = useAct(() => post(`/api/portal/clock/shifts/${s.shiftId}/undo`), ["shift"]);
+  const [left, setLeft] = useState(60);
+  useEffect(() => {
+    navigator.vibrate?.(80);
+    const t = setInterval(() => setLeft((n) => Math.max(0, n - 1)), 1000);
+    return () => clearInterval(t);
+  }, []);
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()} dirty={false} className="sm:max-w-sm" aria-labelledby="clocked-in-title">
+      <DialogHeader className="items-center text-center">
+        <CheckCircle2 className="text-success size-12" aria-hidden />
+        <DialogTitle id="clocked-in-title" className="text-xl">
+          Clocked in at {fmtTime(locale, at.time, s.timezone)}
+        </DialogTitle>
+        <DialogDescription>
+          {s.siteName} · {s.providerName}
+        </DialogDescription>
+      </DialogHeader>
+      {at.note && <p className="text-center text-sm">{at.note}</p>}
+      <DialogFooter>
+        {left > 0 && (
+          <Button
+            variant="ghost"
+            loading={undo.isPending}
+            onClick={() =>
+              undo.mutate(undefined, {
+                onSuccess: () => {
+                  toast("Clock-in taken back.");
+                  onClose();
+                },
+                onError,
+              })
+            }
+          >
+            <Undo2 /> Undo ({left}s)
+          </Button>
+        )}
+        <Button onClick={onClose}>Done</Button>
+      </DialogFooter>
+    </Dialog>
   );
 }
 
@@ -82,13 +188,17 @@ function useClockError() {
   return (e: unknown) => toast((e instanceof ApiError ? (e.body as { message?: string } | null)?.message : null) ?? t("Couldn't clock you. Try again."));
 }
 
-function ShiftClock({ s }: { s: PortalClockShift }) {
+function useClockTap(s: PortalClockShift) {
   const t = useT();
-  const locale = useLocale();
   const toast = useToast();
   const onError = useClockError();
   const [locating, setLocating] = useState(false);
-  const act = useAct(({ dir, body }: { dir: "in" | "out"; body: ClockInput }) => post<{ farFromSite?: boolean; status?: string }>(`/api/portal/clock/shifts/${s.shiftId}/${dir}`, body), ["shift"]);
+  const [confirm, setConfirm] = useState<{ time: string; note: string | null } | null>(null);
+  const act = useAct(
+    ({ dir, body }: { dir: "in" | "out"; body: ClockInput }) =>
+      post<{ farFromSite?: boolean; status?: string; clockInAt?: string; lateMinutes?: number }>(`/api/portal/clock/shifts/${s.shiftId}/${dir}`, body),
+    ["shift"],
+  );
   const tap = async (dir: "in" | "out") => {
     let body: ClockInput = {};
     if (s.siteHasLocation) {
@@ -99,12 +209,24 @@ function ShiftClock({ s }: { s: PortalClockShift }) {
     act.mutate(
       { dir, body },
       {
-        onSuccess: (r) =>
-          toast(dir === "in" ? (r.farFromSite ? t("Clocked in. You seem far from the site, so your chief will see a note.") : r.status === "late" ? t("Clocked in late.") : t("Clocked in.")) : t("Clocked out.")),
+        onSuccess: (r) => {
+          if (dir === "out") return toast(t("Clocked out."));
+          setConfirm({
+            time: r.clockInAt ?? new Date().toISOString(),
+            note: r.farFromSite ? "You seem far from the site, so your chief will see a note." : r.status === "late" ? "Marked late." : null,
+          });
+        },
         onError,
       },
     );
   };
+  return { tap, busy: act.isPending || locating, locating, confirm, setConfirm };
+}
+
+function ShiftClock({ s }: { s: PortalClockShift }) {
+  const t = useT();
+  const locale = useLocale();
+  const { tap, busy, locating, confirm, setConfirm } = useClockTap(s);
   const time = (iso: string) => fmtTime(locale, iso, s.timezone);
   return (
     <div className="flex flex-wrap items-center justify-between gap-stack">
@@ -119,7 +241,7 @@ function ShiftClock({ s }: { s: PortalClockShift }) {
           {s.clockOutAt ? ` · ${t("Out at {time}", { time: time(s.clockOutAt) })}` : ""}
         </div>
         {s.earlyFlag && (
-          <div className="text-warning-foreground text-xs">{t("This is earlier than usual, so your chief scribe will see it flagged as early.")}</div>
+          <div className="text-warning-foreground text-xs">{t("This is earlier than usual, so your Chief Scribe will see it flagged as early.")}</div>
         )}
         {s.siteHasLocation && !s.clockOutAt && (
           <div className="text-muted-foreground flex items-center gap-inner text-xs">
@@ -130,14 +252,15 @@ function ShiftClock({ s }: { s: PortalClockShift }) {
       {s.clockOutAt ? (
         <Badge variant="done">{t("Done")}</Badge>
       ) : s.clockInAt ? (
-        <Button size="sm" variant="outline" disabled={act.isPending || locating} onClick={() => tap("out")}>
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => tap("out")}>
           <LogOut /> {t("Clock out")}
         </Button>
       ) : (
-        <Button size="sm" disabled={act.isPending || locating} onClick={() => tap("in")}>
+        <Button size="sm" disabled={busy} onClick={() => tap("in")}>
           <LogIn /> {locating ? t("Finding you…") : t("Clock in")}
         </Button>
       )}
+      {confirm && <ClockedIn s={s} at={confirm} onClose={() => setConfirm(null)} />}
     </div>
   );
 }
@@ -159,10 +282,10 @@ function FreeIn({ divided }: { divided: boolean }) {
       <div className="flex flex-wrap items-end gap-stack">
         <div className="max-w-full space-y-1">
           <Label htmlFor="free-code" className="sr-only">
-            {t("What for")}
+            {t("Reason")}
           </Label>
           <NativeSelect id="free-code" value={code} onChange={(e) => (setCode(e.target.value), setProvider(""))} className="w-52 max-w-full">
-            <option value="">{t("What for…")}</option>
+            <option value="">{t("Choose a reason")}</option>
             {codes.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -176,7 +299,7 @@ function FreeIn({ divided }: { divided: boolean }) {
               {t("Provider")}
             </Label>
             <NativeSelect id="free-provider" value={provider} onChange={(e) => setProvider(e.target.value)} className="w-48 max-w-full">
-              <option value="">{chosen.providerIds.length ? t("Which provider…") : t("No provider")}</option>
+              <option value="">{chosen.providerIds.length ? t("Choose a provider") : t("No provider")}</option>
               {providers.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}

@@ -39,7 +39,7 @@ export function ScribeSummaryButton({ scribeId, name }: { scribeId: string; name
         {state.data && <p className="text-sm leading-relaxed">{state.data.text}</p>}
         {state.data && (
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => navigator.clipboard.writeText(state.data!.text).then(() => toast("Copied"))}>
+            <Button type="button" variant="outline" onClick={() => navigator.clipboard.writeText(state.data!.text).then(() => toast("Summary copied."))}>
               <Copy /> Copy
             </Button>
           </DialogFooter>

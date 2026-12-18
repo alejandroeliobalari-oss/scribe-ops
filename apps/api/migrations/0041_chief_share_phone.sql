@@ -1,0 +1,1 @@
+ALTER TABLE `notification_prefs` ADD `share_phone` integer DEFAULT false NOT NULL;

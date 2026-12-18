@@ -14,6 +14,7 @@ import {
   type HandoverInput,
   type HandoverPart,
   type HandoverPreview,
+  type DataHealthCheck,
   type SettingsChangeView,
 } from "@scribe-ops/shared";
 import { EmptyState, QueryError } from "@/components/empty-state";
@@ -26,6 +27,7 @@ import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMe } from "@/lib/auth";
 import { errorMessage, formatDateTime } from "@/features/directory/shared";
@@ -61,8 +63,39 @@ function Loading() {
 
 // ---- Data health (LIV2) ------------------------------------------------------------
 
+/**
+ * DAT11: the most serious problems first. Missing Divisions and regular scribes change who sees
+ * or covers shifts; missing contact details and map pins only make work slower.
+ */
+const SERIOUSNESS: Record<DataHealthCheck, number> = {
+  provider_no_division: 0,
+  pattern_no_scribe: 1,
+  provider_no_email: 2,
+  scribe_no_phone: 3,
+  scribe_no_personal_email: 4,
+  site_no_map_pin: 5,
+  site_no_address: 6,
+};
+const SERIOUS = new Set<DataHealthCheck>(["provider_no_division", "pattern_no_scribe"]);
+
+/** "3 of 7 fixed": counts against the most problems seen in the last 14 days on this device. */
+function useFixedProgress(total: number | undefined) {
+  const KEY = "roster.dataHealth.baseline";
+  if (total === undefined) return null;
+  let base = { total, at: Date.now() };
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) ?? "null") as { total: number; at: number } | null;
+    if (saved && saved.total >= total && Date.now() - saved.at < 14 * 86_400_000 && total > 0) base = saved;
+    if (!saved || saved.total !== base.total || saved.at !== base.at) localStorage.setItem(KEY, JSON.stringify(base));
+  } catch {
+    /* private mode */
+  }
+  return { fixed: base.total - total, of: base.total };
+}
+
 export function DataHealthSection() {
   const q = useDataHealth();
+  const progress = useFixedProgress(q.data?.total);
   return (
     <section className="space-y-3" aria-labelledby="data-health-h">
       <SectionHeader
@@ -76,20 +109,33 @@ export function DataHealthSection() {
       ) : q.isError ? (
         <QueryError onRetry={() => q.refetch()} />
       ) : q.data!.total === 0 ? (
-        <Card>
-          <EmptyState icon={CheckCircle2} title="Nothing missing">Every provider has a Division, every regular schedule has a scribe, and contact details and Site addresses are filled in.</EmptyState>
+        <Card className="border-success/40 bg-success/5 [&_[data-slot=empty-state]_svg]:text-success">
+          <EmptyState icon={CheckCircle2} title="All clear">Every provider has a division, every regular schedule has a scribe, and contact details and site addresses are filled in.</EmptyState>
         </Card>
       ) : (
         <div className="space-y-3">
+          {progress && progress.of > 0 && (
+            <Progress
+              label={progress.fixed ? `${n(progress.fixed)} of ${n(progress.of)} fixed` : `${n(q.data!.total)} to fix`}
+              value={progress.fixed}
+              max={progress.of}
+              tone="success"
+              className="max-w-form"
+            />
+          )}
           {q.data!.groups
             .filter((g) => g.count > 0)
+            .sort((a, b) => SERIOUSNESS[a.check] - SERIOUSNESS[b.check])
             .map((g) => (
               <Card key={g.check} className="gap-0 py-0">
                 <details className="group">
                   <summary className="flex cursor-pointer list-none items-start gap-stack px-4 py-3">
                     <AlertTriangle className="text-warning-foreground mt-0.5 size-4 shrink-0" aria-hidden />
                     <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-medium">{g.title}</span>
+                      <span className="block text-sm font-medium">
+                        {g.title}
+                        {SERIOUS.has(g.check) && <span className="text-status-open-foreground ml-2 text-xs font-semibold">Fix first</span>}
+                      </span>
                       <span className="text-muted-foreground block text-xs">{g.why}</span>
                     </span>
                     <Badge variant="warning">{n(g.count)}</Badge>
@@ -297,7 +343,7 @@ export function AccessReviewSection() {
       <SectionHeader
         id="access-h"
         title={v ? `Access review ${v.quarter.replace("-", " ")}` : "Access review"}
-        description="Once a quarter, check that every manager still needs their role and Divisions. Keep or remove each one."
+        description="Once a quarter, check that every manager still needs their role and divisions. Keep or remove each one."
         actions={v && (v.completedAt ? <Badge variant="success">Done {formatDateTime(v.completedAt)}</Badge> : <Badge variant="warning">{left} to review</Badge>)}
       />
       {q.isLoading ? (
@@ -407,7 +453,7 @@ export function HandoverSection() {
           <div className="grid gap-inner">
             <Label htmlFor="handover-from">From</Label>
             <NativeSelect id="handover-from" className="w-full" value={from} onChange={(e) => (setFrom(e.target.value), reset())}>
-              <NativeSelectOption value="">Pick a manager</NativeSelectOption>
+              <NativeSelectOption value="">Choose a manager</NativeSelectOption>
               {list.map((m) => (
                 <NativeSelectOption key={m.userId} value={m.userId}>
                   {m.name} · {ROLE_LABELS[m.role]}
@@ -418,7 +464,7 @@ export function HandoverSection() {
           <div className="grid gap-inner">
             <Label htmlFor="handover-to">To</Label>
             <NativeSelect id="handover-to" className="w-full" value={to} onChange={(e) => (setTo(e.target.value), reset())}>
-              <NativeSelectOption value="">Pick a manager</NativeSelectOption>
+              <NativeSelectOption value="">Choose a manager</NativeSelectOption>
               {list
                 .filter((m) => m.userId !== from)
                 .map((m) => (
@@ -491,13 +537,13 @@ export function HandoverSection() {
             <ul className="list-disc space-y-0.5 pl-5">
               {parts.includes("divisions") && (
                 <li>
-                  {preview.divisions.length ? `Divisions: ${preview.divisions.map((d) => d.name).join(", ")}` : "No Divisions to move"}
+                  {preview.divisions.length ? `Divisions: ${preview.divisions.map((d) => d.name).join(", ")}` : "No divisions to move"}
                   {preview.divisions.length > 0 &&
                     `, with ${preview.pending.pickups} pickup requests, ${preview.pending.timeOff} time-off requests and ${preview.pending.corrections} time card corrections waiting`}
-                  {preview.toSeesAll && preview.divisions.length > 0 && ` (${preview.to.name} already sees every Division)`}
+                  {preview.toSeesAll && preview.divisions.length > 0 && ` (${preview.to.name} already sees every division)`}
                 </li>
               )}
-              {parts.includes("tasks") && <li>{preview.tasks} open Tasks</li>}
+              {parts.includes("tasks") && <li>{preview.tasks} open tasks</li>}
               {parts.includes("rules") && <li>{preview.rules} automation rules</li>}
               {parts.includes("delegations") && <li>{preview.delegations} cover-when-away dates</li>}
             </ul>

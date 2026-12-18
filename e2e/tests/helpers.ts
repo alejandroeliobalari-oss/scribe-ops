@@ -28,21 +28,30 @@ export async function closeTour(page: Page) {
   await expect(skip).toBeHidden();
 }
 
-/** Closes the What's new panel (PLA6) if it opens for this person, so it does not cover the page. */
+/** Closes the What's new banner (PLA6, POR3) if it shows for this person, so screenshots start clean. */
 export async function closeWhatsNew(page: Page) {
-  const gotIt = page.getByRole("button", { name: "Got it" });
+  const close = page.getByRole("button", { name: "Close what's new" });
   try {
-    await gotIt.waitFor({ state: "visible", timeout: 3000 });
+    await close.waitFor({ state: "visible", timeout: 3000 });
   } catch {
     return;
   }
   await expectAccessible(page);
-  await gotIt.click();
-  await expect(gotIt).toBeHidden();
+  await close.click();
+  await expect(close).toBeHidden();
 }
 
 /** Fails on serious or critical WCAG 2.2 AA problems on the current page (PLA4). */
 export async function expectAccessible(page: Page) {
+  // Let fade-ins (toasts, menus) finish first: half-faded text reads as low contrast.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  );
   const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   const bad = result.violations
     .filter((v) => v.impact === "serious" || v.impact === "critical")

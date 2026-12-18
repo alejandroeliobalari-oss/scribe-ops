@@ -1,32 +1,108 @@
-/** Scribe portal: Open Shifts and other Scribes' Posted Shifts at my sites. */
-import { GraduationCap, Heart, Inbox, Lock, Zap } from "lucide-react";
+/**
+ * Scribe portal: Open Shifts and other Scribes' Posted Shifts at my sites.
+ * Each card shows its bonus, distance from home and precharted mark as chips (PRT7), with filters
+ * for Site and day. Shifts I can't take (an overlap, or a provider need I don't meet) fold into
+ * "Not available to you" at the end (POR8). The action sits at the bottom right of every card
+ * (POR9), Follow and "Take part of this shift" say what they do (PRT6), and once I've asked, the
+ * card shows what happens next (PRT8).
+ */
+import { useMemo, useState } from "react";
+import { Car, ChevronDown, GraduationCap, Heart, Inbox, Lock, Zap } from "lucide-react";
 import { preferenceFit, type PortalPickup, type ScribePreferences } from "@scribe-ops/shared";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { PageHeader } from "@/components/placeholder-page";
 import { ShiftWarnings } from "@/features/shifts/warnings";
-import { hasPerks, PostNote, ShiftPerks } from "@/features/shifts/perks";
+import { PostNote, ShiftPerks } from "@/features/shifts/perks";
 import { useToast } from "@/components/toast";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Field } from "@/components/ui/field";
+import { NativeSelect } from "@/components/ui/native-select";
+import { FilterSheet } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
+import { shiftDate } from "@/features/calendar/lib";
 import { fmtDay, fmtShiftWhen, useLocale, useT } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { portalError, usePickups, usePortalActions, useProfile } from "./api";
 import { FollowProviderButton, PartialPickupButton, PickupBadges } from "./shift-tools";
 
+/** Overlaps and unmet provider needs (language, gender) can't be picked up here. */
+const blocked = (s: PortalPickup) => s.warnings.some((w) => w.kind === "conflict" || w.kind === "needs");
+
 export function PickupPage() {
   const t = useT();
-  const locale = useLocale();
   useDocumentTitle(t("Pick up"));
-  const pickups = usePickups();
-  const profile = useProfile();
-  const actions = usePortalActions();
-  const error = portalError(actions.claim.error ?? actions.request.error ?? actions.withdrawRequest.error);
   return (
     <div className="space-y-4">
       <PageHeader title={t("Pick up shifts")} description={t("Open shifts, and shifts other scribes posted for someone to take.")} />
+      <PickupList />
+    </div>
+  );
+}
+
+/** The list of shifts I could pick up. `compact` is the second column of the schedule on a computer (PRT20). */
+export function PickupList({ compact }: { compact?: boolean }) {
+  const t = useT();
+  const locale = useLocale();
+  const pickups = usePickups();
+  const profile = useProfile();
+  const actions = usePortalActions();
+  const [site, setSite] = useState("");
+  const [day, setDay] = useState("");
+  const [draft, setDraft] = useState({ site: "", day: "" });
+  const error = portalError(actions.claim.error ?? actions.request.error ?? actions.withdrawRequest.error);
+  const all = pickups.data?.shifts ?? [];
+  const sites = useMemo(() => [...new Map(all.map((s) => [s.siteId, s.siteName])).entries()].sort((a, b) => a[1].localeCompare(b[1])), [all]);
+  const days = useMemo(() => [...new Set(all.map(shiftDate))].sort(), [all]);
+  const shown = all.filter((s) => (!site || s.siteId === site) && (!day || shiftDate(s) === day));
+  const open = shown.filter((s) => !blocked(s));
+  const unavailable = shown.filter(blocked);
+  const dayLabel = (d: string) => fmtDay(locale, d, { weekday: "short", month: "short", day: "numeric" });
+  const list = compact ? open.slice(0, 6) : open;
+
+  return (
+    <div className="space-y-3">
+      {!compact && all.length > 1 && (
+        <FilterSheet
+          onOpen={() => setDraft({ site, day })}
+          onApply={() => {
+            setSite(draft.site);
+            setDay(draft.day);
+          }}
+          onClear={() => {
+            setSite("");
+            setDay("");
+          }}
+          chips={[
+            ...(site ? [{ key: "site", label: sites.find(([id]) => id === site)?.[1] ?? "Site", onRemove: () => setSite("") }] : []),
+            ...(day ? [{ key: "day", label: dayLabel(day), onRemove: () => setDay("") }] : []),
+          ]}
+        >
+          <Field label="Site">
+            <NativeSelect value={draft.site} onChange={(e) => setDraft({ ...draft, site: e.target.value })}>
+              <option value="">Any site</option>
+              {sites.map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+          <Field label="Day">
+            <NativeSelect value={draft.day} onChange={(e) => setDraft({ ...draft, day: e.target.value })}>
+              <option value="">Any day</option>
+              {days.map((d) => (
+                <option key={d} value={d}>
+                  {dayLabel(d)}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+        </FilterSheet>
+      )}
       {error && (
         <Alert variant="destructive">
           <AlertDescription>{t(error)}</AlertDescription>
@@ -46,26 +122,43 @@ export function PickupPage() {
               {t("Talk to your admin if you have questions.")}
             </EmptyState>
           )}
-          {pickups.data && !pickups.data.blocked && pickups.data.shifts.length === 0 && (
-            <EmptyState icon={Inbox} title={t("Nothing to pick up right now")}>
-              {t("New shifts show up here as soon as they open.")}
+          {pickups.data && !pickups.data.blocked && open.length === 0 && (
+            <EmptyState icon={Inbox} title={shown.length < all.length ? "No shifts match these filters" : t("No shifts to pick up right now")}>
+              {shown.length < all.length ? "Clear a filter to see more." : t("New shifts show up here as soon as they open.")}
             </EmptyState>
           )}
-          {pickups.data?.shifts.map((s) => <Row key={s.id} shift={s} actions={actions} prefs={profile.data?.preferences} />)}
+          {list.map((s) => (
+            <Row key={s.id} shift={s} actions={actions} prefs={profile.data?.preferences} compact={compact} />
+          ))}
         </CardContent>
       </Card>
+      {compact && open.length > list.length && <p className="text-muted-foreground text-xs">{open.length - list.length} more under Pick up.</p>}
+      {!compact && unavailable.length > 0 && (
+        <details className="group rounded-card border">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-stack px-4 text-sm font-medium">
+            Not available to you ({unavailable.length})
+            <ChevronDown className="text-muted-foreground size-4 transition-transform duration-fast group-open:rotate-180" aria-hidden />
+          </summary>
+          <div className="divide-y border-t">
+            {unavailable.map((s) => (
+              <Row key={s.id} shift={s} actions={actions} prefs={profile.data?.preferences} />
+            ))}
+          </div>
+        </details>
+      )}
     </div>
   );
 }
 
-function Row({ shift: s, actions, prefs }: { shift: PortalPickup; actions: ReturnType<typeof usePortalActions>; prefs?: ScribePreferences }) {
+function Row({ shift: s, actions, prefs, compact }: { shift: PortalPickup; actions: ReturnType<typeof usePortalActions>; prefs?: ScribePreferences; compact?: boolean }) {
   const t = useT();
   const locale = useLocale();
   const fit = prefs ? preferenceFit(prefs, s) : null;
+  const no = blocked(s);
   return (
-    <div className="flex flex-wrap items-center justify-between gap-stack px-4 py-3">
+    <div className="space-y-2 px-4 py-3">
       <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-stack font-medium tabular-nums">
+        <div className="flex flex-wrap items-center gap-x-stack gap-y-1 font-medium tabular-nums">
           {fmtShiftWhen(locale, s)}
           {s.postedBy ? (
             s.forTimeOff ? (
@@ -92,20 +185,55 @@ function Row({ shift: s, actions, prefs }: { shift: PortalPickup; actions: Retur
         <div className="text-muted-foreground text-xs">
           {s.providerName} · {s.siteName}
         </div>
-        {hasPerks(s) && (
-          <div className="mt-1.5 flex flex-wrap gap-inner">
-            <ShiftPerks s={s} personalFrom={s.postedBy?.name} />
-          </div>
-        )}
+        <div className="mt-1.5 flex flex-wrap gap-inner empty:hidden">
+          <ShiftPerks s={s} personalFrom={s.postedBy?.name} />
+          {s.commuteMiles != null && (
+            <Badge variant="outline" title="Straight-line distance from your home ZIP code">
+              <Car /> {Math.max(1, Math.round(s.commuteMiles))} mi from home
+            </Badge>
+          )}
+        </div>
         <PostNote note={s.postNote} />
         <ShiftWarnings warnings={s.warnings} className="mt-1.5" />
+        {s.myRequest?.status === "pending" && <RequestSteps />}
       </div>
-      <div className="flex max-w-full shrink-0 flex-wrap items-center justify-end gap-inner">
-        <FollowProviderButton shift={s} />
-        {!s.myRequest && <PartialPickupButton shift={s} disabled={s.warnings.some((w) => w.kind === "conflict" || w.kind === "needs")} />}
-        <PickupAction shift={s} actions={actions} />
-      </div>
+      {!compact && (
+        <div className={cn("flex flex-wrap items-center justify-end gap-inner", no && "opacity-90")}>
+          <FollowProviderButton shift={s} />
+          {!s.myRequest && <PartialPickupButton shift={s} disabled={no} />}
+          <PickupAction shift={s} actions={actions} />
+        </div>
+      )}
+      {compact && (
+        <div className="flex justify-end">
+          <PickupAction shift={s} actions={actions} />
+        </div>
+      )}
     </div>
+  );
+}
+
+/** PRT8: what happens after Request, with the current step marked. */
+function RequestSteps() {
+  const steps = ["Requested", "Your chief decides", "You're told by email"];
+  return (
+    <ol aria-label="What happens next" className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs">
+      {steps.map((x, i) => (
+        <li key={x} className="flex items-center gap-1.5" aria-current={i === 1 ? "step" : undefined}>
+          {i > 0 && <span aria-hidden className="text-muted-foreground">→</span>}
+          <span
+            className={cn(
+              "rounded-pill px-2 py-0.5",
+              i === 0 && "text-muted-foreground",
+              i === 1 && "selected font-medium",
+              i === 2 && "text-muted-foreground",
+            )}
+          >
+            {i === 0 ? `✓ ${x}` : x}
+          </span>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -114,37 +242,36 @@ export function PickupAction({ shift: s, actions }: { shift: PortalPickup; actio
   const toast = useToast();
   const t = useT();
   const req = s.myRequest;
-  // Overlaps and unmet provider needs (language, gender) can't be picked up here.
-  const conflict = s.warnings.some((w) => w.kind === "conflict" || w.kind === "needs");
+  const conflict = blocked(s);
   return s.fillMode === "first_claim" && (!s.postedBy || s.forTimeOff) ? (
-      <Button
-        size="sm"
-        disabled={conflict}
-        loading={actions.claim.isPending && actions.claim.variables === s.id}
-        onClick={() => actions.claim.mutate(s.id, { onSuccess: () => toast(t("It's yours. Check your email for the confirmation.")) })}
-      >
-        {s.forTimeOff ? t("Take shift") : t("Claim shift")}
+    <Button
+      size="sm"
+      disabled={conflict}
+      loading={actions.claim.isPending && actions.claim.variables === s.id}
+      onClick={() => actions.claim.mutate(s.id, { onSuccess: () => toast(t("It's yours. Check your email for the confirmation.")) })}
+    >
+      {s.forTimeOff ? t("Take shift") : t("Claim shift")}
+    </Button>
+  ) : req?.status === "pending" ? (
+    <div className="flex items-center gap-stack">
+      <Badge variant="requested">{t("Requested")}</Badge>
+      <Button size="sm" variant="ghost" loading={actions.withdrawRequest.isPending && actions.withdrawRequest.variables === req.id} onClick={() => actions.withdrawRequest.mutate(req.id)}>
+        {t("Withdraw")}
       </Button>
-    ) : req?.status === "pending" ? (
-      <div className="flex items-center gap-stack">
-        <Badge variant="requested">{t("Requested")}</Badge>
-        <Button size="sm" variant="ghost" loading={actions.withdrawRequest.isPending && actions.withdrawRequest.variables === req.id} onClick={() => actions.withdrawRequest.mutate(req.id)}>
-          {t("Withdraw")}
-        </Button>
-      </div>
-    ) : req?.status === "denied" ? (
-      <Badge variant="secondary" title={t("Your admin gave this shift to someone else")}>
-        {t("Not picked")}
-      </Badge>
-    ) : (
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={conflict}
-        loading={actions.request.isPending && actions.request.variables === s.id}
-        onClick={() => actions.request.mutate(s.id, { onSuccess: () => toast(t("Requested. You'll get an email if your admin gives it to you.")) })}
-      >
-        {t("Request shift")}
-      </Button>
-    );
+    </div>
+  ) : req?.status === "denied" ? (
+    <Badge variant="secondary" title={t("Your admin gave this shift to someone else")}>
+      {t("Not picked")}
+    </Badge>
+  ) : (
+    <Button
+      size="sm"
+      variant="outline"
+      disabled={conflict}
+      loading={actions.request.isPending && actions.request.variables === s.id}
+      onClick={() => actions.request.mutate(s.id, { onSuccess: () => toast("Requested. Your Chief Scribe decides, and you're told by email.") })}
+    >
+      {t("Request shift")}
+    </Button>
+  );
 }

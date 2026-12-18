@@ -32,6 +32,18 @@ async function addShifts(browser: Browser, shifts: NewShift[]) {
 }
 
 const hoursFromNow = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
+/**
+ * Up to half an hour ago, but never before midnight in New York: the shift has to fall on the
+ * Site's "today" (the emergency test below closes the Site for today), whenever the suite runs.
+ */
+function startedRecently(): string {
+  const [h, m] = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "numeric", hourCycle: "h23" })
+    .formatToParts(new Date())
+    .filter((p) => p.type === "hour" || p.type === "minute")
+    .map((p) => Number(p.value));
+  const sinceMidnight = ((h! % 24) * 60 + m!) * 60_000;
+  return new Date(Date.now() - Math.min(30 * 60_000, Math.max(0, sinceMidnight - 60_000))).toISOString();
+}
 function dayAt(days: number, hourUtc: number) {
   const d = new Date(Date.now() + days * 86_400_000);
   d.setUTCHours(hourUtc, 0, 0, 0);
@@ -52,7 +64,7 @@ test("a scribe follows a provider, asks for part of a shift, and says they're ru
     // An open shift to follow and take part of.
     { providerId: me.provider, siteId: me.siteId, scribeId: null, startsAt: dayAt(me.day, 13), endsAt: dayAt(me.day, 21) },
     // Their own shift that started half an hour ago, to say they're running late.
-    { providerId: me.provider, siteId: me.siteId, scribeId: me.scribeId, startsAt: hoursFromNow(-0.5), endsAt: hoursFromNow(3) },
+    { providerId: me.provider, siteId: me.siteId, scribeId: me.scribeId, startsAt: startedRecently(), endsAt: hoursFromNow(3) },
   ]);
 
   await signIn(page, me.email);
@@ -83,7 +95,7 @@ test("a scribe follows a provider, asks for part of a shift, and says they're ru
   await expectAccessible(page);
   await shot(page, "ws2-partial-pickup");
   await part.getByRole("button", { name: "Ask for these hours" }).click();
-  await expect(page.getByText(/If your chief scribe approves, that part is yours/)).toBeVisible();
+  await expect(page.getByText(/If your Chief Scribe approves, that part is yours/)).toBeVisible();
   await expect(page.getByText("Requested").first()).toBeVisible();
   await shot(page, "ws2-pickup-following");
 
@@ -126,11 +138,13 @@ test("a manager closes a site for today and the scribe reads it", async ({ page,
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Site", { exact: true }).selectOption("site_east");
   await dialog.getByLabel("Message", { exact: true }).fill("Power outage, the clinic is closed today. Please don't come in.");
-  await dialog.getByRole("checkbox").check();
+  // Round 3 CVG4: a preview of who is told comes before anything is sent.
+  await dialog.getByRole("button", { name: "Preview" }).click();
+  await expect(dialog.getByText("Who is told")).toBeVisible();
   await settle(page);
   await expectAccessible(page);
   await shot(page, "ws2-site-emergency-dialog");
-  await dialog.getByRole("button", { name: "Close site today" }).click();
+  await dialog.getByRole("button", { name: "Close site and send" }).click();
   await expect(page.getByText(/Closed for today\./)).toBeVisible();
   const list = page.getByRole("region", { name: "Site emergencies" });
   await expect(list.getByText("East Urgent Care")).toBeVisible();

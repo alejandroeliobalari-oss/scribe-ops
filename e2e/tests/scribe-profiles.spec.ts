@@ -21,13 +21,14 @@ test("chief scribes edit their own division's scribes and ask another division t
   await expect(page.getByRole("heading", { name: "Scribes" })).toBeVisible();
   await page.getByRole("row", { name: "Edit Sam Rivera" }).click();
   await page.getByLabel("Phone", { exact: true }).fill("555-0142");
-  await page.getByRole("button", { name: "Save changes" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Sam Rivera saved")).toBeVisible();
 
   await page.getByRole("row", { name: "Edit Alex Chen" }).click();
   await expect(page.getByText("Alex Chen is in South")).toBeVisible();
-  await expect(page.getByRole("checkbox", { name: "South" })).toBeDisabled();
   await page.getByLabel("Phone", { exact: true }).fill("555-0199");
+  await page.getByRole("tab", { name: "Work" }).click();
+  await expect(page.getByRole("checkbox", { name: "South" })).toBeDisabled();
   await page.getByLabel("Other languages").fill("Spanish");
   await page.waitForLoadState("networkidle");
   await expectAccessible(page);
@@ -71,6 +72,8 @@ test("chief scribes edit their own division's scribes and ask another division t
 
 test("scribes see a directory without personal details, and what's on file @phone", async ({ page }) => {
   await signIn(page, SCRIBE);
+  // The directory sits under Chat (PRT1).
+  await page.getByRole("link", { name: /^Chat/ }).click();
   await page.getByRole("link", { name: "Scribes", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Scribes" })).toBeVisible();
   await expect(page.getByText("taylor.kim@scribeamerica.com")).toBeVisible();

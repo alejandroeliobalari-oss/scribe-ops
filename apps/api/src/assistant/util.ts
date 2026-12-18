@@ -1,7 +1,9 @@
 /** Owned by workstream: AI assistant. Small date and label helpers. */
 
-/** Org-level default zone for "today" until orgs carry their own timezone. */
-export const ORG_TIMEZONE = "America/New_York";
+import { ORG_TIMEZONE } from "@scribe-ops/shared";
+
+/** Org-level default zone for "today" until orgs carry their own timezone (one rule app-wide, TDY3). */
+export { ORG_TIMEZONE };
 
 /** YYYY-MM-DD for `at` in `timeZone`. */
 export function dateIn(at: Date, timeZone = ORG_TIMEZONE): string {

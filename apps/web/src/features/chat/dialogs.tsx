@@ -157,7 +157,7 @@ export function ChannelDialog({ open, onOpenChange, channel }: { open: boolean; 
   const save = channel ? actions.editChannel : actions.createChannel;
   const notYours = (save.error as { status?: number } | null)?.status === 404;
   const error =
-    patientInfoMessage(save.error) ?? (notYours ? t("Pick one of your clients for this channel.") : save.error ? t("Couldn't save. Try again.") : null);
+    patientInfoMessage(save.error) ?? (notYours ? t("Choose one of your clients for this channel.") : save.error ? t("Couldn't save. Try again.") : null);
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const v = { name: name.trim(), description: description.trim() || null, managersOnly, clientId: clientId || null };
@@ -184,7 +184,7 @@ export function ChannelDialog({ open, onOpenChange, channel }: { open: boolean; 
     <Dialog open={open} onOpenChange={onOpenChange} aria-labelledby={titleId}>
       <form onSubmit={submit} className="grid gap-group">
         <DialogHeader>
-          <DialogTitle id={titleId}>{channel ? t("Channel settings") : t("New channel")}</DialogTitle>
+          <DialogTitle id={titleId}>{channel ? t("Channel settings") : t("Add channel")}</DialogTitle>
           <DialogDescription>{t("For a topic, like Tech support or Group events, so the home chats stay about shifts.")}</DialogDescription>
         </DialogHeader>
         <NoPatientInfo value={`${name} ${description}`} />
@@ -231,7 +231,7 @@ export function ChannelDialog({ open, onOpenChange, channel }: { open: boolean; 
             <span />
           )}
           <Button type="submit" loading={save.isPending} disabled={!name.trim()}>
-            {channel ? t("Save") : t("Create channel")}
+            {channel ? t("Save") : t("Add channel")}
           </Button>
         </DialogFooter>
       </form>
@@ -251,7 +251,7 @@ export function PinnedDialog({ channel, open, onOpenChange }: { channel: ChatCha
       </DialogHeader>
       <div className="-mx-1 max-h-[60svh] space-y-2 overflow-y-auto px-1">
         {pinned.isPending && <Skeleton className="h-16" />}
-        {pinned.data?.length === 0 && <EmptyState icon={Pin} title={t("Nothing pinned yet")} />}
+        {pinned.data?.length === 0 && <EmptyState icon={Pin} title={t("No pinned messages")} />}
         {pinned.data?.map((m) => (
           <div key={m.id} className="bg-muted/50 rounded-card border p-3">
             <p className="text-muted-foreground mb-1 text-xs font-medium">{m.authorName}</p>

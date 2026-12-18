@@ -16,7 +16,7 @@ const chief = { orgId: "org_a", userId: "usr_chief", name: "Chief North" };
 const NOW = new Date("2026-12-17T20:00:00Z");
 
 const notes = async (userId: string) =>
-  (await t.DB.prepare("SELECT kind, title, body, dedupe_key FROM notifications WHERE user_id = ? ORDER BY created_at").bind(userId).all<{ kind: string; title: string; body: string; dedupe_key: string }>()).results;
+  (await t.DB.prepare("SELECT kind, title, body, dedupe_key FROM notifications WHERE user_id = ? ORDER BY created_at, rowid").bind(userId).all<{ kind: string; title: string; body: string; dedupe_key: string }>()).results;
 
 beforeAll(async () => {
   t = await testD1();

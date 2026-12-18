@@ -3,10 +3,16 @@
  * - Attendance rules: early clock-in guard (TIM7), missing clock-out nudge (TIM2), attendance points (TIM5).
  * - Pay holidays (TIM4), also the busy dates for advance-notice reminders (OFF3).
  * - Time off planning: advance reminders (OFF3) and the Workday leave steps (OFF4).
+ * - Time card reminders before the pay period cutoff (moved from the Time cards page, CVG15).
  */
 import { useEffect, useState } from "react";
 import { CalendarPlus, Trash2 } from "lucide-react";
-import { EARLY_CLOCK_IN_LABELS, EARLY_CLOCK_IN_RULES, type AttendancePolicy, type TimeOffPlanning } from "@scribe-ops/shared";
+import { EARLY_CLOCK_IN_LABELS, EARLY_CLOCK_IN_RULES, type AttendancePolicy, type PayPeriodCutoff, type TimeCardSettings, type TimeOffPlanning } from "@scribe-ops/shared";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Checkbox } from "@/components/ui/checkbox";
+import { api, del, get } from "@/lib/api";
+import { useCan } from "@/lib/auth";
+import { liveKey } from "@/lib/live";
 import { NoPatientInfo } from "@/components/no-patient-info";
 import { useToast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
@@ -16,7 +22,6 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { del } from "@/lib/api";
 import { formatDay } from "@/features/calendar/lib";
 import { errText } from "@/features/people/scribe-panel";
 import { post, useAct } from "@/features/attendance/api";
@@ -80,7 +85,7 @@ export function AttendancePolicyCard() {
           )}
           <p className="text-muted-foreground text-xs">Excused absences don't count. Set a kind to 0 points to leave it out.</p>
         </div>
-        <Button onClick={() => save.mutate(p, { onSuccess: () => toast("Attendance rules saved"), onError: (e) => toast(errText(e)) })} loading={save.isPending}>
+        <Button onClick={() => save.mutate(p, { onSuccess: () => toast("Attendance rules saved."), onError: (e) => toast(errText(e)) })} loading={save.isPending}>
           Save
         </Button>
       </CardContent>
@@ -121,7 +126,7 @@ export function PayHolidaysCard() {
             size="sm"
             variant="secondary"
             loading={addUs.isPending}
-            onClick={() => addUs.mutate(year, { onSuccess: (r) => toast(r.added ? `Added ${r.added} US holidays for ${year}` : "They're all there already"), onError: (e) => toast(errText(e)) })}
+            onClick={() => addUs.mutate(year, { onSuccess: (r) => toast(r.added ? `Added ${r.added} US holidays for ${year}.` : "Those holidays are already on the list."), onError: (e) => toast(errText(e)) })}
           >
             <CalendarPlus /> Add US holidays for {year}
           </Button>
@@ -159,7 +164,7 @@ export function PayHolidaysCard() {
             <Input id="hol-name" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Day after Thanksgiving" />
           </div>
           <Button type="submit" variant="outline" disabled={!date || !name.trim()} loading={add.isPending}>
-            Add
+            Add holiday
           </Button>
         </form>
       </CardContent>
@@ -192,9 +197,85 @@ export function TimeOffPlanningCard() {
           <NoPatientInfo value={p.leaveSteps} />
           <Textarea id="plan-steps" rows={5} maxLength={1500} value={p.leaveSteps} onChange={(e) => setP({ ...p, leaveSteps: e.target.value })} />
         </div>
-        <Button onClick={() => save.mutate(p, { onSuccess: () => toast("Saved"), onError: (e) => toast(errText(e)) })} loading={save.isPending}>
+        <Button onClick={() => save.mutate(p, { onSuccess: () => toast("Leave plan saved."), onError: (e) => toast(errText(e)) })} loading={save.isPending}>
           Save
         </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
+const hm = (t: string) => new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).format(new Date(`2000-01-01T${t}:00Z`));
+
+const DAY_CHOICES = [
+  [3, "3 days before"],
+  [2, "2 days before"],
+  [1, "The day before"],
+  [0, "The day it closes"],
+] as const;
+
+/**
+ * Settings > Time card reminders (moved from the Time cards page, CVG15): when scribes who worked
+ * the pay period are reminded to send corrections before its 11:59 PM cutoff.
+ */
+export function TimeCardRemindersCard() {
+  const canEdit = useCan("settings");
+  const qc = useQueryClient();
+  const toast = useToast();
+  const q = useQuery({ queryKey: liveKey("time_card", "settings"), queryFn: () => get<TimeCardSettings & { period: PayPeriodCutoff }>("/api/time-cards/settings") });
+  const [f, setF] = useState<TimeCardSettings | null>(null);
+  useEffect(() => {
+    if (q.data) setF({ reminderDaysBefore: q.data.reminderDaysBefore, reminderHour: q.data.reminderHour });
+  }, [q.data]);
+  const save = useMutation({
+    mutationFn: (v: TimeCardSettings) => api<TimeCardSettings>("/api/time-cards/settings", { method: "PUT", body: JSON.stringify(v) }),
+    onSuccess: () => toast("Reminders saved."),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["time_card"] }),
+  });
+  if (!f) return null;
+  const toggle = (d: number, on: boolean) => setF({ ...f, reminderDaysBefore: on ? [...f.reminderDaysBefore, d] : f.reminderDaysBefore.filter((x) => x !== d) });
+  return (
+    <Card id="time-card-reminders" className="scroll-mt-6">
+      <CardHeader>
+        <CardTitle>Time card reminders</CardTitle>
+        <CardDescription>
+          Scribes who worked this pay period get a notification to send any corrections before 11:59 pm on its last day. The pay period itself is set in
+          Settings, under Time off rules.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form
+          className="space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            save.mutate(f);
+          }}
+        >
+          <fieldset className="space-y-1.5">
+            <legend className="mb-1 text-sm font-medium">Remind scribes</legend>
+            {DAY_CHOICES.map(([d, l]) => (
+              <Label key={d} className="flex min-h-11 items-center gap-stack font-normal">
+                <Checkbox disabled={!canEdit} checked={f.reminderDaysBefore.includes(d)} onChange={(e) => toggle(d, e.target.checked)} />
+                {l}
+              </Label>
+            ))}
+          </fieldset>
+          <div className="max-w-56 space-y-1">
+            <Label htmlFor="tc-hour">At</Label>
+            <NativeSelect id="tc-hour" className="w-full" disabled={!canEdit} value={f.reminderHour} onChange={(e) => setF({ ...f, reminderHour: Number(e.target.value) })}>
+              {Array.from({ length: 16 }, (_, i) => i + 6).map((h) => (
+                <option key={h} value={h}>
+                  {hm(`${String(h).padStart(2, "0")}:00`)} (Eastern)
+                </option>
+              ))}
+            </NativeSelect>
+          </div>
+          {canEdit && (
+            <Button type="submit" loading={save.isPending}>
+              Save
+            </Button>
+          )}
+        </form>
       </CardContent>
     </Card>
   );

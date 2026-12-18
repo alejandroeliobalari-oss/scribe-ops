@@ -14,7 +14,7 @@ export const PLACEHOLDERS = [
   { key: "shift.date", label: "Shift date", sample: "Tuesday, Jan 5" },
   { key: "shift.time", label: "Shift time", sample: "8:00 AM – 5:00 PM" },
   { key: "site.name", label: "Site name", sample: "North Clinic" },
-  { key: "booking.link", label: "Booking Link", sample: "https://app.example.com/book/abc123" },
+  { key: "booking.link", label: "Booking link", sample: "https://app.example.com/book/abc123" },
   { key: "scribe.lda", label: "Scribe LDA", sample: "Friday, Mar 12" },
   { key: "picked_up_by.name", label: "Scribe who picked up the shift", sample: "Jordan Lee" },
   { key: "admin.name", label: "Your name", sample: "Ale" },
@@ -88,8 +88,8 @@ export function formatShiftTimeRange(startIso: string, endIso: string, timeZone:
 /** Default text for the system templates. Seeded per org; the Admin can edit or reset them. */
 export const DEFAULT_SYSTEM_TEMPLATES: Record<EmailTemplateSystemKey, { name: string; subject: string; body: string; description: string }> = {
   provider_notice: {
-    name: "Provider Notice: scribe changed",
-    description: "Sent automatically to a Provider when the Scribe on their Shift changes.",
+    name: "Provider notice: scribe changed",
+    description: "Sent automatically to a provider when the scribe on their shift changes.",
     subject: "Scribe update for your shift on {{shift.date}}",
     body: `Hi {{provider.name}},
 
@@ -99,8 +99,8 @@ Thanks,
 {{admin.name}}`,
   },
   provider_unfilled: {
-    name: "Provider Notice: shift unfilled",
-    description: "Sent automatically to a Provider when their Shift has no Scribe.",
+    name: "Provider notice: shift unfilled",
+    description: "Sent automatically to a provider when their shift has no scribe.",
     subject: "Your shift on {{shift.date}} doesn't have a scribe yet",
     body: `Hi {{provider.name}},
 
@@ -110,8 +110,8 @@ Thanks,
 {{admin.name}}`,
   },
   shift_reminder: {
-    name: "Shift Reminder",
-    description: "Sent automatically to a Scribe's personal email the day before their Shift.",
+    name: "Shift reminder",
+    description: "Sent automatically to a scribe's personal email the day before their shift.",
     subject: "Reminder: your shift tomorrow at {{site.name}}",
     body: `Hi {{scribe.first_name}},
 
@@ -123,9 +123,9 @@ Thanks,
 {{admin.name}}`,
   },
   booking_invite: {
-    name: "Booking Link invite",
-    description: "Sent to a new Scribe with their Booking Link for an Intro Meeting.",
-    subject: "Welcome! Pick a time for our intro meeting",
+    name: "Booking link invite",
+    description: "Sent to a new scribe with their booking link for an intro meeting.",
+    subject: "Welcome! Choose a time for our intro meeting",
     body: `Hi {{scribe.first_name}},
 
 Welcome to the team! I'd like to set up a short intro meeting. Please pick a time that works for you here:
@@ -136,8 +136,8 @@ Thanks,
 {{admin.name}}`,
   },
   lda_request: {
-    name: "LDA Request",
-    description: "Sent automatically to ask a Scribe to confirm their Last Day Available.",
+    name: "LDA request",
+    description: "Sent automatically to ask a scribe to confirm their last day available.",
     subject: "Please confirm your last day available",
     body: `Hi {{scribe.first_name}},
 
@@ -150,7 +150,7 @@ Thanks,
   },
   pickup_confirmation: {
     name: "Pickup confirmation",
-    description: "Sent automatically to a Scribe's personal email when they get a shift they picked up in the scribe portal.",
+    description: "Sent automatically to a scribe's personal email when they get a shift they picked up in the scribe portal.",
     subject: "You're confirmed for {{shift.date}} at {{site.name}}",
     body: `Hi {{scribe.first_name}},
 
@@ -161,7 +161,7 @@ Thanks,
   },
   posted_shift_taken: {
     name: "Posted shift taken",
-    description: "Sent automatically to a Scribe when another Scribe takes the shift they posted for pickup.",
+    description: "Sent automatically to a scribe when another scribe takes the shift they posted for pickup.",
     subject: "Your shift on {{shift.date}} was picked up",
     body: `Hi {{scribe.first_name}},
 
@@ -172,7 +172,7 @@ Thanks,
   },
   provider_weekly_preview: {
     name: "Provider weekly preview",
-    description: "Sent automatically each week to every Provider with Shifts next week, naming their Scribes.",
+    description: "Sent automatically each week to every provider with shifts next week, naming their scribes.",
     subject: "Your scribes for {{week.range}}",
     body: `Hi {{provider.name}},
 
@@ -258,6 +258,26 @@ export const EmailSettingsInput = z.object({
 });
 export type EmailSettingsInput = z.infer<typeof EmailSettingsInput>;
 
+/** CHT9: how much each template is used: last send and sends since the start of this month. */
+export const TemplateStats = z.object({
+  templateId: z.string(),
+  lastSentAt: z.string().nullable(),
+  sentThisMonth: z.number(),
+});
+export type TemplateStats = z.infer<typeof TemplateStats>;
+
+/**
+ * CHT9: the Settings > Email switch that turns each automatic email on or off. Automatic emails
+ * not listed here have no switch of their own (they go out when you act, e.g. a Booking Link).
+ */
+export const SYSTEM_TEMPLATE_SWITCH: Partial<Record<EmailTemplateSystemKey, "providerNoticesOn" | "shiftRemindersOn" | "pickupEmailsOn">> = {
+  provider_notice: "providerNoticesOn",
+  provider_unfilled: "providerNoticesOn",
+  shift_reminder: "shiftRemindersOn",
+  pickup_confirmation: "pickupEmailsOn",
+  posted_shift_taken: "pickupEmailsOn",
+};
+
 export const EmailStatus = z.object({
   google: z
     .object({ email: z.string(), scopes: z.array(z.string()), missingScopes: z.array(z.string()), connectedAt: z.string() })
@@ -322,6 +342,8 @@ export const PublicBooking = z.object({
   /** Free slot start times (ISO, UTC). Empty when booked or the calendar is not connected. */
   slots: z.array(z.string()),
   calendarConnected: z.boolean(),
+  /** Who runs the meeting (PUB8). */
+  hostName: z.string().nullable().optional(),
 });
 export type PublicBooking = z.infer<typeof PublicBooking>;
 

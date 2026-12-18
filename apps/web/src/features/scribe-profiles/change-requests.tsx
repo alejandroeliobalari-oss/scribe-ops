@@ -4,7 +4,7 @@
  */
 import { useState } from "react";
 import { Link } from "react-router";
-import { ArrowRight, Check, Send, X } from "lucide-react";
+import { Check, Send, X } from "lucide-react";
 import type { ScribeChangeLine, ScribeChangeRequestView } from "@scribe-ops/shared";
 import { NoPatientInfo } from "@/components/no-patient-info";
 import { useToast } from "@/components/toast";
@@ -31,21 +31,40 @@ export function requestError(e: unknown): string {
   return errorMessage(e);
 }
 
-/** "Phone: None → 555-0123" as a small table. */
+/**
+ * PPL17: each change as Before and After side by side, the new value highlighted.
+ * Stacks on phones with the labels repeated.
+ */
 export function ChangeLines({ lines }: { lines: ScribeChangeLine[] }) {
   return (
-    <dl className="grid gap-inner text-sm">
-      {lines.map((l) => (
-        <div key={l.field} className="grid gap-x-stack sm:grid-cols-[9rem_minmax(0,1fr)]">
-          <dt className="text-muted-foreground">{l.label}</dt>
-          <dd className="flex min-w-0 flex-wrap items-center gap-inner">
-            <span className="text-muted-foreground line-through decoration-1">{l.from}</span>
-            <ArrowRight className="text-muted-foreground size-3.5 shrink-0" aria-label="becomes" />
-            <span className="font-medium">{l.to}</span>
-          </dd>
-        </div>
-      ))}
-    </dl>
+    <div className="rounded-control overflow-hidden border text-sm">
+      <div aria-hidden className="bg-muted/50 text-muted-foreground hidden grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)] gap-x-stack px-3 py-1.5 text-xs font-medium sm:grid">
+        <span>Field</span>
+        <span>Before</span>
+        <span>After</span>
+      </div>
+      <dl className="divide-y">
+        {lines.map((l) => (
+          <div key={l.field} className="grid gap-x-stack gap-y-0.5 px-3 py-2 sm:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)] sm:items-baseline">
+            <dt className="font-medium">{l.label}</dt>
+            <dd className="text-muted-foreground min-w-0 break-words">
+              <span className="sr-only">Before: </span>
+              <span className="text-xs sm:hidden" aria-hidden>
+                Before{" "}
+              </span>
+              <span className="line-through decoration-1">{l.from}</span>
+            </dd>
+            <dd className="min-w-0 break-words">
+              <span className="sr-only">After: </span>
+              <span className="text-muted-foreground text-xs sm:hidden" aria-hidden>
+                After{" "}
+              </span>
+              <mark className="bg-status-requested text-status-requested-foreground rounded-control px-1 py-0.5 font-medium">{l.to}</mark>
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }
 
@@ -108,11 +127,11 @@ export function SendChangeRequestDialog({
   );
 }
 
-const STATUS: Record<ScribeChangeRequestView["status"], { label: string; variant: "warning" | "success" | "secondary" | "destructive" }> = {
-  pending: { label: "Waiting", variant: "warning" },
+const STATUS: Record<ScribeChangeRequestView["status"], { label: string; variant: "requested" | "success" | "cancelled" }> = {
+  pending: { label: "Waiting", variant: "requested" },
   approved: { label: "Approved", variant: "success" },
-  declined: { label: "Declined", variant: "destructive" },
-  withdrawn: { label: "Withdrawn", variant: "secondary" },
+  declined: { label: "Declined", variant: "cancelled" },
+  withdrawn: { label: "Withdrawn", variant: "cancelled" },
 };
 
 export function ChangeRequestCard({ request: r, showScribe = true }: { request: ScribeChangeRequestView; showScribe?: boolean }) {
@@ -151,7 +170,7 @@ export function ChangeRequestCard({ request: r, showScribe = true }: { request: 
               <Button
                 size="sm"
                 loading={decide.isPending && decide.variables?.approve}
-                onClick={() => decide.mutate({ id: r.id, approve: true, note: "" }, { onSuccess: () => toast(`${r.scribeName} updated`) })}
+                onClick={() => decide.mutate({ id: r.id, approve: true, note: "" }, { onSuccess: () => toast(`${r.scribeName} updated.`) })}
               >
                 <Check /> Approve
               </Button>
@@ -161,7 +180,7 @@ export function ChangeRequestCard({ request: r, showScribe = true }: { request: 
             </div>
           )}
           {r.mine && r.status === "pending" && !r.canDecide && (
-            <Button size="sm" variant="ghost" loading={withdraw.isPending} onClick={() => withdraw.mutate(r.id, { onSuccess: () => toast("Request withdrawn") })}>
+            <Button size="sm" variant="ghost" loading={withdraw.isPending} onClick={() => withdraw.mutate(r.id, { onSuccess: () => toast("Request withdrawn.") })}>
               Withdraw
             </Button>
           )}

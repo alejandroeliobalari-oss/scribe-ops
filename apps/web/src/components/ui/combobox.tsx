@@ -11,7 +11,7 @@ import { markEdited } from "@/components/ui/dialog";
  *
  *   <Combobox id="scribe" value={scribeId} onValueChange={setScribeId}
  *     options={scribes.map((s) => ({ value: s.id, label: s.name, detail: s.homeSite }))}
- *     placeholder="Pick a scribe" />
+ *     placeholder="Choose a scribe" />
  */
 export interface ComboOption {
   value: string;
@@ -28,7 +28,7 @@ export function Combobox({
   value,
   onValueChange,
   options,
-  placeholder = "Choose…",
+  placeholder = "Choose one",
   emptyText = "Nothing matches",
   allowClear,
   disabled,

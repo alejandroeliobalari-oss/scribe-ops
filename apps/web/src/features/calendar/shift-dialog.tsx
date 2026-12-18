@@ -1,8 +1,8 @@
 /** Create or edit one Shift. Owned by workstream: Shift calendar and weekly patterns. */
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { BookmarkPlus, CalendarOff, Repeat, Scissors, X } from "lucide-react";
-import { GENDER_PREFERENCE_LABEL, snapshotOf, type CalendarLookups, type ShiftPatch, type ShiftPresetView, type ShiftView, type ShiftWarning, type UndoInput } from "@scribe-ops/shared";
+import { BookmarkPlus, CalendarOff, ChevronRight, Repeat, Scissors, X } from "lucide-react";
+import { FILL_MODE_HINT, FILL_MODE_LABEL, GENDER_PREFERENCE_LABEL, snapshotOf, type CalendarLookups, type ShiftPatch, type ShiftPresetView, type ShiftView, type ShiftWarning, type UndoInput } from "@scribe-ops/shared";
 import { Badge } from "@/components/ui/badge";
 import { usePresets } from "./api";
 import { ShiftWarnings } from "@/features/shifts/warnings";
@@ -17,16 +17,38 @@ import { DateField } from "@/components/ui/date-field";
 import { Field as KitField } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/components/ui/native-select";
+import { cn } from "@/lib/utils";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { centsToDollars, dollarsToCents } from "@/features/shifts/perks";
 import { useToast } from "@/components/toast";
 import { del, patch, post } from "@/lib/api";
-import { errorMessage, formatDay, fromLocalFields, toLocalFields } from "./lib";
+import { errorMessage, formatDay, fromLocalFields, lengthLabel, shortHm, toLocalFields, usualTimes } from "./lib";
 import { ScribeOptions, StatusBadge } from "./parts";
 
-export type ShiftDialogState = { mode: "edit"; shift: ShiftView } | { mode: "create"; date: string } | null;
+export type ShiftDialogState =
+  | { mode: "edit"; shift: ShiftView }
+  | { mode: "create"; date: string; prefill?: { siteId?: string; providerId?: string; scribeId?: string } }
+  | null;
+
+/** The last provider, site and times used for a new shift (FRM11), per browser. */
+const LAST_KEY = "roster.shift.lastUsed";
+type LastUsed = { providerId?: string; siteId?: string; start?: string; end?: string };
+const readLast = (): LastUsed => {
+  try {
+    return JSON.parse(localStorage.getItem(LAST_KEY) ?? "{}") as LastUsed;
+  } catch {
+    return {};
+  }
+};
+const writeLast = (v: LastUsed) => {
+  try {
+    localStorage.setItem(LAST_KEY, JSON.stringify(v));
+  } catch {
+    /* private mode */
+  }
+};
 
 interface Form {
   siteId: string;
@@ -51,12 +73,18 @@ interface Form {
 export function ShiftDialog({
   state,
   lookups,
+  recent = [],
+  defaults,
   onClose,
   onUndoable,
   onAddClosure,
 }: {
   state: ShiftDialogState;
   lookups: CalendarLookups;
+  /** Shifts on screen, for each Site's usual times (FRM14). */
+  recent?: ShiftView[];
+  /** The calendar's filters: a New shift starts from them (FRM11). */
+  defaults?: { siteId?: string; providerId?: string };
   onClose: () => void;
   /** Offers Undo after a save (SCH13). */
   onUndoable?: (message: string, undo: UndoInput) => void;
@@ -67,6 +95,7 @@ export function ShiftDialog({
   const [form, setForm] = useState<Form | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
 
   useEffect(() => {
     setError(null);
@@ -76,6 +105,7 @@ export function ShiftDialog({
     if (!state) return setForm(null);
     if (state.mode === "edit") {
       const s = state.shift;
+      setMoreOpen(false);
       setForm({
         siteId: s.siteId,
         providerId: s.providerId,
@@ -91,14 +121,24 @@ export function ShiftDialog({
         genderPreference: s.genderPreference ?? "",
       });
     } else {
-      const site = lookups.sites[0];
+      // FRM11: never a silent first-in-list provider. Start from what was asked for, the calendar's
+      // filter or the last one used; otherwise empty, so the choice is made on purpose.
+      const last = readLast();
+      const pre = state.prefill ?? {};
+      const known = (id: string | undefined, list: { id: string }[]) => (id && list.some((x) => x.id === id) ? id : undefined);
+      const providerId = known(pre.providerId, lookups.providers) ?? known(defaults?.providerId, lookups.providers) ?? known(last.providerId, lookups.providers) ?? "";
+      const provider = lookups.providers.find((p) => p.id === providerId);
+      const fits = (id: string | undefined) => (id && (!provider || provider.siteIds.includes(id)) ? known(id, lookups.sites) : undefined);
+      const siteId =
+        fits(pre.siteId) ?? fits(defaults?.siteId) ?? (provider?.siteIds.length === 1 ? provider.siteIds[0] : undefined) ?? fits(last.siteId) ?? (lookups.sites.length === 1 ? lookups.sites[0]!.id : "");
+      setMoreOpen(false);
       setForm({
-        siteId: site?.id ?? "",
-        providerId: lookups.providers.find((p) => site && p.siteIds.includes(site.id))?.id ?? "",
-        scribeId: "",
+        siteId,
+        providerId,
+        scribeId: known(pre.scribeId, lookups.scribes) ?? "",
         date: state.date,
-        start: "08:00",
-        end: "17:00",
+        start: last.start ?? "08:00",
+        end: last.end ?? "17:00",
         fillMode: "request",
         notes: "",
         bonus: "",
@@ -109,13 +149,20 @@ export function ShiftDialog({
         genderPreference: "",
       });
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, lookups]);
 
   const tz = lookups.sites.find((s) => s.id === form?.siteId)?.timezone ?? "America/New_York";
-  const siteProviders = useMemo(
-    () => lookups.providers.filter((p) => !form?.siteId || p.siteIds.includes(form.siteId) || p.id === form?.providerId),
-    [lookups, form?.siteId, form?.providerId],
+  // FRM12: the pickers narrow each other. A provider limits Site to where they work; a site puts its
+  // providers first (the rest stay reachable below, since a provider can start at a new site).
+  const provider = lookups.providers.find((p) => p.id === form?.providerId);
+  const providerSites = useMemo(
+    () => lookups.sites.filter((s) => !provider || provider.siteIds.includes(s.id) || s.id === form?.siteId),
+    [lookups, provider, form?.siteId],
   );
+  const atSite = useMemo(() => lookups.providers.filter((p) => form?.siteId && p.siteIds.includes(form.siteId)), [lookups, form?.siteId]);
+  const elsewhere = useMemo(() => lookups.providers.filter((p) => !form?.siteId || !p.siteIds.includes(form.siteId)), [lookups, form?.siteId]);
+  const usual = useMemo(() => (form?.siteId ? usualTimes(recent, form.siteId) : []), [recent, form?.siteId]);
 
   const toast = useToast();
   const onDone = (message: string, undo?: UndoInput) => () => {
@@ -127,11 +174,13 @@ export function ShiftDialog({
   const save = useMutation({
     mutationFn: async (body: ShiftPatch) =>
       shift ? patch<{ id: string }>(`/api/shifts/${shift.id}`, body) : post<{ id: string }>("/api/shifts", body),
-    onSuccess: (r, body) =>
+    onSuccess: (r, body) => {
+      if (!shift && form) writeLast({ providerId: form.providerId, siteId: form.siteId, start: form.start, end: form.end });
       onDone(
         !shift ? "Shift added" : body.state === "cancelled" ? "Shift cancelled" : body.state === "active" ? "Shift restored" : "Shift saved",
         shift ? { restore: [snapshotOf(shift)], removeIds: [] } : { restore: [], removeIds: [r.id] },
-      )(),
+      )();
+    },
     onError,
   });
   const [splitAt, setSplitAt] = useState<string | null>(null);
@@ -149,7 +198,7 @@ export function ShiftDialog({
 
   const submit = (extra: ShiftPatch = {}) => {
     setError(null);
-    if (!form.providerId || !form.siteId) return setError("Pick a site and a provider.");
+    if (!form.providerId || !form.siteId) return setError(!form.providerId ? "Choose a provider." : "Choose a site.");
     save.mutate({
       siteId: form.siteId,
       providerId: form.providerId,
@@ -169,7 +218,17 @@ export function ShiftDialog({
 
   const cancelled = shift?.status === "cancelled";
   // The Provider's own preferences, shown as the default (known for the Shift being edited).
-  const provider = shift && shift.providerId === form.providerId ? { language: shift.providerLanguage, genderPreference: shift.providerGenderPreference } : null;
+  const providerPrefs = shift && shift.providerId === form.providerId ? { language: shift.providerLanguage, genderPreference: shift.providerGenderPreference } : null;
+  // What's set under More options, so it isn't hidden by surprise.
+  const moreSet = [
+    !form.scribeId && form.fillMode === "first_claim" ? FILL_MODE_LABEL.first_claim : null,
+    dollarsToCents(form.bonus) ? `$${form.bonus} bonus` : null,
+    form.precharted ? "precharted" : null,
+    form.remote ? "virtual" : null,
+    form.language.trim() ? form.language.trim() : null,
+    form.genderPreference ? "scribe preference" : null,
+    form.notes.trim() ? "notes" : null,
+  ].filter(Boolean) as string[];
   return (
     <Dialog open={!!state} onOpenChange={(o) => !o && onClose()} aria-labelledby="shift-dialog-title" fullScreenOnPhone>
       <DialogHeader>
@@ -199,36 +258,54 @@ export function ShiftDialog({
           submit();
         }}
       >
-        {!shift && <PresetPicker form={form} onPick={(p) => set(p)} />}
+        {/* FRM10: who, where and when first (six fields), the rest under More options. */}
         <div className="grid gap-stack sm:grid-cols-2">
+          <Field label="Provider" id="sf-provider">
+            <NativeSelect
+              className="w-full"
+              id="sf-provider"
+              required
+              value={form.providerId}
+              onChange={(e) => {
+                const providerId = e.target.value;
+                const p = lookups.providers.find((x) => x.id === providerId);
+                // FRM12: keep the site when the provider works there; else their only site, or none.
+                const siteId = !p || p.siteIds.includes(form.siteId) ? form.siteId : p.siteIds.length === 1 ? p.siteIds[0]! : "";
+                set({ providerId, siteId });
+              }}
+            >
+              <NativeSelectOption value="">Choose a provider</NativeSelectOption>
+              {form.siteId && atSite.length > 0 ? (
+                <>
+                  <NativeSelectOptGroup label="At this site">
+                    {atSite.map((p) => (
+                      <NativeSelectOption key={p.id} value={p.id}>{p.name}</NativeSelectOption>
+                    ))}
+                  </NativeSelectOptGroup>
+                  {elsewhere.length > 0 && (
+                    <NativeSelectOptGroup label="Other providers">
+                      {elsewhere.map((p) => (
+                        <NativeSelectOption key={p.id} value={p.id}>{p.name}</NativeSelectOption>
+                      ))}
+                    </NativeSelectOptGroup>
+                  )}
+                </>
+              ) : (
+                lookups.providers.map((p) => (
+                  <NativeSelectOption key={p.id} value={p.id}>{p.name}</NativeSelectOption>
+                ))
+              )}
+            </NativeSelect>
+          </Field>
           <Field label="Site" id="sf-site">
-            <NativeSelect className="w-full" id="sf-site" value={form.siteId} onChange={(e) => set({ siteId: e.target.value })}>
-              {lookups.sites.map((s) => (
+            <NativeSelect className="w-full" id="sf-site" required value={form.siteId} onChange={(e) => set({ siteId: e.target.value })}>
+              {(!form.siteId || providerSites.length > 1) && <NativeSelectOption value="">{provider ? "Choose one of their sites" : "Choose a site"}</NativeSelectOption>}
+              {providerSites.map((s) => (
                 <NativeSelectOption key={s.id} value={s.id}>{s.name}</NativeSelectOption>
               ))}
             </NativeSelect>
           </Field>
-          <Field label="Provider" id="sf-provider">
-            <NativeSelect className="w-full" id="sf-provider" value={form.providerId} onChange={(e) => set({ providerId: e.target.value })}>
-              <NativeSelectOption value="">Pick a provider</NativeSelectOption>
-              {siteProviders.map((p) => (
-                <NativeSelectOption key={p.id} value={p.id}>{p.name}</NativeSelectOption>
-              ))}
-            </NativeSelect>
-          </Field>
         </div>
-
-        <Field label="Scribe" id="sf-scribe">
-          <NativeSelect className="w-full" id="sf-scribe" value={form.scribeId} onChange={(e) => set({ scribeId: e.target.value })}>
-            <NativeSelectOption value="">No scribe (open shift)</NativeSelectOption>
-            <ScribeOptions scribes={lookups.scribes} siteId={form.siteId} currentId={shift?.scribeId ?? undefined} />
-          </NativeSelect>
-          {form.scribeId && !lookups.scribes.find((s) => s.id === form.scribeId)?.siteIds.includes(form.siteId) && (
-            <p className="text-warning-foreground text-xs">This scribe has no Site Training for this site.</p>
-          )}
-          {!cancelled && <WarningsFor form={form} tz={tz} shiftId={shift?.id} />}
-          {cancelled && shift?.closureId && <p className="text-muted-foreground text-xs">Cancelled by a holiday or closure. Removing it there brings this shift back.</p>}
-        </Field>
 
         <div className="grid grid-cols-2 gap-stack sm:grid-cols-3">
           <KitField label="Date" id="sf-date" className="col-span-2 sm:col-span-1">
@@ -241,64 +318,107 @@ export function ShiftDialog({
             <Input id="sf-end" type="time" required value={form.end} onChange={(e) => set({ end: e.target.value })} />
           </Field>
         </div>
-        {form.end <= form.start && <p className="text-muted-foreground -mt-1 text-xs">Ends the next day (overnight shift).</p>}
-
-        {!form.scribeId && (
-          <Field label="Fill mode" id="sf-fill">
-            <NativeSelect className="w-full" id="sf-fill" value={form.fillMode} onChange={(e) => set({ fillMode: e.target.value as Form["fillMode"] })}>
-              <NativeSelectOption value="request">Request: scribes ask, you pick</NativeSelectOption>
-              <NativeSelectOption value="first_claim">First Claim: first scribe to claim gets it</NativeSelectOption>
-            </NativeSelect>
-          </Field>
-        )}
-
-        <div className="grid gap-stack sm:grid-cols-[8rem_1fr]">
-          <Field label="Bonus ($)" id="sf-bonus">
-            <Input id="sf-bonus" inputMode="decimal" placeholder="None" value={form.bonus} onChange={(e) => set({ bonus: e.target.value })} />
-          </Field>
-          <KitField label="Bonus note" optional id="sf-bonus-note" hint="Example: per hour, or if picked up by Friday.">
-            <Input maxLength={120} disabled={!dollarsToCents(form.bonus)} value={form.bonusNote} onChange={(e) => set({ bonusNote: e.target.value })} />
-          </KitField>
-        </div>
-        <label className="flex items-start gap-stack text-sm">
-          <Checkbox className="mt-0.5" checked={form.precharted} onChange={(e) => set({ precharted: e.target.checked })} />
-          <span>
-            Precharted
-            <span className="text-muted-foreground block text-xs">Charts are prepared ahead. Scribes see this when picking up.</span>
+        {/* FRM14: the length as you set it, and the site's usual times one tap away. */}
+        <div className="-mt-1 flex flex-wrap items-center gap-inner text-xs" role="group" aria-label="Shift times">
+          <span className="text-muted-foreground tabular-nums" aria-live="polite">
+            {lengthLabel(form.start, form.end)}
+            {form.end <= form.start && ", ends the next day"}
           </span>
-        </label>
-        <label className="flex items-start gap-stack text-sm">
-          <Checkbox className="mt-0.5" checked={form.remote} onChange={(e) => set({ remote: e.target.checked })} />
-          <span>
-            Virtual (remote) shift
-            <span className="text-muted-foreground block text-xs">Worked from home for this provider. No travel time between sites and no clock-in location check.</span>
-          </span>
-        </label>
-
-        <div className="grid grid-cols-2 gap-stack">
-          <Field label="Language needed" id="sf-lang">
-            <Input
-              id="sf-lang"
-              maxLength={40}
-              placeholder={provider?.language ? `${provider.language} (provider)` : "None"}
-              value={form.language}
-              onChange={(e) => set({ language: e.target.value })}
-            />
-          </Field>
-          <Field label="Scribe preference" id="sf-gender">
-            <NativeSelect id="sf-gender" className="w-full" value={form.genderPreference} onChange={(e) => set({ genderPreference: e.target.value as Form["genderPreference"] })}>
-              <option value="">{provider?.genderPreference ? `Provider's: ${GENDER_PREFERENCE_LABEL[provider.genderPreference]}` : "No preference"}</option>
-              <option value="female">Prefers a female scribe</option>
-              <option value="male">Prefers a male scribe</option>
-            </NativeSelect>
-          </Field>
+          {usual.map((u) => {
+            const on = form.start === u.start && form.end === u.end;
+            return (
+              <button
+                key={`${u.start}-${u.end}`}
+                type="button"
+                aria-pressed={on}
+                aria-label={`Usual at this site: ${shortHm(u.start, u.end)}`}
+                onClick={() => set({ start: u.start, end: u.end })}
+                className={cn("rounded-pill border px-2.5 py-0.5 tabular-nums pointer-coarse:py-2", on ? "selected border-brand" : "hover:bg-accent")}
+              >
+                {shortHm(u.start, u.end)}
+              </button>
+            );
+          })}
         </div>
-        <p className="text-muted-foreground -mt-1 text-xs">Information for scribes only. Blank uses the provider's setting.</p>
+        {!shift && <PresetPicker form={form} onPick={(p) => set(p)} />}
 
-        <NoPatientInfo value={form.notes} />
-        <KitField label="Notes" optional id="sf-notes" hint="Only admins see these notes.">
-          <Textarea value={form.notes} onChange={(e) => set({ notes: e.target.value })} />
-        </KitField>
+        <Field label="Scribe" id="sf-scribe">
+          <NativeSelect className="w-full" id="sf-scribe" value={form.scribeId} onChange={(e) => set({ scribeId: e.target.value })}>
+            <NativeSelectOption value="">No scribe (open shift)</NativeSelectOption>
+            <ScribeOptions scribes={lookups.scribes} siteId={form.siteId || undefined} currentId={shift?.scribeId ?? undefined} />
+          </NativeSelect>
+          {form.scribeId && form.siteId && !lookups.scribes.find((s) => s.id === form.scribeId)?.siteIds.includes(form.siteId) && (
+            <p className="text-warning-foreground text-xs">This scribe has no site training for this site.</p>
+          )}
+          {!cancelled && <WarningsFor form={form} tz={tz} shiftId={shift?.id} />}
+          {cancelled && shift?.closureId && <p className="text-muted-foreground text-xs">Cancelled by a holiday or closure. Removing it there brings this shift back.</p>}
+        </Field>
+
+        <details className="group rounded-control border" open={moreOpen} onToggle={(e) => setMoreOpen((e.currentTarget as HTMLDetailsElement).open)}>
+          <summary className="hover:bg-accent flex cursor-pointer list-none items-center gap-inner rounded-control px-3 py-2 text-sm font-medium pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden">
+            <ChevronRight className="size-4 transition-transform group-open:rotate-90" aria-hidden />
+            More options
+            {moreSet.length > 0 && <span className="text-muted-foreground min-w-0 truncate font-normal">· {moreSet.join(", ")}</span>}
+          </summary>
+          <div className="grid gap-stack border-t p-3">
+            {!form.scribeId && (
+              <Field label="Fill mode" id="sf-fill">
+                <NativeSelect className="w-full" id="sf-fill" value={form.fillMode} onChange={(e) => set({ fillMode: e.target.value as Form["fillMode"] })}>
+                  <NativeSelectOption value="request">{FILL_MODE_LABEL.request}: {FILL_MODE_HINT.request}</NativeSelectOption>
+                  <NativeSelectOption value="first_claim">{FILL_MODE_LABEL.first_claim}: {FILL_MODE_HINT.first_claim}</NativeSelectOption>
+                </NativeSelect>
+              </Field>
+            )}
+
+            <div className="grid gap-stack sm:grid-cols-[8rem_1fr]">
+              <Field label="Bonus ($)" id="sf-bonus">
+                <Input id="sf-bonus" inputMode="decimal" placeholder="None" value={form.bonus} onChange={(e) => set({ bonus: e.target.value })} />
+              </Field>
+              <KitField label="Bonus note" optional id="sf-bonus-note" hint="Example: per hour, or if picked up by Friday.">
+                <Input maxLength={120} disabled={!dollarsToCents(form.bonus)} value={form.bonusNote} onChange={(e) => set({ bonusNote: e.target.value })} />
+              </KitField>
+            </div>
+            <label className="flex items-start gap-stack text-sm">
+              <Checkbox className="mt-0.5" checked={form.precharted} onChange={(e) => set({ precharted: e.target.checked })} />
+              <span>
+                Precharted
+                <span className="text-muted-foreground block text-xs">Charts are prepared ahead. Scribes see this when picking up.</span>
+              </span>
+            </label>
+            <label className="flex items-start gap-stack text-sm">
+              <Checkbox className="mt-0.5" checked={form.remote} onChange={(e) => set({ remote: e.target.checked })} />
+              <span>
+                Virtual (remote) shift
+                <span className="text-muted-foreground block text-xs">Worked from home for this provider. No travel time between sites and no clock-in location check.</span>
+              </span>
+            </label>
+
+            <div className="grid grid-cols-2 gap-stack">
+              <Field label="Language needed" id="sf-lang">
+                <Input
+                  id="sf-lang"
+                  maxLength={40}
+                  placeholder={providerPrefs?.language ? `${providerPrefs.language} (provider)` : "None"}
+                  value={form.language}
+                  onChange={(e) => set({ language: e.target.value })}
+                />
+              </Field>
+              <Field label="Scribe preference" id="sf-gender">
+                <NativeSelect id="sf-gender" className="w-full" value={form.genderPreference} onChange={(e) => set({ genderPreference: e.target.value as Form["genderPreference"] })}>
+                  <option value="">{providerPrefs?.genderPreference ? `Provider's: ${GENDER_PREFERENCE_LABEL[providerPrefs.genderPreference]}` : "No preference"}</option>
+                  <option value="female">Prefers a female scribe</option>
+                  <option value="male">Prefers a male scribe</option>
+                </NativeSelect>
+              </Field>
+            </div>
+            <p className="text-muted-foreground -mt-1 text-xs">Information for scribes only. Blank uses the provider's setting.</p>
+
+            <NoPatientInfo value={form.notes} />
+            <KitField label="Notes" optional id="sf-notes" hint="Only admins see these notes.">
+              <Textarea value={form.notes} onChange={(e) => set({ notes: e.target.value })} />
+            </KitField>
+          </div>
+        </details>
 
         {shift && !cancelled && splitAt !== null && (
           <div className="bg-muted/50 grid gap-stack rounded-control p-3" role="group" aria-label="Split shift">
@@ -367,7 +487,7 @@ export function ShiftDialog({
               </Button>
             )}
           </div>
-          <Button type="submit" disabled={busy && !save.isPending} loading={save.isPending}>{shift ? "Save changes" : "Add shift"}</Button>
+          <Button type="submit" disabled={busy && !save.isPending} loading={save.isPending}>{shift ? "Save" : "Add shift"}</Button>
         </DialogFooter>
       </form>
     </Dialog>
@@ -425,7 +545,7 @@ function PresetPicker({ form, onPick }: { form: Form; onPick: (p: Partial<Form>)
     onSuccess: () => {
       setNaming(false);
       setName("");
-      toast("Preset saved");
+      toast("Preset saved.");
     },
     onError: (e) => toast(errorMessage(e), "error"),
   });
@@ -443,7 +563,7 @@ function PresetPicker({ form, onPick }: { form: Form; onPick: (p: Partial<Form>)
               aria-pressed={on}
               onClick={() => onPick({ start: p.startTime, end: p.endTime, ...(p.siteId ? { siteId: p.siteId } : {}), ...(p.providerId ? { providerId: p.providerId } : {}) })}
             >
-              {p.name} <span className="text-muted-foreground tabular-nums">{p.startTime}–{p.endTime}</span>
+              {p.name} <span className="text-muted-foreground tabular-nums">{shortHm(p.startTime, p.endTime)}</span>
             </button>
             <button type="button" className="hover:bg-accent mr-0.5 inline-flex size-5 items-center justify-center rounded-pill" aria-label={`Delete preset ${p.name}`} onClick={() => remove.mutate(p.id)}>
               <X className="size-3" />
@@ -473,7 +593,7 @@ function PresetPicker({ form, onPick }: { form: Form; onPick: (p: Partial<Form>)
         </span>
       ) : (
         <Button type="button" size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setNaming(true)}>
-          <BookmarkPlus /> Save {form.start}–{form.end} as a preset
+          <BookmarkPlus /> Save {shortHm(form.start, form.end)} as a preset
         </Button>
       )}
     </div>

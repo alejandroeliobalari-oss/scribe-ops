@@ -40,7 +40,10 @@ export const useCoverageSettings = () => useQuery({ queryKey: liveKey("coverage"
 export function useCoverageActions() {
   return {
     askStandby: useAct((shiftId: string) => post<{ asked: number }>(`${base}/shifts/${shiftId}/standby`)),
-    autoDraft: useAct((weekStart: string) => post<{ proposed: number; unmatched: number }>(`${base}/drafts`, { weekStart })),
+    // MOT9: pass a signal so Cancel can stop the request.
+    autoDraft: useAct(({ weekStart, signal }: { weekStart: string; signal?: AbortSignal }) =>
+      post<{ proposed: number; unmatched: number }>(`${base}/drafts`, { weekStart }, { signal }),
+    ),
     decideDrafts: useAct((v: { ids: string[]; approve: boolean }) => post<{ assigned: number; stale: number }>(`${base}/drafts/decide`, v)),
     approveSwap: useAct((id: string) => post(`${base}/swaps/${id}/approve`)),
     denySwap: useAct((id: string) => post(`${base}/swaps/${id}/deny`)),
@@ -86,7 +89,7 @@ const MESSAGES: Record<string, string> = {
   already_called_out: "You already called out for that day.",
   overlaps_time_off: "You already have time off that day.",
   not_pending: "Already handled.",
-  too_soon: "Give your chief scribe a little longer to answer first.",
+  too_soon: "Give your Chief Scribe a little longer to answer first.",
   stale: "This no longer works because one of the shifts changed, so it was closed.",
   already_pending: "One of these shifts already has a swap waiting.",
   not_swappable: "That shift can't be swapped.",
@@ -98,7 +101,7 @@ export function coverageError(e: unknown): string | null {
   if (!e) return null;
   if (e instanceof ApiError) {
     const body = e.body as { error?: string; message?: string } | null;
-    return body?.message ?? (body?.error && MESSAGES[body.error]) ?? "Something went wrong. Try again.";
+    return body?.message ?? (body?.error && MESSAGES[body.error]) ?? "That didn't work. Check your connection and try again.";
   }
-  return "Something went wrong. Try again.";
+  return "That didn't work. Check your connection and try again.";
 }

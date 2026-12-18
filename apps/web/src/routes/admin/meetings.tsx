@@ -40,21 +40,21 @@ export function MeetingsPage() {
   const confirm = useConfirm();
   const toast = useToast();
   const create = useMutation({ mutationFn: (id: string) => post<CreateBookingLinkResult>("/api/booking", { scribeId: id }) });
-  const cancel = useMutation({ mutationFn: (id: string) => post(`/api/booking/${id}/cancel`), onSuccess: () => toast("Meeting cancelled") });
-  const done = useMutation({ mutationFn: (id: string) => post(`/api/booking/${id}/done`), onSuccess: () => toast("Marked as done") });
+  const cancel = useMutation({ mutationFn: (id: string) => post(`/api/booking/${id}/cancel`), onSuccess: () => toast("Meeting cancelled.") });
+  const done = useMutation({ mutationFn: (id: string) => post(`/api/booking/${id}/done`), onSuccess: () => toast("Meeting marked as done.") });
 
   const upcoming = meetings.data?.filter((m) => m.status === "link_sent" || m.status === "booked") ?? [];
   const past = meetings.data?.filter((m) => m.status === "done" || m.status === "cancelled") ?? [];
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Meetings" description="Intro Meetings with new Scribes, booked through a Booking Link." />
+      <PageHeader title="Meetings" description="Send your booking link to new scribes and see the intro meetings they book." />
       <GoogleStatusBanner calendar />
 
       <Card>
         <CardHeader>
-          <CardTitle>Send a Booking Link</CardTitle>
-          <CardDescription>The Scribe gets an email at their personal address and picks a time from your free calendar slots.</CardDescription>
+          <CardTitle>Send a booking link</CardTitle>
+          <CardDescription>The scribe gets an email at their personal address and picks a time from your free calendar slots.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           <form
@@ -67,7 +67,7 @@ export function MeetingsPage() {
             <div className="flex-1 space-y-1.5">
               <Label htmlFor="booking-scribe">Scribe</Label>
               <NativeSelect className="w-full" id="booking-scribe" value={scribeId} onChange={(e) => setScribeId(e.target.value)}>
-                <option value="">Pick a Scribe…</option>
+                <option value="">Choose a scribe</option>
                 {scribes.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
@@ -77,11 +77,11 @@ export function MeetingsPage() {
               </NativeSelect>
             </div>
             <Button type="submit" disabled={!scribeId} loading={create.isPending}>
-              <Link2 /> {create.isPending ? "Sending…" : "Send Booking Link"}
+              <Link2 /> {create.isPending ? "Sending…" : "Send booking link"}
             </Button>
           </form>
           {create.data && <CreatedLink result={create.data} />}
-          {create.isError && <p role="alert" className="text-destructive text-sm">Couldn't create the Booking Link. Try again.</p>}
+          {create.isError && <p role="alert" className="text-destructive text-sm">Couldn't create the booking link. Try again.</p>}
         </CardContent>
       </Card>
 
@@ -92,7 +92,7 @@ export function MeetingsPage() {
             {meetings.isPending && <Skeleton className="m-4 h-6" />}
             {meetings.isError && <QueryError message="Couldn't load meetings." onRetry={() => meetings.refetch()} />}
             {meetings.data && upcoming.length === 0 && (
-              <EmptyState icon={CalendarClock} title="No meetings coming up">Send a Booking Link above when a new Scribe joins.</EmptyState>
+              <EmptyState icon={CalendarClock} title="No meetings coming up">Send a booking link above when a new scribe joins.</EmptyState>
             )}
             {upcoming.map((m) => (
               <MeetingRow
@@ -101,7 +101,7 @@ export function MeetingsPage() {
                 onCancel={async () =>
                   (await confirm({
                     title: `Cancel the intro meeting with ${m.scribeName}?`,
-                    description: "Their Booking Link stops working.",
+                    description: "Their booking link stops working.",
                     confirmLabel: "Cancel meeting",
                     cancelLabel: "Keep meeting",
                     destructive: true,
@@ -173,7 +173,7 @@ function CreatedLink({ result }: { result: CreateBookingLinkResult }) {
   return (
     <div className="space-y-2 rounded-control border p-3">
       <div className="flex gap-stack">
-        <Input readOnly value={result.bookingUrl} onFocus={(e) => e.target.select()} aria-label="Booking Link" />
+        <Input readOnly value={result.bookingUrl} onFocus={(e) => e.target.select()} aria-label="Booking link" />
         <Button
           variant="outline"
           onClick={async () => {
@@ -191,7 +191,7 @@ function CreatedLink({ result }: { result: CreateBookingLinkResult }) {
           <AlertDescription>
             <span>
               Google isn't connected, so the email wasn't sent.{" "}
-              <a href={email.composeUrl} target="_blank" rel="noreferrer" className="text-link inline-flex items-center gap-inner underline-offset-4 hover:underline">
+              <a href={email.composeUrl} target="_blank" rel="noreferrer" className="text-link inline-flex items-center gap-inner underline underline-offset-4">
                 Open it in Gmail <ExternalLink className="size-3" />
               </a>
             </span>
@@ -203,7 +203,7 @@ function CreatedLink({ result }: { result: CreateBookingLinkResult }) {
           <AlertDescription>{email.error}</AlertDescription>
         </Alert>
       )}
-      <p className="text-muted-foreground text-xs">This link is shown once. Creating a new link for the same Scribe replaces it.</p>
+      <p className="text-muted-foreground text-xs">This link is shown once. Creating a new link for the same scribe replaces it.</p>
     </div>
   );
 }

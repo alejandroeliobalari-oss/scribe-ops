@@ -35,7 +35,7 @@ test("an admin turns on attendance, people and provider tools and sees their pag
   await expectAccessible(page);
   await shot(page, "training");
 
-  await page.goto("/settings");
+  await page.goto("/settings?page=attendance");
   await expect(page.getByText("Clock-in types", { exact: false }).first()).toBeVisible();
   await expectAccessible(page);
   await shot(page, "settings-attendance");
@@ -43,8 +43,8 @@ test("an admin turns on attendance, people and provider tools and sees their pag
 
 test("a scribe clocks in for a staff meeting from the portal @phone", async ({ page }) => {
   await signIn(page, SCRIBE);
-  await expect(page.getByText("Clock in and out")).toBeVisible();
-  await page.getByLabel("What for").selectOption({ label: "Staff meeting" });
+  await expect(page.getByText("Clock in for something else")).toBeVisible();
+  await page.getByLabel("Reason", { exact: true }).selectOption({ label: "Staff meeting" });
   await shot(page, "portal-clock");
   await expectAccessible(page);
   // Scoped to the "something else" section: when the seeded scribe's shift is in its clock-in

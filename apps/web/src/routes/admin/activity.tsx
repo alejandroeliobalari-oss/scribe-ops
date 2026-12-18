@@ -1,5 +1,10 @@
-/** Activity: every change anyone made in Roster, and what it did on its own, newest first. */
+/**
+ * Activity: every change anyone made in Roster, and what it did on its own, newest first.
+ * UI round 3 DAT12: sign-ins hidden unless you ask for them, Recently deleted on its own tab, and
+ * each entry links to the page where its record lives.
+ */
 import { useState } from "react";
+import { Link } from "react-router";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { History } from "lucide-react";
 import { SearchField } from "@/components/ui/field";
@@ -14,8 +19,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
+import { PageTabs, usePageTab } from "@/components/ui/page-tabs";
+import { TabsContent } from "@/components/ui/tabs";
 import { get } from "@/lib/api";
 import { liveKey } from "@/lib/live";
+import { LONG_LIST } from "@/lib/long-list";
+import { cn } from "@/lib/utils";
 
 const ACTOR_LABEL: Record<ActorType, string> = { admin: "Admin", scribe: "Scribe", system: "Automatic", public: "Public page" };
 const ACTOR_VARIANT: Record<ActorType, "secondary" | "info" | "outline" | "warning"> = {
@@ -31,9 +41,69 @@ function dayLabel(iso: string) {
 function timeLabel(iso: string) {
   return new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 }
+/** Where each kind of record lives, so an entry can link to it. */
+function recordHref(e: ActivityView): string | null {
+  const id = e.entityId ? encodeURIComponent(e.entityId) : null;
+  switch (e.entityType) {
+    case "shift":
+    case "open_shift":
+    case "closure":
+    case "pattern":
+      return "/calendar";
+    case "shift_request":
+    case "drop_request":
+      return "/approvals";
+    case "site":
+      return "/sites";
+    case "provider":
+      return "/providers";
+    case "scribe":
+      return id ? `/scribes/${id}` : "/scribes";
+    case "task":
+      return "/tasks";
+    case "suggestion":
+      return "/review";
+    case "time_off":
+      return "/time-off";
+    case "time_card":
+      return "/time-cards";
+    case "email_template":
+      return "/templates";
+    case "email":
+    case "settings":
+      return "/settings";
+    case "message":
+      return "/messages";
+    case "intro_meeting":
+      return "/meetings";
+    case "sheet_source":
+      return "/sheets";
+    default:
+      return null;
+  }
+}
+
 const fieldLabel = (f: string) => f.replace(/Id$/, "").replace(/([A-Z])/g, " $1").toLowerCase();
 
 export function ActivityPage() {
+  const [tab, setTab] = usePageTab(["changes", "deleted"] as const, "changes");
+  return (
+    <div className="space-y-6">
+      <PageHeader title="Activity" description="Look up any change: who made it, when, and what Roster did on its own." />
+      <PageTabs label="Activity sections" value={tab} onValueChange={setTab} items={[{ value: "changes", label: "Changes" }, { value: "deleted", label: "Recently deleted" }]}>
+        <TabsContent value="changes" className="pt-4">
+          <ChangesList />
+        </TabsContent>
+        <TabsContent value="deleted" className="pt-4">
+          <DeletedCard />
+        </TabsContent>
+      </PageTabs>
+    </div>
+  );
+}
+
+function ChangesList() {
+  const [showSignIns, setShowSignIns] = useState(false);
   const [entityType, setEntityType] = useState<ActivityEntity | "">("");
   const [actorType, setActorType] = useState<ActorType | "">("");
   const [search, setSearch] = useState("");
@@ -50,7 +120,10 @@ export function ActivityPage() {
     },
     getNextPageParam: (last) => last.nextBefore ?? undefined,
   });
-  const entries = q.data?.pages.flatMap((p) => p.entries) ?? [];
+  // Sign-ins are most of the log and rarely what you're looking for: hidden unless asked for.
+  const entries = (q.data?.pages.flatMap((p) => p.entries) ?? []).filter((e) => showSignIns || entityType === "session" || e.entityType !== "session");
+  // PRF4: past 200 entries the ones far off screen skip layout and paint.
+  const long = entries.length > LONG_LIST;
   const days: [string, ActivityView[]][] = [];
   for (const e of entries) {
     const d = dayLabel(e.at);
@@ -61,8 +134,6 @@ export function ActivityPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Activity" description="Every change made in Roster, who made it and when, plus what Roster did on its own." />
-      <DeletedCard />
       <form
         className="flex flex-wrap items-end gap-stack"
         onSubmit={(e) => {
@@ -92,6 +163,10 @@ export function ActivityPage() {
           {/* FRM17: filters as you type, like every other list. */}
           <SearchField id="act-q" delay={300} value={search} onValueChange={(v) => setSearch(v.trim())} placeholder="A name, provider or action" />
         </div>
+        <label htmlFor="act-signins" className="flex min-h-9 items-center gap-stack text-sm">
+          <Switch id="act-signins" checked={showSignIns || entityType === "session"} disabled={entityType === "session"} onCheckedChange={setShowSignIns} />
+          Show sign-ins
+        </label>
       </form>
 
       {q.isLoading ? (
@@ -99,8 +174,8 @@ export function ActivityPage() {
       ) : q.isError ? (
         <QueryError onRetry={() => q.refetch()} />
       ) : !entries.length ? (
-        <EmptyState icon={History} title="Nothing here yet">
-          {entityType || actorType || search ? "Nothing matches these filters." : "Changes show up here as soon as anyone makes one."}
+        <EmptyState icon={History} title="No activity yet">
+          {entityType || actorType || search ? "No changes match these filters." : showSignIns ? "Changes show up here as soon as anyone makes one." : "No changes yet besides sign-ins. Turn on Show sign-ins to see those."}
         </EmptyState>
       ) : (
         <div className="space-y-5">
@@ -109,13 +184,23 @@ export function ActivityPage() {
               <h2 className="text-muted-foreground text-title-card font-semibold">{day}</h2>
               <Card className="gap-0 divide-y py-0">
                 {list.map((e) => (
-                  <div key={e.id} className="flex gap-stack px-4 py-3 text-sm">
+                  <div key={e.id} className={cn("flex gap-stack px-4 py-3 text-sm", long && "offscreen-skip [--row-estimate:4.5rem]")}>
                     <time dateTime={e.at} className="text-muted-foreground w-16 shrink-0 tabular-nums">{timeLabel(e.at)}</time>
                     <div className="min-w-0 flex-1 space-y-0.5">
                       <div>
                         <span className="font-medium">{e.actorName}</span> {e.summary.charAt(0).toLowerCase() + e.summary.slice(1)}
                       </div>
-                      {e.subject && <div className="text-muted-foreground">{e.subject}</div>}
+                      {(e.subject || recordHref(e)) && (
+                        <div className="text-muted-foreground">
+                          {recordHref(e) ? (
+                            <Link to={recordHref(e)!} className="text-link underline-offset-4 hover:underline">
+                              {e.subject ?? `Open ${ACTIVITY_ENTITY_LABEL[e.entityType].toLowerCase()}`}
+                            </Link>
+                          ) : (
+                            e.subject
+                          )}
+                        </div>
+                      )}
                       {e.fields.length > 0 && (
                         <div className="text-muted-foreground text-xs">Changed: {e.fields.map(fieldLabel).join(", ")}</div>
                       )}

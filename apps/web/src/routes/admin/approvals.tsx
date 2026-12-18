@@ -2,9 +2,11 @@
  * Owned by workstream: Phone, approvals and help (round two WS9, docs/adr/0033).
  * Approvals: every pickup, swap, time card correction, Short Notice time off, call-out and
  * overtime waiting for this manager, in one phone-first list. Swipe a row (MOB2), tap its
- * buttons, or tick several and approve them together (MOB1).
+ * buttons, or tick several and approve them together (MOB1). Round 3 (W5): each row says what
+ * approving does (CVG11), filters only show when something is waiting (CVG10), J and K move and A,
+ * D and U approve, decline and undo on a keyboard (CVG12), and Review suggestions join the list (FLO1).
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { CheckCheck, Inbox, Undo2 } from "lucide-react";
 import { PageHeader } from "@/components/placeholder-page";
@@ -19,6 +21,7 @@ import { ShiftWarnings } from "@/features/shifts/warnings";
 import { timeAgo } from "@/components/assistant/api";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { useLeaving } from "@/lib/leaving";
 import { SwipeRow } from "@/features/approvals/swipe-row";
 import {
   APPROVAL_KIND_LABEL,
@@ -48,6 +51,10 @@ export function ApprovalsPage() {
   const [busy, setBusy] = useState<Set<string>>(new Set());
   const [pending, setPending] = useState<Map<string, Pending>>(new Map());
   const [bulkRunning, setBulkRunning] = useState(false);
+  // Keyboard focus row (CVG12) and the most recent swipe-or-key decision, for U to undo.
+  const [cursor, setCursor] = useState(0);
+  const lastKey = useRef<string | null>(null);
+  const shownRef = useRef<ApprovalItem[]>([]);
   const pendingRef = useRef(pending);
   pendingRef.current = pending;
   const itemsRef = useRef(items);
@@ -59,9 +66,14 @@ export function ApprovalsPage() {
     return m;
   }, [items]);
   const shown = kind === "all" ? items : items.filter((i) => i.kind === kind);
+  // MOT4: a decided row folds away instead of the list jumping.
+  const rows = useLeaving(isPending ? undefined : shown, (i) => i.key, { resetKey: kind });
   // Ticked rows that are still waiting (others may have decided some meanwhile).
   const chosen = shown.filter((i) => selected.has(i.key));
   const selectable = shown.filter((i) => !i.warnings.length);
+  shownRef.current = shown;
+  const keyList = shown.filter((i) => !pending.has(i.key));
+  const keyRow = keyList.length ? keyList[Math.min(cursor, keyList.length - 1)]!.key : null;
 
   // Leaving the page sends whatever was swiped: the undo window only lasts while you can see it.
   useEffect(
@@ -86,9 +98,9 @@ export function ApprovalsPage() {
     mark(item.key, true);
     try {
       await decide(item, approve);
-      toast(`${approve ? (item.approveLabel === "OK" ? "OK'd" : "Approved") : "Declined"}: ${item.who}`);
+      toast(`${approve ? (item.approveLabel === "OK" ? "OK'd" : "Approved") : "Declined"}: ${item.who}.`);
     } catch (e) {
-      toast(outcome(e) === "handled" ? "Someone already decided that one" : errorText(e), "error");
+      toast(outcome(e) === "handled" ? "Someone already decided that one." : errorText(e), "error");
     } finally {
       mark(item.key, false);
       setSelected((s) => {
@@ -111,6 +123,7 @@ export function ApprovalsPage() {
       void run(item, approve);
     }, UNDO_MS);
     setPending((p) => new Map(p).set(item.key, { approve, timer }));
+    lastKey.current = item.key;
   };
   const undo = (key: string) =>
     setPending((p) => {
@@ -120,6 +133,37 @@ export function ApprovalsPage() {
       n.delete(key);
       return n;
     });
+
+  // CVG12: J/K (or arrows) move, A approves, D declines, U undoes the last one. Not while typing.
+  const onKey = useCallback(
+    (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
+      const t = e.target as HTMLElement;
+      if (t.closest("input, textarea, select, [contenteditable=true], [role=dialog]")) return;
+      const list = shownRef.current.filter((i) => !pendingRef.current.has(i.key));
+      const k = e.key.toLowerCase();
+      if (k === "u") {
+        if (lastKey.current && pendingRef.current.has(lastKey.current)) {
+          undo(lastKey.current);
+          e.preventDefault();
+        }
+        return;
+      }
+      if (!list.length) return;
+      const at = Math.min(cursor, list.length - 1);
+      if (k === "j" || e.key === "ArrowDown") setCursor(Math.min(at + 1, list.length - 1));
+      else if (k === "k" || e.key === "ArrowUp") setCursor(Math.max(at - 1, 0));
+      else if (k === "a" || k === "d") swipe(list[at]!, k === "a");
+      else return;
+      e.preventDefault();
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [cursor],
+  );
+  useEffect(() => {
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onKey]);
 
   const toggle = (item: ApprovalItem) =>
     setSelected((s) => {
@@ -176,15 +220,22 @@ export function ApprovalsPage() {
     <div className="space-y-4 pb-16">
       <PageHeader
         title="Approvals"
-        description="Everything waiting for your yes or no. Swipe right to approve and left to decline, or tick several and approve them together."
+        description="Say yes or no to scribes' requests. Swipe right to approve and left to decline, or tick several and approve them together."
       />
 
-      <div role="group" aria-label="Show" className="-mx-4 flex gap-inner overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0">
-        <FilterChip active={kind === "all"} onClick={() => setKind("all")} label="All" count={items.length} />
-        {APPROVAL_KINDS.filter((k) => counts.get(k)).map((k) => (
-          <FilterChip key={k} active={kind === k} onClick={() => setKind(k)} label={APPROVAL_KIND_LABEL[k]} count={counts.get(k) ?? 0} />
-        ))}
-      </div>
+      {items.length > 0 && counts.size > 1 && (
+        <div role="group" aria-label="Show" className="-mx-4 flex gap-inner overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0">
+          <FilterChip active={kind === "all"} onClick={() => setKind("all")} label="All" count={items.length} />
+          {APPROVAL_KINDS.filter((k) => counts.get(k)).map((k) => (
+            <FilterChip key={k} active={kind === k} onClick={() => setKind(k)} label={APPROVAL_KIND_LABEL[k]} count={counts.get(k) ?? 0} />
+          ))}
+        </div>
+      )}
+      {items.length > 0 && (
+        <p className="text-muted-foreground hidden text-xs pointer-fine:md:block">
+          On a keyboard: <kbd>J</kbd> and <kbd>K</kbd> move, <kbd>A</kbd> approves, <kbd>D</kbd> declines, <kbd>U</kbd> undoes.
+        </p>
+      )}
 
       {failed > 0 && <QueryError message="Some lists didn't load, so this may not be everything." onRetry={refetch} />}
 
@@ -195,18 +246,24 @@ export function ApprovalsPage() {
           <Skeleton className="h-12" />
         </Card>
       ) : shown.length === 0 ? (
-        <EmptyState icon={Inbox} title="Nothing waiting">
+        <EmptyState icon={Inbox} title="No requests waiting">
           New pickups, swaps, time card corrections and time off show up here, and on your phone as notifications you can approve.
         </EmptyState>
       ) : (
-        <Card className="gap-0 overflow-hidden py-0">
+        <Card className="max-w-row gap-0 overflow-hidden py-0">
           <div className="text-muted-foreground flex items-center gap-stack border-b px-4 py-2 text-xs">
             <Checkbox checked={allTicked} onChange={tickAll} disabled={!selectable.length} aria-label="Tick every row without warnings" />
             <span>{allTicked ? "All ticked" : "Tick all"}{selectable.length < shown.length ? " (rows with warnings are left out)" : ""}</span>
           </div>
           <ul aria-label="Waiting for approval" className="divide-y">
-            {shown.map((item) => (
-              <li key={item.key}>
+            {rows.map(({ item, leaving }) => (
+              <li
+                key={item.key}
+                className={cn(leaving ? "collapse-out" : keyRow === item.key && "ring-ring ring-2 ring-inset")}
+                aria-hidden={leaving || undefined}
+                inert={leaving || undefined}
+                aria-current={!leaving && keyRow === item.key ? "true" : undefined}
+              >
                 {pending.has(item.key) ? (
                   <PendingRow item={item} approve={pending.get(item.key)!.approve} onUndo={() => undo(item.key)} />
                 ) : (
@@ -234,7 +291,7 @@ export function ApprovalsPage() {
       )}
 
       {chosen.length > 0 && (
-        <div className="bg-card/95 supports-[backdrop-filter]:bg-card/85 fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-tabbar border-t px-4 py-2.5 backdrop-blur md:sticky md:bottom-4 md:rounded-card md:border md:shadow-sm">
+        <div className="bg-card/95 supports-[backdrop-filter]:bg-card/85 fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-tabbar border-t px-4 py-2.5 backdrop-blur md:sticky md:bottom-4 md:max-w-row md:rounded-card md:border md:shadow-sm">
           <div className="mx-auto flex max-w-page items-center justify-between gap-stack">
             <span className="text-sm">
               {chosen.length} ticked
@@ -307,6 +364,7 @@ function Row({
           </div>
           <div className="text-sm">{item.when}</div>
           {item.detail && <div className="text-muted-foreground text-xs">{item.detail}</div>}
+          <div className="mt-0.5 text-xs">{item.outcome}</div>
           <ShiftWarnings warnings={item.warnings} className="mt-1" />
           <div className="text-muted-foreground mt-0.5 text-xs">
             {item.kind !== "time_card" && item.kind !== "overtime" && <>Asked {timeAgo(item.createdAt)} · </>}

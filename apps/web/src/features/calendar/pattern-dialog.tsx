@@ -145,9 +145,9 @@ export function PatternDialog({
         onSubmit={(e) => {
           e.preventDefault();
           setError(null);
-          if (!form.providerId) return setError("Pick a provider.");
-          if (!form.weekdays.length) return setError("Pick at least one day.");
-          if (monthly && !form.monthWeeks.length) return setError("Pick which weeks of the month.");
+          if (!form.providerId) return setError("Choose a provider.");
+          if (!form.weekdays.length) return setError("Choose at least one day.");
+          if (monthly && !form.monthWeeks.length) return setError("Choose which weeks of the month.");
           const body = {
             ...repeatFields(form),
             siteId: form.siteId,
@@ -173,7 +173,7 @@ export function PatternDialog({
           </Field>
           <Field label="Provider" id="pf-provider">
             <NativeSelect className="w-full" id="pf-provider" value={form.providerId} onChange={(e) => set({ providerId: e.target.value })}>
-              <NativeSelectOption value="">Pick a provider</NativeSelectOption>
+              <NativeSelectOption value="">Choose a provider</NativeSelectOption>
               {providers.map((p) => <NativeSelectOption key={p.id} value={p.id}>{p.name}</NativeSelectOption>)}
             </NativeSelect>
           </Field>
@@ -251,7 +251,7 @@ export function PatternDialog({
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
           {preview ? (
-            <Button type="submit" loading={save.isPending}>{editing ? "Save schedule" : "Create schedule"}</Button>
+            <Button type="submit" loading={save.isPending}>{editing ? "Save" : "Add schedule"}</Button>
           ) : (
             <Button type="submit" loading={check.isPending}>Review changes</Button>
           )}

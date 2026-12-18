@@ -3,7 +3,6 @@
  * no-shows, the payroll timesheet per pay period, hours to review, and overtime approvals.
  */
 import { useMemo, useState } from "react";
-import { useSearchParams } from "react-router";
 import { AlertTriangle, Check, Clock, MapPin, X } from "lucide-react";
 import {
   ATTENDANCE_STATUS_LABELS,
@@ -26,7 +25,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsContent, TabsCount, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TabsContent } from "@/components/ui/tabs";
+import { PageTabs } from "@/components/ui/page-tabs";
+import { DataTable } from "@/components/ui/data-table";
+import { Stat, StatGrid } from "@/components/ui/stat";
+import { StatusBadge, type Status } from "@/components/ui/status-badge";
+import { useSectionTab } from "@/features/people/section-tab";
+import { cn } from "@/lib/utils";
 import { ExportButton } from "@/features/export/export-button";
 import { formatDay, formatTime } from "@/features/calendar/lib";
 import { useFlag } from "@/lib/flags";
@@ -36,103 +41,123 @@ import { RunningLateList } from "@/features/open-shifts/shift-tools";
 import { PayPeriodCloseView, PointsView } from "@/features/payroll/attendance-tabs";
 import { post, useAct, useAttendance, useAttendanceSettings, useFreeClocks, useOvertime, useReliability, useTimesheet } from "@/features/attendance/api";
 
-const STATE_VARIANT: Record<AttendanceRow["state"], "success" | "warning" | "destructive" | "secondary" | "info" | "outline"> = {
+const STATE_VARIANT: Record<AttendanceRow["state"], "success" | "secondary" | "info" | "outline"> = {
   present: "success",
-  late: "warning",
-  no_show: "destructive",
+  late: "secondary",
+  no_show: "secondary",
   excused: "secondary",
-  missing: "destructive",
+  missing: "secondary",
   upcoming: "outline",
   working: "info",
 };
+/** Attendance states that have a status color (TOK11). */
+const STATUS_OF: Partial<Record<AttendanceRow["state"], Status>> = { late: "late", no_show: "callout", missing: "open", present: "done", excused: "cancelled" };
 
 const todayIso = () => new Date().toLocaleDateString("en-CA");
 const dayStart = (date: string) => new Date(`${date}T00:00:00`).toISOString();
-const errText = (e: unknown) => ((e instanceof ApiError ? (e.body as { message?: string } | null)?.message : null) ?? "Something went wrong. Try again.");
+const errText = (e: unknown) => ((e instanceof ApiError ? (e.body as { message?: string } | null)?.message : null) ?? "That didn't work. Check your connection and try again.");
+
+const TABS = ["today", "timesheet", "review", "reliability", "close", "points", "overtime"] as const;
 
 export function AttendancePage() {
-  const [params, setParams] = useSearchParams();
   const overtimeOn = useFlag("overtime_approval");
-  const tab = params.get("tab") ?? "today";
+  const [tab, setTab] = useSectionTab(TABS, "today");
   const overtime = useOvertime(overtimeOn);
   const pending = (overtime.data ?? []).filter((o) => o.status === "pending").length;
   return (
     <div className="space-y-4">
       <PageHeader
         title="Attendance"
-        description="Scribes clock in and out from their portal. Late, no-show and missed clock-ins show here; the timesheet is what goes to payroll."
+        description="Check who is late, missing or hasn't clocked in, and send the timesheet to payroll."
       />
-      <Tabs value={tab} onValueChange={(v) => setParams({ tab: v }, { replace: true })}>
-        <TabsList>
-          <TabsTrigger value="today">Today</TabsTrigger>
-          <TabsTrigger value="timesheet">Timesheet</TabsTrigger>
-          <TabsTrigger value="review">Review hours</TabsTrigger>
-          <TabsTrigger value="reliability">Reliability</TabsTrigger>
-          <TabsTrigger value="close">Close pay period</TabsTrigger>
-          <TabsTrigger value="points">Points</TabsTrigger>
-          {overtimeOn && (
-            <TabsTrigger value="overtime">
-              Overtime {pending > 0 && <TabsCount>{pending}</TabsCount>}
-            </TabsTrigger>
-          )}
-        </TabsList>
-        <TabsContent value="today" className="space-y-4 pt-4">
+      <PageTabs
+        label="Attendance sections"
+        value={tab}
+        onValueChange={setTab}
+        items={[
+          { value: "today", label: "Today" },
+          { value: "timesheet", label: "Timesheet" },
+          { value: "review", label: "Review hours" },
+          { value: "reliability", label: "Reliability" },
+          { value: "close", label: "Close pay period" },
+          { value: "points", label: "Points" },
+          { value: "overtime", label: "Overtime", count: pending, hidden: !overtimeOn },
+        ]}
+      >
+        <TabsContent value="today" className="space-y-4 pt-2">
           <RunningLateList />
           <DayView />
         </TabsContent>
-        <TabsContent value="timesheet" className="pt-4">
+        <TabsContent value="timesheet" className="pt-2">
           <TimesheetView />
         </TabsContent>
-        <TabsContent value="review" className="pt-4">
+        <TabsContent value="review" className="pt-2">
           <ReviewView />
         </TabsContent>
-        <TabsContent value="reliability" className="pt-4">
+        <TabsContent value="reliability" className="pt-2">
           <ReliabilityView />
         </TabsContent>
-        <TabsContent value="close" className="pt-4">
+        <TabsContent value="close" className="pt-2">
           <PayPeriodCloseView />
         </TabsContent>
-        <TabsContent value="points" className="pt-4">
+        <TabsContent value="points" className="pt-2">
           <PointsView />
         </TabsContent>
         {overtimeOn && (
-          <TabsContent value="overtime" className="pt-4">
+          <TabsContent value="overtime" className="pt-2">
             <OvertimeView />
           </TabsContent>
         )}
-      </Tabs>
+      </PageTabs>
     </div>
   );
 }
 
 // ---- Today ------------------------------------------------------------------
 
+/** PPL14: tiles that count and filter. "Not in" is a shift that started with nobody clocked in. */
+type Tile = "on_time" | "late" | "missing" | "no_show";
+const TILES: { key: Tile; label: string; states: AttendanceRow["state"][] }[] = [
+  { key: "on_time", label: "On time", states: ["present", "working"] },
+  { key: "late", label: "Late", states: ["late"] },
+  { key: "missing", label: "Not in", states: ["missing"] },
+  { key: "no_show", label: "No-show", states: ["no_show"] },
+];
+
 function DayView() {
   const [date, setDate] = useState(todayIso());
+  const [tile, setTile] = useState<Tile | null>(null);
   const q = useAttendance(dayStart(date), dayStart(addDaysIso(date, 1)));
-  const rows = q.data ?? [];
-  const counts = useMemo(() => {
-    const c: Partial<Record<AttendanceRow["state"], number>> = {};
-    for (const r of rows) c[r.state] = (c[r.state] ?? 0) + 1;
-    return c;
-  }, [rows]);
+  const rows = useMemo(() => q.data ?? [], [q.data]);
+  const count = (t: Tile) => rows.filter((r) => TILES.find((x) => x.key === t)!.states.includes(r.state)).length;
+  const shown = tile ? rows.filter((r) => TILES.find((x) => x.key === tile)!.states.includes(r.state)) : rows;
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-end gap-stack">
         <div className="space-y-1">
           <Label htmlFor="att-day">Day</Label>
-          <Input id="att-day" type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="w-40" />
+          <Input id="att-day" type="date" value={date} onChange={(e) => e.target.value && (setDate(e.target.value), setTile(null))} className="w-44" />
         </div>
-        <div className="flex flex-wrap gap-inner pb-1.5">
-          {(["working", "present", "late", "missing", "no_show"] as const).map((s) =>
-            counts[s] ? (
-              <Badge key={s} variant={STATE_VARIANT[s]}>
-                {ATTENDANCE_STATUS_LABELS[s]} {counts[s]}
-              </Badge>
-            ) : null,
-          )}
-        </div>
+        {date !== todayIso() && (
+          <Button variant="ghost" size="sm" onClick={() => setDate(todayIso())}>
+            Back to today
+          </Button>
+        )}
       </div>
+      {q.data && rows.length > 0 && (
+        <StatGrid role="group" aria-label="Filter by attendance">
+          {TILES.map((t) => (
+            <Stat
+              key={t.key}
+              label={t.label}
+              value={count(t.key)}
+              onClick={() => setTile(tile === t.key ? null : t.key)}
+              className={cn(tile === t.key && "selected")}
+              hint={tile === t.key ? "Showing only these. Tap again for all." : undefined}
+            />
+          ))}
+        </StatGrid>
+      )}
       {q.isPending ? (
         <Skeleton className="h-40" />
       ) : q.isError ? (
@@ -147,85 +172,98 @@ function DayView() {
         </Card>
       ) : (
         <Card className="py-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Scribe</TableHead>
-                <TableHead>Shift</TableHead>
-                <TableHead>Clocked</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Mark</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((r) => (
-                <DayRow key={r.shiftId} r={r} />
-              ))}
-            </TableBody>
-          </Table>
+          <DataTable
+            label="Attendance"
+            rows={shown}
+            getRowId={(r) => r.shiftId}
+            empty={<EmptyState title="No scribes in this group" action={<Button variant="outline" onClick={() => setTile(null)}>Show everyone</Button>} />}
+            defaultSort={{ id: "shift", dir: "asc" }}
+            columns={[
+              { id: "scribe", header: "Scribe", sortValue: (r) => r.scribeName, cell: (r) => <span className="font-medium">{r.scribeName}</span> },
+              {
+                id: "shift",
+                header: "Shift",
+                sortValue: (r) => r.startsAt,
+                cell: (r) => (
+                  <span className="grid">
+                    <span className="tabular-nums">
+                      {formatTime(r.startsAt, r.timezone)} to {formatTime(r.endsAt, r.timezone)}
+                    </span>
+                    <span className="text-muted-foreground text-xs">
+                      {r.providerName} · {r.siteName}
+                    </span>
+                  </span>
+                ),
+              },
+              { id: "status", header: "Status", sortValue: (r) => r.state, cell: (r) => <StatusCell r={r} /> },
+              { id: "clocked", header: "Clocked", priority: 2, cell: (r) => <ClockedCell r={r} /> },
+              { id: "mark", header: <span className="sr-only">Mark</span>, align: "end", cardLabel: false, cell: (r) => <MarkActions r={r} /> },
+            ]}
+          />
         </Card>
       )}
     </div>
   );
 }
 
-function DayRow({ r }: { r: AttendanceRow }) {
+function StatusCell({ r }: { r: AttendanceRow }) {
+  const status = STATUS_OF[r.state];
+  return (
+    <span className="grid gap-0.5">
+      {status ? (
+        <StatusBadge status={status}>
+          {ATTENDANCE_STATUS_LABELS[r.state]}
+          {r.state === "late" && r.lateMinutes ? ` ${r.lateMinutes}\u00a0min` : ""}
+        </StatusBadge>
+      ) : (
+        <Badge variant={STATE_VARIANT[r.state]}>{ATTENDANCE_STATUS_LABELS[r.state]}</Badge>
+      )}
+      {r.note && <span className="text-muted-foreground text-xs">{r.note}</span>}
+    </span>
+  );
+}
+
+function ClockedCell({ r }: { r: AttendanceRow }) {
+  return (
+    <span className="grid tabular-nums">
+      <span>
+        {r.clockInAt ? formatTime(r.clockInAt, r.timezone) : "–"}
+        {r.clockOutAt ? ` to ${formatTime(r.clockOutAt, r.timezone)}` : ""}
+      </span>
+      {!!r.earlyMinutes && <span className="text-warning-foreground text-xs">Early by {r.earlyMinutes}&nbsp;min (before the clock-in window)</span>}
+      {r.farFromSite && (
+        <span className="text-warning-foreground flex items-center gap-inner text-xs">
+          <MapPin className="size-3" aria-hidden /> {r.distanceMeters != null ? `${(r.distanceMeters / 1000).toFixed(1)} km from the site` : "No location"}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function MarkActions({ r }: { r: AttendanceRow }) {
   const toast = useToast();
   const mark = useAct((status: AttendanceStatus) => post(`/api/attendance/shifts/${r.shiftId}/mark`, { status }));
   const set = (status: AttendanceStatus) =>
-    mark.mutate(status, { onSuccess: () => toast(`${r.scribeName}: ${ATTENDANCE_STATUS_LABELS[status]}`), onError: (e) => toast(errText(e)) });
+    mark.mutate(status, { onSuccess: () => toast(`${r.scribeName}: ${ATTENDANCE_STATUS_LABELS[status]}.`), onError: (e) => toast(errText(e)) });
+  if (r.state === "upcoming") return null;
   return (
-    <TableRow>
-      <TableCell className="font-medium">{r.scribeName}</TableCell>
-      <TableCell>
-        <div className="tabular-nums">
-          {formatTime(r.startsAt, r.timezone)} to {formatTime(r.endsAt, r.timezone)}
-        </div>
-        <div className="text-muted-foreground text-xs">
-          {r.providerName} · {r.siteName}
-        </div>
-      </TableCell>
-      <TableCell className="tabular-nums">
-        {r.clockInAt ? formatTime(r.clockInAt, r.timezone) : "–"}
-        {r.clockOutAt ? ` to ${formatTime(r.clockOutAt, r.timezone)}` : ""}
-        {!!r.earlyMinutes && (
-          <div className="text-warning-foreground text-xs">Early by {r.earlyMinutes}&nbsp;min (before the clock-in window)</div>
-        )}
-        {r.farFromSite && (
-          <div className="text-warning-foreground flex items-center gap-inner text-xs">
-            <MapPin className="size-3" aria-hidden /> {r.distanceMeters != null ? `${(r.distanceMeters / 1000).toFixed(1)} km from the site` : "No location"}
-          </div>
-        )}
-      </TableCell>
-      <TableCell>
-        <Badge variant={STATE_VARIANT[r.state]}>
-          {ATTENDANCE_STATUS_LABELS[r.state]}
-          {r.state === "late" && r.lateMinutes ? ` ${r.lateMinutes}\u00a0min` : ""}
-        </Badge>
-        {r.note && <div className="text-muted-foreground mt-1 text-xs">{r.note}</div>}
-      </TableCell>
-      <TableCell className="text-right">
-        {r.state !== "upcoming" && (
-          <div className="flex justify-end gap-inner">
-            {r.state !== "no_show" && (
-              <Button size="sm" variant="outline" disabled={mark.isPending} onClick={() => set("no_show")}>
-                No-show
-              </Button>
-            )}
-            {r.state !== "excused" && (
-              <Button size="sm" variant="ghost" disabled={mark.isPending} onClick={() => set("excused")}>
-                Excuse
-              </Button>
-            )}
-            {(r.state === "no_show" || r.state === "excused" || r.state === "missing") && (
-              <Button size="sm" variant="ghost" disabled={mark.isPending} onClick={() => set("present")}>
-                Was there
-              </Button>
-            )}
-          </div>
-        )}
-      </TableCell>
-    </TableRow>
+    <span className="flex flex-wrap justify-end gap-inner">
+      {r.state !== "no_show" && (
+        <Button size="sm" variant="outline" disabled={mark.isPending} onClick={() => set("no_show")}>
+          No-show
+        </Button>
+      )}
+      {r.state !== "excused" && (
+        <Button size="sm" variant="ghost" disabled={mark.isPending} onClick={() => set("excused")}>
+          Excuse
+        </Button>
+      )}
+      {(r.state === "no_show" || r.state === "excused" || r.state === "missing") && (
+        <Button size="sm" variant="ghost" disabled={mark.isPending} onClick={() => set("present")}>
+          Was there
+        </Button>
+      )}
+    </span>
   );
 }
 
@@ -289,7 +327,7 @@ function TimesheetView() {
         </Card>
       ) : (
         <Card className="py-0">
-          <Table>
+          <Table aria-label="Timesheet" pinFirstColumn>
             <TableHeader>
               <TableRow>
                 <TableHead>Scribe</TableHead>
@@ -360,11 +398,11 @@ function ReviewView() {
         </Card>
       ) : !lines.length ? (
         <Card>
-          <EmptyState icon={Check} title="Nothing to review in this period" />
+          <EmptyState icon={Check} title="No hours to review in this period" />
         </Card>
       ) : (
         <Card className="py-0">
-          <Table>
+          <Table aria-label="Hours to review" pinFirstColumn>
             <TableHeader>
               <TableRow>
                 <TableHead>Scribe</TableHead>
@@ -406,7 +444,7 @@ function ReviewView() {
                             <Button
                               size="sm"
                               variant="ghost"
-                              onClick={() => review.mutate({ id: freeId, approve: false }, { onSuccess: () => toast("Taken off the timesheet"), onError: (e) => toast(errText(e)) })}
+                              onClick={() => review.mutate({ id: freeId, approve: false }, { onSuccess: () => toast("Taken off the timesheet."), onError: (e) => toast(errText(e)) })}
                             >
                               <X /> Don't pay
                             </Button>
@@ -452,7 +490,7 @@ function ReliabilityView() {
         </Card>
       ) : (
         <Card className="py-0">
-          <Table>
+          <Table aria-label="Reliability" pinFirstColumn>
             <TableHeader>
               <TableRow>
                 <TableHead>Scribe</TableHead>
@@ -519,7 +557,7 @@ function OvertimeView() {
             {o.status === "pending" ? (
               senior ? (
                 <div className="flex gap-inner">
-                  <Button size="sm" onClick={() => decide.mutate({ id: o.id, approve: true }, { onSuccess: () => toast("Overtime approved"), onError: (e) => toast(errText(e)) })}>
+                  <Button size="sm" onClick={() => decide.mutate({ id: o.id, approve: true }, { onSuccess: () => toast("Overtime approved."), onError: (e) => toast(errText(e)) })}>
                     Approve
                   </Button>
                   <Button

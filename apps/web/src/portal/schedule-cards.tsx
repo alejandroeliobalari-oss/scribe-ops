@@ -1,11 +1,13 @@
 /**
- * Cards at the top of the portal schedule: training progress (POR7), hours this week and pay
- * period (POR4), and the prep card for the next shift with provider documents and site
- * info (POR2, POR9).
+ * Cards at the top of the portal schedule: training progress (POR7), hours this week as a bar
+ * toward overtime (POR4, PRT14), and the next shift first (POR5) with the big Clock in button
+ * (PRT3), Add to calendar and Directions (POR6), who else is there (POR16), provider documents
+ * and site info (POR2, POR9).
  */
-import { useState } from "react";
-import { Car, Clock, DoorOpen, FileText, GraduationCap, MapPin, Monitor, Phone } from "lucide-react";
-import { GENDER_PREFERENCE_LABEL } from "@scribe-ops/shared";
+import { useState, type ReactNode } from "react";
+import { CalendarPlus, Car, DoorOpen, FileText, GraduationCap, MapPin, Monitor, Navigation, Phone, Users } from "lucide-react";
+import { GENDER_PREFERENCE_LABEL, type PortalShift } from "@scribe-ops/shared";
+import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -52,48 +54,78 @@ export function HoursCard() {
   if (!h) return null;
   const room = Math.max(0, h.week.limit - h.week.hours);
   const over = h.week.hours > h.week.limit;
+  const near = !over && room <= 5;
   const day = (d: string) => fmtDay(locale, d, { month: "short", day: "numeric" });
   return (
     <Card className="py-0">
-      <CardContent className="grid grid-cols-2 gap-stack px-4 py-3">
-        <div>
-          <div className="text-muted-foreground flex items-center gap-inner text-xs">
-            <Clock className="size-3.5" aria-hidden /> {t("This week")}
-          </div>
-          <div className="text-lg font-semibold tabular-nums">{t("{n} h", { n: fmtH(h.week.hours) })}</div>
-          <div className={over ? "text-destructive text-xs" : "text-muted-foreground text-xs"}>
-            {over ? t("Over the {limit} h overtime limit", { limit: h.week.limit }) : t("{n} h before overtime", { n: fmtH(room) })}
-          </div>
-        </div>
-        <div>
-          <div className="text-muted-foreground text-xs">{t("Pay period {from} to {to}", { from: day(h.payPeriod.start), to: day(h.payPeriod.end) })}</div>
-          <div className="text-lg font-semibold tabular-nums">{t("{n} h", { n: fmtH(h.payPeriod.hours) })}</div>
-          <div className="text-muted-foreground text-xs">{t("{n} h worked so far", { n: fmtH(h.payPeriod.worked) })}</div>
-        </div>
+      <CardContent className="space-y-2 px-4 py-3">
+        <Progress
+          value={h.week.hours}
+          max={h.week.limit}
+          tone={over ? "destructive" : near ? "warning" : "default"}
+          aria-label={`Hours this week: ${fmtH(h.week.hours)} of ${h.week.limit}`}
+          label={
+            <span>
+              <span className="font-semibold tabular-nums">{t("{n} h", { n: fmtH(h.week.hours) })}</span> <span className="text-muted-foreground">this week</span>
+            </span>
+          }
+          showValue={over ? t("Over the {limit}-hour overtime limit", { limit: h.week.limit }) : t("{n} hours before overtime", { n: fmtH(room) })}
+        />
+        <p className="text-muted-foreground text-xs tabular-nums">
+          {t("Pay period {from} to {to}", { from: day(h.payPeriod.start), to: day(h.payPeriod.end) })}: {fmtH(h.payPeriod.hours)}&nbsp;hours scheduled,{" "}
+          {fmtH(h.payPeriod.worked)}&nbsp;hours worked so far
+        </p>
       </CardContent>
     </Card>
   );
 }
 
-export function PrepCardView() {
+/** "Add to Google Calendar" for one shift (POR6), as a ready-filled event. */
+function googleCalendarUrl(p: { startsAt: string; endsAt: string; providerName: string; siteName: string; site: { address: string | null } }) {
+  const z = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const q = new URLSearchParams({
+    action: "TEMPLATE",
+    text: `Scribe shift: ${p.providerName}`,
+    dates: `${z(p.startsAt)}/${z(p.endsAt)}`,
+    location: p.site.address ?? p.siteName,
+    details: `${p.siteName}. From Roster.`,
+  });
+  return `https://calendar.google.com/calendar/render?${q}`;
+}
+
+/**
+ * The next shift, first on the schedule. `hero` is the big Clock in button: it goes inside this card
+ * when it's for this shift, and in its own card above it otherwise.
+ */
+export function PrepCardView({ hero, heroShiftId, shifts }: { hero?: ReactNode; heroShiftId?: string | null; shifts?: PortalShift[] }) {
   const t = useT();
   const locale = useLocale();
   const q = usePrep();
   const [docError, setDocError] = useState(false);
   const p = q.data;
-  if (!p) return null;
+  const ownHero = hero && (!p || p.shiftId !== heroShiftId) ? (
+    <Card className="selected border-brand/40 py-0">
+      <CardContent className="px-4 py-3">{hero}</CardContent>
+    </Card>
+  ) : null;
+  if (!p) return ownHero;
+  const coworkers = shifts?.find((s) => s.id === p.shiftId)?.coworkers ?? [];
   const info: [typeof MapPin, string, string | null][] = [
     [MapPin, t("Address"), p.site.address],
     [DoorOpen, t("Entrance"), p.site.entrance],
     [Car, t("Parking"), p.site.parking],
     [Phone, t("Clinic contact"), p.site.clinicContact],
-    [Monitor, t("EHR"), p.site.ehr],
+    [Monitor, t("Health record (EHR)"), p.site.ehr],
   ];
   return (
-    <Card className="selected border-brand/40 py-0">
+    <>
+    {ownHero}
+    <Card className="selected border-brand/40 py-0" aria-labelledby="next-shift-title">
       <CardContent className="space-y-3 px-4 py-3">
         <div>
-          <div className="text-link text-xs font-semibold">{t("Next shift")}</div>
+          <h2 id="next-shift-title" className="text-brand text-xs font-semibold">
+            {t("Next shift")}
+          </h2>
           <div className="font-medium tabular-nums">{fmtShiftWhen(locale, p)}</div>
           <div className="text-sm">
             {p.providerName}
@@ -107,6 +139,26 @@ export function PrepCardView() {
             {p.genderPreference && <Badge variant="secondary">{t(GENDER_PREFERENCE_LABEL[p.genderPreference])}</Badge>}
           </div>
           {p.postNote && <p className="text-muted-foreground mt-1 text-xs">“{p.postNote}”</p>}
+          {coworkers.length > 0 && (
+            <p className="text-muted-foreground mt-1.5 flex items-start gap-inner text-xs">
+              <Users className="mt-px size-3.5 shrink-0" aria-hidden /> Also scribing there that day: {coworkers.join(", ")}
+            </p>
+          )}
+        </div>
+        {!ownHero && hero}
+        <div className="flex flex-wrap gap-stack">
+          <Button size="sm" variant="outline" asChild>
+            <a href={googleCalendarUrl(p)} target="_blank" rel="noreferrer">
+              <CalendarPlus /> Add to Google Calendar
+            </a>
+          </Button>
+          {!p.remote && p.site.address && (
+            <Button size="sm" variant="outline" asChild>
+              <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(p.site.address)}`} target="_blank" rel="noreferrer">
+                <Navigation /> Directions
+              </a>
+            </Button>
+          )}
         </div>
         {info.some(([, , v]) => v) && (
           <dl className="grid gap-inner text-sm">
@@ -150,6 +202,7 @@ export function PrepCardView() {
         <ProviderTips providerId={p.providerId} providerName={p.providerName} />
       </CardContent>
     </Card>
+    </>
   );
 }
 

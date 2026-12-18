@@ -109,6 +109,10 @@ export interface TodayView {
   /** "Wednesday, December 17". */
   dateLabel: string;
   startPage: StartPage;
+  /** The Divisions this manager looks after, for the chip row (TDY8). Empty when they have one or none. */
+  divisions: { id: string; name: string }[];
+  /** The Division Today is narrowed to (?division=), or null for all of them. */
+  division: string | null;
   callOuts: TodayRow[];
   notClockedIn: TodayRow[];
   openSoon: TodayRow[];
@@ -183,6 +187,8 @@ export function unusualSentence(kind: UnusualKind, scope: UnusualScope, j: Pick<
 export interface Mentionable {
   userId: string;
   name: string;
+  /** Their manager role, e.g. for the Tasks "For" list. */
+  role?: string;
 }
 
 const norm = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "");

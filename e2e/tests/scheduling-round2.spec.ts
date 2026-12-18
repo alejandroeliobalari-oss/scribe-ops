@@ -74,11 +74,13 @@ test("Publishing runs a pre-publish check and tells the scribe only what changed
 
 test("Day notes and the ops log on the calendar", async ({ page }) => {
   await signIn(page, ADMIN);
-  await page.goto("/?view=day");
-  await page.getByRole("button", { name: /^Note for / }).first().click();
+  // CLV4: notes are added from the day's menu; a note icon shows only on days that have one.
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Actions for / }).first().click();
+  await page.getByRole("menuitem", { name: "Add a note" }).click();
   const dialog = page.getByRole("dialog", { name: /^Notes for / });
   await dialog.getByLabel("Note for everyone").fill("Dr. Lee in surgery in the morning");
-  await dialog.getByRole("button", { name: "Save note" }).first().click();
+  await dialog.getByRole("button", { name: "Save", exact: true }).first().click();
   await expect(page.getByText("Note saved")).toBeVisible();
   const log = dialog.getByLabel("New ops log entry");
   if (await log.count()) {
@@ -89,20 +91,17 @@ test("Day notes and the ops log on the calendar", async ({ page }) => {
   await shot(page, "day-notes");
   await expectAccessible(page);
   await dialog.getByRole("button", { name: "Done" }).click();
-  await expect(page.getByRole("button", { name: /Dr\. Lee in surgery/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Note for / }).first()).toBeVisible();
 });
 
-test("Planning and Year tabs, remote shifts and keyboard shortcuts", async ({ page }) => {
+test("Planning moved to Coverage; Year view, remote shifts and keyboard shortcuts", async ({ page }) => {
   await signIn(page, ADMIN);
+  // CLV2: old Planning links land on Coverage (its Planning section is Coverage's).
   await page.goto("/?tab=planning");
-  await expect(page.getByText("Regular schedule health")).toBeVisible();
-  await expect(page.getByText("Departure planner")).toBeVisible();
-  await expect(page.getByText("Suggested regular schedules")).toBeVisible();
-  await expect(page.getByText("Provider start and end dates")).toBeVisible();
-  await shot(page, "planning");
-  await expectAccessible(page);
+  await expect(page).toHaveURL(/\/coverage#planning$/);
 
-  await page.getByRole("button", { name: "Year" }).click();
+  await page.goto("/");
+  await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Year" }).click();
   await expect(page.getByRole("button", { name: "Next year" })).toBeVisible();
   // Move off the tab so its hover and color transition are done before the contrast check.
   await page.mouse.move(0, 0);
@@ -110,26 +109,24 @@ test("Planning and Year tabs, remote shifts and keyboard shortcuts", async ({ pa
   await shot(page, "year");
   await expectAccessible(page);
 
-  await page.getByRole("button", { name: "Shifts", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Today" })).toBeVisible();
+  await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Week" }).click();
+  await expect(page.getByRole("button", { name: "Today", exact: true })).toBeVisible();
   await page.waitForLoadState("networkidle");
-  await page.getByRole("heading", { level: 2 }).first().click();
+  await page.getByRole("heading", { level: 1 }).click();
   await page.keyboard.press("?");
   await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
   await page.getByRole("button", { name: "Got it" }).click();
   await page.keyboard.press("n");
   const add = page.getByRole("dialog");
+  await add.getByText("More options").click();
   await expect(add.getByText("Virtual (remote) shift")).toBeVisible();
   await shot(page, "remote-shift");
 });
 
-test("Planning on a phone @phone", async ({ page }) => {
+test("Calendar on a phone @phone", async ({ page }) => {
   await signIn(page, ADMIN);
-  await page.goto("/?tab=planning");
-  await expect(page.getByText("Regular schedule health")).toBeVisible();
-  await shot(page, "planning-phone");
   await page.goto("/");
-  await expect(page.getByRole("button", { name: /^Note for / }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Actions for / }).first()).toBeVisible();
   await shot(page, "calendar-phone");
   await expectAccessible(page);
 });

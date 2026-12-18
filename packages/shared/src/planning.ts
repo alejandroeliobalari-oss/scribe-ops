@@ -129,7 +129,7 @@ export function prePublishCheck(input: PrePublishInput): PrePublishReport {
       limits: input.limits,
     });
     for (const w of warnings) add(w.kind, w.message);
-    if (!s.remote && !input.trained.has(`${s.scribeId}|${s.siteId}`)) add("untrained", `${s.scribeName ?? "The scribe"} has no Site Training for ${s.siteName}`);
+    if (!s.remote && !input.trained.has(`${s.scribeId}|${s.siteId}`)) add("untrained", `${s.scribeName ?? "The scribe"} has no site training for ${s.siteName}`);
     if (input.avoid.has(`${s.providerId}|${s.scribeId}`)) add("avoid", `${s.providerName} asked not to work with ${s.scribeName ?? "this scribe"}`);
   }
   issues.sort((a, b) => a.date.localeCompare(b.date) || a.shift.localeCompare(b.shift));
@@ -295,7 +295,7 @@ export function scheduleHealth(input: HealthInput): HealthIssue[] {
       out.push({ ...base, kind: "leaving", message: `${p.scribeName ?? "The regular scribe"}'s last day is ${shortDay(lda)}${s?.ldaConfirmed ? "" : " (not confirmed yet)"}` });
     }
     if (!p.remote && !input.trained.has(`${p.scribeId}|${p.siteId}`)) {
-      out.push({ ...base, kind: "untrained", message: `${p.scribeName ?? "The regular scribe"} has no Site Training for ${p.siteName}` });
+      out.push({ ...base, kind: "untrained", message: `${p.scribeName ?? "The regular scribe"} has no site training for ${p.siteName}` });
     }
     const days = patternDates(p, next.from, next.to);
     if (days.length >= 2) {
@@ -570,12 +570,15 @@ export interface DayNotesResult {
 
 export const CALENDAR_SHORTCUTS: { keys: string; does: string }[] = [
   { keys: "N", does: "New shift on the day shown" },
-  { keys: "← →", does: "Previous or next week (or day)" },
+  { keys: "← →", does: "Previous or next week (or day), when no shift has focus" },
   { keys: "T", does: "Go to today" },
-  { keys: "W / D / L", does: "Week, Day or Timeline view" },
-  { keys: "A", does: "Assign the shift that has focus (Tab to a shift first)" },
+  { keys: "D / W / M / L / Y", does: "Day, Week, Month, Timeline or Year view" },
+  { keys: "Arrows", does: "Move between shifts once one has focus (Tab to a shift first)" },
+  { keys: "Enter", does: "Open the shift that has focus" },
+  { keys: "A", does: "Assign the shift that has focus" },
+  { keys: "M", does: "Pick up the shift that has focus to move it: arrows choose the day, Enter drops, Esc cancels" },
   { keys: "O", does: "Show only open shifts, or all again" },
-  { keys: "S", does: "Start or stop selecting shifts" },
+  { keys: "S", does: "Start or stop selecting shifts (shift-click selects a range)" },
   { keys: "Esc", does: "Stop selecting" },
   { keys: "?", does: "Show these shortcuts" },
 ];

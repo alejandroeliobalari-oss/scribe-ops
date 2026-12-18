@@ -4,6 +4,7 @@
  * Short Notice requests show coverage progress and can be denied while still open. Call-outs
  * (today or tomorrow) can't be denied; the Chief Scribe helps cover them. Each request shows who
  * could cover (OFF1), and covered shifts get a "Say thanks" (POR11). Blackout Dates at the end.
+ * Round 3 (CVG13): the notice rules live in the help drawer and each filter shows its count.
  */
 import { useState } from "react";
 import { Link } from "react-router";
@@ -29,43 +30,48 @@ const day = (d: string) => formatDay(d, { weekday: "short", month: "short", day:
 const range = (a: string, b: string) => (a === b ? day(a) : `${day(a)} to ${day(b)}`);
 type Filter = "open" | "call_outs" | "leaves" | "upcoming" | "all";
 
+const FILTERS = [
+  ["open", "Needs coverage"],
+  ["call_outs", "Call-outs"],
+  ["leaves", "Leaves"],
+  ["upcoming", "Upcoming"],
+  ["all", "All"],
+] as const;
+
+const needsCoverage = (r: TimeOffView) =>
+  r.status === "finding_coverage" || r.status === "pending_leave" || ((r.notice === "advance" || r.notice === "leave") && covered(r) < r.shifts.length && r.status === "approved");
+
+const matches = (f: Filter, r: TimeOffView) => (f === "open" ? needsCoverage(r) : f === "call_outs" ? r.notice === "call_out" : f === "leaves" ? r.notice === "leave" : true);
+
 export function TimeOffPage() {
   const [filter, setFilter] = useState<Filter>("open");
   const q = useQuery({
     queryKey: liveKey("time_off", filter === "all" ? "all" : "upcoming"),
     queryFn: () => get<TimeOffView[]>(`/api/time-off${filter === "all" ? "?all=1" : ""}`),
   });
-  const needsCoverage = (r: TimeOffView) =>
-    r.status === "finding_coverage" || r.status === "pending_leave" || ((r.notice === "advance" || r.notice === "leave") && covered(r) < r.shifts.length && r.status === "approved");
-  const rows = (q.data ?? []).filter((r) =>
-    filter === "open" ? needsCoverage(r) : filter === "call_outs" ? r.notice === "call_out" : filter === "leaves" ? r.notice === "leave" : true,
-  );
+  // Counts come from the upcoming list (shared with Approvals), whichever filter is showing.
+  const upcoming = useQuery({ queryKey: liveKey("time_off", "upcoming"), queryFn: () => get<TimeOffView[]>("/api/time-off") });
+  const count = (f: Filter) => (f === "all" ? null : (upcoming.data ?? []).filter((r) => matches(f, r)).length);
+  const rows = (q.data ?? []).filter((r) => matches(filter, r));
   const reports = useCan("settings");
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="Time off"
-        description="Requests under 30 days go to the chief scribe for the provider. With enough notice (2 months unless changed in Settings) they're approved and you find coverage; with less, the scribe finds it and it's approved once every shift is picked up. Call-outs for today or tomorrow come to you at once."
-      />
-      <ToggleGroup aria-label="Show">
-        {(
-          [
-            ["open", "Needs coverage"],
-            ["call_outs", "Call-outs"],
-            ["leaves", "Leaves"],
-            ["upcoming", "Upcoming"],
-            ["all", "All"],
-          ] as const
-        ).map(([v, label]) => (
-          <ToggleGroupItem key={v} pressed={filter === v} onClick={() => setFilter(v)}>
-            {label}
-          </ToggleGroupItem>
-        ))}
+      <PageHeader title="Time off" description="Find cover for scribes' time off, record leave answers from Workday, and set blackout dates." />
+      <ToggleGroup variant="pills" aria-label="Show">
+        {FILTERS.map(([v, label]) => {
+          const n = count(v);
+          return (
+            <ToggleGroupItem key={v} pressed={filter === v} onClick={() => setFilter(v)}>
+              {label}
+              {!!n && <span className="tabular-nums">{n}</span>}
+            </ToggleGroupItem>
+          );
+        })}
       </ToggleGroup>
       {q.isPending ? (
         <Skeleton className="h-32" />
       ) : q.isError ? (
-        <Card className="py-0">
+        <Card className="max-w-row py-0">
           <QueryError message="Couldn't load time off requests." onRetry={() => q.refetch()} />
         </Card>
       ) : !rows.length ? (
@@ -105,7 +111,7 @@ function Request({ r }: { r: TimeOffView }) {
   const hours = describeTimes(r.startTime, r.endTime);
   const [showImpact, setShowImpact] = useState(false);
   return (
-    <Card className="py-0">
+    <Card className="max-w-row py-0">
       <CardContent className="space-y-2 px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-stack">
           <div>
@@ -181,7 +187,7 @@ function Request({ r }: { r: TimeOffView }) {
           )}
           {(r.notice === "advance" || (r.notice === "leave" && r.status === "approved")) && done < r.shifts.length && (
             <Button size="sm" variant="outline" asChild>
-              <Link to="/open-shifts">Fill on Open Shifts</Link>
+              <Link to="/coverage">Fill on Coverage</Link>
             </Button>
           )}
           {r.status === "finding_coverage" && r.notice !== "call_out" && r.notice !== "leave" && (

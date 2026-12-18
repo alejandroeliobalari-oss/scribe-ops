@@ -109,7 +109,8 @@ export const authRoutes = new Hono<AppEnv>()
       emailVerified: claims.email_verified === true,
       googleSub: typeof claims.sub === "string" ? claims.sub : null,
     });
-    if (!result.ok) return c.redirect(`${c.env.APP_URL}/login?error=${result.reason}`);
+    // PUB1: say which Google account was tried, so a person on the wrong account can tell.
+    if (!result.ok) return c.redirect(`${c.env.APP_URL}/login?error=${result.reason}&tried=${encodeURIComponent(String(claims.email ?? "").slice(0, 200))}`);
     await createSession(c, result.userId);
     c.executionCtx.waitUntil(logSignIn(c, result.userId));
     return c.redirect(c.env.APP_URL);

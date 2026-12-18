@@ -63,5 +63,5 @@ export function hubError(e: unknown): string {
   if (code === "not_due") return "This survey isn't open any more.";
   if (code === "not_found") return "Not found. It may have been removed.";
   if (e instanceof ApiError && e.status === 400) return "Check what you entered and try again.";
-  return "Something went wrong. Try again.";
+  return "That didn't work. Check your connection and try again.";
 }

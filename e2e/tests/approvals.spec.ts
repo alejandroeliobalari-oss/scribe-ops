@@ -9,12 +9,14 @@ test("a chief scribe swipes, undoes, then bulk approves on the Approvals page", 
   // Sam corrects the last past shift they can (time-card.spec uses the first one).
   const scribe = await (await browser.newContext()).newPage();
   await signIn(scribe, SCRIBE);
+  await scribe.getByRole("link", { name: "Requests", exact: true }).click();
   await scribe.getByRole("link", { name: "Time card", exact: true }).click();
-  const shift = scribe.getByLabel("Shift");
-  await expect(shift.locator("option")).not.toHaveCount(1);
-  await expect(shift.locator("option").nth(2)).toBeAttached();
-  const options = await shift.locator("option").count();
-  await shift.selectOption({ index: options - 1 });
+  // Recent shifts are rows (PRT10); show them all and pick the last one.
+  const shifts = scribe.getByRole("group", { name: "Shift" });
+  await expect(shifts.getByRole("radio").nth(1)).toBeAttached();
+  const more = shifts.getByRole("button", { name: "Show all shifts" });
+  if (await more.isVisible()) await more.click();
+  await shifts.getByRole("radio").last().check();
   await scribe.getByLabel("Clocked out").fill("18:45");
   await scribe.getByLabel("What happened").selectOption("stayed_late");
   await scribe.getByRole("button", { name: "Send to chief scribe" }).click();
@@ -75,8 +77,8 @@ test("the portal works at the largest phone text size @phone", async ({ page }) 
     const [wide, culprit] = await page.evaluate(() => {
       const W = document.documentElement.clientWidth;
       const over = [...document.querySelectorAll("body *")].filter((e) => e.getBoundingClientRect().right > W + 1 && !e.closest("nav"));
-      const leaf = over.find((e) => ![...e.children].some((c) => c.getBoundingClientRect().right > W + 1));
-      const name = leaf ? `${leaf.tagName}.${String(leaf.className).slice(0, 80)} "${(leaf.textContent ?? "").trim().slice(0, 40)}"` : "";
+      const leaves = over.filter((e) => ![...e.children].some((c) => c.getBoundingClientRect().right > W + 1));
+      const name = leaves.slice(0, 8).map((leaf) => `${leaf.tagName}.${String(leaf.className).slice(0, 80)} "${(leaf.textContent ?? "").trim().slice(0, 40)}" parent=${String(leaf.parentElement?.className).slice(0, 80)}`).join(" || ");
       return [document.documentElement.scrollWidth - W, name] as const;
     });
     expect(wide, `${path} scrolls sideways at large text (${culprit})`).toBeLessThanOrEqual(1);

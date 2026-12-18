@@ -31,6 +31,8 @@ export const NotificationPrefs = z.object({
   muted: z.array(NotificationKind).max(40),
   /** Number for texts. Managers set it here; for Scribes it defaults to the phone in the directory. */
   smsPhone: z.string().trim().max(40).nullable().optional(),
+  /** Managers only: show smsPhone to their own scribes when they call out. Off unless turned on. */
+  sharePhone: z.boolean().optional(),
 });
 export type NotificationPrefs = z.infer<typeof NotificationPrefs>;
 
@@ -73,7 +75,7 @@ export const NOTIFICATION_KIND_LABELS: Partial<Record<NotificationKind, string>>
   time_off_requested: "Time-off requests",
   coverage_needed: "Coverage needed",
   suggestions_ready: "Assistant suggestions",
-  change_requested: "Change Requests",
+  change_requested: "Change requests",
   scribe_change_requested: "Scribe change requests to approve",
   scribe_change_decided: "Scribe change request decisions",
   meeting_booked: "Intro meetings booked",
@@ -127,6 +129,10 @@ export const NOTIFICATION_KIND_LABELS: Partial<Record<NotificationKind, string>>
   exit_survey: "Exit survey",
   portal_feedback: "Feedback from scribes",
   stale_requests: "Requests waiting over 2 days",
+  task_age: "Tasks open over 24 hours",
+  task_assigned: "Tasks assigned to me",
+  task_deadline: "Task deadlines coming up or missed",
+  task_deadline_moved: "Someone moved the deadline on a task I gave them",
   unusual_pattern: "Unusual call-out or lateness patterns",
   mention: "Someone @mentioned me",
 };
@@ -167,6 +173,10 @@ export const MANAGER_KINDS: NotificationKind[] = [
   "chat_message",
   "portal_feedback",
   "stale_requests",
+  "task_age",
+  "task_assigned",
+  "task_deadline",
+  "task_deadline_moved",
   "unusual_pattern",
   "mention",
 ];
@@ -453,6 +463,39 @@ export function bouncedRecipient(headers: Record<string, string>, snippet: strin
   if (failed) return failed.split(",")[0]!.trim().toLowerCase();
   const m = snippet.match(/(?:wasn'?t delivered to|delivery to|could not be delivered to|address not found[^@]*?)\s*<?([^\s<>@]+@[^\s<>]+?\.[a-z]{2,})>?/i);
   return m ? m[1]!.toLowerCase() : null;
+}
+
+/**
+ * CHT11: why an email didn't arrive, in plain words, and what fixes it. Reads the stored error
+ * (a Gmail API error or the bounce text found by the delivery check).
+ */
+export interface DeliveryReason {
+  reason: string;
+  /** retry: sending again may work. fix_address: correct the address first. connect: reconnect Google. */
+  fix: "retry" | "fix_address" | "connect";
+}
+
+export function deliveryReason(p: Pick<DeliveryProblem, "status" | "error">): DeliveryReason {
+  const e = (p.error ?? "").toLowerCase();
+  if (p.status === "needs_manual") return { reason: "Not sent yet: Google isn't connected.", fix: "connect" };
+  if (/invalid email address/.test(e)) return { reason: "The address isn't a valid email.", fix: "fix_address" };
+  if (/(not found|doesn'?t exist|does not exist|no such user|unknown user|user unknown|5\.1\.1|address couldn'?t be found|recipient rejected)/.test(e))
+    return { reason: "The address doesn't exist. Check it for a typo.", fix: "fix_address" };
+  if (/(mailbox (is )?full|over quota|quota exceeded for the recipient|insufficient storage|5\.2\.2)/.test(e)) return { reason: "Their mailbox is full. Try again in a day or two.", fix: "retry" };
+  if (/(domain|dns|host) (not found|unknown)|domain name not found/.test(e)) return { reason: "The part after @ isn't a real email domain. Check it for a typo.", fix: "fix_address" };
+  if (/(blocked|spam|rejected for policy|policy reasons)/.test(e)) return { reason: "Their email provider blocked it as possible spam.", fix: "retry" };
+  if (/(rate limit|ratelimit|too many|429|user-rate|daily limit|sending limit)/.test(e)) return { reason: "Gmail's sending limit was reached. Try again later.", fix: "retry" };
+  if (/(401|403|invalid_grant|token|unauthori[sz]ed|not connected|insufficient permission)/.test(e)) return { reason: "Roster's connection to Google needs to be renewed.", fix: "connect" };
+  if (p.status === "bounced") return { reason: "It bounced back: the address may be wrong or the mailbox full.", fix: "fix_address" };
+  return { reason: "Gmail didn't send it. Try again.", fix: "retry" };
+}
+
+/** Plain-words bounce text for the delivery check, from the start of a bounce message. */
+export function bounceError(snippet: string): string {
+  const r = deliveryReason({ status: "bounced", error: snippet });
+  return r.reason === "It bounced back: the address may be wrong or the mailbox full."
+    ? "Bounced: the address may be wrong or the mailbox is full."
+    : `Bounced: ${r.reason}`;
 }
 
 // ---------------------------------------------------------------------------

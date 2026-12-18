@@ -10,6 +10,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { CheckCircle2, ExternalLink, RefreshCw, TriangleAlert, Unplug } from "lucide-react";
 import type { EmailSettingsInput, OutboxEmail } from "@scribe-ops/shared";
 import { useEmailStatus } from "@/components/email/google-status";
+import { SendTestButton } from "@/features/settings/kit";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -56,7 +57,7 @@ function GoogleConnectionCard() {
       <CardHeader>
         <CardTitle>Google account</CardTitle>
         <CardDescription>
-          The app sends email from your work Gmail and reads your work calendar for Booking Links. Your company's Google Workspace admin may need to
+          The app sends email from your work Gmail and reads your work calendar for booking links. Your company's Google Workspace admin may need to
           approve the app first.
         </CardDescription>
       </CardHeader>
@@ -99,7 +100,7 @@ function GoogleConnectionCard() {
                   onClick={async () =>
                     (await confirm({
                       title: "Disconnect Google?",
-                      description: "Emails will open as Gmail drafts for you to send, and Booking Links stop showing your free times.",
+                      description: "Emails will open as Gmail drafts for you to send, and booking links stop showing your free times.",
                       confirmLabel: "Disconnect Google",
                       destructive: true,
                     })) && disconnect.mutate()
@@ -142,28 +143,33 @@ function EmailPreferencesCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Automatic emails and Booking Links</CardTitle>
+        <CardTitle>Automatic emails and booking links</CardTitle>
       </CardHeader>
       <CardContent className="space-y-5">
         <div className="space-y-3">
           <ToggleRow
-            label="Provider Notices"
-            hint="Email a Provider when the Scribe on their Shift changes, or when a Shift in the next 14 days has no Scribe."
+            label="Provider notices"
+            hint="Email a provider when the scribe on their shift changes, or when a shift in the next 14 days has no scribe."
             checked={form.providerNoticesOn}
             onChange={(v) => set("providerNoticesOn", v)}
           />
           <ToggleRow
-            label="Shift Reminders"
-            hint="Email each Scribe's personal address the day before their Shift."
+            label="Shift reminders"
+            hint="Email each scribe's personal address the day before their shift."
             checked={form.shiftRemindersOn}
             onChange={(v) => set("shiftRemindersOn", v)}
           />
           <ToggleRow
             label="Pickup emails"
-            hint="When a Scribe gets a shift they picked up in the scribe portal, confirm it to them and tell the Scribe who posted it."
+            hint="When a scribe gets a shift they picked up in the scribe portal, confirm it to them and tell the scribe who posted it."
             checked={form.pickupEmailsOn}
             onChange={(v) => set("pickupEmailsOn", v)}
           />
+          {/* STG9 (W8): see a sample before scribes and providers do. */}
+          <div className="flex flex-wrap items-center gap-stack text-sm">
+            <span className="text-muted-foreground">See a sample shift reminder</span>
+            <SendTestButton what="Shift reminder" title="Your shift tomorrow" body="Tomorrow 8:00 AM to 5:00 PM at North Clinic with Dr. Patel. Reply if you can't make it." />
+          </div>
           {form.shiftRemindersOn && (
             <div className="flex flex-wrap items-center gap-stack pl-1 text-sm">
               <Label htmlFor="reminder-hour">Send reminders from</Label>
@@ -180,7 +186,7 @@ function EmailPreferencesCard() {
         </div>
 
         <div className="space-y-3 border-t pt-4">
-          <div className="text-sm font-medium">Booking Link availability</div>
+          <div className="text-sm font-medium">Booking link availability</div>
           <ToggleGroup aria-label="Days you take intro meetings" className="w-full sm:w-fit [&>button]:flex-1 sm:[&>button]:w-12">
             {WEEKDAYS.map((d, i) => {
               const on = form.bookingWeekdays.includes(i);
@@ -197,7 +203,7 @@ function EmailPreferencesCard() {
               );
             })}
           </ToggleGroup>
-          {form.bookingWeekdays.length === 0 && <p className="text-warning-foreground text-xs">Pick at least one day.</p>}
+          {form.bookingWeekdays.length === 0 && <p className="text-warning-foreground text-xs">Choose at least one day.</p>}
           {hoursInvalid && <p className="text-warning-foreground text-xs">“Until” has to be later than “From”.</p>}
           <div className="grid gap-stack sm:grid-cols-3">
             <Field label="From" id="bk-start">
@@ -235,7 +241,7 @@ function EmailPreferencesCard() {
 
         <div className="flex items-center gap-stack">
           <Button onClick={() => save.mutate(form)} disabled={!dirty || hoursInvalid || form.bookingWeekdays.length === 0} loading={save.isPending}>
-            {dirty ? "Save changes" : "Saved"}
+            {dirty ? "Save" : "Saved"}
           </Button>
           {dirty && (
             <Button variant="ghost" onClick={() => saved && setForm(saved)}>
@@ -273,9 +279,9 @@ function Field({ label, id, children }: { label: string; id: string; children: R
 
 const KIND_LABEL: Record<OutboxEmail["kind"], string> = {
   manual: "Manual",
-  provider_notice: "Provider Notice",
-  shift_reminder: "Shift Reminder",
-  booking_invite: "Booking Link",
+  provider_notice: "Provider notice",
+  shift_reminder: "Shift reminder",
+  booking_invite: "Booking link",
   pickup_email: "Pickup email",
   segment_message: "Message to scribes",
   provider_pulse: "Provider pulse",
@@ -314,7 +320,7 @@ function OutboxCard() {
       </CardHeader>
       <CardContent className="divide-y border-t px-0">
         {outbox.isPending && <Skeleton className="m-4 h-6" />}
-        {outbox.data?.length === 0 && <p className="px-5 py-4 text-sm">No emails yet. Provider Notices, Shift Reminders and Booking Links show up here once they go out.</p>}
+        {outbox.data?.length === 0 && <p className="px-5 py-4 text-sm">No emails yet. Provider notices, shift reminders and booking links show up here once they go out.</p>}
         {outbox.data?.map((e) => {
           const s = STATUS_BADGE[e.status];
           return (

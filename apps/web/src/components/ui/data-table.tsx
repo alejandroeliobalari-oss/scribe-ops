@@ -5,6 +5,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
+import { LONG_LIST, useWindowedRows } from "@/lib/long-list";
 
 /**
  * CMP11: one data table for every list of things (scribes, providers, people, metrics).
@@ -16,6 +17,7 @@ import { cn } from "@/lib/utils";
  * - Rows open with click, Enter or Space (`onRowClick`), and selection mode adds checkboxes.
  * - TAB4: give `rowHref` and the first column's content becomes a real link (new tab, long-press).
  * - Loading, error and empty rows in one place. ACC4: scrolls sideways reachable by keyboard.
+ * - PRF4: past 200 rows only the rows near the screen are drawn (lib/long-list.ts).
  */
 export interface DataColumn<T> {
   id: string;
@@ -64,7 +66,16 @@ export function DataTable<T>({
   /** Highlights the open row with the shared selected style (COL5). */
   isRowSelected?: (row: T) => boolean;
   /** Checkbox selection. */
-  selection?: { selected: ReadonlySet<string>; onChange: (next: Set<string>) => void; label: (row: T) => string };
+  selection?: {
+    selected: ReadonlySet<string>;
+    onChange: (next: Set<string>) => void;
+    label: (row: T) => string;
+    /**
+     * PPL4: checkboxes without a "Select" mode. The checkbox column is always there (shown on hover
+     * with a mouse, always on touch and once anything is ticked) and a row click still opens the row.
+     */
+    always?: boolean;
+  };
   loading?: boolean;
   error?: { message?: string; onRetry?: () => void } | null;
   empty?: React.ReactNode;
@@ -107,6 +118,8 @@ export function DataTable<T>({
     });
   }, [rows, columns, sort]);
 
+  const bodyRef = React.useRef<HTMLTableSectionElement>(null);
+  const win = useWindowedRows(bodyRef, sorted.length);
   const w = width ?? 1024;
   // Cards on phone-sized screens only; on a laptop a narrow table drops columns instead.
   const cards = width != null && w < cardBelow && narrowScreen;
@@ -120,8 +133,12 @@ export function DataTable<T>({
     else next.add(id);
     sel.onChange(next);
   };
-  const open = (r: T) => (sel ? toggle(getRowId(r)) : onRowClick?.(r));
-  const clickable = !!(sel || onRowClick);
+  const toggleMode = !!sel && !sel.always;
+  const open = (r: T) => (toggleMode ? toggle(getRowId(r)) : onRowClick?.(r));
+  const clickable = !!(toggleMode || onRowClick);
+  const anyTicked = !!sel && sel.selected.size > 0;
+  // With `always`, the checkbox hides until the row is hovered or focused, unless something is ticked.
+  const hoverBox = sel?.always && !anyTicked ? "mouse-only:opacity-0 mouse-only:group-hover/row:opacity-100 mouse-only:group-focus-within/row:opacity-100 mouse-only:focus-within:opacity-100" : "";
 
   /**
    * The first column's content. In the table it is a link when `rowHref` is given (TAB4). In the
@@ -138,7 +155,7 @@ export function DataTable<T>({
           href={href}
           onClick={(e) => {
             // Plain click keeps the in-page behaviour (open the editor); modifiers open a new tab.
-            if ((onRowClick || sel) && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) {
+            if ((onRowClick || toggleMode) && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) {
               e.preventDefault();
               if (stretch) open(r);
             }
@@ -161,7 +178,7 @@ export function DataTable<T>({
     clickable
       ? {
           tabIndex: 0,
-          "aria-label": sel ? sel.label(r) : rowLabel?.(r),
+          "aria-label": toggleMode ? sel!.label(r) : rowLabel?.(r),
           onClick: (e: React.MouseEvent) => {
             // Clicks on a control inside the row (a menu, a link with a modifier) are theirs.
             const t = e.target as HTMLElement;
@@ -191,18 +208,18 @@ export function DataTable<T>({
   } else if (error) {
     body = <QueryError message={error.message} onRetry={error.onRetry} />;
   } else if (sorted.length === 0) {
-    body = empty ?? <EmptyState title="Nothing here yet" />;
+    body = empty ?? <EmptyState title="No rows to show yet" />;
   } else if (cards) {
     body = (
       <ul aria-label={label} className="divide-y">
         {sorted.map((r) => {
           const id = getRowId(r);
-          const on = sel ? sel.selected.has(id) : isRowSelected?.(r);
+          const on = toggleMode ? sel!.selected.has(id) : isRowSelected?.(r) || (!!sel && sel.selected.has(id));
           return (
             <li
               key={id}
               data-selected={on || undefined}
-              className={cn("selectable relative flex items-start gap-3 px-4 py-3", clickable && "active:bg-accent", on && "selected")}
+              className={cn("selectable relative flex items-start gap-3 px-4 py-3", clickable && "active:bg-accent", on && "selected", sorted.length > LONG_LIST && "offscreen-skip [--row-estimate:5rem]")}
             >
               {sel && <Checkbox aria-label={sel.label(r)} className="relative z-[1] mt-0.5" checked={sel.selected.has(id)} onChange={() => toggle(id)} />}
               <div className="grid min-w-0 flex-1 gap-1">
@@ -215,7 +232,7 @@ export function DataTable<T>({
                     return (
                       <React.Fragment key={c.id}>
                         <dt className="text-muted-foreground">{c.cardLabel ?? (typeof c.header === "string" ? c.header : c.id)}</dt>
-                        <dd className="min-w-0 break-words">{v}</dd>
+                        <dd className="relative z-[1] min-w-0 break-words [&:not(:has(a,button,input))]:static">{v}</dd>
                       </React.Fragment>
                     );
                   })}
@@ -232,7 +249,7 @@ export function DataTable<T>({
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             {sel && (
-              <TableHead className="w-10">
+              <TableHead className={cn("w-10", hoverBox && "mouse-only:[&:not(:hover):not(:focus-within)]:opacity-0")}>
                 <Checkbox
                   aria-label="Select all shown"
                   checked={!!allOn}
@@ -265,21 +282,32 @@ export function DataTable<T>({
             })}
           </TableRow>
         </TableHeader>
-        <TableBody>
-          {sorted.map((r) => {
+        <TableBody ref={bodyRef}>
+          {win.padTop > 0 && (
+            <tr aria-hidden data-spacer style={{ height: win.padTop }}>
+              <td colSpan={visible.length + (sel ? 1 : 0)} />
+            </tr>
+          )}
+          {(win.on ? sorted.slice(win.start, win.end) : sorted).map((r) => {
             const id = getRowId(r);
-            const on = sel ? sel.selected.has(id) : isRowSelected?.(r);
+            const on = toggleMode ? sel!.selected.has(id) : isRowSelected?.(r) || (!!sel && sel.selected.has(id));
             return (
               <TableRow
                 key={id}
                 aria-selected={clickable ? !!on : undefined}
                 data-state={on ? "selected" : undefined}
-                className={cn(clickable && "cursor-pointer")}
+                className={cn("group/row", clickable && "cursor-pointer")}
                 {...rowKeys(r)}
               >
                 {sel && (
-                  <TableCell>
-                    <Checkbox aria-label={sel.label(r)} tabIndex={-1} checked={sel.selected.has(id)} onClick={(e) => e.stopPropagation()} onChange={() => toggle(id)} />
+                  <TableCell className={cn("w-10", hoverBox)}>
+                    <Checkbox
+                      aria-label={sel.label(r)}
+                      tabIndex={toggleMode ? -1 : 0}
+                      checked={sel.selected.has(id)}
+                      onClick={(e) => e.stopPropagation()}
+                      onChange={() => toggle(id)}
+                    />
                   </TableCell>
                 )}
                 {visible.map((c, i) => (
@@ -290,6 +318,11 @@ export function DataTable<T>({
               </TableRow>
             );
           })}
+          {win.padBottom > 0 && (
+            <tr aria-hidden data-spacer style={{ height: win.padBottom }}>
+              <td colSpan={visible.length + (sel ? 1 : 0)} />
+            </tr>
+          )}
         </TableBody>
       </Table>
     );

@@ -7,7 +7,7 @@ import { useState } from "react";
 import { ClipboardCheck } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { useToast } from "@/components/toast";
-import { Badge } from "@/components/ui/badge";
+import { ProgressRing } from "@/features/sites/progress-ring";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -41,9 +41,7 @@ export function SiteChecklistCard() {
           <section key={s.siteId} aria-label={s.name} className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-stack">
               <span className="font-medium">{s.name}</span>
-              <Badge variant={s.done === s.total ? "success" : "warning"}>
-                {s.done} of {s.total} done
-              </Badge>
+              <ProgressRing done={s.done} total={s.total} />
               <span className="text-muted-foreground text-xs">{s.firstShift ? `First shift ${day(s.firstShift)}` : "No shifts booked yet"}</span>
             </div>
             <div className="grid gap-inner sm:grid-cols-2">

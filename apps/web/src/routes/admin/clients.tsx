@@ -7,7 +7,8 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Building2, MessageCircle, Plus, Trash2 } from "lucide-react";
+import { Building2, MessageCircle, Network, Plus, Trash2 } from "lucide-react";
+import { ClientWallDiagram } from "@/features/directory/client-wall";
 import type { ClientOverview, ClientsPage as ClientsPageData, Site } from "@scribe-ops/shared";
 import { PageHeader } from "@/components/placeholder-page";
 import { EmptyState, QueryError } from "@/components/empty-state";
@@ -39,7 +40,14 @@ export function ClientsPage() {
     <div className="space-y-4">
       <PageHeader
         title="Clients"
-        description="Each client is a university or health system with its own sites, divisions and scribes. Scribes of different clients never see each other's shifts, directory or chats."
+        description="Add and edit the health systems you staff. Scribes of one client never see another client's shifts, people or chats."
+        actions={
+          <Button variant="outline" asChild>
+            <Link to="/organization">
+              <Network /> See the whole organization
+            </Link>
+          </Button>
+        }
       />
       {canEdit && !editing && (
         <Button onClick={() => setEditing("new")}>
@@ -61,6 +69,7 @@ export function ClientsPage() {
         <EmptyState
           icon={Building2}
           title="No clients yet"
+          action={<ClientWallDiagram className="max-w-form text-left" />}
         >
           Until you add one, every scribe sees every site. Add a client, give it its sites and divisions, and its scribes get their own home chat.
         </EmptyState>
@@ -72,6 +81,18 @@ export function ClientsPage() {
       </div>
       {data && data.clients.length > 0 && <Unplaced data={data} />}
       {data && data.seniorChiefs.length > 0 && data.clients.length > 0 && <SeniorChiefs data={data} />}
+      {data && data.clients.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">
+              <h2>Who sees what</h2>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ClientWallDiagram names={data.clients.length > 1 ? [data.clients[0]!.name, data.clients[1]!.name] : [data.clients[0]!.name, "Another client"]} className="max-w-form" />
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }
@@ -117,7 +138,7 @@ function ClientCard({ client, canEdit, onEdit }: { client: ClientOverview; canEd
               {client.divisions.map((d) => (
                 <li key={d.id}>
                   <span className="font-medium">{d.name}</span>
-                  <span className="text-muted-foreground"> · {d.chiefs.length ? d.chiefs.join(", ") : "no chief scribe yet"}</span>
+                  <span className="text-muted-foreground"> · {d.chiefs.length ? d.chiefs.join(", ") : "no Chief Scribe yet"}</span>
                 </li>
               ))}
             </ul>
@@ -296,7 +317,7 @@ function ClientEditor({
           </div>
         </fieldset>
         <div className="flex flex-wrap gap-stack">
-          <Button disabled={!name.trim()} loading={save.isPending} onClick={() => save.mutate(undefined, { onSuccess: () => (toast("Client saved"), onDone()), onError: (e) => toast(errText(e)) })}>
+          <Button disabled={!name.trim()} loading={save.isPending} onClick={() => save.mutate(undefined, { onSuccess: () => (toast("Client saved."), onDone()), onError: (e) => toast(errText(e)) })}>
             Save
           </Button>
           <Button variant="ghost" onClick={onDone}>
@@ -309,10 +330,10 @@ function ClientEditor({
               onClick={async () =>
                 (await confirm({
                   title: `Delete ${client.name}?`,
-                  description: "Its sites and divisions stay, just not grouped under this client, so its scribes can see every unplaced site again. Its home chat and coverage commitment are removed.",
+                  description: `Its ${client.sites.length} site${client.sites.length === 1 ? "" : "s"} and ${client.divisions.length} division${client.divisions.length === 1 ? "" : "s"} stay, but no longer under this client, so its ${client.scribeCount} scribe${client.scribeCount === 1 ? "" : "s"} can see every unplaced site again. Its home chat and coverage commitment are deleted.`,
                   confirmLabel: "Delete client",
                   destructive: true,
-                })) && remove.mutate(undefined, { onSuccess: () => (toast("Client deleted"), onDone()), onError: (e) => toast(errText(e)) })
+                })) && remove.mutate(undefined, { onSuccess: () => (toast("Client deleted."), onDone()), onError: (e) => toast(errText(e)) })
               }
             >
               <Trash2 /> Delete

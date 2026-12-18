@@ -1,11 +1,11 @@
 /**
  * Workstream 7 (docs/adr/0019): pages a Provider opens from a link, no sign-in.
- * /p/:token is their read-only upcoming schedule (PRO5); /pulse/:token is the monthly
+ * /p/:token is their read-only upcoming schedule (PRO5), leading with today's scribe (PUB9); /pulse/:token is the monthly
  * one-question check-in about their scribe (PRO4). The token in the URL is the secret.
  */
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { CalendarDays, Star } from "lucide-react";
+import { CalendarDays, Star, UserRound } from "lucide-react";
 import type { PublicProviderSchedule, PublicPulse, PublicRateable } from "@scribe-ops/shared";
 import { BrandMark } from "@/components/brand";
 import { Button } from "@/components/ui/button";
@@ -56,11 +56,12 @@ export function ProviderSchedulePage({ token }: { token: string }) {
         <Card>
           <CardHeader>
             <CardTitle className="text-lg">
-              <h1>{q.data.providerName}: your scribes for the next two weeks</h1>
+              <h1>{q.data.providerName}: your scribes</h1>
             </CardTitle>
-            <CardDescription>From {q.data.orgName}. This page updates when the schedule changes.</CardDescription>
+            <CardDescription>Today and the next two weeks, from {q.data.orgName}. This page updates when the schedule changes.</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-4">
+            <Today shifts={q.data.shifts} />
             {q.data.shifts.length === 0 ? (
               <p className="text-sm">Nothing scheduled in the next two weeks.</p>
             ) : (
@@ -88,6 +89,41 @@ export function ProviderSchedulePage({ token }: { token: string }) {
       )}
       {q.data && <RateScribes token={token} />}
     </Frame>
+  );
+}
+
+/** PUB9: "Your scribe today: Sam Rivera, 8:00 AM", before the week. */
+function Today({ shifts }: { shifts: PublicProviderSchedule["shifts"] }) {
+  const dayOf = (iso: string, tz: string) => new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
+  const today = shifts.filter((s) => dayOf(s.startsAt, s.timezone) === dayOf(new Date().toISOString(), s.timezone) && Date.parse(s.endsAt) > Date.now());
+  return (
+    <section aria-labelledby="today-title" className="selected rounded-card border border-brand/40 p-4">
+      <h2 id="today-title" className="text-brand text-xs font-semibold">
+        Today
+      </h2>
+      {today.length === 0 ? (
+        <p className="mt-1 text-sm">No scribe scheduled with you for the rest of today.</p>
+      ) : (
+        <ul className="mt-1 space-y-1">
+          {today.map((s) => {
+            const tf = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: s.timezone });
+            return (
+              <li key={s.startsAt + s.siteName} className="flex items-start gap-stack">
+                <UserRound className="text-muted-foreground mt-1 size-4 shrink-0" aria-hidden />
+                <div>
+                  <p className="text-base font-semibold">
+                    {s.scribeName ? `Your scribe today: ${s.scribeName}, ${tf.format(new Date(s.startsAt))}` : `Being arranged for ${tf.format(new Date(s.startsAt))}`}
+                  </p>
+                  <p className="text-muted-foreground text-xs">
+                    {tf.format(new Date(s.startsAt))} – {tf.format(new Date(s.endsAt))} · {s.siteName}
+                  </p>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -154,7 +190,7 @@ function RateScribes({ token }: { token: string }) {
                     onChange={(e) => setComment((c) => ({ ...c, [s.ref]: e.target.value }))}
                     onBlur={() => comment[s.ref]?.trim() && send.mutate({ ref: s.ref, rating, comment: comment[s.ref]!.trim() })}
                   />
-                  <p className="text-muted-foreground text-xs">Please don't include patient names or details.</p>
+                  <p className="text-muted-foreground text-xs">Don't include patient names or details.</p>
                 </div>
               )}
             </fieldset>
@@ -162,7 +198,7 @@ function RateScribes({ token }: { token: string }) {
         })}
         {send.isError && (
           <p className="text-destructive text-sm" role="alert">
-            {send.error instanceof ApiError && send.error.status === 422 ? "That looks like patient information. Please remove it and try again." : "Couldn't save. Please try again."}
+            {send.error instanceof ApiError && send.error.status === 422 ? "That looks like patient information. Remove it and try again." : "Couldn't save. Please try again."}
           </p>
         )}
       </CardContent>
@@ -216,11 +252,11 @@ export function PulsePage({ token }: { token: string }) {
               <div className="space-y-1.5">
                 <Label htmlFor="pulse-comment">Anything we should know? (optional)</Label>
                 <Textarea id="pulse-comment" value={comment} maxLength={500} onChange={(e) => setComment(e.target.value)} rows={3} />
-                <p className="text-muted-foreground text-xs">Please don't include patient names or details.</p>
+                <p className="text-muted-foreground text-xs">Don't include patient names or details.</p>
               </div>
               {send.isError && (
                 <p className="text-destructive text-sm" role="alert">
-                  {patientInfo ? "That looks like patient information. Please remove it and try again." : "Something went wrong. Please try again."}
+                  {patientInfo ? "That looks like patient information. Remove it and try again." : "That didn't work. Check your connection and try again."}
                 </p>
               )}
               <Button disabled={!rating || send.isPending} onClick={() => send.mutate()}>
