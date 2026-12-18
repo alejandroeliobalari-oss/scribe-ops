@@ -51,7 +51,7 @@ export function LibraryPage() {
       ) : q.isError ? (
         <QueryError onRetry={() => q.refetch()} />
       ) : !q.data.length ? (
-        <EmptyState icon={FileText} title="Nothing here yet">Your managers haven't added any documents yet.</EmptyState>
+        <EmptyState icon={FileText} title="No documents yet">The handbook, policies and how-tos your managers add show up here.</EmptyState>
       ) : (
         DOCUMENT_CATEGORIES.filter((c) => q.data.some((d) => d.category === c)).map((c) => (
           <section key={c} className="space-y-2">

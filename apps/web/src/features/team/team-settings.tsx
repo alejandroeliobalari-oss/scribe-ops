@@ -67,7 +67,7 @@ function DivisionsCard() {
   const toast = useToast();
   const [name, setName] = useState("");
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
-  const create = useMutation({ mutationFn: () => post("/api/team/divisions", { name: name.trim() }), onSuccess: () => (setName(""), toast("Division added")) });
+  const create = useMutation({ mutationFn: () => post("/api/team/divisions", { name: name.trim() }), onSuccess: () => (setName(""), toast("Division added.")) });
   const rename = useMutation({ mutationFn: (v: { id: string; name: string }) => patch(`/api/team/divisions/${v.id}`, { name: v.name.trim() }), onSuccess: () => setEditing(null) });
   const unassigned = (providers.data ?? []).filter((p) => !p.divisionId).length;
 
@@ -224,7 +224,7 @@ function MemberForm({ member, onDone }: { member?: TeamMemberView; onDone: () =>
         ? patch(`/api/team/members/${member.userId}`, { name: form.name, role: form.role, divisionIds: form.divisionIds })
         : post("/api/team/members", form),
     onSuccess: () => {
-      toast(member ? "Saved" : `${form.name} added. They can sign in with Google as ${form.email}.`);
+      toast(member ? `${form.name} saved.` : `${form.name} added. They can sign in with Google as ${form.email}.`);
       onDone();
     },
   });

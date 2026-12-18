@@ -545,7 +545,7 @@ function PresetPicker({ form, onPick }: { form: Form; onPick: (p: Partial<Form>)
     onSuccess: () => {
       setNaming(false);
       setName("");
-      toast("Preset saved");
+      toast("Preset saved.");
     },
     onError: (e) => toast(errorMessage(e), "error"),
   });

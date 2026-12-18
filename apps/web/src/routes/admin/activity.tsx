@@ -170,8 +170,8 @@ function ChangesList() {
       ) : q.isError ? (
         <QueryError onRetry={() => q.refetch()} />
       ) : !entries.length ? (
-        <EmptyState icon={History} title="Nothing here yet">
-          {entityType || actorType || search ? "Nothing matches these filters." : showSignIns ? "Changes show up here as soon as anyone makes one." : "No changes yet besides sign-ins. Turn on Show sign-ins to see those."}
+        <EmptyState icon={History} title="No activity yet">
+          {entityType || actorType || search ? "No changes match these filters." : showSignIns ? "Changes show up here as soon as anyone makes one." : "No changes yet besides sign-ins. Turn on Show sign-ins to see those."}
         </EmptyState>
       ) : (
         <div className="space-y-5">

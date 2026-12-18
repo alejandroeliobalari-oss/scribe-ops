@@ -78,7 +78,7 @@ function NewTaskForm() {
   const create = useMutation({
     mutationFn: () => post("/api/tasks", { title: title.trim(), details: details.trim() || undefined, dueDate: due || null }),
     onSuccess: () => {
-      toast("Task added");
+      toast("Task added.");
       setTitle("");
       setDetails("");
       setDue("");
@@ -140,13 +140,13 @@ function TaskRow({ t }: { t: TaskView }) {
   const confirm = useConfirm();
   const update = useMutation({
     mutationFn: (status: Tab) => patch(`/api/tasks/${t.id}`, { status }),
-    onSuccess: (_r, status) => toast(status === "done" ? "Task done" : status === "dismissed" ? "Task dismissed" : "Task reopened"),
+    onSuccess: (_r, status) => toast(status === "done" ? "Task done." : status === "dismissed" ? "Task dismissed." : "Task reopened."),
   });
   const snooze = useMutation({
     mutationFn: () => patch(`/api/tasks/${t.id}`, { dueDate: todayIso(1) }),
-    onSuccess: () => toast("Snoozed until tomorrow"),
+    onSuccess: () => toast("Task snoozed until tomorrow."),
   });
-  const remove = useMutation({ mutationFn: () => del(`/api/tasks/${t.id}`), onSuccess: () => toast("Task deleted") });
+  const remove = useMutation({ mutationFn: () => del(`/api/tasks/${t.id}`), onSuccess: () => toast("Task deleted.") });
   const due = t.status === "open" && t.dueDate ? dueChip(t.dueDate) : null;
   const links = [t.providerName, t.scribeName].filter(Boolean).join(" · ");
   const busy = update.isPending || snooze.isPending;
@@ -237,7 +237,7 @@ export function TasksPage() {
           {tasks.isPending && <Skeleton className="m-4 h-6" />}
           {tasks.isError && <QueryError message="Couldn't load tasks." onRetry={() => tasks.refetch()} />}
           {tasks.data?.length === 0 && (
-            <EmptyState icon={CheckSquare} title={tab === "open" ? "Nothing to do" : `No ${TAB_LABEL[tab].toLowerCase()} tasks`}>
+            <EmptyState icon={CheckSquare} title={tab === "open" ? "No open tasks" : `No ${TAB_LABEL[tab].toLowerCase()} tasks`}>
               {tab === "open" ? "Add one above, or approve a task the assistant found in Suggested changes." : undefined}
             </EmptyState>
           )}

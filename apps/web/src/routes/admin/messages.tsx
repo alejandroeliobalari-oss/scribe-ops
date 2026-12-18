@@ -58,7 +58,7 @@ const errorText = (e: unknown) => {
     if (code === "empty_segment") return "Nobody is in that group.";
     if (code === "too_many") return "That's more than 40 scribes. Narrow the group, or send a notice instead.";
   }
-  return "Something went wrong. Try again.";
+  return "That didn't work. Check your connection and try again.";
 };
 
 export function MessagesPage() {
@@ -321,7 +321,7 @@ function NewNotice({ onDone }: { onDone: () => void }) {
     mutationFn: () => post<{ recipients: number }>("/api/messages/notices", { title, body, segment, requireAck, documentId: documentId || null }),
     onSuccess: (r) => {
       draft.clear();
-      toast(`Notice sent to ${r.recipients} scribe${r.recipients === 1 ? "" : "s"}`);
+      toast(`Notice sent to ${r.recipients} scribe${r.recipients === 1 ? "" : "s"}.`);
       qc.invalidateQueries({ queryKey: ["notice"] });
       onDone();
     },
@@ -464,7 +464,7 @@ function AckList({ notice, onClose }: { notice: NoticeView; onClose: () => void 
   const q = useQuery({ queryKey: liveKey("notice", notice.id, "acks"), queryFn: () => get<NoticeAckList>(`/api/messages/notices/${notice.id}/acks`) });
   const remind = useMutation({
     mutationFn: () => post<{ reminded: number }>(`/api/messages/notices/${notice.id}/remind`),
-    onSuccess: (r) => toast(`Reminded ${r.reminded} scribe${r.reminded === 1 ? "" : "s"}`),
+    onSuccess: (r) => toast(`Reminded ${r.reminded} scribe${r.reminded === 1 ? "" : "s"}.`),
   });
   const archive = useMutation({
     mutationFn: () => post(`/api/messages/notices/${notice.id}/archive`),
@@ -627,7 +627,7 @@ function DeliveryTab({ q }: { q: ReturnType<typeof useQuery<DeliveryProblem[]>> 
   const qc = useQueryClient();
   const retry = useMutation({
     mutationFn: (id: string) => post<{ status: string; error: string | null }>(`/api/email/outbox/${id}/retry`),
-    onSuccess: (r) => toast(r.status === "sent" ? "Sent" : `Still not sent: ${deliveryReason({ status: r.status === "needs_manual" ? "needs_manual" : "failed", error: r.error }).reason}`, r.status === "sent" ? "success" : "error"),
+    onSuccess: (r) => toast(r.status === "sent" ? "Sent." : `Still not sent: ${deliveryReason({ status: r.status === "needs_manual" ? "needs_manual" : "failed", error: r.error }).reason}.`, r.status === "sent" ? "success" : "error"),
     onSettled: () => qc.invalidateQueries({ queryKey: ["email"] }),
   });
   return (

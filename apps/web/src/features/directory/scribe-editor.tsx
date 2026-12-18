@@ -132,11 +132,11 @@ export function ScribeEditor({
       };
       return patch<DirectoryScribe>(`/api/directory/scribes/${scribe.id}`, body);
     },
-    onSuccess: (row) => toast(`${row.name} saved`),
+    onSuccess: (row) => toast(`${row.name} saved.`),
   });
   const saveTrainings = useMutation({
     mutationFn: (siteIds: string[]) => api<DirectoryScribe>(`/api/directory/scribes/${scribe.id}/trainings`, { method: "PUT", body: JSON.stringify({ siteIds }) }),
-    onSuccess: () => toast("Site training saved"),
+    onSuccess: () => toast("Site training saved."),
     onError: () => setTrainings(scribe.siteIds),
   });
 
@@ -381,7 +381,7 @@ export function ScribeEditor({
           { scribeId: scribe.id, changes: confirming, note },
           {
             onSuccess: () => {
-              toast(`Sent to ${approvers}`);
+              toast(`Sent to ${approvers}.`);
               setConfirming(null);
               setForm(toForm(scribe));
               setTrainings(scribe.siteIds);

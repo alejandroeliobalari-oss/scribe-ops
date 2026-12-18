@@ -45,7 +45,7 @@ export function MessagingSettingsCard() {
   const save = useMutation({
     mutationFn: (s: MessagingSettings) => api("/api/messages/settings", { method: "PUT", body: JSON.stringify(s) }),
     onSuccess: () => {
-      toast("Messaging settings saved");
+      toast("Messaging settings saved.");
       qc.invalidateQueries({ queryKey: ["messaging"] });
     },
     onError: () => toast("Couldn't save. Try again.", "error"),

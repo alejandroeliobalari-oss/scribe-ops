@@ -167,13 +167,13 @@ function SwapRow({ s, mine }: { s: SwapView; mine: boolean }) {
             <Button size="sm" loading={a.acceptSwap.isPending} onClick={() => a.acceptSwap.mutate(s.id, { onSuccess: () => toast("Agreed. A manager approves next.") })}>
               Agree to swap
             </Button>
-            <Button size="sm" variant="ghost" loading={a.declineSwap.isPending} onClick={() => a.declineSwap.mutate(s.id, { onSuccess: () => toast("Declined") })}>
+            <Button size="sm" variant="ghost" loading={a.declineSwap.isPending} onClick={() => a.declineSwap.mutate(s.id, { onSuccess: () => toast("Swap declined.") })}>
               No thanks
             </Button>
           </>
         )}
         {mine && (
-          <Button size="sm" variant="ghost" loading={a.withdrawSwap.isPending} onClick={() => a.withdrawSwap.mutate(s.id, { onSuccess: () => toast("Swap withdrawn") })}>
+          <Button size="sm" variant="ghost" loading={a.withdrawSwap.isPending} onClick={() => a.withdrawSwap.mutate(s.id, { onSuccess: () => toast("Swap withdrawn.") })}>
             Withdraw
           </Button>
         )}
@@ -301,7 +301,7 @@ function CallOutDialog({ shift: s, onClose }: { shift: PortalShift; onClose: () 
             { shiftId: s.id, reason: reason.trim() || undefined },
             {
               onSuccess: () => {
-                toast("Your chief scribe has been told");
+                toast("Your chief scribe has been told.");
                 onClose();
               },
             },

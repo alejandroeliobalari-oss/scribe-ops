@@ -153,7 +153,7 @@ function Tile({ label, value, detail, change }: { label: string; value: string; 
 }
 
 function SimpleTable({ head, rows, empty }: { head: string[]; rows: string[][]; empty?: string }) {
-  if (!rows.length) return <p className="text-sm">{empty ?? "Nothing to show."}</p>;
+  if (!rows.length) return <p className="text-sm">{empty ?? "No data for this quarter."}</p>;
   return (
     <table className="w-full text-sm">
       <thead>

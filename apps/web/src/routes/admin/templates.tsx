@@ -193,7 +193,7 @@ function TemplateForm({
     mutationFn: () => patch<EmailTemplate>(`/api/email/templates/${template.id}`, { name, subject, body }),
     onSuccess: () => {
       draft.clear();
-      toast("Template saved");
+      toast("Template saved.");
     },
   });
   const duplicate = useMutation({

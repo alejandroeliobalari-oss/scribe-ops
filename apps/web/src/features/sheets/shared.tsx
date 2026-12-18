@@ -124,7 +124,7 @@ export function sheetErrorMessage(e: unknown): string {
       case "google_error":
         return "Google didn't answer. Try again in a minute.";
     }
-    return `Something went wrong (${e.status}).`;
+    return `That didn't work (error ${e.status}). Try again.`;
   }
-  return "Something went wrong. Check your connection and try again.";
+  return "That didn't work. Check your connection and try again.";
 }

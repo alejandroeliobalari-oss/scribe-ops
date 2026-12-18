@@ -34,7 +34,7 @@ function CoverForm({ onDone, allowOthers }: { onDone?: () => void; allowOthers: 
           { fromUserId: from, toUserId: to, startsOn, endsOn },
           {
             onSuccess: () => {
-              toast("Cover saved");
+              toast("Cover saved.");
               setTo("");
               onDone?.();
             },

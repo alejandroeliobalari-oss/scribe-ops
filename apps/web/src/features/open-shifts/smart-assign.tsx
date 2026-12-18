@@ -66,7 +66,7 @@ function SmartAssignDialog({ shiftId, title, onClose }: { shiftId: string; title
           { shiftId, scribeId: c.scribeId },
           {
             onSuccess: () => {
-              toast(`Assigned to ${c.name}`);
+              toast(`Assigned to ${c.name}.`);
               onClose();
             },
           },

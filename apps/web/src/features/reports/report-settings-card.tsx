@@ -29,7 +29,7 @@ export function ReportSettingsCard() {
   const set = (patch: Partial<ReportSettings>) => {
     const next = { ...v, ...patch };
     setV(next);
-    save.mutate(next, { onSuccess: () => toast("Report settings saved") });
+    save.mutate(next, { onSuccess: () => toast("Report settings saved.") });
   };
   const open = (title: string, load: () => Promise<BriefingPreview>) => {
     setPreview({ title });

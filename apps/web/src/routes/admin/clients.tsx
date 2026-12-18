@@ -317,7 +317,7 @@ function ClientEditor({
           </div>
         </fieldset>
         <div className="flex flex-wrap gap-stack">
-          <Button disabled={!name.trim()} loading={save.isPending} onClick={() => save.mutate(undefined, { onSuccess: () => (toast("Client saved"), onDone()), onError: (e) => toast(errText(e)) })}>
+          <Button disabled={!name.trim()} loading={save.isPending} onClick={() => save.mutate(undefined, { onSuccess: () => (toast("Client saved."), onDone()), onError: (e) => toast(errText(e)) })}>
             Save
           </Button>
           <Button variant="ghost" onClick={onDone}>
@@ -333,7 +333,7 @@ function ClientEditor({
                   description: "Its sites and divisions stay, just not grouped under this client, so its scribes can see every unplaced site again. Its home chat and coverage commitment are removed.",
                   confirmLabel: "Delete client",
                   destructive: true,
-                })) && remove.mutate(undefined, { onSuccess: () => (toast("Client deleted"), onDone()), onError: (e) => toast(errText(e)) })
+                })) && remove.mutate(undefined, { onSuccess: () => (toast("Client deleted."), onDone()), onError: (e) => toast(errText(e)) })
               }
             >
               <Trash2 /> Delete

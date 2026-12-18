@@ -50,7 +50,7 @@ export function SitesPage() {
       toast(`${s.name} added. Set its address and time zone with the pencil.`);
     },
   });
-  const remove = useMutation({ mutationFn: (id: string) => del(`/api/sites/${id}`), onSuccess: () => toast("Site deleted") });
+  const remove = useMutation({ mutationFn: (id: string) => del(`/api/sites/${id}`), onSuccess: () => toast("Site deleted.") });
 
   const counts = (siteId: string) => ({
     providers: providers.data?.filter((p) => p.siteIds.includes(siteId)).length ?? 0,
@@ -157,7 +157,7 @@ function SiteEditor({ site, onDone, onDelete, deleting }: { site: Site; onDone: 
         ...siteInfoPayload(info),
       }),
     onSuccess: () => {
-      toast("Site saved");
+      toast("Site saved.");
       onDone();
     },
   });

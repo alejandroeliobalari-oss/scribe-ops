@@ -226,7 +226,7 @@ function ContactSection() {
           e.preventDefault();
           save.mutate(
             { phone: form.phone.trim() || null, personalEmail: form.personalEmail.trim() || null, ...(directoryOn ? { phoneHidden: form.phoneHidden } : {}) },
-            { onSuccess: () => toast(t("Saved")) },
+            { onSuccess: () => toast(t("Saved.")) },
           );
         }}
       >
@@ -280,7 +280,7 @@ function CalendarSection() {
     url &&
     navigator.clipboard
       .writeText(url)
-      .then(() => toast(t("Link copied")))
+      .then(() => toast(t("Link copied.")))
       .catch(() => toast(t("Couldn't copy. Select the link and copy it.")));
   return (
     <Section
@@ -344,7 +344,7 @@ function PreferencesSection() {
         className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault();
-          save.mutate(p, { onSuccess: () => toast(t("Saved")) });
+          save.mutate(p, { onSuccess: () => toast(t("Saved.")) });
         }}
       >
         <fieldset className="space-y-1.5">
@@ -479,7 +479,7 @@ function UnavailableSection() {
             {
               onSuccess: () => {
                 setNote("");
-                toast(t("Added"));
+                toast(t("Added."));
               },
             },
           );

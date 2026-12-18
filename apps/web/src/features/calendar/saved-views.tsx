@@ -21,7 +21,7 @@ export function SavedViews({ params, onApply, suggestName }: { params: URLSearch
     mutationFn: () => post<SavedView>("/api/calendar/views", { name: name.trim(), params: current }),
     onSuccess: () => {
       setNaming(false);
-      toast("Filter saved");
+      toast("View saved.");
     },
     onError: (e) => toast(errorMessage(e), "error"),
   });

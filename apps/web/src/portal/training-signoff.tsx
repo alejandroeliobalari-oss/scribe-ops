@@ -43,7 +43,7 @@ function SignoffItem({ s }: { s: SignoffView }) {
         className="space-y-2"
         onSubmit={(e) => {
           e.preventDefault();
-          save.mutate(undefined, { onSuccess: () => toast(t("Signed off. Thank you!")), onError: (err) => toast(t(portalError(err)!)) });
+          save.mutate(undefined, { onSuccess: () => toast(t("Signed off. Thank you.")), onError: (err) => toast(t(portalError(err)!)) });
         }}
       >
         <fieldset className="space-y-1.5">

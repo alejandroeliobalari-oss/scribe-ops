@@ -62,7 +62,7 @@ export function DangerZone() {
           onClick={async () =>
             division &&
             (await confirm({ title: `Delete ${division.name}?`, description: "Its providers leave the Division and its Chief Scribes lose access to them.", confirmLabel: "Delete Division", destructive: true })) &&
-            removeDivision.mutate(division.id, { onSuccess: () => (setDivisionId(""), toast(`${division.name} deleted`)), onError: (e) => toast(message(e)) })
+            removeDivision.mutate(division.id, { onSuccess: () => (setDivisionId(""), toast(`${division.name} deleted.`)), onError: (e) => toast(message(e)) })
           }
         >
           Delete Division
@@ -88,7 +88,7 @@ export function DangerZone() {
           onClick={async () =>
             member &&
             (await confirm({ title: `Remove ${member.name}?`, description: "They're signed out and can't sign in again unless you add them back.", confirmLabel: "Remove access", destructive: true })) &&
-            removeMember.mutate(member.userId, { onSuccess: () => (setUserId(""), toast(`${member.name} removed`)), onError: (e) => toast(message(e)) })
+            removeMember.mutate(member.userId, { onSuccess: () => (setUserId(""), toast(`${member.name} removed.`)), onError: (e) => toast(message(e)) })
           }
         >
           Remove access

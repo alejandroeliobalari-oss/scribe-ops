@@ -63,7 +63,7 @@ export function FeedbackDialog({ open, onOpenChange }: { open: boolean; onOpenCh
               { kind, message: message.trim(), page: (location.pathname + location.search).slice(0, 200) || "/", device: device() },
               {
                 onSuccess: () => {
-                  toast("Thanks, your feedback was sent");
+                  toast("Feedback sent. Thank you.");
                   setMessage("");
                   close();
                 },

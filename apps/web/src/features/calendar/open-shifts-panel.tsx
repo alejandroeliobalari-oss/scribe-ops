@@ -142,7 +142,7 @@ export function OpenShiftsPanel({
         {open.data && list.length === 0 && (
           <div className="flex flex-col items-center gap-inner px-4 py-8 text-center">
             <CheckCircle2 className="text-success size-6" aria-hidden />
-            <p className="text-sm font-medium">{scope === "view" ? "Nothing open on these dates" : "Every shift has a scribe"}</p>
+            <p className="text-sm font-medium">{scope === "view" ? "No open shifts on these dates" : "Every shift has a scribe"}</p>
             {scope === "view" && matching.length > 0 && (
               <Button variant="link" size="sm" className="h-auto p-0" onClick={() => onScope("all")}>
                 See {matching.length} later {matching.length === 1 ? "shift" : "shifts"}
@@ -250,7 +250,7 @@ function PanelRow({
           onChange={(e) => {
             const scribeId = e.target.value;
             const name = scribes.find((x) => x.id === scribeId)?.name ?? "the scribe";
-            if (scribeId) actions.assign.mutate({ shiftId: s.id, scribeId }, { onSuccess: () => toast(`Assigned to ${name}`) });
+            if (scribeId) actions.assign.mutate({ shiftId: s.id, scribeId }, { onSuccess: () => toast(`Assigned to ${name}.`) });
           }}
         >
           <NativeSelectOption value="">Choose a scribe</NativeSelectOption>
@@ -288,7 +288,7 @@ function PanelRow({
                       size="sm"
                       className="h-7 px-2 text-xs"
                       loading={actions.approveRequest.isPending && actions.approveRequest.variables === r.id}
-                      onClick={() => actions.approveRequest.mutate(r.id, { onSuccess: () => toast(`Assigned to ${r.scribeName}`) })}
+                      onClick={() => actions.approveRequest.mutate(r.id, { onSuccess: () => toast(`Assigned to ${r.scribeName}.`) })}
                     >
                       Assign
                     </Button>

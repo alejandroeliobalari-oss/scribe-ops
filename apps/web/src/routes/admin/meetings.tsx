@@ -40,8 +40,8 @@ export function MeetingsPage() {
   const confirm = useConfirm();
   const toast = useToast();
   const create = useMutation({ mutationFn: (id: string) => post<CreateBookingLinkResult>("/api/booking", { scribeId: id }) });
-  const cancel = useMutation({ mutationFn: (id: string) => post(`/api/booking/${id}/cancel`), onSuccess: () => toast("Meeting cancelled") });
-  const done = useMutation({ mutationFn: (id: string) => post(`/api/booking/${id}/done`), onSuccess: () => toast("Marked as done") });
+  const cancel = useMutation({ mutationFn: (id: string) => post(`/api/booking/${id}/cancel`), onSuccess: () => toast("Meeting cancelled.") });
+  const done = useMutation({ mutationFn: (id: string) => post(`/api/booking/${id}/done`), onSuccess: () => toast("Meeting marked as done.") });
 
   const upcoming = meetings.data?.filter((m) => m.status === "link_sent" || m.status === "booked") ?? [];
   const past = meetings.data?.filter((m) => m.status === "done" || m.status === "cancelled") ?? [];

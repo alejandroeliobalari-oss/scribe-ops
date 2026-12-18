@@ -61,7 +61,7 @@ export function SessionsCard() {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => signOut.mutate(s.id, { onSuccess: () => toast(`Signed out ${s.device}`) })}
+                  onClick={() => signOut.mutate(s.id, { onSuccess: () => toast(`Signed out ${s.device}.`) })}
                   aria-label={`Sign out ${s.device}`}
                 >
                   <LogOut /> Sign out
@@ -76,7 +76,7 @@ export function SessionsCard() {
             variant="outline"
             onClick={async () => {
               const ok = await confirm({ title: "Sign out every other device?", description: "You stay signed in here.", confirmLabel: "Sign out others", destructive: true });
-              if (ok) others.mutate(undefined, { onSuccess: () => toast("Signed out every other device") });
+              if (ok) others.mutate(undefined, { onSuccess: () => toast("Signed out every other device.") });
             }}
           >
             Sign out every other device
@@ -104,7 +104,7 @@ function SettingsForm({ initial }: { initial: SecuritySettings }) {
         const retention = Object.fromEntries(RETENTION_KINDS.map((k) => [k, keep[k] ? Number(keep[k]) : null])) as SecuritySettings["retention"];
         save.mutate(
           { idleSignOutOn: idleOn, idleTimeoutMinutes: Number(idle) || DEFAULT_SECURITY_SETTINGS.idleTimeoutMinutes, retention, alertEmail: alertEmail.trim() || null },
-          { onSuccess: () => toast("Security settings saved"), onError: () => toast("Couldn't save. Check the numbers are in range.", "error") },
+          { onSuccess: () => toast("Security settings saved."), onError: () => toast("Couldn't save. Check the numbers are in range.", "error") },
         );
       }}
     >
@@ -225,7 +225,7 @@ function BackupsCard() {
               checked={data.enabled}
               disabled={save.isPending}
               onCheckedChange={(nightlyBackupsOn) =>
-                save.mutate({ nightlyBackupsOn }, { onSuccess: () => toast(nightlyBackupsOn ? "Nightly backups on" : "Nightly backups off") })
+                save.mutate({ nightlyBackupsOn }, { onSuccess: () => toast(nightlyBackupsOn ? "Nightly backups on." : "Nightly backups off.") })
               }
             />
           </div>
@@ -240,7 +240,7 @@ function BackupsCard() {
             <Button
               variant="outline"
               loading={now.isPending}
-              onClick={() => now.mutate(undefined, { onSuccess: () => toast("Backup saved"), onError: () => toast("The backup failed. It's listed under Recent errors.", "error") })}
+              onClick={() => now.mutate(undefined, { onSuccess: () => toast("Backup saved."), onError: () => toast("The backup failed. It's listed under Recent errors.", "error") })}
             >
               Back up now
             </Button>

@@ -46,10 +46,10 @@ export function BookingPage({ token }: { token: string }) {
   const bookError =
     book.error instanceof ApiError
       ? (book.error.body as { error?: string } | null)?.error === "slot_taken"
-        ? "That time was just taken. Please pick another."
-        : "Something went wrong booking that time. Please try again."
+        ? "That time was just taken. Choose another."
+        : "That time couldn't be booked. Choose another time or try again."
       : book.error
-        ? "Something went wrong. Please try again."
+        ? "That didn't work. Check your connection and try again."
         : null;
 
   return (
@@ -92,11 +92,11 @@ export function BookingPage({ token }: { token: string }) {
                 <p className="text-sm">This meeting can't be booked anymore. If you still need one, reply to the email you got and ask for a new link.</p>
               )}
               {booking.data.status === "link_sent" && !booking.data.calendarConnected && (
-                <p className="text-sm">Booking isn't available just yet. Please check back later or reply to the email you received.</p>
+                <p className="text-sm">Booking isn't available just yet. Check back later, or reply to the email you received.</p>
               )}
               {booking.data.status === "link_sent" && booking.data.calendarConnected && (
                 <>
-                  {days.size === 0 && <p className="text-sm">No free times right now. Please check back tomorrow.</p>}
+                  {days.size === 0 && <p className="text-sm">No free times right now. Check back tomorrow.</p>}
                   {[...days.entries()].map(([day, slots]) => (
                     <fieldset key={day} className="space-y-1.5">
                       <legend className="mb-1.5 text-sm font-medium">{day}</legend>

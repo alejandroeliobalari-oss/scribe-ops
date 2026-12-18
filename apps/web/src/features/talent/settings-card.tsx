@@ -69,7 +69,7 @@ export function PeopleSettingsSection() {
             className="space-y-5"
             onSubmit={(e) => {
               e.preventDefault();
-              save.mutate(undefined, { onSuccess: () => toast("People settings saved"), onError: (err) => toast(errText(err)) });
+              save.mutate(undefined, { onSuccess: () => toast("People settings saved."), onError: (err) => toast(errText(err)) });
             }}
           >
             <fieldset className="flex flex-wrap gap-group">
@@ -152,13 +152,13 @@ function CleanupCard() {
               Due now: {due.map((d) => d.name).join(", ")}.
             </p>
             {canRun && (
-              <Button size="sm" variant="outline" disabled={run.isPending} onClick={() => run.mutate(undefined, { onSuccess: (r) => toast(`Removed personal details for ${r.removed}`), onError: (e) => toast(errText(e)) })}>
+              <Button size="sm" variant="outline" disabled={run.isPending} onClick={() => run.mutate(undefined, { onSuccess: (r) => toast(`Removed personal details for ${r.removed}.`), onError: (e) => toast(errText(e)) })}>
                 Remove now
               </Button>
             )}
           </div>
         ) : (
-          <p className="text-muted-foreground">Nothing due right now.</p>
+          <p className="text-muted-foreground">No requirements due right now.</p>
         )}
         {upcoming.length > 0 && (
           <p className="text-muted-foreground">

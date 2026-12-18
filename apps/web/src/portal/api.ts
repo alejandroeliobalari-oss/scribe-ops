@@ -157,7 +157,7 @@ const MESSAGES: Record<string, string> = {
   not_a_leave: "A leave of absence is 30 days or more, up to a year.",
   partial_needs_one_day: "Part of a day off is for one day only.",
   bad_times: "Choose a start time before the end time.",
-  loa_required: "Time off of 30 days or more is a leave of absence. Please complete a LOA request in Workday.",
+  loa_required: "Time off of 30 days or more is a leave of absence. Send a leave of absence (LOA) request in Workday.",
   overlaps_time_off: "You already asked for time off on some of these days.",
   unknown_shift: "Your shifts changed. Refresh and try again.",
   claim_instead: "This shift just changed. Refresh and try again.",
@@ -188,7 +188,7 @@ export function portalError(e: unknown): string | null {
   const phi = patientInfoMessage(e);
   if (phi) return phi;
   const code = e instanceof ApiError ? (e.body as { error?: string } | null)?.error : undefined;
-  return (code && MESSAGES[code]) ?? "Something went wrong. Try again.";
+  return (code && MESSAGES[code]) ?? "That didn't work. Check your connection and try again.";
 }
 
 /** Every English error message, so the Spanish file can be checked for gaps. */

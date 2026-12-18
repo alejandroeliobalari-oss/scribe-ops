@@ -52,7 +52,7 @@ export function OpenReasonSelect({ shift: s }: { shift: OpenShiftView }) {
   const toast = useToast();
   const set = useMutation({
     mutationFn: (reason: OpenReason) => patch(`${base}/shifts/${s.id}/open-reason`, { reason }),
-    onSuccess: () => toast("Reason saved"),
+    onSuccess: () => toast("Reason saved."),
     onSettled: done,
   });
   if (!s.openReason) return null;
@@ -296,7 +296,7 @@ export function SiteEmergencies() {
                       loading={remind.isPending && remind.variables === e.id}
                       onClick={async () => {
                         if (await confirm({ title: `Remind ${unread} who haven't read it?`, confirmLabel: "Send reminder" }))
-                          remind.mutate(e.id, { onSuccess: (r) => toast(`Reminded ${r.scribes} scribes and ${r.providers} providers`) });
+                          remind.mutate(e.id, { onSuccess: (r) => toast(`Reminded ${r.scribes} scribes and ${r.providers} providers.`) });
                       }}
                     >
                       Remind unread
@@ -337,7 +337,7 @@ export function ScribeCoverageFields({ scribeId }: { scribeId: string }) {
   const [zip, setZip] = useState<string | null>(null);
   const save = useMutation({
     mutationFn: (v: { isFloat?: boolean; homeZip?: string | null }) => patch(`${base}/scribes/${scribeId}`, v),
-    onSuccess: () => toast("Saved"),
+    onSuccess: () => toast("Float and home ZIP saved."),
     onSettled: done,
   });
   if (!row) return null;

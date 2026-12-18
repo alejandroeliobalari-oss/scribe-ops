@@ -56,7 +56,7 @@ export function ApprovalsCard({ kinds, label, division }: { kinds: TodayApproval
     setBusy(`${item.key}:${approve}`);
     try {
       await decide(item, approve);
-      toast(`${approve ? "Approved" : "Denied"}: ${item.who}, ${item.what}`);
+      toast(`${approve ? "Approved" : "Denied"}: ${item.who}, ${item.what}.`);
     } catch (e) {
       toast(e instanceof ApiError && (e.status === 409 || e.status === 404) ? "Someone already decided that one." : "Couldn't save that. Try again.", "error");
     } finally {

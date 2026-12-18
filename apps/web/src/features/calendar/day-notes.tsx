@@ -135,7 +135,7 @@ function NoteEditor({ day, divisionId, title, note, canWrite, readOnlyHint }: { 
   const id = `dn-${divisionId || "all"}`;
   const save = useMutation({
     mutationFn: () => api("/api/planning/day-notes", { method: "PUT", body: JSON.stringify({ date: day, divisionId, body: body.trim() }) }),
-    onSuccess: () => toast(body.trim() ? "Note saved" : "Note removed"),
+    onSuccess: () => toast(body.trim() ? "Note saved." : "Note removed."),
     onError: (e) => toast(errorMessage(e), "error"),
   });
   if (!canWrite) {
@@ -201,7 +201,7 @@ function OpsLog({ day, division, entries }: { day: string; division: { id: strin
           ))}
         </ol>
       ) : (
-        <p className="text-sm">Nothing logged for {division.name} yet.</p>
+        <p className="text-sm">No log entries for {division.name} yet.</p>
       )}
       {division.canWrite && (
         <form

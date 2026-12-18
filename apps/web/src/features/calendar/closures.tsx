@@ -79,7 +79,7 @@ export function ClosuresDialog({ state, lookups, onClose }: { state: ClosuresDia
   const add = useMutation({
     mutationFn: () => post<ClosureResult>("/api/calendar/closures", body),
     onSuccess: (r) => {
-      toast(r.cancelled ? `${describeClosure(r.closure)} added. ${r.cancelled} shifts cancelled.` : `${describeClosure(r.closure)} added`);
+      toast(r.cancelled ? `${describeClosure(r.closure)} added. ${r.cancelled} shifts cancelled.` : `${describeClosure(r.closure)} added.`);
       refresh();
       setForm(blank());
     },
@@ -88,7 +88,7 @@ export function ClosuresDialog({ state, lookups, onClose }: { state: ClosuresDia
   const remove = useMutation({
     mutationFn: (id: string) => del(`/api/calendar/closures/${id}`),
     onSuccess: () => {
-      toast("Removed. Shifts it cancelled are back.");
+      toast("Closure removed. The shifts it cancelled are back.");
       refresh();
     },
     onError: (e) => toast(errorMessage(e), "error"),

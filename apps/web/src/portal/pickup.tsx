@@ -123,7 +123,7 @@ export function PickupList({ compact }: { compact?: boolean }) {
             </EmptyState>
           )}
           {pickups.data && !pickups.data.blocked && open.length === 0 && (
-            <EmptyState icon={Inbox} title={shown.length < all.length ? "Nothing matches these filters" : t("Nothing to pick up right now")}>
+            <EmptyState icon={Inbox} title={shown.length < all.length ? "No shifts match these filters" : t("No shifts to pick up right now")}>
               {shown.length < all.length ? "Clear a filter to see more." : t("New shifts show up here as soon as they open.")}
             </EmptyState>
           )}

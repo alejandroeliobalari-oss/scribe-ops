@@ -98,7 +98,7 @@ export function coverageError(e: unknown): string | null {
   if (!e) return null;
   if (e instanceof ApiError) {
     const body = e.body as { error?: string; message?: string } | null;
-    return body?.message ?? (body?.error && MESSAGES[body.error]) ?? "Something went wrong. Try again.";
+    return body?.message ?? (body?.error && MESSAGES[body.error]) ?? "That didn't work. Check your connection and try again.";
   }
-  return "Something went wrong. Try again.";
+  return "That didn't work. Check your connection and try again.";
 }

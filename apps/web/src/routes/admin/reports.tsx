@@ -156,7 +156,7 @@ function ReportBuilder() {
           </div>
           {saved.isPending && <Skeleton className="m-4 h-6" />}
           {saved.isError && <QueryError message="Couldn't load saved reports." onRetry={() => saved.refetch()} />}
-          {saved.data?.length === 0 && <p className="px-4 py-3 text-sm">None yet. Build one and press Save.</p>}
+          {saved.data?.length === 0 && <p className="px-4 py-3 text-sm">No saved reports. Build one and press Save.</p>}
           <ul className="divide-y">
             {saved.data?.map((s) => (
               <li key={s.id}>
@@ -299,10 +299,10 @@ function ReportBuilder() {
               </Field>
               {fresh && mine ? (
                 <>
-                  <Button disabled={!name.trim()} loading={update.isPending} onClick={() => update.mutate(undefined, { onSuccess: () => toast("Report saved"), onError: (e) => toast(errText(e)) })}>
+                  <Button disabled={!name.trim()} loading={update.isPending} onClick={() => update.mutate(undefined, { onSuccess: () => toast("Report saved."), onError: (e) => toast(errText(e)) })}>
                     <Save /> Save
                   </Button>
-                  <Button variant="outline" disabled={!name.trim()} loading={create.isPending} onClick={() => create.mutate(undefined, { onSuccess: (s) => (open(s), toast("Saved as a new report")), onError: (e) => toast(errText(e)) })}>
+                  <Button variant="outline" disabled={!name.trim()} loading={create.isPending} onClick={() => create.mutate(undefined, { onSuccess: (s) => (open(s), toast("Saved as a new report.")), onError: (e) => toast(errText(e)) })}>
                     Save as new
                   </Button>
                   <Button
@@ -311,14 +311,14 @@ function ReportBuilder() {
                     aria-label="Delete this report"
                     onClick={async () =>
                       (await confirm({ title: `Delete ${fresh.name}?`, description: fresh.liveSheet ? "Its Google Sheet stays in Drive but stops updating." : "Everyone loses this saved report.", confirmLabel: "Delete", destructive: true })) &&
-                      remove.mutate(undefined, { onSuccess: () => (open(null), toast("Report deleted")), onError: (e) => toast(errText(e)) })
+                      remove.mutate(undefined, { onSuccess: () => (open(null), toast("Report deleted.")), onError: (e) => toast(errText(e)) })
                     }
                   >
                     <Trash2 />
                   </Button>
                 </>
               ) : (
-                <Button disabled={!name.trim()} loading={create.isPending} onClick={() => create.mutate(undefined, { onSuccess: (s) => (open(s), toast("Report saved for every manager")), onError: (e) => toast(errText(e)) })}>
+                <Button disabled={!name.trim()} loading={create.isPending} onClick={() => create.mutate(undefined, { onSuccess: (s) => (open(s), toast("Report saved for every manager.")), onError: (e) => toast(errText(e)) })}>
                   <Save /> Save
                 </Button>
               )}
@@ -340,10 +340,10 @@ function ReportBuilder() {
                       <ExternalLink /> Open the sheet
                     </a>
                   </Button>
-                  <Button variant="ghost" loading={refreshSheet.isPending} onClick={() => refreshSheet.mutate(undefined, { onSuccess: () => toast("Sheet refreshed"), onError: (e) => toast(errText(e)) })}>
+                  <Button variant="ghost" loading={refreshSheet.isPending} onClick={() => refreshSheet.mutate(undefined, { onSuccess: () => toast("Sheet refreshed."), onError: (e) => toast(errText(e)) })}>
                     <RefreshCw /> Refresh now
                   </Button>
-                  <Button variant="ghost" onClick={() => stopSheet.mutate(undefined, { onSuccess: () => toast("The sheet stays in Drive but won't update"), onError: (e) => toast(errText(e)) })}>
+                  <Button variant="ghost" onClick={() => stopSheet.mutate(undefined, { onSuccess: () => toast("The sheet stays in Drive but won't update."), onError: (e) => toast(errText(e)) })}>
                     Stop updating
                   </Button>
                   <p className={cn("w-full text-xs", fresh.liveSheet.lastError ? "text-destructive" : "text-muted-foreground")} role={fresh.liveSheet.lastError ? "alert" : undefined}>
@@ -357,7 +357,7 @@ function ReportBuilder() {
                   onClick={() =>
                     startSheet.mutate(undefined, {
                       onSuccess: (res) => (window.open(res.url, "_blank"), toast("Google Sheet made. It refreshes every night.")),
-                      onError: (e) => toast(errText(e) === "Something went wrong." ? "Couldn't make the sheet. Check Google is connected in Settings > Email." : errText(e)),
+                      onError: (e) => toast(errText(e) === "That didn't work. Check your connection and try again." ? "Couldn't make the sheet. Check Google is connected in Settings > Email." : errText(e)),
                     })
                   }
                 >

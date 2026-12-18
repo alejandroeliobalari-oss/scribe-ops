@@ -87,7 +87,7 @@ export function TimeCardsPage() {
         </Card>
       ) : !q.data.length ? (
         <Card>
-          <EmptyState icon={Clock} title={filter === "pending" ? "Nothing waiting" : "No corrections yet"}>
+          <EmptyState icon={Clock} title={filter === "pending" ? "No corrections waiting" : "No corrections yet"}>
             {filter === "pending" && period ? <LastPeriod period={period} /> : "Scribes are reminded before each pay period closes."}
           </EmptyState>
         </Card>
@@ -131,8 +131,8 @@ function CorrectionRow({ c }: { c: TimeCardCorrectionView }) {
   const [open, setOpen] = useState(false);
   const decide = useMutation({
     mutationFn: (outcome: "approve" | "deny") => post<TimeCardCorrectionView>(`/api/time-cards/${c.id}/${outcome}`, { note: note.trim() || undefined }),
-    onSuccess: (r) => toast(r.status === "approved" ? (r.late ? "Approved. Enter it as a historical correction in Workday." : "Approved") : "Denied"),
-    onError: (e) => toast(patientInfoMessage(e) ?? "Couldn't save. It may have been decided already."),
+    onSuccess: (r) => toast(r.status === "approved" ? (r.late ? "Correction approved. Enter it in Workday as a historical correction." : "Correction approved.") : "Correction denied."),
+    onError: (e) => toast(patientInfoMessage(e) ?? "Couldn't save. Someone may have decided it already: refresh the list."),
     onSettled: () => qc.invalidateQueries({ queryKey: ["time_card"] }),
   });
   const scheduled = c.scheduledStart === c.clockIn && c.scheduledEnd === c.clockOut;

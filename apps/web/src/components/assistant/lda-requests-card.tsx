@@ -64,7 +64,7 @@ export function LdaRequestsCard({ className }: { className?: string }) {
             variant="outline"
             onClick={async () => {
               await navigator.clipboard.writeText(emails.join(", "));
-              toast(`Copied ${emails.length} emails`);
+              toast(`Copied ${emails.length} emails.`);
             }}
           >
             <Copy /> Copy all {emails.length} emails

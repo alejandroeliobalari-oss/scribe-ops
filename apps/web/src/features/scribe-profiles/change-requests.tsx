@@ -170,7 +170,7 @@ export function ChangeRequestCard({ request: r, showScribe = true }: { request: 
               <Button
                 size="sm"
                 loading={decide.isPending && decide.variables?.approve}
-                onClick={() => decide.mutate({ id: r.id, approve: true, note: "" }, { onSuccess: () => toast(`${r.scribeName} updated`) })}
+                onClick={() => decide.mutate({ id: r.id, approve: true, note: "" }, { onSuccess: () => toast(`${r.scribeName} updated.`) })}
               >
                 <Check /> Approve
               </Button>
@@ -180,7 +180,7 @@ export function ChangeRequestCard({ request: r, showScribe = true }: { request: 
             </div>
           )}
           {r.mine && r.status === "pending" && !r.canDecide && (
-            <Button size="sm" variant="ghost" loading={withdraw.isPending} onClick={() => withdraw.mutate(r.id, { onSuccess: () => toast("Request withdrawn") })}>
+            <Button size="sm" variant="ghost" loading={withdraw.isPending} onClick={() => withdraw.mutate(r.id, { onSuccess: () => toast("Request withdrawn.") })}>
               Withdraw
             </Button>
           )}

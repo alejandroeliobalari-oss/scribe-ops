@@ -102,7 +102,7 @@ function ClockRules() {
           <Switch id="att-free" checked={s.freeClockApproval} onCheckedChange={(v) => set({ freeClockApproval: v })} />
           <Label htmlFor="att-free">Clock-ins with no shift wait for approval before they count</Label>
         </div>
-        <Button onClick={() => save.mutate(s, { onSuccess: () => toast("Attendance settings saved"), onError: (e) => toast(errText(e)) })} disabled={save.isPending}>
+        <Button onClick={() => save.mutate(s, { onSuccess: () => toast("Attendance settings saved."), onError: (e) => toast(errText(e)) })} disabled={save.isPending}>
           Save
         </Button>
       </CardContent>
@@ -214,7 +214,7 @@ function SiteLocations() {
     if (!navigator.geolocation) return toast("This browser can't share its location.");
     setBusy(id);
     navigator.geolocation.getCurrentPosition(
-      (p) => save.mutate({ id, body: { latitude: p.coords.latitude, longitude: p.coords.longitude } }, { onSuccess: () => toast("Site location saved"), onSettled: () => setBusy(null) }),
+      (p) => save.mutate({ id, body: { latitude: p.coords.latitude, longitude: p.coords.longitude } }, { onSuccess: () => toast("Site location saved."), onSettled: () => setBusy(null) }),
       () => (setBusy(null), toast("Couldn't get your location. Allow location for Roster and try again.")),
       { enableHighAccuracy: true, timeout: 15_000 },
     );
@@ -241,8 +241,8 @@ function SiteLocations() {
                   onKeyDown={(e) => {
                     if (e.key !== "Enter") return;
                     const [lat, lng] = (e.target as HTMLInputElement).value.split(",").map((x) => Number(x.trim()));
-                    if (Number.isFinite(lat) && Number.isFinite(lng)) save.mutate({ id: s.id, body: { latitude: lat, longitude: lng } }, { onSuccess: () => toast("Site location saved"), onError: (err) => toast(errText(err)) });
-                    else toast("Type it as latitude, longitude, e.g. 40.7128, -74.0060");
+                    if (Number.isFinite(lat) && Number.isFinite(lng)) save.mutate({ id: s.id, body: { latitude: lat, longitude: lng } }, { onSuccess: () => toast("Site location saved."), onError: (err) => toast(errText(err)) });
+                    else toast("Type it as latitude, longitude, e.g. 40.7128, -74.0060.");
                   }}
                 />
                 <Button size="sm" variant="outline" disabled={busy === s.id} onClick={() => here(s.id)}>

@@ -123,7 +123,7 @@ function AddCommitment() {
       className="flex flex-wrap items-center gap-stack border-t px-5 py-3"
       onSubmit={(e) => {
         e.preventDefault();
-        save.mutate(undefined, { onSuccess: () => (setTargetId(""), toast("Target saved")), onError: (err) => toast(errText(err)) });
+        save.mutate(undefined, { onSuccess: () => (setTargetId(""), toast("Target saved.")), onError: (err) => toast(errText(err)) });
       }}
     >
       <NativeSelect aria-label="Target for" value={kind} onChange={(e) => (setKind(e.target.value as CommitmentKind), setTargetId(""))}>

@@ -26,7 +26,7 @@ function TipEditor({ providerId, providerName, mine, onDone }: { providerId: str
       className="space-y-2"
       onSubmit={(e) => {
         e.preventDefault();
-        saveTip.mutate({ providerId, body: body.trim() }, { onSuccess: () => (toast("Tip saved"), onDone()) });
+        saveTip.mutate({ providerId, body: body.trim() }, { onSuccess: () => (toast("Tip saved."), onDone()) });
       }}
     >
       <Label htmlFor={fieldId} className="text-xs">
@@ -55,7 +55,7 @@ function TipEditor({ providerId, providerName, mine, onDone }: { providerId: str
           Cancel
         </Button>
         {mine && (
-          <Button type="button" size="sm" variant="ghost" loading={removeTip.isPending} onClick={() => removeTip.mutate(providerId, { onSuccess: () => (toast("Tip removed"), onDone()) })}>
+          <Button type="button" size="sm" variant="ghost" loading={removeTip.isPending} onClick={() => removeTip.mutate(providerId, { onSuccess: () => (toast("Tip removed."), onDone()) })}>
             <Trash2 /> Remove
           </Button>
         )}

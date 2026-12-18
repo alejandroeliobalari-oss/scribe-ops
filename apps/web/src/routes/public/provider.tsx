@@ -190,7 +190,7 @@ function RateScribes({ token }: { token: string }) {
                     onChange={(e) => setComment((c) => ({ ...c, [s.ref]: e.target.value }))}
                     onBlur={() => comment[s.ref]?.trim() && send.mutate({ ref: s.ref, rating, comment: comment[s.ref]!.trim() })}
                   />
-                  <p className="text-muted-foreground text-xs">Please don't include patient names or details.</p>
+                  <p className="text-muted-foreground text-xs">Don't include patient names or details.</p>
                 </div>
               )}
             </fieldset>
@@ -198,7 +198,7 @@ function RateScribes({ token }: { token: string }) {
         })}
         {send.isError && (
           <p className="text-destructive text-sm" role="alert">
-            {send.error instanceof ApiError && send.error.status === 422 ? "That looks like patient information. Please remove it and try again." : "Couldn't save. Please try again."}
+            {send.error instanceof ApiError && send.error.status === 422 ? "That looks like patient information. Remove it and try again." : "Couldn't save. Please try again."}
           </p>
         )}
       </CardContent>
@@ -252,11 +252,11 @@ export function PulsePage({ token }: { token: string }) {
               <div className="space-y-1.5">
                 <Label htmlFor="pulse-comment">Anything we should know? (optional)</Label>
                 <Textarea id="pulse-comment" value={comment} maxLength={500} onChange={(e) => setComment(e.target.value)} rows={3} />
-                <p className="text-muted-foreground text-xs">Please don't include patient names or details.</p>
+                <p className="text-muted-foreground text-xs">Don't include patient names or details.</p>
               </div>
               {send.isError && (
                 <p className="text-destructive text-sm" role="alert">
-                  {patientInfo ? "That looks like patient information. Please remove it and try again." : "Something went wrong. Please try again."}
+                  {patientInfo ? "That looks like patient information. Remove it and try again." : "That didn't work. Check your connection and try again."}
                 </p>
               )}
               <Button disabled={!rating || send.isPending} onClick={() => send.mutate()}>

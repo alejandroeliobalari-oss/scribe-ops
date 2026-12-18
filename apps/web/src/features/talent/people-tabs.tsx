@@ -94,7 +94,7 @@ function DivisionHiring({ d }: { d: HiringDivision }) {
           {d.weeks.map((w) => (
             <div
               key={w.weekStart}
-              title={`Week of ${formatDay(w.weekStart)}: ${Math.round(w.gapHours)}\u00a0h uncovered, ${w.traineesReady} trainees solo, ${w.hiresNeeded} to hire`}
+              title={`Week of ${formatDay(w.weekStart)}: ${Math.round(w.gapHours)}\u00a0hours uncovered, ${w.traineesReady} trainees solo, ${w.hiresNeeded} to hire`}
               className={w.hiresNeeded ? "bg-warning flex-1 rounded-control" : "bg-muted flex-1 rounded-control"}
               style={{ height: `${Math.max(4, (w.gapHours / peak) * 100)}%` }}
             />
@@ -163,7 +163,7 @@ function Cohorts() {
           <QueryError message="Couldn't load retention." onRetry={() => q.refetch()} />
         ) : !q.data[by].length ? (
           <EmptyState icon={Briefcase} title="No hires in the last 18 months">
-            Add Start dates to scribes to see this.
+            Add start dates to scribes to see this.
           </EmptyState>
         ) : (
           <div className="overflow-x-auto">
@@ -218,7 +218,7 @@ export function QualityTab() {
       </div>
       {!shown.length ? (
         <Card>
-          <EmptyState icon={BadgeCheck} title={filter === "below" ? "Nobody is below target" : "No audits yet"}>
+          <EmptyState icon={BadgeCheck} title={filter === "below" ? "No scribes below target" : "No QAA evals yet"}>
             Open a scribe's profile and choose Log a QAA eval.
           </EmptyState>
         </Card>
@@ -302,7 +302,7 @@ export function CoachingRow({ g, showScribe = true }: { g: CoachingGoalView; sho
               disabled={update.isPending}
               onClick={() => {
                 const next = new Date(Date.parse(`${g.followUpOn < new Date().toISOString().slice(0, 10) ? new Date().toISOString().slice(0, 10) : g.followUpOn}T00:00:00Z`) + 14 * 86_400_000).toISOString().slice(0, 10);
-                update.mutate({ followUpOn: next }, { onSuccess: () => toast(`Next follow-up ${formatDay(next)}`), onError: (e) => toast(errText(e)) });
+                update.mutate({ followUpOn: next }, { onSuccess: () => toast(`Next follow-up ${formatDay(next)}.`), onError: (e) => toast(errText(e)) });
               }}
             >
               +2 weeks

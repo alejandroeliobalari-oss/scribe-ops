@@ -75,7 +75,7 @@ export function ThanksButton({ scribeId, scribeName, shiftId }: { scribeId: stri
     onSuccess: () => {
       setOpen(false);
       setMessage("");
-      toast(`Thanks sent to ${scribeName}`);
+      toast(`Thanks sent to ${scribeName}.`);
     },
   });
   return (
@@ -136,11 +136,11 @@ export function BlackoutPanel() {
     onSuccess: () => {
       setForm({ startDate: "", endDate: "", label: "", divisionId: mine ? form.divisionId : "" });
       setAdding(false);
-      toast("Blackout dates added");
+      toast("Blackout dates added.");
     },
     onSettled: done,
   });
-  const remove = useMutation({ mutationFn: (id: string) => del(`/api/time-off/blackouts/${id}`), onSuccess: () => toast("Blackout removed"), onSettled: done });
+  const remove = useMutation({ mutationFn: (id: string) => del(`/api/time-off/blackouts/${id}`), onSuccess: () => toast("Blackout removed."), onSettled: done });
   return (
     <Card>
       <CardHeader className="flex flex-wrap items-start justify-between gap-stack">
@@ -250,7 +250,7 @@ export function TimeOffRulesCard() {
   }, [q.data]);
   const save = useMutation({
     mutationFn: (v: TimeOffRules) => api<TimeOffRules>("/api/time-off/rules", { method: "PUT", body: JSON.stringify(v) }),
-    onSuccess: () => toast("Time off rules saved"),
+    onSuccess: () => toast("Time off rules saved."),
     onSettled: () => qc.invalidateQueries({ queryKey: ["time_off"] }),
   });
   if (!f) return null;

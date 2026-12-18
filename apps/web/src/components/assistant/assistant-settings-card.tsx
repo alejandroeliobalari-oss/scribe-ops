@@ -28,7 +28,7 @@ export function AssistantSettingsCard({ className }: { className?: string }) {
   const save = useMutation({
     mutationFn: (body: AssistantSettingsInput) => api("/api/assistant/settings", { method: "PUT", body: JSON.stringify(body) }),
     onSuccess: () => {
-      toast("Assistant settings saved");
+      toast("Assistant settings saved.");
       return qc.invalidateQueries({ queryKey: ["assistant-status"] });
     },
   });

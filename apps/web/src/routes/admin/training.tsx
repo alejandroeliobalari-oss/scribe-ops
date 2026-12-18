@@ -60,7 +60,7 @@ export function TrainingPage() {
             <QueryError message="Couldn't load trainees." onRetry={() => q.refetch()} />
           ) : !q.data?.trainees.length ? (
             <EmptyState icon={GraduationCap} title="No trainees right now">
-              Set a scribe's Solo From date or onboarding stage to see them here.
+              Trainees show up here once you set a scribe's solo date or onboarding stage.
             </EmptyState>
           ) : (
             <ul className="grid gap-group sm:grid-cols-2 xl:grid-cols-3">
@@ -137,7 +137,7 @@ export function TrainingPage() {
                 cardLabel: false,
                 cell: (s) => (
                   <Menu label={`Actions for ${s.traineeName}'s training shift`}>
-                    <MenuItem destructive onSelect={() => remove.mutate(s.shiftId, { onSuccess: () => toast("Training shift removed") })}>
+                    <MenuItem destructive onSelect={() => remove.mutate(s.shiftId, { onSuccess: () => toast("Training shift removed.") })}>
                       <Trash2 /> Remove training shift
                     </MenuItem>
                   </Menu>
@@ -263,7 +263,7 @@ function Builder({ onDone }: { onDone: () => void }) {
           onClick={() =>
             create.mutate(
               { traineeScribeId: trainee, trainerScribeId: trainer, trainerShiftIds: [...picked], kind },
-              { onSuccess: (r) => (toast(`${r.created.length} training shift${r.created.length === 1 ? "" : "s"} added`), setPicked(new Set()), onDone()), onError: (e) => toast(errText(e)) },
+              { onSuccess: (r) => (toast(`${r.created.length} training shift${r.created.length === 1 ? "" : "s"} added.`), setPicked(new Set()), onDone()), onError: (e) => toast(errText(e)) },
             )
           }
         >

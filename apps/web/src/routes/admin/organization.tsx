@@ -70,7 +70,7 @@ export function OrganizationPage() {
 
           {!data.clients.length && !(divisions.data ?? []).length && !(sites.data ?? []).length ? (
             <Card>
-              <EmptyState icon={Network} title="Nothing set up yet">
+              <EmptyState icon={Network} title="No clients, divisions or sites yet">
                 Add sites on the Sites page and divisions in Settings, Team. Group them under a client on the Clients page.
               </EmptyState>
             </Card>

@@ -189,7 +189,7 @@ function NotificationPanel({ items, unread, onClose, onSettings }: { items: Noti
             </TabsTrigger>
           </TabsList>
           <TabsContent value="needs">
-            {list(mine, <EmptyState size="compact" icon={CheckCheck} title="Nothing needs you right now." />)}
+            {list(mine, <EmptyState size="compact" icon={CheckCheck} title="No requests waiting." />)}
           </TabsContent>
           <TabsContent value="updates">
             {list(updates, <EmptyState size="compact" icon={Bell} title="No updates." />)}
@@ -210,12 +210,12 @@ function ActionRow({ n }: { n: NotificationView }) {
       await post(`/api/notifications/${n.id}/handled`);
       return a;
     },
-    onSuccess: (a) => toast(a.action === "approve" ? (a.title === "OK" ? "OK'd" : "Approved") : "Denied"),
+    onSuccess: (a) => toast(a.action === "approve" ? (a.title === "OK" ? "OK'd." : "Approved.") : "Denied."),
     onError: async (e) => {
       // Someone else already handled it: drop the buttons so they don't linger.
       if (e instanceof ApiError && (e.status === 409 || e.status === 404)) {
         await post(`/api/notifications/${n.id}/handled`).catch(() => undefined);
-        toast("Already handled", "error");
+        toast("Someone already decided that one.", "error");
       } else toast("Couldn't do that. Try again.", "error");
     },
     onSettled: () => {

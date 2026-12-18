@@ -131,7 +131,7 @@ export function ScribesPage() {
     try {
       await patch(`/api/directory/scribes/${s.id}`, body);
       await qc.invalidateQueries({ queryKey: liveKey("scribe") });
-      toast(`${s.name}: ${what} saved`);
+      toast(`${s.name}: ${what} saved.`);
     } catch (e) {
       toast(errorMessage(e));
       throw e;
@@ -362,7 +362,7 @@ export function ScribesPage() {
           current={filters}
           canSave={anyFilter}
           onApply={(f) => setFilters(JSON.stringify(f) === JSON.stringify(filters) ? NO_FILTERS : f)}
-          onSave={(name) => (saved.save(name, filters), toast(`View “${name}” saved on this device`))}
+          onSave={(name) => (saved.save(name, filters), toast(`View “${name}” saved on this device.`))}
           onRemove={saved.remove}
         />
       </div>

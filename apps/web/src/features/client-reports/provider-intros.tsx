@@ -55,7 +55,7 @@ export function ProviderIntrosPanel({ providerId }: { providerId: string }) {
                   loading={send.isPending && send.variables === i.scribe.id}
                   onClick={() =>
                     send.mutate(i.scribe.id, {
-                      onSuccess: (r) => toast(r.status === "sent" ? "Intro sent" : r.status === "needs_manual" ? "Google isn't connected: open it from Email > Outbox to send" : "Intro recorded"),
+                      onSuccess: (r) => toast(r.status === "sent" ? "Intro sent." : r.status === "needs_manual" ? "Google isn't connected: open it from Email > Outbox to send." : "Intro recorded."),
                       onError: (e) => toast(errText(e)),
                     })
                   }

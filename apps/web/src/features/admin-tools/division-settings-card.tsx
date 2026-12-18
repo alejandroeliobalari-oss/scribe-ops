@@ -59,7 +59,7 @@ function DivisionSettingsInner() {
                   const v = drafts[d.divisionId]!;
                   await save.mutateAsync({ divisionId: d.divisionId, weeklyHoursLimit: v.weekly ? Number(v.weekly) : null, dailyHoursLimit: v.daily ? Number(v.daily) : null, announcementGroup: v.group.trim() || null });
                 }
-                toast(changed.length === 1 ? `${changed[0]!.name} saved` : `${changed.length} Divisions saved`);
+                toast(changed.length === 1 ? `${changed[0]!.name} saved.` : `${changed.length} divisions saved.`);
               } catch (err) {
                 setError(errorMessage(err));
               }
@@ -100,7 +100,7 @@ function DivisionSettingsInner() {
                 Save
               </Button>
               <span className="text-muted-foreground text-xs">
-                Org setting: {org.data.weeklyHoursLimit} h a week{org.data.dailyHoursLimit ? `, ${org.data.dailyHoursLimit} h a day` : ", no daily limit"}.
+                Organization setting: {org.data.weeklyHoursLimit}&nbsp;hours a week{org.data.dailyHoursLimit ? `, ${org.data.dailyHoursLimit}\u00a0hours a day` : ", no daily limit"}.
               </span>
               {error && (
                 <p role="alert" className="text-destructive w-full text-sm">

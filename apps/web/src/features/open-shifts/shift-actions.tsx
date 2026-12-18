@@ -282,7 +282,7 @@ function BonusDialog({ shift: s, suggested, onClose }: { shift: ActionShift; sug
       });
     },
     onSuccess: () => {
-      toast("Saved");
+      toast("Bonus saved.");
       onClose();
     },
     onSettled: refetch,

@@ -111,7 +111,7 @@ export function ExitSurveyCard() {
           onSubmit={(e) => {
             e.preventDefault();
             if (!reason || !recommend) return;
-            exitSurvey.mutate({ declined: false, reason, recommend, change: change.trim() || null }, { onSuccess: () => toast("Thank you. Good luck with what's next!") });
+            exitSurvey.mutate({ declined: false, reason, recommend, change: change.trim() || null }, { onSuccess: () => toast("Thank you. Good luck with what's next.") });
           }}
         >
           <div className="space-y-1">

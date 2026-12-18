@@ -111,7 +111,7 @@ function DocumentDialog({ doc, onClose }: { doc: PortalDocumentView | "new"; onC
         className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault();
-          const onSuccess = () => (toast(doc === "new" ? "Document added" : "Document saved"), onClose());
+          const onSuccess = () => (toast(doc === "new" ? "Document added." : "Document saved."), onClose());
           if (doc === "new") addDocument.mutate(input(), { onSuccess });
           else editDocument.mutate({ id: doc.id, doc: input() }, { onSuccess });
         }}
@@ -234,7 +234,7 @@ function DocumentsTab() {
                       aria-label={`Remove ${d.title}`}
                       onClick={async () => {
                         if (!(await confirm({ title: `Remove "${d.title}"?`, description: "Scribes won't see it any more, and notices that link it lose the link.", confirmLabel: "Remove", destructive: true }))) return;
-                        removeDocument.mutate(d.id, { onSuccess: () => toast("Document removed"), onError: (e) => toast(adminError(e)) });
+                        removeDocument.mutate(d.id, { onSuccess: () => toast("Document removed."), onError: (e) => toast(adminError(e)) });
                       }}
                     >
                       <Trash2 />
@@ -299,7 +299,7 @@ function TipsTab() {
                   size="sm"
                   variant="outline"
                   loading={hideTip.isPending && hideTip.variables?.id === n.id}
-                  onClick={() => hideTip.mutate({ id: n.id, hide: !n.hidden }, { onSuccess: () => toast(n.hidden ? "Tip shown again" : "Tip hidden from scribes"), onError: (e) => toast(adminError(e)) })}
+                  onClick={() => hideTip.mutate({ id: n.id, hide: !n.hidden }, { onSuccess: () => toast(n.hidden ? "Tip shown again." : "Tip hidden from scribes."), onError: (e) => toast(adminError(e)) })}
                 >
                   {n.hidden ? (
                     <>

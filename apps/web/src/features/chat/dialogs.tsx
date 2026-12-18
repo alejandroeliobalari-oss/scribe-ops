@@ -251,7 +251,7 @@ export function PinnedDialog({ channel, open, onOpenChange }: { channel: ChatCha
       </DialogHeader>
       <div className="-mx-1 max-h-[60svh] space-y-2 overflow-y-auto px-1">
         {pinned.isPending && <Skeleton className="h-16" />}
-        {pinned.data?.length === 0 && <EmptyState icon={Pin} title={t("Nothing pinned yet")} />}
+        {pinned.data?.length === 0 && <EmptyState icon={Pin} title={t("No pinned messages")} />}
         {pinned.data?.map((m) => (
           <div key={m.id} className="bg-muted/50 rounded-card border p-3">
             <p className="text-muted-foreground mb-1 text-xs font-medium">{m.authorName}</p>

@@ -54,7 +54,7 @@ export function CoverageSettingsCard() {
           className="space-y-5"
           onSubmit={(e) => {
             e.preventDefault();
-            saveSettings.mutate(s, { onSuccess: () => toast("Coverage settings saved") });
+            saveSettings.mutate(s, { onSuccess: () => toast("Coverage settings saved.") });
           }}
         >
           <fieldset className="space-y-3">

@@ -264,7 +264,7 @@ function CorrectionForm({ shifts }: { shifts: TimeCardShift[] }) {
                   : problem === "too_long"
                     ? t("That's more than 18 hours. Check the times; an out time earlier than the in time counts as the next day.")
                     : hours !== null && scheduled !== null
-                      ? t("{h} h paid (scheduled {s} h)", { h: fmtH(hours), s: fmtH(scheduled) })
+                      ? t("{h} hours paid (scheduled {s} hours)", { h: fmtH(hours), s: fmtH(scheduled) })
                       : null}
               </p>
               <div className="space-y-1">

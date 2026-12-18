@@ -49,7 +49,7 @@ export function useOptimisticMutation<TVars, TData = unknown, TCache = unknown>(
     onError: (e, vars, ctx) => {
       if (queryKey && ctx && "previous" in ctx) qc.setQueryData(queryKey, ctx.previous);
       const head = typeof error === "function" ? error(e, vars) : error;
-      toast(`${head}${errorDetail(e)}`, { tone: "error", action: { label: "Retry", onClick: () => m.mutate(vars) } });
+      toast(`${head}${errorDetail(e)}.`, { tone: "error", action: { label: "Retry", onClick: () => m.mutate(vars) } });
     },
     onSuccess: (data, vars) => {
       if (success) toast(typeof success === "function" ? success(data, vars) : success);

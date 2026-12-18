@@ -55,7 +55,7 @@ export function errorMessage(e: unknown): string | null {
   if (!e) return null;
   if (e instanceof ApiError) {
     const code = (e.body as { error?: string } | null)?.error;
-    return (code && MESSAGES[code]) ?? "Something went wrong. Try again.";
+    return (code && MESSAGES[code]) ?? "That didn't work. Check your connection and try again.";
   }
-  return "Something went wrong. Try again.";
+  return "That didn't work. Check your connection and try again.";
 }

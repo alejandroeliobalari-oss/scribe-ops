@@ -54,7 +54,7 @@ export function ChangeRequestsPage() {
             </Card>
           ) : list.data.length === 0 ? (
             <Card className="py-0">
-              <EmptyState icon={GitPullRequestArrow} title={box === "inbox" ? "All caught up" : "Nothing here yet"}>
+              <EmptyState icon={GitPullRequestArrow} title={box === "inbox" ? "No profile changes waiting" : "No profile changes"}>
                 {EMPTY[box]}
               </EmptyState>
             </Card>

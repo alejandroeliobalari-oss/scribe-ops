@@ -313,7 +313,7 @@ function OpenShiftRow({
                       actions.approveRequest.mutate(r.id, {
                         onSuccess: () =>
                           r.part
-                            ? toast(`Split: ${r.scribeName} has their part, the rest stays open`)
+                            ? toast(`Split: ${r.scribeName} has their part, the rest stays open.`)
                             : onAssigned({ shiftId: s.id, name: r.scribeName, undoTo: s.postedBy?.scribeId ?? null }),
                       })
                     }

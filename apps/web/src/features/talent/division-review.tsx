@@ -237,7 +237,7 @@ export function DivisionReview() {
       <CardContent className="px-0 pb-2">
         {q.isPending && <Skeleton className="m-5 h-40" />}
         {q.isError && <QueryError message="Couldn't load the division review." onRetry={() => q.refetch()} />}
-        {q.data && q.data.columns.length === 0 && <EmptyState title="No divisions yet">Add Divisions in Settings, Team to see their numbers here.</EmptyState>}
+        {q.data && q.data.columns.length === 0 && <EmptyState title="No divisions yet">Add divisions in Settings, under Team, to see their numbers here.</EmptyState>}
         {period === "weekly" && weekly.data && weekly.data.columns.length > 0 && <WeeklyTable r={weekly.data} />}
         {period === "monthly" && monthly.data && monthly.data.columns.length > 0 && <MonthlyTable r={monthly.data} />}
         {q.data && (

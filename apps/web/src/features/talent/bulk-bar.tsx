@@ -87,7 +87,7 @@ export function BulkBar({ ids, divisions, onClear }: { ids: string[]; divisions:
           run.mutate(undefined, {
             onSuccess: (r) => {
               toast(
-                `Changed ${r.changed} scribe${r.changed === 1 ? "" : "s"}${r.skipped.length ? `. Skipped ${r.skipped.map((s) => s.name).join(", ")} (other divisions: send a change request)` : ""}`,
+                `Changed ${r.changed} scribe${r.changed === 1 ? "" : "s"}${r.skipped.length ? `. Skipped ${r.skipped.map((s) => s.name).join(", ")} (other divisions: send a change request)` : ""}.`,
               );
               setValue("");
               if (!r.skipped.length) onClear();

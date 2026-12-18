@@ -37,7 +37,7 @@ export function AnnouncementExtras({ text, shiftIds }: { text: string; shiftIds:
     mutationFn: () => post("/api/messages/reminders", { shiftIds, remindAt: new Date(at).toISOString() }),
     onSuccess: () => {
       setRemindOpen(false);
-      toast(`We'll remind you ${new Date(at).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" })}`);
+      toast(`We'll remind you ${new Date(at).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" })}.`);
     },
     onError: () => toast("Choose a time in the next two weeks.", "error"),
   });

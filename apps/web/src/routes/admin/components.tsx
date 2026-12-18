@@ -475,7 +475,7 @@ function Lists() {
       </Demo>
       <Demo title="Empty states" description="Tall for a page, one line inside a card.">
         <div className="grid w-full gap-4">
-          <EmptyState icon={Inbox} title="Nothing waiting" action={<Button variant="outline">Open the calendar</Button>}>
+          <EmptyState icon={Inbox} title="No requests waiting" action={<Button variant="outline">Open the calendar</Button>}>
             New time off and corrections show up here.
           </EmptyState>
           <Card>

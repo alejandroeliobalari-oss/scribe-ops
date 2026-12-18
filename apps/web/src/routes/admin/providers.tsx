@@ -268,7 +268,7 @@ export function ProvidersPage() {
           current={filters}
           canSave={anyFilter}
           onApply={(f) => setFilters(JSON.stringify(f) === JSON.stringify(filters) ? NO_FILTERS : f)}
-          onSave={(name) => (saved.save(name, filters), toast(`View “${name}” saved on this device`))}
+          onSave={(name) => (saved.save(name, filters), toast(`View “${name}” saved on this device.`))}
           onRemove={saved.remove}
         />
       </div>
@@ -365,14 +365,14 @@ function ProviderForm({ provider, variant, onDone }: { provider?: DirectoryProvi
       });
     },
     onSuccess: (row) => {
-      toast(provider ? `${row.name} saved` : `${row.name} added`);
+      toast(provider ? `${row.name} saved.` : `${row.name} added.`);
       if (!provider) onDone(row.id);
     },
   });
   const remove = useMutation({
     mutationFn: () => del(`/api/directory/providers/${provider!.id}`),
     onSuccess: () => {
-      toast(`${provider!.name} deleted`);
+      toast(`${provider!.name} deleted.`);
       onDone();
     },
   });

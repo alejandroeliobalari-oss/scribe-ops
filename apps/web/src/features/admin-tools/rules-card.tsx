@@ -93,7 +93,7 @@ function Templates({ rules }: { rules: AutomationRuleView[] }) {
               variant="outline"
               aria-label={`Add ready-made rule: ${t.title}`}
               disabled={add.isPending}
-              onClick={() => add.mutate({ trigger: t.trigger, action: t.action, targetUserId: null }, { onSuccess: () => toast(`Added: ${t.title}.`) })}
+              onClick={() => add.mutate({ trigger: t.trigger, action: t.action, targetUserId: null }, { onSuccess: () => toast(`Rule added: ${t.title}.`) })}
             >
               <Plus /> Add rule
             </Button>

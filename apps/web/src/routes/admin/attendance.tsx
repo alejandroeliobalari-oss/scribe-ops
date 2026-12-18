@@ -55,7 +55,7 @@ const STATUS_OF: Partial<Record<AttendanceRow["state"], Status>> = { late: "late
 
 const todayIso = () => new Date().toLocaleDateString("en-CA");
 const dayStart = (date: string) => new Date(`${date}T00:00:00`).toISOString();
-const errText = (e: unknown) => ((e instanceof ApiError ? (e.body as { message?: string } | null)?.message : null) ?? "Something went wrong. Try again.");
+const errText = (e: unknown) => ((e instanceof ApiError ? (e.body as { message?: string } | null)?.message : null) ?? "That didn't work. Check your connection and try again.");
 
 const TABS = ["today", "timesheet", "review", "reliability", "close", "points", "overtime"] as const;
 
@@ -176,7 +176,7 @@ function DayView() {
             label="Attendance"
             rows={shown}
             getRowId={(r) => r.shiftId}
-            empty={<EmptyState title="Nobody in this group" action={<Button variant="outline" onClick={() => setTile(null)}>Show everyone</Button>} />}
+            empty={<EmptyState title="No scribes in this group" action={<Button variant="outline" onClick={() => setTile(null)}>Show everyone</Button>} />}
             defaultSort={{ id: "shift", dir: "asc" }}
             columns={[
               { id: "scribe", header: "Scribe", sortValue: (r) => r.scribeName, cell: (r) => <span className="font-medium">{r.scribeName}</span> },
@@ -244,7 +244,7 @@ function MarkActions({ r }: { r: AttendanceRow }) {
   const toast = useToast();
   const mark = useAct((status: AttendanceStatus) => post(`/api/attendance/shifts/${r.shiftId}/mark`, { status }));
   const set = (status: AttendanceStatus) =>
-    mark.mutate(status, { onSuccess: () => toast(`${r.scribeName}: ${ATTENDANCE_STATUS_LABELS[status]}`), onError: (e) => toast(errText(e)) });
+    mark.mutate(status, { onSuccess: () => toast(`${r.scribeName}: ${ATTENDANCE_STATUS_LABELS[status]}.`), onError: (e) => toast(errText(e)) });
   if (r.state === "upcoming") return null;
   return (
     <span className="flex flex-wrap justify-end gap-inner">
@@ -398,7 +398,7 @@ function ReviewView() {
         </Card>
       ) : !lines.length ? (
         <Card>
-          <EmptyState icon={Check} title="Nothing to review in this period" />
+          <EmptyState icon={Check} title="No hours to review in this period" />
         </Card>
       ) : (
         <Card className="py-0">
@@ -444,7 +444,7 @@ function ReviewView() {
                             <Button
                               size="sm"
                               variant="ghost"
-                              onClick={() => review.mutate({ id: freeId, approve: false }, { onSuccess: () => toast("Taken off the timesheet"), onError: (e) => toast(errText(e)) })}
+                              onClick={() => review.mutate({ id: freeId, approve: false }, { onSuccess: () => toast("Taken off the timesheet."), onError: (e) => toast(errText(e)) })}
                             >
                               <X /> Don't pay
                             </Button>
@@ -557,7 +557,7 @@ function OvertimeView() {
             {o.status === "pending" ? (
               senior ? (
                 <div className="flex gap-inner">
-                  <Button size="sm" onClick={() => decide.mutate({ id: o.id, approve: true }, { onSuccess: () => toast("Overtime approved"), onError: (e) => toast(errText(e)) })}>
+                  <Button size="sm" onClick={() => decide.mutate({ id: o.id, approve: true }, { onSuccess: () => toast("Overtime approved."), onError: (e) => toast(errText(e)) })}>
                     Approve
                   </Button>
                   <Button

@@ -240,7 +240,7 @@ export function SpendCard({ r }: { r: ReportsSummary | undefined }) {
   return (
     <ChartCard
       title="Overtime and incentive spend"
-      description={r ? `Hours scheduled past the ${r.weeklyHoursLimit}\u00a0h weekly limit, and shift incentives on covered shifts, by month.` : "By month."}
+      description={r ? `Hours scheduled past the ${r.weeklyHoursLimit}-hour weekly limit, and shift incentives on covered shifts, by month.` : "By month."}
       info="Overtime counts scheduled hours past each scribe's weekly limit. Incentives add up the bonus on every covered shift that had one."
       flush
       table={r && (() => ({ title: "Overtime and incentive spend", columns: ["Month", "Overtime hours", "Incentives ($)", "Incentive shifts"], rows: r.spend.map((m) => [monthLabel(m.month), m.overtimeHours, m.incentiveCents / 100, m.incentiveShifts]) }))}
@@ -327,8 +327,8 @@ export function roiText(roi: RoiSummary): string {
   if (!roi.since) return "Roster hasn't automated anything yet.";
   const last = roi.months.at(-1);
   return [
-    `Since ${roi.since}, Roster's automation saved about ${roi.totalHours} hours of admin work (${roi.perWeek}\u00a0h a week on average) that would otherwise be done by hand in Humanity, email and WhatsApp.`,
-    last ? `Last month counted: ${last.hours}\u00a0h over ${last.actions} automated actions.` : "",
+    `Since ${roi.since}, Roster's automation saved about ${roi.totalHours} hours of admin work (${roi.perWeek}\u00a0hours a week on average) that would otherwise be done by hand in Humanity, email and WhatsApp.`,
+    last ? `Last month: ${last.hours}\u00a0hours saved over ${last.actions} automated actions.` : "",
     "Estimate: each automated email, reminder, announcement or approved suggestion counts the minutes it takes by hand.",
   ]
     .filter(Boolean)
@@ -348,7 +348,7 @@ export function RoiCard() {
       table={roi && (() => ({ title: "Hours saved by month", columns: ["Month", "Hours saved", "Automated actions"], rows: roi.months.map((m) => [monthLabel(m.month), m.hours, m.actions]) }))}
       actions={
         roi && (
-          <Button variant="outline" size="sm" onClick={() => navigator.clipboard.writeText(roiText(roi)).then(() => toast("Summary copied"))}>
+          <Button variant="outline" size="sm" onClick={() => navigator.clipboard.writeText(roiText(roi)).then(() => toast("Summary copied."))}>
             <Copy /> Copy summary
           </Button>
         )

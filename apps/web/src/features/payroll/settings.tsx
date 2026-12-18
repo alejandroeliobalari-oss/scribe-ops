@@ -85,7 +85,7 @@ export function AttendancePolicyCard() {
           )}
           <p className="text-muted-foreground text-xs">Excused absences don't count. Set a kind to 0 points to leave it out.</p>
         </div>
-        <Button onClick={() => save.mutate(p, { onSuccess: () => toast("Attendance rules saved"), onError: (e) => toast(errText(e)) })} loading={save.isPending}>
+        <Button onClick={() => save.mutate(p, { onSuccess: () => toast("Attendance rules saved."), onError: (e) => toast(errText(e)) })} loading={save.isPending}>
           Save
         </Button>
       </CardContent>
@@ -126,7 +126,7 @@ export function PayHolidaysCard() {
             size="sm"
             variant="secondary"
             loading={addUs.isPending}
-            onClick={() => addUs.mutate(year, { onSuccess: (r) => toast(r.added ? `Added ${r.added} US holidays for ${year}` : "They're all there already"), onError: (e) => toast(errText(e)) })}
+            onClick={() => addUs.mutate(year, { onSuccess: (r) => toast(r.added ? `Added ${r.added} US holidays for ${year}.` : "Those holidays are already on the list."), onError: (e) => toast(errText(e)) })}
           >
             <CalendarPlus /> Add US holidays for {year}
           </Button>
@@ -197,7 +197,7 @@ export function TimeOffPlanningCard() {
           <NoPatientInfo value={p.leaveSteps} />
           <Textarea id="plan-steps" rows={5} maxLength={1500} value={p.leaveSteps} onChange={(e) => setP({ ...p, leaveSteps: e.target.value })} />
         </div>
-        <Button onClick={() => save.mutate(p, { onSuccess: () => toast("Saved"), onError: (e) => toast(errText(e)) })} loading={save.isPending}>
+        <Button onClick={() => save.mutate(p, { onSuccess: () => toast("Leave plan saved."), onError: (e) => toast(errText(e)) })} loading={save.isPending}>
           Save
         </Button>
       </CardContent>
@@ -229,7 +229,7 @@ export function TimeCardRemindersCard() {
   }, [q.data]);
   const save = useMutation({
     mutationFn: (v: TimeCardSettings) => api<TimeCardSettings>("/api/time-cards/settings", { method: "PUT", body: JSON.stringify(v) }),
-    onSuccess: () => toast("Reminders saved"),
+    onSuccess: () => toast("Reminders saved."),
     onSettled: () => qc.invalidateQueries({ queryKey: ["time_card"] }),
   });
   if (!f) return null;

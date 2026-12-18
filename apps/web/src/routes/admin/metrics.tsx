@@ -462,7 +462,7 @@ function AutomationCard({ m }: { m: MetricsSummary | undefined }) {
               <TableRow key={k}>
                 <TableCell className="pl-5">
                   {AUTOMATION_LABELS[k]}
-                  <span className="text-muted-foreground ml-1 text-xs">({MINUTES_SAVED_PER_AUTOMATION[k]} min each)</span>
+                  <span className="text-muted-foreground ml-1 text-xs">({MINUTES_SAVED_PER_AUTOMATION[k]}&nbsp;minutes each)</span>
                 </TableCell>
                 <TableCell className="text-right">
                   <Num value={n} />
