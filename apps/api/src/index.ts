@@ -80,6 +80,7 @@ import { photoRoutes, portalHubRoutes, scribePortalAdminRoutes } from "./routes/
 import { runPortalNudges, runWeeklyScheduleEmails } from "./scribe-portal/cron";
 import { managerAiRoutes } from "./routes/manager-ai";
 import { runStaleNudges } from "./manager-ai/stale";
+import { runTaskAgeReminders, runTaskDeadlineReminders } from "./manager-ai/task-age";
 import { runUnusualDaily } from "./manager-ai/unusual";
 
 export { LiveHub } from "./live/hub";
@@ -254,6 +255,10 @@ export default {
     // AI, automation and manager messaging (round two, docs/adr/0031): stale request nudges hourly,
     // unusual call-out and lateness patterns daily.
     run(EMAIL_CRON, "cron stale nudges", () => runStaleNudges(env, now));
+    // Task age (packages/shared/src/task-age.ts): an open Task passing 24 hours reminds its owner once.
+    run(EMAIL_CRON, "cron task age", () => runTaskAgeReminders(env, now));
+    // Task deadlines: "due soon" and "overdue" reminders, every 5 minutes so timed deadlines land on time.
+    run(ASSISTANT_CRON, "cron task deadlines", () => runTaskDeadlineReminders(env, now));
     run(GENERATOR_CRON, "cron unusual patterns", () => runUnusualDaily(env, now));
   },
 } satisfies ExportedHandler<AppEnv["Bindings"]>;

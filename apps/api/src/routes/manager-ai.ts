@@ -55,7 +55,7 @@ export const managerAiRoutes = new Hono<AppEnv>()
   })
   .get("/mentionable", requireUser(), async (c) => {
     const rows = await mentionables(db(c.env.DB), c.var.user.orgId);
-    return c.json(rows.map(({ userId, name }) => ({ userId, name })));
+    return c.json(rows.map(({ userId, name, role }) => ({ userId, name, role })));
   })
   .post("/unusual/:id/dismiss", requireManager(), async (c) => {
     const u = c.var.user;

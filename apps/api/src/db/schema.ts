@@ -367,6 +367,15 @@ export const tasks = sqliteTable(
     details: text("details"),
     status: text("status", { enum: ["open", "done", "dismissed"] }).notNull().default("open"),
     dueDate: text("due_date"),
+    /** "HH:MM" deadline on dueDate in the org's time zone; null = end of that day. */
+    dueTime: text("due_time"),
+    /** The manager a senior role assigned this Task to, and who assigned it. */
+    assignedTo: text("assigned_to").references(() => users.id, { onDelete: "set null" }),
+    assignedBy: text("assigned_by").references(() => users.id, { onDelete: "set null" }),
+    /** An assignee who moves an assigned Task's deadline says why; the assigner is told (Ale, 2026-12-18). */
+    deadlineReason: text("deadline_reason"),
+    deadlineMovedBy: text("deadline_moved_by").references(() => users.id, { onDelete: "set null" }),
+    deadlineMovedAt: text("deadline_moved_at"),
     /** change_request: a Chief Scribe asked a senior role to update Sites, Providers or Scribes (docs/adr/0011). */
     source: text("source", { enum: ["manual", "email", "whatsapp", "change_request", "feedback"] }).notNull().default("manual"),
     /** The manager who created it by hand or as a Change Request; null for automatic Tasks. */
@@ -379,7 +388,7 @@ export const tasks = sqliteTable(
     completedAt: text("completed_at"),
     createdAt: createdAt(),
   },
-  (t) => [index("tasks_org_status_idx").on(t.orgId, t.status)],
+  (t) => [index("tasks_org_status_idx").on(t.orgId, t.status), index("tasks_assigned_idx").on(t.assignedTo)],
 );
 
 /**

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "6cbb40ec-b11a-4502-bc9b-92e776a91915",
+  "id": "c70a8544-b34c-4cf8-aafd-2eb9c96d0937",
   "prevId": "1d1308f7-42d0-470c-a456-169b2eb0955c",
   "tables": {
     "access_review_items": {
@@ -12879,6 +12879,48 @@
           "notNull": false,
           "autoincrement": false
         },
+        "due_time": {
+          "name": "due_time",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "assigned_to": {
+          "name": "assigned_to",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "assigned_by": {
+          "name": "assigned_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "deadline_reason": {
+          "name": "deadline_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "deadline_moved_by": {
+          "name": "deadline_moved_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "deadline_moved_at": {
+          "name": "deadline_moved_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "source": {
           "name": "source",
           "type": "text",
@@ -12946,6 +12988,13 @@
             "status"
           ],
           "isUnique": false
+        },
+        "tasks_assigned_idx": {
+          "name": "tasks_assigned_idx",
+          "columns": [
+            "assigned_to"
+          ],
+          "isUnique": false
         }
       },
       "foreignKeys": {
@@ -12960,6 +13009,45 @@
             "id"
           ],
           "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "tasks_assigned_to_users_id_fk": {
+          "name": "tasks_assigned_to_users_id_fk",
+          "tableFrom": "tasks",
+          "tableTo": "users",
+          "columnsFrom": [
+            "assigned_to"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "tasks_assigned_by_users_id_fk": {
+          "name": "tasks_assigned_by_users_id_fk",
+          "tableFrom": "tasks",
+          "tableTo": "users",
+          "columnsFrom": [
+            "assigned_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "tasks_deadline_moved_by_users_id_fk": {
+          "name": "tasks_deadline_moved_by_users_id_fk",
+          "tableFrom": "tasks",
+          "tableTo": "users",
+          "columnsFrom": [
+            "deadline_moved_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         },
         "tasks_created_by_users_id_fk": {
@@ -14308,13 +14396,6 @@
           "notNull": false,
           "autoincrement": false
         },
-        "client_id": {
-          "name": "client_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "text",
@@ -14331,13 +14412,6 @@
             "email"
           ],
           "isUnique": true
-        },
-        "users_client_idx": {
-          "name": "users_client_idx",
-          "columns": [
-            "client_id"
-          ],
-          "isUnique": false
         }
       },
       "foreignKeys": {
@@ -14352,19 +14426,6 @@
             "id"
           ],
           "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "users_client_id_clients_id_fk": {
-          "name": "users_client_id_clients_id_fk",
-          "tableFrom": "users",
-          "tableTo": "clients",
-          "columnsFrom": [
-            "client_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
