@@ -49,7 +49,7 @@ function SignoffItem({ s }: { s: SignoffView }) {
         <fieldset className="space-y-1.5">
           <legend className="text-muted-foreground text-xs">{t("Tick what they did on their own")}</legend>
           {s.items.map((item, i) => (
-            <label key={item.label} className="flex items-start gap-2 text-sm">
+            <label key={item.label} className="flex items-start gap-stack text-sm">
               <input
                 type="checkbox"
                 className="accent-primary mt-0.5 size-5 shrink-0"
@@ -81,7 +81,7 @@ export function TrainingSignoffSection() {
   return (
     <section id="training" className="scroll-mt-16 space-y-2">
       <div>
-        <h2 className="flex items-center gap-1.5 text-sm font-semibold">
+        <h2 className="flex items-center gap-inner text-title-card font-semibold">
           <ClipboardCheck className="size-4" aria-hidden /> {t("Training sign-offs")}
         </h2>
         <p className="text-muted-foreground text-xs">{t("After each training shift you lead, tick what your trainee did on their own. It helps set their solo date.")}</p>
@@ -95,12 +95,12 @@ export function TrainingSignoffSection() {
               ))}
             </ul>
           ) : (
-            <p className="text-muted-foreground py-3 text-sm">{t("All caught up.")}</p>
+            <p className="py-3 text-sm">{t("All caught up.")}</p>
           )}
           {q.data.signed.length > 0 && (
             <ul className="divide-y border-t text-sm">
               {q.data.signed.map((s) => (
-                <li key={s.shiftId} className="flex items-center justify-between gap-2 py-2">
+                <li key={s.shiftId} className="flex items-center justify-between gap-stack py-2">
                   <span>
                     {s.traineeName} · {fmtDay(locale, new Date(s.startsAt).toLocaleDateString("en-CA", { timeZone: s.timezone }))}
                   </span>

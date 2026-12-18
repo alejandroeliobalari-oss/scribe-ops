@@ -44,13 +44,13 @@ export function ReportSettingsCard() {
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-5">
-        <div className="grid gap-2">
-          <div className="flex items-center justify-between gap-3">
+        <div className="grid gap-stack">
+          <div className="flex items-center justify-between gap-stack">
             <Label htmlFor="rep-brief">Monday briefing to every manager</Label>
             <Switch id="rep-brief" checked={v.briefingOn} onCheckedChange={(briefingOn) => set({ briefingOn })} />
           </div>
           <p className="text-muted-foreground text-xs">Gaps this week, expected gaps for 4 weeks, departures, overtime risk and what's waiting. Chief Scribes get only their Divisions.</p>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-stack">
             <Label htmlFor="rep-hour" className="font-normal">Sends at</Label>
             <NativeSelect id="rep-hour" value={v.briefingHour} onChange={(e) => set({ briefingHour: Number(e.target.value) })}>
               {Array.from({ length: 24 }, (_, h) => (
@@ -64,13 +64,13 @@ export function ReportSettingsCard() {
             </Button>
           </div>
         </div>
-        <div className="grid gap-2">
-          <div className="flex items-center justify-between gap-3">
+        <div className="grid gap-stack">
+          <div className="flex items-center justify-between gap-stack">
             <Label htmlFor="rep-month">Monthly leadership report on the 1st</Label>
             <Switch id="rep-month" checked={v.monthlyReportOn} onCheckedChange={(monthlyReportOn) => set({ monthlyReportOn })} />
           </div>
           <p className="text-muted-foreground text-xs">Last month's coverage, call-outs, overtime and incentives, headcount and hours saved, by Division. Goes out an hour after the briefing time.</p>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-stack">
             <Label htmlFor="rep-to" className="font-normal">Goes to</Label>
             <NativeSelect id="rep-to" value={v.monthlyRecipients} onChange={(e) => set({ monthlyRecipients: e.target.value as ReportRecipients })}>
               {REPORT_RECIPIENTS.map((r) => (
@@ -84,15 +84,15 @@ export function ReportSettingsCard() {
             </Button>
           </div>
         </div>
-        <div className="grid gap-2">
-          <div className="flex items-center justify-between gap-3">
+        <div className="grid gap-stack">
+          <div className="flex items-center justify-between gap-stack">
             <Label htmlFor="rep-pulse">Monthly provider pulse on the 1st</Label>
             <Switch id="rep-pulse" checked={v.providerPulseOn} onCheckedChange={(providerPulseOn) => set({ providerPulseOn })} />
           </div>
           <p className="text-muted-foreground text-xs">Emails every Provider with an email address a one-question rating link. You can still send one Provider a pulse by hand from their page.</p>
         </div>
-        <div className="grid gap-2">
-          <div className="flex items-center justify-between gap-3">
+        <div className="grid gap-stack">
+          <div className="flex items-center justify-between gap-stack">
             <Label htmlFor="rep-intros">Scribe intros to Providers</Label>
             <Switch id="rep-intros" checked={v.scribeIntrosOn} onCheckedChange={(scribeIntrosOn) => set({ scribeIntrosOn })} />
           </div>
@@ -105,7 +105,7 @@ export function ReportSettingsCard() {
           <DialogDescription>{preview?.data?.subject ?? (preview?.error ? "Couldn't build the preview." : "Building…")}</DialogDescription>
         </DialogHeader>
         {preview?.error && <p className="text-destructive text-sm">{preview.error}</p>}
-        {preview?.data && <pre className="bg-muted max-h-[60svh] overflow-auto rounded-md p-3 font-sans text-sm whitespace-pre-wrap">{preview.data.body}</pre>}
+        {preview?.data && <pre className="bg-muted max-h-[60svh] overflow-auto rounded-control p-3 font-sans text-sm whitespace-pre-wrap">{preview.data.body}</pre>}
       </Dialog>
     </Card>
   );

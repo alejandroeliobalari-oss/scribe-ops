@@ -16,7 +16,7 @@ const hourLabel = (h: number) => `${h % 12 === 0 ? 12 : h % 12}:00 ${h < 12 ? "a
 
 function Toggle({ id, label, hint, checked, onChange }: { id: string; label: string; hint: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
-    <div className="flex items-start justify-between gap-3">
+    <div className="flex items-start justify-between gap-stack">
       <Label htmlFor={id} className="block font-normal">
         <span className="font-medium">{label}</span>
         <span className="text-muted-foreground block text-xs">{hint}</span>
@@ -86,7 +86,7 @@ export function PortalSettingsCard() {
             </div>
             <div className="space-y-1">
               <Label htmlFor="ps-min">Show a division's results from</Label>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-stack">
                 <Input
                   id="ps-min"
                   type="number"

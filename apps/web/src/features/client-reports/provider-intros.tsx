@@ -33,12 +33,12 @@ export function ProviderIntrosPanel({ providerId }: { providerId: string }) {
     <Card>
       <CardHeader>
         <CardTitle>Scribe intros</CardTitle>
-        <CardDescription>When a new regular scribe starts with this provider, Roster emails the provider a short intro {INTRO_DAYS_AHEAD} days before the first shift.</CardDescription>
+        <CardDescription>When a new regular scribe starts with this provider, Roster emails the provider a short intro {INTRO_DAYS_AHEAD}&nbsp;days before the first shift.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-2">
-        {q.data.length === 0 && <p className="text-muted-foreground text-sm">No new regular scribes coming up. Intros appear here when a regular schedule gets a scribe who hasn't worked with this provider.</p>}
+        {q.data.length === 0 && <p className="text-sm">No new regular scribes coming up. Intros appear here when a regular schedule gets a scribe who hasn't worked with this provider.</p>}
         {q.data.map((i) => (
-          <div key={i.scribe.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <div key={i.scribe.id} className="flex flex-wrap items-center justify-between gap-stack text-sm">
             <div className="min-w-0">
               <div className="font-medium">{i.scribe.name}</div>
               <div className="text-muted-foreground text-xs">
@@ -46,7 +46,7 @@ export function ProviderIntrosPanel({ providerId }: { providerId: string }) {
                 {i.site ? ` at ${i.site}` : ""}
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-stack">
               <Badge variant={STATE[i.state].variant}>{STATE[i.state].label}</Badge>
               {(i.state === "due" || i.state === "scheduled") && (
                 <Button

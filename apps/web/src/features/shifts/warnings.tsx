@@ -18,7 +18,7 @@ const ICON: Record<ShiftWarningKind, LucideIcon> = {
 export function ShiftWarnings({ warnings, className }: { warnings: ShiftWarning[] | undefined; className?: string }) {
   if (!warnings?.length) return null;
   return (
-    <span role="list" className={cn("flex flex-wrap gap-1.5", className)} aria-label="Warnings">
+    <span role="list" className={cn("flex flex-wrap gap-inner", className)} aria-label="Warnings">
       {warnings.map((w) => {
         const Icon = ICON[w.kind] ?? AlertTriangle;
         const blocking = w.kind === "conflict";
@@ -27,7 +27,7 @@ export function ShiftWarnings({ warnings, className }: { warnings: ShiftWarning[
             role="listitem"
             key={`${w.kind}:${w.message}`}
             className={cn(
-              "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium",
+              "inline-flex items-center gap-inner rounded-control px-1.5 py-0.5 text-xs font-medium",
               blocking ? "bg-destructive/10 text-destructive" : "bg-warning/15 text-warning-foreground",
             )}
           >

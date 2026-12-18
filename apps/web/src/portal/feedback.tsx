@@ -62,7 +62,7 @@ export function FeedbackButton() {
             );
           }}
         >
-          <fieldset className="flex flex-wrap gap-1.5">
+          <fieldset className="flex flex-wrap gap-inner">
             <legend className="sr-only">Kind of feedback</legend>
             {FEEDBACK_KINDS.map((k) => (
               <Button key={k} type="button" size="sm" variant={kind === k ? "default" : "outline"} aria-pressed={kind === k} onClick={() => setKind(k)}>

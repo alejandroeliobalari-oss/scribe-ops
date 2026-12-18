@@ -58,7 +58,7 @@ export function MeetingsPage() {
         </CardHeader>
         <CardContent className="space-y-3">
           <form
-            className="flex flex-col gap-2 sm:flex-row sm:items-end"
+            className="flex flex-col gap-stack sm:flex-row sm:items-end"
             onSubmit={(e) => {
               e.preventDefault();
               if (scribeId) create.mutate(scribeId);
@@ -86,7 +86,7 @@ export function MeetingsPage() {
       </Card>
 
       <section className="space-y-2">
-        <h2 className="text-base font-semibold">Upcoming</h2>
+        <h2 className="text-title-card font-semibold">Upcoming</h2>
         <Card className="py-0">
           <CardContent className="divide-y px-0">
             {meetings.isPending && <Skeleton className="m-4 h-6" />}
@@ -116,7 +116,7 @@ export function MeetingsPage() {
 
       {past.length > 0 && (
         <section className="space-y-2">
-          <h2 className="text-base font-semibold">Past</h2>
+          <h2 className="text-title-card font-semibold">Past</h2>
           <Card className="py-0">
             <CardContent className="divide-y px-0">
               {past.map((m) => (
@@ -133,9 +133,9 @@ export function MeetingsPage() {
 function MeetingRow({ m, onCancel, onDone }: { m: IntroMeeting; onCancel?: () => void; onDone?: () => void }) {
   const s = STATUS[m.status];
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
+    <div className="flex flex-wrap items-center justify-between gap-stack px-4 py-2.5">
       <div className="min-w-0">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-stack">
           <span className="font-medium">{m.scribeName}</span>
           <Badge variant={s.variant}>{s.label}</Badge>
         </div>
@@ -144,7 +144,7 @@ function MeetingRow({ m, onCancel, onDone }: { m: IntroMeeting; onCancel?: () =>
           {m.scribeEmail ? ` · ${m.scribeEmail}` : ""}
         </div>
       </div>
-      <div className="flex gap-1">
+      <div className="flex gap-inner">
         {m.meetLink && m.status === "booked" && (
           <Button size="sm" variant="outline" asChild>
             <a href={m.meetLink} target="_blank" rel="noreferrer">
@@ -171,8 +171,8 @@ function CreatedLink({ result }: { result: CreateBookingLinkResult }) {
   const [copied, setCopied] = useState(false);
   const { email } = result;
   return (
-    <div className="space-y-2 rounded-md border p-3">
-      <div className="flex gap-2">
+    <div className="space-y-2 rounded-control border p-3">
+      <div className="flex gap-stack">
         <Input readOnly value={result.bookingUrl} onFocus={(e) => e.target.select()} aria-label="Booking Link" />
         <Button
           variant="outline"
@@ -191,7 +191,7 @@ function CreatedLink({ result }: { result: CreateBookingLinkResult }) {
           <AlertDescription>
             <span>
               Google isn't connected, so the email wasn't sent.{" "}
-              <a href={email.composeUrl} target="_blank" rel="noreferrer" className="text-primary inline-flex items-center gap-1 underline-offset-4 hover:underline">
+              <a href={email.composeUrl} target="_blank" rel="noreferrer" className="text-primary inline-flex items-center gap-inner underline-offset-4 hover:underline">
                 Open it in Gmail <ExternalLink className="size-3" />
               </a>
             </span>

@@ -104,9 +104,9 @@ export function ClosuresDialog({ state, lookups, onClose }: { state: ClosuresDia
       </DialogHeader>
 
       {upcoming.length > 0 && (
-        <ul className="divide-y rounded-md border text-sm" aria-label="Upcoming holidays and closures">
+        <ul className="divide-y rounded-control border text-sm" aria-label="Upcoming holidays and closures">
           {upcoming.map((c) => (
-            <li key={c.id} className="flex items-center gap-2 px-3 py-1.5">
+            <li key={c.id} className="flex items-center gap-stack px-3 py-1.5">
               <CalendarOff className="text-muted-foreground size-4 shrink-0" aria-hidden />
               <span className="min-w-0 flex-1 truncate">{describeClosure(c)}</span>
               <span className="text-muted-foreground shrink-0 text-xs tabular-nums">{range(c)}</span>
@@ -128,7 +128,7 @@ export function ClosuresDialog({ state, lookups, onClose }: { state: ClosuresDia
       )}
 
       <form
-        className="grid gap-3"
+        className="grid gap-stack"
         onSubmit={(e) => {
           e.preventDefault();
           setError(null);
@@ -137,7 +137,7 @@ export function ClosuresDialog({ state, lookups, onClose }: { state: ClosuresDia
         }}
       >
         <p className="text-sm font-medium">Add</p>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-stack sm:grid-cols-2">
           <Field label="What" id="cl-kind">
             <NativeSelect id="cl-kind" className="w-full" value={form.kind} onChange={(e) => set({ kind: e.target.value as ClosureKind })}>
               {(senior ? (["holiday", "site_closure", "provider_out"] as const) : (["provider_out"] as const)).map((k) => (
@@ -170,7 +170,7 @@ export function ClosuresDialog({ state, lookups, onClose }: { state: ClosuresDia
             onChange={(e) => set({ name: e.target.value })}
           />
         </Field>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-stack">
           <Field label="First day" id="cl-start">
             <Input id="cl-start" type="date" required value={form.startDate} onChange={(e) => set({ startDate: e.target.value, endDate: form.endDate < e.target.value ? e.target.value : form.endDate })} />
           </Field>
@@ -179,7 +179,7 @@ export function ClosuresDialog({ state, lookups, onClose }: { state: ClosuresDia
           </Field>
         </div>
         {ready && preview.data && (
-          <div className="bg-muted/50 grid gap-2 rounded-md px-3 py-2 text-sm" aria-live="polite">
+          <div className="bg-muted/50 grid gap-stack rounded-control px-3 py-2 text-sm" aria-live="polite">
             {n === 0 ? (
               <span className="text-muted-foreground">No shifts on these days yet.</span>
             ) : (
@@ -188,11 +188,11 @@ export function ClosuresDialog({ state, lookups, onClose }: { state: ClosuresDia
                   <strong className="tabular-nums">{n}</strong> {n === 1 ? "shift is" : "shifts are"} already on these days
                   {preview.data.assigned ? `, ${preview.data.assigned} with a scribe` : ""}.
                 </span>
-                <label className="flex items-center gap-2">
+                <label className="flex items-center gap-stack">
                   <input type="radio" name="cl-affected" checked={form.affected === "cancel"} onChange={() => set({ affected: "cancel" })} />
                   Cancel them and tell their scribes
                 </label>
-                <label className="flex items-center gap-2">
+                <label className="flex items-center gap-stack">
                   <input type="radio" name="cl-affected" checked={form.affected === "keep"} onChange={() => set({ affected: "keep" })} />
                   Keep them; I'll sort them out
                 </label>

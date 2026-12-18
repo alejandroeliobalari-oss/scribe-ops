@@ -45,11 +45,11 @@ export function DocumentList({ documents, canDelete }: { documents: PreferenceDo
     onSuccess: () => toast("Document deleted"),
     onError: (e) => setError(errorMessage(e)),
   });
-  if (documents.length === 0) return <p className="text-muted-foreground text-sm">No Preference Documents yet.</p>;
+  if (documents.length === 0) return <p className="text-sm">No Preference Documents yet.</p>;
   return (
-    <div className="grid gap-1.5">
+    <div className="grid gap-inner">
       {documents.map((d) => (
-        <div key={d.id} className="flex items-center gap-2 rounded-md border px-2.5 py-1.5">
+        <div key={d.id} className="flex items-center gap-stack rounded-control border px-2.5 py-1.5">
           <FileText className="text-muted-foreground size-4 shrink-0" aria-hidden />
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-medium">{d.fileName}</div>
@@ -106,13 +106,13 @@ export function DocumentUpload({ providerId }: { providerId: string }) {
   };
 
   return (
-    <div className="grid gap-2">
+    <div className="grid gap-stack">
       <NoPatientInfo />
-      <label className="flex items-start gap-2 text-sm">
+      <label className="flex items-start gap-stack text-sm">
         <Checkbox className="mt-0.5" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
         This file describes how the provider likes to work and contains no patient information.
       </label>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-stack">
         <input
           ref={input}
           type="file"

@@ -46,9 +46,9 @@ export function SessionsCard() {
         <CardDescription>Where you're signed in to Roster. Sign out a shared computer you forgot to sign out of.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
-        <ul className="divide-y rounded-md border" aria-label="Signed-in devices">
+        <ul className="divide-y rounded-control border" aria-label="Signed-in devices">
           {list.map((s) => (
-            <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+            <li key={s.id} className="flex flex-wrap items-center justify-between gap-stack px-3 py-2">
               <div>
                 <p className="text-sm font-medium">
                   {s.device} {s.current && <Badge variant="secondary" className="ml-1">This device</Badge>}
@@ -116,7 +116,7 @@ function SettingsForm({ initial }: { initial: SecuritySettings }) {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          <div className="flex max-w-xs items-center justify-between gap-3">
+          <div className="flex max-w-xs items-center justify-between gap-stack">
             <Label htmlFor="sec-idle-on">Sign people out when idle</Label>
             <Switch id="sec-idle-on" checked={idleOn} onCheckedChange={setIdleOn} />
           </div>
@@ -132,7 +132,7 @@ function SettingsForm({ initial }: { initial: SecuritySettings }) {
           <CardTitle>Keep records for</CardTitle>
           <CardDescription>Roster deletes older records every night. Leave a box empty to keep them forever. Preference documents are never deleted automatically.</CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-3 sm:grid-cols-2">
+        <CardContent className="grid gap-stack sm:grid-cols-2">
           {RETENTION_KINDS.map((k) => {
             const meta = RETENTION_LABELS[k];
             const id = `sec-keep-${k}`;
@@ -149,7 +149,7 @@ function SettingsForm({ initial }: { initial: SecuritySettings }) {
                   value={keep[k] ?? ""}
                   onChange={(e) => setKeep((s) => ({ ...s, [k]: e.target.value }))}
                 />
-                <p id={`${id}-help`} className="text-muted-foreground text-xs">{meta.help} At least {meta.min} days.</p>
+                <p id={`${id}-help`} className="text-muted-foreground text-xs">{meta.help} At least {meta.min}&nbsp;days.</p>
               </div>
             );
           })}
@@ -178,11 +178,11 @@ function SettingsForm({ initial }: { initial: SecuritySettings }) {
 function RecentErrors() {
   const errors = useOpsErrors();
   if (!errors.data) return null;
-  if (!errors.data.length) return <p className="text-muted-foreground mt-3 text-sm">No errors recorded.</p>;
+  if (!errors.data.length) return <p className="mt-3 text-sm">No errors recorded.</p>;
   return (
     <div className="mt-4 space-y-2">
-      <h3 className="text-sm font-medium">Recent errors</h3>
-      <ul className="divide-y rounded-md border text-sm">
+      <h3 className="text-title-card font-semibold">Recent errors</h3>
+      <ul className="divide-y rounded-control border text-sm">
         {errors.data.map((e) => (
           <li key={e.id} className="px-3 py-2">
             <p className="font-medium">{e.where}</p>
@@ -212,13 +212,13 @@ function BackupsCard() {
           {data && !data.enabled
             ? "Nightly copies are off for now, so Roster costs nothing to run. Cloudflare keeps 7 days of database history it can restore, and you can download a copy of your data any time. Turn on nightly copies below once R2 is set up."
             : data?.storage
-            ? `Roster copies the whole database every night and keeps ${data.keepDays} days of copies. ${last ? `Last copy: ${when(last.finishedAt)}, ${size(last.sizeBytes)}.` : "No copy yet."}`
+            ? `Roster copies the whole database every night and keeps ${data.keepDays}\u00a0days of copies. ${last ? `Last copy: ${when(last.finishedAt)}, ${size(last.sizeBytes)}.` : "No copy yet."}`
             : "Nightly copies need Cloudflare R2, which isn't turned on yet. Cloudflare still keeps 7 days of history you can restore, and you can download a copy any time."}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         {data && (
-          <div className="flex max-w-sm items-center justify-between gap-3">
+          <div className="flex max-w-sm items-center justify-between gap-stack">
             <Label htmlFor="sec-backups-on">Nightly copies to Cloudflare R2</Label>
             <Switch
               id="sec-backups-on"
@@ -230,7 +230,7 @@ function BackupsCard() {
             />
           </div>
         )}
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-stack">
           <Button asChild variant="outline">
             <a href={`${API_URL}/api/security/backups/download`} download>
               <Download /> Download a copy of your data
@@ -247,9 +247,9 @@ function BackupsCard() {
           )}
         </div>
         {!!data?.runs.length && (
-          <ul className="divide-y rounded-md border text-sm" aria-label="Recent backups">
+          <ul className="divide-y rounded-control border text-sm" aria-label="Recent backups">
             {data.runs.slice(0, 5).map((r) => (
-              <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+              <li key={r.id} className="flex flex-wrap items-center justify-between gap-stack px-3 py-2">
                 <span>
                   {when(r.startedAt)} <span className="text-muted-foreground">· {r.trigger === "nightly" ? "nightly" : "by hand"}</span>
                 </span>
@@ -276,7 +276,7 @@ function ActivityExportCard() {
         <CardTitle>Export the Activity Log</CardTitle>
         <CardDescription>A spreadsheet of who changed what, for HR or a client audit. Leave the dates empty for everything.</CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-wrap items-end gap-3">
+      <CardContent className="flex flex-wrap items-end gap-stack">
         <div className="space-y-1">
           <Label htmlFor="sec-from">From</Label>
           <Input id="sec-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="w-44" />

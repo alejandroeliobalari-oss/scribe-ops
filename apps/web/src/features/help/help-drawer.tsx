@@ -52,8 +52,8 @@ function HelpBody({ topic }: { topic: HelpTopic }) {
         </dl>
       )}
       {topic.terms && topic.terms.length > 0 && (
-        <section aria-labelledby="help-terms" className="bg-muted/50 space-y-2 rounded-lg p-3 text-sm">
-          <h3 id="help-terms" className="text-muted-foreground text-xs font-medium uppercase tracking-wide">
+        <section aria-labelledby="help-terms" className="bg-muted/50 space-y-2 rounded-card p-3 text-sm">
+          <h3 id="help-terms" className="text-muted-foreground text-xs font-semibold">
             Words on this page
           </h3>
           <dl className="space-y-1.5">

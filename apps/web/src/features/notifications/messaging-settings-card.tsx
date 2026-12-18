@@ -20,9 +20,9 @@ const hourLabel = (h: number) => new Date(2000, 0, 1, h).toLocaleTimeString("en-
 
 function Row({ id, title, children, control }: { id: string; title: string; children: React.ReactNode; control: React.ReactNode }) {
   return (
-    <div className="flex items-start gap-4">
+    <div className="flex items-start gap-group">
       <div className="min-w-0 flex-1">
-        <h3 id={id} className="text-sm font-medium">{title}</h3>
+        <h3 id={id} className="text-title-card font-semibold">{title}</h3>
         <div className="text-muted-foreground text-sm">{children}</div>
       </div>
       {control}
@@ -71,7 +71,7 @@ export function MessagingSettingsCard() {
         <Row id="ms-preview" title="Provider weekly preview" control={<Switch checked={v.providerPreviewOn} onCheckedChange={(x) => set({ providerPreviewOn: x })} aria-labelledby="ms-preview" />}>
           Each provider gets one email listing their scribe for every shift next week. You can edit the wording in Templates.
           {v.providerPreviewOn && (
-            <div className="mt-2 flex flex-wrap items-center gap-2">
+            <div className="mt-2 flex flex-wrap items-center gap-stack">
               <Label htmlFor="ms-day" className="sr-only">Day</Label>
               <NativeSelect id="ms-day" value={String(v.providerPreviewWeekday)} onChange={(e) => set({ providerPreviewWeekday: Number(e.target.value) })} className="w-28">
                 {WEEKDAY_SHORT.map((d, i) => (
@@ -100,7 +100,7 @@ export function MessagingSettingsCard() {
           control={<Switch checked={v.smsOn} onCheckedChange={(x) => set({ smsOn: x })} disabled={!info.smsConfigured && !v.smsOn} aria-labelledby="ms-sms" />}
         >
           Urgent alerts by text (call-outs, same-day open shifts), only to people who turn texts on for themselves. Costs about a cent per text.
-          <div className="mt-2 flex flex-wrap items-center gap-2">
+          <div className="mt-2 flex flex-wrap items-center gap-stack">
             <Label htmlFor="ms-sms-provider">Provider</Label>
             <NativeSelect
               id="ms-sms-provider"

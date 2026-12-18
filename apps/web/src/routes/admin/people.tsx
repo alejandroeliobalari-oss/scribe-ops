@@ -95,12 +95,12 @@ function Board() {
       </Card>
     );
   return (
-    <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-5">
+    <div className="grid gap-stack md:grid-cols-3 xl:grid-cols-5">
       {ONBOARDING_STAGES.map((stage) => {
         const cards = q.data.filter((c) => c.stage === stage);
         return (
-          <section key={stage} aria-labelledby={`col-${stage}`} className="bg-muted/40 space-y-2 rounded-lg p-2">
-            <h2 id={`col-${stage}`} className="flex items-center justify-between px-1 text-sm font-semibold">
+          <section key={stage} aria-labelledby={`col-${stage}`} className="bg-muted/40 space-y-2 rounded-card p-2">
+            <h2 id={`col-${stage}`} className="flex items-center justify-between px-1 text-title-card font-semibold">
               {ONBOARDING_STAGE_LABELS[stage]} <span className="text-muted-foreground text-xs tabular-nums">{cards.length}</span>
             </h2>
             {cards.map((c) => (
@@ -120,13 +120,13 @@ function BoardCard({ c }: { c: OnboardingCard }) {
     <Card className="py-0">
       <CardContent className="space-y-1.5 px-3 py-2.5">
         <div className="text-sm font-medium">{c.name}</div>
-        <div className="flex flex-wrap gap-1">
+        <div className="flex flex-wrap gap-inner">
           {c.stalled && (
             <Badge variant="warning">
-              <AlertTriangle /> {c.daysInStage} days here
+              <AlertTriangle /> {c.daysInStage}&nbsp;days here
             </Badge>
           )}
-          {c.requirementsDue > 0 && <Badge variant="destructive">{c.requirementsDue} requirement{c.requirementsDue === 1 ? "" : "s"} missing</Badge>}
+          {c.requirementsDue > 0 && <Badge variant="attention">{c.requirementsDue} requirement{c.requirementsDue === 1 ? "" : "s"} missing</Badge>}
           {c.shadowShifts > 0 && <Badge variant="secondary">{c.shadowShifts} training shifts</Badge>}
         </div>
         <div className="text-muted-foreground text-xs">
@@ -164,7 +164,7 @@ function RequirementsDue() {
   const due = q.data?.due ?? [];
   return (
     <div className="space-y-3">
-      <p className="text-muted-foreground text-sm">
+      <p className="text-sm">
         Tracking {q.data?.types.map((t) => t.name).join(", ")}. Set dates on each scribe's profile; change the list in Settings. Scribes are reminded before anything expires.
       </p>
       {!due.length ? (
@@ -221,7 +221,7 @@ function Offboarding() {
       </Card>
     );
   return (
-    <div className="grid gap-3 lg:grid-cols-2">
+    <div className="grid gap-stack lg:grid-cols-2">
       {q.data.map((o) => (
         <Card key={o.scribeId}>
           <CardHeader>
@@ -232,7 +232,7 @@ function Offboarding() {
           <CardContent className="space-y-3">
             <ul className="space-y-1.5">
               {o.items.map((i) => (
-                <li key={i.key} className="flex items-center gap-2 text-sm">
+                <li key={i.key} className="flex items-center gap-stack text-sm">
                   <input
                     type="checkbox"
                     id={`ob-${o.scribeId}-${i.key}`}
@@ -258,7 +258,7 @@ function Offboarding() {
             {o.providers.length > 0 && (
               <div className="text-sm">
                 <div className="text-muted-foreground text-xs">Providers to tell</div>
-                <div className="flex flex-wrap gap-1.5 pt-1">
+                <div className="flex flex-wrap gap-inner pt-1">
                   {o.providers.map((p) =>
                     p.email ? (
                       <Button key={p.id} size="sm" variant="outline" asChild>
@@ -291,7 +291,7 @@ function Retention() {
     );
   return (
     <div className="space-y-3">
-      <p className="text-muted-foreground text-sm">Hours dropping and more dropped shifts, time off or call-outs often come before a resignation. A check-in now can help.</p>
+      <p className="text-sm">Hours dropping and more dropped shifts, time off or call-outs often come before a resignation. A check-in now can help.</p>
       {!q.data?.length ? (
         <Card>
           <EmptyState icon={BadgeCheck} title="Nobody stands out right now" />
@@ -300,7 +300,7 @@ function Retention() {
         <div className="space-y-2">
           {q.data.map((r) => (
             <Card key={r.scribeId} className="py-0">
-              <CardContent className="flex flex-wrap items-start justify-between gap-2 px-4 py-3">
+              <CardContent className="flex flex-wrap items-start justify-between gap-stack px-4 py-3">
                 <div>
                   <div className="font-medium">{r.name}</div>
                   <ul className="text-muted-foreground text-sm">

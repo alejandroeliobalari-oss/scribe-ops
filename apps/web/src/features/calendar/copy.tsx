@@ -61,20 +61,20 @@ export function CopyDialog({ state, onClose }: { state: CopyDialogState; onClose
           {state.filterLabel ? ` (${state.filterLabel})` : ""} as one-off shifts. Anything already there for the same provider is skipped.
         </DialogDescription>
       </DialogHeader>
-      <form className="grid gap-3" onSubmit={(e) => (e.preventDefault(), copy.mutate())}>
-        <div className="grid grid-cols-2 gap-3">
+      <form className="grid gap-stack" onSubmit={(e) => (e.preventDefault(), copy.mutate())}>
+        <div className="grid grid-cols-2 gap-stack">
           <Field label={state.mode === "week" ? "Paste into the week of" : "Paste onto"} id="cp-target">
             <Input id="cp-target" type="date" required value={target} onChange={(e) => setTarget(e.target.value)} />
           </Field>
           <Field label="How many weeks" id="cp-repeat">
             <NativeSelect id="cp-repeat" className="w-full" value={repeat} onChange={(e) => setRepeat(e.target.value)}>
               {Array.from({ length: 8 }, (_, i) => String(i + 1)).map((n) => (
-                <NativeSelectOption key={n} value={n}>{n === "1" ? "Once" : `${n} weeks in a row`}</NativeSelectOption>
+                <NativeSelectOption key={n} value={n}>{n === "1" ? "Once" : `${n}\u00a0weeks in a row`}</NativeSelectOption>
               ))}
             </NativeSelect>
           </Field>
         </div>
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex items-center gap-stack text-sm">
           <Checkbox checked={keepScribes} onChange={(e) => setKeepScribes(e.target.checked)} />
           Keep the same scribes (otherwise the copies are open shifts)
         </label>

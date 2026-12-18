@@ -34,11 +34,11 @@ export function WhatsNew() {
   return (
     <aside
       aria-labelledby="whats-new-title"
-      className="bg-card fixed inset-x-4 bottom-20 z-40 max-h-[calc(100svh-7rem)] overflow-y-auto md:inset-x-auto md:right-4 md:w-96 rounded-lg border p-4 shadow-lg md:bottom-4"
+      className="bg-card fixed inset-x-4 bottom-20 z-dialog max-h-[calc(100svh-7rem)] overflow-y-auto md:inset-x-auto md:right-4 md:w-96 rounded-card border p-4 shadow-lg md:bottom-4"
       onKeyDown={(e) => e.key === "Escape" && close()}
     >
-      <div className="flex items-start justify-between gap-2">
-        <h2 id="whats-new-title" ref={heading} tabIndex={-1} className="flex items-center gap-2 text-sm font-semibold outline-none">
+      <div className="flex items-start justify-between gap-stack">
+        <h2 id="whats-new-title" ref={heading} tabIndex={-1} className="flex items-center gap-stack text-title-card font-semibold outline-none">
           <Sparkles className="text-primary size-4" aria-hidden /> What's new in Roster
         </h2>
         <Button variant="ghost" size="icon-sm" aria-label="Close what's new" onClick={close}>

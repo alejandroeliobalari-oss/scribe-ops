@@ -96,23 +96,23 @@ function ShiftChip({ shift, actions, compact }: { shift: ShiftView; actions: Shi
       }}
       aria-pressed={actions.selecting ? isSelected : undefined}
       className={cn(
-        "bg-card hover:border-foreground/25 focus-visible:ring-ring/50 relative w-full rounded-md border border-l-[3px] px-2 py-1.5 text-left text-xs outline-none transition-colors focus-visible:ring-[3px]",
+        "bg-card hover:border-foreground/25 relative w-full rounded-control border border-l-[3px] px-2 py-1.5 text-left text-xs transition-colors",
         !cancelled && !actions.selecting && "cursor-grab active:cursor-grabbing",
         "border-l-success/70",
         open && "border-warning/50 border-l-warning bg-warning/5",
         cancelled && "bg-muted/60 border-l-muted-foreground/40 border-dashed text-muted-foreground",
         shift.draft && !cancelled && "border-dashed bg-[repeating-linear-gradient(135deg,transparent,transparent_6px,var(--muted)_6px,var(--muted)_8px)]",
         posted && "border-info/50 border-l-info bg-info/5",
-        isSelected && "ring-primary border-primary ring-2",
-        highlighted && !isSelected && "ring-warning ring-2 ring-offset-1 ring-offset-background z-10",
+        isSelected && "selected border-brand",
+        highlighted && !isSelected && "ring-warning ring-2 ring-offset-1 ring-offset-background z-sticky",
       )}
     >
       {isSelected && (
-        <span className="bg-primary text-primary-foreground absolute -top-1.5 -right-1.5 inline-flex size-4 items-center justify-center rounded-full" aria-hidden>
+        <span className="bg-primary text-primary-foreground absolute -top-1.5 -right-1.5 inline-flex size-4 items-center justify-center rounded-pill" aria-hidden>
           <Check className="size-3" />
         </span>
       )}
-      <div className={cn("flex items-center gap-1 font-medium tabular-nums", cancelled && "line-through")}>
+      <div className={cn("flex items-center gap-inner font-medium tabular-nums", cancelled && "line-through")}>
         <span className="truncate">{formatRange(shift)}</span>
         <span className="sr-only">, </span>
         {shift.patternId && <Repeat className="text-muted-foreground size-3 shrink-0" aria-hidden />}
@@ -123,14 +123,14 @@ function ShiftChip({ shift, actions, compact }: { shift: ShiftView; actions: Shi
       {/* The chip's own text is its accessible name, with hidden commas, so voice control users can say what they see (WCAG 2.5.3). */}
       {compact !== "site" && <div className="truncate">{shift.providerName}<span className="sr-only">, </span></div>}
       {compact !== "provider" && <div className="text-muted-foreground truncate">{shift.siteName}<span className="sr-only">, </span></div>}
-      <div className="mt-0.5 flex items-center gap-1 truncate">
+      <div className="mt-0.5 flex items-center gap-inner truncate">
         <span className="truncate">
           {open ? <span className="text-warning-foreground font-medium">Open</span> : cancelled ? "Cancelled" : shift.scribeName}
           {open && <span className="sr-only">, no scribe</span>}
           {shiftPerks(shift) && <span className="sr-only">, {shiftPerks(shift)}</span>}
         </span>
-        {posted && <span className="text-info-foreground ml-auto shrink-0 text-[10px] font-semibold tracking-wide uppercase"><span className="sr-only">, </span>{posted}</span>}
-        {shift.draft && !cancelled && <span className="text-info-foreground ml-auto shrink-0 text-[10px] font-semibold tracking-wide uppercase"><span className="sr-only">, </span>Draft</span>}
+        {posted && <span className="text-info-foreground ml-auto shrink-0 text-xs font-semibold"><span className="sr-only">, </span>{posted}</span>}
+        {shift.draft && !cancelled && <span className="text-status-draft-foreground ml-auto shrink-0 text-xs font-semibold"><span className="sr-only">, </span>Draft</span>}
       </div>
     </button>
   );
@@ -144,9 +144,9 @@ export function closuresOn(closures: ClosureView[] | undefined, date: string) {
 function ClosureTags({ closures }: { closures: ClosureView[] }) {
   if (!closures.length) return null;
   return (
-    <div className="flex flex-wrap gap-1 px-1.5 pt-1.5">
+    <div className="flex flex-wrap gap-inner px-1.5 pt-1.5">
       {closures.map((c) => (
-        <span key={c.id} className="bg-muted text-muted-foreground inline-flex max-w-full items-center gap-1 rounded px-1.5 py-0.5 text-[11px]" title={describeClosure(c)}>
+        <span key={c.id} className="bg-muted text-muted-foreground inline-flex max-w-full items-center gap-inner rounded-control px-1.5 py-0.5 text-xs" title={describeClosure(c)}>
           <CalendarOff className="size-3 shrink-0" aria-hidden />
           <span className="truncate">{describeClosure(c)}</span>
         </span>
@@ -180,24 +180,24 @@ function WeekDay({
   const longDay = formatDay(date, { weekday: "long", month: "long", day: "numeric" });
   return (
     <section {...drop.props} className={cn("bg-background group flex flex-col md:min-h-80", drop.over && "bg-primary/5 outline-primary outline-2 -outline-offset-2 outline-dashed")} aria-label={longDay}>
-      <header className="flex items-center justify-between gap-1 border-b px-2 py-1.5">
+      <header className="flex items-center justify-between gap-inner border-b px-2 py-1.5">
         <button
           type="button"
           onClick={() => onPickDay(date)}
           aria-current={isToday ? "date" : undefined}
           // Starts with the visible text ("Mon 14") so voice control users can say what they see (WCAG 2.5.3).
           aria-label={`${formatDay(date, { weekday: "short" })} ${Number(date.slice(8))}: open ${longDay} in day view`}
-          className="focus-visible:ring-ring/50 -mx-1 flex items-baseline gap-1.5 rounded px-1 text-sm outline-none hover:underline focus-visible:ring-[3px]"
+          className="-mx-1 flex items-baseline gap-inner rounded-control px-1 text-sm hover:underline"
         >
           <span className="text-muted-foreground text-xs">{formatDay(date, { weekday: "short" })}</span>{" "}
-          <span className={cn("font-semibold tabular-nums", isToday && "bg-primary text-primary-foreground rounded px-1")}>{Number(date.slice(8))}</span>
+          <span className={cn("font-semibold tabular-nums", isToday && "bg-primary text-primary-foreground rounded-control px-1")}>{Number(date.slice(8))}</span>
         </button>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-inner">
           {open > 0 && <span className="text-warning-foreground text-xs font-medium whitespace-nowrap">{open} open</span>}
           <button
             type="button"
             onClick={() => onAdd(date)}
-            className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring/50 inline-flex size-7 items-center justify-center rounded-md opacity-100 outline-none focus-visible:opacity-100 focus-visible:ring-[3px] md:size-6 md:opacity-0 md:group-hover:opacity-100"
+            className="text-muted-foreground hover:bg-accent hover:text-foreground inline-flex size-7 items-center justify-center rounded-control opacity-100 focus-visible:opacity-100 md:size-6 md:opacity-0 md:group-hover:opacity-100"
             aria-label={`Add shift on ${longDay}`}
           >
             <Plus className="size-3.5" />
@@ -206,7 +206,7 @@ function WeekDay({
       </header>
       <ClosureTags closures={closures} />
       {extra}
-      <div className="flex flex-col gap-1.5 p-1.5">
+      <div className="flex flex-col gap-inner p-1.5">
         {list.map((s) => <ShiftChip key={s.id} shift={s} actions={actions} />)}
         {list.length === 0 && <p className="text-muted-foreground px-1 py-0.5 text-xs md:sr-only">No shifts</p>}
       </div>
@@ -241,7 +241,7 @@ export function WeekView({
   return (
     <div
       aria-busy={busy || undefined}
-      className={cn("grid gap-px overflow-hidden rounded-lg border bg-[var(--border)] transition-opacity md:grid-cols-7", busy && "opacity-60")}
+      className={cn("grid gap-px overflow-hidden rounded-card border bg-[var(--border)] transition-opacity md:grid-cols-7", busy && "opacity-60")}
     >
       {days.map((d) => (
         <WeekDay
@@ -263,8 +263,8 @@ export function WeekView({
 function SiteSection({ site, siteId, list, actions, onDropSite }: { site: string; siteId: string; list: ShiftView[]; actions: ShiftActions; onDropSite: (shiftId: string, siteId: string) => void }) {
   const drop = useDrop((id) => onDropSite(id, siteId));
   return (
-    <section {...drop.props} className={cn("bg-card overflow-hidden rounded-lg border", drop.over && "outline-primary outline-2 outline-dashed")}>
-      <h3 className="bg-muted/50 flex items-center justify-between border-b px-4 py-2 text-sm font-semibold">
+    <section {...drop.props} className={cn("bg-card overflow-hidden rounded-card border", drop.over && "outline-primary outline-2 outline-dashed")}>
+      <h3 className="bg-muted/50 flex items-center justify-between border-b px-4 py-2 text-title-card font-semibold">
         {site}
         <span className="text-muted-foreground text-xs font-normal tabular-nums">
           {list.length} {list.length === 1 ? "shift" : "shifts"}
@@ -286,8 +286,8 @@ function SiteSection({ site, siteId, list, actions, onDropSite }: { site: string
                 aria-label={shiftLabel(s)}
                 aria-pressed={actions.selecting ? isSelected : undefined}
                 className={cn(
-                  "hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:ring-ring/50 grid w-full grid-cols-[1fr_auto] items-center gap-x-3 gap-y-0.5 px-4 py-2.5 text-left text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-inset sm:grid-cols-[10rem_1fr_1fr_auto]",
-                  isSelected && "bg-primary/10",
+                  "hover:bg-muted/50 focus-visible:bg-muted/50 grid w-full grid-cols-[1fr_auto] items-center gap-x-stack gap-y-0.5 px-4 py-2.5 text-left text-sm focus-visible:-outline-offset-2 sm:grid-cols-[10rem_1fr_1fr_auto]",
+                  isSelected && "selected",
                   s.draft && "bg-[repeating-linear-gradient(135deg,transparent,transparent_6px,var(--muted)_6px,var(--muted)_8px)]",
                 )}
               >
@@ -300,8 +300,8 @@ function SiteSection({ site, siteId, list, actions, onDropSite }: { site: string
                 <span className={cn("col-span-2 truncate sm:col-span-1", s.scribeName ? "text-foreground sm:text-muted-foreground" : "text-warning-foreground")}>
                   {s.scribeName ?? "No scribe"}
                 </span>
-                <span className="hidden items-center gap-1 sm:flex">
-                  {s.draft && <span className="text-info-foreground text-[10px] font-semibold uppercase">Draft</span>}
+                <span className="hidden items-center gap-inner sm:flex">
+                  {s.draft && <span className="text-status-draft-foreground text-xs font-semibold">Draft</span>}
                   <StatusBadge status={s.status} />
                 </span>
               </button>
@@ -338,7 +338,7 @@ export function DayView({
   const dayClosures = closuresOn(closures, date);
   if (!shifts.length) {
     return (
-      <div className="bg-card rounded-lg border">
+      <div className="bg-card rounded-card border">
         <ClosureTags closures={dayClosures} />
         {extra}
         <EmptyState
@@ -360,7 +360,7 @@ export function DayView({
   return (
     <div className={cn("space-y-4 transition-opacity", busy && "opacity-60")} aria-busy={busy || undefined}>
       {(dayClosures.length > 0 || extra) && (
-        <div className="bg-card rounded-lg border pb-1.5">
+        <div className="bg-card rounded-card border pb-1.5">
           <ClosureTags closures={dayClosures} />
           {extra}
         </div>
@@ -391,9 +391,9 @@ function TimelineCell({ date, list, closed, actions, onDrop, show }: { date: str
       {...drop.props}
       className={cn("h-12 min-w-28 border-l p-1 align-top", closed && "bg-muted/60", drop.over && "bg-primary/10 outline-primary outline-2 -outline-offset-2 outline-dashed", date === todayLocal() && "bg-primary/[0.03]")}
     >
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-inner">
         {list.map((s) => <ShiftChip key={s.id} shift={s} actions={actions} compact={show} />)}
-        {closed && !list.length && <span className="text-muted-foreground text-[11px]">Closed</span>}
+        {closed && !list.length && <span className="text-muted-foreground text-xs">Closed</span>}
       </div>
     </td>
   );
@@ -439,11 +439,11 @@ export function TimelineView({
   const isClosed = (rowId: string, date: string) =>
     group === "provider" && (closures ?? []).some((c) => c.siteId === null && closureCovers(c, { date, siteId: "", providerId: rowId }));
   return (
-    <div className={cn("bg-card overflow-x-auto rounded-lg border transition-opacity", busy && "opacity-60")} aria-busy={busy || undefined}>
+    <div className={cn("bg-card overflow-x-auto rounded-card border transition-opacity", busy && "opacity-60")} aria-busy={busy || undefined}>
       <table className="w-full border-collapse text-sm">
         <thead>
           <tr className="border-b">
-            <th scope="col" className="bg-card sticky left-0 z-10 min-w-36 px-3 py-2 text-left text-xs font-medium">
+            <th scope="col" className="bg-card sticky left-0 z-sticky min-w-36 px-3 py-2 text-left text-xs font-medium">
               {group === "provider" ? "Provider" : "Scribe"}
             </th>
             {days.map((d) => (
@@ -462,7 +462,7 @@ export function TimelineView({
             const gaps = group === "provider" ? rowShifts.filter((s) => s.status === "open").length : 0;
             return (
               <tr key={r.id} className={cn(r.id === "__open" && "bg-warning/5")}>
-                <th scope="row" className="bg-card sticky left-0 z-10 px-3 py-1.5 text-left font-medium">
+                <th scope="row" className="bg-card sticky left-0 z-sticky px-3 py-1.5 text-left font-medium">
                   <span className="block truncate">{r.name}</span>
                   {gaps > 0 && <span className="text-warning-foreground block text-xs font-normal">{gaps} uncovered</span>}
                 </th>

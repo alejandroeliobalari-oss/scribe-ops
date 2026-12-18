@@ -94,7 +94,7 @@ export function ScribesPage() {
         }
         actions={
           canEdit ? (
-            <div className="flex gap-2">
+            <div className="flex gap-stack">
               <ExportButton dataset="scribes" />
               <SheetButton />
               <Button onClick={() => (setSelection({ mode: "new" }), revealEditor())}>
@@ -108,7 +108,7 @@ export function ScribesPage() {
       />
       {profilesOn && !!inbox.data?.length && (
         <Alert>
-          <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-stack">
             <span>
               {inbox.data.length === 1 ? "1 change request is" : `${inbox.data.length} change requests are`} waiting for you.
             </span>
@@ -118,7 +118,7 @@ export function ScribesPage() {
           </AlertDescription>
         </Alert>
       )}
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-stack">
         <SearchInput value={q} onChange={setQ} placeholder="Search name, email or phone" />
         {profilesOn && (
           <NativeSelect aria-label="Division" className="w-auto" value={division} onChange={(e) => setDivision(e.target.value)}>
@@ -135,7 +135,7 @@ export function ScribesPage() {
         <Button size="sm" variant={bulk ? "default" : "outline"} aria-pressed={!!bulk} onClick={() => (setBulk(bulk ? null : new Set()), setSelection(null))}>
           {bulk ? "Selecting" : "Select"}
         </Button>
-        <label className="text-muted-foreground flex items-center gap-2 text-sm">
+        <label className="text-muted-foreground flex items-center gap-stack text-sm">
           <Checkbox checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />
           Show inactive
         </label>
@@ -147,7 +147,7 @@ export function ScribesPage() {
       </div>
 
       {bulk && <BulkBar ids={[...bulk]} divisions={divisions.data ?? []} onClear={() => setBulk(null)} />}
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid items-start gap-group lg:grid-cols-[minmax(0,1fr)_380px]">
         <Card className="py-0">
           <CardContent className="px-0">
             {scribes.isPending ? (
@@ -196,7 +196,7 @@ export function ScribesPage() {
                         </TableCell>
                       )}
                       <TableCell>
-                        <div className="flex items-center gap-2 font-medium">
+                        <div className="flex items-center gap-stack font-medium">
                           {s.name}
                           {!s.active && <Badge variant="secondary">Inactive</Badge>}
                           {s.onProbation && <Badge variant="warning">Probation</Badge>}
@@ -392,15 +392,15 @@ function ScribeForm({ scribe, divisions, onDone }: { scribe?: DirectoryScribe; d
       onKeyDown={(e) => e.key === "Escape" && !(e.target as HTMLElement).closest("input, textarea, select") && onDone()}
     >
       <CardHeader className="grid-cols-[1fr_auto]">
-        <div className="grid gap-1">
+        <div className="grid gap-inner">
           <CardTitle>{scribe ? scribe.name : "New scribe"}</CardTitle>
           {scribe && profilesOn && (
-            <Link to={`/scribes/${scribe.id}`} className="text-primary inline-flex w-fit items-center gap-1 text-xs font-medium hover:underline">
+            <Link to={`/scribes/${scribe.id}`} className="text-primary inline-flex w-fit items-center gap-inner text-xs font-medium hover:underline">
               <IdCard className="size-3.5" aria-hidden /> Open profile
             </Link>
           )}
           {scribe && (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-stack">
               <LdaBadge lastDayAvailable={scribe.lastDayAvailable} />
               {!scribe.userId && <span className="text-muted-foreground text-xs">Hasn't signed in yet</span>}
             </div>
@@ -412,7 +412,7 @@ function ScribeForm({ scribe, divisions, onDone }: { scribe?: DirectoryScribe; d
       </CardHeader>
       <CardContent>
         <form
-          className="grid gap-3"
+          className="grid gap-stack"
           onSubmit={(e) => {
             e.preventDefault();
             if (!requestMode) return save.mutate();
@@ -428,16 +428,16 @@ function ScribeForm({ scribe, divisions, onDone }: { scribe?: DirectoryScribe; d
               </AlertDescription>
             </Alert>
           )}
-          <fieldset disabled={!canEdit && !requestMode} className="grid gap-3">
+          <fieldset disabled={!canEdit && !requestMode} className="grid gap-stack">
           <Field label="Name" htmlFor="s-name">
             <Input id="s-name" required autoFocus={!scribe} autoComplete="off" value={form.name} onChange={(e) => set("name", e.target.value)} />
           </Field>
           {profilesOn && (
-            <fieldset className="grid gap-1.5" aria-describedby="s-division-hint">
+            <fieldset className="grid gap-inner" aria-describedby="s-division-hint">
               <legend className="mb-1.5 text-sm leading-none font-medium">Divisions</legend>
-              <div className="flex flex-wrap gap-x-4 gap-y-2">
+              <div className="flex flex-wrap gap-x-group gap-y-stack">
                 {(divisions ?? []).map((d) => (
-                  <label key={d.id} className="flex items-center gap-2 text-sm">
+                  <label key={d.id} className="flex items-center gap-stack text-sm">
                     <Checkbox
                       disabled={!canSetDivision}
                       checked={form.divisionIds.includes(d.id)}
@@ -462,7 +462,7 @@ function ScribeForm({ scribe, divisions, onDone }: { scribe?: DirectoryScribe; d
             <Input id="s-personal" type="email" aria-describedby="s-personal-hint" value={form.personalEmail} onChange={(e) => set("personalEmail", e.target.value)} />
             <p id="s-personal-hint" className="text-muted-foreground text-xs">Shift Reminders and Booking Links go here.</p>
           </Field>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-stack">
             <Field label="Phone" htmlFor="s-phone">
               <Input id="s-phone" type="tel" value={form.phone} onChange={(e) => set("phone", e.target.value)} />
             </Field>
@@ -471,7 +471,7 @@ function ScribeForm({ scribe, divisions, onDone }: { scribe?: DirectoryScribe; d
             </Field>
           </div>
           <Field label="Last Day Available" htmlFor="s-lda">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-stack">
               <Input id="s-lda" type="date" value={form.lastDayAvailable} onChange={(e) => set("lastDayAvailable", e.target.value)} />
               {form.lastDayAvailable && (
                 <Button type="button" variant="ghost" size="sm" onClick={() => set("lastDayAvailable", "")}>
@@ -485,7 +485,7 @@ function ScribeForm({ scribe, divisions, onDone }: { scribe?: DirectoryScribe; d
             <Input id="s-solo" type="date" aria-describedby="s-solo-hint" value={form.soloFrom} onChange={(e) => set("soloFrom", e.target.value)} />
             <p id="s-solo-hint" className="text-muted-foreground text-xs">First day working solo. Until then they're in training and can't pick up shifts. Leave empty if they're past training.</p>
           </Field>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-stack">
             <Field label="Other languages" htmlFor="s-langs">
               <Input id="s-langs" placeholder="e.g. Spanish" aria-describedby="s-match-hint" value={form.languages} onChange={(e) => set("languages", e.target.value)} />
             </Field>
@@ -500,14 +500,14 @@ function ScribeForm({ scribe, divisions, onDone }: { scribe?: DirectoryScribe; d
               Used only to match providers who need a language or prefer a scribe's gender. Scribes who don't match can't pick up those shifts in the portal; you can still assign them.
             </p>
           </div>
-          <label className="flex items-start gap-2 text-sm">
+          <label className="flex items-start gap-stack text-sm">
             <Checkbox className="mt-0.5" checked={form.onProbation} onChange={(e) => set("onProbation", e.target.checked)} />
             <span>
               On probation
               <span className="text-muted-foreground block text-xs">Can't pick up open or posted shifts in the portal.</span>
             </span>
           </label>
-          <label className="flex items-start gap-2 text-sm">
+          <label className="flex items-start gap-stack text-sm">
             <Checkbox className="mt-0.5" checked={form.active} onChange={(e) => set("active", e.target.checked)} />
             <span>
               Active
@@ -527,14 +527,14 @@ function ScribeForm({ scribe, divisions, onDone }: { scribe?: DirectoryScribe; d
             </Alert>
           )}
           {canEdit ? (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-stack">
               <Button type="submit" loading={save.isPending}>
                 {scribe ? "Save changes" : "Add scribe"}
               </Button>
               <Button type="button" variant="ghost" onClick={() => onDone()}>Cancel</Button>
             </div>
           ) : requestMode ? (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-stack">
               <Button type="submit">
                 <Send /> Ask to change
               </Button>
@@ -545,7 +545,7 @@ function ScribeForm({ scribe, divisions, onDone }: { scribe?: DirectoryScribe; d
             </div>
           ) : (
             scribe && (
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-stack">
                 <SuggestChangeButton target={{ about: "scribe", scribeId: scribe.id, name: scribe.name }} />
                 <ScribeSummaryButton scribeId={scribe.id} name={scribe.name} />
               </div>
@@ -586,7 +586,7 @@ function ScribeForm({ scribe, divisions, onDone }: { scribe?: DirectoryScribe; d
         {scribe && (
           <>
             <Separator className="my-4" />
-            <div className="grid gap-2">
+            <div className="grid gap-stack">
               <div className="text-sm font-medium">Site Training</div>
               <p className="text-muted-foreground text-xs">
                 Trained scribes are listed first when you assign a shift at that site.

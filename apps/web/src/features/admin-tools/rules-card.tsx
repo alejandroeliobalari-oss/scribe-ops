@@ -21,13 +21,13 @@ function AddRule() {
   const toast = useToast();
   return (
     <form
-      className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+      className="grid gap-stack sm:grid-cols-[1fr_1fr_auto] sm:items-end"
       onSubmit={(e) => {
         e.preventDefault();
         add.mutate({ trigger, action, targetUserId: action === "notify_user" ? target : null }, { onSuccess: () => toast("Rule added. It acts on new events from now on.") });
       }}
     >
-      <div className="grid gap-1">
+      <div className="grid gap-inner">
         <Label htmlFor="rule-when">When this happens</Label>
         <NativeSelect id="rule-when" className="w-full" value={trigger} onChange={(e) => setTrigger(e.target.value as RuleTrigger)}>
           {RULE_TRIGGERS.map((t) => (
@@ -37,7 +37,7 @@ function AddRule() {
           ))}
         </NativeSelect>
       </div>
-      <div className="grid gap-1">
+      <div className="grid gap-inner">
         <Label htmlFor="rule-then">Then do this</Label>
         <NativeSelect id="rule-then" className="w-full" value={action} onChange={(e) => setAction(e.target.value as RuleAction)}>
           {RULE_ACTIONS.map((a) => (
@@ -51,7 +51,7 @@ function AddRule() {
         <Zap /> Add rule
       </Button>
       {action === "notify_user" && (
-        <div className="grid gap-1 sm:col-span-2">
+        <div className="grid gap-inner sm:col-span-2">
           <Label htmlFor="rule-who">Who to notify</Label>
           <NativeSelect id="rule-who" className="w-full" required value={target} onChange={(e) => setTarget(e.target.value)}>
             <NativeSelectOption value="">Pick a manager</NativeSelectOption>
@@ -77,12 +77,12 @@ function Templates({ rules }: { rules: AutomationRuleView[] }) {
   if (!left.length) return null;
   return (
     <section aria-labelledby="rule-templates" className="space-y-2">
-      <h3 id="rule-templates" className="text-sm font-medium">
+      <h3 id="rule-templates" className="text-title-card font-semibold">
         Ready-made rules
       </h3>
-      <ul className="grid gap-2 sm:grid-cols-2" aria-label="Ready-made templates">
+      <ul className="grid gap-stack sm:grid-cols-2" aria-label="Ready-made templates">
         {left.map((t) => (
-          <li key={t.id} className="flex items-start gap-3 rounded-md border px-3 py-2.5">
+          <li key={t.id} className="flex items-start gap-stack rounded-control border px-3 py-2.5">
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium">{t.title}</p>
               <p className="text-muted-foreground text-xs">{t.why}</p>
@@ -122,9 +122,9 @@ export function RulesCard() {
         {rules.data && <Templates rules={rules.data} />}
         <AddRule />
         {rules.data && rules.data.length > 0 && (
-          <ul className="divide-y rounded-md border" aria-label="Rules">
+          <ul className="divide-y rounded-control border" aria-label="Rules">
             {rules.data.map((r) => (
-              <li key={r.id} className="flex flex-wrap items-center gap-3 px-3 py-2.5">
+              <li key={r.id} className="flex flex-wrap items-center gap-stack px-3 py-2.5">
                 <Switch checked={r.enabled} onCheckedChange={(enabled) => toggle.mutate({ id: r.id, enabled })} aria-label={`${r.enabled ? "Turn off" : "Turn on"}: ${r.sentence}`} />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium">{r.sentence}</p>

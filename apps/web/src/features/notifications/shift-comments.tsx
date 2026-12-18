@@ -50,17 +50,17 @@ function Thread({ shiftId }: { shiftId: string }) {
   const remove = useMutation({ mutationFn: (id: string) => del(`/api/shift-comments/comment/${id}`), onSettled: () => qc.invalidateQueries({ queryKey: key }) });
   const patientInfo = add.error instanceof ApiError && (add.error.body as { error?: string } | null)?.error === "patient_info";
   return (
-    <section aria-label="Shift comments" className="space-y-2 rounded-md border p-2.5">
-      <h4 className="text-muted-foreground flex items-center gap-1.5 text-xs font-medium">
+    <section aria-label="Shift comments" className="space-y-2 rounded-control border p-2.5">
+      <h4 className="text-muted-foreground flex items-center gap-inner text-xs font-medium">
         <MessageSquare className="size-3.5" /> Comments
       </h4>
       {q.data?.length ? (
         <ul className="space-y-1.5">
           {q.data.map((c) => (
-            <li key={c.id} className={cn("group flex gap-2 text-sm", c.mine && "flex-row-reverse text-right")}>
-              <div className={cn("max-w-[85%] rounded-lg px-2.5 py-1.5", c.mine ? "bg-primary/10" : "bg-muted")}>
+            <li key={c.id} className={cn("group flex gap-stack text-sm", c.mine && "flex-row-reverse text-right")}>
+              <div className={cn("max-w-[85%] rounded-card px-2.5 py-1.5", c.mine ? "bg-primary/10" : "bg-muted")}>
                 <p className="whitespace-pre-wrap break-words">{c.body}</p>
-                <p className="text-muted-foreground text-[0.6875rem]">
+                <p className="text-muted-foreground text-xs">
                   {c.mine ? "You" : c.authorName}
                   {c.authorRole === "manager" && !c.mine ? " (manager)" : ""} · {timeAgo(c.createdAt)}
                 </p>
@@ -77,7 +77,7 @@ function Thread({ shiftId }: { shiftId: string }) {
         <p className="text-muted-foreground text-xs">{q.isPending ? "Loading…" : "No comments yet. Managers and the scribe on this shift see them."}</p>
       )}
       {/* Not a <form>: the admin shift dialog is already one, and forms can't nest. */}
-      <div className="relative flex gap-2">
+      <div className="relative flex gap-stack">
         <Input
           ref={field}
           {...mention.fieldProps}
@@ -100,7 +100,7 @@ function Thread({ shiftId }: { shiftId: string }) {
           <Send />
         </Button>
       </div>
-      <p className={cn("text-[0.6875rem]", patientInfo ? "text-destructive" : "text-muted-foreground")}>
+      <p className={cn("text-xs", patientInfo ? "text-destructive" : "text-muted-foreground")}>
         {patientInfo ? "That looks like patient information. Take it out and try again." : NO_PATIENT_INFO_WARNING}
       </p>
     </section>

@@ -63,7 +63,7 @@ export function errorMessage(e: unknown): string {
 /** A labelled form field. */
 export function Field({ label, htmlFor, children, className }: { label: string; htmlFor?: string; children: React.ReactNode; className?: string }) {
   return (
-    <div className={cn("grid gap-1.5", className)}>
+    <div className={cn("grid gap-inner", className)}>
       <Label htmlFor={htmlFor}>{label}</Label>
       {children}
     </div>
@@ -83,7 +83,7 @@ export function rowProps(selected: boolean, onOpen: () => void, label: string) {
         onOpen();
       }
     },
-    className: "cursor-pointer outline-none focus-visible:bg-muted/60 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50",
+    className: "selectable cursor-pointer focus-visible:bg-muted/60 focus-visible:-outline-offset-2",
   };
 }
 
@@ -123,17 +123,17 @@ export function SiteChecklist({
   onChange: (next: string[]) => void;
   disabled?: boolean;
 }) {
-  if (sites.length === 0) return <p className="text-muted-foreground text-sm">Add a site on the Sites page first.</p>;
+  if (sites.length === 0) return <p className="text-sm">Add a site on the Sites page first.</p>;
   return (
-    <div className="grid gap-1.5 sm:grid-cols-2">
+    <div className="grid gap-inner sm:grid-cols-2">
       {sites.map((s) => {
         const checked = value.includes(s.id);
         return (
           <label
             key={s.id}
             className={cn(
-              "hover:bg-accent flex min-h-9 cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm transition-colors has-[:disabled]:cursor-progress has-[:disabled]:opacity-60",
-              checked && "border-primary/40 bg-primary/5",
+              "hover:bg-accent flex min-h-9 cursor-pointer items-center gap-stack rounded-control border px-2.5 py-1.5 text-sm transition-colors has-[:disabled]:cursor-progress has-[:disabled]:opacity-60",
+              checked && "selected border-brand/40",
             )}
           >
             <Checkbox

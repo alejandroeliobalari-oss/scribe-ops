@@ -59,7 +59,7 @@ export function CommitmentsCard() {
       <CardContent className="space-y-3 px-0">
         {q.isError && <QueryError message={errText(q.error)} onRetry={() => q.refetch()} />}
         {q.isPending && <Skeleton className="mx-5 mb-5 h-16" />}
-        {q.data?.length === 0 && <p className="text-muted-foreground px-5 text-sm">No targets yet.{canEdit ? " Add one below." : ""}</p>}
+        {q.data?.length === 0 && <p className="px-5 text-sm">No targets yet.{canEdit ? " Add one below." : ""}</p>}
         {!!q.data?.length && (
           <div>
             <Table scrollLabel="Coverage commitments table">
@@ -119,7 +119,7 @@ function AddCommitment() {
   const n = Number(targetPct);
   return (
     <form
-      className="flex flex-wrap items-center gap-2 border-t px-5 py-3"
+      className="flex flex-wrap items-center gap-stack border-t px-5 py-3"
       onSubmit={(e) => {
         e.preventDefault();
         save.mutate(undefined, { onSuccess: () => (setTargetId(""), toast("Target saved")), onError: (err) => toast(errText(err)) });
@@ -140,7 +140,7 @@ function AddCommitment() {
           </option>
         ))}
       </NativeSelect>
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-inner">
         <Input aria-label="Target coverage percent" type="number" inputMode="numeric" min={1} max={100} className="w-20" value={targetPct} onChange={(e) => setTargetPct(e.target.value)} />
         <span className="text-muted-foreground text-sm">%</span>
       </div>
@@ -171,7 +171,7 @@ export function UtilisationCard({ range }: { range: Range }) {
       <CardContent className="px-0">
         {q.isError && <QueryError message={errText(q.error)} onRetry={() => q.refetch()} />}
         {q.isPending && <Skeleton className="mx-5 mb-5 h-24" />}
-        {q.data && shown.length === 0 && <p className="text-muted-foreground px-5 pb-5 text-sm">No scribe has said how many hours they'd like yet. They set it under My preferences in the portal.</p>}
+        {q.data && shown.length === 0 && <p className="px-5 pb-5 text-sm">No scribe has said how many hours they'd like yet. They set it under My preferences in the portal.</p>}
         {shown.length > 0 && (
           <Table scrollLabel="Utilisation table">
             <TableHeader>
@@ -186,8 +186,8 @@ export function UtilisationCard({ range }: { range: Range }) {
               {shown.map((r) => (
                 <TableRow key={r.scribe.id}>
                   <TableCell className="pl-5">{r.scribe.name}</TableCell>
-                  <TableCell className="text-right tabular-nums">{r.scheduledHoursPerWeek} h</TableCell>
-                  <TableCell className="text-right tabular-nums">{r.preferredHours ? `${r.preferredHours} h` : "—"}</TableCell>
+                  <TableCell className="text-right tabular-nums">{r.scheduledHoursPerWeek}&nbsp;h</TableCell>
+                  <TableCell className="text-right tabular-nums">{r.preferredHours ? `${r.preferredHours}\u00a0h` : "—"}</TableCell>
                   <TableCell className="pr-5">
                     <Badge variant={BAND_VARIANT[r.band]}>{UTILISATION_BAND_LABELS[r.band]}</Badge>
                   </TableCell>
@@ -266,12 +266,12 @@ export function LeadTimeCard({ range }: { range: Range }) {
     <Card className="pb-0">
       <CardHeader>
         <CardTitle>Publish lead time</CardTitle>
-        <CardDescription>How far ahead each Division's shifts were visible to scribes, and its call-out rate. Short notice is under {SHORT_NOTICE_DAYS} days.</CardDescription>
+        <CardDescription>How far ahead each Division's shifts were visible to scribes, and its call-out rate. Short notice is under {SHORT_NOTICE_DAYS}&nbsp;days.</CardDescription>
       </CardHeader>
       <CardContent className="px-0">
         {q.isError && <QueryError message={errText(q.error)} onRetry={() => q.refetch()} />}
         {q.isPending && <Skeleton className="mx-5 mb-5 h-24" />}
-        {q.data?.length === 0 && <p className="text-muted-foreground px-5 pb-5 text-sm">No shifts in this range.</p>}
+        {q.data?.length === 0 && <p className="px-5 pb-5 text-sm">No shifts in this range.</p>}
         {!!q.data?.length && (
           <div>
             <Table scrollLabel="Publish lead time table">

@@ -81,7 +81,7 @@ export function useMentionPicker(value: string, setValue: (v: string) => void, r
   };
 
   const popup = open ? (
-    <ul id={listId} role="listbox" aria-label="Mention a manager" className="bg-popover text-popover-foreground absolute z-50 mt-1 w-64 max-w-full overflow-hidden rounded-md border shadow-md">
+    <ul id={listId} role="listbox" aria-label="Mention a manager" className="bg-popover text-popover-foreground absolute z-command mt-1 w-64 max-w-full overflow-hidden rounded-control border shadow-md">
       {matches.map((p, i) => (
         <li
           key={p.userId}

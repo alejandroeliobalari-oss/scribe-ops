@@ -75,15 +75,15 @@ export function PortalTour() {
   return (
     <Dialog open={open} onOpenChange={(o) => (o ? setOpen(true) : close())} aria-labelledby="tour-title">
         <DialogHeader>
-          <div className="bg-primary/10 text-primary mb-1 flex size-10 items-center justify-center rounded-full">
+          <div className="bg-primary/10 text-primary mb-1 flex size-10 items-center justify-center rounded-pill">
             <s.icon className="size-5" aria-hidden />
           </div>
           <DialogTitle id="tour-title">{t(s.title)}</DialogTitle>
           <DialogDescription>{t(s.body)}</DialogDescription>
         </DialogHeader>
-        <div className="flex justify-center gap-1.5" aria-label={t("Step {n} of {total}", { n: step + 1, total: STEPS.length })}>
+        <div className="flex justify-center gap-inner" aria-label={t("Step {n} of {total}", { n: step + 1, total: STEPS.length })}>
           {STEPS.map((_, i) => (
-            <span key={i} className={i === step ? "bg-primary size-2 rounded-full" : "bg-muted-foreground/30 size-2 rounded-full"} />
+            <span key={i} className={i === step ? "bg-primary size-2 rounded-pill" : "bg-muted-foreground/30 size-2 rounded-pill"} />
           ))}
         </div>
         <DialogFooter>

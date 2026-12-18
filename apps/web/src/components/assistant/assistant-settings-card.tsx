@@ -49,21 +49,21 @@ export function AssistantSettingsCard({ className }: { className?: string }) {
             save.mutate(form);
           }}
         >
-          <label className="flex items-start gap-2">
+          <label className="flex items-start gap-stack">
             <Checkbox className="mt-0.5" checked={form.inboxEnabled} onChange={(e) => set("inboxEnabled", e.target.checked)} />
             <span>
               Read email from known providers and scribes
               <span className="text-muted-foreground block text-xs">Turns what they write into suggestions in Review.</span>
             </span>
           </label>
-          <label className="flex items-start gap-2">
+          <label className="flex items-start gap-stack">
             <Checkbox className="mt-0.5" checked={form.ldaRequestsEnabled} onChange={(e) => set("ldaRequestsEnabled", e.target.checked)} />
             <span>
               Send LDA Requests automatically
               <span className="text-muted-foreground block text-xs">Asks each scribe to confirm their Last Day Available on the schedule below.</span>
             </span>
           </label>
-          <fieldset disabled={!form.ldaRequestsEnabled} className="grid gap-3 disabled:opacity-60 sm:grid-cols-2">
+          <fieldset disabled={!form.ldaRequestsEnabled} className="grid gap-stack disabled:opacity-60 sm:grid-cols-2">
             <legend className="sr-only">LDA Request schedule</legend>
             <div className="space-y-1">
               <Label htmlFor="lda-every">Ask every (weeks)</Label>
@@ -88,7 +88,7 @@ export function AssistantSettingsCard({ className }: { className?: string }) {
               />
             </div>
           </fieldset>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-stack">
             <Button type="submit" loading={save.isPending}>Save assistant settings</Button>
             {save.isError && <span role="alert" className="text-destructive text-xs">Couldn't save. Every is 1 to 26 weeks, days before is 1 to 60.</span>}
           </div>

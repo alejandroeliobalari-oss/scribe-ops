@@ -58,11 +58,11 @@ export function PortalShell() {
   const tabs = TABS.filter((tab) => !tab.flag || (tab.flag === "scribe_profiles" && directoryOn) || (tab.flag === "chat" && chatOn));
   return (
     <div className="flex min-h-svh flex-col">
-      <header className="bg-card/95 supports-[backdrop-filter]:bg-card/80 sticky top-0 z-30 border-b pt-[env(safe-area-inset-top)] backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-xl items-center justify-between px-4">
+      <header className="bg-card/95 supports-[backdrop-filter]:bg-card/80 sticky top-0 z-panel border-b pt-[env(safe-area-inset-top)] backdrop-blur">
+        <div className="mx-auto flex h-14 max-w-form items-center justify-between px-4">
           <BrandMark className="text-2xl" />
           {/* gap-1 so the bell, feedback and sign-out buttons still fit at the largest phone text size. */}
-          <div className="flex min-w-0 items-center gap-1">
+          <div className="flex min-w-0 items-center gap-inner">
             <span className="text-muted-foreground mr-1 truncate text-sm">{me.name}</span>
             <NotificationBell />
             <FeedbackButton />
@@ -71,7 +71,7 @@ export function PortalShell() {
             </Button>
           </div>
         </div>
-        <nav aria-label={t("Main")} className="mx-auto flex max-w-xl overflow-x-auto px-2 [scrollbar-width:none]">
+        <nav aria-label={t("Main")} className="mx-auto flex max-w-form overflow-x-auto px-2 [scrollbar-width:none]">
           {tabs.map((tab) => (
             <NavLink
               key={tab.to}
@@ -79,7 +79,7 @@ export function PortalShell() {
               end={tab.to === "/"}
               className={({ isActive }) =>
                 cn(
-                  "text-muted-foreground flex flex-[1_0_auto] flex-col items-center justify-center gap-0.5 border-b-2 px-1 border-transparent py-2 text-xs font-medium whitespace-nowrap sm:flex-row sm:gap-1.5 sm:py-2.5 sm:text-sm",
+                  "text-muted-foreground flex flex-[1_0_auto] flex-col items-center justify-center gap-0.5 border-b-2 px-1 border-transparent py-2 text-xs font-medium whitespace-nowrap sm:flex-row sm:gap-inner sm:py-2.5 sm:text-sm",
                   isActive && "border-primary text-foreground",
                 )
               }
@@ -87,7 +87,7 @@ export function PortalShell() {
               <span className="relative">
                 <tab.icon className="size-4" aria-hidden />
                 {tab.to === "/chat" && unread > 0 && (
-                  <span aria-hidden className="bg-primary text-primary-foreground absolute -top-1.5 -right-2.5 min-w-4 rounded-full px-1 text-center text-[0.625rem] leading-4 font-semibold tabular-nums">
+                  <span aria-hidden className="bg-primary text-primary-foreground absolute -top-1.5 -right-2.5 min-w-4 rounded-pill px-1 text-center text-xs leading-4 font-semibold tabular-nums">
                     {unread > 99 ? "99+" : unread}
                   </span>
                 )}
@@ -98,13 +98,13 @@ export function PortalShell() {
           ))}
         </nav>
         {!online && (
-          <div role="status" className="bg-muted text-muted-foreground flex items-center justify-center gap-2 px-4 py-1.5 text-xs">
+          <div role="status" className="bg-muted text-muted-foreground flex items-center justify-center gap-stack px-4 py-1.5 text-xs">
             <WifiOff className="size-3.5" aria-hidden />
             {t("You're offline. Showing your schedule as it was last loaded.")}
           </div>
         )}
       </header>
-      <main id="main" className="mx-auto w-full max-w-xl flex-1 p-4 pb-[calc(2rem+env(safe-area-inset-bottom))]">
+      <main id="main" className="mx-auto w-full max-w-form flex-1 p-4 pb-[calc(2rem+env(safe-area-inset-bottom))]">
         <PortalNotices />
         <Suspense fallback={<Skeleton className="h-40" />}>
           <Outlet />

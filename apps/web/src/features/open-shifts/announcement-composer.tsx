@@ -51,7 +51,7 @@ export function AnnouncementComposer({ shifts, onClose }: { shifts: OpenShiftVie
           className="min-h-48 text-sm leading-relaxed"
         />
         <p className="text-muted-foreground text-xs tabular-nums">{text.length} characters</p>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-stack">
           <Button onClick={send} disabled={!text.trim()}>
             <MessageCircle /> Open WhatsApp
           </Button>

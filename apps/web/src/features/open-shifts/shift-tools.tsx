@@ -108,10 +108,10 @@ export function OpenReasonsCard() {
       <Card className="py-0">
         <CardContent className="space-y-2 px-4 py-3">
           {q.data.counts.map((c) => (
-            <div key={c.reason} className="grid grid-cols-[7rem_1fr_auto] items-center gap-3 text-sm">
+            <div key={c.reason} className="grid grid-cols-[7rem_1fr_auto] items-center gap-stack text-sm">
               <span>{c.label}</span>
-              <span className="bg-muted h-2 overflow-hidden rounded-full" aria-hidden>
-                <span className="bg-primary block h-full rounded-full" style={{ width: `${(c.n / max) * 100}%` }} />
+              <span className="bg-muted h-2 overflow-hidden rounded-pill" aria-hidden>
+                <span className="bg-primary block h-full rounded-pill" style={{ width: `${(c.n / max) * 100}%` }} />
               </span>
               <span className="text-muted-foreground tabular-nums">
                 {c.n} · {c.n ? Math.round((c.filled / c.n) * 100) : 0}% filled
@@ -182,7 +182,7 @@ export function SiteEmergencyButton() {
             onChange={(e) => setMessage(e.target.value)}
           />
         </div>
-        <label className="flex items-start gap-2 text-sm">
+        <label className="flex items-start gap-stack text-sm">
           <Checkbox className="mt-0.5" checked={sure} onChange={(e) => setSure(e.target.checked)} />
           <span>Cancel today's shifts at this site and send the message now</span>
         </label>
@@ -221,7 +221,7 @@ export function SiteEmergencies() {
         return (
           <Card key={e.id} className="py-0">
             <CardContent className="space-y-2 px-4 py-3">
-              <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="flex flex-wrap items-start justify-between gap-stack">
                 <div className="min-w-0">
                   <div className="font-medium">
                     {e.siteName} closed {new Date(`${e.date}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" })}
@@ -231,7 +231,7 @@ export function SiteEmergencies() {
                   </p>
                   <p className="mt-1 text-sm whitespace-pre-line">{e.message}</p>
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-inner">
                   <Badge variant={sc.read === sc.total ? "success" : "warning"}>
                     Scribes {sc.read}/{sc.total} read
                   </Badge>
@@ -253,9 +253,9 @@ export function SiteEmergencies() {
                   )}
                 </div>
               </div>
-              <ul className="grid gap-1 text-sm sm:grid-cols-2" aria-label={`Who was told about ${e.siteName}`}>
+              <ul className="grid gap-inner text-sm sm:grid-cols-2" aria-label={`Who was told about ${e.siteName}`}>
                 {e.recipients.map((r) => (
-                  <li key={`${r.kind}:${r.personId}`} className="flex items-center justify-between gap-2">
+                  <li key={`${r.kind}:${r.personId}`} className="flex items-center justify-between gap-stack">
                     <span className="truncate">
                       {r.name} <span className="text-muted-foreground text-xs">({r.kind})</span>
                     </span>
@@ -293,9 +293,9 @@ export function ScribeCoverageFields({ scribeId }: { scribeId: string }) {
   const value = zip ?? row.homeZip ?? "";
   const valid = value === "" || /^\d{5}$/.test(value);
   return (
-    <fieldset className="space-y-3 rounded-md border px-3 py-2">
+    <fieldset className="space-y-3 rounded-control border px-3 py-2">
       <legend className="px-1 text-sm font-medium">Coverage</legend>
-      <label className="flex items-start gap-2 text-sm">
+      <label className="flex items-start gap-stack text-sm">
         <Checkbox className="mt-0.5" checked={row.isFloat} onChange={(e) => save.mutate({ isFloat: e.target.checked })} />
         <span>
           Float scribe
@@ -304,7 +304,7 @@ export function ScribeCoverageFields({ scribeId }: { scribeId: string }) {
       </label>
       <div className="space-y-1">
         <Label htmlFor={`zip-${scribeId}`}>Home ZIP code</Label>
-        <div className="flex gap-2">
+        <div className="flex gap-stack">
           <Input id={`zip-${scribeId}`} inputMode="numeric" maxLength={5} className="w-28" value={value} aria-invalid={!valid} onChange={(e) => setZip(e.target.value.replace(/\D/g, ""))} />
           <Button
             type="button"
@@ -343,17 +343,17 @@ export function RunningLateList() {
   return (
     <Card className="border-warning/50 py-0">
       <CardContent className="space-y-1.5 px-4 py-3">
-        <div className="flex items-center gap-2 text-sm font-semibold">
+        <div className="flex items-center gap-stack text-sm font-semibold">
           <Timer className="size-4" aria-hidden /> Running late
         </div>
         <ul className="space-y-1 text-sm">
           {list.map((l) => (
-            <li key={l.id} className="flex flex-wrap justify-between gap-2">
+            <li key={l.id} className="flex flex-wrap justify-between gap-stack">
               <span>
                 <span className="font-medium">{l.scribeName}</span> · {l.providerName}, {l.siteName} ({formatRange({ startsAt: l.startsAt, endsAt: l.startsAt, siteTimezone: l.siteTimezone }).split(" – ")[0]})
               </span>
               <span className="text-muted-foreground text-xs">
-                {l.minutes >= 30 ? "30+ min" : `~${l.minutes} min`} late{l.clinicTold ? " · clinic told" : ""} · said at {formatTime(l.createdAt, l.siteTimezone)}
+                {l.minutes >= 30 ? "30+ min" : `~${l.minutes}\u00a0min`} late{l.clinicTold ? " · clinic told" : ""} · said at {formatTime(l.createdAt, l.siteTimezone)}
               </span>
             </li>
           ))}

@@ -31,8 +31,8 @@ export function timeAgo(iso: string | null | undefined): string {
   if (!iso) return "never";
   const mins = Math.round((Date.now() - Date.parse(iso)) / 60_000);
   if (mins < 1) return "just now";
-  if (mins < 60) return `${mins} min ago`;
+  if (mins < 60) return `${mins}\u00a0min ago`;
   const h = Math.round(mins / 60);
-  if (h < 24) return `${h} h ago`;
+  if (h < 24) return `${h}\u00a0h ago`;
   return formatDate(iso);
 }

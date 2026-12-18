@@ -34,7 +34,7 @@ export function DirectoryPage() {
   return (
     <div className="space-y-4">
       <PageHeader title={t("Scribes")} description={t("Who works where. Call, text or email a colleague about a swap.")} />
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-stack">
         <div className="relative min-w-0 flex-1">
           <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" aria-hidden />
           <Input type="search" aria-label={t("Search scribes")} placeholder={t("Search name, site or language")} className="pl-8" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -65,10 +65,10 @@ export function DirectoryPage() {
           {rows.map((r) => (
             <li key={r.id}>
               <Card className="py-0">
-                <CardContent className="flex gap-3 px-4 py-3">
+                <CardContent className="flex gap-stack px-4 py-3">
                   <ScribeAvatar name={r.name} photoUrl={r.photoUrl} />
-                  <div className="grid min-w-0 flex-1 gap-1.5">
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="grid min-w-0 flex-1 gap-inner">
+                  <div className="flex flex-wrap items-center gap-stack">
                     <span className="font-medium">{r.name}</span>
                     {r.me && <Badge variant="info">{t("You")}</Badge>}
                     {r.divisionNames.map((n) => (
@@ -82,15 +82,15 @@ export function DirectoryPage() {
                       </Badge>
                     ))}
                   </div>
-                  <p className="text-muted-foreground text-sm">{r.siteNames.length ? t("Trained at: {sites}", { sites: r.siteNames.join(", ") }) : t("No site training yet")}</p>
+                  <p className="text-sm">{r.siteNames.length ? t("Trained at: {sites}", { sites: r.siteNames.join(", ") }) : t("No site training yet")}</p>
                   {!r.me && (
-                    <div className="flex flex-wrap gap-x-4 gap-y-1">
+                    <div className="flex flex-wrap gap-x-group gap-y-inner">
                       {r.phone && (
-                        <a className="text-primary inline-flex w-fit items-center gap-1 text-sm hover:underline" href={`tel:${r.phone}`}>
+                        <a className="text-primary inline-flex w-fit items-center gap-inner text-sm hover:underline" href={`tel:${r.phone}`}>
                           <Phone className="size-3.5" aria-hidden /> {r.phone}
                         </a>
                       )}
-                      <a className="text-primary inline-flex w-fit items-center gap-1 text-sm hover:underline" href={`mailto:${r.workEmail}`}>
+                      <a className="text-primary inline-flex w-fit items-center gap-inner text-sm hover:underline" href={`mailto:${r.workEmail}`}>
                         <Mail className="size-3.5" aria-hidden /> {r.workEmail}
                       </a>
                     </div>

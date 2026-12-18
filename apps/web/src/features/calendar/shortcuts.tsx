@@ -13,11 +13,11 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
         <DialogTitle id="kb-title">Keyboard shortcuts</DialogTitle>
         <DialogDescription>On the Shifts tab, when you're not typing in a box.</DialogDescription>
       </DialogHeader>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-group gap-y-stack text-sm">
         {CALENDAR_SHORTCUTS.map((s) => (
           <div key={s.keys} className="contents">
             <dt>
-              <kbd className="bg-muted rounded border px-1.5 py-0.5 font-mono text-xs">{s.keys}</kbd>
+              <kbd className="bg-muted rounded-control border px-1.5 py-0.5 font-mono text-xs">{s.keys}</kbd>
             </dt>
             <dd>{s.does}</dd>
           </div>

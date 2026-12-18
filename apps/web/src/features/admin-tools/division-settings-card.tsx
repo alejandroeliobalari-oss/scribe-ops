@@ -25,7 +25,7 @@ function Row({ d, orgWeekly, orgDaily }: { d: DivisionSettingsView; orgWeekly: n
   const id = d.divisionId;
   return (
     <form
-      className="grid items-end gap-3 border-t pt-4 first:border-t-0 first:pt-0 sm:grid-cols-[minmax(0,8rem)_1fr_1fr_1.5fr_auto]"
+      className="grid items-end gap-stack border-t pt-4 first:border-t-0 first:pt-0 sm:grid-cols-[minmax(0,8rem)_1fr_1fr_1.5fr_auto]"
       onSubmit={(e) => {
         e.preventDefault();
         save.mutate(
@@ -35,15 +35,15 @@ function Row({ d, orgWeekly, orgDaily }: { d: DivisionSettingsView; orgWeekly: n
       }}
     >
       <div className="text-sm font-medium sm:pb-2">{d.name}</div>
-      <div className="grid gap-1">
+      <div className="grid gap-inner">
         <Label htmlFor={`dw-${id}`}>Hours per week</Label>
         <Input id={`dw-${id}`} type="number" min={1} max={168} placeholder={`${orgWeekly} (org)`} value={weekly} onChange={(e) => setWeekly(e.target.value)} />
       </div>
-      <div className="grid gap-1">
+      <div className="grid gap-inner">
         <Label htmlFor={`dd-${id}`}>Hours per day</Label>
         <Input id={`dd-${id}`} type="number" min={1} max={24} placeholder={orgDaily ? `${orgDaily} (org)` : "No limit"} value={daily} onChange={(e) => setDaily(e.target.value)} />
       </div>
-      <div className="grid gap-1">
+      <div className="grid gap-inner">
         <Label htmlFor={`dg-${id}`}>WhatsApp group</Label>
         <Input id={`dg-${id}`} maxLength={80} placeholder="e.g. Scribes North" value={group} onChange={(e) => setGroup(e.target.value)} />
       </div>
@@ -72,9 +72,9 @@ function DivisionSettingsInner() {
           Leave a box empty to use the org setting. Overtime warnings use the limits of the shift's provider's Division; the WhatsApp group is shown when you announce that Division's open shifts.
         </CardDescription>
       </CardHeader>
-      <CardContent className="grid gap-4">
+      <CardContent className="grid gap-group">
         {!q.data || !org.data ? null : q.data.length === 0 ? (
-          <p className="text-muted-foreground text-sm">No Divisions yet.</p>
+          <p className="text-sm">No Divisions yet.</p>
         ) : (
           q.data.map((d) => <Row key={d.divisionId} d={d} orgWeekly={org.data.weeklyHoursLimit} orgDaily={org.data.dailyHoursLimit} />)
         )}

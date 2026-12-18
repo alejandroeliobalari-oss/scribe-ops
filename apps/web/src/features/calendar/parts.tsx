@@ -4,9 +4,9 @@ import { Badge } from "@/components/ui/badge";
 import { NativeSelectOptGroup, NativeSelectOption } from "@/components/ui/native-select";
 
 export function StatusBadge({ status }: { status: ShiftView["status"] }) {
-  if (status === "open") return <Badge variant="warning">Open</Badge>;
-  if (status === "cancelled") return <Badge variant="secondary">Cancelled</Badge>;
-  return <Badge variant="success">Assigned</Badge>;
+  if (status === "open") return <Badge variant="open">Open</Badge>;
+  if (status === "cancelled") return <Badge variant="cancelled">Cancelled</Badge>;
+  return <Badge variant="assigned">Assigned</Badge>;
 }
 
 /** Scribe <option>s: those trained for the site first, then the rest. Inactive scribes are left out. */

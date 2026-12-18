@@ -36,11 +36,11 @@ export function ImpactPanel({ requestId }: { requestId: string }) {
   const open = q.data.shifts.filter((s) => !s.coveredBy);
   if (!open.length) return <p className="text-muted-foreground text-xs">Every shift is covered.</p>;
   return (
-    <div className="space-y-2 rounded-md border p-3">
-      <div className="flex flex-wrap items-center gap-2 text-xs font-medium">
+    <div className="space-y-2 rounded-control border p-3">
+      <div className="flex flex-wrap items-center gap-stack text-xs font-medium">
         <Users className="size-3.5" aria-hidden /> Who could cover
         {q.data.uncoverable > 0 && (
-          <Badge variant="destructive">
+          <Badge variant="attention">
             {q.data.uncoverable} {q.data.uncoverable === 1 ? "shift has" : "shifts have"} nobody free
           </Badge>
         )}
@@ -141,7 +141,7 @@ export function BlackoutPanel() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
+        <CardTitle className="flex items-center gap-stack">
           <Ban className="size-4" aria-hidden /> Blackout dates
         </CardTitle>
         <CardDescription>
@@ -150,9 +150,9 @@ export function BlackoutPanel() {
       </CardHeader>
       <CardContent className="space-y-3">
         {list.data && list.data.length > 0 && (
-          <ul className="divide-y rounded-md border text-sm">
+          <ul className="divide-y rounded-control border text-sm">
             {list.data.map((b) => (
-              <li key={b.id} className="flex items-center justify-between gap-2 px-3 py-1.5">
+              <li key={b.id} className="flex items-center justify-between gap-stack px-3 py-1.5">
                 <span>
                   <span className="font-medium">{b.label}</span>{" "}
                   <span className="text-muted-foreground">
@@ -169,7 +169,7 @@ export function BlackoutPanel() {
           </ul>
         )}
         <form
-          className="grid gap-2 sm:grid-cols-[1fr_1fr_1.5fr_1fr_auto] sm:items-end"
+          className="grid gap-stack sm:grid-cols-[1fr_1fr_1.5fr_1fr_auto] sm:items-end"
           onSubmit={(e) => {
             e.preventDefault();
             add.mutate();
@@ -250,7 +250,7 @@ export function TimeOffRulesCard() {
       </CardHeader>
       <CardContent>
         <form
-          className="grid gap-3 sm:grid-cols-2"
+          className="grid gap-stack sm:grid-cols-2"
           onSubmit={(e) => {
             e.preventDefault();
             save.mutate(f);

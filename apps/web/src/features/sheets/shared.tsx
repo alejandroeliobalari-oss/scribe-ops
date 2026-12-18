@@ -58,7 +58,7 @@ export function CellLink({ source, className, showSpreadsheet = true }: { source
       rel="noreferrer"
       title={`Open ${source.spreadsheetTitle} › ${source.sheetTitle}, cell ${source.cell}`}
       className={cn(
-        "text-muted-foreground hover:text-primary inline-flex items-center gap-1 rounded border px-1 py-px font-mono text-[11px] leading-4 whitespace-nowrap",
+        "text-muted-foreground hover:text-primary inline-flex items-center gap-inner rounded-control border px-1 py-px font-mono text-xs leading-4 whitespace-nowrap",
         className,
       )}
       onClick={(e) => e.stopPropagation()}
@@ -80,16 +80,16 @@ export function SheetProvenance({ kind, id }: { kind: SheetKind; id: string }) {
   return (
     <>
       <Separator className="my-4" />
-      <div className="grid gap-2">
+      <div className="grid gap-stack">
         <div>
           <div className="text-sm font-medium">From Google Sheets</div>
           <p className="text-muted-foreground text-xs">The cell each value was last applied from. Edits made here since then aren't shown.</p>
         </div>
-        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm">
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-stack gap-y-inner text-sm">
           {q.data.map((p) => (
             <div key={p.field} className="contents">
               <dt className="text-muted-foreground">{p.label}</dt>
-              <dd className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <dd className="flex min-w-0 flex-wrap items-center gap-inner">
                 <span className="truncate">{p.value}</span>
                 <CellLink source={p.source} showSpreadsheet={false} />
               </dd>

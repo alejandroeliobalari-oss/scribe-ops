@@ -38,14 +38,14 @@ const monthLabel = (ym: string) => new Date(`${ym}-01T00:00:00Z`).toLocaleDateSt
 function GroupRow({ label, span }: { label: string; span: number }) {
   return (
     <TableRow className="bg-muted/60 hover:bg-muted/60">
-      <TableCell colSpan={span} className="pl-5 text-xs font-semibold tracking-wide uppercase">
+      <TableCell colSpan={span} className="pl-5 text-xs font-semibold">
         {label}
       </TableCell>
     </TableRow>
   );
 }
 
-const firstCol = "bg-card sticky left-0 z-10 min-w-48 max-w-72 pl-5 whitespace-normal";
+const firstCol = "bg-card sticky left-0 z-sticky min-w-48 max-w-72 pl-5 whitespace-normal";
 
 function Lines({ lines }: { lines: OpenProviderLine[] }) {
   if (!lines.length) return <span className="text-muted-foreground">None</span>;
@@ -184,8 +184,8 @@ export function DivisionReview() {
 
   return (
     <Card className="py-0">
-      <CardHeader className="gap-3 border-b px-5 pt-5 pb-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+      <CardHeader className="gap-stack border-b px-5 pt-5 pb-4">
+        <div className="flex flex-wrap items-start justify-between gap-stack">
           <div className="space-y-1">
             <CardTitle>Division review</CardTitle>
             <CardDescription>
@@ -194,10 +194,10 @@ export function DivisionReview() {
                 : "The monthly numbers: shifts, coverage, staff, leavers and QAA Evals."}
             </CardDescription>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <div role="group" aria-label="Period" className="bg-muted inline-flex rounded-md p-0.5">
+          <div className="flex flex-wrap items-center gap-stack">
+            <div role="group" aria-label="Period" className="bg-muted inline-flex rounded-control p-0.5">
               {(["weekly", "monthly"] as const).map((p) => (
-                <Button key={p} size="sm" variant={period === p ? "secondary" : "ghost"} aria-pressed={period === p} className={cn(period === p && "bg-background shadow-xs")} onClick={() => setPeriod(p)}>
+                <Button key={p} size="sm" variant={period === p ? "secondary" : "ghost"} aria-pressed={period === p} className={cn(period === p && "bg-background ")} onClick={() => setPeriod(p)}>
                   {p === "weekly" ? "Weekly" : "Monthly"}
                 </Button>
               ))}
@@ -211,7 +211,7 @@ export function DivisionReview() {
           </div>
         </div>
         {period === "weekly" ? (
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-inner">
             <Button size="icon-sm" variant="outline" aria-label="Previous week" onClick={() => setWeek(addDaysIso(week, -7))}>
               <ChevronLeft />
             </Button>
@@ -228,7 +228,7 @@ export function DivisionReview() {
             )}
           </div>
         ) : (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-stack">
             <Label htmlFor="review-month">Month</Label>
             <Input id="review-month" type="month" className="w-44" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
           </div>

@@ -30,7 +30,7 @@ export function ScheduleSettingsCard() {
       </CardHeader>
       <CardContent>
         <form
-          className="grid gap-3 sm:grid-cols-2"
+          className="grid gap-stack sm:grid-cols-2"
           onSubmit={(e) => {
             e.preventDefault();
             save.mutate(

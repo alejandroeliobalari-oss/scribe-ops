@@ -51,7 +51,7 @@ export function WhatsAppImport({ initialText = "", onDone }: { initialText?: str
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
+        <CardTitle className="flex items-center gap-stack">
           <MessageCircle className="size-4" aria-hidden /> Shift requests from WhatsApp
         </CardTitle>
         <CardDescription>
@@ -60,14 +60,14 @@ export function WhatsAppImport({ initialText = "", onDone }: { initialText?: str
       </CardHeader>
       <CardContent>
         <form
-          className="grid gap-3"
+          className="grid gap-stack"
           onSubmit={(e) => {
             e.preventDefault();
             if (text.trim()) run.mutate();
           }}
         >
           <NoPatientInfo value={text} />
-          <div className="grid gap-1.5">
+          <div className="grid gap-inner">
             <Label htmlFor="wa-text">Messages</Label>
             <Textarea
               id="wa-text"
@@ -81,7 +81,7 @@ export function WhatsAppImport({ initialText = "", onDone }: { initialText?: str
               placeholder={"[12/16/26, 9:02 AM] Sam Rivera: Can I pick up Friday at Central?"}
             />
           </div>
-          <div className="grid gap-1.5 sm:max-w-xs">
+          <div className="grid gap-inner sm:max-w-xs">
             <Label htmlFor="wa-from">From (if the messages don't show a name)</Label>
             <NativeSelect id="wa-from" className="w-full" value={from} onChange={(e) => setFrom(e.target.value)}>
               <NativeSelectOption value="">Name in the messages</NativeSelectOption>

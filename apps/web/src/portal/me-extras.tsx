@@ -45,7 +45,7 @@ export function PhotoSection() {
   const [problem, setProblem] = useState<string | null>(null);
   if (q.isPending) return <Skeleton className="h-20" />;
   return (
-    <div className="flex items-center gap-4">
+    <div className="flex items-center gap-group">
       <ScribeAvatar name={me.name} photoUrl={q.data?.photoUrl} size="lg" />
       <div className="space-y-2">
         <p className="text-muted-foreground text-xs">Optional. Colleagues see it in Scribes, and your managers next to your name.</p>
@@ -69,7 +69,7 @@ export function PhotoSection() {
             }
           }}
         />
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-stack">
           <Button size="sm" variant="outline" loading={photo.isPending} onClick={() => input.current?.click()}>
             <Camera /> {q.data?.photoUrl ? "Change photo" : "Add a photo"}
           </Button>
@@ -89,10 +89,10 @@ export function WeeklyEmailSection() {
   const q = useHubMe();
   const { weeklyEmail } = useHubActions();
   if (q.isPending) return <Skeleton className="h-10" />;
-  if (!q.data?.weeklyEmailOn) return <p className="text-muted-foreground text-sm">Your managers have turned the Sunday email off for everyone.</p>;
+  if (!q.data?.weeklyEmailOn) return <p className="text-sm">Your managers have turned the Sunday email off for everyone.</p>;
   const on = !q.data.weeklyEmailOff;
   return (
-    <div className="flex items-start justify-between gap-3">
+    <div className="flex items-start justify-between gap-stack">
       <Label htmlFor="weekly-email" className="block font-normal">
         Sunday schedule email
         <span className="text-muted-foreground block text-xs">Every Sunday evening, your shifts for the week ahead, sent to your personal email.</span>
@@ -133,7 +133,7 @@ export function WorkHistorySection() {
         }
       }}
     >
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-stack">
         <div className="space-y-1">
           <Label htmlFor="history-from" className="text-xs">
             From
@@ -185,12 +185,12 @@ export function PayCalendarSection() {
   return (
     <section className="space-y-2" aria-labelledby="pay-calendar-title">
       <div>
-        <h2 id="pay-calendar-title" className="text-sm font-semibold">
+        <h2 id="pay-calendar-title" className="text-title-card font-semibold">
           Pay calendar
         </h2>
         <p className="text-muted-foreground text-xs">Send time card corrections by 11:59 pm on the cutoff day so they make that paycheck.</p>
       </div>
-      <div className="overflow-x-auto rounded-md border" tabIndex={0} role="region" aria-labelledby="pay-calendar-title">
+      <div className="overflow-x-auto rounded-control border" tabIndex={0} role="region" aria-labelledby="pay-calendar-title">
         <table className="w-full text-sm">
           <thead className="bg-muted/50 text-muted-foreground text-xs">
             <tr>
@@ -207,7 +207,7 @@ export function PayCalendarSection() {
           </thead>
           <tbody className="divide-y">
             {q.data.periods.map((p) => (
-              <tr key={p.start} className={p.current ? "bg-primary/5" : undefined}>
+              <tr key={p.start} className={p.current ? "selected" : undefined}>
                 <td className="px-3 py-1.5 whitespace-nowrap">
                   {fmt(p.start)} – {fmt(p.end)}
                   {p.current && (

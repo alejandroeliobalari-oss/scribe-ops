@@ -53,8 +53,8 @@ export function BulkBar({
   });
   const n = ids.length;
   return (
-    <div className="bg-card sticky top-2 z-20 grid gap-2 rounded-lg border p-2 shadow-md" role="region" aria-label="Bulk edit">
-      <div className="flex flex-wrap items-center gap-1.5">
+    <div className="bg-card sticky top-2 z-tabbar grid gap-stack rounded-card border p-2 shadow-md" role="region" aria-label="Bulk edit">
+      <div className="flex flex-wrap items-center gap-inner">
         <span className="px-1 text-sm font-medium tabular-nums" aria-live="polite">{n} selected</span>
         <Button variant="ghost" size="sm" onClick={onSelectAll}>All in view</Button>
         <Button variant="ghost" size="sm" onClick={onSelectOpen}>Open only</Button>
@@ -79,7 +79,7 @@ export function BulkBar({
         </Button>
       </div>
       {panel === "assign" && (
-        <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => (e.preventDefault(), run.mutate({ type: "assign", scribeId: scribeId || null }))}>
+        <form className="flex flex-wrap items-center gap-stack" onSubmit={(e) => (e.preventDefault(), run.mutate({ type: "assign", scribeId: scribeId || null }))}>
           <NativeSelect aria-label="Scribe" value={scribeId} onChange={(e) => setScribeId(e.target.value)} className="min-w-56">
             <NativeSelectOption value="">No scribe (open the shifts)</NativeSelectOption>
             {lookups.scribes.filter((s) => s.active).map((s) => <NativeSelectOption key={s.id} value={s.id}>{s.name}</NativeSelectOption>)}
@@ -88,7 +88,7 @@ export function BulkBar({
         </form>
       )}
       {panel === "times" && (
-        <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => (e.preventDefault(), run.mutate({ type: "times", startTime: start, endTime: end }))}>
+        <form className="flex flex-wrap items-center gap-stack" onSubmit={(e) => (e.preventDefault(), run.mutate({ type: "times", startTime: start, endTime: end }))}>
           <Input aria-label="Start" type="time" required value={start} onChange={(e) => setStart(e.target.value)} className="w-32" />
           <span className="text-muted-foreground text-sm">to</span>
           <Input aria-label="End" type="time" required value={end} onChange={(e) => setEnd(e.target.value)} className="w-32" />
@@ -97,7 +97,7 @@ export function BulkBar({
         </form>
       )}
       {panel === "site" && (
-        <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => (e.preventDefault(), run.mutate({ type: "move_site", siteId }))}>
+        <form className="flex flex-wrap items-center gap-stack" onSubmit={(e) => (e.preventDefault(), run.mutate({ type: "move_site", siteId }))}>
           <NativeSelect aria-label="Site" value={siteId} onChange={(e) => setSiteId(e.target.value)} className="min-w-56">
             {lookups.sites.map((s) => <NativeSelectOption key={s.id} value={s.id}>{s.name}</NativeSelectOption>)}
           </NativeSelect>

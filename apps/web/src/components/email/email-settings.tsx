@@ -34,7 +34,7 @@ const CONNECT_MESSAGES: Record<string, { ok: boolean; text: string }> = {
 export function EmailSettingsSection() {
   return (
     <section className="space-y-4">
-      <h2 className="text-base font-semibold">Email</h2>
+      <h2 className="text-title-card font-semibold">Email</h2>
       <GoogleConnectionCard />
       <EmailPreferencesCard />
       <OutboxCard />
@@ -77,9 +77,9 @@ function GoogleConnectionCard() {
         {status.isPending && <Skeleton className="h-6 w-64" />}
         {status.data &&
           (google ? (
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-stack">
               <div className="text-sm">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-stack">
                   <span className="font-medium">{google.email}</span>
                   {google.missingScopes.length ? <Badge variant="warning">Missing permissions</Badge> : <Badge variant="success">Connected</Badge>}
                 </div>
@@ -87,7 +87,7 @@ function GoogleConnectionCard() {
                   <div className="text-muted-foreground text-xs">Reconnect and allow: {google.missingScopes.map((s) => s.split("/").pop()).join(", ")}</div>
                 )}
               </div>
-              <div className="flex gap-2">
+              <div className="flex gap-stack">
                 <Button variant="outline" asChild>
                   <a href={`${API_URL}/api/email/google/connect`}>
                     <RefreshCw /> Reconnect
@@ -110,8 +110,8 @@ function GoogleConnectionCard() {
               </div>
             </div>
           ) : (
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-muted-foreground text-sm">Not connected. Emails open as prefilled Gmail drafts, and automatic emails wait below.</p>
+            <div className="flex flex-wrap items-center justify-between gap-stack">
+              <p className="text-sm">Not connected. Emails open as prefilled Gmail drafts, and automatic emails wait below.</p>
               <Button asChild>
                 <a href={`${API_URL}/api/email/google/connect`}>Connect Google</a>
               </Button>
@@ -165,7 +165,7 @@ function EmailPreferencesCard() {
             onChange={(v) => set("pickupEmailsOn", v)}
           />
           {form.shiftRemindersOn && (
-            <div className="flex flex-wrap items-center gap-2 pl-1 text-sm">
+            <div className="flex flex-wrap items-center gap-stack pl-1 text-sm">
               <Label htmlFor="reminder-hour">Send reminders from</Label>
               <NativeSelect id="reminder-hour" value={form.reminderHour} onChange={(e) => set("reminderHour", Number(e.target.value))}>
                 {Array.from({ length: 24 }, (_, h) => (
@@ -199,7 +199,7 @@ function EmailPreferencesCard() {
           </ToggleGroup>
           {form.bookingWeekdays.length === 0 && <p className="text-warning-foreground text-xs">Pick at least one day.</p>}
           {hoursInvalid && <p className="text-warning-foreground text-xs">“Until” has to be later than “From”.</p>}
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-stack sm:grid-cols-3">
             <Field label="From" id="bk-start">
               <Input id="bk-start" type="time" value={form.bookingStartTime} onChange={(e) => set("bookingStartTime", e.target.value)} aria-invalid={hoursInvalid} />
             </Field>
@@ -233,7 +233,7 @@ function EmailPreferencesCard() {
           {hoursInvalid && <p className="text-destructive text-sm">“Until” must be after “From”.</p>}
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-stack">
           <Button onClick={() => save.mutate(form)} disabled={!dirty || hoursInvalid || form.bookingWeekdays.length === 0} loading={save.isPending}>
             {dirty ? "Save changes" : "Saved"}
           </Button>
@@ -252,7 +252,7 @@ function EmailPreferencesCard() {
 function ToggleRow({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (v: boolean) => void }) {
   const id = useId();
   return (
-    <div className="flex items-start justify-between gap-4">
+    <div className="flex items-start justify-between gap-group">
       <div>
         <div className="text-sm font-medium" id={`${id}-label`}>{label}</div>
         <div className="text-muted-foreground text-sm" id={`${id}-hint`}>{hint}</div>
@@ -314,13 +314,13 @@ function OutboxCard() {
       </CardHeader>
       <CardContent className="divide-y border-t px-0">
         {outbox.isPending && <Skeleton className="m-4 h-6" />}
-        {outbox.data?.length === 0 && <p className="text-muted-foreground px-5 py-4 text-sm">No emails yet. Provider Notices, Shift Reminders and Booking Links show up here once they go out.</p>}
+        {outbox.data?.length === 0 && <p className="px-5 py-4 text-sm">No emails yet. Provider Notices, Shift Reminders and Booking Links show up here once they go out.</p>}
         {outbox.data?.map((e) => {
           const s = STATUS_BADGE[e.status];
           return (
-            <div key={e.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-2.5">
+            <div key={e.id} className="flex flex-wrap items-center justify-between gap-stack px-5 py-2.5">
               <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2 text-sm">
+                <div className="flex flex-wrap items-center gap-stack text-sm">
                   <span className="truncate font-medium">{e.subject}</span>
                   <Badge variant={s.variant}>{s.label}</Badge>
                 </div>
@@ -330,7 +330,7 @@ function OutboxCard() {
                 </div>
               </div>
               {(e.status === "needs_manual" || e.status === "failed") && (
-                <div className="flex gap-1">
+                <div className="flex gap-inner">
                   <Button size="sm" variant="outline" asChild>
                     <a href={e.composeUrl} target="_blank" rel="noreferrer" onClick={() => opened.mutate(e.id)}>
                       <ExternalLink /> Open in Gmail

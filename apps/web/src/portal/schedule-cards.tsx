@@ -24,13 +24,13 @@ export function TrainingCard() {
   return (
     <Card className="py-0">
       <CardContent className="space-y-2 px-4 py-3">
-        <div className="flex items-center gap-2 text-sm font-semibold">
+        <div className="flex items-center gap-stack text-sm font-semibold">
           <GraduationCap className="text-primary size-4" aria-hidden /> {t("Your training")}
         </div>
         <p className="text-sm">{t("You start solo on {date}.", { date: fmtDay(locale, p.soloFrom, { weekday: "long", month: "long", day: "numeric" }) })}</p>
         {total > 0 && (
           <div className="space-y-1">
-            <div className="bg-muted h-2 overflow-hidden rounded-full" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={t("Shadow shifts done")}>
+            <div className="bg-muted h-2 overflow-hidden rounded-pill" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={t("Shadow shifts done")}>
               <div className="bg-primary h-full" style={{ width: `${pct}%` }} />
             </div>
             <p className="text-muted-foreground text-xs">{t("{done} of {total} shadow shifts done", { done: p.shadowDone, total })}</p>
@@ -55,9 +55,9 @@ export function HoursCard() {
   const day = (d: string) => fmtDay(locale, d, { month: "short", day: "numeric" });
   return (
     <Card className="py-0">
-      <CardContent className="grid grid-cols-2 gap-3 px-4 py-3">
+      <CardContent className="grid grid-cols-2 gap-stack px-4 py-3">
         <div>
-          <div className="text-muted-foreground flex items-center gap-1 text-xs">
+          <div className="text-muted-foreground flex items-center gap-inner text-xs">
             <Clock className="size-3.5" aria-hidden /> {t("This week")}
           </div>
           <div className="text-lg font-semibold tabular-nums">{t("{n} h", { n: fmtH(h.week.hours) })}</div>
@@ -90,17 +90,17 @@ export function PrepCardView() {
     [Monitor, t("EHR"), p.site.ehr],
   ];
   return (
-    <Card className="border-primary/40 py-0">
+    <Card className="selected border-brand/40 py-0">
       <CardContent className="space-y-3 px-4 py-3">
         <div>
-          <div className="text-primary text-xs font-semibold tracking-wide uppercase">{t("Next shift")}</div>
+          <div className="text-primary text-xs font-semibold">{t("Next shift")}</div>
           <div className="font-medium tabular-nums">{fmtShiftWhen(locale, p)}</div>
           <div className="text-sm">
             {p.providerName}
             {p.specialty && <span className="text-muted-foreground"> · {p.specialty}</span>}
           </div>
           <div className="text-muted-foreground text-xs">{p.siteName}</div>
-          <div className="mt-1.5 flex flex-wrap gap-1.5">
+          <div className="mt-1.5 flex flex-wrap gap-inner">
             {p.precharted && <Badge variant="info">{t("Precharted")}</Badge>}
             {p.remote && <Badge variant="secondary">{t("Remote")}</Badge>}
             {p.language && <Badge variant="secondary">{t("Speaks {language}", { language: p.language })}</Badge>}
@@ -109,11 +109,11 @@ export function PrepCardView() {
           {p.postNote && <p className="text-muted-foreground mt-1 text-xs">“{p.postNote}”</p>}
         </div>
         {info.some(([, , v]) => v) && (
-          <dl className="grid gap-1.5 text-sm">
+          <dl className="grid gap-inner text-sm">
             {info
               .filter(([, , v]) => v)
               .map(([Icon, label, value]) => (
-                <div key={label} className="flex gap-2">
+                <div key={label} className="flex gap-stack">
                   <Icon className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden />
                   <dt className="sr-only">{label}</dt>
                   <dd className="min-w-0 break-words">{value}</dd>
@@ -124,7 +124,7 @@ export function PrepCardView() {
         {p.documents.length > 0 && (
           <div className="space-y-1">
             <div className="text-xs font-medium">{t("Provider preferences")}</div>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-inner">
               {p.documents.map((d) => (
                 <Button
                   key={d.id}

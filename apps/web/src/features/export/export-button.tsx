@@ -61,12 +61,12 @@ export function ExportButton(props: Props) {
         {sheetUrl && (
           <p className="text-sm" role="status">
             Sheet created.{" "}
-            <a href={sheetUrl} target="_blank" rel="noreferrer" className="text-primary inline-flex items-center gap-1 underline-offset-4 hover:underline">
+            <a href={sheetUrl} target="_blank" rel="noreferrer" className="text-primary inline-flex items-center gap-inner underline-offset-4 hover:underline">
               Open it <ExternalLink className="size-3.5" />
             </a>
           </p>
         )}
-        <DialogFooter className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <DialogFooter className="flex flex-col-reverse gap-stack sm:flex-row sm:justify-end">
           <Button variant="outline" onClick={() => run("sheets")} disabled={!!busy} aria-busy={busy === "sheets"}>
             <FileSpreadsheet /> {busy === "sheets" ? "Creating sheet…" : "Open in Google Sheets"}
           </Button>

@@ -37,7 +37,7 @@ export function AttendanceSettingsSection() {
   if (!attendance && !people) return null;
   return (
     <section className="space-y-4">
-      <h2 id="attendance" className="scroll-mt-6 text-base font-semibold">
+      <h2 id="attendance" className="scroll-mt-6 text-title-section font-semibold">
         Attendance and people
       </h2>
       {attendance && <ClockRules />}
@@ -54,7 +54,7 @@ function NumberField({ id, label, value, onChange, suffix }: { id: string; label
   return (
     <div className="space-y-1">
       <Label htmlFor={id}>{label}</Label>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-stack">
         <Input id={id} type="number" min={0} value={value} onChange={(e) => onChange(Number(e.target.value))} className="w-24" />
         <span className="text-muted-foreground text-sm">{suffix}</span>
       </div>
@@ -89,7 +89,7 @@ function ClockRules() {
             ))}
           </NativeSelect>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-group sm:grid-cols-2 lg:grid-cols-3">
           <NumberField id="att-radius" label="Counts as at the site within" value={s.radiusMeters} onChange={(n) => set({ radiusMeters: n })} suffix="meters" />
           <NumberField id="att-early" label="Can clock in early by" value={s.earlyMinutes} onChange={(n) => set({ earlyMinutes: n })} suffix="minutes" />
           <NumberField id="att-grace" label="Late after" value={s.lateGraceMinutes} onChange={(n) => set({ lateGraceMinutes: n })} suffix="minutes" />
@@ -98,7 +98,7 @@ function ClockRules() {
           <NumberField id="att-prob" label="Probation review after" value={s.probationDays} onChange={(n) => set({ probationDays: n })} suffix="days" />
           <NumberField id="att-stall" label="Onboarding stalled after" value={s.stalledDays} onChange={(n) => set({ stalledDays: n })} suffix="days in a stage" />
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-stack">
           <Switch id="att-free" checked={s.freeClockApproval} onCheckedChange={(v) => set({ freeClockApproval: v })} />
           <Label htmlFor="att-free">Clock-ins with no shift wait for approval before they count</Label>
         </div>
@@ -130,8 +130,8 @@ function TimeCodes() {
       </CardHeader>
       <CardContent className="space-y-2">
         {(q.data ?? []).map((c) => (
-          <div key={c.id} className="space-y-2 rounded-md border p-3">
-            <div className="flex flex-wrap items-end gap-2">
+          <div key={c.id} className="space-y-2 rounded-control border p-3">
+            <div className="flex flex-wrap items-end gap-stack">
               <div className="min-w-40 flex-1 space-y-1">
                 <Label htmlFor={`tc-name-${c.id}`}>Name</Label>
                 <Input id={`tc-name-${c.id}`} defaultValue={c.name} onBlur={(e) => e.target.value !== c.name && edit.mutate({ id: c.id, body: { name: e.target.value } }, onErr)} />
@@ -156,16 +156,16 @@ function TimeCodes() {
                 <Trash2 />
               </Button>
             </div>
-            <div className="flex flex-wrap items-center gap-4 text-sm">
-              <label className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-group text-sm">
+              <label className="flex items-center gap-stack">
                 <Switch checked={c.checkLocation} onCheckedChange={(v) => edit.mutate({ id: c.id, body: { checkLocation: v } }, onErr)} aria-label={`Check location for ${c.name}`} />
                 Check location
               </label>
-              <label className="flex items-center gap-2">
+              <label className="flex items-center gap-stack">
                 <Switch checked={c.active} onCheckedChange={(v) => edit.mutate({ id: c.id, body: { active: v } }, onErr)} aria-label={`${c.name} in use`} />
                 In use
               </label>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-stack">
                 <Label htmlFor={`tc-prov-${c.id}`} className="font-normal">
                   Providers
                 </Label>
@@ -227,7 +227,7 @@ function SiteLocations() {
       </CardHeader>
       <CardContent className="space-y-2">
         {(sites.data ?? []).map((s) => (
-          <div key={s.id} className="flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-sm">
+          <div key={s.id} className="flex flex-wrap items-center gap-stack rounded-control border px-3 py-2 text-sm">
             <div className="min-w-40 flex-1">
               <div className="font-medium">{s.name}</div>
               <div className="text-muted-foreground text-xs">{s.latitude != null ? `${s.latitude.toFixed(5)}, ${s.longitude?.toFixed(5)}` : "No location"}</div>
@@ -277,7 +277,7 @@ function RequirementTypes() {
       </CardHeader>
       <CardContent className="space-y-2">
         {(q.data?.types ?? []).map((t) => (
-          <div key={t.id} className="flex flex-wrap items-end gap-2 rounded-md border p-3">
+          <div key={t.id} className="flex flex-wrap items-end gap-stack rounded-control border p-3">
             <div className="min-w-40 flex-1 space-y-1">
               <Label htmlFor={`rt-name-${t.id}`}>Name</Label>
               <Input id={`rt-name-${t.id}`} defaultValue={t.name} onBlur={(e) => e.target.value !== t.name && edit.mutate({ id: t.id, body: { name: e.target.value } }, onErr)} />
@@ -297,7 +297,7 @@ function RequirementTypes() {
               <Label htmlFor={`rt-remind-${t.id}`}>Remind (days before)</Label>
               <Input id={`rt-remind-${t.id}`} type="number" min={1} defaultValue={t.remindDaysBefore} onBlur={(e) => edit.mutate({ id: t.id, body: { remindDaysBefore: Number(e.target.value) || 30 } }, onErr)} />
             </div>
-            <label className="flex items-center gap-2 pb-2 text-sm">
+            <label className="flex items-center gap-stack pb-2 text-sm">
               <Switch checked={t.requiredForStart} onCheckedChange={(v) => edit.mutate({ id: t.id, body: { requiredForStart: v } }, onErr)} aria-label={`${t.name} needed before starting`} />
               Needed to start
             </label>

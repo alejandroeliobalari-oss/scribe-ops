@@ -29,10 +29,10 @@ export function HiringTab() {
   const q = useHiring(weeks);
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <p className="text-muted-foreground max-w-2xl text-sm">
+      <div className="flex flex-wrap items-end justify-between gap-stack">
+        <p className="max-w-reading text-sm">
           Regular schedules nobody will work (no regular scribe, or theirs is leaving), plus open shifts, less trainees going solo, turned into people. Each hire must be solo by the week they're needed, so the offer goes out
-          {q.data ? ` ${q.data.settings.trainingWeeks + q.data.settings.recruitingWeeks} weeks before` : " earlier"}. Change the numbers in Settings &gt; People.
+          {q.data ? ` ${q.data.settings.trainingWeeks + q.data.settings.recruitingWeeks}\u00a0weeks before` : " earlier"}. Change the numbers in Settings &gt; People.
         </p>
         <div className="space-y-1">
           <Label htmlFor="hire-weeks">Look ahead</Label>
@@ -52,7 +52,7 @@ export function HiringTab() {
           <QueryError message="Couldn't work out hiring needs." onRetry={() => q.refetch()} />
         </Card>
       ) : (
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="grid gap-stack lg:grid-cols-2">
           {q.data.divisions.map((d) => (
             <DivisionHiring key={d.divisionId ?? "none"} d={d} />
           ))}
@@ -68,7 +68,7 @@ function DivisionHiring({ d }: { d: HiringDivision }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center justify-between gap-2 text-base">
+        <CardTitle className="flex items-center justify-between gap-stack text-base">
           {d.name}
           {d.hires ? <Badge variant={d.plan.some((p) => p.late) ? "destructive" : "warning"}>Hire {d.hires}</Badge> : <Badge variant="success">No hires needed</Badge>}
         </CardTitle>
@@ -81,11 +81,11 @@ function DivisionHiring({ d }: { d: HiringDivision }) {
         {d.plan.length > 0 && (
           <ol className="space-y-1 text-sm">
             {d.plan.map((p) => (
-              <li key={p.n} className="flex flex-wrap items-baseline gap-x-2">
+              <li key={p.n} className="flex flex-wrap items-baseline gap-x-stack">
                 <span className="font-medium">Hire {p.n}:</span>
                 <span>offer by {formatDay(p.offerBy)}</span>
                 <span className="text-muted-foreground">· start {formatDay(p.startBy)} · solo {formatDay(p.soloBy)}</span>
-                {p.late && <Badge variant="destructive">Late</Badge>}
+                {p.late && <Badge variant="late">Late</Badge>}
               </li>
             ))}
           </ol>
@@ -94,8 +94,8 @@ function DivisionHiring({ d }: { d: HiringDivision }) {
           {d.weeks.map((w) => (
             <div
               key={w.weekStart}
-              title={`Week of ${formatDay(w.weekStart)}: ${Math.round(w.gapHours)} h uncovered, ${w.traineesReady} trainees solo, ${w.hiresNeeded} to hire`}
-              className={w.hiresNeeded ? "bg-warning flex-1 rounded-sm" : "bg-muted flex-1 rounded-sm"}
+              title={`Week of ${formatDay(w.weekStart)}: ${Math.round(w.gapHours)}\u00a0h uncovered, ${w.traineesReady} trainees solo, ${w.hiresNeeded} to hire`}
+              className={w.hiresNeeded ? "bg-warning flex-1 rounded-control" : "bg-muted flex-1 rounded-control"}
               style={{ height: `${Math.max(4, (w.gapHours / peak) * 100)}%` }}
             />
           ))}
@@ -107,7 +107,7 @@ function DivisionHiring({ d }: { d: HiringDivision }) {
 }
 
 function pct(n: number | null) {
-  return n == null ? <span className="text-muted-foreground">–</span> : <span className={n < 70 ? "text-destructive" : undefined}>{n}%</span>;
+  return n == null ? <span className="text-muted-foreground">–</span> : <span className={n < 70 ? "text-warning-foreground" : undefined}>{n}%</span>;
 }
 
 function CohortTable({ rows, first }: { rows: CohortRow[]; first: string }) {
@@ -181,7 +181,7 @@ export function TrendIcon({ trend }: { trend: "up" | "down" | "flat" | null }) {
   if (!trend) return null;
   const Icon = trend === "up" ? ArrowUpRight : trend === "down" ? ArrowDownRight : ArrowRight;
   return (
-    <span className={trend === "down" ? "text-destructive inline-flex items-center gap-0.5" : trend === "up" ? "text-success inline-flex items-center gap-0.5" : "text-muted-foreground inline-flex items-center gap-0.5"}>
+    <span className={trend === "down" ? "text-warning-foreground inline-flex items-center gap-0.5" : trend === "up" ? "text-success inline-flex items-center gap-0.5" : "text-muted-foreground inline-flex items-center gap-0.5"}>
       <Icon className="size-3.5" aria-hidden />
       <span className="text-xs">{trend === "up" ? "Improving" : trend === "down" ? "Slipping" : "Steady"}</span>
     </span>
@@ -203,8 +203,8 @@ export function QualityTab() {
   const shown = filter === "below" ? below : filter === "audited" ? rows.filter((r) => r.count || r.providerRatings) : rows;
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <p className="text-muted-foreground max-w-2xl text-sm">
+      <div className="flex flex-wrap items-end justify-between gap-stack">
+        <p className="max-w-reading text-sm">
           QAA Eval scores (target {fmtScore(settings.qualityTarget, settings.qualityScale)}) and providers' ratings from their schedule link. Log a QAA Eval on the scribe's profile. Numbers and short notes only, never patient details.
         </p>
         <div className="space-y-1">
@@ -223,18 +223,18 @@ export function QualityTab() {
           </EmptyState>
         </Card>
       ) : (
-        <ul className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid gap-stack md:grid-cols-2 xl:grid-cols-3">
           {shown.map((r) => (
             <li key={r.scribeId}>
               <Card className="py-0">
                 <CardContent className="space-y-1 px-4 py-3">
-                  <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start justify-between gap-stack">
                     <Link to={`/scribes/${r.scribeId}`} className="font-medium hover:underline">
                       {r.name}
                     </Link>
                     {r.belowTarget && <Badge variant="warning">Below target</Badge>}
                   </div>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                  <div className="flex flex-wrap items-center gap-x-stack gap-y-inner text-sm">
                     <span>
                       <span className="text-muted-foreground">Average </span>
                       <span className="font-medium tabular-nums">{fmtScore(r.average, settings.qualityScale)}</span>
@@ -276,7 +276,7 @@ export function CoachingRow({ g, showScribe = true }: { g: CoachingGoalView; sho
   const update = useAct((body: Record<string, unknown>) => patch(`/api/talent/coaching/${g.id}`, body), ["scribe"]);
   const due = g.due ? DUE_BADGE[g.due] : null;
   return (
-    <li className="flex flex-wrap items-start justify-between gap-2 py-2.5">
+    <li className="flex flex-wrap items-start justify-between gap-stack py-2.5">
       <div className="min-w-0 space-y-0.5">
         {showScribe && (
           <Link to={`/scribes/${g.scribeId}`} className="text-sm font-medium hover:underline">
@@ -289,7 +289,7 @@ export function CoachingRow({ g, showScribe = true }: { g: CoachingGoalView; sho
           {g.outcome ? ` · ${g.outcome}` : ""}
         </div>
       </div>
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-inner">
         {due && <Badge variant={due.variant}>{due.label}</Badge>}
         {g.status === "open" ? (
           <>
@@ -327,7 +327,7 @@ export function CoachingTab() {
     );
   return (
     <div className="space-y-3">
-      <p className="text-muted-foreground text-sm">Open coaching goals, soonest follow-up first. You get a reminder on the day. Add goals on a scribe's profile.</p>
+      <p className="text-sm">Open coaching goals, soonest follow-up first. You get a reminder on the day. Add goals on a scribe's profile.</p>
       {!q.data.length ? (
         <Card>
           <EmptyState icon={Target} title="No open coaching goals">

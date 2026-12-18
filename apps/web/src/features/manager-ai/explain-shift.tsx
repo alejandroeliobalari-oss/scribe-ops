@@ -21,8 +21,8 @@ export function ExplainShift({ shiftId }: { shiftId: string }) {
   const events = story.data?.events ?? [];
   const shown = all ? events : events.slice(-6);
   return (
-    <section aria-label="What happened to this shift" className="space-y-2 rounded-md border p-2.5">
-      <h4 className="text-muted-foreground flex items-center gap-1.5 text-xs font-medium">
+    <section aria-label="What happened to this shift" className="space-y-2 rounded-control border p-2.5">
+      <h4 className="text-muted-foreground flex items-center gap-inner text-xs font-medium">
         <History className="size-3.5" /> What happened to this shift
       </h4>
       {story.isPending ? (
@@ -36,7 +36,7 @@ export function ExplainShift({ shiftId }: { shiftId: string }) {
         <>
           <p className="text-sm">{story.data!.summary}</p>
           {story.data!.byAi && (
-            <p className="text-muted-foreground flex items-center gap-1 text-[0.6875rem]">
+            <p className="text-muted-foreground flex items-center gap-inner text-xs">
               <Sparkles className="size-3" aria-hidden /> Worded by AI from the events below.
             </p>
           )}

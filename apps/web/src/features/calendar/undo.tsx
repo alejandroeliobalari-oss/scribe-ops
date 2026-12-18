@@ -69,13 +69,13 @@ export function UndoProvider({ children }: { children: React.ReactNode }) {
     <UndoContext.Provider value={offer}>
       {children}
       {pending && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-40 flex justify-center px-4 md:bottom-6">
-          <div role="status" className="bg-foreground text-background pointer-events-auto flex items-center gap-3 rounded-lg py-1.5 pr-1.5 pl-4 text-sm shadow-lg">
+        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-dialog flex justify-center px-4 md:bottom-6">
+          <div role="status" className="bg-foreground text-background pointer-events-auto flex items-center gap-stack rounded-card py-1.5 pr-1.5 pl-4 text-sm shadow-lg">
             <span>{pending.message}</span>
             <Button size="sm" variant="secondary" loading={busy} onClick={() => void run()} title="Undo (Ctrl+Z)">
               <Undo2 /> Undo
             </Button>
-            <button type="button" onClick={() => setPending(null)} className="hover:bg-background/15 inline-flex size-7 items-center justify-center rounded-md">
+            <button type="button" onClick={() => setPending(null)} className="hover:bg-background/15 inline-flex size-7 items-center justify-center rounded-control">
               <X className="size-3.5" />
               <span className="sr-only">Dismiss</span>
             </button>

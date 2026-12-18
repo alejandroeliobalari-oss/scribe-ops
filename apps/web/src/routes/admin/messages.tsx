@@ -136,9 +136,9 @@ function SegmentPicker({ value, onChange }: { value: Segment; onChange: (s: Segm
         ))}
       </NativeSelect>
       {value.kind === "site" && (
-        <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+        <div className="flex flex-wrap gap-x-group gap-y-inner">
           {(sites.data ?? []).map((s) => (
-            <label key={s.id} className="flex items-center gap-2 text-sm">
+            <label key={s.id} className="flex items-center gap-stack text-sm">
               <Checkbox checked={value.siteIds.includes(s.id)} onChange={() => onChange({ kind: "site", siteIds: toggle(value.siteIds, s.id) })} />
               {s.name}
             </label>
@@ -146,14 +146,14 @@ function SegmentPicker({ value, onChange }: { value: Segment; onChange: (s: Segm
         </div>
       )}
       {value.kind === "division" && (
-        <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+        <div className="flex flex-wrap gap-x-group gap-y-inner">
           {mine.map((d) => (
-            <label key={d.id} className="flex items-center gap-2 text-sm">
+            <label key={d.id} className="flex items-center gap-stack text-sm">
               <Checkbox checked={value.divisionIds.includes(d.id)} onChange={() => onChange({ kind: "division", divisionIds: toggle(value.divisionIds, d.id) })} />
               {d.name}
             </label>
           ))}
-          {!mine.length && <p className="text-muted-foreground text-sm">No divisions yet.</p>}
+          {!mine.length && <p className="text-sm">No divisions yet.</p>}
         </div>
       )}
       {value.kind === "departing" && (
@@ -180,10 +180,10 @@ function SegmentReach({ segment }: { segment: Segment }) {
     queryFn: () => post<SegmentPreview>("/api/messages/segments/preview", { segment }),
     enabled: segmentReady(segment),
   });
-  if (!segmentReady(segment)) return <p className="text-muted-foreground text-sm">Pick at least one.</p>;
-  if (!q.data) return <p className="text-muted-foreground text-sm">Counting…</p>;
+  if (!segmentReady(segment)) return <p className="text-sm">Pick at least one.</p>;
+  if (!q.data) return <p className="text-sm">Counting…</p>;
   return (
-    <p className="text-muted-foreground text-sm" aria-live="polite">
+    <p className="text-sm" aria-live="polite">
       <Users className="mr-1 inline size-3.5" />
       {q.data.count} scribe{q.data.count === 1 ? "" : "s"}
       {q.data.sample.length > 0 && `: ${q.data.sample.join(", ")}${q.data.count > q.data.sample.length ? "…" : ""}`}
@@ -217,9 +217,9 @@ function NoticesTab() {
           A notice shows at the top of each scribe's portal until they read it, and goes out as a notification too.
         </EmptyState>
       ) : (
-        <ul className="divide-y rounded-lg border">
+        <ul className="divide-y rounded-card border">
           {active.map((n) => (
-            <li key={n.id} className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center">
+            <li key={n.id} className="flex flex-col gap-stack p-3 sm:flex-row sm:items-center">
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium">{n.title}</p>
                 <p className="text-muted-foreground text-xs">
@@ -302,7 +302,7 @@ function NewNotice({ onDone }: { onDone: () => void }) {
           <p className="text-muted-foreground text-xs">Scribes see a link to it under the notice. Add documents on the Scribe portal page.</p>
         </div>
       )}
-      <label className="flex items-center gap-2 text-sm">
+      <label className="flex items-center gap-stack text-sm">
         <Switch checked={requireAck} onCheckedChange={setRequireAck} aria-label="Scribes must acknowledge" />
         Scribes must tap "I've read this"
       </label>
@@ -344,14 +344,14 @@ function AckList({ notice, onClose }: { notice: NoticeView; onClose: () => void 
           {notice.acknowledged} of {notice.recipients} acknowledged · {notice.audience}
         </DialogDescription>
       </DialogHeader>
-      <p className="bg-muted/50 max-h-32 overflow-y-auto rounded-md p-3 text-sm whitespace-pre-wrap">{notice.body}</p>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <p className="bg-muted/50 max-h-32 overflow-y-auto rounded-control p-3 text-sm whitespace-pre-wrap">{notice.body}</p>
+      <div className="grid gap-group sm:grid-cols-2">
         <div>
-          <h3 className="mb-1 text-sm font-medium">Hasn't acknowledged ({pending.length})</h3>
+          <h3 className="mb-1 text-title-card font-semibold">Hasn't acknowledged ({pending.length})</h3>
           <ul className="text-sm">{pending.map((p) => <li key={p.scribeId}>{p.name}</li>)}</ul>
         </div>
         <div>
-          <h3 className="mb-1 text-sm font-medium">Acknowledged ({q.data?.acknowledged.length ?? 0})</h3>
+          <h3 className="mb-1 text-title-card font-semibold">Acknowledged ({q.data?.acknowledged.length ?? 0})</h3>
           <ul className="text-muted-foreground text-sm">
             {(q.data?.acknowledged ?? []).map((p) => (
               <li key={p.scribeId}>
@@ -403,7 +403,7 @@ function SendTab() {
   });
   const count = preview.data?.count ?? 0;
   return (
-    <section className="max-w-2xl space-y-4">
+    <section className="max-w-form space-y-4">
       <SectionHeader title="Email scribes" description="One email to each scribe in a group, from your Gmail, to their personal email. Up to 40 at a time." />
       <NoPatientInfo />
       <SegmentPicker value={segment} onChange={setSegment} />
@@ -451,9 +451,9 @@ function RemindersTab() {
           Handy for posting open shifts at 7 am without being up at 7 am.
         </EmptyState>
       ) : (
-        <ul className="divide-y rounded-lg border">
+        <ul className="divide-y rounded-card border">
           {q.data.map((r) => (
-            <li key={r.id} className="flex items-center gap-3 p-3">
+            <li key={r.id} className="flex items-center gap-stack p-3">
               <AlarmClock className="text-muted-foreground size-4" />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium">
@@ -497,9 +497,9 @@ function DeliveryTab({ q }: { q: ReturnType<typeof useQuery<DeliveryProblem[]>> 
           Bounced and failed emails show up here so a wrong address doesn't hide for months.
         </EmptyState>
       ) : (
-        <ul className="divide-y rounded-lg border">
+        <ul className="divide-y rounded-card border">
           {q.data.map((p) => (
-            <li key={p.id} className="flex flex-col gap-1 p-3 sm:flex-row sm:items-center sm:gap-3">
+            <li key={p.id} className="flex flex-col gap-inner p-3 sm:flex-row sm:items-center sm:gap-stack">
               <Badge variant={STATUS[p.status].variant} className="w-fit">
                 {STATUS[p.status].label}
               </Badge>
@@ -554,9 +554,9 @@ function ContactsTab() {
           Add the manager for each site so they know who's coming.
         </EmptyState>
       ) : (
-        <ul className="divide-y rounded-lg border">
+        <ul className="divide-y rounded-card border">
           {q.data.map((c) => (
-            <li key={c.id} className="flex items-center gap-3 p-3">
+            <li key={c.id} className="flex items-center gap-stack p-3">
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium">
                   {c.name}
@@ -639,7 +639,7 @@ function ContactForm({ contact, onDone }: { contact: ClinicContact | null; onDon
           ))}
         </NativeSelect>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-stack sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="cc-name">Name</Label>
           <Input id="cc-name" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} required maxLength={120} />
@@ -657,7 +657,7 @@ function ContactForm({ contact, onDone }: { contact: ClinicContact | null; onDon
           <Input id="cc-phone" type="tel" value={v.phone ?? ""} onChange={(e) => setV({ ...v, phone: e.target.value })} />
         </div>
       </div>
-      <label className="flex items-center gap-2 text-sm">
+      <label className="flex items-center gap-stack text-sm">
         <Switch checked={v.notifyCoverage && !!v.email?.trim()} onCheckedChange={(x) => setV({ ...v, notifyCoverage: x })} aria-label="Coverage emails" disabled={!v.email?.trim()} />
         Email them when coverage changes in the next 7 days
       </label>

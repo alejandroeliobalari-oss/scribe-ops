@@ -26,8 +26,8 @@ export function ShiftCard({ shift: s, scribe }: { shift: ChatShiftCard; scribe: 
   const locale = useLocale();
   const live = s.state === "open" || s.state === "posted";
   return (
-    <div className={cn("bg-card text-card-foreground w-full max-w-sm rounded-lg border p-3", !live && "opacity-75")}>
-      <div className="flex items-center gap-1.5 text-xs font-medium">
+    <div className={cn("bg-card text-card-foreground w-full max-w-sm rounded-card border p-3", !live && "opacity-75")}>
+      <div className="flex items-center gap-inner text-xs font-medium">
         <Megaphone className={cn("size-3.5", live ? "text-primary" : "text-muted-foreground")} aria-hidden />
         <span className={live ? "text-primary" : "text-muted-foreground"}>{t(STATE_LABEL[s.state])}</span>
         {s.postedByName && live && <span className="text-muted-foreground">· {t("by {name}", { name: s.postedByName })}</span>}
@@ -37,7 +37,7 @@ export function ShiftCard({ shift: s, scribe }: { shift: ChatShiftCard; scribe: 
         {s.providerName} · {s.siteName}
       </p>
       {(s.incentiveCents || s.precharted) && live ? (
-        <div className="mt-2 flex flex-wrap gap-1.5">
+        <div className="mt-2 flex flex-wrap gap-inner">
           {!!s.incentiveCents && (
             <Badge variant="success">
               <BadgeDollarSign /> {t("${amount} bonus", { amount: (s.incentiveCents / 100).toFixed(s.incentiveCents % 100 ? 2 : 0) })}
@@ -51,7 +51,7 @@ export function ShiftCard({ shift: s, scribe }: { shift: ChatShiftCard; scribe: 
         </div>
       ) : null}
       {live && (
-        <div className="mt-3 flex items-center justify-end gap-2">
+        <div className="mt-3 flex items-center justify-end gap-stack">
           {s.mine ? (
             <span className="text-muted-foreground text-xs">{t("This is your shift.")}</span>
           ) : scribe ? (

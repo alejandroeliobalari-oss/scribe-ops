@@ -16,7 +16,7 @@ import { errText, pct, useReview } from "@/features/client-reports/api";
 
 const monthName = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" });
 const day = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-const hoursText = (h: number | null) => (h === null ? "—" : h < 48 ? `${h} h` : `${Math.round(h / 24)} days`);
+const hoursText = (h: number | null) => (h === null ? "—" : h < 48 ? `${h}\u00a0h` : `${Math.round(h / 24)}\u00a0days`);
 
 export function BusinessReviewPage() {
   const { clientId } = useParams();
@@ -29,7 +29,7 @@ export function BusinessReviewPage() {
 
   return (
     <div className="bg-background min-h-svh">
-      <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2 px-4 pt-4 print:hidden">
+      <div className="mx-auto flex max-w-page flex-wrap items-center justify-between gap-stack px-4 pt-4 print:hidden">
         <Button asChild variant="ghost" size="sm">
           <Link to="/reports?tab=review">
             <ArrowLeft /> Back to Reports
@@ -39,16 +39,16 @@ export function BusinessReviewPage() {
           <Printer /> Print or save as PDF
         </Button>
       </div>
-      <main className="mx-auto max-w-4xl space-y-6 px-4 py-6 print:max-w-none print:p-0 sm:px-8">
+      <main className="mx-auto max-w-page space-y-6 px-4 py-6 print:max-w-none print:p-0 sm:px-8">
         {review.isError && <QueryError message={errText(review.error)} onRetry={() => review.refetch()} />}
         {review.isPending && <Skeleton className="h-96" />}
         {r && (
           <>
-            <header className="flex items-start justify-between gap-4 border-b pb-4">
+            <header className="flex items-start justify-between gap-group border-b pb-4">
               <div>
-                <p className="text-muted-foreground text-sm">Quarterly business review · {quarterLabel(r.quarter)}</p>
-                <h1 className="text-2xl font-semibold tracking-tight">{r.client.name}</h1>
-                <p className="text-muted-foreground mt-1 text-sm">
+                <p className="text-sm">Quarterly business review · {quarterLabel(r.quarter)}</p>
+                <h1 className="text-title-page font-semibold">{r.client.name}</h1>
+                <p className="mt-1 text-sm">
                   {day(r.range.from)} to {day(r.range.to)}, {r.range.to.slice(0, 4)} · {r.sites.length} {r.sites.length === 1 ? "site" : "sites"}: {r.sites.map((s) => s.name).join(", ") || "none yet"}
                 </p>
               </div>
@@ -57,7 +57,7 @@ export function BusinessReviewPage() {
 
             <section aria-labelledby="qbr-headline" className="space-y-2">
               <h2 id="qbr-headline" className="sr-only">Headline numbers</h2>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 print:grid-cols-4">
+              <div className="grid grid-cols-2 gap-stack sm:grid-cols-4 print:grid-cols-4">
                 <Tile label="Coverage" value={pct(r.totals.coverage)} detail={`${r.totals.covered} of ${r.totals.shifts} shifts had a scribe`} change={points(r.totals.coverage, r.previous.coverage)} />
                 <Tile label="Fill rate" value={pct(r.totals.fillRate)} detail={`${r.totals.filledOpenShifts} of ${r.totals.openShifts} open shifts filled`} change={points(r.totals.fillRate, r.previous.fillRate)} />
                 <Tile label="Time to fill" value={hoursText(r.totals.medianTimeToFillHours)} detail="Median, open to filled" change={hoursChange(r.totals, r.previous)} />
@@ -68,13 +68,13 @@ export function BusinessReviewPage() {
 
             <section aria-labelledby="qbr-months" className="space-y-2">
               <h2 id="qbr-months" className="font-semibold">Coverage by month</h2>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-3 gap-stack">
                 {r.months.map((m) => (
-                  <div key={m.month} className="rounded-lg border p-3">
+                  <div key={m.month} className="rounded-card border p-3">
                     <div className="text-muted-foreground text-xs">{monthName(m.month)}</div>
                     <div className="text-xl font-semibold tabular-nums">{pct(m.coverage)}</div>
-                    <div className="bg-muted mt-1.5 h-1.5 rounded-full" aria-hidden>
-                      <div className="bg-primary h-1.5 rounded-full" style={{ width: `${Math.round((m.coverage ?? 0) * 100)}%` }} />
+                    <div className="bg-muted mt-1.5 h-1.5 rounded-pill" aria-hidden>
+                      <div className="bg-primary h-1.5 rounded-pill" style={{ width: `${Math.round((m.coverage ?? 0) * 100)}%` }} />
                     </div>
                     <div className="text-muted-foreground mt-1 text-xs tabular-nums">
                       {m.covered} of {m.shifts} shifts
@@ -143,7 +143,7 @@ function hoursChange(now: ReviewTotals, before: ReviewTotals): { text: string; g
 
 function Tile({ label, value, detail, change }: { label: string; value: string; detail: string; change?: { text: string; good: boolean } | null }) {
   return (
-    <div className="rounded-lg border p-3">
+    <div className="rounded-card border p-3">
       <div className="text-muted-foreground text-xs">{label}</div>
       <div className="text-2xl font-semibold tracking-tight tabular-nums">{value}</div>
       <div className="text-muted-foreground text-xs">{detail}</div>
@@ -153,7 +153,7 @@ function Tile({ label, value, detail, change }: { label: string; value: string; 
 }
 
 function SimpleTable({ head, rows, empty }: { head: string[]; rows: string[][]; empty?: string }) {
-  if (!rows.length) return <p className="text-muted-foreground text-sm">{empty ?? "Nothing to show."}</p>;
+  if (!rows.length) return <p className="text-sm">{empty ?? "Nothing to show."}</p>;
   return (
     <table className="w-full text-sm">
       <thead>

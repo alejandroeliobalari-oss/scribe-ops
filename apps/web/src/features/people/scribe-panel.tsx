@@ -44,7 +44,7 @@ export function ScribePeoplePanel({ scribeId }: { scribeId: string }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
+        <CardTitle className="flex items-center gap-stack">
           People
           {q.data.risk.level !== "none" && (
             <Badge variant={q.data.risk.level === "high" ? "destructive" : "warning"}>
@@ -91,7 +91,7 @@ function Basics({ scribeId, employeeId, skills }: { scribeId: string; employeeId
       </div>
       <div className="space-y-1.5">
         <div className="text-sm font-medium">Skills and specialties</div>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-inner">
           {tags.length === 0 && <span className="text-muted-foreground text-sm">None yet.</span>}
           {tags.map((t) => (
             <Badge key={t} variant="secondary">
@@ -106,7 +106,7 @@ function Basics({ scribeId, employeeId, skills }: { scribeId: string; employeeId
         </div>
         {canEdit && (
           <form
-            className="flex gap-2"
+            className="flex gap-stack"
             onSubmit={(e) => {
               e.preventDefault();
               const v = draft.trim();
@@ -136,7 +136,7 @@ function Onboarding({ scribeId, stage, since }: { scribeId: string; stage: Onboa
   return (
     <section className="space-y-1">
       <Label htmlFor={`stage-${scribeId}`}>Onboarding</Label>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-stack">
         <NativeSelect
           id={`stage-${scribeId}`}
           value={stage ?? ""}
@@ -164,7 +164,7 @@ function Probation({ scribeId, on, reason, reviewOn }: { scribeId: string; on: b
   const save = useAct((body: { onProbation: boolean; reason?: string | null; reviewOn?: string | null }) => put<{ reviewOn: string | null }>(`/api/people/scribes/${scribeId}/probation`, body), ["scribe"]);
   return (
     <section className="space-y-2">
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-stack">
         <Switch
           id={`prob-${scribeId}`}
           checked={on}
@@ -182,7 +182,7 @@ function Probation({ scribeId, on, reason, reviewOn }: { scribeId: string; on: b
       {on && (
         <div className="space-y-2">
           <NoPatientInfo value={why} />
-          <div className="flex flex-wrap items-end gap-2">
+          <div className="flex flex-wrap items-end gap-stack">
             <div className="min-w-56 flex-1 space-y-1">
               <Label htmlFor={`prob-why-${scribeId}`}>Reason</Label>
               <Input id={`prob-why-${scribeId}`} value={why} maxLength={200} disabled={!canEdit} onChange={(e) => setWhy(e.target.value)} />
@@ -211,9 +211,9 @@ function Requirements({ scribeId, rows }: { scribeId: string; rows: { typeId: st
     <section className="space-y-2">
       <div className="text-sm font-medium">Requirements</div>
       <p className="text-muted-foreground text-xs">Dates only. Never results or health details.</p>
-      <div className="divide-y rounded-md border">
+      <div className="divide-y rounded-control border">
         {rows.map((r) => (
-          <div key={r.typeId} className="flex flex-wrap items-center gap-2 px-3 py-2">
+          <div key={r.typeId} className="flex flex-wrap items-center gap-stack px-3 py-2">
             <div className="min-w-32 flex-1 text-sm">{r.name}</div>
             <Badge variant={REQ_VARIANT[r.state]}>{REQUIREMENT_STATE_LABELS[r.state]}</Badge>
             <Label className="sr-only" htmlFor={`rq-${scribeId}-${r.typeId}`}>
@@ -252,7 +252,7 @@ function Notes({ scribeId, notes }: { scribeId: string; notes: { id: string; bod
       </Button>
       <ul className="space-y-2">
         {notes.map((n) => (
-          <li key={n.id} className="bg-muted/40 rounded-md px-3 py-2 text-sm">
+          <li key={n.id} className="bg-muted/40 rounded-control px-3 py-2 text-sm">
             <div className="whitespace-pre-wrap">{n.body}</div>
             <div className="text-muted-foreground mt-1 flex items-center justify-between text-xs">
               <span>

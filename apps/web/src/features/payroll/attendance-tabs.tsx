@@ -37,7 +37,7 @@ export function PayPeriodCloseView() {
   const closed = cutoff.getTime() < Date.now();
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-stack">
         <Button size="sm" variant="outline" onClick={() => setDate(addDaysIso(period.start, -1))}>
           Previous period
         </Button>
@@ -54,10 +54,10 @@ export function PayPeriodCloseView() {
           Next period
         </Button>
       </div>
-      <p className="text-muted-foreground text-sm">
+      <p className="text-sm">
         Before the cutoff, clear what's waiting so payroll is right. Reminders go out the morning before and the morning of the cutoff to anyone with items left.
       </p>
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid gap-stack md:grid-cols-2">
         {groups.map((g) => (
           <GroupCard key={g.userId ?? "senior"} g={g} periodEnd={period.end} mine={g.userId === me.userId || (g.userId === null && me.divisionIds === null)} />
         ))}
@@ -65,10 +65,10 @@ export function PayPeriodCloseView() {
       {punches.length > 0 && (
         <Card className="py-0">
           <CardContent className="px-4 py-3">
-            <h3 className="mb-2 text-sm font-semibold">Missing punches to fix</h3>
+            <h3 className="mb-2 text-title-card font-semibold">Missing punches to fix</h3>
             <ul className="divide-y text-sm">
               {punches.map((p) => (
-                <li key={p.shiftId} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <li key={p.shiftId} className="flex flex-wrap items-center justify-between gap-stack py-2">
                   <div>
                     <div className="font-medium">{p.scribeName}</div>
                     <div className="text-muted-foreground text-xs tabular-nums">
@@ -100,7 +100,7 @@ function GroupCard({ g, periodEnd, mine }: { g: CloseChecklistGroup; periodEnd: 
   return (
     <Card className="py-0">
       <CardContent className="space-y-2 px-4 py-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-stack">
           <div>
             <div className="font-medium">{g.name}</div>
             {g.divisions.length > 0 && <div className="text-muted-foreground text-xs">{g.divisions.join(", ")}</div>}
@@ -169,7 +169,7 @@ export function PointsView() {
     );
   return (
     <div className="space-y-3">
-      <p className="text-muted-foreground text-sm">
+      <p className="text-sm">
         Late {policy.pointsLate} · No-show {policy.pointsNoShow} · Call-out {policy.pointsCallOut}. Points roll off after {policy.pointsRollOffMonths} months
         {policy.pointsAlertAt > 0 ? `; senior managers are told at ${policy.pointsAlertAt}` : ""}. Excused absences don't count.
       </p>
@@ -182,9 +182,9 @@ export function PointsView() {
           <ul className="divide-y">
             {scribes.map((s) => (
               <li key={s.scribeId} className="px-4 py-2">
-                <button type="button" className="flex w-full items-center justify-between gap-2 text-left" aria-expanded={open === s.scribeId} onClick={() => setOpen(open === s.scribeId ? null : s.scribeId)}>
+                <button type="button" className="flex w-full items-center justify-between gap-stack text-left" aria-expanded={open === s.scribeId} onClick={() => setOpen(open === s.scribeId ? null : s.scribeId)}>
                   <span className="font-medium">{s.scribeName}</span>
-                  <span className="flex items-center gap-2">
+                  <span className="flex items-center gap-stack">
                     <span className="text-muted-foreground text-xs">{plural(s.lines.length, "occurrence")}</span>
                     <Badge variant={s.overLimit ? "destructive" : "secondary"} className="tabular-nums">
                       {s.total} pts
@@ -194,7 +194,7 @@ export function PointsView() {
                 {open === s.scribeId && (
                   <ul className="mt-2 space-y-1 text-sm">
                     {s.lines.map((l, i) => (
-                      <li key={i} className="flex flex-wrap justify-between gap-2">
+                      <li key={i} className="flex flex-wrap justify-between gap-stack">
                         <span>
                           <span className="tabular-nums">{formatDay(l.date)}</span> · {POINT_KIND_LABELS[l.kind]} <span className="text-muted-foreground text-xs">{l.label}</span>
                         </span>

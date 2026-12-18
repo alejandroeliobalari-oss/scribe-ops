@@ -59,7 +59,7 @@ export function SuggestChangeButton({ target, size = "default", variant = "outli
       </Button>
       <Dialog open={open} onOpenChange={setOpen} aria-labelledby="cr-title">
         <form
-          className="grid gap-4"
+          className="grid gap-group"
           onSubmit={(e) => {
             e.preventDefault();
             if (details.trim()) send.mutate();
@@ -69,7 +69,7 @@ export function SuggestChangeButton({ target, size = "default", variant = "outli
             <DialogTitle id="cr-title">{name ? `Suggest a change to ${name}` : "Suggest a change"}</DialogTitle>
             <DialogDescription>Only senior roles edit sites, providers and scribes. Your note becomes a task for them.</DialogDescription>
           </DialogHeader>
-          <div className="grid gap-1.5">
+          <div className="grid gap-inner">
             <Label htmlFor="cr-details">What changed?</Label>
             <Textarea id="cr-details" autoFocus rows={4} placeholder={PLACEHOLDER[target.about]} value={details} onChange={(e) => setDetails(e.target.value)} />
           </div>

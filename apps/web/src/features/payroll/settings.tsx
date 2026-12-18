@@ -26,7 +26,7 @@ function Num({ id, label, value, onChange, suffix, step = 1 }: { id: string; lab
   return (
     <div className="space-y-1">
       <Label htmlFor={id}>{label}</Label>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-stack">
         <Input id={id} type="number" min={0} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} className="w-24" />
         <span className="text-muted-foreground text-sm">{suffix}</span>
       </div>
@@ -64,13 +64,13 @@ export function AttendancePolicyCard() {
           <p className="text-muted-foreground text-xs">Flagged clock-ins show as Early on Attendance. Hours still count from the clock-in, so check them before payroll.</p>
         </div>
         <Num id="pol-nudge" label="Ask a scribe still clocked in after the shift ends" value={p.clockOutNudgeMinutes} onChange={(n) => set({ clockOutNudgeMinutes: n })} suffix="minutes after" />
-        <div className="space-y-3 rounded-lg border p-3">
-          <div className="flex items-center gap-2">
+        <div className="space-y-3 rounded-card border p-3">
+          <div className="flex items-center gap-stack">
             <Switch id="pol-points" checked={p.pointsEnabled} onCheckedChange={(v) => set({ pointsEnabled: v })} />
             <Label htmlFor="pol-points">Use attendance points</Label>
           </div>
           {p.pointsEnabled && (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-group sm:grid-cols-2 lg:grid-cols-3">
               <Num id="pol-late" label="Late" value={p.pointsLate} onChange={(n) => set({ pointsLate: n })} suffix="points" step={0.5} />
               <Num id="pol-noshow" label="No-show" value={p.pointsNoShow} onChange={(n) => set({ pointsNoShow: n })} suffix="points" step={0.5} />
               <Num id="pol-callout" label="Call-out" value={p.pointsCallOut} onChange={(n) => set({ pointsCallOut: n })} suffix="points" step={0.5} />
@@ -109,7 +109,7 @@ export function PayHolidaysCard() {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-stack">
           <Button size="sm" variant="outline" onClick={() => setYear(year - 1)}>
             {year - 1}
           </Button>
@@ -127,9 +127,9 @@ export function PayHolidaysCard() {
           </Button>
         </div>
         {list.length ? (
-          <ul className="divide-y rounded-lg border">
+          <ul className="divide-y rounded-card border">
             {list.map((h) => (
-              <li key={h.id} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
+              <li key={h.id} className="flex items-center justify-between gap-stack px-3 py-2 text-sm">
                 <span>
                   <span className="tabular-nums">{formatDay(h.date)}</span> · {h.name}
                 </span>
@@ -140,10 +140,10 @@ export function PayHolidaysCard() {
             ))}
           </ul>
         ) : (
-          <p className="text-muted-foreground text-sm">No pay holidays in {year} yet.</p>
+          <p className="text-sm">No pay holidays in {year} yet.</p>
         )}
         <form
-          className="flex flex-wrap items-end gap-2"
+          className="flex flex-wrap items-end gap-stack"
           onSubmit={(e) => {
             e.preventDefault();
             if (!date || !name.trim()) return;

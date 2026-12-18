@@ -61,8 +61,8 @@ function NewTaskForm() {
         if (title.trim()) create.mutate();
       }}
     >
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="grid min-w-0 flex-1 basis-60 gap-1.5 sm:max-w-md">
+      <div className="flex flex-wrap items-end gap-stack">
+        <div className="grid min-w-0 flex-1 basis-60 gap-inner sm:max-w-md">
           <Label htmlFor="task-title" className="sr-only">New task</Label>
           <Input
             id="task-title"
@@ -73,14 +73,14 @@ function NewTaskForm() {
             onKeyDown={(e) => e.key === "Escape" && !title && setOpen(false)}
           />
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-inner">
           <Label htmlFor="task-due" className="text-muted-foreground font-normal">Due</Label>
           <Input id="task-due" type="date" value={due} min={todayIso()} onChange={(e) => setDue(e.target.value)} className="w-40" />
         </div>
         <Button type="submit" disabled={!title.trim()} loading={create.isPending}>Add task</Button>
       </div>
       {open && (
-        <div className="max-w-xl space-y-2">
+        <div className="max-w-form space-y-2">
           <NoPatientInfo value={`${title}\n${details}`} />
           <div className="relative">
             <Textarea
@@ -115,7 +115,7 @@ function TaskRow({ t }: { t: TaskView }) {
   const links = [t.providerName, t.scribeName].filter(Boolean).join(" · ");
 
   return (
-    <div className="flex items-start gap-3 px-4 py-3">
+    <div className="flex items-start gap-stack px-4 py-3">
       {t.status === "open" ? (
         <Button variant="outline" size="icon-sm" className="shrink-0" aria-label={`Complete ${t.title}`} onClick={() => update.mutate("done")}>
           <Check />
@@ -126,7 +126,7 @@ function TaskRow({ t }: { t: TaskView }) {
         </Button>
       )}
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-stack">
           <span className={t.status === "open" ? "font-medium" : t.status === "done" ? "text-muted-foreground line-through" : "text-muted-foreground"}>{t.title}</span>
           {t.source === "email" && (
             <Badge variant="outline">
@@ -145,12 +145,12 @@ function TaskRow({ t }: { t: TaskView }) {
           )}
           {t.dueDate && <Badge variant={overdue ? "warning" : "secondary"}>{overdue ? "Overdue since" : "Due"} {formatDate(t.dueDate)}</Badge>}
         </div>
-        {t.details && <p className="text-muted-foreground mt-0.5 text-sm whitespace-pre-line">{t.details}</p>}
+        {t.details && <p className="mt-0.5 text-sm whitespace-pre-line">{t.details}</p>}
         {t.source === "whatsapp" && <ReplyDraftButton taskId={t.id} />}
-        <div className="text-muted-foreground mt-0.5 flex flex-wrap gap-3 text-xs">
+        <div className="text-muted-foreground mt-0.5 flex flex-wrap gap-stack text-xs">
           {links && <span>{links}</span>}
           {t.gmailMessageId && (
-            <a className="text-primary inline-flex items-center gap-1 hover:underline" href={`https://mail.google.com/mail/u/0/#all/${t.gmailMessageId}`} target="_blank" rel="noreferrer">
+            <a className="text-primary inline-flex items-center gap-inner hover:underline" href={`https://mail.google.com/mail/u/0/#all/${t.gmailMessageId}`} target="_blank" rel="noreferrer">
               Open email <ExternalLink className="size-3" />
             </a>
           )}

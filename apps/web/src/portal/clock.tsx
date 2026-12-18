@@ -43,9 +43,9 @@ export function ClockCard() {
   const openFree = free.find((f) => !f.clockOutAt);
   if (!shown) return null;
   return (
-    <Card ref={card} id="clock" tabIndex={-1} className="border-primary/40 scroll-mt-20 py-0 outline-none">
+    <Card ref={card} id="clock" tabIndex={-1} className="border-brand/40 scroll-mt-20 py-0 outline-none">
       <CardContent className="space-y-3 px-4 py-3">
-        <div className="flex items-center gap-2 text-sm font-semibold">
+        <div className="flex items-center gap-stack text-sm font-semibold">
           <Clock className="text-primary size-4" aria-hidden /> {t("Clock in and out")}
         </div>
         {shifts.map((s) => (
@@ -107,7 +107,7 @@ function ShiftClock({ s }: { s: PortalClockShift }) {
   };
   const time = (iso: string) => fmtTime(locale, iso, s.timezone);
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="flex flex-wrap items-center justify-between gap-stack">
       <div className="min-w-0 text-sm">
         <div className="font-medium tabular-nums">
           {time(s.startsAt)} – {time(s.endsAt)} · {s.providerName}
@@ -122,13 +122,13 @@ function ShiftClock({ s }: { s: PortalClockShift }) {
           <div className="text-warning-foreground text-xs">{t("This is earlier than usual, so your chief scribe will see it flagged as early.")}</div>
         )}
         {s.siteHasLocation && !s.clockOutAt && (
-          <div className="text-muted-foreground flex items-center gap-1 text-xs">
+          <div className="text-muted-foreground flex items-center gap-inner text-xs">
             <MapPin className="size-3" aria-hidden /> {t("Your location is checked once when you tap.")}
           </div>
         )}
       </div>
       {s.clockOutAt ? (
-        <Badge variant="success">{t("Done")}</Badge>
+        <Badge variant="done">{t("Done")}</Badge>
       ) : s.clockInAt ? (
         <Button size="sm" variant="outline" disabled={act.isPending || locating} onClick={() => tap("out")}>
           <LogOut /> {t("Clock out")}
@@ -156,7 +156,7 @@ function FreeIn({ divided }: { divided: boolean }) {
   return (
     <div className={divided ? "space-y-2 border-t pt-3" : "space-y-2"}>
       <div className="text-xs font-medium">{t("Clock in for something else")}</div>
-      <div className="flex flex-wrap items-end gap-2">
+      <div className="flex flex-wrap items-end gap-stack">
         <div className="max-w-full space-y-1">
           <Label htmlFor="free-code" className="sr-only">
             {t("What for")}
