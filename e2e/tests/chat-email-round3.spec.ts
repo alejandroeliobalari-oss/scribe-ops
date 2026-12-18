@@ -90,8 +90,8 @@ test("broadcasts preview a notice on a phone and track who read it", async ({ pa
 test("templates show details as chips, a real preview and how often each went out", async ({ page }) => {
   await signIn(page, ADMIN);
   await page.goto("/templates");
-  await expect(page.getByRole("button", { name: /Provider Notice: scribe changed/ })).toContainText(/On|Off/);
-  await expect(page.getByRole("button", { name: /Provider Notice: scribe changed/ })).toContainText(/Not sent yet|Last sent/);
+  await expect(page.getByRole("button", { name: /Provider notice: scribe changed/ })).toContainText(/On|Off/);
+  await expect(page.getByRole("button", { name: /Provider notice: scribe changed/ })).toContainText(/Not sent yet|Last sent/);
   const body = page.getByRole("textbox", { name: "Body" });
   await expect(body.locator("[data-key='provider.name']").first()).toHaveText("Provider name");
   await expect(body).not.toContainText("{{");
