@@ -1,12 +1,12 @@
 import { Hono } from "hono";
-import { permissionsOf, type Me } from "@scribe-ops/shared";
-import { idleLimitMs, requireUser } from "../auth/session";
+import { isManager, permissionsOf, type Me } from "@scribe-ops/shared";
+import { idleLimitMs, requireSignedIn } from "../auth/session";
 import { flagsFor } from "../ops/flags";
 import type { AppEnv } from "../env";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "../db/client";
 
-export const meRoutes = new Hono<AppEnv>().get("/", requireUser(), async (c) => {
+export const meRoutes = new Hono<AppEnv>().get("/", requireSignedIn(), async (c) => {
   const u = c.var.user;
   const me: Me = {
     userId: u.userId,
@@ -23,9 +23,14 @@ export const meRoutes = new Hono<AppEnv>().get("/", requireUser(), async (c) => 
     ...(u.coveringFor?.length ? { coveringFor: u.coveringFor } : {}),
   };
   // The page a manager opens on (MET1, docs/adr/0031).
-  if (u.role !== "scribe") {
+  if (isManager(u.role)) {
     const row = await db(c.env.DB).select({ startPage: schema.users.startPage }).from(schema.users).where(and(eq(schema.users.id, u.userId), eq(schema.users.orgId, u.orgId))).get();
     me.startPage = row?.startPage ?? "calendar";
+  }
+  // Client logins (docs/adr/0036): which Client they look at.
+  if (u.role === "client" && u.clientId) {
+    const row = await db(c.env.DB).select({ id: schema.clients.id, name: schema.clients.name }).from(schema.clients).where(and(eq(schema.clients.id, u.clientId), eq(schema.clients.orgId, u.orgId))).get();
+    if (row) me.client = row;
   }
   return c.json(me);
 });

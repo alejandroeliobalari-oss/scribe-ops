@@ -5,7 +5,7 @@ import { dateIn } from "../assistant/util";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import type { Context, MiddlewareHandler } from "hono";
 import { db, schema } from "../db/client";
-import { can, isManager, seesAllDivisions, type Permission } from "@scribe-ops/shared";
+import { ROLES, can, isManager, seesAllDivisions, type Permission } from "@scribe-ops/shared";
 import type { AppEnv, SessionUser } from "../env";
 import { deviceName } from "@scribe-ops/shared";
 import { getSecuritySettings } from "../ops/settings";
@@ -78,6 +78,7 @@ export async function loadUser(c: Context<AppEnv>): Promise<SessionUser | null> 
       email: schema.users.email,
       name: schema.users.name,
       role: schema.users.role,
+      clientId: schema.users.clientId,
       removedAt: schema.users.removedAt,
       expiresAt: schema.sessions.expiresAt,
       sessionId: schema.sessions.id,
@@ -88,6 +89,8 @@ export async function loadUser(c: Context<AppEnv>): Promise<SessionUser | null> 
     .where(eq(schema.sessions.id, await sha256Hex(token)))
     .get();
   if (!row || row.expiresAt < Date.now() || row.removedAt) return null;
+  // A Client login whose Client was deleted has nothing left to see (docs/adr/0036).
+  if (row.role === "client" && !row.clientId) return null;
   const scribe = await d
     .select({ id: schema.scribes.id })
     .from(schema.scribes)
@@ -142,7 +145,7 @@ async function viewAsUser(c: Context<AppEnv>, real: SessionUser, targetId: strin
 export async function sessionUserFor(c: Context<AppEnv>, orgId: string, userId: string): Promise<SessionUser | null> {
   const d = db(c.env.DB);
   const u = await d
-    .select({ userId: schema.users.id, orgId: schema.users.orgId, email: schema.users.email, name: schema.users.name, role: schema.users.role, removedAt: schema.users.removedAt })
+    .select({ userId: schema.users.id, orgId: schema.users.orgId, email: schema.users.email, name: schema.users.name, role: schema.users.role, clientId: schema.users.clientId, removedAt: schema.users.removedAt })
     .from(schema.users)
     .where(and(eq(schema.users.id, userId), eq(schema.users.orgId, orgId)))
     .get();
@@ -192,16 +195,24 @@ export async function idleLimitMs(c: Context<AppEnv>, u: SessionUser): Promise<n
   return s.idleSignOutOn ? s.idleTimeoutMinutes * 60_000 : null;
 }
 
-/** Requires a signed-in user; optionally restricts to roles. Sets c.var.user. */
+/**
+ * Requires a signed-in user; optionally restricts to roles. Sets c.var.user.
+ * With no roles it admits managers and Scribes but never a Client login (docs/adr/0036): a
+ * Client only reaches routes that name "client" (or requireSignedIn), so a new route can't
+ * leak Scribe or schedule data to a Client by default.
+ */
 export function requireUser(...roles: SessionUser["role"][]): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const user = await loadUser(c);
     if (!user) return c.json({ error: "unauthenticated" }, 401);
-    if (roles.length && !roles.includes(user.role)) return c.json({ error: "forbidden" }, 403);
+    if (roles.length ? !roles.includes(user.role) : user.role === "client") return c.json({ error: "forbidden" }, 403);
     c.set("user", user);
     await liveActor.run({ id: user.userId, initials: initialsOf(user.name) }, next);
   };
 }
+
+/** Anyone signed in, Client logins included: only for routes about the person themselves (who am I, my sessions). */
+export const requireSignedIn = () => requireUser(...ROLES);
 
 /**
  * Requires a manager (Senior Account Manager, Senior Chief Scribe or Chief Scribe) with

@@ -22,7 +22,7 @@ import {
   type OpsErrorView,
   type SessionView,
 } from "@scribe-ops/shared";
-import { SESSION_COOKIE, requireManager, requireUser, sha256Hex } from "../auth/session";
+import { SESSION_COOKIE, requireManager, requireSignedIn, sha256Hex } from "../auth/session";
 import { setActivity } from "../activity/middleware";
 import { actorOf, recordActivity } from "../activity/record";
 import { db, schema } from "../db/client";
@@ -56,7 +56,7 @@ export const securityRoutes = new Hono<AppEnv>()
     return c.json(input);
   })
 
-  .get("/sessions", requireUser(), async (c) => {
+  .get("/sessions", requireSignedIn(), async (c) => {
     const current = await currentSessionId(c);
     const rows = await db(c.env.DB)
       .select()
@@ -67,7 +67,7 @@ export const securityRoutes = new Hono<AppEnv>()
       .sort((a, b) => Number(b.current) - Number(a.current) || (b.lastSeenAt ?? "").localeCompare(a.lastSeenAt ?? ""));
     return c.json(out);
   })
-  .delete("/sessions/:id", requireUser(), async (c) => {
+  .delete("/sessions/:id", requireSignedIn(), async (c) => {
     const prefix = c.req.param("id");
     if (prefix.length !== PUBLIC_ID_LEN) return c.json({ error: "not_found" }, 404);
     const d = db(c.env.DB);
@@ -78,7 +78,7 @@ export const securityRoutes = new Hono<AppEnv>()
     setActivity(c, { entityType: "session", entityId: null, summary: "Signed out a device", subject: null });
     return c.json({ ok: true });
   })
-  .post("/sessions/sign-out-others", requireUser(), async (c) => {
+  .post("/sessions/sign-out-others", requireSignedIn(), async (c) => {
     const current = await currentSessionId(c);
     const res = await db(c.env.DB)
       .delete(sessions)

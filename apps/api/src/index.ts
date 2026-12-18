@@ -70,6 +70,7 @@ import { providerToolRoutes, publicProviderRoutes } from "./routes/provider-tool
 import { runAttendanceHourly, runPeopleDaily } from "./attendance/cron";
 import { clientReportRoutes } from "./routes/client-reports";
 import { clientRoutes } from "./routes/clients";
+import { clientPortalRoutes } from "./routes/client-portal";
 import { runClientReportsDaily } from "./client-reports/service";
 import { payrollRoutes } from "./routes/payroll";
 import { runClockOutNudges, runPayPeriodClose, runPayrollDaily } from "./payroll/cron";
@@ -189,6 +190,7 @@ const api = new Hono<AppEnv>()
   // Round two, workstream 6: providers, clients and reports (docs/adr/0030)
   .route("/client-reports", clientReportRoutes)
   .route("/clients", clientRoutes)
+  .route("/client-portal", clientPortalRoutes)
   // Round two, workstream 1: scheduling and calendar (docs/adr/0025)
   .route("/planning", planningRoutes)
   // Round two, workstream 7: AI, automation and manager messaging (docs/adr/0031)

@@ -5,7 +5,7 @@
  * point at people, so they are moved by id. The preview shows the counts before anything moves.
  */
 import { and, desc, eq, gte, inArray } from "drizzle-orm";
-import { ROLE_LABELS, seesAllDivisions, type HandoverInput, type HandoverPreview, type HandoverResult, type HandoverView } from "@scribe-ops/shared";
+import { ROLE_LABELS, isManager, seesAllDivisions, type HandoverInput, type HandoverPreview, type HandoverResult, type HandoverView } from "@scribe-ops/shared";
 import { db, newId, schema, type DB } from "../db/client";
 import type { Bindings, SessionUser } from "../env";
 
@@ -13,7 +13,7 @@ const { users, managerDivisions: md, divisions, providers, shifts, shiftRequests
 
 async function manager(d: DB, orgId: string, userId: string) {
   const u = await d.select().from(users).where(and(eq(users.id, userId), eq(users.orgId, orgId))).get();
-  return u && u.role !== "scribe" && !u.removedAt ? u : null;
+  return u && isManager(u.role) && !u.removedAt ? u : null;
 }
 
 /** The handover's inputs checked against the org: both managers, and the Divisions to move. */

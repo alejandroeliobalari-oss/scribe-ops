@@ -7,9 +7,9 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Building2, MessageCircle, Network, Plus, Trash2 } from "lucide-react";
+import { BarChart3, Building2, KeyRound, MessageCircle, Network, Plus, Trash2 } from "lucide-react";
 import { ClientWallDiagram } from "@/features/directory/client-wall";
-import type { ClientOverview, ClientsPage as ClientsPageData, Site } from "@scribe-ops/shared";
+import type { ClientLoginView, ClientOverview, ClientsPage as ClientsPageData, Site } from "@scribe-ops/shared";
 import { PageHeader } from "@/components/placeholder-page";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { useConfirm } from "@/components/confirm";
@@ -98,6 +98,7 @@ export function ClientsPage() {
 }
 
 function ClientCard({ client, canEdit, onEdit }: { client: ClientOverview; canEdit: boolean; onEdit: () => void }) {
+  const canManageTeam = useCan("team");
   return (
     <Card>
       <CardHeader className="flex flex-row items-start justify-between gap-stack space-y-0">
@@ -146,15 +147,121 @@ function ClientCard({ client, canEdit, onEdit }: { client: ClientOverview; canEd
             <p className="text-muted-foreground">No divisions yet</p>
           )}
         </div>
-        {client.chatChannelId && (
+        <div className="flex flex-wrap gap-inner">
           <Button asChild variant="outline" size="sm">
-            <Link to={`/chat/${client.chatChannelId}`}>
-              <MessageCircle /> Home chat
+            <Link to={`/clients/${client.id}/dashboard`}>
+              <BarChart3 /> Client dashboard
             </Link>
           </Button>
-        )}
+          {client.chatChannelId && (
+            <Button asChild variant="outline" size="sm">
+              <Link to={`/chat/${client.chatChannelId}`}>
+                <MessageCircle /> Home chat
+              </Link>
+            </Button>
+          )}
+        </div>
+        {canManageTeam && <ClientLogins client={client} />}
       </CardContent>
     </Card>
+  );
+}
+
+/**
+ * Client logins (docs/adr/0036): people at the Client who sign in with Google and see only this
+ * Client's metrics dashboard. No scribe names, pay or attendance details.
+ */
+function ClientLogins({ client }: { client: ClientOverview }) {
+  const key = ["client-logins", client.id];
+  const list = useQuery({ queryKey: key, queryFn: () => get<ClientLoginView[]>(`/api/client-portal/clients/${client.id}/logins`) });
+  const toast = useToast();
+  const confirm = useConfirm();
+  const [adding, setAdding] = useState(false);
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const add = useAct(() => post<ClientLoginView>(`/api/client-portal/clients/${client.id}/logins`, { name, email }), [key]);
+  const remove = useAct((userId: string) => del(`/api/client-portal/clients/${client.id}/logins/${userId}`), [key]);
+  const signInLink = `${window.location.origin}/login`;
+  return (
+    <div className="border-t pt-3">
+      <div className="mb-1 flex items-center justify-between gap-stack">
+        <div className="text-muted-foreground flex items-center gap-1 text-xs font-medium">
+          <KeyRound className="size-3.5" aria-hidden /> Client logins
+        </div>
+        {!adding && (
+          <Button variant="ghost" size="sm" onClick={() => setAdding(true)}>
+            <Plus /> Add login
+          </Button>
+        )}
+      </div>
+      <p className="text-muted-foreground mb-2 text-xs">People at {client.name} who sign in with Google to see this client's dashboard. They never see scribe names, pay or attendance details.</p>
+      {list.isPending ? (
+        <Skeleton className="h-6" />
+      ) : list.data?.length ? (
+        <ul className="space-y-1">
+          {list.data.map((l) => (
+            <li key={l.userId} className="flex items-center justify-between gap-stack">
+              <span className="min-w-0 truncate">
+                <span className="font-medium">{l.name}</span> <span className="text-muted-foreground">{l.email}</span>
+                {!l.hasSignedIn && (
+                  <Badge variant="secondary" className="ml-2">
+                    Not signed in yet
+                  </Badge>
+                )}
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-destructive"
+                aria-label={`Remove ${l.name}'s login`}
+                onClick={async () =>
+                  (await confirm({ title: `Remove ${l.name}'s login?`, description: `They're signed out everywhere and can't open ${client.name}'s dashboard again unless you add them back.`, confirmLabel: "Remove login", destructive: true })) &&
+                  remove.mutate(l.userId, { onSuccess: () => toast("Login removed."), onError: (e) => toast(errText(e)) })
+                }
+              >
+                <Trash2 />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-muted-foreground">No logins yet</p>
+      )}
+      {adding && (
+        <form
+          className="mt-2 grid gap-stack sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+          onSubmit={(e) => {
+            e.preventDefault();
+            add.mutate(undefined, {
+              onSuccess: () => {
+                toast(`Added. Send ${name} the sign-in link: ${signInLink}`);
+                setName("");
+                setEmail("");
+                setAdding(false);
+              },
+              onError: (err) => toast(errText(err)),
+            });
+          }}
+        >
+          <div className="grid gap-1">
+            <Label htmlFor={`cl-name-${client.id}`}>Name</Label>
+            <Input id={`cl-name-${client.id}`} value={name} onChange={(e) => setName(e.target.value)} required autoComplete="off" />
+          </div>
+          <div className="grid gap-1">
+            <Label htmlFor={`cl-email-${client.id}`}>Work email</Label>
+            <Input id={`cl-email-${client.id}`} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="off" />
+          </div>
+          <div className="flex gap-inner">
+            <Button type="submit" size="sm" disabled={add.isPending}>
+              Add
+            </Button>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setAdding(false)}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      )}
+    </div>
   );
 }
 
