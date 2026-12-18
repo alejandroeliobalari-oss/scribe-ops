@@ -37,3 +37,4 @@ export * from "./scribe-profiles";
 export * from "./chat";
 export * from "./talent";
 export * from "./admin-health";
+export * from "./manager-ai";

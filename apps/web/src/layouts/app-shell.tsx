@@ -1,7 +1,7 @@
 import { useSignOut } from "@/lib/sign-out";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { NavLink, Outlet, useLocation } from "react-router";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { LogOut, Menu, Search } from "lucide-react";
 import { BrandMark } from "@/components/brand";
 import { Button } from "@/components/ui/button";
@@ -96,6 +96,18 @@ export function AppShell() {
   const extras = usePaletteExtras();
   // The current page is under "More" when it isn't in the tab bar.
   const inMore = !primary.some((i) => (i.to === "/" ? location.pathname === "/" : location.pathname.startsWith(i.to)));
+
+  // Start page (MET1, docs/adr/0031): a manager who chose Today lands there when Roster opens,
+  // once per visit, so the Calendar link still goes to the Calendar afterwards.
+  const navigate = useNavigate();
+  useEffect(() => {
+    const key = "roster.startPageDone";
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, "1");
+    if (me.startPage === "today" && location.pathname === "/" && !location.search) navigate("/today", { replace: true });
+    // Only on first load.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Move focus to the page on navigation so keyboard and screen reader users start at the new content.
   useEffect(() => {

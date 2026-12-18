@@ -383,6 +383,26 @@ _Avoid_: Inbox, to-do list
 WhatsApp messages the Admin shares or pastes into Roster. The AI turns each shift request in them into a Task linked to the Scribe and Shift; the text itself isn't kept (docs/adr/0008).
 _Avoid_: WhatsApp import, forwarded message
 
+**Today page**:
+A manager's page of what needs them today, for the Divisions they look after: call-outs, who hasn't clocked in, Open Shifts in the next 48 hours, approvals waiting, Stale Requests, day notes, Unusual Patterns and Mentions. A manager can make it the page Roster opens on (docs/adr/0031).
+_Avoid_: Dashboard, home, inbox
+
+**Stale Request**:
+A request (pickup, drop, swap, call-out, time card correction, overtime, Scribe change request) or open Task that has waited over 48 hours for a decision. Its owner is reminded once; after 96 hours senior roles are told too.
+_Avoid_: Overdue item, old request
+
+**Ask Roster**:
+A plain-English question about the schedule, answered read-only from Roster's own numbers for the manager's Divisions. The AI only picks which ready-made question it is and words the answer.
+_Avoid_: Chatbot, AI search
+
+**Unusual Pattern**:
+A call-out or lateness rate at a Site or for a Scribe that at least doubled in the last 4 weeks compared with the 12 weeks before (and rose by 1 in 10 shifts or more).
+_Avoid_: Anomaly, red flag
+
+**Mention**:
+"@Name" in a Shift Comment, Task or chat message, which tells that manager and lists it on their Today page. Only managers can be mentioned.
+_Avoid_: Tag, ping
+
 ## Records
 
 **Attendance Record**:

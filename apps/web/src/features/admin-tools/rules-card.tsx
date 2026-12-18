@@ -1,7 +1,7 @@
 /** Automation rules (AI8, workstream 8, flag "automation_rules"): "when this happens, do that", in Settings. */
 import { useState } from "react";
-import { Trash2, Zap } from "lucide-react";
-import { RULE_ACTIONS, RULE_ACTION_LABELS, RULE_TRIGGERS, RULE_TRIGGER_LABELS, type RuleAction, type RuleTrigger } from "@scribe-ops/shared";
+import { Plus, Trash2, Zap } from "lucide-react";
+import { RULE_ACTIONS, RULE_ACTION_LABELS, RULE_TEMPLATES, RULE_TRIGGERS, RULE_TRIGGER_LABELS, type AutomationRuleView, type RuleAction, type RuleTrigger } from "@scribe-ops/shared";
 import { useToast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -68,6 +68,42 @@ function AddRule() {
   );
 }
 
+/** Rule templates (AI7, docs/adr/0031): ready-made rules, added in one tap. Ones already set up are left out. */
+function Templates({ rules }: { rules: AutomationRuleView[] }) {
+  const { add } = useRuleMutations();
+  const toast = useToast();
+  const have = new Set(rules.map((r) => `${r.trigger}:${r.action}`));
+  const left = RULE_TEMPLATES.filter((t) => !have.has(`${t.trigger}:${t.action}`));
+  if (!left.length) return null;
+  return (
+    <section aria-labelledby="rule-templates" className="space-y-2">
+      <h3 id="rule-templates" className="text-sm font-medium">
+        Ready-made rules
+      </h3>
+      <ul className="grid gap-2 sm:grid-cols-2" aria-label="Ready-made templates">
+        {left.map((t) => (
+          <li key={t.id} className="flex items-start gap-3 rounded-md border px-3 py-2.5">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium">{t.title}</p>
+              <p className="text-muted-foreground text-xs">{t.why}</p>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              aria-label={`Add ready-made rule: ${t.title}`}
+              disabled={add.isPending}
+              onClick={() => add.mutate({ trigger: t.trigger, action: t.action, targetUserId: null }, { onSuccess: () => toast(`Added: ${t.title}.`) })}
+            >
+              <Plus /> Add
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function RulesCard() {
   const on = useFlag("automation_rules");
   const rules = useRules();
@@ -83,6 +119,7 @@ export function RulesCard() {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        {rules.data && <Templates rules={rules.data} />}
         <AddRule />
         {rules.data && rules.data.length > 0 && (
           <ul className="divide-y rounded-md border" aria-label="Rules">
