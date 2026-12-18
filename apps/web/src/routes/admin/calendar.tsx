@@ -649,7 +649,8 @@ function Calendar() {
           </Button>
         }
       />
-      <Fab label="Add shift" onClick={() => setDialog({ mode: "create", date })} />
+      {/* Above the sticky day headers, which share z-sticky. */}
+      <Fab label="Add shift" className="z-tabbar" onClick={() => setDialog({ mode: "create", date })} />
 
       <SetupChecklist lookups={L} />
       {view !== "year" && <PublishBar />}
