@@ -101,7 +101,7 @@ export function CommitmentsCard() {
             </Table>
           </div>
         )}
-        {canEdit && <AddCommitment />}
+        {canEdit && <div data-print="hide"><AddCommitment /></div>}
       </div>
     </ChartCard>
   );

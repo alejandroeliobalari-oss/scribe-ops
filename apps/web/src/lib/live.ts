@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { LiveEvent, type LiveEntity } from "@scribe-ops/shared";
 import { API_URL } from "./api";
+import { flashShiftSoon } from "./live-flash";
 
 /**
  * Query keys start with the LiveEntity name, e.g. ["shift", { week }].
@@ -36,7 +37,7 @@ export function subscribeLiveStatus(cb: () => void): () => void {
 /** Try to reconnect now instead of waiting for the next retry. */
 export const reconnectLive = () => window.dispatchEvent(new Event("roster:reconnect"));
 
-export function useLiveSync(enabled: boolean) {
+export function useLiveSync(enabled: boolean, myUserId?: string) {
   const qc = useQueryClient();
   useEffect(() => {
     if (!enabled) return;
@@ -60,7 +61,13 @@ export function useLiveSync(enabled: boolean) {
         const parsed = LiveEvent.safeParse(JSON.parse(String(msg.data)));
         if (!parsed.success) return;
         if (parsed.data.entity === "chat") return chatEvent(qc, parsed.data);
-        void qc.invalidateQueries({ queryKey: [parsed.data.entity] });
+        const ev = parsed.data;
+        const refetched = qc.invalidateQueries({ queryKey: [ev.entity] });
+        // MOT5: someone else changed a shift: flash it, with their initials, once it's redrawn.
+        if (ev.entity === "shift" && ev.op !== "delete" && ev.by && ev.by.id !== myUserId) {
+          const by = ev.by;
+          void refetched.then(() => flashShiftSoon(ev.id, by.initials));
+        } else void refetched;
         // A new direct message to me shows up as a notification first (features/chat).
         if (parsed.data.entity === "notification") void qc.invalidateQueries({ queryKey: ["chat", "channels"] });
         // Feature flags are resolved into /api/me.
@@ -100,7 +107,7 @@ export function useLiveSync(enabled: boolean) {
       clearInterval(ping);
       ws?.close();
     };
-  }, [enabled, qc]);
+  }, [enabled, qc, myUserId]);
 }
 
 /**

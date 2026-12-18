@@ -12,7 +12,7 @@ const twMerge = extendTailwindMerge({
       spacing: ["inner", "stack", "group", "control", "touch"],
       radius: ["control", "card", "sheet", "pill"],
       shadow: ["raised", "modal"],
-      container: ["form", "reading", "page"],
+      container: ["form", "reading", "page", "row"],
       font: ["title", "brand"],
     },
     classGroups: {

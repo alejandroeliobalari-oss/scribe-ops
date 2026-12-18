@@ -40,7 +40,10 @@ export const useCoverageSettings = () => useQuery({ queryKey: liveKey("coverage"
 export function useCoverageActions() {
   return {
     askStandby: useAct((shiftId: string) => post<{ asked: number }>(`${base}/shifts/${shiftId}/standby`)),
-    autoDraft: useAct((weekStart: string) => post<{ proposed: number; unmatched: number }>(`${base}/drafts`, { weekStart })),
+    // MOT9: pass a signal so Cancel can stop the request.
+    autoDraft: useAct(({ weekStart, signal }: { weekStart: string; signal?: AbortSignal }) =>
+      post<{ proposed: number; unmatched: number }>(`${base}/drafts`, { weekStart }, { signal }),
+    ),
     decideDrafts: useAct((v: { ids: string[]; approve: boolean }) => post<{ assigned: number; stale: number }>(`${base}/drafts/decide`, v)),
     approveSwap: useAct((id: string) => post(`${base}/swaps/${id}/approve`)),
     denySwap: useAct((id: string) => post(`${base}/swaps/${id}/deny`)),

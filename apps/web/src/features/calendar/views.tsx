@@ -157,7 +157,7 @@ function WeekDay({
       aria-label={longDay}
     >
       {/* CLV16: the day names stay in view on long weeks. */}
-      <header className="@container bg-background/95 sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-sticky flex flex-wrap items-center justify-between gap-x-inner gap-y-0.5 border-b px-2 py-1.5 backdrop-blur md:top-0">
+      <header className="@container bg-background/95 sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-sticky flex flex-wrap items-center justify-between gap-x-inner gap-y-0.5 border-b scroll-line px-2 py-1.5 backdrop-blur md:top-0">
         <button
           type="button"
           onClick={() => menu.onPickDay(date)}

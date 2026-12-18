@@ -127,7 +127,7 @@ export function InlineEdit({
             setDraft(value);
             setEditing(true);
           }}
-          className="text-muted-foreground hover:bg-accent hover:text-foreground inline-flex size-7 shrink-0 items-center justify-center rounded-control pointer-fine:opacity-0 pointer-fine:group-hover/row:opacity-100 pointer-fine:focus-visible:opacity-100 pointer-coarse:size-9"
+          className="text-muted-foreground hover:bg-accent hover:text-foreground inline-flex size-7 shrink-0 items-center justify-center rounded-control mouse-only:opacity-0 mouse-only:group-hover/row:opacity-100 mouse-only:group-focus-within/row:opacity-100 mouse-only:focus-visible:opacity-100 pointer-coarse:size-9"
         >
           <Pencil className="size-3.5" aria-hidden />
         </button>
@@ -306,9 +306,12 @@ export function useIsPhone() {
   return useMedia("(max-width: 767px)");
 }
 
-/** Whether the two-pane layout has room (1024px and up); below it editors open as dialogs. */
+/**
+ * Whether list and editor sit side by side: from 600px, so tablets and unfolded foldables get two
+ * panes too (TAB3). Below it editors open as dialogs, or as their own page on a phone.
+ */
 export function useIsWide() {
-  return useMedia("(min-width: 1024px)");
+  return useMedia("(min-width: 600px)");
 }
 
 function useMedia(query: string) {

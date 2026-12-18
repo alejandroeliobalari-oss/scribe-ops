@@ -82,7 +82,7 @@ export function TimeCardsPage() {
       {q.isPending ? (
         <Skeleton className="h-40" />
       ) : q.isError ? (
-        <Card className="py-0">
+        <Card className="max-w-row py-0">
           <QueryError message="Couldn't load time card corrections." onRetry={() => q.refetch()} />
         </Card>
       ) : !q.data.length ? (
@@ -137,7 +137,7 @@ function CorrectionRow({ c }: { c: TimeCardCorrectionView }) {
   });
   const scheduled = c.scheduledStart === c.clockIn && c.scheduledEnd === c.clockOut;
   return (
-    <Card className="py-0">
+    <Card className="max-w-row py-0">
       <CardContent className="space-y-2 px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-stack">
           <div className="min-w-0">
