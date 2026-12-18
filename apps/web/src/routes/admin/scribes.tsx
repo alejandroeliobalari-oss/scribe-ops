@@ -38,7 +38,7 @@ import { useUrlSelection } from "@/features/admin-tools/use-url-selection";
 import { LdaBadge } from "@/features/directory/lda";
 import { ContactButtons, FilterChip, InlineEdit, SavedViewsBar, SiteChips, useIsPhone, useIsWide, useSavedViews, type SavedView } from "@/features/directory/people-ui";
 import { ExportColumnsButton } from "@/features/directory/export-columns";
-import { AddScribeDialog, ScribeEditor } from "@/features/directory/scribe-editor";
+import { AddScribeDialog, ScribeEditor, type EditorSection } from "@/features/directory/scribe-editor";
 import { SearchInput, daysUntil, errorMessage, todayLocal, useSites } from "@/features/directory/shared";
 import { NotInSheetBadge, SheetButton, useSheetFlags } from "@/features/sheets/shared";
 import { useDivisions } from "@/features/team/team-settings";
@@ -86,6 +86,8 @@ export function ScribesPage() {
   const [filters, setFilters] = useState<Filters>(() => ({ ...NO_FILTERS, division: params.get("division") ?? "all", site: params.get("site") ?? "" }));
   const [draft, setDraft] = useState<Filters>(filters);
   const [editing, setEditing] = useState<string | null>(null);
+  // DIR9: "Complete profile" links open the editor at the section that holds the missing field.
+  const [section] = useState(() => (["details", "work", "training", "flags"].includes(params.get("section") ?? "") ? (params.get("section") as EditorSection) : undefined));
   const [adding, setAdding] = useState(false);
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   useUrlSelection((id) => setEditing(id));
@@ -262,7 +264,7 @@ export function ScribesPage() {
 
   const open = (s: DirectoryScribe) => (isPhone ? navigate(`/scribes/${s.id}`) : setEditing(s.id));
   const editor = selected && (
-    <ScribeEditor key={selected.id} scribe={selected} divisions={divisions.data} variant={isWide ? "panel" : "dialog"} onDone={() => setEditing(null)} />
+    <ScribeEditor key={selected.id} scribe={selected} divisions={divisions.data} variant={isWide ? "panel" : "dialog"} section={section} onDone={() => setEditing(null)} />
   );
 
   return (
