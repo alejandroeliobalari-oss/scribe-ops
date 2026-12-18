@@ -3,11 +3,12 @@ import { CHIEF, SCRIBE, expectAccessible, signIn } from "./helpers";
 
 test("a scribe sends a time card correction from the portal @phone", async ({ page }) => {
   await signIn(page, SCRIBE);
+  await page.getByRole("link", { name: "Requests", exact: true }).click();
   await page.getByRole("link", { name: "Time card", exact: true }).click();
   await expect(page.getByText(/corrections are due/i)).toBeVisible();
   await expectAccessible(page);
-  const shift = page.getByLabel("Shift");
-  await shift.selectOption({ index: 1 });
+  // Recent shifts are rows with their clocked times (PRT10): tap one to correct it.
+  await page.getByRole("group", { name: "Shift" }).getByRole("radio").first().check();
   await page.getByLabel("Clocked out").fill("18:30");
   await page.getByLabel("What happened").selectOption("stayed_late");
   await page.getByLabel(/details for your chief/i).fill("Clinic ran over");

@@ -1,5 +1,6 @@
 /**
- * Scribe portal: open shift and coverage tools, round two (docs/adr/0026).
+ * Scribe portal: open shift and coverage tools, round two (docs/adr/0026). Follow and Take part
+ * say what they do in words, not only an icon (PRT6).
  * - Site Emergency banner on My schedule, with "Mark as read" (COM1)
  * - Running late on today's shifts (OPE3)
  * - Follow a Provider or Site from Pick up, and choose which alerts to get on Me (OPE5)
@@ -158,11 +159,10 @@ export function FollowProviderButton({ shift: s }: { shift: PortalPickup }) {
   const on = !!follows.data?.follows.some((f) => f.kind === "provider" && f.targetId === s.providerId);
   return (
     <Button
-      size="icon"
+      size="sm"
       variant="ghost"
       aria-pressed={on}
       aria-label={on ? t("Stop following {name}", { name: s.providerName }) : t("Follow {name}", { name: s.providerName })}
-      title={on ? t("Stop following {name}", { name: s.providerName }) : t("Follow {name}", { name: s.providerName })}
       loading={act.isPending}
       onClick={() =>
         act.mutate(
@@ -171,7 +171,7 @@ export function FollowProviderButton({ shift: s }: { shift: PortalPickup }) {
         )
       }
     >
-      <Star className={on ? "fill-current text-warning" : undefined} />
+      <Star className={on ? "fill-current text-warning" : undefined} /> {on ? "Following" : "Follow"}
     </Button>
   );
 }
@@ -292,7 +292,7 @@ export function PartialPickupButton({ shift: s, disabled }: { shift: PortalPicku
   return (
     <>
       <Button size="sm" variant="ghost" disabled={disabled} onClick={() => setOpen(true)}>
-        <Scissors /> {t("Take part")}
+        <Scissors /> {t("Take part of this shift")}
       </Button>
       <Dialog open={open} onOpenChange={setOpen} aria-labelledby={`part-${s.id}`}>
         <DialogHeader>

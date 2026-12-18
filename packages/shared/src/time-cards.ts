@@ -118,6 +118,9 @@ export const TimeCardShift = z.object({
   closed: z.boolean(),
   /** A correction already waiting or approved for this Shift. */
   correctionId: id.nullable(),
+  /** Clocked times in the Site's time zone (HH:MM), when the Scribe clocked in or out (PRT10). */
+  clockIn: hhmm.nullable().optional(),
+  clockOut: hhmm.nullable().optional(),
 });
 export type TimeCardShift = z.infer<typeof TimeCardShift>;
 

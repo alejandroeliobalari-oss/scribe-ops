@@ -37,6 +37,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { del, get, post } from "@/lib/api";
+import { cn } from "@/lib/utils";
 import { useMe } from "@/lib/auth";
 import { fmtDay, useLocale, useT, type Locale } from "@/lib/i18n";
 import { liveKey } from "@/lib/live";
@@ -126,12 +127,29 @@ function CorrectionForm({ shifts }: { shifts: TimeCardShift[] }) {
   const [params] = useSearchParams();
   const choices = shifts.filter((s) => !s.correctionId);
   const [shiftId, setShiftId] = useState(() => params.get("shift") ?? "");
+  const [more, setMore] = useState(false);
   const shift = choices.find((s) => s.id === shiftId);
   const [f, setF] = useState<Draft>({ clockIn: "", clockOut: "", breakMinutes: "0", reason: "", note: "" });
-  // Start from the scheduled times; the scribe changes what was different.
+  // Start from the clocked times, else the scheduled ones; the scribe changes what was different.
+  // Filled in the same update as the pick, so nothing typed right after is overwritten.
+  const startFrom = (s: (typeof choices)[number]) =>
+    setF((d) => ({ ...d, clockIn: s.clockIn ?? s.scheduledStart, clockOut: s.clockOut ?? s.scheduledEnd }));
+  const pick = (id: string) => {
+    setShiftId(id);
+    const s = choices.find((x) => x.id === id);
+    if (s) startFrom(s);
+  };
+  // A shift linked from elsewhere (?shift=) starts the same way once the list has loaded.
+  const linked = params.get("shift");
+  const [linkedDone, setLinkedDone] = useState(false);
   useEffect(() => {
-    if (shift) setF((d) => ({ ...d, clockIn: shift.scheduledStart, clockOut: shift.scheduledEnd }));
-  }, [shift?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (linkedDone || !linked) return;
+    const s = choices.find((x) => x.id === linked);
+    if (s) {
+      startFrom(s);
+      setLinkedDone(true);
+    }
+  }, [linked, linkedDone, choices]); // eslint-disable-line react-hooks/exhaustive-deps
   const send = useMutation({
     mutationFn: (v: TimeCardCorrectionInput) => post<TimeCardCorrectionView>(base, v),
     onSuccess: (c) => {
@@ -150,7 +168,6 @@ function CorrectionForm({ shifts }: { shifts: TimeCardShift[] }) {
     const closed = choices.filter((s) => s.closed);
     return { open, closed };
   }, [choices]);
-  const label = (s: TimeCardShift) => `${day(locale, s.workDate)} · ${hm(locale, s.scheduledStart)} – ${hm(locale, s.scheduledEnd)} · ${s.providerName}, ${s.siteName}`;
 
   if (!shifts.length) {
     return (
@@ -173,31 +190,51 @@ function CorrectionForm({ shifts }: { shifts: TimeCardShift[] }) {
           }}
         >
           <h2 className="text-title-card font-semibold">{t("Send a correction")}</h2>
-          <div className="space-y-1">
-            <Label htmlFor="tc-shift">{t("Shift")}</Label>
-            <NativeSelect id="tc-shift" className="w-full" required value={shiftId} onChange={(e) => setShiftId(e.target.value)}>
-              <option value="">{t("Pick a shift")}</option>
-              {byPeriod.open.length > 0 && (
-                <optgroup label={t("This pay period")}>
-                  {byPeriod.open.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {label(s)}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-              {byPeriod.closed.length > 0 && (
-                <optgroup label={t("Closed pay periods (late)")}>
-                  {byPeriod.closed.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {label(s)}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-            </NativeSelect>
+          {/* PRT10: recent shifts as rows with their clocked times; tap one to correct it. */}
+          <fieldset className="min-w-0 space-y-2">
+            <legend className="text-sm font-medium">{t("Shift")}</legend>
+            {([
+              ["This pay period", byPeriod.open],
+              ["Closed pay periods (late)", byPeriod.closed],
+            ] as const).map(
+              ([title, list]) =>
+                list.length > 0 && (
+                  <div key={title} className="space-y-1">
+                    <div className="text-muted-foreground text-xs font-medium">{t(title)}</div>
+                    <ul className="divide-y rounded-control border">
+                      {(more || list.length <= 6 ? list : list.slice(0, 6)).map((s) => (
+                        <li key={s.id}>
+                          <label
+                            className={cn(
+                              "flex min-h-11 cursor-pointer items-center gap-stack px-3 py-2 text-sm",
+                              shiftId === s.id ? "selected" : "hover:bg-accent",
+                            )}
+                          >
+                            <input type="radio" name="tc-shift" className="accent-brand size-4 shrink-0" value={s.id} checked={shiftId === s.id} onChange={() => pick(s.id)} />
+                            <span className="min-w-0 flex-1">
+                              <span className="block font-medium break-words">
+                                {day(locale, s.workDate)} · {s.providerName}
+                              </span>
+                              <span className="text-muted-foreground block text-xs tabular-nums">
+                                Scheduled {hm(locale, s.scheduledStart)} – {hm(locale, s.scheduledEnd)} ·{" "}
+                                {s.clockIn ? `clocked ${hm(locale, s.clockIn)} – ${s.clockOut ? hm(locale, s.clockOut) : "no clock-out"}` : "no clock-in"}
+                              </span>
+                            </span>
+                            {(!s.clockIn || !s.clockOut) && <Badge variant="warning">{s.clockIn ? "Missing out" : "Missing in"}</Badge>}
+                          </label>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ),
+            )}
+            {!more && Math.max(byPeriod.open.length, byPeriod.closed.length) > 6 && (
+              <Button type="button" size="sm" variant="ghost" onClick={() => setMore(true)}>
+                Show all shifts
+              </Button>
+            )}
             {choices.length < shifts.length && <p className="text-muted-foreground text-xs">{t("Shifts you've already sent a correction for aren't listed.")}</p>}
-          </div>
+          </fieldset>
           {shift?.closed && (
             <Alert variant="warning">
               <AlarmClock />

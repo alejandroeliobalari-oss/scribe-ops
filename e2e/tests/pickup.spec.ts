@@ -11,7 +11,8 @@ test("a scribe asks for an open shift and a manager approves it", async ({ brows
   await expect(row).toBeVisible();
   await expectAccessible(scribe);
   await row.getByRole("button", { name: /request/i }).click();
-  await expect(row.getByText(/requested|waiting|pending/i)).toBeVisible();
+  // The badge and the "what happens next" steps both say it.
+  await expect(row.getByText(/requested|waiting|pending/i).first()).toBeVisible();
 
   const admin = await (await browser.newContext()).newPage();
   await signIn(admin, ADMIN);

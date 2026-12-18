@@ -48,6 +48,7 @@ import { useMe } from "@/lib/auth";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { fmtDay, fmtShiftWhen, useLocale, useT, type Locale } from "@/lib/i18n";
 import { portalError, useMySchedule, useMyTimeOff, usePortalActions, useTimeOffPreview, useTimeOffRules } from "./api";
+import { RangeCalendar } from "./range-calendar";
 
 const day = (l: Locale, d: string) => fmtDay(l, d, { weekday: "short", month: "short", day: "numeric" });
 function useRange() {
@@ -192,6 +193,23 @@ function RequestForm({ schedule }: { schedule: PortalShift[] }) {
     <Card>
       <CardContent>
         <form onSubmit={submit} className="space-y-4">
+          <RangeCalendar
+            start={start}
+            end={end}
+            min={today}
+            marked={new Set(schedule.filter((s) => s.status === "assigned").map(shiftDate))}
+            onChange={(r) => {
+              setStart(r.start);
+              setEnd(r.end);
+            }}
+          />
+          {/* POR10: the rule, before anything is picked. */}
+          {!start && (
+            <p className="text-muted-foreground text-xs">
+              With {months} months' notice (from {day(locale, addMonths(today, months))}) it's approved at once. Sooner, you find coverage. Today and tomorrow
+              count as a call-out.
+            </p>
+          )}
           <div className="grid gap-stack sm:grid-cols-2">
             <div className="space-y-1">
               <Label htmlFor="to-start">{t("First day off")}</Label>

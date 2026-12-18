@@ -43,7 +43,7 @@ test("an admin turns on attendance, people and provider tools and sees their pag
 
 test("a scribe clocks in for a staff meeting from the portal @phone", async ({ page }) => {
   await signIn(page, SCRIBE);
-  await expect(page.getByText("Clock in and out")).toBeVisible();
+  await expect(page.getByText("Clock in for something else")).toBeVisible();
   await page.getByLabel("What for").selectOption({ label: "Staff meeting" });
   await shot(page, "portal-clock");
   await expectAccessible(page);

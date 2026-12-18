@@ -28,6 +28,7 @@ import { ShortcutsSheet, useGlobalShortcuts } from "@/features/platform/shortcut
 import { AdminTour } from "@/features/platform/admin-tour";
 import { isNavActive, navFor, navItemFor, phoneTabs, type NavGroup, type NavItem } from "@/routes/nav";
 import { prefetchProps } from "@/routes/prefetch";
+import { RETURN_TO, useReturnTo } from "@/routes/login";
 import { AccountMenu, Avatar, useStartChoice } from "./account-menu";
 import { CustomizeNav } from "./customize-nav";
 import { COUNT_WORDS, useNavCounts, type NavCounts } from "./nav-counts";
@@ -485,10 +486,14 @@ export function AppShell() {
     const key = "roster.startPageDone";
     if (sessionStorage.getItem(key)) return;
     sessionStorage.setItem(key, "1");
+    // Signed out for being idle: going back to that page (below) wins over the start page.
+    if (sessionStorage.getItem(RETURN_TO)) return;
     if (start !== "calendar" && location.pathname === "/" && !location.search) navigate(start === "today" ? "/today" : "/coverage", { replace: true });
     // Only on first load.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // After an idle sign-out, signing back in returns to the page you were on (W9's login page saves it).
+  useReturnTo();
 
   // NAV9: remember each page's filters; NAV7: remember where you've been, for the command bar.
   useEffect(() => {

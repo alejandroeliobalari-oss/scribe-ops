@@ -342,6 +342,8 @@ export const PublicBooking = z.object({
   /** Free slot start times (ISO, UTC). Empty when booked or the calendar is not connected. */
   slots: z.array(z.string()),
   calendarConnected: z.boolean(),
+  /** Who runs the meeting (PUB8). */
+  hostName: z.string().nullable().optional(),
 });
 export type PublicBooking = z.infer<typeof PublicBooking>;
 

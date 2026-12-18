@@ -39,8 +39,9 @@ test("a scribe uses the round-two portal @phone", async ({ page }) => {
   await pulse.getByRole("button", { name: /4\s*Good/ }).click();
   await expect(page.getByText(/your answer is anonymous/i)).toBeVisible();
 
-  // Feedback from the header.
-  await page.getByRole("button", { name: "Feedback", exact: true }).click();
+  // Feedback from Me > Help (PRT2: it left the header).
+  await page.getByRole("link", { name: "Me", exact: true }).click();
+  await page.getByRole("button", { name: "Send feedback" }).click();
   await page.getByRole("button", { name: "Something's wrong" }).click();
   await page.getByLabel("What's on your mind?").fill("The calendar link button is hard to find.");
   // Axe reads the chosen kind's hover colour while the pointer still rests on it; move the pointer away.
@@ -51,7 +52,8 @@ test("a scribe uses the round-two portal @phone", async ({ page }) => {
   await page.getByRole("dialog").getByRole("button", { name: "Send" }).click();
   await expect(page.getByText("Thanks, your feedback was sent")).toBeVisible();
 
-  // Pay calendar on Time card.
+  // Pay calendar on Time card, under Requests.
+  await page.getByRole("link", { name: "Requests", exact: true }).click();
   await page.getByRole("link", { name: "Time card", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Pay calendar" })).toBeVisible();
   await expect(page.getByText("Now", { exact: true })).toBeVisible();

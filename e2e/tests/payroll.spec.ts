@@ -16,7 +16,7 @@ test("a scribe asks for part of a day off and sends a leave notice @phone", asyn
     const s = list.find((x) => x.status === "assigned" && !x.timeOff && x.startsAt.slice(0, 10) >= after);
     return s ? new Date(s.startsAt).toLocaleDateString("en-CA") : null;
   }, inDays(21));
-  await page.getByRole("link", { name: "Time off", exact: true }).click();
+  await page.getByRole("link", { name: "Requests", exact: true }).click();
   await page.getByLabel("First day off").fill(day ?? inDays(22));
   await page.getByText("Only part of the day").click();
   await page.getByLabel("From").fill("12:00");
