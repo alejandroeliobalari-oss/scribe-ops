@@ -131,9 +131,25 @@ function CorrectionForm({ shifts }: { shifts: TimeCardShift[] }) {
   const shift = choices.find((s) => s.id === shiftId);
   const [f, setF] = useState<Draft>({ clockIn: "", clockOut: "", breakMinutes: "0", reason: "", note: "" });
   // Start from the clocked times, else the scheduled ones; the scribe changes what was different.
+  // Filled in the same update as the pick, so nothing typed right after is overwritten.
+  const startFrom = (s: (typeof choices)[number]) =>
+    setF((d) => ({ ...d, clockIn: s.clockIn ?? s.scheduledStart, clockOut: s.clockOut ?? s.scheduledEnd }));
+  const pick = (id: string) => {
+    setShiftId(id);
+    const s = choices.find((x) => x.id === id);
+    if (s) startFrom(s);
+  };
+  // A shift linked from elsewhere (?shift=) starts the same way once the list has loaded.
+  const linked = params.get("shift");
+  const [linkedDone, setLinkedDone] = useState(false);
   useEffect(() => {
-    if (shift) setF((d) => ({ ...d, clockIn: shift.clockIn ?? shift.scheduledStart, clockOut: shift.clockOut ?? shift.scheduledEnd }));
-  }, [shift?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (linkedDone || !linked) return;
+    const s = choices.find((x) => x.id === linked);
+    if (s) {
+      startFrom(s);
+      setLinkedDone(true);
+    }
+  }, [linked, linkedDone, choices]); // eslint-disable-line react-hooks/exhaustive-deps
   const send = useMutation({
     mutationFn: (v: TimeCardCorrectionInput) => post<TimeCardCorrectionView>(base, v),
     onSuccess: (c) => {
@@ -194,7 +210,7 @@ function CorrectionForm({ shifts }: { shifts: TimeCardShift[] }) {
                               shiftId === s.id ? "selected" : "hover:bg-accent",
                             )}
                           >
-                            <input type="radio" name="tc-shift" className="accent-brand size-4 shrink-0" value={s.id} checked={shiftId === s.id} onChange={() => setShiftId(s.id)} />
+                            <input type="radio" name="tc-shift" className="accent-brand size-4 shrink-0" value={s.id} checked={shiftId === s.id} onChange={() => pick(s.id)} />
                             <span className="min-w-0 flex-1">
                               <span className="block font-medium break-words">
                                 {day(locale, s.workDate)} · {s.providerName}
