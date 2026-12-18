@@ -101,9 +101,9 @@ function ChannelList({ variant, activeId }: { variant: Variant; activeId?: strin
   const manager = me.role !== "scribe";
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-stack">
+      <div className="flex flex-wrap items-center justify-between gap-stack">
         <h1 className="text-title-page font-semibold">{t("Chat")}</h1>
-        <div className="flex items-center gap-inner">
+        <div className="flex flex-wrap items-center gap-inner">
           <Button size="icon-sm" variant="ghost" aria-label={t("Snooze all chats")} title={t("Snooze all chats")} aria-haspopup="dialog" onClick={() => setSnoozeAll(true)} disabled={!channels.data?.length}>
             <BellOff />
           </Button>
@@ -135,7 +135,7 @@ function ChannelList({ variant, activeId }: { variant: Variant; activeId?: strin
                 {heading && <p className="bg-muted/40 text-muted-foreground px-4 py-1.5 text-xs font-medium">{heading}</p>}
                 <NavLink
                   to={`/chat/${c.id}`}
-                  className={cn("hover:bg-accent/60 flex items-center gap-stack px-4 py-2.5  focus-visible:bg-accent", c.id === activeId && "bg-accent")}
+                  className={cn("hover:bg-accent/60 flex items-center gap-stack px-4 py-2.5 focus-visible:bg-accent", c.id === activeId && "bg-accent")}
                   aria-current={c.id === activeId ? "page" : undefined}
                 >
                   <ChannelIcon c={c} />
