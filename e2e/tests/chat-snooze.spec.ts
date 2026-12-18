@@ -38,8 +38,8 @@ test("scribes snooze one chat or all chats, and can @mention anyone in the chat 
   await page.getByRole("dialog").getByRole("button", { name: "Turn alerts back on", exact: true }).click();
   await expect(page.getByRole("button", { name: "Snooze alerts" })).toBeVisible();
 
-  // Every chat at once.
-  await page.getByRole("link", { name: /Chat/ }).first().click();
+  // Every chat at once. (A conversation covers the portal's tabs on a phone: go back to the list.)
+  await page.getByRole("link", { name: "Back to chat" }).click();
   await page.getByRole("button", { name: "Snooze all chats" }).click();
   await shot(page, "snooze-all-dialog");
   await page.getByRole("dialog").getByRole("button", { name: "1 hour" }).click();
