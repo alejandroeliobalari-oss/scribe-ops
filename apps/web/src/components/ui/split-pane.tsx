@@ -21,6 +21,7 @@ export function SplitPane({
   min = 280,
   max = 560,
   stackBelow = 900,
+  maxShare,
   className,
   children,
 }: {
@@ -34,6 +35,11 @@ export function SplitPane({
   min?: number;
   max?: number;
   stackBelow?: number;
+  /**
+   * TAB3: on a tablet or foldable the panel takes at most this share of the width (0.5 = half),
+   * so the list beside it keeps room. Leave out to use the saved width as is.
+   */
+  maxShare?: number;
   className?: string;
   children: React.ReactNode;
 }) {
@@ -43,10 +49,15 @@ export function SplitPane({
     return Number.isFinite(saved) && saved >= min && saved <= max ? saved : DEFAULT;
   });
   const [stacked, setStacked] = React.useState(false);
+  const [boxWidth, setBoxWidth] = React.useState(0);
   React.useEffect(() => {
     const el = root.current;
     if (!el) return;
-    const ro = new ResizeObserver(([e]) => setStacked((e?.contentRect.width ?? 0) < stackBelow));
+    const ro = new ResizeObserver(([e]) => {
+      const w = e?.contentRect.width ?? 0;
+      setStacked(w < stackBelow);
+      setBoxWidth(w);
+    });
     ro.observe(el);
     return () => ro.disconnect();
   }, [stackBelow]);
@@ -62,8 +73,9 @@ export function SplitPane({
   const drag = React.useRef<{ x: number; w: number } | null>(null);
   const dir = sidePosition === "end" ? -1 : 1;
 
+  const shown = maxShare && boxWidth ? Math.min(width, Math.max(min, Math.round(boxWidth * maxShare))) : width;
   const panel = showSide && (
-    <aside aria-label={sideLabel} className={cn("min-w-0", stacked ? "w-full" : "shrink-0")} style={stacked ? undefined : { width }}>
+    <aside aria-label={sideLabel} className={cn("min-w-0", stacked ? "w-full" : "shrink-0")} style={stacked ? undefined : { width: shown }}>
       {side}
     </aside>
   );
@@ -109,7 +121,7 @@ export function SplitPane({
     <div
       ref={root}
       data-slot="split-pane"
-      style={{ ["--panel-width" as string]: `${width}px` }}
+      style={{ ["--panel-width" as string]: `${shown}px` }}
       className={cn("flex min-w-0 gap-2", stacked ? "flex-col gap-4" : "items-start", className)}
     >
       {sidePosition === "start" && !stacked && panel}

@@ -33,6 +33,7 @@ import { Tag } from "@/components/ui/status-badge";
 import { NameText } from "@/components/ui/text";
 import { get, patch } from "@/lib/api";
 import { useMe, useCan } from "@/lib/auth";
+import { navigateWithTransition } from "@/lib/view-transition";
 import { liveKey } from "@/lib/live";
 import { useUrlSelection } from "@/features/admin-tools/use-url-selection";
 import { LdaBadge } from "@/features/directory/lda";
@@ -262,7 +263,8 @@ export function ScribesPage() {
   const toggleQuick = (k: Quick) => setFilters((f) => ({ ...f, quick: f.quick.includes(k) ? f.quick.filter((x) => x !== k) : [...f.quick, k] }));
   const anyFilter = JSON.stringify(filters) !== JSON.stringify(NO_FILTERS);
 
-  const open = (s: DirectoryScribe) => (isPhone ? navigate(`/scribes/${s.id}`) : setEditing(s.id));
+  // Narrow phones open the scribe's page (with a cross-fade, MOT2); tablets and up edit beside the list (TAB3).
+  const open = (s: DirectoryScribe) => (!isWide ? navigateWithTransition(navigate, `/scribes/${s.id}`) : setEditing(s.id));
   const editor = selected && (
     <ScribeEditor key={selected.id} scribe={selected} divisions={divisions.data} variant={isWide ? "panel" : "dialog"} section={section} onDone={() => setEditing(null)} />
   );
@@ -369,7 +371,7 @@ export function ScribesPage() {
 
       {ticked.size > 0 && <BulkBar ids={[...ticked]} divisions={divisions.data ?? []} onClear={() => setTicked(new Set())} />}
 
-      <SplitPane id="scribes" side={editor} sideLabel={selected ? `Edit ${selected.name}` : "Scribe editor"} showSide={isWide && !!selected} stackBelow={0}>
+      <SplitPane id="scribes" side={editor} sideLabel={selected ? `Edit ${selected.name}` : "Scribe editor"} showSide={isWide && !!selected} stackBelow={0} maxShare={0.5}>
         <Card className="py-0">
           <CardContent className="px-0">
             <DataTable
@@ -395,7 +397,7 @@ export function ScribesPage() {
                 )
               }
               onRowClick={open}
-              rowLabel={(s) => (isPhone ? `Open ${s.name}` : `Edit ${s.name}`)}
+              rowLabel={(s) => (!isWide ? `Open ${s.name}` : `Edit ${s.name}`)}
               rowHref={(s) => `/scribes/${s.id}`}
               isRowSelected={(s) => selected?.id === s.id}
               selection={{ selected: ticked, onChange: setTicked, label: (s) => `Select ${s.name}`, always: true }}
@@ -418,8 +420,8 @@ export function ScribesPage() {
             open={adding}
             onOpenChange={setAdding}
             scribes={scribes.data ?? []}
-            onAdded={(s) => (isPhone ? navigate(`/scribes/${s.id}`) : setEditing(s.id))}
-            onOpenExisting={(id) => (isPhone ? navigate(`/scribes/${id}`) : setEditing(id))}
+            onAdded={(s) => (!isWide ? navigate(`/scribes/${s.id}`) : setEditing(s.id))}
+            onOpenExisting={(id) => (!isWide ? navigate(`/scribes/${id}`) : setEditing(id))}
           />
         </>
       )}

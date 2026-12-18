@@ -34,6 +34,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { JobProgress } from "@/components/ui/job-progress";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -156,7 +157,7 @@ function CallOutsWaiting() {
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
-      <Card className="py-0">
+      <Card className="max-w-row py-0">
         <CardContent className="divide-y px-0">
           {waiting.map((c) => (
             <div key={c.id} className="border-l-status-callout-foreground flex flex-wrap items-center justify-between gap-stack border-l-4 px-4 py-2.5">
@@ -204,7 +205,7 @@ function SwapsWaiting() {
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
-      <Card className="py-0">
+      <Card className="max-w-row py-0">
         <CardContent className="divide-y px-0">
           {q.data.map((s) => (
             <div key={s.id} className="flex flex-wrap items-center justify-between gap-stack px-4 py-2.5">
@@ -372,7 +373,7 @@ function Gaps({ range, onRangeChange }: { range: CoverageRangeQuery; onRangeChan
     return (
       <>
         {picker}
-        <Card className="py-0"><QueryError message="Couldn't load coverage." onRetry={() => q.refetch()} /></Card>
+        <Card className="max-w-row py-0"><QueryError message="Couldn't load coverage." onRetry={() => q.refetch()} /></Card>
       </>
     );
   const open = all.filter((g) => !g.past).length;
@@ -449,7 +450,7 @@ function Gaps({ range, onRangeChange }: { range: CoverageRangeQuery; onRangeChan
       {urgent.length > 0 && (
         <section className="space-y-2">
           <SectionHeader title="Within 24 hours" description={`${plural(urgent.length, "shift")} across every division. Fill these first.`} />
-          <Card className="py-0">
+          <Card className="max-w-row py-0">
             <CardContent className="divide-y px-0">{urgent.map((g) => row(g, true))}</CardContent>
           </Card>
         </section>
@@ -457,7 +458,7 @@ function Gaps({ range, onRangeChange }: { range: CoverageRangeQuery; onRangeChan
       {groups.map(([division, list]) => (
         <section key={division} className="space-y-2">
           <SectionHeader title={division} description={sectionCount(list)} />
-          <Card className="py-0">
+          <Card className="max-w-row py-0">
             <CardContent className="divide-y px-0">{list.map((g) => row(g))}</CardContent>
           </Card>
         </section>
@@ -465,7 +466,7 @@ function Gaps({ range, onRangeChange }: { range: CoverageRangeQuery; onRangeChan
       {standbyDays.length > 0 && (
         <section className="space-y-2">
           <SectionHeader title="On standby" description="Scribes who said they're free to be called on these days." />
-          <Card className="py-0">
+          <Card className="max-w-row py-0">
             <CardContent className="divide-y px-0">
               {standbyDays.map(([date, people]) => (
                 <div key={date} className="flex flex-wrap items-center gap-stack px-4 py-2 text-sm">
@@ -680,6 +681,7 @@ function DraftWeek() {
   const a = useCoverageActions();
   const toast = useToast();
   const [week, setWeek] = useState(() => nextSunday(todayLocal()));
+  const draftJob = useRef<AbortController | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const rows = q.data ?? [];
   const chosen = rows.filter((r) => picked.has(r.id));
@@ -707,18 +709,31 @@ function DraftWeek() {
             </div>
             <Button
               loading={a.autoDraft.isPending}
-              onClick={() =>
-                a.autoDraft.mutate(week, {
+              onClick={() => {
+                draftJob.current = new AbortController();
+                a.autoDraft.mutate({ weekStart: week, signal: draftJob.current.signal }, {
                   onSuccess: (r) =>
                     toast(r.proposed ? `Drafted ${plural(r.proposed, "assignment")}${r.unmatched ? `. ${r.unmatched} had nobody free.` : ""}` : r.unmatched ? "Nobody is free for that week's open shifts." : "No open shifts that week."),
-                })
-              }
+                });
+              }}
             >
               <Sparkles /> Draft this week
             </Button>
             <p className="text-muted-foreground basis-full text-xs">
               Roster picks the best free scribe for each open shift that week, never double-booking anyone. Nothing changes until you approve.
             </p>
+            {a.autoDraft.isPending && (
+              <JobProgress
+                className="basis-full"
+                label="Drafting the week"
+                steps={["Find the week's open shifts", "Match a free scribe to each", "Show the proposals"]}
+                current={1}
+                onCancel={() => {
+                  draftJob.current?.abort();
+                  a.autoDraft.reset();
+                }}
+              />
+            )}
           </CardContent>
         </Card>
       )}
@@ -730,7 +745,7 @@ function DraftWeek() {
       {q.isPending ? (
         <Skeleton className="h-24" />
       ) : q.isError ? (
-        <Card className="py-0">
+        <Card className="max-w-row py-0">
           <QueryError message="Couldn't load drafted assignments." onRetry={() => q.refetch()} />
         </Card>
       ) : rows.length > 0 ? (
@@ -760,7 +775,7 @@ function DraftWeek() {
           {byDay.map(([day, list]) => (
             <section key={day} className="space-y-1.5">
               <h3 className="text-title-card font-semibold">{day}</h3>
-              <Card className="py-0">
+              <Card className="max-w-row py-0">
                 <CardContent className="divide-y px-0">
                   {list.map((r) => (
                     <label key={r.id} className={cn("flex min-h-11 cursor-pointer items-start gap-stack px-4 py-2.5", picked.has(r.id) && "selected", flagged.has(r.id) && "border-l-status-open-foreground border-l-4")}>
@@ -907,7 +922,7 @@ function PairingDetail({ providerId, providerName, onBack }: { providerId: strin
         <h3 className="text-title-card font-semibold">{providerName}</h3>
       </div>
       {coverageError(a.setPairing.error) && <p className="text-destructive text-sm">{coverageError(a.setPairing.error)}</p>}
-      <Card className="py-0">
+      <Card className="max-w-row py-0">
         <CardContent className="divide-y px-0">
           {q.isPending && <Skeleton className="m-4 h-6" />}
           {q.isError && <QueryError message="Couldn't load pairings." onRetry={() => q.refetch()} />}

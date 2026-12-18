@@ -8,8 +8,8 @@
  */
 import { useEffect, useLayoutEffect, useState, type RefObject } from "react";
 
-/** Tailwind's md breakpoint: below it a conversation is a full-screen layer. */
-export const WIDE_QUERY = "(min-width: 48rem)";
+/** From 600px (tablets and unfolded foldables) the list and the conversation sit side by side (TAB3); below it a conversation is a full-screen layer. */
+export const WIDE_QUERY = "(min-width: 37.5rem)";
 
 export function useMediaQuery(query: string): boolean {
   const get = () => typeof window !== "undefined" && !!window.matchMedia?.(query).matches;

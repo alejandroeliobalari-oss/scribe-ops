@@ -26,6 +26,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { del, get, patch, post } from "@/lib/api";
 import { liveKey } from "@/lib/live";
+import { useLeaving } from "@/lib/leaving";
+import { cn } from "@/lib/utils";
 import { WhatsAppImport } from "@/features/whatsapp/whatsapp-import";
 import { ReplyDraftButton } from "@/features/notifications/reply-draft";
 import { useCan } from "@/lib/auth";
@@ -238,13 +240,15 @@ export function TasksPage() {
   const [tab, setTab] = useState<Tab>("open");
   const [whatsapp, setWhatsapp] = useState(false);
   const tasks = useQuery({ queryKey: liveKey("task", tab), queryFn: () => get<TaskView[]>(`/api/tasks?status=${tab}`) });
+  // MOT4: a task marked done or dismissed folds away instead of the list jumping.
   const open = useQuery({ queryKey: liveKey("task", "open"), queryFn: () => get<TaskView[]>("/api/tasks?status=open") });
   const now = useNow();
   const [oldestFirst, setOldestFirst] = useState(false);
-  const rows = useMemo(
+  const sorted = useMemo(
     () => (tab === "open" && oldestFirst && tasks.data ? [...tasks.data].sort((a, b) => a.createdAt.localeCompare(b.createdAt)) : tasks.data),
     [tab, oldestFirst, tasks.data],
   );
+  const rows = useLeaving(sorted, (t) => t.id, { resetKey: tab });
   const levels = (open.data ?? []).map((t) => ageChip(t, now).level);
   const late = levels.filter((l) => l === 2).length;
   const warn = levels.filter((l) => l === 1).length;
@@ -289,16 +293,20 @@ export function TasksPage() {
           </Button>
         </div>
       )}
-      <Card className="py-0" role="tabpanel" aria-label={TAB_LABEL[tab]}>
+      <Card className="max-w-row py-0" role="tabpanel" aria-label={TAB_LABEL[tab]}>
         <CardContent className="divide-y px-0">
           {tasks.isPending && <Skeleton className="m-4 h-6" />}
           {tasks.isError && <QueryError message="Couldn't load tasks." onRetry={() => tasks.refetch()} />}
-          {rows?.length === 0 && (
+          {sorted?.length === 0 && (
             <EmptyState icon={CheckSquare} title={tab === "open" ? "Nothing to do" : `No ${TAB_LABEL[tab].toLowerCase()} tasks`}>
               {tab === "open" ? "Add one above, or approve a task the assistant found in Review." : undefined}
             </EmptyState>
           )}
-          {rows?.map((t) => <TaskRow key={t.id} t={t} now={now} />)}
+          {rows.map(({ item: t, leaving }) => (
+            <div key={t.id} className={cn(leaving && "collapse-out")} aria-hidden={leaving || undefined} inert={leaving || undefined}>
+              <TaskRow t={t} now={now} />
+            </div>
+          ))}
         </CardContent>
       </Card>
     </div>

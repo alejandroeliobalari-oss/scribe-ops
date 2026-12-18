@@ -1,9 +1,11 @@
 import * as React from "react";
 import { Tabs, TabsCount, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { withViewTransition } from "@/lib/view-transition";
 
 /**
  * Page sections as underlined tabs (CMP5), remembered in the address (#section) so a link or a
- * reload opens the same tab. Rows wider than a phone scroll with an edge fade (CMP6).
+ * reload opens the same tab. Rows wider than a phone scroll with an edge fade (CMP6). Switching
+ * tabs cross-fades (MOT2).
  *
  *   const [tab, setTab] = usePageTab(["data", "jobs"] as const, "data");
  *   <PageTabs label="System health sections" value={tab} onValueChange={setTab}
@@ -55,7 +57,7 @@ export function PageTabs<T extends string>({
   children: React.ReactNode;
 }) {
   return (
-    <Tabs value={value} onValueChange={onValueChange} className={className}>
+    <Tabs value={value} onValueChange={(v) => withViewTransition(() => onValueChange(v))} className={className}>
       <TabsList aria-label={label}>
         {items
           .filter((i) => !i.hidden)

@@ -67,6 +67,11 @@ export const LiveEvent = z.object({
   id: z.string(),
   op: z.enum(["create", "update", "delete"]),
   at: z.string(),
+  /**
+   * Who made the change (UI round 3 MOT5), when a signed-in person did: other managers' screens
+   * flash the changed shift with these initials. Missing for background jobs.
+   */
+  by: z.object({ id: z.string(), initials: z.string().max(3) }).optional(),
 });
 export type LiveEvent = z.infer<typeof LiveEvent>;
 
