@@ -1,6 +1,7 @@
 /** Owned by workstream: AI assistant. Scribes due an LDA Request today, with send-now or compose fallback. */
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Mail, Send } from "lucide-react";
+import { Copy, Mail, Send } from "lucide-react";
+import { useToast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { post } from "@/lib/api";
@@ -18,6 +19,8 @@ export function LdaRequestsCard({ className }: { className?: string }) {
   const markSent = useMutation({ mutationFn: (id: string) => post(`/api/assistant/lda-requests/${id}/mark-sent`), onSuccess: refresh });
   const connected = status.data?.googleConnected ?? false;
   const list = due.data ?? [];
+  const toast = useToast();
+  const emails = list.flatMap((s) => (s.personalEmail ? [s.personalEmail] : []));
 
   return (
     <Card className={className}>
@@ -52,6 +55,19 @@ export function LdaRequestsCard({ className }: { className?: string }) {
         {connected && list.some((s) => s.personalEmail) && (
           <Button size="sm" onClick={() => sendAll.mutate()} loading={sendAll.isPending}>
             <Send /> Send all now
+          </Button>
+        )}
+        {/* Round 2 FLO6: without Gmail, copy every address at once for one email in your own mail. */}
+        {!connected && emails.length > 1 && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={async () => {
+              await navigator.clipboard.writeText(emails.join(", "));
+              toast(`Copied ${emails.length} emails`);
+            }}
+          >
+            <Copy /> Copy all {emails.length} emails
           </Button>
         )}
         {sendAll.data && (
