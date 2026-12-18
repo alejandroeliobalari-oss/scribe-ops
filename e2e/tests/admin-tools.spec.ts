@@ -9,7 +9,7 @@ test("Search, view as a scribe, and restore a deleted task", async ({ page }) =>
 
   // Cmd-K finds a scribe and opens them.
   await page.keyboard.press("ControlOrMeta+k");
-  const box = page.getByRole("combobox", { name: "Search Roster or type a command" });
+  const box = page.getByRole("combobox", { name: "Search Roster, go to a page or ask a question" });
   const results = page.getByRole("listbox", { name: "Results" });
   await box.fill("Sam Riv");
   await expect(results.getByRole("option", { name: /Sam Rivera/ }).first()).toBeVisible();

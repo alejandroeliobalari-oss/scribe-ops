@@ -1,119 +1,516 @@
-import { useSignOut } from "@/lib/sign-out";
-import { Suspense, useCallback, useEffect, useState } from "react";
-import { Skeleton } from "@/components/ui/skeleton";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
-import { LogOut, Menu, Search } from "lucide-react";
+/**
+ * The admin app's frame (W3, UI round 3): sidebar on computers, an icon rail on tablets (SHL5),
+ * a header and four tabs plus More on phones (SHL2), and a side rail on phones held sideways
+ * (TAB2). Also hosts the overlays every page shares: the command bar, the account menu, the
+ * shortcuts sheet, the manager tour and "Customize menu".
+ */
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Link, Outlet, useLocation, useNavigate, useNavigationType } from "react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { ChevronDown, ChevronLeft, Menu, Pin, Search } from "lucide-react";
+import { ROLE_LABELS } from "@scribe-ops/shared";
 import { BrandMark } from "@/components/brand";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { PullToRefresh } from "@/components/ui/pull-to-refresh";
 import { useMe } from "@/lib/auth";
-import { NotificationBell } from "@/features/notifications/bell";
+import { useSignOut } from "@/lib/sign-out";
+import { setTitleCount, usePageTitle } from "@/lib/use-document-title";
 import { cn } from "@/lib/utils";
-import { navFor, type NavGroup, type NavItem } from "@/routes/nav";
-import { ROLE_LABELS } from "@scribe-ops/shared";
-import { ReviewBadge, ReviewDot } from "@/components/assistant/review-badge";
+import { NotificationBell } from "@/features/notifications/bell";
 import { CommandPalette, SearchButton, useCommandPaletteShortcut } from "@/features/admin-tools/command-palette";
 import { usePaletteExtras } from "@/features/admin-tools/palette-extras";
-import { useFlag } from "@/lib/flags";
 import { HelpProvider } from "@/features/help/help-drawer";
-
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]!.toUpperCase())
-    .join("");
-
-function Avatar({ name, className }: { name: string; className?: string }) {
-  return (
-    <span
-      aria-hidden
-      className={cn("bg-avatar text-avatar-foreground inline-flex size-8 shrink-0 items-center justify-center rounded-pill text-xs font-semibold", className)}
-    >
-      {initials(name)}
-    </span>
-  );
-}
+import { ErrorBoundary } from "@/features/platform/error-boundary";
+import { ConnectionStatus, UpdatePrompt } from "@/features/platform/status";
+import { ShortcutsSheet, useGlobalShortcuts } from "@/features/platform/shortcuts";
+import { AdminTour } from "@/features/platform/admin-tour";
+import { isNavActive, navFor, navItemFor, phoneTabs, type NavGroup, type NavItem } from "@/routes/nav";
+import { prefetchProps } from "@/routes/prefetch";
+import { RETURN_TO, useReturnTo } from "@/routes/login";
+import { AccountMenu, Avatar, useStartChoice } from "./account-menu";
+import { CustomizeNav } from "./customize-nav";
+import { COUNT_WORDS, useNavCounts, type NavCounts } from "./nav-counts";
+import { addRecent, rememberFilters, setNavPrefsUser, toggleCollapsed, useNavPrefs } from "./nav-prefs";
+import { onShellOpen } from "./shell-events";
 
 /** Moved to lib/sign-out.ts so the scribe portal doesn't download the admin shell (MOB3). */
 export { useSignOut };
 
-function SidebarLink({ item, isAdmin, onNavigate }: { item: NavItem; isAdmin: boolean; onNavigate?: () => void }) {
+/** Phones held sideways (TAB2): short and wide. One string so Tailwind sees every class whole. */
+const LANDSCAPE = "[@media(orientation:landscape)_and_(max-height:32rem)]";
+
+// ---- Links -------------------------------------------------------------------------------------
+
+/** Where a nav link goes: the page plus its remembered filters (NAV9). */
+function hrefFor(item: NavItem, filters: Record<string, string>): string {
+  if (item.to.includes("?")) return item.to;
+  return item.to + (filters[item.to] ?? "");
+}
+
+function CountBadge({ n, what, className }: { n: number; what: string; className?: string }) {
+  if (!n) return null;
   return (
-    <NavLink
-      to={item.to}
-      end={item.to === "/"}
-      onClick={onNavigate}
-      className={({ isActive }) =>
-        cn(
-          "text-muted-foreground hover:bg-accent hover:text-foreground flex h-9 items-center gap-stack rounded-control px-2.5 text-sm md:h-8",
-          isActive && "bg-sidebar-accent text-foreground font-medium hover:bg-sidebar-accent",
-        )
-      }
-    >
-      <item.icon className="size-4 shrink-0" aria-hidden />
-      <span className="truncate">{item.label}</span>
-      {item.to === "/review" && isAdmin && <ReviewBadge />}
-    </NavLink>
+    <span className={cn("bg-warning/15 text-warning-foreground inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-pill px-1.5 text-xs leading-none font-medium tabular-nums", className)}>
+      {n > 99 ? "99+" : n}
+      <span className="sr-only"> {what}</span>
+    </span>
   );
 }
 
-function NavGroups({ groups, isAdmin, onNavigate }: { groups: NavGroup[]; isAdmin: boolean; onNavigate?: () => void }) {
+function SidebarLink({ item, count, onNavigate, pinned, tip }: { item: NavItem; count: number; onNavigate?: () => void; pinned?: boolean; tip?: boolean }) {
+  const { pathname, search } = useLocation();
+  const { filters } = useNavPrefs();
+  const active = isNavActive(item, pathname, search);
+  const to = hrefFor(item, filters);
+  return (
+    <Link
+      to={to}
+      onClick={onNavigate}
+      aria-current={active ? "page" : undefined}
+      // The rail shows icons only: the name appears as a tooltip (TitleTooltips) and is read out.
+      title={tip ? item.label : undefined}
+      {...prefetchProps(to)}
+      className={cn(
+        "text-muted-foreground hover:bg-accent hover:text-foreground relative flex h-8 items-center gap-stack rounded-control px-2.5 text-sm lg:h-7 pointer-coarse:h-11",
+        "md:max-lg:size-10 md:max-lg:justify-center md:max-lg:px-0",
+        active && "selected text-foreground font-medium",
+      )}
+    >
+      <item.icon className={cn("size-4 shrink-0", active && "text-brand")} aria-hidden />
+      <span className="truncate md:max-lg:sr-only">{item.label}</span>
+      {pinned && <Pin className="text-muted-foreground ml-auto size-3 md:max-lg:hidden" aria-label="Pinned" />}
+      {count > 0 && (
+        <>
+          <CountBadge n={count} what={item.count ? COUNT_WORDS[item.count] : ""} className={cn(!pinned && "ml-auto", "md:max-lg:hidden")} />
+          <span className="bg-warning ring-sidebar absolute top-1.5 right-1.5 hidden size-2 rounded-pill ring-2 md:max-lg:block" aria-hidden />
+        </>
+      )}
+    </Link>
+  );
+}
+
+function NavGroups({ groups, counts, onNavigate, collapsible = false }: { groups: NavGroup[]; counts: NavCounts; onNavigate?: () => void; collapsible?: boolean }) {
+  // The collapsible list is the sidebar, whose tablet rail needs the names as tooltips.
+  const tip = collapsible;
+  const { collapsed } = useNavPrefs();
+  const { pathname, search } = useLocation();
   return (
     <>
-      {groups.map((g, i) => (
-        <div key={g.label ?? i} role="group" aria-label={g.label} className={cn(i > 0 && "mt-4")}>
-          {g.label && <div className="text-muted-foreground mb-1 px-2.5 text-xs">{g.label}</div>}
-          <div className="space-y-0.5">
-            {g.items.map((item) => (
-              <SidebarLink key={item.to} item={item} isAdmin={isAdmin} onNavigate={onNavigate} />
-            ))}
+      {groups.map((g, i) => {
+        // A group with the current page in it never hides it.
+        const shut = collapsible && !!g.label && collapsed.includes(g.label) && !g.items.some((it) => isNavActive(it, pathname, search));
+        const id = `nav-group-${i}`;
+        return (
+          <div key={g.label ?? i} role="group" aria-labelledby={g.label ? `${id}-label` : undefined} aria-label={g.label ? undefined : "Daily work"} className={cn(i > 0 && "mt-3 md:max-lg:mt-2 md:max-lg:border-t md:max-lg:pt-2")}>
+            {g.label &&
+              (collapsible ? (
+                <button
+                  type="button"
+                  id={`${id}-label`}
+                  aria-expanded={!shut}
+                  aria-controls={id}
+                  onClick={() => toggleCollapsed(g.label!)}
+                  className="text-muted-foreground hover:text-foreground flex h-6 w-full items-center justify-between rounded-control px-2.5 text-xs font-medium md:max-lg:hidden pointer-coarse:h-9"
+                >
+                  {g.label}
+                  <ChevronDown className={cn("size-3.5 transition-transform duration-fast", shut && "-rotate-90")} aria-hidden />
+                </button>
+              ) : (
+                <div id={`${id}-label`} className="text-muted-foreground mb-1 px-2.5 text-xs font-medium">
+                  {g.label}
+                </div>
+              ))}
+            <div id={id} className={cn("space-y-px", shut && "lg:hidden")}>
+              {g.items.map((item) => (
+                <SidebarLink key={item.id} item={item} count={item.count ? counts[item.count] : 0} onNavigate={onNavigate} tip={tip} />
+              ))}
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
     </>
   );
 }
 
-/** Sidebar on desktop, a tab bar with a "More" sheet on phones. */
+// ---- Sidebar -----------------------------------------------------------------------------------
+
+/** A soft shadow at the top or bottom edge while there's more to scroll (SHL1). */
+function useScrollEdges() {
+  const ref = useRef<HTMLElement>(null);
+  const [edges, setEdges] = useState({ top: false, bottom: false });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const check = () => setEdges({ top: el.scrollTop > 2, bottom: el.scrollTop + el.clientHeight < el.scrollHeight - 2 });
+    check();
+    el.addEventListener("scroll", check, { passive: true });
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    for (const c of el.children) ro.observe(c);
+    return () => {
+      el.removeEventListener("scroll", check);
+      ro.disconnect();
+    };
+  }, []);
+  return [ref, edges] as const;
+}
+
+function Sidebar({ groups, settings, pinned, counts, onSearch, onAccount }: { groups: NavGroup[]; settings: NavItem | null; pinned: NavItem[]; counts: NavCounts; onSearch: () => void; onAccount: () => void }) {
+  const me = useMe();
+  const [navRef, edges] = useScrollEdges();
+  const first = me.name.split(/\s+/)[0] ?? me.name;
+  return (
+    <aside
+      className={cn(
+        "bg-sidebar border-sidebar-border sticky top-[var(--view-as-h,0px)] hidden h-[calc(100svh-var(--view-as-h,0px))] w-16 shrink-0 flex-col border-r md:flex lg:w-56",
+      )}
+    >
+      <div className="flex h-14 shrink-0 items-center justify-between pr-3 pl-5 md:max-lg:justify-center md:max-lg:px-0">
+        <BrandMark className="text-3xl md:max-lg:hidden" />
+        <img src="/icon-192.png" alt="" aria-hidden className="hidden size-8 rounded-control md:max-lg:block" />
+        <NotificationBell className="md:max-lg:hidden" />
+      </div>
+      <div className="px-2 pb-2 md:max-lg:flex md:max-lg:flex-col md:max-lg:items-center md:max-lg:gap-1">
+        <SearchButton onClick={onSearch} />
+        <NotificationBell className="hidden md:max-lg:inline-flex" />
+      </div>
+      <div className="relative min-h-0 flex-1">
+        <nav ref={navRef} aria-label="Main" className="h-full overflow-y-auto px-2 pb-2 md:max-lg:flex md:max-lg:flex-col md:max-lg:items-center">
+          {pinned.length > 0 && (
+            <div role="group" aria-label="Pinned" className="mb-3 space-y-px border-b pb-3 md:max-lg:mb-2 md:max-lg:pb-2">
+              {pinned.map((item) => (
+                <SidebarLink key={item.id} item={item} count={item.count ? counts[item.count] : 0} pinned tip />
+              ))}
+            </div>
+          )}
+          <NavGroups groups={groups} counts={counts} collapsible />
+        </nav>
+        <div aria-hidden className={cn("from-sidebar pointer-events-none absolute inset-x-0 top-0 h-4 bg-gradient-to-b to-transparent transition-opacity duration-fast", edges.top ? "opacity-100" : "opacity-0")} />
+        <div
+          aria-hidden
+          className={cn(
+            "from-sidebar pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t to-transparent transition-opacity duration-fast",
+            edges.bottom ? "opacity-100" : "opacity-0",
+          )}
+        />
+        {edges.bottom && <div aria-hidden className="border-sidebar-border absolute inset-x-0 bottom-0 border-b shadow-[0_-6px_12px_-6px_oklch(0%_0_0/0.15)]" />}
+      </div>
+      {/* Settings and the account sit in their own bordered area, apart from the scrolling list (SHL18). */}
+      <div className="border-sidebar-border shrink-0 space-y-1 border-t p-2 md:max-lg:flex md:max-lg:flex-col md:max-lg:items-center">
+        {settings && <SidebarLink item={settings} count={0} tip />}
+        <button
+          type="button"
+          onClick={onAccount}
+          aria-haspopup="dialog"
+          title={`${me.name} · ${me.email}`}
+          className="hover:bg-accent flex w-full items-center gap-stack rounded-control p-1.5 text-left md:max-lg:w-auto md:max-lg:p-1"
+        >
+          <Avatar name={me.name} />
+          <span className="min-w-0 flex-1 md:max-lg:sr-only">
+            <span className="block truncate text-sm font-medium">{first}</span>
+            <span className="text-muted-foreground block truncate text-xs">{ROLE_LABELS[me.role]}</span>
+          </span>
+          <span className="sr-only">, your account and sign out</span>
+        </button>
+      </div>
+    </aside>
+  );
+}
+
+// ---- Phone ------------------------------------------------------------------------------------
+
+/** SHL4: the phone header slides away while scrolling down and comes back when scrolling up. */
+function useHideOnScroll() {
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    let last = window.scrollY;
+    let raf = 0;
+    const on = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const y = window.scrollY;
+        const d = y - last;
+        if (Math.abs(d) < 6) return;
+        setHidden(d > 0 && y > 64);
+        last = y;
+      });
+    };
+    window.addEventListener("scroll", on, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", on);
+      cancelAnimationFrame(raf);
+    };
+  }, []);
+  return [hidden, setHidden] as const;
+}
+
+function PhoneHeader({ title, back, onSearch, onAccount }: { title: string; back: NavItem | null; onSearch: () => void; onAccount: () => void }) {
+  const me = useMe();
+  const { filters } = useNavPrefs();
+  const [hidden, setHidden] = useHideOnScroll();
+  const { pathname } = useLocation();
+  useEffect(() => setHidden(false), [pathname, setHidden]);
+  return (
+    <header
+      className={cn(
+        "bg-card/95 supports-[backdrop-filter]:bg-card/80 sticky top-[var(--view-as-h,0px)] z-panel flex h-14 items-center gap-stack border-b px-2 pt-[env(safe-area-inset-top)] backdrop-blur transition-transform duration-base ease-standard md:hidden",
+        `${LANDSCAPE}:hidden`,
+        hidden && "-translate-y-full",
+      )}
+    >
+      {back ? (
+        <Button variant="ghost" size="icon-sm" asChild>
+          <Link to={hrefFor(back, filters)} aria-label={`Back to ${back.label}`}>
+            <ChevronLeft />
+          </Link>
+        </Button>
+      ) : (
+        <img src="/icon-192.png" alt="Roster" className="ml-2 size-7 rounded-control" />
+      )}
+      {/* SHL3: which page you're on, even under More. Not a heading: the page has its own h1. */}
+      <p className="min-w-0 flex-1 truncate text-base font-semibold" aria-hidden>
+        {title}
+      </p>
+      <Button variant="ghost" size="icon-sm" aria-label="Search or ask" onClick={onSearch}>
+        <Search />
+      </Button>
+      <NotificationBell />
+      <button type="button" onClick={onAccount} aria-haspopup="dialog" className="rounded-pill p-1.5">
+        {/* Text, not aria-label: axe flags a label that doesn't contain the visible initials. */}
+        <span className="sr-only">{me.name}, your account and sign out</span>
+        <Avatar name={me.name} />
+      </button>
+    </header>
+  );
+}
+
+function TabLink({ item, count }: { item: NavItem; count: number }) {
+  const { pathname, search } = useLocation();
+  const { filters } = useNavPrefs();
+  const active = isNavActive(item, pathname, search);
+  const to = hrefFor(item, filters);
+  return (
+    <Link
+      to={to}
+      aria-current={active ? "page" : undefined}
+      {...prefetchProps(to)}
+      className={cn(
+        "text-muted-foreground relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium",
+        `${LANDSCAPE}:min-h-12 ${LANDSCAPE}:flex-none ${LANDSCAPE}:py-1`,
+        active && "text-brand",
+      )}
+    >
+      <span className={cn("relative flex h-7 w-12 items-center justify-center rounded-pill transition-colors duration-fast", active && "bg-selected")}>
+        <item.icon className="size-5" aria-hidden />
+        {count > 0 && (
+          <span className="bg-warning text-card absolute -top-1 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-pill px-1 text-[0.625rem] leading-none font-semibold tabular-nums">
+            {count > 9 ? "9+" : count}
+          </span>
+        )}
+      </span>
+      <span className="max-w-full truncate px-1">{item.short ?? item.label}</span>
+      {count > 0 && <span className="sr-only">, {count} {item.count ? COUNT_WORDS[item.count] : ""}</span>}
+    </Link>
+  );
+}
+
+function PhoneTabs({ tabs, counts, moreActive, moreCount, onMore }: { tabs: NavItem[]; counts: NavCounts; moreActive: boolean; moreCount: number; onMore: () => void }) {
+  return (
+    <nav
+      aria-label="Main"
+      className={cn(
+        "bg-card/95 supports-[backdrop-filter]:bg-card/85 fixed inset-x-0 bottom-0 z-panel flex border-t pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden",
+        // TAB2: sideways, the bar becomes a rail down the left edge.
+        `${LANDSCAPE}:inset-x-auto ${LANDSCAPE}:top-0 ${LANDSCAPE}:left-0 ${LANDSCAPE}:w-18 ${LANDSCAPE}:flex-col ${LANDSCAPE}:justify-center ${LANDSCAPE}:border-t-0 ${LANDSCAPE}:border-r ${LANDSCAPE}:pb-0 ${LANDSCAPE}:pl-[env(safe-area-inset-left)]`,
+      )}
+    >
+      {tabs.map((item) => (
+        <TabLink key={item.id} item={item} count={item.count ? counts[item.count] : 0} />
+      ))}
+      <button
+        type="button"
+        onClick={onMore}
+        aria-haspopup="dialog"
+        aria-current={moreActive ? "page" : undefined}
+        className={cn(
+          "text-muted-foreground relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium",
+          `${LANDSCAPE}:min-h-12 ${LANDSCAPE}:flex-none ${LANDSCAPE}:py-1`,
+          moreActive && "text-brand",
+        )}
+      >
+        <span className={cn("relative flex h-7 w-12 items-center justify-center rounded-pill", moreActive && "bg-selected")}>
+          <Menu className="size-5" aria-hidden />
+          {/* NAV3: something under More needs you. */}
+          {moreCount > 0 && <span className="bg-warning ring-card absolute top-0 right-2 size-2.5 rounded-pill ring-2" aria-hidden />}
+        </span>
+        More
+        {moreCount > 0 && <span className="sr-only">, {moreCount} waiting</span>}
+      </button>
+    </nav>
+  );
+}
+
+// ---- Scroll memory (SHL15) ---------------------------------------------------------------------
+
+const scrollKey = (key: string) => `roster.scroll.${key}`;
+
+/**
+ * Back returns to the same spot: each history entry remembers its scroll position, and Back or
+ * Forward restores it once the page is tall enough (lists load a moment later). A new page starts
+ * at the top. Also moves focus to the page on a new address, for keyboard and screen reader users.
+ */
+function useScrollMemory() {
+  const location = useLocation();
+  const navType = useNavigationType();
+  const lastPath = useRef(location.pathname);
+
+  // Save while scrolling.
+  useEffect(() => {
+    let raf = 0;
+    const on = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        try {
+          sessionStorage.setItem(scrollKey(location.key), String(Math.round(window.scrollY)));
+        } catch {
+          // Storage full: Back just starts at the top.
+        }
+      });
+    };
+    window.addEventListener("scroll", on, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", on);
+      cancelAnimationFrame(raf);
+    };
+  }, [location.key]);
+
+  useLayoutEffect(() => {
+    const pathChanged = lastPath.current !== location.pathname;
+    lastPath.current = location.pathname;
+    if (pathChanged) document.getElementById("main")?.focus({ preventScroll: true });
+    const saved = Number(sessionStorage.getItem(scrollKey(location.key)) ?? NaN);
+    if (navType === "POP" && saved > 0) {
+      // Wait for the list to be long enough, for up to 2 seconds.
+      const until = Date.now() + 2000;
+      let raf = 0;
+      const tryRestore = () => {
+        if (document.documentElement.scrollHeight - window.innerHeight >= saved - 4 || Date.now() > until) {
+          window.scrollTo({ top: saved });
+          return;
+        }
+        raf = requestAnimationFrame(tryRestore);
+      };
+      tryRestore();
+      return () => cancelAnimationFrame(raf);
+    }
+    if (pathChanged) window.scrollTo({ top: 0 });
+  }, [location.key, location.pathname, navType]);
+}
+
+// ---- Loading bar (MOT6) ------------------------------------------------------------------------
+
+function PageLoading() {
+  return (
+    <div role="status" aria-label="Loading the page">
+      <div className="bg-brand/15 fixed inset-x-0 top-0 z-toast h-0.5 overflow-hidden">
+        <div className="bg-brand h-full w-1/3 animate-[roster-load_1.1s_ease-in-out_infinite] motion-reduce:w-full motion-reduce:animate-none motion-reduce:opacity-60" />
+      </div>
+      <style>{"@keyframes roster-load{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}"}</style>
+      <div className="space-y-4">
+        <Skeleton className="h-7 w-40" />
+        <Skeleton className="h-4 w-72" />
+        <Skeleton className="h-64" />
+      </div>
+    </div>
+  );
+}
+
+// ---- The shell ---------------------------------------------------------------------------------
+
 export function AppShell() {
   const me = useMe();
+  setNavPrefsUser(me.userId);
+  const prefs = useNavPrefs();
+  const qc = useQueryClient();
+  const location = useLocation();
+  const navigate = useNavigate();
   // Only managers get this shell; Scribes get the scribe portal (portal/portal-shell.tsx).
   // Each manager sees the pages their role allows (docs/adr/0011).
-  const isAdmin = true;
   const { groups, settings } = navFor(me.permissions, me.flags ?? {});
   const all = [...groups.flatMap((g) => g.items), ...(settings ? [settings] : [])];
-  const primary = all.filter((i) => i.primary);
-  const signOut = useSignOut();
-  const [sheet, setSheet] = useState(false);
-  const location = useLocation();
-  // Search and command palette (workstream 8).
-  const paletteOn = useFlag("admin_search");
-  const [palette, setPalette] = useState(false);
-  const openPalette = useCallback(() => setPalette(true), []);
-  useCommandPaletteShortcut(openPalette, paletteOn);
-  const extras = usePaletteExtras();
-  // The current page is under "More" when it isn't in the tab bar.
-  const inMore = !primary.some((i) => (i.to === "/" ? location.pathname === "/" : location.pathname.startsWith(i.to)));
+  const tabs = phoneTabs(all, prefs.tabs);
+  const pinned = prefs.pinned.map((id) => all.find((i) => i.id === id)).filter((i): i is NavItem => !!i);
+  const counts = useNavCounts(me.permissions.includes("edit_directory"));
+  const current = navItemFor(location.pathname, location.search);
+  const inMore = !tabs.some((i) => isNavActive(i, location.pathname, location.search));
+  const moreCount = all.filter((i) => !tabs.includes(i) && i.count).reduce((n, i) => n + counts[i.count!], 0);
 
-  // Start page (MET1, docs/adr/0031): a manager who chose Today lands there when Roster opens,
-  // once per visit, so the Calendar link still goes to the Calendar afterwards.
-  const navigate = useNavigate();
+  // SHL13: "(3) Approvals · Roster" in the window title.
+  useEffect(() => {
+    setTitleCount(counts.approvals);
+    return () => setTitleCount(0);
+  }, [counts.approvals]);
+
+  // Overlays.
+  const [palette, setPalette] = useState<false | "main" | "view-as">(false);
+  const [account, setAccount] = useState(false);
+  const [more, setMore] = useState(false);
+  const [keys, setKeys] = useState(false);
+  const [tour, setTour] = useState(false);
+  const [customize, setCustomize] = useState(false);
+  const openPalette = useCallback(() => setPalette("main"), []);
+  const openKeys = useCallback(() => setKeys(true), []);
+  useEffect(
+    () =>
+      onShellOpen((o) => {
+        if (o === "palette") setPalette("main");
+        else if (o === "view-as") setPalette("view-as");
+        else if (o === "shortcuts") setKeys(true);
+        else if (o === "tour") setTour(true);
+        else if (o === "customize-nav") setCustomize(true);
+        else if (o === "account") setAccount(true);
+      }),
+    [],
+  );
+  useCommandPaletteShortcut(openPalette, true);
+  const allowed = useCallback((to: string) => all.some((i) => i.to === to), [all]);
+  useGlobalShortcuts({ onSearch: openPalette, onHelp: openKeys, allowed });
+  const extras = usePaletteExtras();
+
+  // Start page (SHL17): once per visit, opening Roster at the Calendar's address goes to the page
+  // this person chose, so the Calendar link still goes to the Calendar afterwards.
+  const start = useStartChoice();
   useEffect(() => {
     const key = "roster.startPageDone";
     if (sessionStorage.getItem(key)) return;
     sessionStorage.setItem(key, "1");
-    if (me.startPage === "today" && location.pathname === "/" && !location.search) navigate("/today", { replace: true });
+    // Signed out for being idle: going back to that page (below) wins over the start page.
+    if (sessionStorage.getItem(RETURN_TO)) return;
+    if (start !== "calendar" && location.pathname === "/" && !location.search) navigate(start === "today" ? "/today" : "/coverage", { replace: true });
     // Only on first load.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // After an idle sign-out, signing back in returns to the page you were on (W9's login page saves it).
+  useReturnTo();
 
-  // Move focus to the page on navigation so keyboard and screen reader users start at the new content.
+  // NAV9: remember each page's filters; NAV7: remember where you've been, for the command bar.
   useEffect(() => {
-    document.getElementById("main")?.focus({ preventScroll: true });
-    window.scrollTo({ top: 0 });
-  }, [location.pathname]);
+    const params = new URLSearchParams(location.search);
+    if (!(location.pathname === "/" && params.get("tab") === "patterns")) rememberFilters(location.pathname, location.search);
+  }, [location.pathname, location.search]);
+  const title = usePageTitle();
+  useEffect(() => {
+    if (title && title !== "Page not found") addRecent({ to: location.pathname + (location.pathname === "/" && new URLSearchParams(location.search).get("tab") === "patterns" ? "?tab=patterns" : ""), title });
+    // Only when the page (and so its title) changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [title, location.pathname]);
+
+  useScrollMemory();
+
+  // NAV8: a detail page (a scribe's profile) gets a way back to its list.
+  const parent = current && location.pathname !== current.to.split("?")[0] && !location.pathname.startsWith("/chat") ? current : null;
 
   return (
     <div className="flex min-h-svh">
@@ -124,137 +521,85 @@ export function AppShell() {
         Skip to content
       </a>
 
-      <aside className="bg-sidebar border-sidebar-border sticky top-[var(--view-as-h,0px)] hidden h-[calc(100svh-var(--view-as-h,0px))] w-56 shrink-0 flex-col border-r md:flex">
-        <div className="flex h-16 shrink-0 items-center justify-between pr-3 pl-5">
-          <BrandMark className="text-3xl" />
-          <NotificationBell />
-        </div>
-        <nav aria-label="Main" className="flex-1 overflow-y-auto px-2 pb-2">
-          {paletteOn && <SearchButton onClick={openPalette} />}
-          <NavGroups groups={groups} isAdmin={isAdmin} />
-        </nav>
-        {settings && (
-          <div className="px-2 pb-2">
-            <SidebarLink item={settings} isAdmin />
-          </div>
-        )}
-        <div className="border-sidebar-border flex items-center gap-stack border-t p-3">
-          <Avatar name={me.name} />
-          <div className="min-w-0 flex-1 text-sm">
-            <div className="truncate font-medium">{me.name}</div>
-            <div className="text-muted-foreground truncate text-xs" title={me.email}>{ROLE_LABELS[me.role]}</div>
-          </div>
-          <Button variant="ghost" size="icon-sm" onClick={signOut} aria-label="Sign out" title="Sign out">
-            <LogOut />
-          </Button>
-        </div>
-      </aside>
+      <Sidebar groups={groups} settings={settings} pinned={pinned} counts={counts} onSearch={openPalette} onAccount={() => setAccount(true)} />
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="bg-card/95 supports-[backdrop-filter]:bg-card/80 sticky top-0 z-panel flex h-14 items-center justify-between border-b px-4 pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
-          <BrandMark className="text-2xl" />
-          <div className="flex items-center gap-stack">
-          {paletteOn && (
-            <Button variant="ghost" size="icon-sm" aria-label="Search" onClick={openPalette}>
-              <Search />
-            </Button>
-          )}
-          <NotificationBell />
-          <button
-            type="button"
-            onClick={() => setSheet(true)}
-            className="rounded-pill"
-          >
-            {/* Text, not aria-label: axe flags a label that doesn't contain the visible initials. */}
-            <span className="sr-only">Account and sign out</span>
-            <Avatar name={me.name} />
-          </button>
-          </div>
-        </header>
+      <div className={cn("flex min-w-0 flex-1 flex-col", `${LANDSCAPE}:pl-18`)}>
+        <PhoneHeader title={title ?? current?.label ?? "Roster"} back={parent} onSearch={openPalette} onAccount={() => setAccount(true)} />
         <main
           id="main"
           tabIndex={-1}
-          className="mx-auto w-full max-w-page flex-1 p-4 has-[[data-wide]]:xl:max-w-none pb-[calc(5rem+env(safe-area-inset-bottom))] md:p-8 md:pb-10"
-        >
-          <Suspense
-            fallback={
-              <div className="space-y-4">
-                <Skeleton className="h-7 w-40" />
-                <Skeleton className="h-4 w-72" />
-                <Skeleton className="h-64" />
-              </div>
-            }
-          >
-            <HelpProvider>
-              <Outlet />
-            </HelpProvider>
-          </Suspense>
-        </main>
-        <nav
-          aria-label="Main"
-          className="bg-card/95 supports-[backdrop-filter]:bg-card/85 fixed inset-x-0 bottom-0 z-panel flex border-t pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
-        >
-          {primary.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.to === "/"}
-              className={({ isActive }) =>
-                cn(
-                  "text-muted-foreground relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium",
-                  isActive && "text-link",
-                )
-              }
-            >
-              <span className="relative">
-                <item.icon className="size-5" aria-hidden />
-                {item.to === "/review" && isAdmin && <ReviewDot />}
-              </span>
-              <span className="max-w-full truncate px-1">{item.short ?? item.label}</span>
-            </NavLink>
-          ))}
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={() => setSheet(true)}
-              aria-haspopup="dialog"
-              className={cn(
-                "text-muted-foreground flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium",
-                inMore && "text-link",
-              )}
-            >
-              <Menu className="size-5" aria-hidden />
-              More
-            </button>
+          className={cn(
+            "mx-auto w-full max-w-page flex-1 p-4 has-[[data-wide]]:xl:max-w-none md:p-6 lg:p-8",
+            // PHO14: the last row never sits under the phone tab bar.
+            "pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-10",
+            `${LANDSCAPE}:pb-6`,
           )}
-        </nav>
+        >
+          <ConnectionStatus className="mb-4" />
+          {parent && (
+            <nav aria-label="Breadcrumb" className="mb-3 hidden md:block">
+              <Link to={hrefFor(parent, prefs.filters)} className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm">
+                <ChevronLeft className="size-4" aria-hidden />
+                {parent.label}
+              </Link>
+            </nav>
+          )}
+          <ErrorBoundary key={location.pathname}>
+            <Suspense fallback={<PageLoading />}>
+              <HelpProvider>
+                {/* PHO8: pull down to refresh on phones. Chat scrolls its own way, so it's left out. */}
+                {location.pathname.startsWith("/chat") ? (
+                  <Outlet />
+                ) : (
+                  <PullToRefresh onRefresh={() => qc.refetchQueries({ type: "active" })}>
+                    <Outlet />
+                  </PullToRefresh>
+                )}
+              </HelpProvider>
+            </Suspense>
+          </ErrorBoundary>
+        </main>
+        <PhoneTabs tabs={tabs} counts={counts} moreActive={inMore} moreCount={moreCount} onMore={() => setMore(true)} />
       </div>
 
-      <Dialog open={sheet} onOpenChange={setSheet} aria-labelledby="more-title" className="md:hidden">
+      <Dialog open={more} onOpenChange={setMore} dirty={false} aria-labelledby="more-title" className="md:hidden">
         <DialogHeader>
-          <DialogTitle id="more-title" className="sr-only">Menu</DialogTitle>
-          <div className="flex items-center gap-stack">
-            <Avatar name={me.name} className="size-10 text-sm" />
-            <div className="min-w-0">
-              <div className="truncate font-medium">{me.name}</div>
-              <div className="text-muted-foreground truncate text-sm">{ROLE_LABELS[me.role]} · {me.email}</div>
-            </div>
-          </div>
+          <DialogTitle id="more-title">More pages</DialogTitle>
         </DialogHeader>
-        {isAdmin && (
-          <nav aria-label="More pages" className="-mx-2">
-            <NavGroups
-              groups={[...groups.slice(1), ...(settings ? [{ label: "Account", items: [settings] }] : [])]}
-              isAdmin
-              onNavigate={() => setSheet(false)}
-            />
-          </nav>
-        )}
-        <Button variant="outline" onClick={signOut}>
-          <LogOut /> Sign out
+        <nav aria-label="More pages" className="-mx-2">
+          {pinned.length > 0 && (
+            <div role="group" aria-label="Pinned" className="mb-3 space-y-px border-b pb-3">
+              {pinned.map((item) => (
+                <SidebarLink key={item.id} item={item} count={item.count ? counts[item.count] : 0} onNavigate={() => setMore(false)} pinned />
+              ))}
+            </div>
+          )}
+          <NavGroups
+            groups={[
+              ...groups.map((g) => ({ ...g, items: g.items.filter((i) => !tabs.includes(i)) })).filter((g) => g.items.length),
+              ...(settings && !tabs.includes(settings) ? [{ label: "Account", items: [settings] }] : []),
+            ]}
+            counts={counts}
+            onNavigate={() => setMore(false)}
+          />
+        </nav>
+        <Button
+          variant="outline"
+          onClick={() => {
+            setMore(false);
+            setTimeout(() => setCustomize(true), 0);
+          }}
+        >
+          Choose your tabs
         </Button>
       </Dialog>
-      {paletteOn && <CommandPalette open={palette} onOpenChange={setPalette} extras={extras} />}
+
+      <AccountMenu open={account} onOpenChange={setAccount} />
+      <CustomizeNav open={customize} onOpenChange={setCustomize} groups={[...groups, ...(settings ? [{ label: "Account", items: [settings] }] : [])]} />
+      <CommandPalette open={palette !== false} mode={palette === "view-as" ? "view-as" : "main"} onOpenChange={(o) => setPalette(o ? "main" : false)} extras={extras} />
+      <ShortcutsSheet open={keys} onOpenChange={setKeys} />
+      <AdminTour userId={me.userId} forceOpen={tour} onClose={() => setTour(false)} />
+      <UpdatePrompt />
     </div>
   );
 }

@@ -77,8 +77,8 @@ test("the portal works at the largest phone text size @phone", async ({ page }) 
     const [wide, culprit] = await page.evaluate(() => {
       const W = document.documentElement.clientWidth;
       const over = [...document.querySelectorAll("body *")].filter((e) => e.getBoundingClientRect().right > W + 1 && !e.closest("nav"));
-      const leaf = over.find((e) => ![...e.children].some((c) => c.getBoundingClientRect().right > W + 1));
-      const name = leaf ? `${leaf.tagName}.${String(leaf.className).slice(0, 80)} "${(leaf.textContent ?? "").trim().slice(0, 40)}"` : "";
+      const leaves = over.filter((e) => ![...e.children].some((c) => c.getBoundingClientRect().right > W + 1));
+      const name = leaves.slice(0, 8).map((leaf) => `${leaf.tagName}.${String(leaf.className).slice(0, 80)} "${(leaf.textContent ?? "").trim().slice(0, 40)}" parent=${String(leaf.parentElement?.className).slice(0, 80)}`).join(" || ");
       return [document.documentElement.scrollWidth - W, name] as const;
     });
     expect(wide, `${path} scrolls sideways at large text (${culprit})`).toBeLessThanOrEqual(1);

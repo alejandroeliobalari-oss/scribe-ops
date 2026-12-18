@@ -311,7 +311,7 @@ function CorrectionCard({ c }: { c: TimeCardCorrectionView }) {
       <CardContent className="space-y-1.5 px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-stack">
           <div className="font-medium">{day(locale, c.workDate)}</div>
-          <div className="flex gap-inner">
+          <div className="flex flex-wrap gap-inner">
             {c.late && <Badge variant="late">{t("Late")}</Badge>}
             <Badge variant={c.status === "approved" ? "success" : c.status === "pending" ? "secondary" : c.status === "denied" ? "destructive" : "outline"}>
               {c.status === "approved" ? <CheckCircle2 /> : null}

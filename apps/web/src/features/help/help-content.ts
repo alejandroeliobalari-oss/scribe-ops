@@ -30,6 +30,14 @@ export const HELP: Record<string, HelpTopic> = {
       { term: "Virtual Shift", meaning: "A remote Shift: no Site travel and no location check at clock-in." },
     ],
   },
+  "/today": {
+    title: "Today",
+    summary: "What needs you today: call-outs, scribes not clocked in, open shifts starting soon and approvals waiting. Everything that's fine stays out of the way.",
+    points: [
+      { q: "Can Roster open on this page?", a: "Yes. Your name at the bottom of the menu, then Start on: Today." },
+      { q: "How do I ask a question about the schedule?", a: "Press Ctrl K (or the search icon) and type it, for example “who works tomorrow at Northside?”." },
+    ],
+  },
   "/open-shifts": {
     title: "Open Shifts",
     summary: "Shifts with no scribe, and Posted Shifts that a scribe wants someone else to take.",
@@ -116,6 +124,11 @@ export const HELP: Record<string, HelpTopic> = {
       { q: "What does Snooze do?", a: "It moves the due date to tomorrow, so the Task drops out of today's list without being lost." },
     ],
   },
+  "/clients": {
+    title: "Clients",
+    summary: "The health systems you staff. Each Client has its own Divisions, and scribes of one Client can't see another's.",
+    points: [{ q: "Who sees a Client?", a: "The Senior Account Manager sees all of them; a Senior Chief Scribe sees the Clients assigned to them; Chief Scribes see their own Divisions." }],
+  },
   "/scribes": {
     title: "Scribes",
     summary: "Everyone who works Shifts: contact details, Home Division, training, status and Last Day Available.",
@@ -187,6 +200,11 @@ export const HELP: Record<string, HelpTopic> = {
     summary: "Notices scribes acknowledge, emails to a group of scribes, Announcement reminders, emails that didn't arrive, and Clinic Contacts.",
     points: [{ q: "What is a Notice?", a: "A message every scribe must tap Got it on. You can see who hasn't read it yet." }],
   },
+  "/scribe-portal": {
+    title: "Scribe portal",
+    summary: "What scribes see in their own app: documents to read, tips they leave each other about providers, and how they're feeling.",
+    points: [{ q: "How do scribes get the portal?", a: "They sign in to Roster with their work Google account; scribes only ever see the portal." }],
+  },
   "/metrics": {
     title: "Metrics",
     summary: "How well Shifts are covered, how fast Open Shifts fill, and how much admin time automation saves.",
@@ -209,6 +227,11 @@ export const HELP: Record<string, HelpTopic> = {
       { q: "What is the quarterly access review?", a: "Every quarter you confirm each manager's role and Divisions, or remove them." },
       { q: "Can I undo a settings change?", a: "Yes: Settings history shows who changed what, with Revert." },
     ],
+  },
+  "/share": {
+    title: "Shared message",
+    summary: "A WhatsApp message shared into Roster. Roster reads it for shift requests and turns them into Tasks for you to check.",
+    points: [{ q: "Does anything change on its own?", a: "No. Roster only proposes; you review every request before it becomes a Task." }],
   },
   "/import": {
     title: "Import and export",

@@ -10,6 +10,8 @@ test("the sign-in page is accessible @phone", async ({ page }) => {
 test("a manager signs in to the admin app and signs out", async ({ page }) => {
   await signIn(page, ADMIN);
   await expect(page.getByRole("link", { name: "Open Shifts" }).first()).toBeVisible();
+  // Sign out lives in the account menu (SHL11).
+  await page.getByRole("button", { name: /your account and sign out/ }).first().click();
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page.getByLabel("Dev login (local only)")).toBeVisible();
 });

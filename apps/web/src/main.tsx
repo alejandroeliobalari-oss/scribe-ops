@@ -9,16 +9,19 @@ import "./index.css";
 import { registerServiceWorker } from "./lib/sw-register";
 import { localeReady } from "./lib/i18n";
 import { applyDensity } from "./lib/density";
+import { initTheme } from "./lib/theme";
+import { restoreCache, startPersisting } from "./lib/query-persist";
 
-// Follow the system light/dark setting.
-const dark = window.matchMedia("(prefers-color-scheme: dark)");
-const applyTheme = () => document.documentElement.classList.toggle("dark", dark.matches);
-applyTheme();
-dark.addEventListener("change", applyTheme);
+// Light, dark or the system setting, per person (COL1).
+initTheme();
 // Row density per person (TYP10).
 applyDensity();
 
-const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1 } } });
+// Lists stay in memory for 30 minutes, so going back to one shows it at once and refreshes behind it (PRF2).
+const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, gcTime: 30 * 60_000, retry: 1 } } });
+// Open with the last saved copy and update when the network answers (PRF3).
+restoreCache(queryClient);
+startPersisting(queryClient);
 
 registerServiceWorker();
 
