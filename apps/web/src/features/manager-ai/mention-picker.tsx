@@ -11,18 +11,29 @@ import { useMentionable } from "./api";
 type Field = HTMLInputElement | HTMLTextAreaElement;
 
 /** kind: a one-line input becomes an ARIA combobox; a textarea can't take that role, so it only gets the list. */
-export function useMentionPicker(value: string, setValue: (v: string) => void, ref: RefObject<Field | null>, kind: "input" | "textarea" = "input") {
+/**
+ * people: who can be picked. Default: every manager. Chat passes everyone reading the channel,
+ * Scribes included (inbox #53).
+ */
+export function useMentionPicker(
+  value: string,
+  setValue: (v: string) => void,
+  ref: RefObject<Field | null>,
+  kind: "input" | "textarea" = "input",
+  people?: { data?: Mentionable[] },
+) {
   const listId = useId();
   const [cursor, setCursor] = useState<number | null>(null);
   const [active, setActive] = useState(0);
   const [closedAt, setClosedAt] = useState<string | null>(null);
   const q = cursor === null ? null : mentionQueryAt(value, cursor);
-  const people = useMentionable(value.includes("@"));
+  const managers = useMentionable(!people && value.includes("@"));
+  const list = people ?? managers;
   const matches = useMemo(() => {
-    if (!q || !people.data) return [];
+    if (!q || !list.data) return [];
     const needle = q.query.toLowerCase();
-    return people.data.filter((p) => p.name.toLowerCase().split(/\s+/).some((w) => w.startsWith(needle)) || p.name.toLowerCase().startsWith(needle)).slice(0, 6);
-  }, [q, people.data]);
+    return list.data.filter((p) => p.name.toLowerCase().split(/\s+/).some((w) => w.startsWith(needle)) || p.name.toLowerCase().startsWith(needle)).slice(0, 6);
+  }, [q, list.data]);
   const open = !!q && matches.length > 0 && closedAt !== `${q.start}:${value}`;
 
   const pick = (p: Mentionable) => {
@@ -81,7 +92,7 @@ export function useMentionPicker(value: string, setValue: (v: string) => void, r
   };
 
   const popup = open ? (
-    <ul id={listId} role="listbox" aria-label="Mention a manager" className="bg-popover text-popover-foreground absolute z-50 mt-1 w-64 max-w-full overflow-hidden rounded-md border shadow-md">
+    <ul id={listId} role="listbox" aria-label={people ? "Mention someone" : "Mention a manager"} className="bg-popover text-popover-foreground absolute z-50 mt-1 w-64 max-w-full overflow-hidden rounded-md border shadow-md">
       {matches.map((p, i) => (
         <li
           key={p.userId}

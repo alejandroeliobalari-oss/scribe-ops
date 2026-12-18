@@ -36,8 +36,8 @@ import { patientInfoMessage } from "@/lib/patient-info";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { cn } from "@/lib/utils";
 import { ApiError } from "@/lib/api";
-import { flatMessages, useChannels, useChatActions, useMessages } from "./api";
-import { Avatar, ChannelDialog, NewMessageDialog, PinnedDialog, ShareShiftDialog } from "./dialogs";
+import { flatMessages, useChannels, useChatActions, useChatMentionable, useMessages } from "./api";
+import { Avatar, ChannelDialog, NewMessageDialog, PinnedDialog, ShareShiftDialog, SnoozeAllDialog, SnoozeDialog, snoozeLabel, snoozeUntilShort } from "./dialogs";
 import { Message, timeOf } from "./message";
 
 type Variant = "portal" | "admin";
@@ -97,12 +97,16 @@ function ChannelList({ variant, activeId }: { variant: Variant; activeId?: strin
   const channels = useChannels();
   const [newMsg, setNewMsg] = useState(false);
   const [newChannel, setNewChannel] = useState(false);
+  const [snoozeAll, setSnoozeAll] = useState(false);
   const manager = me.role !== "scribe";
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-xl leading-tight font-semibold tracking-tight">{t("Chat")}</h1>
         <div className="flex items-center gap-1.5">
+          <Button size="icon-sm" variant="ghost" aria-label={t("Snooze all chats")} title={t("Snooze all chats")} aria-haspopup="dialog" onClick={() => setSnoozeAll(true)} disabled={!channels.data?.length}>
+            <BellOff />
+          </Button>
           {manager && (
             <Button size="sm" variant="outline" onClick={() => setNewChannel(true)}>
               <Plus /> {t("Channel")}
@@ -149,7 +153,12 @@ function ChannelList({ variant, activeId }: { variant: Variant; activeId?: strin
                             : t("No messages yet")}
                       </span>
                       <span className="flex shrink-0 items-center gap-1">
-                        {c.muted && <BellOff className="text-muted-foreground size-3.5" aria-label={t("Muted")} />}
+                        {c.muted && (
+                          <span className="text-muted-foreground flex items-center gap-1 text-[0.6875rem]" title={t(snoozeLabel(c, intlLocale(locale)) ?? "Snoozed")}>
+                            <BellOff className="size-3.5" aria-label={t(snoozeLabel(c, intlLocale(locale)) ?? "Snoozed")} />
+                            {c.snoozedUntil && <span className="tabular-nums">{snoozeUntilShort(c.snoozedUntil, intlLocale(locale))}</span>}
+                          </span>
+                        )}
                         {c.unread > 0 && (
                           <Badge className={cn("h-5 min-w-5 justify-center rounded-full px-1.5 tabular-nums", c.muted && "bg-muted-foreground")} aria-label={t("{n} unread", { n: c.unread })}>
                             {c.unread >= 99 ? "99+" : c.unread}
@@ -166,6 +175,7 @@ function ChannelList({ variant, activeId }: { variant: Variant; activeId?: strin
       </nav>
       {variant === "portal" && <p className="text-muted-foreground px-1 text-xs">{t("Never share patient information in chat.")}</p>}
       <NewMessageDialog open={newMsg} onOpenChange={setNewMsg} />
+      {snoozeAll && <SnoozeAllDialog channels={channels.data ?? []} open={snoozeAll} onOpenChange={setSnoozeAll} />}
       {manager && newChannel && <ChannelDialog open={newChannel} onOpenChange={setNewChannel} />}
     </div>
   );
@@ -195,6 +205,7 @@ function Conversation({ channelId, variant }: { channelId: string; variant: Vari
   const newest = list.at(-1)?.id;
   const [pinnedOpen, setPinnedOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [snoozeOpen, setSnoozeOpen] = useState(false);
   const first = useRef(true);
   const wasNearBottom = useRef(true);
 
@@ -242,10 +253,10 @@ function Conversation({ channelId, variant }: { channelId: string; variant: Vari
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label={channel.muted ? t("Turn alerts on") : t("Mute alerts")}
-              title={channel.muted ? t("Turn alerts on") : t("Mute alerts")}
-              aria-pressed={channel.muted}
-              onClick={() => actions.mute.mutate({ id: channel.id, muted: !channel.muted })}
+              aria-label={channel.muted ? t(snoozeLabel(channel, intlLocale(locale)) ?? "Snoozed") : t("Snooze alerts")}
+              title={channel.muted ? t(snoozeLabel(channel, intlLocale(locale)) ?? "Snoozed") : t("Snooze alerts")}
+              aria-haspopup="dialog"
+              onClick={() => setSnoozeOpen(true)}
             >
               {channel.muted ? <BellOff /> : <Bell />}
             </Button>
@@ -309,6 +320,7 @@ function Conversation({ channelId, variant }: { channelId: string; variant: Vari
 
       {channel && <Composer channel={channel} variant={variant} />}
       {channel && pinnedOpen && <PinnedDialog channel={channel} open={pinnedOpen} onOpenChange={setPinnedOpen} />}
+      {channel && snoozeOpen && <SnoozeDialog channel={channel} open={snoozeOpen} onOpenChange={setSnoozeOpen} />}
       {channel && settingsOpen && <ChannelDialog channel={channel} open={settingsOpen} onOpenChange={setSettingsOpen} />}
     </section>
   );
@@ -322,9 +334,11 @@ function Composer({ channel, variant }: { channel: ChatChannelView; variant: Var
   const actions = useChatActions(channel.id);
   const [text, setText] = useState("");
   const [share, setShare] = useState(false);
-  // Mention a manager (COM5, docs/adr/0031): "@" opens a list of managers above the box.
+  // Mentions (COM5, docs/adr/0031): "@" opens a list of everyone in this chat, Scribes included
+  // (inbox #53). A mention alerts them even while they've snoozed the chat.
   const field = useRef<HTMLTextAreaElement>(null);
-  const mention = useMentionPicker(text, setText, field, "textarea");
+  const people = useChatMentionable(channel.id, text.includes("@"));
+  const mention = useMentionPicker(text, setText, field, "textarea", people);
   const findings = useMemo(() => checkPatientInfo(text), [text]);
   const blocked = findings.some((f) => f.severity === "block");
   const send = actions.send;
