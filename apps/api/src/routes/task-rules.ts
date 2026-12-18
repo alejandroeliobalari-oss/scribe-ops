@@ -6,18 +6,22 @@
 import { Hono } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
 import { generateCodeVerifier, generateState } from "arctic";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, max, ne, sql } from "drizzle-orm";
 import {
   TaskRuleInput,
   eventMatches,
   isEmailTrigger,
   taskRuleSentence,
   type RuleTrigger,
+  seesAllDivisions,
+  type TaskRuleActivity,
   type TaskRuleInboxView,
+  type TaskRuleOutcome,
   type TaskRuleTestResult,
   type TaskRuleView,
 } from "@scribe-ops/shared";
 import { requireAdmin } from "../auth/session";
+
 import { providerFilter, providerScope } from "../auth/scope";
 import { db, newId, nowIso, schema } from "../db/client";
 import type { AppEnv } from "../env";
@@ -26,7 +30,7 @@ import { setActivity } from "../activity/middleware";
 import { googleClient } from "../google/token";
 import { findMatches } from "../automation/rules";
 import { visibleScribeIds } from "../clients/wall";
-import { emailTaskTitle, loadRules, matchEmail, senderDirectory, type LoadedRule } from "../task-rules/engine";
+import { activeAssignee, emailTaskTitle, matchEmail, senderDirectory, type LoadedRule } from "../task-rules/engine";
 import { disconnectOwnInbox, openRuleInbox, ruleInboxFor, RULE_INBOX_SCOPES } from "../task-rules/inbox";
 import { fillTaskTitle } from "@scribe-ops/shared";
 
@@ -71,11 +75,19 @@ async function checkIds(c: Parameters<typeof providerScope>[0], input: { conditi
   return seen === "all" || scribeIds.every((s) => seen.has(s));
 }
 
+/** A rule's tasks can go to someone else only from a senior role, and only to an active Chief Scribe or Senior Chief. */
+async function checkAssignee(c: { env: AppEnv["Bindings"]; var: { user: { orgId: string; role: string } } }, input: { task: { assignTo: string | null } }): Promise<boolean> {
+  if (!input.task.assignTo) return true;
+  if (!seesAllDivisions(c.var.user.role as never)) return false;
+  return !!(await activeAssignee(c.env, c.var.user.orgId, input.task.assignTo));
+}
+const BAD_ASSIGNEE = { error: "invalid_input", message: "Rules can only give tasks to an active Chief Scribe or Senior Chief Scribe." } as const;
+
 export const taskRuleRoutes = new Hono<AppEnv>()
   .get("/", requireAdmin(), async (c) => {
     const { orgId, userId } = c.var.user;
     const d = db(c.env.DB);
-    const rows = await d.select().from(t).where(and(eq(t.orgId, orgId), eq(t.ownerUserId, userId))).orderBy(t.createdAt);
+    const rows = await d.select().from(t).where(and(eq(t.orgId, orgId), eq(t.ownerUserId, userId))).orderBy(t.position, t.createdAt);
     const parsed = rows.flatMap((r) => {
       const p = TaskRuleInput.safeParse({ name: r.name, trigger: r.trigger, conditions: r.conditions, task: r.task, enabled: r.enabled });
       return p.success ? [{ row: r, rule: p.data }] : [];
@@ -88,10 +100,16 @@ export const taskRuleRoutes = new Hono<AppEnv>()
       .groupBy(schema.taskRuleHits.ruleId);
     const by = new Map(stats.map((s) => [s.ruleId, s]));
     const nm = await names(c, orgId, parsed.flatMap((p) => idsOf(p.rule)));
+    const assignees = [...new Set(parsed.flatMap((p) => (p.rule.task.assignTo ? [p.rule.task.assignTo] : [])))];
+    if (assignees.length)
+      for (const u of await d.select({ id: schema.users.id, name: schema.users.name }).from(schema.users).where(and(eq(schema.users.orgId, orgId), inArray(schema.users.id, assignees))))
+        nm.set(u.id, u.name);
     return c.json(
       parsed.map(({ row, rule }) => ({
         ...rule,
         id: row.id,
+        position: row.position,
+        assignToName: rule.task.assignTo ? nm.get(rule.task.assignTo) ?? null : null,
         sentence: taskRuleSentence(rule, (id) => nm.get(id)),
         fired: Number(by.get(row.id)?.n ?? 0),
         lastFiredAt: by.get(row.id)?.last ?? null,
@@ -112,7 +130,15 @@ export const taskRuleRoutes = new Hono<AppEnv>()
     ]);
     // The Client wall (docs/adr/0035): a Chief Scribe only picks from the scribes they see.
     const scribes = seen === "all" ? allScribes : allScribes.filter((s) => seen.has(s.id));
-    return c.json({ scribes, providers, sites });
+    // Senior roles can give a rule's tasks to a chief, as on the Tasks page.
+    const assignees = seesAllDivisions(c.var.user.role as never)
+      ? await d
+          .select({ id: schema.users.id, name: schema.users.name })
+          .from(schema.users)
+          .where(and(eq(schema.users.orgId, orgId), inArray(schema.users.role, ["chief_scribe", "senior_chief"]), isNull(schema.users.removedAt)))
+          .orderBy(schema.users.name)
+      : [];
+    return c.json({ scribes, providers, sites, assignees });
   })
   .get("/inbox", requireAdmin(), async (c) => {
     const { orgId, userId } = c.var.user;
@@ -144,7 +170,7 @@ export const taskRuleRoutes = new Hono<AppEnv>()
     const { orgId, userId, role } = c.var.user;
     if (!(await checkIds(c, input))) return c.json({ error: "invalid_input", message: "Choose scribes, providers and sites from the lists." }, 400);
     const now = new Date();
-    const rule: LoadedRule = { ...input, id: "test", ownerUserId: userId, ownerRole: role, primedAt: null, createdAt: new Date(now.getTime() - 7 * 86_400_000).toISOString() };
+    const rule: LoadedRule = { ...input, id: "test", position: 0, ownerUserId: userId, ownerRole: role, primedAt: null, createdAt: new Date(now.getTime() - 7 * 86_400_000).toISOString() };
     const res: TaskRuleTestResult = { checked: 0, matches: [], note: null };
     if (!isEmailTrigger(input.trigger)) {
       const scope = await providerScope(c);
@@ -177,7 +203,7 @@ export const taskRuleRoutes = new Hono<AppEnv>()
         const h = await inbox.reader.headers(id);
         res.checked++;
         const hit = await matchEmail([rule], h, dir, async () => (bodies++ < 5 ? inbox.reader.body(id) : ""));
-        for (const { facts } of hit) res.matches.push({ key: id, title: emailTaskTitle(rule, facts), when: h.receivedAt });
+        for (const v of hit) if (v.outcome === "match") res.matches.push({ key: id, title: emailTaskTitle(rule, v.facts), when: h.receivedAt });
       }
       if (!res.matches.length) res.note = `None of your last ${res.checked} emails match.`;
     } catch (e) {
@@ -192,11 +218,48 @@ export const taskRuleRoutes = new Hono<AppEnv>()
     const n = await d.select({ n: sql<number>`count(*)` }).from(t).where(and(eq(t.orgId, orgId), eq(t.ownerUserId, userId))).get();
     if (Number(n?.n ?? 0) >= MAX_RULES_PER_PERSON) return c.json({ error: "too_many", message: `You have ${MAX_RULES_PER_PERSON} rules already. Delete one first.` }, 400);
     if (!(await checkIds(c, input))) return c.json({ error: "invalid_input", message: "Choose scribes, providers and sites from the lists." }, 400);
+    if (!(await checkAssignee(c, input))) return c.json(BAD_ASSIGNEE, 400);
     const id = newId("trl");
-    await d.insert(t).values({ id, orgId, ownerUserId: userId, name: input.name, trigger: input.trigger, conditions: input.conditions, task: input.task, enabled: input.enabled });
+    const last = await d.select({ p: max(t.position) }).from(t).where(and(eq(t.orgId, orgId), eq(t.ownerUserId, userId))).get();
+    const position = last?.p == null ? 0 : Number(last.p) + 1;
+    await d.insert(t).values({ id, orgId, ownerUserId: userId, name: input.name, trigger: input.trigger, conditions: input.conditions, task: input.task, enabled: input.enabled, position });
     setActivity(c, { entityId: id, subject: input.name });
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "task_rule", id, op: "create" }));
     return c.json({ id }, 201);
+  })
+  /** Sets the order rules run in: for one email, only the first rule that matches adds a task. */
+  .post("/reorder", requireAdmin(), async (c) => {
+    const { orgId, userId } = c.var.user;
+    const body = (await c.req.json()) as { ids?: unknown };
+    const ids = Array.isArray(body.ids) ? body.ids.filter((x): x is string => typeof x === "string").slice(0, MAX_RULES_PER_PERSON) : [];
+    const d = db(c.env.DB);
+    const mine = new Set((await d.select({ id: t.id }).from(t).where(and(eq(t.orgId, orgId), eq(t.ownerUserId, userId)))).map((r) => r.id));
+    if (!ids.length || ids.length !== mine.size || !ids.every((id) => mine.has(id))) return c.json({ error: "invalid_input", message: "Send every one of your rules, in the new order." }, 400);
+    for (const [i, id] of ids.entries()) await d.update(t).set({ position: i }).where(eq(t.id, id));
+    c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "task_rule", id: ids[0]!, op: "update" }));
+    return c.json({ ok: true });
+  })
+  /** What a rule did lately: tasks it added and what it skipped, newest first. Emails that just didn't match are left out. */
+  .get("/:id/activity", requireAdmin(), async (c) => {
+    const { orgId, userId } = c.var.user;
+    const d = db(c.env.DB);
+    const id = c.req.param("id");
+    const row = await d.select({ id: t.id }).from(t).where(and(eq(t.id, id), eq(t.orgId, orgId), eq(t.ownerUserId, userId))).get();
+    if (!row) return c.json({ error: "not_found" }, 404);
+    const h = schema.taskRuleHits;
+    const rows = await d
+      .select({ at: h.createdAt, outcome: h.outcome, taskId: h.taskId, taskTitle: schema.tasks.title, taskStatus: schema.tasks.status, key: h.key })
+      .from(h)
+      .leftJoin(schema.tasks, eq(schema.tasks.id, h.taskId))
+      .where(and(eq(h.ruleId, id), ne(h.outcome, "no_match"), ne(h.outcome, "baseline")))
+      .orderBy(desc(h.createdAt))
+      .limit(25);
+    // A conversation marker repeats its task's row; show the task once.
+    const out = rows
+      .filter((r) => !r.key.startsWith("th:"))
+      .slice(0, 20)
+      .map((r) => ({ at: r.at, outcome: r.outcome as TaskRuleOutcome, taskId: r.taskTitle ? r.taskId : null, taskTitle: r.taskTitle ?? null, taskStatus: r.taskStatus ?? null }));
+    return c.json(out satisfies TaskRuleActivity[]);
   })
   .patch("/:id", requireAdmin(), async (c) => {
     const { orgId, userId } = c.var.user;
@@ -210,6 +273,7 @@ export const taskRuleRoutes = new Hono<AppEnv>()
     } else {
       const input = TaskRuleInput.parse(body);
       if (!(await checkIds(c, input))) return c.json({ error: "invalid_input", message: "Choose scribes, providers and sites from the lists." }, 400);
+      if (!(await checkAssignee(c, input))) return c.json(BAD_ASSIGNEE, 400);
       // A new trigger starts fresh: its first run only records what already matches.
       const fresh = input.trigger !== row.trigger;
       await d

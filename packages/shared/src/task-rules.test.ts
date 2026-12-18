@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TaskRuleConditions, TaskRuleInput, emailMatches, eventMatches, fillTaskTitle, safeSubject, taskRuleSentence, wordsMatch, type EmailFacts } from "./task-rules";
+import { TaskRuleConditions, TaskRuleInput, emailMatches, isAutomaticEmail, eventMatches, fillTaskTitle, safeSubject, taskRuleSentence, wordsMatch, type EmailFacts } from "./task-rules";
 
 const cond = (c: Partial<TaskRuleConditions>) => TaskRuleConditions.parse(c);
 const sam: EmailFacts = { fromEmail: "sam@x.org", fromName: "Sam", sender: { type: "scribe", id: "scr_sam", name: "Sam Rivera" }, subject: "Calling out sick tomorrow", body: "Sorry, I have the flu." };
@@ -65,5 +65,20 @@ describe("task rules", () => {
     expect(taskRuleSentence(r, names)).toBe("When an email from Sam Rivera arrives with “sick” or “flu” in the subject, add a task due the same day and notify me.");
     const e = TaskRuleInput.parse({ name: "x", trigger: "call_out", conditions: { siteIds: ["sit_1"] }, task: { title: "t" } });
     expect(taskRuleSentence(e)).toBe("When a scribe calls out (at 1 site), add a task.");
+  });
+
+  it("skips automatic emails and emails with skip words, unless the rule says otherwise", () => {
+    expect(isAutomaticEmail({ autoSubmitted: "auto-replied" })).toBe(true);
+    expect(isAutomaticEmail({ autoSubmitted: "no" })).toBe(false);
+    expect(isAutomaticEmail({ precedence: "bulk" })).toBe(true);
+    expect(isAutomaticEmail({ listId: "<news.clinic.org>" })).toBe(true);
+    expect(isAutomaticEmail({})).toBe(false);
+    const f: EmailFacts = { fromEmail: "a@b.org", fromName: null, sender: null, subject: "Sick today", automatic: true };
+    const base = { from: "anyone", subjectWords: ["sick"] } as const;
+    expect(emailMatches(TaskRuleConditions.parse(base), f)).toBe(false);
+    expect(emailMatches(TaskRuleConditions.parse({ ...base, skipAutomatic: false }), f)).toBe(true);
+    const human = { ...f, automatic: false, body: "Feeling better, see you tomorrow" };
+    expect(emailMatches(TaskRuleConditions.parse({ ...base, skipWords: ["feeling better"] }), human)).toBe(false);
+    expect(emailMatches(TaskRuleConditions.parse({ ...base, skipWords: ["never mind"] }), human)).toBe(true);
   });
 });

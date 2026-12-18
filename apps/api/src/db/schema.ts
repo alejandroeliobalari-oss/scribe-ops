@@ -1404,6 +1404,8 @@ export const taskRules = sqliteTable(
     conditions: text("conditions", { mode: "json" }).notNull().$type<Record<string, unknown>>(),
     task: text("task", { mode: "json" }).notNull().$type<Record<string, unknown>>(),
     enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
+    /** Run order within the owner's rules; for one email, only the first rule that matches adds a task. */
+    position: integer("position").notNull().default(0),
     /** Event rules: set on the first run, which only records what already matches. Email rules only look at mail received after createdAt. */
     primedAt: text("primed_at"),
     createdAt: createdAt(),
@@ -1419,6 +1421,8 @@ export const taskRuleHits = sqliteTable(
     ruleId: text("rule_id").notNull().references(() => taskRules.id, { onDelete: "cascade" }),
     key: text("key").notNull(),
     acted: integer("acted", { mode: "boolean" }).notNull().default(true),
+    /** TaskRuleOutcome: task, no_match, baseline, capped, same_conversation, earlier_rule, automatic. */
+    outcome: text("outcome").notNull().default("task"),
     taskId: text("task_id"),
     createdAt: createdAt(),
   },
@@ -1437,8 +1441,10 @@ export const ruleInboxes = sqliteTable("rule_inboxes", {
   refreshTokenEnc: text("refresh_token_enc"),
   accessToken: text("access_token"),
   accessTokenExpiresAt: integer("access_token_expires_at"),
-  /** Unix seconds: mail after this has been looked at. */
+  /** Unix seconds: mail after this has been looked at (fallback when the history id is too old). */
   cursor: integer("cursor"),
+  /** Gmail history id to read changes from (users.history.list); null until the first run. */
+  historyId: text("history_id"),
   lastRunAt: text("last_run_at"),
   lastError: text("last_error"),
   connectedAt: text("connected_at"),

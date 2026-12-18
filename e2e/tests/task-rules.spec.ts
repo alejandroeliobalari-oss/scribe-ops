@@ -18,6 +18,8 @@ test("Make, test, change and delete your own task rule @phone", async ({ page })
   await dialog.getByRole("combobox", { name: "Scribes" }).fill("Sam");
   await page.getByRole("option", { name: "Sam Rivera" }).click();
   await expect(dialog.getByRole("list", { name: "Chosen scribes" })).toContainText("Sam Rivera");
+  await dialog.getByLabel("Skip if it has").fill("feeling better");
+  await expect(dialog.getByRole("checkbox", { name: /One task per conversation/ })).toBeChecked();
   await expectAccessible(page);
 
   // Testing needs an inbox; nothing is added.
@@ -39,6 +41,14 @@ test("Make, test, change and delete your own task rule @phone", async ({ page })
   await expect(rules).toContainText("When a scribe calls out, add a task due the same day.");
   await page.getByRole("switch", { name: "Turn off Call-outs" }).click();
   await expect(page.getByRole("switch", { name: "Turn on Call-outs" })).toBeVisible();
+
+  // Order: rules run top to bottom. Recent activity starts empty.
+  await page.getByRole("button", { name: "Move Call-outs up" }).click();
+  // Other runs may have left rules above; the one made just before now sits last.
+  await expect(rules.getByRole("listitem").last()).toContainText("Scribe out sick");
+  await page.getByRole("button", { name: "Show recent activity for Call-outs" }).click();
+  await expect(rules.getByText("Nothing yet.")).toBeVisible();
+  await expectAccessible(page);
 
   // Edit, then delete.
   await page.getByRole("button", { name: "Edit Call-outs" }).click();

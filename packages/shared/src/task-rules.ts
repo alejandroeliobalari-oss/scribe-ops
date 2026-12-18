@@ -58,6 +58,12 @@ export const TaskRuleConditions = z.object({
   wordsMatch: z.enum(["any", "all"]).default("any"),
   /** Events on shifts at these sites only. */
   siteIds: z.array(z.string().min(1)).max(50).default([]),
+  /** Email rules: never when the subject or body has one of these (like Sieve's "not", Zammad's "contains not"). */
+  skipWords: z.array(word).max(10).default([]),
+  /** Email rules: one task per Gmail conversation, so replies in the same thread add nothing. */
+  oncePerConversation: z.boolean().default(true),
+  /** Email rules: skip automatic mail (out-of-office replies, mailing lists, bulk mail), so no reply loops or floods. */
+  skipAutomatic: z.boolean().default(true),
 });
 export type TaskRuleConditions = z.infer<typeof TaskRuleConditions>;
 
@@ -71,6 +77,8 @@ export const TaskRuleTask = z.object({
   dueInDays: z.number().int().min(0).max(30).nullable().default(null),
   /** Also send me a notification when the task is added. */
   notify: z.boolean().default(false),
+  /** Senior roles only: give the task to this Chief Scribe or Senior Chief Scribe (user id). Null = it's mine. */
+  assignTo: z.string().min(1).nullable().default(null),
 });
 export type TaskRuleTask = z.infer<typeof TaskRuleTask>;
 
@@ -96,8 +104,38 @@ export const TaskRuleInput = z
 export type TaskRuleInput = z.input<typeof TaskRuleInput>;
 export type TaskRule = z.output<typeof TaskRuleInput>;
 
+/**
+ * At most this many tasks from one rule in an hour (a flood cap, like Home Assistant's run limits).
+ * Past it, matches are recorded as skipped and the owner is told once that hour.
+ */
+export const TASK_RULE_HOURLY_CAP = 20;
+
+/** What a rule did with one email or event, for its recent activity (like n8n's executions list). */
+export const TASK_RULE_OUTCOMES = ["task", "no_match", "baseline", "capped", "same_conversation", "earlier_rule", "automatic"] as const;
+export type TaskRuleOutcome = (typeof TASK_RULE_OUTCOMES)[number];
+export const TASK_RULE_OUTCOME_LABELS: Record<TaskRuleOutcome, string> = {
+  task: "Added a task",
+  no_match: "Didn't match",
+  baseline: "Already there when the rule started",
+  capped: "Skipped: over 20 tasks this hour",
+  same_conversation: "Skipped: same conversation as an earlier task",
+  earlier_rule: "Skipped: an earlier rule already added a task",
+  automatic: "Skipped: automatic email",
+};
+
+export interface TaskRuleActivity {
+  at: string;
+  outcome: TaskRuleOutcome;
+  taskId: string | null;
+  taskTitle: string | null;
+  taskStatus: "open" | "done" | "dismissed" | null;
+}
+
 export interface TaskRuleView extends TaskRule {
   id: string;
+  /** Rules run in this order; for one email, only the first that matches adds a task. */
+  position: number;
+  assignToName: string | null;
   /** "When an email from Sam Rivera arrives with “sick” in the subject, add a task." */
   sentence: string;
   fired: number;
@@ -131,6 +169,19 @@ export interface EmailFacts {
   sender: { type: "scribe" | "provider"; id: string; name: string } | null;
   subject: string;
   body?: string;
+  /** Sent by a machine: Auto-Submitted, Precedence bulk/list/junk, List-Id or an auto-reply header. */
+  automatic?: boolean;
+}
+
+/**
+ * Whether headers mark an email as sent by a machine (RFC 3834 Auto-Submitted, Precedence,
+ * List-Id, X-Autoreply). Rules skip these by default, so two auto-replies can't loop into tasks.
+ */
+export function isAutomaticEmail(h: { autoSubmitted?: string | null; precedence?: string | null; listId?: string | null; autoReply?: string | null }): boolean {
+  const auto = h.autoSubmitted?.trim().toLowerCase();
+  if (auto && auto !== "no") return true;
+  if (/^(bulk|list|junk|auto_reply)$/i.test(h.precedence?.trim() ?? "")) return true;
+  return !!h.listId?.trim() || !!h.autoReply?.trim();
 }
 
 const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ");
@@ -167,15 +218,21 @@ export function senderMatches(c: TaskRuleConditions, f: EmailFacts): boolean {
   }
 }
 
-/** True when deciding needs the body (only after the sender and subject already match). */
-export const needsBody = (c: TaskRuleConditions) => c.bodyWords.length > 0;
+/** True when deciding needs the body: words to find or to skip in it. Asked only after the sender matched. */
+export const needsBody = (c: TaskRuleConditions, f: EmailFacts) => f.body === undefined && (c.bodyWords.length > 0 || c.skipWords.length > 0);
+
+/** Why an email didn't become a task, before word matching: automatic mail is its own outcome. */
+export function blockedAsAutomatic(c: TaskRuleConditions, f: EmailFacts): boolean {
+  return c.skipAutomatic && !!f.automatic;
+}
 
 /**
  * Whether an email matches. With wordsMatch "any", a word in the subject OR the body is enough
  * when both lists are set; with "all", each list must match in full.
  */
 export function emailMatches(c: TaskRuleConditions, f: EmailFacts): boolean {
-  if (!senderMatches(c, f)) return false;
+  if (blockedAsAutomatic(c, f) || !senderMatches(c, f)) return false;
+  if (c.skipWords.length && c.skipWords.some((w) => wordsMatch(`${f.subject}\n${f.body ?? ""}`, [w], "any"))) return false;
   const hasSubject = c.subjectWords.length > 0;
   const hasBody = c.bodyWords.length > 0;
   if (!hasSubject && !hasBody) return true;
@@ -229,8 +286,9 @@ export function taskRuleSentence(r: Pick<TaskRule, "trigger" | "conditions" | "t
     const n = ids.map((id) => names(id)).filter((x): x is string => !!x);
     return n.length ? nameList(n) : `${ids.length} ${noun}${ids.length === 1 ? "" : "s"}`;
   };
+  const forWho = r.task.assignTo ? ` for ${names(r.task.assignTo) ?? "a chief"}` : "";
   const due = r.task.dueInDays === null ? "" : r.task.dueInDays === 0 ? " due the same day" : ` due in ${r.task.dueInDays} day${r.task.dueInDays === 1 ? "" : "s"}`;
-  const then = `add a task${due}${r.task.notify ? " and notify me" : ""}`;
+  const then = `add a task${forWho}${due}${r.task.notify ? " and notify me" : ""}`;
   if (isEmailTrigger(r.trigger)) {
     const from =
       c.from === "anyone" ? "an email"
@@ -243,7 +301,8 @@ export function taskRuleSentence(r: Pick<TaskRule, "trigger" | "conditions" | "t
     if (c.subjectWords.length) parts.push(`${quoteList(c.subjectWords, c.wordsMatch)} in the subject`);
     if (c.bodyWords.length) parts.push(`${quoteList(c.bodyWords, c.wordsMatch)} in the body`);
     const words = parts.length ? ` with ${parts.join(c.wordsMatch === "all" ? " and " : " or ")}` : "";
-    return `When ${from} arrives${words}, ${then}.`;
+    const unless = c.skipWords.length ? `, unless it has ${quoteList(c.skipWords, "any")}` : "";
+    return `When ${from} arrives${words}${unless}, ${then}.`;
   }
   const when = RULE_TRIGGER_LABELS[r.trigger as RuleTrigger].replace(/^A /, "a ").replace(/^Two /, "two ");
   const filters: string[] = [];

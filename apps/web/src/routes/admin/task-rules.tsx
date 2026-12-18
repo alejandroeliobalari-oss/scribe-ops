@@ -4,10 +4,12 @@
  * or a Roster event, and adds a task for you. Nobody else sees your rules.
  */
 import { useState } from "react";
-import { FlaskConical, Pencil, Plus, Trash2, X, Zap } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, FlaskConical, Pencil, Plus, Trash2, X, Zap } from "lucide-react";
+import { Link } from "react-router";
 import {
   EMAIL_FROM,
   EMAIL_FROM_LABELS,
+  TASK_RULE_OUTCOME_LABELS,
   TASK_RULE_STARTERS,
   TASK_RULE_TRIGGERS,
   TASK_RULE_TRIGGER_LABELS,
@@ -38,7 +40,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { errorMessage, formatDateTime } from "@/features/directory/shared";
 import { patientInfoMessage } from "@/lib/patient-info";
-import { useRuleOptions, useTaskRuleMutations, useTaskRules, type RuleOptions } from "@/features/task-rules/api";
+import { useRuleActivity, useRuleOptions, useTaskRuleMutations, useTaskRules, type RuleOptions } from "@/features/task-rules/api";
 import { GmailStatusLine } from "@/features/task-rules/gmail-card";
 
 interface Draft {
@@ -51,7 +53,11 @@ interface Draft {
   addresses: string;
   subjectWords: string;
   bodyWords: string;
+  skipWords: string;
   wordsMatch: "any" | "all";
+  oncePerConversation: boolean;
+  skipAutomatic: boolean;
+  assignTo: string;
   title: string;
   details: string;
   due: string;
@@ -74,7 +80,11 @@ function toDraft(r?: TaskRuleInput): Draft {
     addresses: (c.addresses ?? []).join(", "),
     subjectWords: (c.subjectWords ?? []).join(", "),
     bodyWords: (c.bodyWords ?? []).join(", "),
+    skipWords: (c.skipWords ?? []).join(", "),
     wordsMatch: c.wordsMatch ?? "any",
+    oncePerConversation: c.oncePerConversation ?? true,
+    skipAutomatic: c.skipAutomatic ?? true,
+    assignTo: r?.task.assignTo ?? "",
     title: r?.task.title ?? defaultTaskTitle(trigger),
     details: r?.task.details ?? "",
     due: r?.task.dueInDays === null || r?.task.dueInDays === undefined ? "" : String(r.task.dueInDays),
@@ -96,10 +106,13 @@ function toInput(d: Draft): TaskRuleInput {
           addresses: d.from === "addresses" ? words(d.addresses) : [],
           subjectWords: words(d.subjectWords),
           bodyWords: words(d.bodyWords),
+          skipWords: words(d.skipWords),
           wordsMatch: d.wordsMatch,
+          oncePerConversation: d.oncePerConversation,
+          skipAutomatic: d.skipAutomatic,
         }
       : { scribeIds: d.scribeIds, providerIds: d.providerIds, siteIds: d.siteIds },
-    task: { title: d.title, details: d.details.trim() || null, dueInDays: d.due === "" ? null : Number(d.due), notify: d.notify },
+    task: { title: d.title, details: d.details.trim() || null, dueInDays: d.due === "" ? null : Number(d.due), notify: d.notify, assignTo: d.assignTo || null },
     enabled: d.enabled,
   };
 }
@@ -258,6 +271,17 @@ function RuleEditor({ open, onClose, id, initial, options }: { open: boolean; on
                   </NativeSelect>
                 </Field>
               )}
+              <Field label="Skip if it has" optional hint="If the subject or body has any of these, no task. For example: feeling better, never mind.">
+                <Input value={d.skipWords} placeholder="feeling better, never mind" onChange={(e) => set("skipWords", e.target.value)} />
+              </Field>
+              <label className="flex items-center gap-2 text-sm">
+                <Checkbox checked={d.oncePerConversation} onChange={(e) => set("oncePerConversation", e.target.checked)} />
+                One task per conversation (replies in the same thread add nothing)
+              </label>
+              <label className="flex items-center gap-2 text-sm">
+                <Checkbox checked={d.skipAutomatic} onChange={(e) => set("skipAutomatic", e.target.checked)} />
+                Skip automatic emails (out-of-office replies and mailing lists)
+              </label>
             </fieldset>
           ) : (
             <fieldset className="grid gap-4">
@@ -287,6 +311,18 @@ function RuleEditor({ open, onClose, id, initial, options }: { open: boolean; on
                 <NativeSelectOption value="7">In a week</NativeSelectOption>
               </NativeSelect>
             </Field>
+            {!!options?.assignees.length && (
+              <Field label="For" hint="Give the task to a chief. They get a notification, as when you assign a task.">
+                <NativeSelect className="w-full" value={d.assignTo} onChange={(e) => set("assignTo", e.target.value)}>
+                  <NativeSelectOption value="">Me</NativeSelectOption>
+                  {options.assignees.map((a) => (
+                    <NativeSelectOption key={a.id} value={a.id}>
+                      {a.name}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              </Field>
+            )}
             <label className="flex items-center gap-2 text-sm">
               <Checkbox checked={d.notify} onChange={(e) => set("notify", e.target.checked)} />
               Also notify me
@@ -326,30 +362,74 @@ function RuleEditor({ open, onClose, id, initial, options }: { open: boolean; on
   );
 }
 
-function RuleRow({ r, onEdit }: { r: TaskRuleView; onEdit: () => void }) {
-  const { toggle, remove } = useTaskRuleMutations();
-  const confirm = useConfirm();
+/** What a rule did lately: tasks it added, and what it skipped and why. */
+function RuleActivity({ id }: { id: string }) {
+  const act = useRuleActivity(id, true);
+  if (act.isPending) return <Skeleton className="h-5" />;
+  if (act.isError) return <p className="text-destructive text-xs">Couldn't load what this rule did.</p>;
+  if (!act.data.length) return <p className="text-muted-foreground text-xs">Nothing yet. Emails that don't match aren't listed.</p>;
   return (
-    <li className="flex flex-wrap items-center gap-stack px-4 py-row">
-      <Switch checked={r.enabled} onCheckedChange={(enabled) => toggle.mutate({ id: r.id, enabled })} aria-label={`${r.enabled ? "Turn off" : "Turn on"} ${r.name}`} />
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium">{r.name}</p>
-        <p className="text-sm">{r.sentence}</p>
-        <p className="text-muted-foreground text-xs">{r.fired ? `Added ${r.fired} task${r.fired === 1 ? "" : "s"}, last ${formatDateTime(r.lastFiredAt!)}` : "No tasks yet"}</p>
+    <ul className="grid gap-1 text-xs" aria-label="Recent activity">
+      {act.data.map((a, i) => (
+        <li key={i} className="flex flex-wrap gap-x-2">
+          <span className="text-muted-foreground tabular-nums">{formatDateTime(a.at)}</span>
+          <span>{TASK_RULE_OUTCOME_LABELS[a.outcome]}</span>
+          {a.taskId && a.taskTitle && (
+            <Link className="text-primary underline underline-offset-4" to={`/tasks?task=${a.taskId}`}>
+              {a.taskTitle}
+            </Link>
+          )}
+          {a.taskStatus && a.taskStatus !== "open" && <span className="text-muted-foreground">({a.taskStatus})</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function RuleRow({ r, onEdit, onMove, first, last }: { r: TaskRuleView; onEdit: () => void; onMove: (by: -1 | 1) => void; first: boolean; last: boolean }) {
+  const { toggle, remove, reorder } = useTaskRuleMutations();
+  const confirm = useConfirm();
+  const [open, setOpen] = useState(false);
+  return (
+    <li className="grid gap-inner px-4 py-row">
+      <div className="flex flex-wrap items-center gap-stack">
+        <Switch checked={r.enabled} onCheckedChange={(enabled) => toggle.mutate({ id: r.id, enabled })} aria-label={`${r.enabled ? "Turn off" : "Turn on"} ${r.name}`} />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium">{r.name}</p>
+          <p className="text-sm">{r.sentence}</p>
+          <button type="button" className="text-muted-foreground inline-flex items-center gap-1 text-xs hover:underline" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+            {r.fired ? `Added ${r.fired} task${r.fired === 1 ? "" : "s"}, last ${formatDateTime(r.lastFiredAt!)}` : "No tasks yet"}
+            <ChevronDown className={`size-3 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
+            <span className="sr-only">Show recent activity for {r.name}</span>
+          </button>
+        </div>
+        <div className="flex items-center">
+          <Button size="icon-sm" variant="ghost" aria-label={`Move ${r.name} up`} disabled={first || reorder.isPending} onClick={() => onMove(-1)}>
+            <ArrowUp />
+          </Button>
+          <Button size="icon-sm" variant="ghost" aria-label={`Move ${r.name} down`} disabled={last || reorder.isPending} onClick={() => onMove(1)}>
+            <ArrowDown />
+          </Button>
+          <Button size="sm" variant="ghost" onClick={onEdit} aria-label={`Edit ${r.name}`}>
+            <Pencil /> Edit
+          </Button>
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            aria-label={`Delete ${r.name}`}
+            onClick={async () =>
+              (await confirm({ title: `Delete “${r.name}”?`, description: "Tasks it already added stay. This can't be undone.", confirmLabel: "Delete rule", destructive: true })) && remove.mutate(r.id)
+            }
+          >
+            <Trash2 />
+          </Button>
+        </div>
       </div>
-      <Button size="sm" variant="ghost" onClick={onEdit} aria-label={`Edit ${r.name}`}>
-        <Pencil /> Edit
-      </Button>
-      <Button
-        size="icon-sm"
-        variant="ghost"
-        aria-label={`Delete ${r.name}`}
-        onClick={async () =>
-          (await confirm({ title: `Delete “${r.name}”?`, description: "Tasks it already added stay. This can't be undone.", confirmLabel: "Delete rule", destructive: true })) && remove.mutate(r.id)
-        }
-      >
-        <Trash2 />
-      </Button>
+      {open && (
+        <div className="pl-12">
+          <RuleActivity id={r.id} />
+        </div>
+      )}
     </li>
   );
 }
@@ -357,6 +437,14 @@ function RuleRow({ r, onEdit }: { r: TaskRuleView; onEdit: () => void }) {
 export function TaskRulesPage() {
   const rules = useTaskRules();
   const options = useRuleOptions();
+  const { reorder } = useTaskRuleMutations();
+  const move = (i: number, by: -1 | 1) => {
+    const ids = (rules.data ?? []).map((r) => r.id);
+    const j = i + by;
+    if (j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j]!, ids[i]!];
+    reorder.mutate(ids);
+  };
   const [editing, setEditing] = useState<{ id: string | null; draft: Draft; n: number } | null>(null);
   const edit = (id: string | null, r?: TaskRuleInput) => setEditing((e) => ({ id, draft: toDraft(r), n: (e?.n ?? 0) + 1 }));
 
@@ -382,11 +470,14 @@ export function TaskRulesPage() {
             </EmptyState>
           )}
           {!!rules.data?.length && (
-            <ul className="divide-y" aria-label="Your rules">
-              {rules.data.map((r) => (
-                <RuleRow key={r.id} r={r} onEdit={() => edit(r.id, r)} />
-              ))}
-            </ul>
+            <>
+              <ul className="divide-y" aria-label="Your rules">
+                {rules.data.map((r, i) => (
+                  <RuleRow key={r.id} r={r} onEdit={() => edit(r.id, r)} onMove={(by) => move(i, by)} first={i === 0} last={i === rules.data.length - 1} />
+                ))}
+              </ul>
+              {rules.data.length > 1 && <p className="text-muted-foreground border-t px-4 py-row text-xs">Rules run top to bottom. When one email matches several, only the first adds a task.</p>}
+            </>
           )}
         </CardContent>
       </Card>

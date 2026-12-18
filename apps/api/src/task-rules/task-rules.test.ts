@@ -8,12 +8,12 @@ vi.mock("../live/hub", () => ({ emitLive: async () => undefined, hubFor: () => (
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { TaskRuleInboxView, TaskRuleView } from "@scribe-ops/shared";
+import type { TaskRuleActivity, TaskRuleInboxView, TaskRuleView } from "@scribe-ops/shared";
 import { sha256Hex } from "../auth/session";
 import { app } from "../index";
 import type { Bindings } from "../env";
 import { testD1 } from "../test/d1";
-import type { MessageHeaders } from "../assistant/gmail";
+import { GmailError, type MessageHeaders } from "../assistant/gmail";
 import { runTaskRules, type EngineDeps } from "./engine";
 import { askForGmailOnSignIn } from "./inbox";
 
@@ -36,29 +36,55 @@ async function call<T = unknown>(method: string, path: string, body?: unknown, t
 const tasks = async (ruleId: string) =>
   (await t.DB.prepare("SELECT title, source, created_by, scribe_id, gmail_message_id, due_date FROM tasks WHERE rule_id = ?").bind(ruleId).all()).results as Record<string, unknown>[];
 
-/** A fake inbox: a list of emails, counting how often bodies are read. */
+/**
+ * A fake inbox: emails in arrival order, with Gmail-style history (the history id is how many
+ * emails had arrived). `stale` makes the next history read fail with 404, like an id Gmail dropped.
+ */
 function fakeInbox(mail: (MessageHeaders & { body: string })[]) {
-  const stats = { bodies: 0, headers: 0 };
+  const stats = { bodies: 0, headers: 0, listed: 0, stale: false };
+  const find = (id: string) => mail.find((m) => m.id === id)!;
   const deps: EngineDeps = {
     inbox: async () => ({
       source: "own",
       email: "me@scribeamerica.com",
       reader: {
-        list: async () => mail.map((m) => m.id).reverse(),
+        addedSince: async (h) => {
+          if (stats.stale) {
+            stats.stale = false;
+            throw new GmailError(404, "Requested entity was not found.");
+          }
+          return { ids: mail.slice(Number(h)).map((m) => m.id), historyId: String(mail.length), calls: 1 };
+        },
+        historyId: async () => String(mail.length),
+        list: async () => {
+          stats.listed++;
+          return mail.map((m) => m.id).reverse();
+        },
         headers: async (id) => {
           stats.headers++;
-          const { body: _b, ...h } = mail.find((m) => m.id === id)!;
+          const { body: _b, ...h } = find(id);
           return h;
         },
         body: async (id) => {
           stats.bodies++;
-          return mail.find((m) => m.id === id)!.body;
+          return find(id).body;
         },
       },
     }),
   };
-  return { deps, stats };
+  return { deps, stats, mail };
 }
+const email = (id: string, from: string, subject: string, body = "", more: Partial<MessageHeaders> = {}) => ({
+  id,
+  fromEmail: from,
+  fromName: null,
+  subject,
+  receivedAt: new Date(Date.now() + 60_000).toISOString(),
+  body,
+  ...more,
+});
+const outcomes = async (ruleId: string) =>
+  ((await t.DB.prepare("SELECT key, outcome FROM task_rule_hits WHERE rule_id = ? ORDER BY key").bind(ruleId).all()).results as { key: string; outcome: string }[]).map((r) => `${r.key}=${r.outcome}`);
 
 beforeAll(async () => {
   t = await testD1();
@@ -156,8 +182,86 @@ describe("task rules", () => {
     expect(await askForGmailOnSignIn(env, "org_demo", "usr_x", "scribe")).toBe(false);
   });
 
+  it("reads only new mail through Gmail history, and falls back to a listing when the id is too old", async () => {
+    const { deps, stats, mail } = fakeInbox([email("h1", "sam.rivera@example.com", "Hello")]);
+    const at = new Date(Date.now() + 90_000);
+    await t.DB.prepare("DELETE FROM rule_inboxes WHERE user_id = 'usr_admin'").run();
+    await runTaskRules(env, "org_demo", at, deps);
+    expect(stats.listed).toBe(1); // first run: no history id yet
+    mail.push(email("h2", "sam.rivera@example.com", "Sick today"));
+    stats.headers = 0;
+    await runTaskRules(env, "org_demo", new Date(at.getTime() + 300_000), deps);
+    expect(stats.listed).toBe(1);
+    expect(stats.headers).toBe(1); // only h2
+    expect((await tasks(emailRule)).map((x) => x.gmail_message_id)).toContain("h2");
+    mail.push(email("h3", "sam.rivera@example.com", "Still sick"));
+    stats.stale = true;
+    await runTaskRules(env, "org_demo", new Date(at.getTime() + 600_000), deps);
+    expect(stats.listed).toBe(2);
+    expect((await tasks(emailRule)).map((x) => x.gmail_message_id)).toContain("h3");
+  });
+
+  it("runs rules in order: the first match adds the task, skips auto-replies, skip words, and repeat conversations", async () => {
+    await t.DB.prepare("DELETE FROM task_rules WHERE owner_user_id = 'usr_admin'").run();
+    await t.DB.prepare("DELETE FROM rule_inboxes WHERE user_id = 'usr_admin'").run();
+    const make = async (name: string, conditions: Record<string, unknown>) =>
+      (await call<{ id: string }>("POST", "/api/task-rules", { name, trigger: "email_received", conditions, task: { title: "{subject}" } })).json.id;
+    const first = await make("Sick", { from: "any_scribe", subjectWords: ["sick"], skipWords: ["feeling better"] });
+    const second = await make("Any scribe", { from: "any_scribe" });
+    const { json } = await call<TaskRuleView[]>("GET", "/api/task-rules");
+    expect(json.map((r) => [r.name, r.position])).toEqual([["Sick", 0], ["Any scribe", 1]]);
+    const { deps } = fakeInbox([
+      email("o1", "sam.rivera@example.com", "Sick today", "", { threadId: "t1" }),
+      email("o2", "sam.rivera@example.com", "Re: Sick today", "", { threadId: "t1" }),
+      email("o3", "sam.rivera@example.com", "Sick again", "", { threadId: "t2", automatic: true }),
+      email("o4", "sam.rivera@example.com", "Sick note: feeling better", "", { threadId: "t3" }),
+    ]);
+    await runTaskRules(env, "org_demo", new Date(Date.now() + 120_000), deps);
+    expect((await tasks(first)).map((x) => x.title)).toEqual(["Sick today"]);
+    expect(await outcomes(first)).toEqual(["gm:o1=task", "gm:o2=same_conversation", "gm:o3=automatic", "gm:o4=no_match", "th:t1=same_conversation"]);
+    // The second rule only gets what the first passed on; o2 was the first rule's conversation.
+    expect(await outcomes(second)).toEqual(["gm:o1=earlier_rule", "gm:o2=earlier_rule", "gm:o3=automatic", "gm:o4=task", "th:t3=same_conversation"]);
+
+    const act = await call<TaskRuleActivity[]>("GET", `/api/task-rules/${first}/activity`);
+    expect(act.json.map((a) => a.outcome).sort()).toEqual(["automatic", "same_conversation", "task"]);
+    expect(act.json.find((a) => a.outcome === "task")).toMatchObject({ taskTitle: "Sick today", taskStatus: "open" });
+    expect((await call(`GET`, `/api/task-rules/${first}/activity`, undefined, CHIEF)).status).toBe(404);
+
+    expect((await call("POST", "/api/task-rules/reorder", { ids: [first] })).status).toBe(400);
+    expect((await call("POST", "/api/task-rules/reorder", { ids: [second, first] })).status).toBe(200);
+    expect((await call<TaskRuleView[]>("GET", "/api/task-rules")).json.map((r) => r.name)).toEqual(["Any scribe", "Sick"]);
+  });
+
+  it("stops at the hourly cap and tells the owner once", async () => {
+    const id = (await call<{ id: string }>("POST", "/api/task-rules", { name: "Flood", trigger: "email_received", conditions: { from: "anyone", subjectWords: ["flood"] }, task: { title: "{subject}" } })).json.id;
+    await t.DB.prepare("DELETE FROM rule_inboxes WHERE user_id = 'usr_admin'").run();
+    const now = new Date(Date.now() + 120_000);
+    for (let i = 0; i < 20; i++)
+      await t.DB.prepare("INSERT INTO task_rule_hits (rule_id, key, acted, outcome, created_at) VALUES (?, ?, 1, 'task', ?)").bind(id, `gm:old${i}`, new Date(now.getTime() - 60_000).toISOString()).run();
+    const { deps } = fakeInbox([email("f1", "x@example.com", "flood 1"), email("f2", "y@example.com", "flood 2")]);
+    await runTaskRules(env, "org_demo", now, deps);
+    expect(await tasks(id)).toEqual([]);
+    expect((await outcomes(id)).filter((o) => o.startsWith("gm:f"))).toEqual(["gm:f1=capped", "gm:f2=capped"]);
+    const n = await t.DB.prepare("SELECT count(*) AS n FROM notifications WHERE kind = 'task_rule' AND title LIKE '%Flood%'").first<{ n: number }>();
+    expect(n?.n).toBe(1);
+  });
+
+  it("lets a senior role give a rule's tasks to a chief, and nobody else", async () => {
+    const bad = await call("POST", "/api/task-rules", { name: "x", trigger: "call_out", task: { title: "x", assignTo: "usr_admin" } }, CHIEF);
+    expect(bad.status).toBe(400);
+    const id = (await call<{ id: string }>("POST", "/api/task-rules", { name: "Chief's", trigger: "email_received", conditions: { from: "anyone", subjectWords: ["for chief"] }, task: { title: "{subject}", assignTo: "usr_chief" } })).json.id;
+    const view = (await call<TaskRuleView[]>("GET", "/api/task-rules")).json.find((r) => r.id === id)!;
+    expect(view.assignToName).toBe("Demo Chief Scribe");
+    expect(view.sentence).toContain("for Demo Chief Scribe");
+    await t.DB.prepare("DELETE FROM rule_inboxes WHERE user_id = 'usr_admin'").run();
+    await runTaskRules(env, "org_demo", new Date(Date.now() + 120_000), fakeInbox([email("c1", "x@example.com", "Note for chief")]).deps);
+    const row = await t.DB.prepare("SELECT assigned_to, assigned_by FROM tasks WHERE rule_id = ?").bind(id).first();
+    expect(row).toEqual({ assigned_to: "usr_chief", assigned_by: "usr_admin" });
+  });
+
   it("deletes a rule", async () => {
-    expect((await call("DELETE", `/api/task-rules/${bodyRule}`)).status).toBe(204);
-    expect((await call<TaskRuleView[]>("GET", "/api/task-rules")).json.some((r) => r.id === bodyRule)).toBe(false);
+    const id = (await call<TaskRuleView[]>("GET", "/api/task-rules")).json[0]!.id;
+    expect((await call("DELETE", `/api/task-rules/${id}`)).status).toBe(204);
+    expect((await call<TaskRuleView[]>("GET", "/api/task-rules")).json.some((r) => r.id === id)).toBe(false);
   });
 });

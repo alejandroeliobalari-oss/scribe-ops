@@ -8,13 +8,18 @@ import { isManager } from "@scribe-ops/shared";
 import { db, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { decryptSecret, encryptSecret, getGoogleAccessToken, googleClient, GoogleNotConnectedError } from "../google/token";
-import { getBodyText, getHeaders, listMessageIds, type MessageHeaders } from "../assistant/gmail";
+import { getBodyText, getHeaders, getHistoryId, listAddedSince, listMessageIds, type MessageHeaders } from "../assistant/gmail";
 
 /** Only what Task rules need: who you are and read-only mail. */
 export const RULE_INBOX_SCOPES = ["openid", "email", "https://www.googleapis.com/auth/gmail.readonly"] as const;
 
-/** The three Gmail reads the engine makes. A fake stands in for it in tests. */
+/** The Gmail reads the engine makes. A fake stands in for it in tests. */
 export interface MailReader {
+  /** Incremental sync: inbox messages added since a history id (throws GmailError 404 when it's too old). */
+  addedSince(historyId: string): Promise<{ ids: string[]; historyId: string; calls: number }>;
+  /** The mailbox's current history id. */
+  historyId(): Promise<string>;
+  /** Fallback: inbox messages received after a time, newest first. */
   list(afterUnix: number, max: number): Promise<string[]>;
   headers(id: string): Promise<MessageHeaders>;
   body(id: string): Promise<string>;
@@ -28,6 +33,8 @@ export interface RuleInbox {
 
 export function gmailReader(token: () => Promise<string>): MailReader {
   return {
+    addedSince: async (id) => listAddedSince(await token(), id),
+    historyId: async () => getHistoryId(await token()),
     list: async (after, max) => listMessageIds(await token(), after, max),
     headers: async (id) => getHeaders(await token(), id),
     body: async (id) => getBodyText(await token(), id),
@@ -88,6 +95,7 @@ export async function saveOwnInbox(
     accessTokenExpiresAt: input.expiresAt.getTime(),
     // Start from now: rules never act on mail that arrived before the inbox was connected.
     cursor: Math.floor(Date.now() / 1000),
+    historyId: null,
     lastError: null,
     connectedAt: now,
   };

@@ -135,6 +135,8 @@ export const HELP: Record<string, HelpTopic> = {
     points: [
       { q: "Which emails does a rule read?", a: "New email in your own Gmail, connected when you first signed in or in Settings > You. Only email that arrives after you make the rule counts." },
       { q: "Does Roster keep my email?", a: "No. It reads the sender and subject, and the body only when a rule looks for words in it. It keeps the message id so it never adds the same task twice." },
+      { q: "What if several rules match one email?", a: "Rules run top to bottom, and only the first one that matches adds a task. Use the arrows to change the order." },
+      { q: "Why didn't a rule add a task?", a: "Open its activity under the rule. Replies in the same conversation, automatic emails like out-of-office replies, and emails with your skip words add nothing. A rule also stops after 20 tasks in an hour and tells you." },
       { q: "What if the subject has patient information?", a: "The subject is left out of the task title. The task still links to the email." },
       { q: "How fast does a rule run?", a: "Every 5 minutes. A rule about events starts with new ones, so turning it on doesn't add tasks for old call-outs." },
       { q: "How are these different from automation rules?", a: "Automation rules in Settings are the team's and notify roles. Task rules are yours and add tasks for you. A Chief Scribe's rules only see events in their divisions." },
