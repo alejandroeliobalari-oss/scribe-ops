@@ -53,7 +53,7 @@ export function BulkBar({
   });
   const n = ids.length;
   return (
-    <div className="bg-card sticky top-2 z-tabbar grid gap-stack rounded-card border p-2 shadow-md" role="region" aria-label="Bulk edit">
+    <div className="bg-card sticky top-2 z-tabbar grid gap-stack rounded-card border p-2 shadow-raised" role="region" aria-label="Bulk edit">
       <div className="flex flex-wrap items-center gap-inner">
         <span className="px-1 text-sm font-medium tabular-nums" aria-live="polite">{n} selected</span>
         <Button variant="ghost" size="sm" onClick={onSelectAll}>All in view</Button>

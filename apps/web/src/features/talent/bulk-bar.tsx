@@ -36,7 +36,7 @@ export function BulkBar({ ids, divisions, onClear }: { ids: string[]; divisions:
   const needsDivision = action === "addDivision" || action === "removeDivision";
   const isSkill = action === "addSkill" || action === "removeSkill";
   return (
-    <div role="region" aria-label="Bulk edit" className="bg-card sticky top-2 z-sticky flex flex-wrap items-end gap-stack rounded-card border p-3 shadow-sm">
+    <div role="region" aria-label="Bulk edit" className="bg-card sticky top-2 z-sticky flex flex-wrap items-end gap-stack rounded-card border p-3 shadow-raised">
       <div className="text-sm font-medium" aria-live="polite">
         {ids.length} selected
       </div>

@@ -316,7 +316,7 @@ export function SnoozeDialog({ channel, open, onOpenChange }: { channel: ChatCha
         </DialogDescription>
       </DialogHeader>
       {channel.kind === "announcements" && <p className="text-muted-foreground text-xs">{t("Announcements may be urgent.")}</p>}
-      <div className="grid gap-2" role="group" aria-label={t("Snooze for")}>
+      <div className="grid gap-stack" role="group" aria-label={t("Snooze for")}>
         {SNOOZE_CHOICES.map((o) => (
           <Button
             key={o.snooze}
@@ -331,7 +331,7 @@ export function SnoozeDialog({ channel, open, onOpenChange }: { channel: ChatCha
         ))}
       </div>
       {channel.kind !== "direct" && (
-        <div className="flex min-h-11 items-center justify-between gap-3 rounded-md border px-3 py-2">
+        <div className="flex min-h-11 items-center justify-between gap-stack rounded-control border px-3 py-2">
           <Label htmlFor={`${titleId}-mentions`} className="text-sm font-normal">
             {t("Still alert me when I'm @mentioned")}
           </Label>
@@ -375,7 +375,7 @@ export function SnoozeAllDialog({ channels, open, onOpenChange }: { channels: Ch
         <DialogTitle id={titleId}>{t("Snooze all chats")}</DialogTitle>
         <DialogDescription>{t("No alerts for new messages in any chat. @mentions still alert you, and chats you snoozed for good stay snoozed.")}</DialogDescription>
       </DialogHeader>
-      <div className="grid gap-2" role="group" aria-label={t("Snooze all for")}>
+      <div className="grid gap-stack" role="group" aria-label={t("Snooze all for")}>
         {(["1h", "8h", "24h"] as const).map((s) => (
           <Button key={s} variant="outline" className="h-11 justify-start" onClick={() => choose(s)} loading={snoozeAll.isPending && snoozeAll.variables === s} disabled={snoozeAll.isPending}>
             {t(SNOOZE_CHOICES.find((o) => o.snooze === s)!.label)}

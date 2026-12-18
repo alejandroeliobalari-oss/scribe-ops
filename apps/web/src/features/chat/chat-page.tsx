@@ -154,7 +154,7 @@ function ChannelList({ variant, activeId }: { variant: Variant; activeId?: strin
                       </span>
                       <span className="flex shrink-0 items-center gap-inner">
                         {c.muted && (
-                          <span className="text-muted-foreground flex items-center gap-1 text-[0.6875rem]" title={t(snoozeLabel(c, intlLocale(locale)) ?? "Snoozed")}>
+                          <span className="text-muted-foreground flex items-center gap-inner text-xs" title={t(snoozeLabel(c, intlLocale(locale)) ?? "Snoozed")}>
                             <BellOff className="size-3.5" aria-label={t(snoozeLabel(c, intlLocale(locale)) ?? "Snoozed")} />
                             {c.snoozedUntil && <span className="tabular-nums">{snoozeUntilShort(c.snoozedUntil, intlLocale(locale))}</span>}
                           </span>
