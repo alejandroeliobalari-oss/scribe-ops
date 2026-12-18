@@ -19,6 +19,7 @@ CREATE TABLE `task_rule_hits` (
 	`key` text NOT NULL,
 	`acted` integer DEFAULT true NOT NULL,
 	`outcome` text DEFAULT 'task' NOT NULL,
+	`used_ai` integer DEFAULT false NOT NULL,
 	`task_id` text,
 	`created_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')) NOT NULL,
 	PRIMARY KEY(`rule_id`, `key`),

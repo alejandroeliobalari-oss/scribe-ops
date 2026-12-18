@@ -30,7 +30,10 @@ import { setActivity } from "../activity/middleware";
 import { googleClient } from "../google/token";
 import { findMatches } from "../automation/rules";
 import { visibleScribeIds } from "../clients/wall";
-import { activeAssignee, emailTaskTitle, matchEmail, senderDirectory, type LoadedRule } from "../task-rules/engine";
+import { activeAssignee, aiEmail, emailTaskTitle, matchEmail, senderDirectory, type AskAi, type LoadedRule } from "../task-rules/engine";
+import { askAi } from "../task-rules/ai";
+
+const TEST_AI_READS = 5;
 import { disconnectOwnInbox, openRuleInbox, ruleInboxFor, RULE_INBOX_SCOPES } from "../task-rules/inbox";
 import { fillTaskTitle } from "@scribe-ops/shared";
 
@@ -199,13 +202,17 @@ export const taskRuleRoutes = new Hono<AppEnv>()
       const ids = (await inbox.reader.list(after, 15)).slice(0, 15);
       const dir = await senderDirectory(c.env, orgId);
       let bodies = 0;
+      let aiReads = 0;
+      // A test lets AI read at most 5 emails, so trying a rule doesn't use up the day's AI reads.
+      const ask: AskAi = async (r, f) => (aiReads++ < TEST_AI_READS ? askAi(c.env.AI, r.conditions.aiAsk!, aiEmail(f)) : "limit");
       for (const id of ids) {
         const h = await inbox.reader.headers(id);
         res.checked++;
-        const hit = await matchEmail([rule], h, dir, async () => (bodies++ < 5 ? inbox.reader.body(id) : ""));
-        for (const v of hit) if (v.outcome === "match") res.matches.push({ key: id, title: emailTaskTitle(rule, v.facts), when: h.receivedAt });
+        const hit = await matchEmail([rule], h, dir, async () => (bodies++ < 5 ? inbox.reader.body(id) : ""), ask);
+        for (const v of hit) if (v.outcome === "match") res.matches.push({ key: id, title: v.written?.title ?? emailTaskTitle(rule, v.facts), when: h.receivedAt });
       }
-      if (!res.matches.length) res.note = `None of your last ${res.checked} emails match.`;
+      if (input.conditions.aiAsk && aiReads > TEST_AI_READS) res.note = `AI read the first ${TEST_AI_READS} emails that passed your other checks.`;
+      if (!res.matches.length) res.note = `None of your last ${res.checked} emails match.${res.note ? ` ${res.note}` : ""}`;
     } catch (e) {
       res.note = e instanceof Error && e.name === "GoogleNotConnectedError" ? e.message : "Couldn't read your inbox. Try again in a minute.";
     }

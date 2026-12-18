@@ -25,8 +25,11 @@ import {
   type RuleTrigger,
   type TaskRule,
   type TaskRuleOutcome,
+  TASK_RULE_AI_PER_DAY,
 } from "@scribe-ops/shared";
 import { db, newId, schema } from "../db/client";
+import type { AiRunner } from "../assistant/extract";
+import { askAi, type AiEmail, type AiTask } from "./ai";
 import type { Bindings } from "../env";
 import { emitLive } from "../live/hub";
 import { notify } from "../notifications/notify";
@@ -53,6 +56,8 @@ export interface LoadedRule extends TaskRule {
 
 export interface EngineDeps {
   inbox(env: Bindings, orgId: string, userId: string): Promise<RuleInbox | null>;
+  /** Workers AI for "Let AI decide" rules; defaults to env.AI. */
+  ai?: AiRunner;
 }
 const DEFAULT_DEPS: EngineDeps = { inbox: openRuleInbox };
 
@@ -163,11 +168,13 @@ interface NewTask {
   gmailMessageId: string | null;
   /** "th:<threadId>" when the rule makes one task per conversation. */
   threadKey?: string | null;
+  /** What AI wrote for a "Let AI decide" rule; empty parts fall back to the rule's own. */
+  written?: AiTask;
 }
 
 /** Records what a rule did with an email or event, without adding a task. */
-async function recordHit(env: Bindings, ruleId: string, key: string, outcome: TaskRuleOutcome): Promise<void> {
-  await db(env.DB).insert(schema.taskRuleHits).values({ ruleId, key, acted: false, outcome }).onConflictDoNothing();
+async function recordHit(env: Bindings, ruleId: string, key: string, outcome: TaskRuleOutcome, usedAi = false): Promise<void> {
+  await db(env.DB).insert(schema.taskRuleHits).values({ ruleId, key, acted: false, outcome, usedAi }).onConflictDoNothing();
 }
 
 /** Tasks this rule added in the hour before `now` (the flood cap). */
@@ -201,17 +208,18 @@ async function addTask(env: Bindings, orgId: string, rule: LoadedRule, t: NewTas
     });
     return null;
   }
-  const hit = await d.insert(schema.taskRuleHits).values({ ruleId: rule.id, key: t.key, acted: true, outcome: "task" }).onConflictDoNothing().returning({ key: schema.taskRuleHits.key });
+  const hit = await d.insert(schema.taskRuleHits).values({ ruleId: rule.id, key: t.key, acted: true, outcome: "task", usedAi: !!t.written }).onConflictDoNothing().returning({ key: schema.taskRuleHits.key });
   if (!hit[0]) return null;
   // A senior role's rule can give its tasks to a Chief Scribe (or the Senior Chief), as Tasks can.
   const assignee = rule.task.assignTo && seesAllDivisions(rule.ownerRole as never) ? await activeAssignee(env, orgId, rule.task.assignTo) : null;
   const id = newId("tsk");
+  const due = t.written?.dueInDays ?? rule.task.dueInDays;
   await d.insert(schema.tasks).values({
     id,
     orgId,
-    title: t.title,
-    details: rule.task.details ?? `Added by your rule “${rule.name}”.`,
-    dueDate: rule.task.dueInDays === null ? null : addDays(dateIn(now), rule.task.dueInDays),
+    title: t.written?.title ?? t.title,
+    details: t.written?.details ?? rule.task.details ?? `Added by your rule “${rule.name}”.`,
+    dueDate: due === null ? null : addDays(dateIn(now), due),
     source: "rule",
     ruleId: rule.id,
     createdBy: rule.ownerUserId,
@@ -286,16 +294,24 @@ export async function senderDirectory(env: Bindings, orgId: string): Promise<Sen
 export interface EmailVerdict {
   rule: LoadedRule;
   facts: EmailFacts;
-  outcome: "match" | "no_match" | "automatic";
+  outcome: "match" | "no_match" | "automatic" | "earlier_rule" | "ai_no" | "ai_limit" | "ai_error";
+  /** What AI wrote, for a "Let AI decide" rule that matched. */
+  written?: AiTask;
+  usedAi?: boolean;
 }
+
+/** Asks AI about one email for one rule; "limit" when the day's AI reads are used up. */
+export type AskAi = (rule: LoadedRule, facts: EmailFacts) => Promise<AiTask | "limit">;
 
 /**
  * Checks one email against one person's rules, in their order. Headers first; the body is fetched
- * at most once, only when a rule whose sender matched looks for words in it, and is never stored.
+ * at most once, only when a rule whose sender matched looks for words in it (or asks AI), and is
+ * never stored. Once a rule matches, later rules are "earlier_rule" and AI isn't asked for them.
  */
-export async function matchEmail(rules: LoadedRule[], h: MessageHeaders, dir: SenderDirectory, body: () => Promise<string>): Promise<EmailVerdict[]> {
+export async function matchEmail(rules: LoadedRule[], h: MessageHeaders, dir: SenderDirectory, body: () => Promise<string>, ask?: AskAi): Promise<EmailVerdict[]> {
   const facts: EmailFacts = { fromEmail: h.fromEmail, fromName: h.fromName, sender: dir.lookup(h.fromEmail), subject: h.subject, automatic: h.automatic };
   const out: EmailVerdict[] = [];
+  let matched = false;
   for (const rule of rules) {
     if (h.receivedAt < rule.createdAt) continue;
     if (!senderMatches(rule.conditions, facts)) {
@@ -307,9 +323,65 @@ export async function matchEmail(rules: LoadedRule[], h: MessageHeaders, dir: Se
       continue;
     }
     if (needsBody(rule.conditions, facts)) facts.body = await body();
-    out.push({ rule, facts, outcome: emailMatches(rule.conditions, facts) ? "match" : "no_match" });
+    if (!emailMatches(rule.conditions, facts)) {
+      out.push({ rule, facts, outcome: "no_match" });
+      continue;
+    }
+    if (matched) {
+      out.push({ rule, facts, outcome: "earlier_rule" });
+      continue;
+    }
+    if (rule.conditions.aiAsk) {
+      if (!ask) {
+        out.push({ rule, facts, outcome: "ai_error" });
+        continue;
+      }
+      let answer: AiTask | "limit";
+      try {
+        answer = await ask(rule, facts);
+      } catch (e) {
+        console.error("task rules: AI failed", e instanceof Error ? e.message : e);
+        out.push({ rule, facts, outcome: "ai_error" });
+        continue;
+      }
+      if (answer === "limit") {
+        out.push({ rule, facts, outcome: "ai_limit" });
+        continue;
+      }
+      if (!answer.fits) {
+        out.push({ rule, facts, outcome: "ai_no", usedAi: true });
+        continue;
+      }
+      matched = true;
+      out.push({ rule, facts, outcome: "match", written: answer, usedAi: true });
+      continue;
+    }
+    matched = true;
+    out.push({ rule, facts, outcome: "match" });
   }
   return out;
+}
+
+/** The email as AI may read it: sender, subject and the (masked) newest part of the body. */
+export function aiEmail(f: EmailFacts): AiEmail {
+  return {
+    from: f.sender?.name ?? f.fromName ?? f.fromEmail ?? "someone",
+    kind: f.sender ? `a ${f.sender.type}` : null,
+    subject: f.subject,
+    body: f.body ?? "",
+  };
+}
+
+/** AI reads an org's rules have used today (UTC), toward TASK_RULE_AI_PER_DAY. */
+async function aiReadsToday(env: Bindings, orgId: string, now: Date): Promise<number> {
+  const h = schema.taskRuleHits;
+  const row = await db(env.DB)
+    .select({ n: sql<number>`count(*)` })
+    .from(h)
+    .innerJoin(schema.taskRules, eq(schema.taskRules.id, h.ruleId))
+    .where(and(eq(schema.taskRules.orgId, orgId), eq(h.usedAi, true), gte(h.createdAt, `${now.toISOString().slice(0, 10)}T00:00:00.000Z`)))
+    .get();
+  return Number(row?.n ?? 0);
 }
 
 export function emailTaskTitle(rule: LoadedRule, f: EmailFacts): string {
@@ -353,6 +425,16 @@ async function runEmailRules(env: Bindings, orgId: string, rules: LoadedRule[], 
   let budget = GMAIL_CALLS_PER_RUN;
   let added = 0;
   let dir: SenderDirectory | null = null;
+  const ai = deps.ai ?? (env as { AI?: AiRunner }).AI;
+  let aiLeft = rules.some((r) => r.conditions.aiAsk) ? TASK_RULE_AI_PER_DAY - (await aiReadsToday(env, orgId, now)) : 0;
+  const ask: AskAi | undefined = ai
+    ? async (_rule, f) => {
+        if (aiLeft <= 0 || budget < 1) return "limit";
+        aiLeft--;
+        budget--;
+        return askAi(ai, _rule.conditions.aiAsk!, aiEmail(f));
+      }
+    : undefined;
   const nowS = Math.floor(now.getTime() / 1000);
   // Whoever waited longest goes first, so a busy inbox can't starve the others.
   const state = new Map((await d.select().from(inboxes).where(eq(inboxes.orgId, orgId))).map((r) => [r.userId, r]));
@@ -410,26 +492,36 @@ async function runEmailRules(env: Bindings, orgId: string, rules: LoadedRule[], 
           continue;
         }
         dir ??= await senderDirectory(env, orgId);
-        const verdicts = await matchEmail(mine, h, dir, () => {
-          budget--;
-          return inbox.reader.body(id);
-        });
+        const verdicts = await matchEmail(
+          mine,
+          h,
+          dir,
+          () => {
+            budget--;
+            return inbox.reader.body(id);
+          },
+          ask,
+        );
         // In the person's order, only the first rule that matches adds a task (Sieve's "stop").
-        let taken = false;
         for (const v of verdicts) {
           const key = `gm:${id}`;
           if (v.outcome !== "match") {
-            await recordHit(env, v.rule.id, key, v.outcome);
-            continue;
-          }
-          if (taken) {
-            await recordHit(env, v.rule.id, key, "earlier_rule");
+            await recordHit(env, v.rule.id, key, v.outcome, !!v.usedAi);
+            if (v.outcome === "ai_limit")
+              await notify(env, {
+                orgId,
+                to: { userIds: [userId] },
+                kind: "task_rule",
+                title: "AI has read today's limit of emails for task rules",
+                body: `Rules that let AI decide skip email until tomorrow. Up to ${TASK_RULE_AI_PER_DAY} emails a day across the team.`,
+                link: "/tasks/rules",
+                dedupeKey: `trule_ai_limit:${userId}:${now.toISOString().slice(0, 10)}`,
+              });
             continue;
           }
           const threadKey = v.rule.conditions.oncePerConversation && h.threadId ? `th:${h.threadId}` : null;
           if (threadKey && (await d.select({ k: hits.key }).from(hits).where(and(eq(hits.ruleId, v.rule.id), eq(hits.key, threadKey))).get())) {
-            await recordHit(env, v.rule.id, key, "same_conversation");
-            taken = true;
+            await recordHit(env, v.rule.id, key, "same_conversation", !!v.usedAi);
             continue;
           }
           const taskId = await addTask(env, orgId, v.rule, {
@@ -440,8 +532,8 @@ async function runEmailRules(env: Bindings, orgId: string, rules: LoadedRule[], 
             shiftId: null,
             gmailMessageId: id,
             threadKey,
+            written: v.written,
           }, now);
-          taken = true;
           if (taskId) added++;
         }
       }

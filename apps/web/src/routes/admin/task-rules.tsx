@@ -4,7 +4,7 @@
  * or a Roster event, and adds a task for you. Nobody else sees your rules.
  */
 import { useState } from "react";
-import { ArrowDown, ArrowUp, ChevronDown, FlaskConical, Pencil, Plus, Trash2, X, Zap } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, FlaskConical, Pencil, Plus, Sparkles, Trash2, X, Zap } from "lucide-react";
 import { Link } from "react-router";
 import {
   EMAIL_FROM,
@@ -57,6 +57,8 @@ interface Draft {
   wordsMatch: "any" | "all";
   oncePerConversation: boolean;
   skipAutomatic: boolean;
+  useAi: boolean;
+  aiAsk: string;
   assignTo: string;
   title: string;
   details: string;
@@ -84,6 +86,8 @@ function toDraft(r?: TaskRuleInput): Draft {
     wordsMatch: c.wordsMatch ?? "any",
     oncePerConversation: c.oncePerConversation ?? true,
     skipAutomatic: c.skipAutomatic ?? true,
+    useAi: !!c.aiAsk,
+    aiAsk: c.aiAsk ?? "",
     assignTo: r?.task.assignTo ?? "",
     title: r?.task.title ?? defaultTaskTitle(trigger),
     details: r?.task.details ?? "",
@@ -110,6 +114,7 @@ function toInput(d: Draft): TaskRuleInput {
           wordsMatch: d.wordsMatch,
           oncePerConversation: d.oncePerConversation,
           skipAutomatic: d.skipAutomatic,
+          aiAsk: d.useAi ? d.aiAsk.trim() || null : null,
         }
       : { scribeIds: d.scribeIds, providerIds: d.providerIds, siteIds: d.siteIds },
     task: { title: d.title, details: d.details.trim() || null, dueInDays: d.due === "" ? null : Number(d.due), notify: d.notify, assignTo: d.assignTo || null },
@@ -184,6 +189,10 @@ function RuleEditor({ open, onClose, id, initial, options }: { open: boolean; on
   };
   const email = isEmailTrigger(d.trigger);
   const check = () => {
+    if (email && d.useAi && !d.aiAsk.trim()) {
+      setProblem("Say which emails AI should look for, or turn off Let AI decide.");
+      return null;
+    }
     const parsed = TaskRuleSchema.safeParse(toInput(d));
     if (parsed.success) return toInput(d);
     setProblem(parsed.error.issues[0]?.message ?? "Check the rule.");
@@ -271,6 +280,17 @@ function RuleEditor({ open, onClose, id, initial, options }: { open: boolean; on
                   </NativeSelect>
                 </Field>
               )}
+              <div className="grid gap-inner rounded-control border p-3">
+                <label className="flex items-center gap-2 text-sm font-medium">
+                  <Checkbox checked={d.useAi} onChange={(e) => set("useAi", e.target.checked)} />
+                  <Sparkles className="size-4" aria-hidden /> Let AI decide
+                </label>
+                {d.useAi && (
+                  <Field label="Which emails, in your words" hint="After the checks above, AI reads the email, decides if it fits, and writes the task's title, details and due date. Patient details are hidden from it, and the email isn't kept.">
+                    <Input value={d.aiAsk} maxLength={300} placeholder="A scribe says they can't make a shift" onChange={(e) => set("aiAsk", e.target.value)} />
+                  </Field>
+                )}
+              </div>
               <Field label="Skip if it has" optional hint="If the subject or body has any of these, no task. For example: feeling better, never mind.">
                 <Input value={d.skipWords} placeholder="feeling better, never mind" onChange={(e) => set("skipWords", e.target.value)} />
               </Field>
@@ -295,7 +315,7 @@ function RuleEditor({ open, onClose, id, initial, options }: { open: boolean; on
           <fieldset className="grid gap-4">
             <legend className="text-title-card mb-2 font-semibold">The task</legend>
             <NoPatientInfo value={`${d.title} ${d.details}`} />
-            <Field label="Title" hint={email ? "{sender} is who sent it and {subject} its subject line. A subject with patient information is left out." : "{event} says what happened and {scribe} names the scribe."}>
+            <Field label="Title" hint={email && d.useAi ? "Used when AI can't write one. {sender} is who sent it." : email ? "{sender} is who sent it and {subject} its subject line. A subject with patient information is left out." : "{event} says what happened and {scribe} names the scribe."}>
               <Input value={d.title} maxLength={140} onChange={(e) => set("title", e.target.value)} />
             </Field>
             <Field label="Details" optional>

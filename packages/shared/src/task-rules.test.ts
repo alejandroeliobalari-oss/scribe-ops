@@ -81,4 +81,13 @@ describe("task rules", () => {
     expect(emailMatches(TaskRuleConditions.parse({ ...base, skipWords: ["feeling better"] }), human)).toBe(false);
     expect(emailMatches(TaskRuleConditions.parse({ ...base, skipWords: ["never mind"] }), human)).toBe(true);
   });
+
+  it("lets AI decide, even for email from anyone, but not with patient information in the description", () => {
+    const ok = TaskRuleInput.safeParse({ name: "x", trigger: "email_received", conditions: { from: "anyone", aiAsk: "a clinic changes its hours" }, task: { title: "t" } });
+    expect(ok.success).toBe(true);
+    const blank = TaskRuleInput.parse({ name: "x", trigger: "email_received", conditions: { from: "any_scribe", aiAsk: "  " }, task: { title: "t" } });
+    expect(blank.conditions.aiAsk).toBeNull();
+    const phi = TaskRuleInput.safeParse({ name: "x", trigger: "email_received", conditions: { from: "anyone", aiAsk: "patient MRN 12345678" }, task: { title: "t" } });
+    expect(phi.success).toBe(false);
+  });
 });

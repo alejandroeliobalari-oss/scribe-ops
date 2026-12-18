@@ -20,6 +20,9 @@ test("Make, test, change and delete your own task rule @phone", async ({ page })
   await expect(dialog.getByRole("list", { name: "Chosen scribes" })).toContainText("Sam Rivera");
   await dialog.getByLabel("Skip if it has").fill("feeling better");
   await expect(dialog.getByRole("checkbox", { name: /One task per conversation/ })).toBeChecked();
+  await dialog.getByRole("checkbox", { name: "Let AI decide" }).check();
+  await expect(dialog.getByLabel("Which emails, in your words")).toBeVisible();
+  await dialog.getByRole("checkbox", { name: "Let AI decide" }).uncheck();
   await expectAccessible(page);
 
   // Testing needs an inbox; nothing is added.

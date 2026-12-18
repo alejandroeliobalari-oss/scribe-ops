@@ -1423,6 +1423,8 @@ export const taskRuleHits = sqliteTable(
     acted: integer("acted", { mode: "boolean" }).notNull().default(true),
     /** TaskRuleOutcome: task, no_match, baseline, capped, same_conversation, earlier_rule, automatic. */
     outcome: text("outcome").notNull().default("task"),
+    /** AI read this email for the rule (counts toward TASK_RULE_AI_PER_DAY). */
+    usedAi: integer("used_ai", { mode: "boolean" }).notNull().default(false),
     taskId: text("task_id"),
     createdAt: createdAt(),
   },

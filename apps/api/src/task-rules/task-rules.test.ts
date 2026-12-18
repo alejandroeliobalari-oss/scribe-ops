@@ -259,6 +259,52 @@ describe("task rules", () => {
     expect(row).toEqual({ assigned_to: "usr_chief", assigned_by: "usr_admin" });
   });
 
+  it("lets AI decide: reads only emails that pass the other checks, writes the task, and stops at the daily limit", async () => {
+    await t.DB.prepare("DELETE FROM task_rules WHERE owner_user_id = 'usr_admin'").run();
+    await t.DB.prepare("DELETE FROM rule_inboxes WHERE user_id = 'usr_admin'").run();
+    const res = await call<{ id: string }>("POST", "/api/task-rules", {
+      name: "Can't make it",
+      trigger: "email_received",
+      conditions: { from: "any_scribe", aiAsk: "a scribe says they can't make a shift" },
+      task: { title: "Email from {sender}", dueInDays: 3 },
+    });
+    expect(res.status).toBe(201);
+    const id = res.json.id;
+    const { json } = await call<TaskRuleView[]>("GET", "/api/task-rules");
+    expect(json[0]!.sentence).toBe("When an email from a scribe arrives and AI says it's about “a scribe says they can't make a shift”, have AI write a task due in 3 days.");
+    const prompts: string[] = [];
+    const ai = {
+      run: async (_m: string, input: Record<string, unknown>) => {
+        const user = (input.messages as { content: string }[])[1]!.content;
+        prompts.push(user);
+        return user.includes("won't make it")
+          ? { response: { fits: true, title: "Find cover for Sam's Friday shift", details: "Sam can't come in Friday.", due_in_days: 0 } }
+          : { response: { fits: false, title: "", details: "", due_in_days: null } };
+      },
+    };
+    const inbox = fakeInbox([
+      email("a1", "sam.rivera@example.com", "Friday", "Sorry, I won't make it Friday. MRN 12345678"),
+      email("a2", "sam.rivera@example.com", "Thanks", "Thanks for the schedule!"),
+      email("a3", "stranger@example.com", "Friday", "I won't make it"),
+    ]);
+    await runTaskRules(env, "org_demo", new Date(Date.now() + 120_000), { ...inbox.deps, ai });
+    expect(prompts).toHaveLength(2); // the stranger isn't a scribe, so AI never reads it
+    expect(prompts[0]).not.toContain("12345678");
+    const row = await t.DB.prepare("SELECT title, details, due_date FROM tasks WHERE rule_id = ?").bind(id).first<{ title: string; details: string; due_date: string }>();
+    expect(row).toMatchObject({ title: "Find cover for Sam's Friday shift", details: "Sam can't come in Friday." });
+    expect(await outcomes(id)).toEqual(["gm:a1=task", "gm:a2=ai_no", "gm:a3=no_match"]);
+
+    // Past the day's limit, AI isn't asked and the owner is told once.
+    for (let i = 0; i < 100; i++) await t.DB.prepare("INSERT INTO task_rule_hits (rule_id, key, acted, outcome, used_ai) VALUES (?, ?, 0, 'ai_no', 1)").bind(id, `gm:x${i}`).run();
+    inbox.mail.push(email("a4", "sam.rivera@example.com", "Monday", "I won't make it Monday"));
+    prompts.length = 0;
+    await runTaskRules(env, "org_demo", new Date(Date.now() + 400_000), { ...inbox.deps, ai });
+    expect(prompts).toHaveLength(0);
+    expect((await outcomes(id)).filter((o) => o.startsWith("gm:a4"))).toEqual(["gm:a4=ai_limit"]);
+    const n = await t.DB.prepare("SELECT count(*) AS n FROM notifications WHERE title LIKE 'AI has read%'").first<{ n: number }>();
+    expect(n?.n).toBe(1);
+  });
+
   it("deletes a rule", async () => {
     const id = (await call<TaskRuleView[]>("GET", "/api/task-rules")).json[0]!.id;
     expect((await call("DELETE", `/api/task-rules/${id}`)).status).toBe(204);

@@ -64,6 +64,12 @@ export const TaskRuleConditions = z.object({
   oncePerConversation: z.boolean().default(true),
   /** Email rules: skip automatic mail (out-of-office replies, mailing lists, bulk mail), so no reply loops or floods. */
   skipAutomatic: z.boolean().default(true),
+  /**
+   * Email rules: "Let AI decide". In plain words, which emails should become tasks ("a scribe says they
+   * can't make a shift"). After the sender and words match, AI reads the email (patient details masked,
+   * never stored), says whether it fits, and writes the task's title, details and due date.
+   */
+  aiAsk: patientSafe(z.string().trim().max(300)).nullable().default(null).transform((s) => s || null),
 });
 export type TaskRuleConditions = z.infer<typeof TaskRuleConditions>;
 
@@ -97,7 +103,7 @@ export const TaskRuleInput = z
       if (c.from === "providers" && !c.providerIds.length) ctx.addIssue({ code: "custom", message: "Choose at least 1 provider.", path: ["conditions", "providerIds"] });
       if (c.from === "addresses" && !c.addresses.length) ctx.addIssue({ code: "custom", message: "Add at least 1 email address.", path: ["conditions", "addresses"] });
       // "Any email from anyone" would turn the whole inbox into tasks.
-      if (c.from === "anyone" && !c.subjectWords.length && !c.bodyWords.length)
+      if (c.from === "anyone" && !c.subjectWords.length && !c.bodyWords.length && !c.aiAsk)
         ctx.addIssue({ code: "custom", message: "Choose who it's from, or add words to look for, so not every email becomes a task.", path: ["conditions", "from"] });
     }
   });
@@ -110,8 +116,11 @@ export type TaskRule = z.output<typeof TaskRuleInput>;
  */
 export const TASK_RULE_HOURLY_CAP = 20;
 
+/** AI reads at most this many emails a day for all of an org's rules (Workers AI free allowance). */
+export const TASK_RULE_AI_PER_DAY = 100;
+
 /** What a rule did with one email or event, for its recent activity (like n8n's executions list). */
-export const TASK_RULE_OUTCOMES = ["task", "no_match", "baseline", "capped", "same_conversation", "earlier_rule", "automatic"] as const;
+export const TASK_RULE_OUTCOMES = ["task", "no_match", "baseline", "capped", "same_conversation", "earlier_rule", "automatic", "ai_no", "ai_limit", "ai_error"] as const;
 export type TaskRuleOutcome = (typeof TASK_RULE_OUTCOMES)[number];
 export const TASK_RULE_OUTCOME_LABELS: Record<TaskRuleOutcome, string> = {
   task: "Added a task",
@@ -121,6 +130,9 @@ export const TASK_RULE_OUTCOME_LABELS: Record<TaskRuleOutcome, string> = {
   same_conversation: "Skipped: same conversation as an earlier task",
   earlier_rule: "Skipped: an earlier rule already added a task",
   automatic: "Skipped: automatic email",
+  ai_no: "AI said it isn't about this",
+  ai_limit: "Skipped: AI's daily limit was reached",
+  ai_error: "Skipped: AI couldn't be reached",
 };
 
 export interface TaskRuleActivity {
@@ -219,7 +231,7 @@ export function senderMatches(c: TaskRuleConditions, f: EmailFacts): boolean {
 }
 
 /** True when deciding needs the body: words to find or to skip in it. Asked only after the sender matched. */
-export const needsBody = (c: TaskRuleConditions, f: EmailFacts) => f.body === undefined && (c.bodyWords.length > 0 || c.skipWords.length > 0);
+export const needsBody = (c: TaskRuleConditions, f: EmailFacts) => f.body === undefined && (c.bodyWords.length > 0 || c.skipWords.length > 0 || !!c.aiAsk);
 
 /** Why an email didn't become a task, before word matching: automatic mail is its own outcome. */
 export function blockedAsAutomatic(c: TaskRuleConditions, f: EmailFacts): boolean {
@@ -302,7 +314,8 @@ export function taskRuleSentence(r: Pick<TaskRule, "trigger" | "conditions" | "t
     if (c.bodyWords.length) parts.push(`${quoteList(c.bodyWords, c.wordsMatch)} in the body`);
     const words = parts.length ? ` with ${parts.join(c.wordsMatch === "all" ? " and " : " or ")}` : "";
     const unless = c.skipWords.length ? `, unless it has ${quoteList(c.skipWords, "any")}` : "";
-    return `When ${from} arrives${words}${unless}, ${then}.`;
+    const ai = c.aiAsk ? ` and AI says it's about “${c.aiAsk}”` : "";
+    return `When ${from} arrives${words}${ai}${unless}, ${c.aiAsk ? then.replace("add a task", "have AI write a task") : then}.`;
   }
   const when = RULE_TRIGGER_LABELS[r.trigger as RuleTrigger].replace(/^A /, "a ").replace(/^Two /, "two ");
   const filters: string[] = [];
@@ -314,6 +327,16 @@ export function taskRuleSentence(r: Pick<TaskRule, "trigger" | "conditions" | "t
 
 /** Ready-made task rules, filled into the editor in one tap. */
 export const TASK_RULE_STARTERS: { id: string; title: string; input: TaskRuleInput }[] = [
+  {
+    id: "ai_scribe_needs",
+    title: "AI spots scribe emails that need you",
+    input: {
+      name: "Scribe needs something",
+      trigger: "email_received",
+      conditions: { from: "any_scribe", aiAsk: "a scribe asks for something or can't make a shift" },
+      task: { title: "Reply to {sender}", dueInDays: 1, notify: true },
+    },
+  },
   {
     id: "scribe_sick",
     title: "A scribe emails about being sick",
