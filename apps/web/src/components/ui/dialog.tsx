@@ -28,7 +28,8 @@ type DialogProps = Omit<React.ComponentProps<"dialog">, "open"> & {
 
 /** True while any modal dialog is on screen (CMP4: one overlay at a time). */
 export function isDialogOpen(except?: Element | null) {
-  return [...document.querySelectorAll("dialog[open]")].some((d) => d !== except && !d.contains(except ?? null));
+  // A dialog playing its exit (inert, non-modal copy) no longer counts as open.
+  return [...document.querySelectorAll<HTMLDialogElement>("dialog[open]")].some((d) => !d.inert && d !== except && !d.contains(except ?? null));
 }
 
 const EXIT_MS = 160;
@@ -154,8 +155,10 @@ function Dialog({ open, onOpenChange, dirty, fullScreenOnPhone, className, child
         if (askDiscard) setAskDiscard(false);
         else requestClose();
       }}
-      onClose={() => {
-        if (open) onOpenChange(false);
+      onClose={(e) => {
+        // The close event arrives a task later: if it was the exit copy being dropped on a quick
+        // reopen, the dialog is already showing again and must stay open.
+        if (open && !e.currentTarget.open) onOpenChange(false);
       }}
       onClick={(e) => {
         // Click on the backdrop (the dialog element itself, outside its content) closes it.
