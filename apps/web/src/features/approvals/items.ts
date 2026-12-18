@@ -15,6 +15,7 @@ import {
   type ShiftWarning,
   type SwapView,
   type TimeCardCorrectionView,
+  type SuggestionView,
   type TimeOffView,
 } from "@scribe-ops/shared";
 import { get, post } from "@/lib/api";
@@ -23,8 +24,10 @@ import { useMe } from "@/lib/auth";
 import { useOpenShifts, useShiftRequests } from "@/features/open-shifts/api";
 import { useManagerCallOuts, useManagerSwaps } from "@/features/open-shifts/coverage-api";
 import { useOvertime } from "@/features/attendance/api";
+import { useCan } from "@/lib/auth";
+import { describeSuggestion, KIND_LABEL } from "./suggestions";
 
-export const APPROVAL_KINDS = ["call_out", "pickup", "swap", "time_card", "time_off", "overtime"] as const;
+export const APPROVAL_KINDS = ["call_out", "pickup", "swap", "time_card", "time_off", "overtime", "suggestion"] as const;
 export type ApprovalKind = (typeof APPROVAL_KINDS)[number];
 
 export const APPROVAL_KIND_LABEL: Record<ApprovalKind, string> = {
@@ -34,6 +37,7 @@ export const APPROVAL_KIND_LABEL: Record<ApprovalKind, string> = {
   time_card: "Time cards",
   time_off: "Time off",
   overtime: "Overtime",
+  suggestion: "Suggestions",
 };
 
 export interface ApprovalItem {
@@ -49,6 +53,8 @@ export interface ApprovalItem {
   when: string;
   /** Extra context: Provider and Site, hours, reason. */
   detail: string | null;
+  /** What approving does, in one line (CVG11): "Approving gives Sam the shift and closes 2 other requests". */
+  outcome: string;
   warnings: ShiftWarning[];
   createdAt: string;
   /** Sent after the pay period cutoff, a same-day call-out, and so on. */
@@ -73,11 +79,15 @@ const useTimeOff = () => useQuery({ queryKey: liveKey("time_off", "upcoming"), q
 
 function pickupItems(requests: ShiftRequestView[], open: OpenShiftView[]): ApprovalItem[] {
   const byId = new Map(open.map((s) => [s.id, s]));
-  return requests
-    .filter((r) => r.status === "pending")
+  const pending = requests.filter((r) => r.status === "pending");
+  return pending
     .map((r) => {
       const s = byId.get(r.shiftId);
       const first = r.scribeName.split(" ")[0];
+      const rivals = pending.filter((o) => o.shiftId === r.shiftId && o.id !== r.id && !o.part).length;
+      const outcome = r.part
+        ? `Approving gives ${first} that part; the rest of the shift stays open.`
+        : `Approving gives ${first} the shift${s?.postedBy ? ` instead of ${s.postedBy.name}` : ""}${rivals ? ` and declines ${rivals === 1 ? "the other request" : `${rivals} other requests`}` : ""}.`;
       return {
         key: `pickup:${r.id}`,
         kind: "pickup",
@@ -86,6 +96,7 @@ function pickupItems(requests: ShiftRequestView[], open: OpenShiftView[]): Appro
         what: r.part ? "wants part of a shift" : s?.postedBy ? `wants ${s.postedBy.name}'s shift` : "wants to pick up a shift",
         when: s ? formatShiftWhen(r.part ? { ...s, ...r.part } : s) : "Open shift",
         detail: s ? `${s.providerName} · ${s.siteName}` : null,
+        outcome,
         warnings: r.warnings,
         createdAt: r.createdAt,
         flag: r.part ? "Part of the shift" : null,
@@ -110,6 +121,7 @@ function timeCardItems(rows: TimeCardCorrectionView[]): ApprovalItem[] {
       what: "corrected a time card",
       when: `${r.workDate} · ${r.clockIn}–${r.clockOut}${r.breakMinutes ? `, ${r.breakMinutes}\u00a0min break` : ""} (${r.hours}\u00a0h)`,
       detail: `${[r.providerName, r.siteName].filter(Boolean).join(" · ")}${r.providerName || r.siteName ? " · " : ""}scheduled ${r.scheduledStart}–${r.scheduledEnd}`,
+      outcome: `Approving changes pay for ${r.workDate} to ${r.hours}\u00a0h${r.late ? "; enter it in Workday as a historical correction" : ""}.`,
       warnings: [],
       createdAt: r.periodEnd,
       flag: r.late ? "Late: after the cutoff" : null,
@@ -132,6 +144,7 @@ function swapItems(rows: SwapView[]): ApprovalItem[] {
       what: "want to swap shifts",
       when: `${formatShiftWhen(s.from.shift)} ⇄ ${formatShiftWhen(s.to.shift)}`,
       detail: `${s.from.shift.providerName} ⇄ ${s.to.shift.providerName}`,
+      outcome: "Approving trades their shifts and updates both schedules.",
       warnings: [...(s.warnings?.from ?? []), ...(s.warnings?.to ?? [])],
       createdAt: s.createdAt,
       flag: null,
@@ -159,6 +172,7 @@ function timeOffItems(rows: TimeOffView[]): ApprovalItem[] {
         what: "asked for time off and is finding coverage",
         when: range + hours,
         detail: `${covered(r)} of ${r.shifts.length} shift${r.shifts.length === 1 ? "" : "s"} covered so far`,
+        outcome: `OK records that you saw it; ${r.scribeName.split(" ")[0]} keeps finding coverage. Deny keeps the shifts with them.`,
         warnings: [],
         createdAt: r.createdAt,
         flag: null,
@@ -182,6 +196,7 @@ function callOutItems(rows: CallOutView[]): ApprovalItem[] {
       what: "is calling out",
       when: formatShiftWhen(r),
       detail: `${r.providerName} · ${r.siteName}${r.reason ? ` · “${r.reason}”` : ""}`,
+      outcome: "Approving opens the shift as urgent and tells the scribes who could cover.",
       warnings: [],
       createdAt: r.createdAt,
       flag: "Urgent",
@@ -204,6 +219,7 @@ function overtimeItems(rows: OvertimeApprovalView[]): ApprovalItem[] {
       what: "would go over their hours",
       when: r.shiftLabel,
       detail: r.reason,
+      outcome: `Approving lets ${r.scribeName.split(" ")[0]} work this shift over their usual hours.`,
       warnings: [],
       createdAt: r.startsAt,
       flag: null,
@@ -214,6 +230,37 @@ function overtimeItems(rows: OvertimeApprovalView[]): ApprovalItem[] {
       link: "/attendance?tab=overtime",
     }));
 }
+
+function suggestionItems(rows: SuggestionView[]): ApprovalItem[] {
+  return rows
+    .filter((r) => r.status === "pending")
+    .map((r) => ({
+      key: `suggestion:${r.id}`,
+      kind: "suggestion",
+      id: r.id,
+      who: r.scribeName ?? r.providerName ?? "Assistant",
+      what: KIND_LABEL[r.kind].toLowerCase(),
+      when: r.summary,
+      detail: r.shiftLabel,
+      outcome: `Approving: ${describeSuggestion(r.payload)}.`.replace(/\.\.$/, "."),
+      warnings: [],
+      createdAt: r.createdAt,
+      flag: r.confidence !== null && r.confidence < 50 ? "Low confidence" : null,
+      approveLabel: "Approve",
+      denyLabel: "Reject",
+      approvePath: `/api/assistant/suggestions/${r.id}/approve`,
+      denyPath: `/api/assistant/suggestions/${r.id}/reject`,
+      link: "/review",
+    }));
+}
+
+/** Review Queue suggestions still waiting (the Review page shares this cache entry). Senior roles only. */
+const useSuggestions = (enabled: boolean) =>
+  useQuery({
+    queryKey: liveKey("suggestion", "list", "pending"),
+    queryFn: () => get<SuggestionView[]>("/api/assistant/suggestions?status=pending"),
+    enabled,
+  });
 
 /** The whole list, urgent kinds first, oldest first inside each kind. */
 export function useApprovals() {
@@ -226,6 +273,8 @@ export function useApprovals() {
   const callOuts = useManagerCallOuts();
   const senior = isSenior(me.role);
   const overtime = useOvertime(senior && !!me.flags?.overtime_approval);
+  const reviewer = useCan("edit_directory");
+  const suggestions = useSuggestions(reviewer);
   const parts = [open, requests, timeCards, swaps, timeOff, callOuts];
   const items: ApprovalItem[] = [
     ...callOutItems(callOuts.data ?? []),
@@ -234,13 +283,14 @@ export function useApprovals() {
     ...timeCardItems(timeCards.data ?? []),
     ...timeOffItems(timeOff.data ?? []),
     ...overtimeItems(overtime.data ?? []),
+    ...suggestionItems(suggestions.data ?? []),
   ];
   return {
     items,
     // Show the list as soon as anything loaded; a failed source shows as a note, not a blank page.
     isPending: parts.every((q) => q.isPending),
-    failed: [...parts, overtime].filter((q) => q.isError).length,
-    refetch: () => [...parts, overtime].forEach((q) => q.refetch()),
+    failed: [...parts, overtime, suggestions].filter((q) => q.isError).length,
+    refetch: () => [...parts, overtime, ...(reviewer ? [suggestions] : [])].forEach((q) => q.refetch()),
   };
 }
 
@@ -248,7 +298,7 @@ export function useApprovals() {
 export function useInvalidateApprovals() {
   const qc = useQueryClient();
   return () =>
-    Promise.all(["shift", "shift_request", "time_card", "time_off", "coverage", "notification"].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+    Promise.all(["shift", "shift_request", "time_card", "time_off", "coverage", "notification", "suggestion", "task"].map((k) => qc.invalidateQueries({ queryKey: [k] })));
 }
 
 /** Approve or deny one item. Throws the ApiError (409 = someone already decided it). */
