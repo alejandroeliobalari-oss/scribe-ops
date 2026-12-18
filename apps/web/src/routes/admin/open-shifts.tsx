@@ -130,7 +130,7 @@ export function AdminOpenShiftsPage() {
       {(drops.data?.length ?? 0) > 0 && (
         <section className="space-y-2">
           <SectionHeader title="Older time-off requests" description="Sent before time off requests moved to the Time off page. Approving opens the shift." />
-          <Card className="py-0">
+          <Card className="max-w-row py-0">
             <CardContent className="divide-y px-0">
               {drops.data?.map((d) => (
                 <div key={d.id} className="flex flex-wrap items-center justify-between gap-stack px-4 py-2.5">
@@ -185,7 +185,7 @@ export function AdminOpenShiftsPage() {
             </label>
           )}
         </div>
-        <Card className="py-0">
+        <Card className="max-w-row py-0">
           <CardContent className="divide-y px-0">
             {open.isPending && <Skeleton className="m-4 h-6" />}
             {open.isError && <QueryError message="Couldn't load open shifts." onRetry={() => open.refetch()} />}

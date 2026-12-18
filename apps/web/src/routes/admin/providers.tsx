@@ -273,7 +273,7 @@ export function ProvidersPage() {
         />
       </div>
 
-      <SplitPane id="providers" side={editor} sideLabel="Provider editor" showSide={isWide && !!editor} stackBelow={0}>
+      <SplitPane id="providers" side={editor} sideLabel="Provider editor" showSide={isWide && !!editor} stackBelow={0} maxShare={0.5}>
         <Card className="py-0">
           <CardContent className="px-0">
             <DataTable

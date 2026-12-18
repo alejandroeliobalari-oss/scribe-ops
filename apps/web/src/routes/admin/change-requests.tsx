@@ -49,11 +49,11 @@ export function ChangeRequestsPage() {
           {list.isPending ? (
             <Skeleton className="h-28" />
           ) : list.isError ? (
-            <Card className="py-0">
+            <Card className="max-w-row py-0">
               <QueryError message={errorMessage(list.error)} onRetry={() => list.refetch()} />
             </Card>
           ) : list.data.length === 0 ? (
-            <Card className="py-0">
+            <Card className="max-w-row py-0">
               <EmptyState icon={GitPullRequestArrow} title={box === "inbox" ? "No profile changes waiting" : "No profile changes"}>
                 {EMPTY[box]}
               </EmptyState>

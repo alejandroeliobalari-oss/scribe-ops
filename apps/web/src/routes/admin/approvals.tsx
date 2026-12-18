@@ -21,6 +21,7 @@ import { ShiftWarnings } from "@/features/shifts/warnings";
 import { timeAgo } from "@/components/assistant/api";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { useLeaving } from "@/lib/leaving";
 import { SwipeRow } from "@/features/approvals/swipe-row";
 import {
   APPROVAL_KIND_LABEL,
@@ -65,6 +66,8 @@ export function ApprovalsPage() {
     return m;
   }, [items]);
   const shown = kind === "all" ? items : items.filter((i) => i.kind === kind);
+  // MOT4: a decided row folds away instead of the list jumping.
+  const rows = useLeaving(isPending ? undefined : shown, (i) => i.key, { resetKey: kind });
   // Ticked rows that are still waiting (others may have decided some meanwhile).
   const chosen = shown.filter((i) => selected.has(i.key));
   const selectable = shown.filter((i) => !i.warnings.length);
@@ -247,14 +250,20 @@ export function ApprovalsPage() {
           New pickups, swaps, time card corrections and time off show up here, and on your phone as notifications you can approve.
         </EmptyState>
       ) : (
-        <Card className="gap-0 overflow-hidden py-0">
+        <Card className="max-w-row gap-0 overflow-hidden py-0">
           <div className="text-muted-foreground flex items-center gap-stack border-b px-4 py-2 text-xs">
             <Checkbox checked={allTicked} onChange={tickAll} disabled={!selectable.length} aria-label="Tick every row without warnings" />
             <span>{allTicked ? "All ticked" : "Tick all"}{selectable.length < shown.length ? " (rows with warnings are left out)" : ""}</span>
           </div>
           <ul aria-label="Waiting for approval" className="divide-y">
-            {shown.map((item) => (
-              <li key={item.key} className={cn(keyRow === item.key && "ring-ring ring-2 ring-inset")} aria-current={keyRow === item.key ? "true" : undefined}>
+            {rows.map(({ item, leaving }) => (
+              <li
+                key={item.key}
+                className={cn(leaving ? "collapse-out" : keyRow === item.key && "ring-ring ring-2 ring-inset")}
+                aria-hidden={leaving || undefined}
+                inert={leaving || undefined}
+                aria-current={!leaving && keyRow === item.key ? "true" : undefined}
+              >
                 {pending.has(item.key) ? (
                   <PendingRow item={item} approve={pending.get(item.key)!.approve} onUndo={() => undo(item.key)} />
                 ) : (
@@ -282,7 +291,7 @@ export function ApprovalsPage() {
       )}
 
       {chosen.length > 0 && (
-        <div className="bg-card/95 supports-[backdrop-filter]:bg-card/85 fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-tabbar border-t px-4 py-2.5 backdrop-blur md:sticky md:bottom-4 md:rounded-card md:border md:shadow-sm">
+        <div className="bg-card/95 supports-[backdrop-filter]:bg-card/85 fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-tabbar border-t px-4 py-2.5 backdrop-blur md:sticky md:bottom-4 md:max-w-row md:rounded-card md:border md:shadow-sm">
           <div className="mx-auto flex max-w-page items-center justify-between gap-stack">
             <span className="text-sm">
               {chosen.length} ticked

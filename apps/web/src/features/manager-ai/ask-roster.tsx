@@ -2,13 +2,14 @@
  * Ask Roster (AI2, docs/adr/0031): plain-English questions, answered from Roster's own numbers.
  * Read-only; the answer only covers the Divisions the manager looks after.
  */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { Lightbulb, MessageCircleQuestion, Sparkles, X } from "lucide-react";
 import { ASK_EXAMPLES, ASK_MAX } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
 import { Menu, MenuItem } from "@/components/ui/menu";
 import { Input } from "@/components/ui/input";
+import { JobProgress } from "@/components/ui/job-progress";
 import { patientInfoMessage } from "@/lib/patient-info";
 import { useAsk } from "./api";
 
@@ -18,10 +19,19 @@ import { useAsk } from "./api";
  */
 export function AskRoster() {
   const [question, setQuestion] = useState("");
-  const asked = useAsk();
+  const job = useRef<AbortController | null>(null);
+  const asked = useAsk(() => job.current?.signal);
   const run = (q: string) => {
     const text = q.trim();
-    if (text.length >= 3) asked.mutate(text);
+    if (text.length < 3) return;
+    job.current?.abort();
+    job.current = new AbortController();
+    asked.mutate(text);
+  };
+  // MOT9: Cancel really stops it: the request is dropped and nothing is shown.
+  const cancel = () => {
+    job.current?.abort();
+    asked.reset();
   };
   const a = asked.data;
   return (
@@ -59,6 +69,7 @@ export function AskRoster() {
           ))}
         </Menu>
       </form>
+      {asked.isPending && <JobProgress label="Asking Roster" steps={["Send your question", "Look it up in Roster's numbers", "Show the answer"]} current={1} onCancel={cancel} />}
       {asked.isError && <p role="alert" className="text-destructive text-sm">{patientInfoMessage(asked.error) ?? "Couldn't answer that. Try again."}</p>}
       {a && (
         <div aria-live="polite" className="bg-card relative space-y-2 rounded-card border p-3 pr-10">

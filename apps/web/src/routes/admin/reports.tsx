@@ -145,8 +145,8 @@ function ReportBuilder() {
   const r = run.data;
 
   return (
-    <div className="grid items-start gap-group lg:grid-cols-[16rem_1fr]">
-      <Card className="py-0">
+    <div className="grid items-start gap-group lg:grid-cols-[16rem_1fr] print:block">
+      <Card className="py-0" data-print="hide">
         <CardContent className="px-0">
           <div className="flex items-center justify-between border-b px-4 py-2.5">
             <h2 className="text-title-card font-semibold">Saved reports</h2>
@@ -178,8 +178,9 @@ function ReportBuilder() {
         </CardContent>
       </Card>
 
-      <div className="grid min-w-0 items-start gap-group xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
-        <div className="min-w-0 space-y-4">
+      <div className="grid min-w-0 items-start gap-group xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] print:block">
+        {/* TAB7: a printed report is its results; the builder and the sheet link stay on screen. */}
+        <div className="min-w-0 space-y-4" data-print="hide">
         <Card>
           <CardHeader>
             <CardTitle>{fresh ? fresh.name : "New report"}</CardTitle>

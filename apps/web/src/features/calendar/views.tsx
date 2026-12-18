@@ -157,7 +157,7 @@ function WeekDay({
       aria-label={longDay}
     >
       {/* CLV16: the day names stay in view on long weeks. */}
-      <header className="@container bg-background/95 sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-sticky flex flex-wrap items-center justify-between gap-x-inner gap-y-0.5 border-b px-2 py-1.5 backdrop-blur md:top-0">
+      <header className="@container bg-background/95 sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-sticky flex flex-wrap items-center justify-between gap-x-inner gap-y-0.5 border-b scroll-line px-2 py-1.5 backdrop-blur md:top-0">
         <button
           type="button"
           onClick={() => menu.onPickDay(date)}
@@ -236,7 +236,15 @@ export function WeekView({
   // CAL11: on phones the list opens at today.
   useEffect(() => {
     if (!window.matchMedia("(max-width: 767px)").matches) return;
-    firstRef.current?.querySelector<HTMLElement>(`[data-day-column="${today}"]`)?.scrollIntoView({ block: "start" });
+    // Only when today starts below the screen (less than its heading and a shift showing): if it's in view, the page stays put, so the
+    // toolbar isn't left half under the sticky header (W11, axe target-size on the view switch).
+    const col = firstRef.current?.querySelector<HTMLElement>(`[data-day-column="${today}"]`);
+    if (!col || col.getBoundingClientRect().top <= window.innerHeight - 160) return;
+    col.scrollIntoView({ block: "start" });
+    // And never leave the toolbar half under the header: tuck it fully out of sight.
+    const bar = document.querySelector<HTMLElement>('[role="toolbar"][aria-label="Calendar"]');
+    const r = bar?.getBoundingClientRect();
+    if (r && r.bottom > 0 && r.top < 64) window.scrollBy(0, r.bottom);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [weekStart]);
   const pastShifts = past.reduce((n, d) => n + (grouped.get(d)?.length ?? 0), 0);

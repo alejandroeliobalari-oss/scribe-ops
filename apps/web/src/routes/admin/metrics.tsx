@@ -334,7 +334,7 @@ function WeekBars({ weeks, target, rate }: { weeks: MetricsSummary["weekly"]; ta
               <span className="relative w-full rounded-t-[4px] transition-opacity group-hover:opacity-80" style={{ height: `${Math.max(v, 1)}%`, background: CHART_MAIN }}>
                 {weeks.length <= 12 && <span className="text-muted-foreground absolute -top-4.5 left-1/2 -translate-x-1/2 text-xs tabular-nums group-hover:invisible">{v}%</span>}
               </span>
-              <span className={cn("bg-popover pointer-events-none absolute bottom-full left-1/2 z-sticky mb-1 -translate-x-1/2 rounded-control border px-2 py-1 text-xs whitespace-nowrap shadow-raised", open ? "block" : "hidden group-hover:block")}>
+              <span className={cn("bg-popover pointer-events-none absolute bottom-full left-1/2 z-sticky mb-1 -translate-x-1/2 rounded-control border px-2 py-1 text-xs whitespace-nowrap shadow-raised", open ? "block" : "hidden group-hover:block group-focus-visible:block")}>
                 <span className="block font-medium">{v}%</span>
                 <span className="text-muted-foreground block">
                   {formatDate(w.weekStart)} · {w.assigned} of {w.total}

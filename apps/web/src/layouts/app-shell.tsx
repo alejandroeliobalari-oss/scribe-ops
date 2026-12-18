@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PullToRefresh } from "@/components/ui/pull-to-refresh";
+import { useLinkTransitions } from "@/lib/view-transition";
 import { useMe } from "@/lib/auth";
 import { useSignOut } from "@/lib/sign-out";
 import { setTitleCount, usePageTitle } from "@/lib/use-document-title";
@@ -163,6 +164,8 @@ function Sidebar({ groups, settings, pinned, counts, onSearch, onAccount }: { gr
   const first = me.name.split(/\s+/)[0] ?? me.name;
   return (
     <aside
+      data-vt-static="nav"
+      data-vt-scope
       className={cn(
         "bg-sidebar border-sidebar-border sticky top-[var(--view-as-h,0px)] hidden h-[calc(100svh-var(--view-as-h,0px))] w-16 shrink-0 flex-col border-r md:flex lg:w-56",
       )}
@@ -254,8 +257,9 @@ function PhoneHeader({ title, back, onSearch, onAccount }: { title: string; back
   useEffect(() => setHidden(false), [pathname, setHidden]);
   return (
     <header
+      data-vt-static="header"
       className={cn(
-        "bg-card/95 supports-[backdrop-filter]:bg-card/80 sticky top-[var(--view-as-h,0px)] z-panel flex h-14 items-center gap-stack border-b px-2 pt-[env(safe-area-inset-top)] backdrop-blur transition-transform duration-base ease-standard md:hidden",
+        "bg-card/95 supports-[backdrop-filter]:bg-card/80 sticky top-[var(--view-as-h,0px)] z-panel flex h-14 items-center gap-stack border-b scroll-line px-2 pt-[env(safe-area-inset-top)] backdrop-blur transition-transform duration-base ease-standard md:hidden",
         `${LANDSCAPE}:hidden`,
         hidden && "-translate-y-full",
       )}
@@ -320,6 +324,8 @@ function PhoneTabs({ tabs, counts, moreActive, moreCount, onMore }: { tabs: NavI
   return (
     <nav
       aria-label="Main"
+      data-vt-static="tabbar"
+      data-vt-scope
       className={cn(
         "bg-card/95 supports-[backdrop-filter]:bg-card/85 fixed inset-x-0 bottom-0 z-panel flex border-t pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden",
         // TAB2: sideways, the bar becomes a rail down the left edge.
@@ -494,6 +500,8 @@ export function AppShell() {
   }, []);
   // After an idle sign-out, signing back in returns to the page you were on (W9's login page saves it).
   useReturnTo();
+  // MOT2: sidebar, tab bar and breadcrumb links change pages with a short cross-fade.
+  useLinkTransitions();
 
   // NAV9: remember each page's filters; NAV7: remember where you've been, for the command bar.
   useEffect(() => {
@@ -537,7 +545,7 @@ export function AppShell() {
         >
           <ConnectionStatus className="mb-4" />
           {parent && (
-            <nav aria-label="Breadcrumb" className="mb-3 hidden md:block">
+            <nav aria-label="Breadcrumb" data-vt-scope data-print="hide" className="mb-3 hidden md:block">
               <Link to={hrefFor(parent, prefs.filters)} className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm">
                 <ChevronLeft className="size-4" aria-hidden />
                 {parent.label}
@@ -566,7 +574,7 @@ export function AppShell() {
         <DialogHeader>
           <DialogTitle id="more-title">More pages</DialogTitle>
         </DialogHeader>
-        <nav aria-label="More pages" className="-mx-2">
+        <nav aria-label="More pages" data-vt-scope className="-mx-2">
           {pinned.length > 0 && (
             <div role="group" aria-label="Pinned" className="mb-3 space-y-px border-b pb-3">
               {pinned.map((item) => (

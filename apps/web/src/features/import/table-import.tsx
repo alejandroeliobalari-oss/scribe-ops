@@ -2,7 +2,7 @@
  * Import (ADM1): pick Scribes or Shifts, choose a CSV, Excel file or Google Sheet, map columns,
  * preview, then import. Nothing changes until the Import button; existing details are never overwritten.
  */
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { CheckCircle2 } from "lucide-react";
 import type { ImportAction, ImportKind, ImportPlan } from "@scribe-ops/shared";
@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { JobProgress } from "@/components/ui/job-progress";
 import { useConfirm } from "@/components/confirm";
 import { useToast } from "@/components/toast";
 import { post } from "@/lib/api";
@@ -75,7 +76,16 @@ function ImportFlow({ kind }: { kind: ImportKind }) {
   const [done, setDone] = useState<ImportPlan | null>(null);
   const body = () => ({ kind, source: csv.table!.source, rows: csv.table!.rows, mapping: csv.mapping, createMissing, timezone, from: kind === "shifts" ? from : undefined });
 
-  const preview = useMutation({ mutationFn: () => post<ImportPlan>("/api/import/preview", body()), onSuccess: (p) => (setPlan(p), setDone(null)) });
+  // MOT9: checking a big file can take a while; Cancel stops it (nothing changes while checking).
+  const previewJob = useRef<AbortController | null>(null);
+  const preview = useMutation({
+    mutationFn: () => {
+      previewJob.current = new AbortController();
+      return post<ImportPlan>("/api/import/preview", body(), { signal: previewJob.current.signal });
+    },
+    onSuccess: (p) => (setPlan(p), setDone(null)),
+  });
+  const rowCount = csv.table ? plural(csv.table.rows.length, "row") : "";
   const apply = useMutation({
     mutationFn: () => post<ImportPlan>("/api/import", body()),
     onSuccess: (p) => {
@@ -169,6 +179,18 @@ function ImportFlow({ kind }: { kind: ImportKind }) {
             <Button onClick={() => preview.mutate()} disabled={!csv.ready || csv.problems.length > 0 || preview.isPending} aria-busy={preview.isPending}>
               {preview.isPending ? "Checking…" : "Preview import"}
             </Button>
+            {preview.isPending && (
+              <JobProgress
+                label="Checking the file"
+                steps={["Read the file", "Match rows to Roster", "Show the preview"]}
+                current={1}
+                count={rowCount}
+                onCancel={() => {
+                  previewJob.current?.abort();
+                  preview.reset();
+                }}
+              />
+            )}
           </CardContent>
         </Card>
       )}
@@ -178,6 +200,15 @@ function ImportFlow({ kind }: { kind: ImportKind }) {
           <Button onClick={runImport} disabled={changes === 0 || apply.isPending} aria-busy={apply.isPending}>
             {apply.isPending ? "Importing…" : changes === 0 ? "Nothing to import" : `Import ${plural(changes, kind === "employees" ? "scribe" : "shift")}`}
           </Button>
+          {/* No Cancel once importing: the server finishes the import even if the page stops waiting. */}
+          {apply.isPending && (
+            <JobProgress
+              label="Importing"
+              steps={["Check the file", `Save ${plural(changes, kind === "employees" ? "scribe" : "shift")}`, "Show what changed"]}
+              current={1}
+              count={rowCount}
+            />
+          )}
         </PlanView>
       )}
     </div>

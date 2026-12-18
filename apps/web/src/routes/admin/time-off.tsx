@@ -71,7 +71,7 @@ export function TimeOffPage() {
       {q.isPending ? (
         <Skeleton className="h-32" />
       ) : q.isError ? (
-        <Card className="py-0">
+        <Card className="max-w-row py-0">
           <QueryError message="Couldn't load time off requests." onRetry={() => q.refetch()} />
         </Card>
       ) : !rows.length ? (
@@ -111,7 +111,7 @@ function Request({ r }: { r: TimeOffView }) {
   const hours = describeTimes(r.startTime, r.endTime);
   const [showImpact, setShowImpact] = useState(false);
   return (
-    <Card className="py-0">
+    <Card className="max-w-row py-0">
       <CardContent className="space-y-2 px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-stack">
           <div>

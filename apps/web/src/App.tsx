@@ -104,7 +104,7 @@ function AppRoutes() {
     clearPersistedCache();
     qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" });
   }, [signedOut, qc]);
-  useLiveSync(!!me.data);
+  useLiveSync(!!me.data, me.data?.userId);
 
   // Public Booking Link: works signed in or not (email workstream).
   const booking = window.location.pathname.match(/^\/book\/([^/]+)\/?$/);

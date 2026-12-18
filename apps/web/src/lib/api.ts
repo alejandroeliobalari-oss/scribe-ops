@@ -36,7 +36,8 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export const get = <T,>(path: string) => api<T>(path);
-export const post = <T,>(path: string, body?: unknown) =>
-  api<T>(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
+/** `signal` lets a long job be cancelled (MOT9): the request stops and the promise rejects with an AbortError. */
+export const post = <T,>(path: string, body?: unknown, opts: { signal?: AbortSignal } = {}) =>
+  api<T>(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body), signal: opts.signal });
 export const patch = <T,>(path: string, body: unknown) => api<T>(path, { method: "PATCH", body: JSON.stringify(body) });
 export const del = (path: string) => api<void>(path, { method: "DELETE" });

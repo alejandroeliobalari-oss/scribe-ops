@@ -207,7 +207,7 @@ export function ReviewPage() {
             </TabsList>
           </Tabs>
           {list.isPending && <Skeleton className="h-24" />}
-          {list.isError && <Card className="py-0"><QueryError message="Couldn't load suggestions." onRetry={() => list.refetch()} /></Card>}
+          {list.isError && <Card className="max-w-row py-0"><QueryError message="Couldn't load suggestions." onRetry={() => list.refetch()} /></Card>}
           {list.data?.length === 0 && (
             <div className="rounded-card border border-dashed">
               <EmptyState icon={Inbox} title={tab === "pending" ? "No suggested changes waiting" : `No ${TAB_LABEL[tab].toLowerCase()} suggestions`}>

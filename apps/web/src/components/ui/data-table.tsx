@@ -5,6 +5,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
+import { LONG_LIST, useWindowedRows } from "@/lib/long-list";
 
 /**
  * CMP11: one data table for every list of things (scribes, providers, people, metrics).
@@ -16,6 +17,7 @@ import { cn } from "@/lib/utils";
  * - Rows open with click, Enter or Space (`onRowClick`), and selection mode adds checkboxes.
  * - TAB4: give `rowHref` and the first column's content becomes a real link (new tab, long-press).
  * - Loading, error and empty rows in one place. ACC4: scrolls sideways reachable by keyboard.
+ * - PRF4: past 200 rows only the rows near the screen are drawn (lib/long-list.ts).
  */
 export interface DataColumn<T> {
   id: string;
@@ -116,6 +118,8 @@ export function DataTable<T>({
     });
   }, [rows, columns, sort]);
 
+  const bodyRef = React.useRef<HTMLTableSectionElement>(null);
+  const win = useWindowedRows(bodyRef, sorted.length);
   const w = width ?? 1024;
   // Cards on phone-sized screens only; on a laptop a narrow table drops columns instead.
   const cards = width != null && w < cardBelow && narrowScreen;
@@ -134,7 +138,7 @@ export function DataTable<T>({
   const clickable = !!(toggleMode || onRowClick);
   const anyTicked = !!sel && sel.selected.size > 0;
   // With `always`, the checkbox hides until the row is hovered or focused, unless something is ticked.
-  const hoverBox = sel?.always && !anyTicked ? "pointer-fine:opacity-0 pointer-fine:group-hover/row:opacity-100 pointer-fine:focus-within:opacity-100" : "";
+  const hoverBox = sel?.always && !anyTicked ? "mouse-only:opacity-0 mouse-only:group-hover/row:opacity-100 mouse-only:group-focus-within/row:opacity-100 mouse-only:focus-within:opacity-100" : "";
 
   /**
    * The first column's content. In the table it is a link when `rowHref` is given (TAB4). In the
@@ -215,7 +219,7 @@ export function DataTable<T>({
             <li
               key={id}
               data-selected={on || undefined}
-              className={cn("selectable relative flex items-start gap-3 px-4 py-3", clickable && "active:bg-accent", on && "selected")}
+              className={cn("selectable relative flex items-start gap-3 px-4 py-3", clickable && "active:bg-accent", on && "selected", sorted.length > LONG_LIST && "offscreen-skip [--row-estimate:5rem]")}
             >
               {sel && <Checkbox aria-label={sel.label(r)} className="relative z-[1] mt-0.5" checked={sel.selected.has(id)} onChange={() => toggle(id)} />}
               <div className="grid min-w-0 flex-1 gap-1">
@@ -245,7 +249,7 @@ export function DataTable<T>({
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             {sel && (
-              <TableHead className={cn("w-10", hoverBox && "pointer-fine:[&:not(:hover):not(:focus-within)]:opacity-0")}>
+              <TableHead className={cn("w-10", hoverBox && "mouse-only:[&:not(:hover):not(:focus-within)]:opacity-0")}>
                 <Checkbox
                   aria-label="Select all shown"
                   checked={!!allOn}
@@ -278,8 +282,13 @@ export function DataTable<T>({
             })}
           </TableRow>
         </TableHeader>
-        <TableBody>
-          {sorted.map((r) => {
+        <TableBody ref={bodyRef}>
+          {win.padTop > 0 && (
+            <tr aria-hidden data-spacer style={{ height: win.padTop }}>
+              <td colSpan={visible.length + (sel ? 1 : 0)} />
+            </tr>
+          )}
+          {(win.on ? sorted.slice(win.start, win.end) : sorted).map((r) => {
             const id = getRowId(r);
             const on = toggleMode ? sel!.selected.has(id) : isRowSelected?.(r) || (!!sel && sel.selected.has(id));
             return (
@@ -309,6 +318,11 @@ export function DataTable<T>({
               </TableRow>
             );
           })}
+          {win.padBottom > 0 && (
+            <tr aria-hidden data-spacer style={{ height: win.padBottom }}>
+              <td colSpan={visible.length + (sel ? 1 : 0)} />
+            </tr>
+          )}
         </TableBody>
       </Table>
     );
