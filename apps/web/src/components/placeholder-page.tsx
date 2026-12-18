@@ -72,7 +72,7 @@ function Description({ children }: { children: React.ReactNode }) {
         {children}
       </p>
       {cut && !open && (
-        <button type="button" onClick={() => setOpen(true)} className="text-link text-sm font-medium sm:hidden">
+        <button type="button" onClick={() => setOpen(true)} className="text-link inline-flex min-h-8 items-center text-sm font-medium sm:hidden">
           More<span className="sr-only"> about this page</span>
         </button>
       )}

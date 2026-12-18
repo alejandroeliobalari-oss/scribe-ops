@@ -413,7 +413,7 @@ function RequestCard({ r, schedule }: { r: TimeOffView; schedule: PortalShift[] 
               </span>
             )}
           </div>
-          <div className="flex gap-inner">
+          <div className="flex flex-wrap gap-inner">
             <Badge variant={r.notice === "call_out" ? "warning" : "secondary"}>{t(TIME_OFF_KIND_LABEL[r.notice])}</Badge>
             <Badge variant={timeOffStatusVariant(r.status)}>
               {t(TIME_OFF_STATUS_LABEL[r.status])}
