@@ -233,6 +233,8 @@ export const NOTIFICATION_KINDS = [
   "task_assigned",
   /** A Task's deadline is near (2 hours before, or 8 AM on the day) or just passed. */
   "task_deadline",
+  /** The person a Task was given to moved its deadline, with a reason; to whoever assigned it. */
+  "task_deadline_moved",
   /** Call-out rate or lateness jumped at a Site or for a Scribe (AI4). */
   "unusual_pattern",
   /** Someone @mentioned this manager in a Shift Comment, Task or Chat (COM5). */

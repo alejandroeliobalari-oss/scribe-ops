@@ -273,6 +273,10 @@ export const Task = TaskInput.extend({
   createdBy: id.nullable(),
   /** Who assigned it (a senior role). */
   assignedBy: id.nullable(),
+  /** Why the assignee last moved the deadline, who did and when; the assigner is told. */
+  deadlineReason: z.string().nullable(),
+  deadlineMovedBy: id.nullable(),
+  deadlineMovedAt: isoDateTime.nullable(),
   gmailMessageId: z.string().nullable(),
   completedAt: isoDateTime.nullable(),
   createdAt: isoDateTime,

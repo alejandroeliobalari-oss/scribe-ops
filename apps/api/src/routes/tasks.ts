@@ -148,7 +148,7 @@ export const taskRoutes = new Hono<AppEnv>()
     const providers = providerIds.length
       ? await d.select({ id: schema.providers.id, name: schema.providers.name }).from(schema.providers).where(inArray(schema.providers.id, providerIds))
       : [];
-    const authorIds = [...new Set(rows.flatMap((r) => [r.createdBy, r.assignedTo, r.assignedBy].filter((x): x is string => !!x)))];
+    const authorIds = [...new Set(rows.flatMap((r) => [r.createdBy, r.assignedTo, r.assignedBy, r.deadlineMovedBy].filter((x): x is string => !!x)))];
     const authors = authorIds.length
       ? await d.select({ id: schema.users.id, name: schema.users.name }).from(schema.users).where(inArray(schema.users.id, authorIds))
       : [];
@@ -165,6 +165,7 @@ export const taskRoutes = new Hono<AppEnv>()
       createdByName: r.createdBy ? un.get(r.createdBy) ?? null : null,
       assignedToName: r.assignedTo ? un.get(r.assignedTo) ?? null : null,
       assignedByName: r.assignedBy ? un.get(r.assignedBy) ?? null : null,
+      deadlineMovedByName: r.deadlineMovedBy ? un.get(r.deadlineMovedBy) ?? null : null,
     }));
     return c.json(body);
   })
@@ -241,10 +242,27 @@ export const taskRoutes = new Hono<AppEnv>()
     if (!before) return c.json({ error: "not_found" }, 404);
     if (!(await checkLinks(c.env, orgId, input))) return c.json({ error: "invalid_link" }, 400);
     if (input.shiftId) await assertShift(c, input.shiftId);
-    const { assignedTo, ...rest } = input;
+    const { assignedTo, deadlineReason, ...rest } = input;
     const set: Partial<typeof t.$inferInsert> = { ...rest };
     // No date, no time.
     if (input.dueDate === null) set.dueTime = null;
+    // Someone given a Task moves its deadline: they say why, and whoever assigned it is told (Ale, 2026-12-18).
+    const me = c.var.user.userId;
+    const nextDate = input.dueDate !== undefined ? input.dueDate : before.dueDate;
+    const nextTime = input.dueDate === null ? null : input.dueTime !== undefined ? input.dueTime : before.dueTime;
+    const deadlineMoved = nextDate !== before.dueDate || (nextTime ?? null) !== (before.dueTime ?? null);
+    const owesReason = deadlineMoved && !!before.assignedBy && before.assignedTo === me && before.assignedBy !== me;
+    if (owesReason) {
+      if (!deadlineReason) return c.json({ error: "reason_required" }, 400);
+      set.deadlineReason = deadlineReason;
+      set.deadlineMovedBy = me;
+      set.deadlineMovedAt = nowIso();
+    } else if (deadlineMoved && seesAllDivisions(c.var.user.role)) {
+      // A senior role setting the deadline themselves clears the last reason.
+      set.deadlineReason = null;
+      set.deadlineMovedBy = null;
+      set.deadlineMovedAt = null;
+    }
     // Assigning, reassigning or taking back: senior roles only.
     const reassigned = assignedTo !== undefined && assignedTo !== before.assignedTo;
     if (reassigned) {
@@ -258,6 +276,21 @@ export const taskRoutes = new Hono<AppEnv>()
     if (!res[0]) return c.json({ error: "not_found" }, 404);
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "task", id, op: "update" }));
     if (reassigned) c.executionCtx.waitUntil(tellAssignee(c, res[0]));
+    if (owesReason && before.assignedBy) {
+      const was = before.dueDate ? dueText(before).replace(" Due ", "").replace(/\.$/, "") : "no deadline";
+      const now = res[0].dueDate ? dueText(res[0]).replace(" Due ", "").replace(/\.$/, "") : "no deadline";
+      c.executionCtx.waitUntil(
+        notify(c.env, {
+          orgId,
+          to: { userIds: [before.assignedBy] },
+          kind: "task_deadline_moved",
+          title: `${c.var.user.name} moved a task's deadline`,
+          body: `${res[0].title}: ${was} → ${now}. Reason: ${deadlineReason}`,
+          link: `/tasks?task=${id}`,
+          dedupeKey: `task_deadline_moved:${id}:${res[0].deadlineMovedAt}`,
+        }),
+      );
+    }
     // Someone newly @mentioned in an edit is told; people already mentioned aren't told again.
     if (input.title !== undefined || input.details !== undefined) c.executionCtx.waitUntil(mentionInTask(c, id, `${res[0].title}\n${res[0].details ?? ""}`));
     return c.json(res[0]);

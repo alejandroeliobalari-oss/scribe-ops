@@ -130,11 +130,22 @@ function EditTask({ t, onDone }: { t: TaskView; onDone: () => void }) {
   const [date, setDate] = useState(t.dueDate ?? "");
   const [time, setTime] = useState(t.dueTime ?? "");
   const [who, setWho] = useState(t.assignedTo ?? "");
+  const [reason, setReason] = useState("");
+  const me = useMe();
+  // Given this Task by someone else: moving its deadline needs a reason, which they're sent (Ale, 2026-12-18).
+  const givenToMe = !!t.assignedBy && t.assignedTo === me.userId && t.assignedBy !== me.userId;
+  const moved = (date || null) !== (t.dueDate ?? null) || ((date && time) || null) !== (t.dueTime ?? null);
+  const needsReason = givenToMe && moved;
   const save = useMutation({
     mutationFn: () =>
-      patch(`/api/tasks/${t.id}`, { dueDate: date || null, dueTime: date && time ? time : null, ...(senior ? { assignedTo: who || null } : {}) }),
+      patch(`/api/tasks/${t.id}`, {
+        dueDate: date || null,
+        dueTime: date && time ? time : null,
+        ...(senior ? { assignedTo: who || null } : {}),
+        ...(needsReason ? { deadlineReason: reason.trim() } : {}),
+      }),
     onSuccess: () => {
-      toast("Task saved.");
+      toast(needsReason ? `Deadline moved. ${t.assignedByName ?? "Whoever gave you this task"} was told why.` : "Task saved.");
       onDone();
     },
   });
@@ -149,7 +160,16 @@ function EditTask({ t, onDone }: { t: TaskView; onDone: () => void }) {
     >
       <DeadlineFields idPrefix={`edit-${t.id}`} date={date} time={time} onDate={setDate} onTime={setTime} />
       {senior && <AssigneeSelect id={`edit-${t.id}-for`} value={who} onChange={setWho} />}
-      <Button type="submit" size="sm" loading={save.isPending}>Save</Button>
+      {needsReason && (
+        <div className="grid w-full max-w-form gap-inner">
+          <Label htmlFor={`edit-${t.id}-reason`}>Why are you moving the deadline?</Label>
+          <Textarea id={`edit-${t.id}-reason`} required maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} aria-describedby={`edit-${t.id}-reason-hint`} />
+          <p id={`edit-${t.id}-reason-hint`} className="text-muted-foreground text-xs">
+            {t.assignedByName ?? "Whoever gave you this task"} gave you this task, so they'll get your reason.
+          </p>
+        </div>
+      )}
+      <Button type="submit" size="sm" loading={save.isPending} disabled={needsReason && !reason.trim()}>Save</Button>
       <Button type="button" size="sm" variant="ghost" onClick={onDone}>Cancel</Button>
       {save.isError && <p role="alert" className="text-destructive w-full text-sm">Couldn't save the task. Try again.</p>}
     </form>
@@ -267,6 +287,7 @@ function TaskRow({ t, now }: { t: TaskView; now: number }) {
   const took = t.status === "done" && t.completedAt ? durationLabel(Date.parse(t.completedAt) - Date.parse(t.createdAt)) : null;
   const links = [t.providerName, t.scribeName].filter(Boolean).join(" · ");
   const busy = update.isPending || snooze.isPending;
+  const givenToMe = !!t.assignedBy && t.assignedTo === me.userId && t.assignedBy !== me.userId;
 
   return (
     <div className="flex flex-col gap-stack px-4 py-3 sm:flex-row sm:items-start">
@@ -295,6 +316,11 @@ function TaskRow({ t, now }: { t: TaskView; now: number }) {
           {links && <span className="text-muted-foreground text-xs">{links}</span>}
         </div>
         {t.details && <p className="mt-1 text-sm whitespace-pre-line">{t.details}</p>}
+        {t.deadlineReason && (
+          <p className="text-muted-foreground mt-1 text-xs">
+            {t.deadlineMovedByName ?? "The assignee"} moved the deadline: “{t.deadlineReason}”
+          </p>
+        )}
         {editing && <EditTask t={t} onDone={() => setEditing(false)} />}
         {t.source === "whatsapp" && <ReplyDraftButton taskId={t.id} />}
         {t.gmailMessageId && (
@@ -309,9 +335,12 @@ function TaskRow({ t, now }: { t: TaskView; now: number }) {
             <Button size="sm" variant="outline" disabled={busy} loading={update.isPending && update.variables === "done"} onClick={() => update.mutate("done")} aria-label={`Done: ${t.title}`}>
               <Check /> Done
             </Button>
-            <Button size="sm" variant="ghost" disabled={busy} loading={snooze.isPending} onClick={() => snooze.mutate()} aria-label={`Snooze until tomorrow: ${t.title}`}>
-              <AlarmClock /> Snooze
-            </Button>
+            {/* A Task someone gave you moves only with a reason, from the pencil. */}
+            {!givenToMe && (
+              <Button size="sm" variant="ghost" disabled={busy} loading={snooze.isPending} onClick={() => snooze.mutate()} aria-label={`Snooze until tomorrow: ${t.title}`}>
+                <AlarmClock /> Snooze
+              </Button>
+            )}
             <Button size="icon-sm" variant="ghost" disabled={busy} aria-expanded={editing} aria-label={`Change deadline: ${t.title}`} title="Change deadline or who it's for" onClick={() => setEditing((v) => !v)}>
               <Pencil />
             </Button>

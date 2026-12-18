@@ -132,6 +132,7 @@ export const NOTIFICATION_KIND_LABELS: Partial<Record<NotificationKind, string>>
   task_age: "Tasks open over 24 hours",
   task_assigned: "Tasks assigned to me",
   task_deadline: "Task deadlines coming up or missed",
+  task_deadline_moved: "Someone moved the deadline on a task I gave them",
   unusual_pattern: "Unusual call-out or lateness patterns",
   mention: "Someone @mentioned me",
 };
@@ -175,6 +176,7 @@ export const MANAGER_KINDS: NotificationKind[] = [
   "task_age",
   "task_assigned",
   "task_deadline",
+  "task_deadline_moved",
   "unusual_pattern",
   "mention",
 ];

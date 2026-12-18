@@ -73,10 +73,22 @@ test("a senior role gives a chief a task with a deadline, and it warns as it pas
   await expect(page.getByRole("status").filter({ hasText: /past (its|their) deadline/ })).toBeVisible();
   await shot(page, "task-assigned-chief");
 
-  // The chief moves the deadline; only senior roles choose who it's for.
+  // The chief moves the deadline, which needs a reason; only senior roles choose who it's for.
+  await expect(page.getByRole("button", { name: `Snooze until tomorrow: ${title}` })).toHaveCount(0);
   await page.getByRole("button", { name: `Change deadline: ${title}` }).click();
   await expect(page.getByLabel("For")).toHaveCount(0);
   await page.getByLabel("Due", { exact: true }).last().fill(inDays(4));
+  await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
+  await page.getByLabel("Why are you moving the deadline?").fill("Waiting on the badge office to reopen");
+  await expectAccessible(page);
+  await shot(page, "task-deadline-reason");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText(/Due (\w+day|\w+ \d+) 3:00\sPM/).first()).toBeVisible();
+
+  // Whoever assigned it sees why, on the task and in their notifications.
+  await page.context().clearCookies();
+  await signIn(page, ADMIN);
+  await page.goto("/tasks");
+  await expect(page.getByText("Demo Chief Scribe moved the deadline: “Waiting on the badge office to reopen”")).toBeVisible();
+  await shot(page, "task-deadline-moved-senior");
 });

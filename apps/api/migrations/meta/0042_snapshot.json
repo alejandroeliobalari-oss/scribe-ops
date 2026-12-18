@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "70c4c369-5836-4755-88f2-d96bd27e5a69",
+  "id": "c70a8544-b34c-4cf8-aafd-2eb9c96d0937",
   "prevId": "1d1308f7-42d0-470c-a456-169b2eb0955c",
   "tables": {
     "access_review_items": {
@@ -12900,6 +12900,27 @@
           "notNull": false,
           "autoincrement": false
         },
+        "deadline_reason": {
+          "name": "deadline_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "deadline_moved_by": {
+          "name": "deadline_moved_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "deadline_moved_at": {
+          "name": "deadline_moved_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "source": {
           "name": "source",
           "type": "text",
@@ -13009,6 +13030,19 @@
           "tableTo": "users",
           "columnsFrom": [
             "assigned_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "tasks_deadline_moved_by_users_id_fk": {
+          "name": "tasks_deadline_moved_by_users_id_fk",
+          "tableFrom": "tasks",
+          "tableTo": "users",
+          "columnsFrom": [
+            "deadline_moved_by"
           ],
           "columnsTo": [
             "id"

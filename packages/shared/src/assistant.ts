@@ -4,6 +4,7 @@
  */
 import { z } from "zod";
 import { Suggestion, SuggestionPayload, Task, TaskInput } from "./domain";
+import { patientSafe } from "./patient-info";
 
 export const AssistantSettingsInput = z.object({
   ldaRequestEveryWeeks: z.number().int().min(1).max(26),
@@ -44,7 +45,11 @@ export const SuggestionView = z.object({
 });
 export type SuggestionView = z.infer<typeof SuggestionView>;
 
-export const TaskUpdate = TaskInput.partial().extend({ status: z.enum(["open", "done", "dismissed"]).optional() });
+export const TaskUpdate = TaskInput.partial().extend({
+  status: z.enum(["open", "done", "dismissed"]).optional(),
+  /** Required when the person a Task was given to moves its deadline (Ale, 2026-12-18). */
+  deadlineReason: patientSafe(z.string().trim().max(500)).optional(),
+});
 export type TaskUpdate = z.infer<typeof TaskUpdate>;
 
 export const TaskView = Task.extend({
@@ -54,6 +59,7 @@ export const TaskView = Task.extend({
   createdByName: z.string().nullable(),
   assignedToName: z.string().nullable(),
   assignedByName: z.string().nullable(),
+  deadlineMovedByName: z.string().nullable(),
 });
 
 /**
