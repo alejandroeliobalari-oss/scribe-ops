@@ -4,7 +4,7 @@
  * Set SHOTS=<dir> to save screenshots for the PR.
  */
 import { expect, test, type Page } from "@playwright/test";
-import { ADMIN, expectAccessible, signIn } from "./helpers";
+import { ADMIN, CHIEF, expectAccessible, inDays, signIn } from "./helpers";
 
 async function shot(page: Page, name: string) {
   if (!process.env.SHOTS) return;
@@ -43,4 +43,40 @@ test("open Tasks show their age and warn at 24 and 48 hours @phone", async ({ pa
   await page.getByRole("button", { name: `Done: ${title}` }).click();
   await page.getByRole("tab", { name: "Done" }).click();
   await expect(page.getByText(/^Done in /).first()).toBeVisible();
+});
+
+test("a senior role gives a chief a task with a deadline, and it warns as it passes", async ({ page }) => {
+  const start = Date.now();
+  await page.clock.install({ time: start });
+  await signIn(page, ADMIN);
+  await page.goto("/tasks");
+  const title = "Talk to the new scribe about badges";
+  await page.getByPlaceholder(/Add a task/).fill(title);
+  await page.getByLabel("Due", { exact: true }).fill(inDays(1));
+  await page.getByLabel("by", { exact: true }).first().fill("15:00");
+  await page.getByLabel("For").selectOption({ label: "Demo Chief Scribe" });
+  await page.getByRole("button", { name: "Add task" }).click();
+  await expect(page.getByText("Assigned to Demo Chief Scribe").first()).toBeVisible();
+  await expect(page.getByText(/Due (tomorrow|\w+day) 3:00\sPM/).first()).toBeVisible();
+  await page.getByLabel("Show").selectOption("assigned");
+  await expect(page.getByText(title)).toBeVisible();
+  await expectAccessible(page);
+  await shot(page, "task-assigned-senior");
+
+  // The chief sees it as theirs; after the deadline it's overdue.
+  await page.context().clearCookies();
+  await page.clock.setFixedTime(start + 2 * 86_400_000);
+  await signIn(page, CHIEF);
+  await page.goto("/tasks");
+  await expect(page.getByText("Assigned to you by Demo Senior Chief").first()).toBeVisible();
+  await expect(page.getByText(/Overdue \d/).first()).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /past (its|their) deadline/ })).toBeVisible();
+  await shot(page, "task-assigned-chief");
+
+  // The chief moves the deadline; only senior roles choose who it's for.
+  await page.getByRole("button", { name: `Change deadline: ${title}` }).click();
+  await expect(page.getByLabel("For")).toHaveCount(0);
+  await page.getByLabel("Due", { exact: true }).last().fill(inDays(4));
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText(/Due (\w+day|\w+ \d+) 3:00\sPM/).first()).toBeVisible();
 });

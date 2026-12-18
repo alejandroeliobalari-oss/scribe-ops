@@ -4,18 +4,20 @@
  * FLO8) and Done and Snooze without opening it (CVG17). Snooze moves the due date to tomorrow.
  * Task age: each open Task shows how long it has been open, live, and warns at 24 and 48 hours
  * (packages/shared/src/task-age.ts). Done Tasks show how long they took.
+ * Deadlines: a due date with an optional time; the chip turns amber on the day and red once it
+ * passes. Senior roles can give a Task to a Chief Scribe (or the Senior Chief) with a deadline.
  */
 import { patientInfoMessage } from "@/lib/patient-info";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MENTION_HINT, useMentionPicker } from "@/features/manager-ai/mention-picker";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { AlarmClock, ArrowUpNarrowWide, Check, CheckSquare, ExternalLink, Hand, Hourglass, Mail, MessageCircle, MessageSquarePlus, MessagesSquare, RotateCcw, Trash2, X } from "lucide-react";
+import { AlarmClock, ArrowUpNarrowWide, CalendarClock, Check, CheckSquare, ExternalLink, Hand, Hourglass, Mail, Pencil, UserRoundCheck, MessageCircle, MessageSquarePlus, MessagesSquare, RotateCcw, Trash2, X } from "lucide-react";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { useConfirm } from "@/components/confirm";
 import { useToast } from "@/components/toast";
 import { Tabs, TabsCount, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Label } from "@/components/ui/label";
-import { durationLabel, taskAge, TASK_LATE_HOURS, TASK_WARN_HOURS, type TaskView } from "@scribe-ops/shared";
+import { deadlineChip, durationLabel, orgToday, seesAllDivisions, taskAge, TASK_LATE_HOURS, TASK_WARN_HOURS, type TaskView } from "@scribe-ops/shared";
 import { PageHeader } from "@/components/placeholder-page";
 import { NoPatientInfo } from "@/components/no-patient-info";
 import { Badge } from "@/components/ui/badge";
@@ -30,7 +32,9 @@ import { useLeaving } from "@/lib/leaving";
 import { cn } from "@/lib/utils";
 import { WhatsAppImport } from "@/features/whatsapp/whatsapp-import";
 import { ReplyDraftButton } from "@/features/notifications/reply-draft";
-import { useCan } from "@/lib/auth";
+import { useCan, useMe } from "@/lib/auth";
+import { useMentionable } from "@/features/manager-ai/api";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 
 const TABS = ["open", "done", "dismissed"] as const;
 type Tab = (typeof TABS)[number];
@@ -40,19 +44,6 @@ function todayIso(offset = 0) {
   const d = new Date();
   d.setDate(d.getDate() + offset);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
-
-/** FLO8: "Overdue 2 days", "Today", "Tomorrow", "Fri", or "Dec 30". */
-export function dueChip(due: string, today = todayIso()): { label: string; variant: "attention" | "secondary" | "outline" } {
-  const d = daysBetween(today, due);
-  if (d < 0) return { label: d === -1 ? "Overdue 1 day" : `Overdue ${-d} days`, variant: "attention" };
-  if (d === 0) return { label: "Due today", variant: "attention" };
-  if (d === 1) return { label: "Due tomorrow", variant: "secondary" };
-  const date = new Date(`${due}T12:00:00Z`);
-  const opts: Intl.DateTimeFormatOptions = d < 7 ? { weekday: "long", timeZone: "UTC" } : { month: "short", day: "numeric", timeZone: "UTC" };
-  return { label: `Due ${date.toLocaleDateString("en-US", opts)}`, variant: "outline" };
 }
 
 /** The clock, ticking every 30 seconds, so open Tasks' ages run live. */
@@ -80,6 +71,91 @@ export function ageSummary(late: number, warn: number) {
   return late ? `${tasks(late)} over ${TASK_LATE_HOURS} hours` : `${tasks(warn)} over ${TASK_WARN_HOURS} hours`;
 }
 
+/** The deadline chip: amber on the day (or within a day of a timed deadline), red once it passes. */
+export function deadlineBadge(t: Pick<TaskView, "dueDate" | "dueTime">, now: number) {
+  if (!t.dueDate) return null;
+  const c = deadlineChip(t.dueDate, t.dueTime, new Date(now), orgToday(new Date(now)));
+  return { ...c, variant: c.level === 2 ? ("callout" as const) : c.level === 1 ? ("attention" as const) : ("outline" as const) };
+}
+
+/** Senior roles give Tasks to Chief Scribes and the Senior Chief (Ale, 2026-12-18). */
+function useAssignees() {
+  const me = useMe();
+  const senior = seesAllDivisions(me.role);
+  const people = useMentionable(senior);
+  return {
+    senior,
+    options: (people.data ?? []).filter((p) => p.userId !== me.userId && (p.role === "chief_scribe" || p.role === "senior_chief")),
+  };
+}
+
+function AssigneeSelect({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
+  const { options } = useAssignees();
+  return (
+    <div className="flex items-center gap-inner">
+      <Label htmlFor={id} className="text-muted-foreground font-normal">For</Label>
+      <NativeSelect id={id} value={value} onChange={(e) => onChange(e.target.value)} className="w-48">
+        <NativeSelectOption value="">Me</NativeSelectOption>
+        {options.map((p) => (
+          <NativeSelectOption key={p.userId} value={p.userId}>
+            {p.name}
+            {p.role === "senior_chief" ? " (Senior Chief)" : ""}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+    </div>
+  );
+}
+
+function DeadlineFields({ idPrefix, date, time, onDate, onTime }: { idPrefix: string; date: string; time: string; onDate: (v: string) => void; onTime: (v: string) => void }) {
+  return (
+    <>
+      <div className="flex items-center gap-inner">
+        <Label htmlFor={`${idPrefix}-due`} className="text-muted-foreground font-normal">Due</Label>
+        <Input id={`${idPrefix}-due`} type="date" value={date} min={todayIso()} onChange={(e) => onDate(e.target.value)} className="w-40" />
+      </div>
+      <div className="flex items-center gap-inner">
+        <Label htmlFor={`${idPrefix}-time`} className="text-muted-foreground font-normal">by</Label>
+        <Input id={`${idPrefix}-time`} type="time" value={time} disabled={!date} onChange={(e) => onTime(e.target.value)} className="w-32" aria-describedby={`${idPrefix}-time-hint`} />
+        <span id={`${idPrefix}-time-hint`} className="sr-only">Optional. With no time, it's due by the end of the day.</span>
+      </div>
+    </>
+  );
+}
+
+/** Change a Task's deadline, and (senior roles) who it's for. */
+function EditTask({ t, onDone }: { t: TaskView; onDone: () => void }) {
+  const toast = useToast();
+  const { senior } = useAssignees();
+  const [date, setDate] = useState(t.dueDate ?? "");
+  const [time, setTime] = useState(t.dueTime ?? "");
+  const [who, setWho] = useState(t.assignedTo ?? "");
+  const save = useMutation({
+    mutationFn: () =>
+      patch(`/api/tasks/${t.id}`, { dueDate: date || null, dueTime: date && time ? time : null, ...(senior ? { assignedTo: who || null } : {}) }),
+    onSuccess: () => {
+      toast("Task saved.");
+      onDone();
+    },
+  });
+  return (
+    <form
+      className="mt-2 flex flex-wrap items-end gap-stack"
+      aria-label={`Edit ${t.title}`}
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate();
+      }}
+    >
+      <DeadlineFields idPrefix={`edit-${t.id}`} date={date} time={time} onDate={setDate} onTime={setTime} />
+      {senior && <AssigneeSelect id={`edit-${t.id}-for`} value={who} onChange={setWho} />}
+      <Button type="submit" size="sm" loading={save.isPending}>Save</Button>
+      <Button type="button" size="sm" variant="ghost" onClick={onDone}>Cancel</Button>
+      {save.isError && <p role="alert" className="text-destructive w-full text-sm">Couldn't save the task. Try again.</p>}
+    </form>
+  );
+}
+
 /** Where a Task came from (CVG17). */
 function SourceTag({ t }: { t: TaskView }) {
   const [Icon, text] =
@@ -100,17 +176,22 @@ function NewTaskForm() {
   const [title, setTitle] = useState("");
   const [details, setDetails] = useState("");
   const [due, setDue] = useState("");
+  const [dueTime, setDueTime] = useState("");
+  const [assignTo, setAssignTo] = useState("");
+  const { senior } = useAssignees();
   const detailsRef = useRef<HTMLTextAreaElement>(null);
   // Mention a manager (COM5): "@Dana" in the details tells Dana and lets them see the Task.
   const mention = useMentionPicker(details, setDetails, detailsRef, "textarea");
   const toast = useToast();
   const create = useMutation({
-    mutationFn: () => post("/api/tasks", { title: title.trim(), details: details.trim() || undefined, dueDate: due || null }),
+    mutationFn: () => post("/api/tasks", { title: title.trim(), details: details.trim() || undefined, dueDate: due || null, dueTime: due && dueTime ? dueTime : null, assignedTo: assignTo || null }),
     onSuccess: () => {
       toast("Task added.");
       setTitle("");
       setDetails("");
       setDue("");
+      setDueTime("");
+      setAssignTo("");
       setOpen(false);
     },
   });
@@ -134,10 +215,8 @@ function NewTaskForm() {
             onKeyDown={(e) => e.key === "Escape" && !title && setOpen(false)}
           />
         </div>
-        <div className="flex items-center gap-inner">
-          <Label htmlFor="task-due" className="text-muted-foreground font-normal">Due</Label>
-          <Input id="task-due" type="date" value={due} min={todayIso()} onChange={(e) => setDue(e.target.value)} className="w-40" />
-        </div>
+        <DeadlineFields idPrefix="task" date={due} time={dueTime} onDate={setDue} onTime={setDueTime} />
+        {senior && <AssigneeSelect id="task-for" value={assignTo} onChange={setAssignTo} />}
         <Button type="submit" disabled={!title.trim()} loading={create.isPending}>Add task</Button>
       </div>
       {open && (
@@ -172,11 +251,18 @@ function TaskRow({ t, now }: { t: TaskView; now: number }) {
     onSuccess: (_r, status) => toast(status === "done" ? "Task done." : status === "dismissed" ? "Task dismissed." : "Task reopened."),
   });
   const snooze = useMutation({
-    mutationFn: () => patch(`/api/tasks/${t.id}`, { dueDate: todayIso(1) }),
+    // Keeps the time of day, if it had one.
+    mutationFn: () => patch(`/api/tasks/${t.id}`, { dueDate: todayIso(1), dueTime: t.dueTime ?? null }),
     onSuccess: () => toast("Task snoozed until tomorrow."),
   });
   const remove = useMutation({ mutationFn: () => del(`/api/tasks/${t.id}`), onSuccess: () => toast("Task deleted.") });
-  const due = t.status === "open" && t.dueDate ? dueChip(t.dueDate) : null;
+  const me = useMe();
+  const [editing, setEditing] = useState(false);
+  const due = t.status === "open" ? deadlineBadge(t, now) : null;
+  const assigned =
+    !t.assignedTo ? null
+    : t.assignedTo === me.userId ? `Assigned to you${t.assignedByName ? ` by ${t.assignedByName}` : ""}`
+    : `Assigned to ${t.assignedToName ?? "a chief"}`;
   const age = t.status === "open" ? ageChip(t, now) : null;
   const took = t.status === "done" && t.completedAt ? durationLabel(Date.parse(t.completedAt) - Date.parse(t.createdAt)) : null;
   const links = [t.providerName, t.scribeName].filter(Boolean).join(" · ");
@@ -187,7 +273,11 @@ function TaskRow({ t, now }: { t: TaskView; now: number }) {
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-stack">
           <span className={t.status === "open" ? "font-medium" : t.status === "done" ? "text-muted-foreground line-through" : "text-muted-foreground"}>{t.title}</span>
-          {due && <Badge variant={due.variant}>{due.label}</Badge>}
+          {due && (
+            <Badge variant={due.variant}>
+              <CalendarClock aria-hidden /> {due.label}
+            </Badge>
+          )}
           {age && (
             <Badge variant={age.variant} className={age.level ? undefined : "text-muted-foreground font-normal"} title={`Added ${new Date(t.createdAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}`}>
               <Hourglass aria-hidden /> {age.label}
@@ -197,9 +287,15 @@ function TaskRow({ t, now }: { t: TaskView; now: number }) {
         </div>
         <div className="mt-1 flex flex-wrap items-center gap-inner">
           <SourceTag t={t} />
+          {assigned && (
+            <Badge variant="brand">
+              <UserRoundCheck aria-hidden /> {assigned}
+            </Badge>
+          )}
           {links && <span className="text-muted-foreground text-xs">{links}</span>}
         </div>
         {t.details && <p className="mt-1 text-sm whitespace-pre-line">{t.details}</p>}
+        {editing && <EditTask t={t} onDone={() => setEditing(false)} />}
         {t.source === "whatsapp" && <ReplyDraftButton taskId={t.id} />}
         {t.gmailMessageId && (
           <a className="text-link mt-0.5 inline-flex items-center gap-inner text-xs hover:underline" href={`https://mail.google.com/mail/u/0/#all/${t.gmailMessageId}`} target="_blank" rel="noreferrer">
@@ -215,6 +311,9 @@ function TaskRow({ t, now }: { t: TaskView; now: number }) {
             </Button>
             <Button size="sm" variant="ghost" disabled={busy} loading={snooze.isPending} onClick={() => snooze.mutate()} aria-label={`Snooze until tomorrow: ${t.title}`}>
               <AlarmClock /> Snooze
+            </Button>
+            <Button size="icon-sm" variant="ghost" disabled={busy} aria-expanded={editing} aria-label={`Change deadline: ${t.title}`} title="Change deadline or who it's for" onClick={() => setEditing((v) => !v)}>
+              <Pencil />
             </Button>
             <Button size="icon-sm" variant="ghost" disabled={busy} aria-label={`Dismiss ${t.title}`} onClick={() => update.mutate("dismissed")}>
               <X />
@@ -244,13 +343,20 @@ export function TasksPage() {
   const open = useQuery({ queryKey: liveKey("task", "open"), queryFn: () => get<TaskView[]>("/api/tasks?status=open") });
   const now = useNow();
   const [oldestFirst, setOldestFirst] = useState(false);
-  const sorted = useMemo(
-    () => (tab === "open" && oldestFirst && tasks.data ? [...tasks.data].sort((a, b) => a.createdAt.localeCompare(b.createdAt)) : tasks.data),
-    [tab, oldestFirst, tasks.data],
-  );
+  const me = useMe();
+  const senior = seesAllDivisions(me.role);
+  const [show, setShow] = useState<"all" | "mine" | "assigned">("all");
+  const sorted = useMemo(() => {
+    let list = tasks.data;
+    // "For me": given to me, or mine and not given to anyone. "I assigned": given to someone by me.
+    if (list && show === "mine") list = list.filter((t) => t.assignedTo === me.userId || (!t.assignedTo && t.createdBy === me.userId));
+    if (list && show === "assigned") list = list.filter((t) => t.assignedBy === me.userId && t.assignedTo !== me.userId);
+    return tab === "open" && oldestFirst && list ? [...list].sort((a, b) => a.createdAt.localeCompare(b.createdAt)) : list;
+  }, [tab, oldestFirst, tasks.data, show, me.userId]);
   const rows = useLeaving(sorted, (t) => t.id, { resetKey: tab });
   const levels = (open.data ?? []).map((t) => ageChip(t, now).level);
   const late = levels.filter((l) => l === 2).length;
+  const missed = (open.data ?? []).filter((t) => deadlineBadge(t, now)?.level === 2).length;
   const warn = levels.filter((l) => l === 1).length;
 
   return (
@@ -282,6 +388,12 @@ export function TasksPage() {
       </Tabs>
       {tab === "open" && !!open.data?.length && (
         <div className="flex flex-wrap items-center gap-stack text-sm">
+          {missed > 0 && (
+            <p role="status" className="flex items-center gap-inner">
+              <CalendarClock className="text-status-callout-foreground size-4" aria-hidden />
+              {missed} task{missed === 1 ? " is" : "s are"} past {missed === 1 ? "its" : "their"} deadline
+            </p>
+          )}
           {late + warn > 0 && (
             <p role="status" className="flex items-center gap-inner">
               <Hourglass className={`size-4 ${late ? "text-status-callout-foreground" : "text-warning-foreground"}`} aria-hidden />
@@ -291,6 +403,14 @@ export function TasksPage() {
           <Button size="sm" variant={oldestFirst ? "secondary" : "ghost"} aria-pressed={oldestFirst} onClick={() => setOldestFirst((v) => !v)}>
             <ArrowUpNarrowWide /> Oldest first
           </Button>
+          <div className="flex items-center gap-inner">
+            <Label htmlFor="task-show" className="text-muted-foreground font-normal">Show</Label>
+            <NativeSelect id="task-show" value={show} onChange={(e) => setShow(e.target.value as typeof show)} className="w-44">
+              <NativeSelectOption value="all">All tasks</NativeSelectOption>
+              <NativeSelectOption value="mine">For me</NativeSelectOption>
+              {senior && <NativeSelectOption value="assigned">I assigned</NativeSelectOption>}
+            </NativeSelect>
+          </div>
         </div>
       )}
       <Card className="max-w-row py-0" role="tabpanel" aria-label={TAB_LABEL[tab]}>

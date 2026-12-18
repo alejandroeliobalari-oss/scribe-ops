@@ -130,6 +130,8 @@ export const NOTIFICATION_KIND_LABELS: Partial<Record<NotificationKind, string>>
   portal_feedback: "Feedback from scribes",
   stale_requests: "Requests waiting over 2 days",
   task_age: "Tasks open over 24 hours",
+  task_assigned: "Tasks assigned to me",
+  task_deadline: "Task deadlines coming up or missed",
   unusual_pattern: "Unusual call-out or lateness patterns",
   mention: "Someone @mentioned me",
 };
@@ -171,6 +173,8 @@ export const MANAGER_KINDS: NotificationKind[] = [
   "portal_feedback",
   "stale_requests",
   "task_age",
+  "task_assigned",
+  "task_deadline",
   "unusual_pattern",
   "mention",
 ];

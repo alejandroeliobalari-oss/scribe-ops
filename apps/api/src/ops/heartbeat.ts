@@ -37,6 +37,7 @@ export const JOB_LABELS: Record<string, string> = {
   "cron portal nudges": "Monthly pulse and exit survey reminders",
   "cron stale nudges": "Reminders about requests waiting over 2 days",
   "cron task age": "Reminders about tasks open over 24 hours",
+  "cron task deadlines": "Task deadline reminders (due soon, overdue)",
   "cron unusual patterns": "Unusual call-out and lateness alerts",
 };
 

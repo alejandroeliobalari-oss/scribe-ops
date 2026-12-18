@@ -1,9 +1,9 @@
 /** Owned by workstream: AI assistant: LDA, inbox and Review Queue. Tasks CRUD. */
 import { Hono } from "hono";
 import { rememberDeleted } from "../admin/restore";
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
-import { ChangeRequestInput, TaskInput, TaskUpdate, type TaskView } from "@scribe-ops/shared";
+import { ChangeRequestInput, TaskInput, TaskUpdate, clock12, seesAllDivisions, type TaskView } from "@scribe-ops/shared";
 import type { Context } from "hono";
 import { requireAdmin } from "../auth/session";
 import { assertShift, providerScope } from "../auth/scope";
@@ -34,6 +34,40 @@ async function checkLinks(env: Bindings, orgId: string, input: { scribeId?: stri
 
 type TaskRow = typeof t.$inferSelect;
 
+/** Roles a senior role can give a Task to (Ale, 2026-12-18: chiefs, and the Senior Chief). */
+const ASSIGNABLE_ROLES = ["chief_scribe", "senior_chief"] as const;
+
+/** The assignee's name if they're an active Chief Scribe or Senior Chief in this org. */
+async function assignee(env: Bindings, orgId: string, userId: string): Promise<string | null> {
+  const u = await db(env.DB)
+    .select({ name: schema.users.name })
+    .from(schema.users)
+    .where(and(eq(schema.users.id, userId), eq(schema.users.orgId, orgId), inArray(schema.users.role, [...ASSIGNABLE_ROLES]), isNull(schema.users.removedAt)))
+    .get();
+  return u?.name ?? null;
+}
+
+/** "Due Fri, Dec 18 at 3:00 PM" for a notification, or "" with no deadline. */
+function dueText(row: Pick<TaskRow, "dueDate" | "dueTime">): string {
+  if (!row.dueDate) return "";
+  const d = new Date(`${row.dueDate}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+  return ` Due ${d}${row.dueTime ? ` at ${clock12(row.dueTime)}` : ""}.`;
+}
+
+/** Tell a manager a Task was assigned to them. */
+function tellAssignee(c: Context<AppEnv>, row: TaskRow) {
+  if (!row.assignedTo || row.assignedTo === c.var.user.userId) return Promise.resolve(0);
+  return notify(c.env, {
+    orgId: row.orgId,
+    to: { userIds: [row.assignedTo] },
+    kind: "task_assigned",
+    title: `${c.var.user.name} gave you a task`,
+    body: `${row.title}.${dueText(row)}`.replace("..", "."),
+    link: `/tasks?task=${row.id}`,
+    dedupeKey: `task_assigned:${row.id}:${row.assignedTo}`,
+  });
+}
+
 /**
  * Which Tasks a manager sees (docs/adr/0011). Senior roles see all. A Chief Scribe sees the
  * Tasks they created, and Tasks linked to a Shift (or, with no Shift, a Provider) in their Divisions.
@@ -62,7 +96,7 @@ async function visibleTo(c: Context<AppEnv>, rows: TaskRow[]): Promise<TaskRow[]
     for (const r of m) mentioned.add(r.id);
   }
   return rows.filter((r) => {
-    if (r.createdBy === me || mentioned.has(r.id)) return true;
+    if (r.createdBy === me || r.assignedTo === me || mentioned.has(r.id)) return true;
     if (r.shiftId) return mine.has(shiftProvider.get(r.shiftId) ?? "");
     if (r.providerId) return mine.has(r.providerId);
     return false;
@@ -114,7 +148,7 @@ export const taskRoutes = new Hono<AppEnv>()
     const providers = providerIds.length
       ? await d.select({ id: schema.providers.id, name: schema.providers.name }).from(schema.providers).where(inArray(schema.providers.id, providerIds))
       : [];
-    const authorIds = [...new Set(rows.flatMap((r) => (r.createdBy ? [r.createdBy] : [])))];
+    const authorIds = [...new Set(rows.flatMap((r) => [r.createdBy, r.assignedTo, r.assignedBy].filter((x): x is string => !!x)))];
     const authors = authorIds.length
       ? await d.select({ id: schema.users.id, name: schema.users.name }).from(schema.users).where(inArray(schema.users.id, authorIds))
       : [];
@@ -129,6 +163,8 @@ export const taskRoutes = new Hono<AppEnv>()
       scribeName: r.scribeId ? sn.get(r.scribeId) ?? null : null,
       providerName: r.providerId ? pn.get(r.providerId) ?? null : null,
       createdByName: r.createdBy ? un.get(r.createdBy) ?? null : null,
+      assignedToName: r.assignedTo ? un.get(r.assignedTo) ?? null : null,
+      assignedByName: r.assignedBy ? un.get(r.assignedBy) ?? null : null,
     }));
     return c.json(body);
   })
@@ -137,8 +173,16 @@ export const taskRoutes = new Hono<AppEnv>()
     const orgId = c.var.user.orgId;
     if (!(await checkLinks(c.env, orgId, input))) return c.json({ error: "invalid_link" }, 400);
     if (input.shiftId) await assertShift(c, input.shiftId);
-    const row = await createTask(c.env, orgId, input, "manual", null, c.var.user.userId);
+    // Only senior roles give Tasks to others (Ale, 2026-12-18).
+    let assignment: { assignedTo: string; assignedBy: string } | null = null;
+    if (input.assignedTo && input.assignedTo !== c.var.user.userId) {
+      if (!seesAllDivisions(c.var.user.role)) return c.json({ error: "forbidden" }, 403);
+      if (!(await assignee(c.env, orgId, input.assignedTo))) return c.json({ error: "invalid_assignee" }, 400);
+      assignment = { assignedTo: input.assignedTo, assignedBy: c.var.user.userId };
+    }
+    const row = await createTask(c.env, orgId, input, "manual", null, c.var.user.userId, assignment);
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "task", id: row.id, op: "create" }));
+    c.executionCtx.waitUntil(tellAssignee(c, row));
     c.executionCtx.waitUntil(mentionInTask(c, row.id, `${row.title}\n${row.details ?? ""}`));
     return c.json(row, 201);
   })
@@ -193,14 +237,27 @@ export const taskRoutes = new Hono<AppEnv>()
     const input = TaskUpdate.parse(await c.req.json());
     const id = c.req.param("id");
     const orgId = c.var.user.orgId;
-    if (!(await editable(c, id))) return c.json({ error: "not_found" }, 404);
+    const before = await editable(c, id);
+    if (!before) return c.json({ error: "not_found" }, 404);
     if (!(await checkLinks(c.env, orgId, input))) return c.json({ error: "invalid_link" }, 400);
     if (input.shiftId) await assertShift(c, input.shiftId);
-    const set: Partial<typeof t.$inferInsert> = { ...input };
+    const { assignedTo, ...rest } = input;
+    const set: Partial<typeof t.$inferInsert> = { ...rest };
+    // No date, no time.
+    if (input.dueDate === null) set.dueTime = null;
+    // Assigning, reassigning or taking back: senior roles only.
+    const reassigned = assignedTo !== undefined && assignedTo !== before.assignedTo;
+    if (reassigned) {
+      if (!seesAllDivisions(c.var.user.role)) return c.json({ error: "forbidden" }, 403);
+      if (assignedTo && !(await assignee(c.env, orgId, assignedTo))) return c.json({ error: "invalid_assignee" }, 400);
+      set.assignedTo = assignedTo ?? null;
+      set.assignedBy = assignedTo ? c.var.user.userId : null;
+    }
     if (input.status) set.completedAt = input.status === "open" ? null : nowIso();
     const res = await db(c.env.DB).update(t).set(set).where(and(eq(t.id, id), eq(t.orgId, orgId))).returning();
     if (!res[0]) return c.json({ error: "not_found" }, 404);
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "task", id, op: "update" }));
+    if (reassigned) c.executionCtx.waitUntil(tellAssignee(c, res[0]));
     // Someone newly @mentioned in an edit is told; people already mentioned aren't told again.
     if (input.title !== undefined || input.details !== undefined) c.executionCtx.waitUntil(mentionInTask(c, id, `${res[0].title}\n${res[0].details ?? ""}`));
     return c.json(res[0]);

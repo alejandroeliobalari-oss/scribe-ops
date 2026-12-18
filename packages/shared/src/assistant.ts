@@ -52,6 +52,8 @@ export const TaskView = Task.extend({
   scribeName: z.string().nullable(),
   /** Who created it (Change Requests show "From <name>"). */
   createdByName: z.string().nullable(),
+  assignedToName: z.string().nullable(),
+  assignedByName: z.string().nullable(),
 });
 
 /**
