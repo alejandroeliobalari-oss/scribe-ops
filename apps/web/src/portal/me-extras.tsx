@@ -5,7 +5,7 @@
 import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { Camera, Download, FileText, Trash2 } from "lucide-react";
-import { PHOTO_MAX_CHARS, PHOTO_SIZE_PX, WORK_HISTORY_COLUMNS, addDays } from "@scribe-ops/shared";
+import { PHOTO_MAX_CHARS, PHOTO_SIZE_PX, WORK_HISTORY_COLUMNS, addDays, orgToday } from "@scribe-ops/shared";
 import { ScribeAvatar } from "@/components/scribe-avatar";
 import { useToast } from "@/components/toast";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -102,7 +102,7 @@ export function WeeklyEmailSection() {
   );
 }
 
-const today = () => new Date().toLocaleDateString("en-CA");
+const today = () => orgToday();
 
 export function WorkHistorySection() {
   const [from, setFrom] = useState(() => addDays(today(), -90));
