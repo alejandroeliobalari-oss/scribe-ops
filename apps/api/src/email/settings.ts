@@ -9,16 +9,6 @@ export const DEFAULT_EMAIL_SETTINGS: EmailSettingsInput = {
   shiftRemindersOn: true,
   pickupEmailsOn: true,
   reminderHour: 17,
-  providerOpenNoticesOn: true,
-  openNoticeTiming: "right_away",
-  openNoticeDays: 14,
-  stillOpenReminderOn: false,
-  stillOpenReminderDays: 7,
-  coverageFoundOn: true,
-  assignEmailsOn: true,
-  releasedEmailsOn: true,
-  scribeEmailDays: 90,
-  providerTeamCopiesOn: true,
   bookingWeekdays: [1, 2, 3, 4, 5],
   bookingStartTime: "09:00",
   bookingEndTime: "17:00",
@@ -31,7 +21,7 @@ export const DEFAULT_EMAIL_SETTINGS: EmailSettingsInput = {
 export async function getEmailSettings(env: Bindings, orgId: string): Promise<EmailSettingsInput> {
   const row = await db(env.DB).select().from(schema.emailSettings).where(eq(schema.emailSettings.orgId, orgId)).get();
   if (!row) return DEFAULT_EMAIL_SETTINGS;
-  const { orgId: _o, updatedAt: _u, ...settings } = row;
+  const { orgId: _o, updatedAt: _u, rulesSeededAt: _r, ...settings } = row;
   return settings;
 }
 

@@ -41,6 +41,7 @@ const AUTOMATION_KIND: Partial<Record<OutboxKind, AutomationKind>> = {
   shift_reminder: "shift_reminder",
   pickup_email: "pickup_email",
   scribe_shift_email: "pickup_email",
+  rule_email: "provider_notice",
   provider_preview: "provider_preview",
   // booking_invite is logged when the Scribe books (routes/booking.ts), not when the link is emailed.
 };

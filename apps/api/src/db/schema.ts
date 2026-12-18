@@ -491,24 +491,8 @@ export const emailSettings = sqliteTable("email_settings", {
   providerNoticesOn: integer("provider_notices_on", { mode: "boolean" }).notNull().default(true),
   shiftRemindersOn: integer("shift_reminders_on", { mode: "boolean" }).notNull().default(true),
   pickupEmailsOn: integer("pickup_emails_on", { mode: "boolean" }).notNull().default(true),
-  /** Automatic emails page: the provider hears when their shift loses its scribe. */
-  providerOpenNoticesOn: integer("provider_open_notices_on", { mode: "boolean" }).notNull().default(true),
-  /** right_away: as soon as the shift opens, however far ahead; days_before: once it is openNoticeDays away. */
-  openNoticeTiming: text("open_notice_timing", { enum: ["right_away", "days_before"] }).notNull().default("right_away"),
-  openNoticeDays: integer("open_notice_days").notNull().default(14),
-  /** A second note to the provider when a shift they were told about is still open this close. */
-  stillOpenReminderOn: integer("still_open_reminder_on", { mode: "boolean" }).notNull().default(false),
-  stillOpenReminderDays: integer("still_open_reminder_days").notNull().default(7),
-  /** "Coverage found" instead of the plain scribe update when the provider was told the shift was open. */
-  coverageFoundOn: integer("coverage_found_on", { mode: "boolean" }).notNull().default(true),
-  /** A manager puts a scribe on a shift: confirmation to that scribe. */
-  assignEmailsOn: integer("assign_emails_on", { mode: "boolean" }).notNull().default(true),
-  /** A scribe comes off a shift (time off, call-out, reassigned): they hear they're no longer needed. */
-  releasedEmailsOn: integer("released_emails_on", { mode: "boolean" }).notNull().default(true),
-  /** Scribe assign/released emails only for shifts this many days ahead (pattern changes can move many). */
-  scribeEmailDays: integer("scribe_email_days").notNull().default(90),
-  /** Provider emails also go to the addresses on the provider's Team emails. */
-  providerTeamCopiesOn: integer("provider_team_copies_on", { mode: "boolean" }).notNull().default(true),
+  /** When the starter email rules were added for this org (docs/adr/0038); null = not yet. */
+  rulesSeededAt: text("rules_seeded_at"),
   /** Local hour (site time zone) on the day before a Shift when its Shift Reminder goes out. */
   reminderHour: integer("reminder_hour").notNull().default(17),
   /** Booking Link availability, in bookingTimezone. JSON weekday numbers, 0 = Sunday. */
@@ -535,7 +519,7 @@ export const emailOutbox = sqliteTable(
     id: id(),
     orgId: orgId(),
     kind: text("kind", {
-      enum: ["manual", "provider_notice", "shift_reminder", "booking_invite", "pickup_email", "open_shift_digest", "segment_message", "provider_preview", "clinic_notice", "notification", "briefing", "leadership_report", "provider_pulse", "scribe_intro", "weekly_schedule", "scribe_shift_email"],
+      enum: ["manual", "provider_notice", "shift_reminder", "booking_invite", "pickup_email", "open_shift_digest", "segment_message", "provider_preview", "clinic_notice", "notification", "briefing", "leadership_report", "provider_pulse", "scribe_intro", "weekly_schedule", "scribe_shift_email", "rule_email"],
     }).notNull(),
     toEmail: text("to_email").notNull(),
     toName: text("to_name"),
@@ -2478,4 +2462,50 @@ export const mentions = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("mentions_source_user_uq").on(t.sourceId, t.userId), index("mentions_user_idx").on(t.userId, t.createdAt), index("mentions_entity_idx").on(t.orgId, t.where, t.entityId)],
+);
+
+/**
+ * Email rules (docs/adr/0038): when <trigger>, only if <conditions>, send <template> to <recipients>.
+ * Starter rules (starter_key) are the emails Roster used to send on its own; all are editable.
+ */
+export const emailRules = sqliteTable(
+  "email_rules",
+  {
+    id: id(),
+    orgId: orgId(),
+    name: text("name").notNull(),
+    enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
+    position: integer("position").notNull().default(0),
+    trigger: text("trigger", { enum: ["shift_opened", "shift_covered", "scribe_added", "scribe_removed", "scribe_replaced", "days_before"] }).notNull(),
+    daysBefore: integer("days_before"),
+    shiftState: text("shift_state", { enum: ["any", "open", "filled"] }).notNull().default("any"),
+    conditions: text("conditions", { mode: "json" }).$type<Record<string, unknown>>().notNull().default({}),
+    templateId: text("template_id").references(() => emailTemplates.id, { onDelete: "set null" }),
+    recipients: text("recipients", { mode: "json" }).$type<string[]>().notNull().default([]),
+    extraEmails: text("extra_emails", { mode: "json" }).$type<string[]>().notNull().default([]),
+    delayHours: integer("delay_hours").notNull().default(0),
+    starterKey: text("starter_key"),
+    createdBy: text("created_by"),
+    createdAt: createdAt(),
+    updatedAt: text("updated_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+  },
+  (t) => [index("email_rules_org_idx").on(t.orgId, t.trigger)],
+);
+
+/** Email rules with a delay: the change waits here until due_at, then is checked again and sent. */
+export const emailRuleQueue = sqliteTable(
+  "email_rule_queue",
+  {
+    id: id(),
+    orgId: orgId(),
+    ruleId: text("rule_id").notNull().references(() => emailRules.id, { onDelete: "cascade" }),
+    shiftId: text("shift_id").notNull(),
+    trigger: text("trigger").notNull(),
+    fromScribeId: text("from_scribe_id"),
+    toScribeId: text("to_scribe_id"),
+    via: text("via"),
+    dueAt: text("due_at").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("email_rule_queue_due_idx").on(t.dueAt), uniqueIndex("email_rule_queue_once").on(t.ruleId, t.shiftId, t.trigger, t.dueAt)],
 );

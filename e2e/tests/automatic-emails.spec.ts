@@ -6,45 +6,55 @@ const shot = async (page: Page, name: string) => {
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}-${test.info().project.name}.png`, fullPage: true });
 };
 
-test("Automatic emails lists each shift situation and saves switches and timing @phone", async ({ page }) => {
+test("email rules: starters listed, a new rule built, tested and saved @phone", async ({ page }) => {
   await signIn(page, ADMIN);
   await page.goto("/templates");
   await expect(page.getByRole("heading", { name: "Automatic emails", level: 1 })).toBeVisible();
-  const open = page.getByTestId("auto-open");
-  await expect(open).toContainText("A shift loses its scribe");
-  await expect(open).toContainText("Provider notice: shift unfilled");
-  await expect(open.getByLabel("When to send the open-shift email")).toHaveValue("right_away");
-  await expect(page.getByTestId("auto-covered")).toContainText("Provider notice: coverage found");
-  await expect(page.getByTestId("auto-released")).toContainText("No longer needed on a shift");
+  const rules = page.getByTestId("email-rule");
+  await expect(rules).toHaveCount(8);
+  await expect(rules.filter({ hasText: "Tell the provider a shift is open" })).toContainText("When a shift is left without a scribe");
+  await expect(rules.filter({ hasText: "Still looking" })).toContainText("Off");
   await expectAccessible(page);
   await shot(page, "automatic-emails");
 
-  // Turn on "still looking" and pick a day count; both save at once.
-  const still = page.getByTestId("auto-still-open");
-  await still.getByRole("switch").click();
-  await expect(page.getByText("Automatic emails saved.").first()).toBeVisible();
-  await still.getByLabel("Days before the shift for the still-looking email").fill("5");
-  await still.getByLabel("Days before the shift for the still-looking email").press("Enter");
-  await open.getByLabel("When to send the open-shift email").selectOption("days_before");
-  await expect(open.getByLabel("Days before the shift")).toHaveValue("14");
-  await expect(page.getByText("5 days before, if it's still open")).toBeVisible();
-  await page.reload();
-  await expect(page.getByTestId("auto-still-open").getByRole("switch")).toBeChecked();
-  await expect(page.getByTestId("auto-still-open").getByLabel("Days before the shift for the still-looking email")).toHaveValue("5");
-  await expect(page.getByTestId("auto-open").getByLabel("When to send the open-shift email")).toHaveValue("days_before");
-  await shot(page, "automatic-emails-changed");
+  // Build a rule: call-outs at any site tell the Chief Scribes and a typed address, 2 hours later.
+  await page.getByRole("button", { name: "New rule" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Name").fill("Call-outs to the chiefs");
+  await dialog.getByLabel("This happens").selectOption("shift_opened");
+  await dialog.getByRole("group", { name: "Why it's open" }).getByLabel("Call-out").check();
+  await dialog.getByLabel("Email", { exact: true }).selectOption({ label: "Provider notice: shift unfilled" });
+  await dialog.getByRole("group", { name: "To" }).getByLabel("The provider", { exact: true }).uncheck();
+  await dialog.getByRole("group", { name: "To" }).getByLabel("The provider's Chief Scribes").check();
+  await dialog.getByLabel("Also send to").fill("regional@example.com");
+  await dialog.getByLabel("Timing").selectOption("2");
+  await expect(dialog.getByText(/When a shift is left without a scribe, if the reason is call-out: send “Provider notice: shift unfilled” to the provider's Chief Scribes, regional@example.com, 2 hours later/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Test rule" }).click();
+  await expect(dialog.getByRole("status")).toContainText(/It would send|It wouldn't send/);
+  await expectAccessible(page);
+  await shot(page, "email-rule-editor");
+  await dialog.getByRole("button", { name: "Save rule" }).click();
+  await expect(page.getByText("Call-outs to the chiefs saved.")).toBeVisible();
+  await expect(rules).toHaveCount(9);
 
-  // Edit wording jumps to that template, with the open reason as a detail.
-  await page.getByTestId("auto-covered").getByRole("button", { name: "Edit wording" }).click();
+  // Turn a starter on, then delete the new rule.
+  await rules.filter({ hasText: "Still looking" }).getByRole("switch").click();
+  await expect(page.getByText("Still looking on.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId("email-rule").filter({ hasText: "Still looking" }).getByRole("switch")).toBeChecked();
+  await shot(page, "automatic-emails-after");
+  await page.getByTestId("email-rule").filter({ hasText: "Still looking" }).getByRole("switch").click();
+  await page.getByRole("button", { name: "More actions for Call-outs to the chiefs" }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Delete rule" }).click();
+  await expect(page.getByTestId("email-rule")).toHaveCount(8);
+
+  // Edit the email's wording jumps to the template.
+  await page.getByRole("button", { name: "More actions for Coverage found" }).click();
+  await page.getByRole("menuitem", { name: "Edit the email's wording" }).click();
   await expect(page).toHaveURL(/#templates$/);
   await expect(page.getByLabel("Name")).toHaveValue("Provider notice: coverage found");
   await expect(page.getByRole("button", { name: "Why the shift is open" })).toBeVisible();
-  await shot(page, "automatic-emails-edit-wording");
-
-  // Put the defaults back for later flows.
-  await page.goto("/templates");
-  await page.getByTestId("auto-still-open").getByRole("switch").click();
-  await page.getByTestId("auto-open").getByLabel("When to send the open-shift email").selectOption("right_away");
 });
 
 test("a provider's team emails are checked and kept", async ({ page }) => {

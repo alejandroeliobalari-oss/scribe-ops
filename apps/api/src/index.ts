@@ -52,7 +52,7 @@ import { COVERAGE_CRON, runCoverageCron } from "./coverage/cron";
 import { importRoutes } from "./routes/import";
 import { exportRoutes } from "./routes/export";
 import { activityMiddleware } from "./activity/middleware";
-import { EMAIL_CRON, runEmailCron } from "./email/cron";
+import { EMAIL_CRON, runEmailCron, runEmailRulesEvery5 } from "./email/cron";
 import { runTimeCardReminders } from "./time-cards/service";
 import { portalTimeCardRoutes, timeCardRoutes } from "./routes/time-cards";
 import "./events/subscribers";
@@ -227,6 +227,7 @@ export default {
     run(EMAIL_CRON, "cron shift reminders", () => runEmailCron(env));
     // Notifications and messaging: queued push/SMS and send-later reminders every 5 minutes; weekly preview and bounce check hourly.
     run(ASSISTANT_CRON, "cron messaging", () => runMessagingEvery5(env, now));
+    run(ASSISTANT_CRON, "cron delayed email rules", () => runEmailRulesEvery5(env));
     run(EMAIL_CRON, "cron messaging hourly", () => runMessagingHourly(env, now));
     // Time card correction reminders before the pay period cutoff (time-cards/service.ts).
     run(EMAIL_CRON, "cron time card reminders", () => runTimeCardReminders(env, now));

@@ -224,7 +224,8 @@ export const HELP: Record<string, HelpTopic> = {
     title: "Automatic emails",
     summary: "Choose which emails Roster sends on its own when shifts change, change their wording, and write emails you reuse.",
     points: [
-      { q: "Which emails go out on their own?", a: "Everything on the Automatic tab: pickup and assign confirmations, no-longer-needed emails, reminders, and the provider's open, still looking, coverage found and scribe update emails. Turn each on or off there." },
+      { q: "Which emails go out on their own?", a: "The email rules on the Automatic tab, plus shift reminders. Each rule says when it fires, for which shifts, which email it sends and to whom. Edit, copy, turn off or delete any of them, or add your own with New rule." },
+      { q: "How do I check a rule before it goes live?", a: "Open the rule and use Test rule with a shift. It shows who would get what, or why it wouldn't send. Nothing is sent." },
       { q: "How do I copy a provider's office staff?", a: "Add their addresses under Team emails on the provider's page, and leave Copy the provider's team on." },
     ],
   },

@@ -1,375 +1,503 @@
 /**
- * Automatic emails (thread "Control automated shift emails and templates"): every email Roster
- * sends on its own about shifts, as one row per situation: when it goes out, who gets it, on or
- * off, its timing, and a link to its wording. Settings save as soon as you change them.
+ * Automatic emails (docs/adr/0038): the email rules you build. Each rule is "when <trigger>,
+ * only if <conditions>, send <email> to <people>, <timing>". The emails Roster used to send on
+ * its own are starter rules here, so they can be changed, copied or deleted like any other.
+ * Shift reminders stay built in (they follow each site's time of day).
  */
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, PenLine, Stethoscope, UserRound, Users } from "lucide-react";
-import type { EmailSettingsInput, EmailSwitch, EmailTemplate, EmailTemplateSystemKey, TemplateStats } from "@scribe-ops/shared";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Copy, FlaskConical, PenLine, Plus, RotateCcw, Trash2 } from "lucide-react";
+import {
+  EMAIL_RULE_RECIPIENTS,
+  EMAIL_RULE_RECIPIENT_LABEL,
+  EMAIL_RULE_TRIGGERS,
+  EMAIL_RULE_TRIGGER_HINT,
+  EMAIL_RULE_TRIGGER_LABEL,
+  OPEN_REASONS,
+  OPEN_REASON_LABEL,
+  STARTER_EMAIL_RULES,
+  emailRuleSentence,
+  type DirectoryProvider,
+  type EmailRule,
+  type EmailRuleInput,
+  type EmailRuleRecipient,
+  type EmailRuleTestResult,
+  type EmailSettingsInput,
+  type EmailTemplate,
+  type OpenReason,
+  type TemplateStats,
+} from "@scribe-ops/shared";
+import { useConfirm } from "@/components/confirm";
 import { useEmailStatus } from "@/components/email/google-status";
 import { useToast } from "@/components/toast";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Menu, MenuItem } from "@/components/ui/menu";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
-import { api } from "@/lib/api";
+import { api, del, get, patch, post } from "@/lib/api";
 import { formatRelative } from "@/lib/format";
 import { liveKey } from "@/lib/live";
+import { useSites } from "@/features/directory/shared";
+import { useDivisions } from "@/features/team/team-settings";
 
-interface EmailLine {
-  template: EmailTemplateSystemKey;
-  to: string;
-  team?: boolean;
-}
-
-interface Situation {
-  id: string;
-  when: string;
-  hint?: string;
-  switchKey: EmailSwitch;
-  emails: EmailLine[];
-  timing?: (form: EmailSettingsInput, set: Setter) => ReactNode;
-}
-type Setter = <K extends keyof EmailSettingsInput>(k: K, v: EmailSettingsInput[K]) => void;
-
+const RULES_KEY = liveKey("email", "rules");
 const hourLabel = (h: number) => new Intl.DateTimeFormat(undefined, { hour: "numeric" }).format(new Date(2027, 0, 1, h));
+const link = "text-link underline underline-offset-2";
 
-const SCRIBE_SITUATIONS: Situation[] = [
-  {
-    id: "pickup",
-    when: "A scribe picks up a shift in the scribe portal",
-    switchKey: "pickupEmailsOn",
-    emails: [
-      { template: "pickup_confirmation", to: "The scribe who picked it up" },
-      { template: "posted_shift_taken", to: "The scribe who posted it, if they did" },
-    ],
-  },
-  {
-    id: "assigned",
-    when: "You or a Chief Scribe put a scribe on a shift",
-    hint: "From the calendar, Coverage, smart assign or a swap.",
-    switchKey: "assignEmailsOn",
-    emails: [{ template: "assigned_confirmation", to: "The scribe now on the shift" }],
-  },
-  {
-    id: "released",
-    when: "A scribe comes off a shift",
-    hint: "Their time off or call-out was approved, or someone else was put on it.",
-    switchKey: "releasedEmailsOn",
-    emails: [{ template: "scribe_released", to: "The scribe who came off it" }],
-  },
-  {
-    id: "reminder",
-    when: "The day before each shift",
-    switchKey: "shiftRemindersOn",
-    emails: [{ template: "shift_reminder", to: "The scribe on the shift" }],
-    timing: (form, set) => (
-      <TimingLine label="Send from">
-        <NativeSelect aria-label="Reminder hour" value={form.reminderHour} onChange={(e) => set("reminderHour", Number(e.target.value))}>
+function useNames() {
+  const sites = useSites();
+  const divisions = useDivisions();
+  const providers = useQuery({ queryKey: liveKey("provider"), queryFn: () => get<DirectoryProvider[]>("/api/directory/providers") });
+  return useMemo(
+    () => ({
+      sites: new Map((sites.data ?? []).map((s) => [s.id, s.name])),
+      divisions: new Map((divisions.data ?? []).map((d) => [d.id, d.name])),
+      providers: new Map((providers.data ?? []).map((p) => [p.id, p.name])),
+    }),
+    [sites.data, divisions.data, providers.data],
+  );
+}
+
+export function AutomaticEmails({ templates, stats, onEdit }: { templates: EmailTemplate[] | undefined; stats: TemplateStats[] | undefined; onEdit: (templateId: string) => void }) {
+  const rules = useQuery({ queryKey: RULES_KEY, queryFn: () => get<EmailRule[]>("/api/email/rules") });
+  const qc = useQueryClient();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const names = useNames();
+  const [editing, setEditing] = useState<EmailRule | "new" | null>(null);
+  const refresh = () => void qc.invalidateQueries({ queryKey: RULES_KEY });
+  const toggle = useMutation({
+    mutationFn: (r: { id: string; enabled: boolean }) => patch<EmailRule>(`/api/email/rules/${r.id}`, { enabled: r.enabled }),
+    onSuccess: (r) => toast(`${r.name} ${r.enabled ? "on" : "off"}.`),
+    onSettled: refresh,
+  });
+  const duplicate = useMutation({ mutationFn: (id: string) => post<EmailRule>(`/api/email/rules/${id}/duplicate`), onSuccess: (r) => (refresh(), setEditing(r)) });
+  const remove = useMutation({ mutationFn: (r: EmailRule) => del(`/api/email/rules/${r.id}`), onSuccess: (_d, r) => toast(`${r.name} deleted.`), onSettled: refresh });
+  const restore = useMutation({ mutationFn: () => post<EmailRule[]>("/api/email/rules/restore-starters"), onSuccess: () => toast("Starter rules restored."), onSettled: refresh });
+
+  if (!rules.data || !templates) return <Skeleton className="h-96" />;
+  const tplName = new Map(templates.map((t) => [t.id, t.name]));
+  const statsFor = (id: string) => stats?.find((s) => s.templateId === id);
+  const missingStarters = STARTER_EMAIL_RULES.some((s) => !rules.data.some((r) => r.starterKey === s.key));
+
+  return (
+    <div className="space-y-group">
+      <p className="text-muted-foreground max-w-reading text-sm">
+        Roster sends these emails on its own when shifts change. Each one is a rule you can change: when it goes out, for which shifts, which email, and who gets it.
+        Emails go from your Gmail once Google is connected; until then they wait in <Link className={link} to="/settings?page=email">Settings › Email</Link> for you to send.
+      </p>
+
+      <Card>
+        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-stack">
+          <div className="space-y-1">
+            <CardTitle>Email rules</CardTitle>
+            <CardDescription>The first eight are starter rules: the emails Roster has always sent. Change, copy or delete them, or add your own.</CardDescription>
+          </div>
+          <Button onClick={() => setEditing("new")}>
+            <Plus /> New rule
+          </Button>
+        </CardHeader>
+        <CardContent className="divide-y px-0">
+          {rules.data.length === 0 && <p className="px-5 py-3 text-sm">No rules yet. Add one, or restore the starter rules.</p>}
+          {rules.data.map((r) => {
+            const st = statsFor(r.templateId);
+            const name = tplName.get(r.templateId);
+            return (
+              <section key={r.id} className="flex items-start gap-group px-5 py-3" aria-labelledby={`rule-${r.id}`} data-testid="email-rule">
+                <Switch className="mt-0.5" checked={r.enabled} onCheckedChange={(v) => toggle.mutate({ id: r.id, enabled: v })} aria-label={`${r.name} on`} />
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center gap-stack">
+                    <h3 id={`rule-${r.id}`} className="text-sm font-medium">
+                      {r.name}
+                    </h3>
+                    {!r.enabled && <Badge variant="outline">Off</Badge>}
+                    {!name && <Badge variant="warning">No email chosen</Badge>}
+                  </div>
+                  <p className="text-sm">{emailRuleSentence(r, name, names)}</p>
+                  <p className="text-muted-foreground text-xs">{st?.lastSentAt ? `This email last went out ${formatRelative(st.lastSentAt)} · ${st.sentThisMonth} this month` : "This email hasn't gone out yet"}</p>
+                </div>
+                <div className="flex shrink-0 items-center gap-inner">
+                  <Button size="sm" variant="outline" onClick={() => setEditing(r)}>
+                    <PenLine /> Edit
+                  </Button>
+                  <Menu label={`More actions for ${r.name}`}>
+                    {name && (
+                      <MenuItem onSelect={() => onEdit(r.templateId)}>
+                        <PenLine /> Edit the email's wording
+                      </MenuItem>
+                    )}
+                    <MenuItem onSelect={() => duplicate.mutate(r.id)}>
+                      <Copy /> Duplicate
+                    </MenuItem>
+                    <MenuItem
+                      destructive
+                      onSelect={async () =>
+                        (await confirm({
+                          title: `Delete “${r.name}”?`,
+                          description: r.starterKey ? "You can bring starter rules back later with Restore starter rules." : "This can't be undone. Emails already sent aren't affected.",
+                          confirmLabel: "Delete rule",
+                          destructive: true,
+                        })) && remove.mutate(r)
+                      }
+                    >
+                      <Trash2 /> Delete
+                    </MenuItem>
+                  </Menu>
+                </div>
+              </section>
+            );
+          })}
+          {missingStarters && (
+            <div className="px-5 pt-3">
+              <Button variant="ghost" size="sm" onClick={() => restore.mutate()} loading={restore.isPending}>
+                <RotateCcw /> Restore starter rules
+              </Button>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <ReminderCard />
+
+      <p className="text-muted-foreground text-sm">
+        The provider's team is everyone under Team emails on a provider's page (office manager, medical assistants); add them on the{" "}
+        <Link className={link} to="/providers">Providers</Link> page. Also automatic: the provider weekly preview and clinic contact notices, in{" "}
+        <Link className={link} to="/settings?page=messaging">Settings › Messaging</Link>.
+      </p>
+
+      {editing && (
+        <RuleEditor
+          rule={editing === "new" ? null : editing}
+          templates={templates}
+          onClose={() => setEditing(null)}
+          onSaved={(r) => {
+            refresh();
+            toast(`${r.name} saved.`);
+            setEditing(null);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Shift reminders stay built in: they follow each site's local time the day before. */
+function ReminderCard() {
+  const status = useEmailStatus();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const saved = status.data?.settings;
+  const save = useMutation({
+    mutationFn: (s: EmailSettingsInput) => api<EmailSettingsInput>("/api/email/settings", { method: "PUT", body: JSON.stringify(s) }),
+    onSuccess: () => toast("Shift reminders saved."),
+    onSettled: () => void qc.invalidateQueries({ queryKey: liveKey("email", "status") }),
+  });
+  if (!saved) return <Skeleton className="h-24" />;
+  const set = <K extends keyof EmailSettingsInput>(k: K, v: EmailSettingsInput[K]) => save.mutate({ ...saved, [k]: v });
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Shift reminders</CardTitle>
+        <CardDescription>Built in: each scribe on a shift gets a reminder at their personal email the day before.</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-wrap items-center gap-stack text-sm">
+        <Switch checked={saved.shiftRemindersOn} onCheckedChange={(v) => set("shiftRemindersOn", v)} aria-label="Shift reminders on" />
+        <span>Send from</span>
+        <NativeSelect aria-label="Reminder hour" value={saved.reminderHour} disabled={!saved.shiftRemindersOn} onChange={(e) => set("reminderHour", Number(e.target.value))}>
           {Array.from({ length: 24 }, (_, h) => (
             <option key={h} value={h}>
               {hourLabel(h)}
             </option>
           ))}
         </NativeSelect>
-        <span>the day before, site time</span>
-      </TimingLine>
-    ),
-  },
-];
-
-const PROVIDER_SITUATIONS: Situation[] = [
-  {
-    id: "open",
-    when: "A shift loses its scribe",
-    hint: "The email says why: time off, a call-out, a scribe leaving and so on.",
-    switchKey: "providerOpenNoticesOn",
-    emails: [{ template: "provider_unfilled", to: "The provider", team: true }],
-    timing: (form, set) => (
-      <TimingLine label="Send">
-        <NativeSelect aria-label="When to send the open-shift email" value={form.openNoticeTiming} onChange={(e) => set("openNoticeTiming", e.target.value as EmailSettingsInput["openNoticeTiming"])}>
-          <option value="right_away">as soon as the shift opens, however far ahead</option>
-          <option value="days_before">once the shift is this close</option>
-        </NativeSelect>
-        {form.openNoticeTiming === "days_before" && (
-          <>
-            <NumberBox label="Days before the shift" value={form.openNoticeDays} min={1} max={120} onCommit={(v) => set("openNoticeDays", v)} />
-            <span>days before</span>
-          </>
-        )}
-      </TimingLine>
-    ),
-  },
-  {
-    id: "still-open",
-    when: "A shift they were told about is still open close to the day",
-    hint: "Only when the first email went out before this point, so nobody gets two in a row.",
-    switchKey: "stillOpenReminderOn",
-    emails: [{ template: "provider_still_open", to: "The provider", team: true }],
-    timing: (form, set) => (
-      <TimingLine label="Send">
-        <NumberBox label="Days before the shift for the still-looking email" value={form.stillOpenReminderDays} min={1} max={60} onCommit={(v) => set("stillOpenReminderDays", v)} />
-        <span>days before the shift</span>
-      </TimingLine>
-    ),
-  },
-  {
-    id: "covered",
-    when: "A shift they were told about gets a scribe",
-    switchKey: "coverageFoundOn",
-    emails: [{ template: "provider_coverage_found", to: "The provider", team: true }],
-  },
-  {
-    id: "changed",
-    when: "The scribe on a shift changes",
-    hint: "When the provider wasn't told the shift was open, they get a plain scribe update instead.",
-    switchKey: "providerNoticesOn",
-    emails: [{ template: "provider_notice", to: "The provider", team: true }],
-  },
-];
-
-export function AutomaticEmails({
-  templates,
-  stats,
-  onEdit,
-}: {
-  templates: EmailTemplate[] | undefined;
-  stats: TemplateStats[] | undefined;
-  onEdit: (templateId: string) => void;
-}) {
-  const status = useEmailStatus();
-  const saved = status.data?.settings;
-  const [form, setForm] = useState<EmailSettingsInput | null>(null);
-  useEffect(() => {
-    if (saved) setForm(saved);
-  }, [saved]);
-  const qc = useQueryClient();
-  const toast = useToast();
-  const save = useMutation({
-    mutationFn: (s: EmailSettingsInput) => api<EmailSettingsInput>("/api/email/settings", { method: "PUT", body: JSON.stringify(s) }),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: liveKey("email", "status") });
-      toast("Automatic emails saved.");
-    },
-    onError: () => {
-      if (saved) setForm(saved);
-      toast("That didn't work. Check your connection and try again.");
-    },
-  });
-
-  if (!form || !templates) return <Skeleton className="h-96" />;
-  const set: Setter = (k, v) => {
-    const next = { ...form, [k]: v };
-    setForm(next);
-    save.mutate(next);
-  };
-  const tplByKey = new Map(templates.filter((t) => t.systemKey).map((t) => [t.systemKey!, t]));
-  const statsFor = (id?: string) => stats?.find((s) => s.templateId === id);
-  const row = (s: Situation) => <SituationRow key={s.id} s={s} form={form} set={set} tplByKey={tplByKey} statsFor={statsFor} onEdit={onEdit} />;
-
-  return (
-    <div className="space-y-group">
-      <p className="text-muted-foreground max-w-reading text-sm">
-        Every email Roster sends on its own when a shift changes. Turn each one on or off, choose when it goes out, and change its wording. Emails go from your Gmail
-        once Google is connected; until then they wait in <Link className="text-link underline underline-offset-2" to="/settings?page=email">Settings › Email</Link> for you to send.
-      </p>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-stack">
-            <UserRound className="size-4" /> To scribes
-          </CardTitle>
-          <CardDescription>Sent to each scribe's personal email.</CardDescription>
-        </CardHeader>
-        <CardContent className="divide-y px-0">
-          {SCRIBE_SITUATIONS.map(row)}
-          <div className="px-5 pt-3 text-sm">
-            <TimingLine label="Assign and no-longer-needed emails only for shifts in the next">
-              <NumberBox label="Days ahead for scribe assign emails" value={form.scribeEmailDays} min={1} max={365} onCommit={(v) => set("scribeEmailDays", v)} />
-              <span>days, so a big schedule change doesn't flood inboxes.</span>
-            </TimingLine>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-stack">
-            <Stethoscope className="size-4" /> To providers and their teams
-          </CardTitle>
-          <CardDescription>Sent to the provider's email on their provider page.</CardDescription>
-        </CardHeader>
-        <CardContent className="divide-y px-0">
-          <div className="flex items-start justify-between gap-group px-5 pb-3">
-            <SwitchText
-              id="team-copies"
-              label="Copy the provider's team"
-              hint={
-                <>
-                  Everyone listed under Team emails on a provider's page (office manager, medical assistants) gets the same email. Add them on the{" "}
-                  <Link className="text-link underline underline-offset-2" to="/providers">Providers</Link> page.
-                </>
-              }
-            />
-            <Switch checked={form.providerTeamCopiesOn} onCheckedChange={(v) => set("providerTeamCopiesOn", v)} aria-labelledby="team-copies-label" aria-describedby="team-copies-hint" />
-          </div>
-          {PROVIDER_SITUATIONS.map(row)}
-        </CardContent>
-      </Card>
-
-      <ExampleCard form={form} />
-
-      <p className="text-muted-foreground text-sm">
-        Also automatic: the provider weekly preview and clinic contact notices, in <Link className="text-link underline underline-offset-2" to="/settings?page=messaging">Settings › Messaging</Link>.
-      </p>
-    </div>
+        <span className="text-muted-foreground">the day before, site time</span>
+      </CardContent>
+    </Card>
   );
 }
 
-function SituationRow({
-  s,
-  form,
-  set,
-  tplByKey,
-  statsFor,
-  onEdit,
-}: {
-  s: Situation;
-  form: EmailSettingsInput;
-  set: Setter;
-  tplByKey: Map<EmailTemplateSystemKey, EmailTemplate>;
-  statsFor: (id?: string) => TemplateStats | undefined;
-  onEdit: (id: string) => void;
-}) {
+const EMPTY: EmailRuleInput = {
+  name: "",
+  enabled: true,
+  trigger: "shift_opened",
+  daysBefore: null,
+  shiftState: "any",
+  conditions: { changedBy: "any", openReasons: [], siteIds: [], providerIds: [], divisionIds: [], withinDays: null, beyondDays: null, providerEmailedOpen: "any" },
+  templateId: "",
+  recipients: ["provider"],
+  extraEmails: [],
+  delayHours: 0,
+};
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function RuleEditor({ rule, templates, onClose, onSaved }: { rule: EmailRule | null; templates: EmailTemplate[]; onClose: () => void; onSaved: (r: EmailRule) => void }) {
+  const names = useNames();
+  const sites = useSites();
+  const divisions = useDivisions();
+  const providers = useQuery({ queryKey: liveKey("provider"), queryFn: () => get<DirectoryProvider[]>("/api/directory/providers") });
+  const [form, setForm] = useState<EmailRuleInput>(() => {
+    if (!rule) return EMPTY;
+    const { id: _i, position: _p, starterKey: _s, updatedAt: _u, ...rest } = rule;
+    return rest;
+  });
+  const [extra, setExtra] = useState(form.extraEmails.join(", "));
+  const set = <K extends keyof EmailRuleInput>(k: K, v: EmailRuleInput[K]) => setForm((f) => ({ ...f, [k]: v }));
+  const setC = <K extends keyof EmailRuleInput["conditions"]>(k: K, v: EmailRuleInput["conditions"][K]) => setForm((f) => ({ ...f, conditions: { ...f.conditions, [k]: v } }));
+  const extraList = [...new Set(extra.split(/[\s,;]+/).map((e) => e.trim().toLowerCase()).filter(Boolean))];
+  const badExtra = extraList.filter((e) => !EMAIL_RE.test(e));
+  const input: EmailRuleInput = { ...form, extraEmails: extraList.filter((e) => EMAIL_RE.test(e)).slice(0, 10) };
+  const problems = [
+    !input.name.trim() && "Give the rule a name.",
+    !input.templateId && "Choose the email to send.",
+    !input.recipients.length && !input.extraEmails.length && "Choose who gets it.",
+    badExtra.length > 0 && `Check ${badExtra.join(", ")}: that isn't an email address.`,
+    input.trigger === "days_before" && input.daysBefore === null && "Say how many days before.",
+  ].filter(Boolean) as string[];
+  const save = useMutation({
+    mutationFn: () => (rule ? patch<EmailRule>(`/api/email/rules/${rule.id}`, input) : post<EmailRule>("/api/email/rules", input)),
+    onSuccess: onSaved,
+  });
+  const days = form.trigger === "days_before";
   const id = useId();
-  const on = form[s.switchKey];
+  const c = form.conditions;
+  const extraCount = c.siteIds.length + c.providerIds.length + c.divisionIds.length + (c.withinDays ? 1 : 0) + (c.beyondDays ? 1 : 0);
+
   return (
-    <section className="space-y-2 px-5 py-3" aria-labelledby={`${id}-label`} data-testid={`auto-${s.id}`}>
-      <div className="flex items-start justify-between gap-group">
-        <SwitchText id={id} label={s.when} hint={s.hint} off={!on} />
-        <Switch checked={on} onCheckedChange={(v) => set(s.switchKey, v)} aria-labelledby={`${id}-label`} />
+    <Dialog open onOpenChange={(o) => !o && onClose()} aria-labelledby={`${id}-title`} fullScreenOnPhone className="sm:max-w-2xl">
+      <DialogHeader>
+        <DialogTitle id={`${id}-title`}>{rule ? `Edit “${rule.name}”` : "New email rule"}</DialogTitle>
+        <DialogDescription>{emailRuleSentence(input, templates.find((t) => t.id === input.templateId)?.name, names)}</DialogDescription>
+      </DialogHeader>
+      <DialogBody>
+        <form
+          id={`${id}-form`}
+          className="grid gap-group"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!problems.length) save.mutate();
+          }}
+        >
+          <Field label="Name">
+            <Input value={form.name} maxLength={80} placeholder="e.g. Tell the office manager about call-outs" onChange={(e) => set("name", e.target.value)} />
+          </Field>
+
+          <fieldset className="grid gap-stack">
+            <legend className="mb-1 text-sm font-semibold">When</legend>
+            <Field label="This happens" hint={EMAIL_RULE_TRIGGER_HINT[form.trigger]}>
+              <NativeSelect className="w-full" value={form.trigger} onChange={(e) => set("trigger", e.target.value as EmailRuleInput["trigger"])}>
+                {EMAIL_RULE_TRIGGERS.map((t) => (
+                  <option key={t} value={t}>
+                    {EMAIL_RULE_TRIGGER_LABEL[t]}
+                  </option>
+                ))}
+              </NativeSelect>
+            </Field>
+            {days && (
+              <div className="grid grid-cols-2 gap-stack">
+                <Field label="Days before the shift">
+                  <Input type="number" min={0} max={120} value={form.daysBefore ?? ""} onChange={(e) => set("daysBefore", e.target.value === "" ? null : Math.max(0, Math.min(120, Number(e.target.value))))} />
+                </Field>
+                <Field label="For">
+                  <NativeSelect className="w-full" value={form.shiftState} onChange={(e) => set("shiftState", e.target.value as EmailRuleInput["shiftState"])}>
+                    <option value="any">Every shift</option>
+                    <option value="open">Shifts that are still open</option>
+                    <option value="filled">Shifts that have a scribe</option>
+                  </NativeSelect>
+                </Field>
+              </div>
+            )}
+          </fieldset>
+
+          <fieldset className="grid gap-stack">
+            <legend className="mb-1 text-sm font-semibold">Only if</legend>
+            <div className="grid gap-stack sm:grid-cols-2">
+              {!days && (
+                <Field label="How it changed">
+                  <NativeSelect className="w-full" value={c.changedBy} onChange={(e) => setC("changedBy", e.target.value as EmailRuleInput["conditions"]["changedBy"])}>
+                    <option value="any">Any way</option>
+                    <option value="pickup">A scribe picked it up in the portal</option>
+                    <option value="not_pickup">Anything but a portal pickup</option>
+                  </NativeSelect>
+                </Field>
+              )}
+              <Field label="The provider was told it's open">
+                <NativeSelect className="w-full" value={c.providerEmailedOpen} onChange={(e) => setC("providerEmailedOpen", e.target.value as EmailRuleInput["conditions"]["providerEmailedOpen"])}>
+                  <option value="any">Doesn't matter</option>
+                  <option value="yes">Yes, they were emailed it's open</option>
+                  <option value="no">No, they weren't</option>
+                </NativeSelect>
+              </Field>
+            </div>
+            <CheckGroup
+              legend="Why it's open"
+              hint="None ticked = any reason."
+              options={OPEN_REASONS.map((r) => ({ value: r, label: OPEN_REASON_LABEL[r] }))}
+              value={c.openReasons}
+              onChange={(v) => setC("openReasons", v as OpenReason[])}
+            />
+            <details className="rounded-card border px-3 py-2" open={extraCount > 0}>
+              <summary className="cursor-pointer text-sm font-medium">More conditions{extraCount ? ` (${extraCount})` : ""}: sites, providers, divisions, how far ahead</summary>
+              <div className="mt-3 grid gap-stack">
+                <div className="grid grid-cols-2 gap-stack">
+                  <Field label="Only shifts within (days)" optional>
+                    <Input type="number" min={1} max={365} value={c.withinDays ?? ""} onChange={(e) => setC("withinDays", e.target.value ? Number(e.target.value) : null)} />
+                  </Field>
+                  <Field label="Only shifts at least (days) away" optional>
+                    <Input type="number" min={1} max={365} value={c.beyondDays ?? ""} onChange={(e) => setC("beyondDays", e.target.value ? Number(e.target.value) : null)} />
+                  </Field>
+                </div>
+                <CheckGroup legend="Sites" hint="None ticked = every site." scroll options={(sites.data ?? []).map((s) => ({ value: s.id, label: s.name }))} value={c.siteIds} onChange={(v) => setC("siteIds", v)} />
+                <CheckGroup legend="Divisions" hint="The provider's division. None ticked = every division." scroll options={(divisions.data ?? []).map((d) => ({ value: d.id, label: d.name }))} value={c.divisionIds} onChange={(v) => setC("divisionIds", v)} />
+                <CheckGroup legend="Providers" hint="None ticked = every provider." scroll options={(providers.data ?? []).map((p) => ({ value: p.id, label: p.name }))} value={c.providerIds} onChange={(v) => setC("providerIds", v)} />
+              </div>
+            </details>
+          </fieldset>
+
+          <fieldset className="grid gap-stack">
+            <legend className="mb-1 text-sm font-semibold">Send</legend>
+            <Field label="Email" hint="Write a new one on the Templates tab; it shows up here.">
+              <NativeSelect className="w-full" value={form.templateId} onChange={(e) => set("templateId", e.target.value)}>
+                <option value="">Choose an email…</option>
+                {templates.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </NativeSelect>
+            </Field>
+            <CheckGroup
+              legend="To"
+              options={EMAIL_RULE_RECIPIENTS.filter((r) => !(days && r === "old_scribe")).map((r) => ({ value: r, label: EMAIL_RULE_RECIPIENT_LABEL[r] }))}
+              value={form.recipients}
+              onChange={(v) => set("recipients", v as EmailRuleRecipient[])}
+            />
+            <Field label="Also send to" optional hint="Any other addresses, separated by commas." error={badExtra.length ? `Check ${badExtra.join(", ")}: that isn't an email address.` : undefined}>
+              <Input value={extra} placeholder="regional.manager@example.com" onChange={(e) => setExtra(e.target.value)} />
+            </Field>
+            {!days && (
+              <Field label="Timing">
+                <NativeSelect className="w-full" value={form.delayHours} onChange={(e) => set("delayHours", Number(e.target.value))}>
+                  <option value={0}>Right away</option>
+                  {[1, 2, 4, 8, 12, 24, 48].map((h) => (
+                    <option key={h} value={h}>
+                      {h} {h === 1 ? "hour" : "hours"} later, if it still applies
+                    </option>
+                  ))}
+                </NativeSelect>
+              </Field>
+            )}
+          </fieldset>
+        </form>
+        <TestPanel input={input} />
+      </DialogBody>
+      <DialogFooter>
+        {problems.length > 0 && <p className="text-muted-foreground mr-auto text-sm">{problems[0]}</p>}
+        <Button type="button" variant="outline" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button type="submit" form={`${id}-form`} disabled={problems.length > 0} loading={save.isPending}>
+          Save rule
+        </Button>
+      </DialogFooter>
+    </Dialog>
+  );
+}
+
+function CheckGroup({ legend, hint, options, value, onChange, scroll }: { legend: string; hint?: string; options: { value: string; label: string }[]; value: string[]; onChange: (v: string[]) => void; scroll?: boolean }) {
+  const id = useId();
+  return (
+    <fieldset aria-describedby={hint ? `${id}-hint` : undefined}>
+      <legend className="text-sm font-medium">{legend}</legend>
+      {hint && (
+        <p id={`${id}-hint`} className="text-muted-foreground text-xs">
+          {hint}
+        </p>
+      )}
+      <div className={scroll ? "mt-1 grid max-h-40 gap-x-group gap-y-2 overflow-y-auto sm:grid-cols-2" : "mt-1 flex flex-wrap gap-x-group gap-y-2"}>
+        {options.length === 0 && <span className="text-muted-foreground text-sm">None yet.</span>}
+        {options.map((o) => (
+          <label key={o.value} className="flex min-h-7 items-center gap-stack text-sm">
+            <Checkbox checked={value.includes(o.value)} onChange={(e) => onChange(e.target.checked ? [...value, o.value] : value.filter((x) => x !== o.value))} />
+            {o.label}
+          </label>
+        ))}
       </div>
-      <ul className="space-y-1" aria-label={on ? undefined : "Off: these emails don't go out"}>
-        {s.emails.map((e) => {
-          const tpl = tplByKey.get(e.template);
-          const st = statsFor(tpl?.id);
-          return (
-            <li key={e.template} className="flex flex-wrap items-center gap-x-stack gap-y-1 text-sm">
-              <ArrowRight className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
-              <span className="font-medium">{tpl?.name ?? e.template}</span>
-              <span className="text-muted-foreground">to {e.to.charAt(0).toLowerCase() + e.to.slice(1)}</span>
-              {e.team && form.providerTeamCopiesOn && (
-                <Badge variant="secondary">
-                  <Users /> + team
-                </Badge>
-              )}
-              <span className="text-muted-foreground text-xs">{st?.lastSentAt ? `Last sent ${formatRelative(st.lastSentAt)} · ${st.sentThisMonth} this month` : "Not sent yet"}</span>
-              {tpl && (
-                <Button size="sm" variant="ghost" className="h-7" onClick={() => onEdit(tpl.id)}>
-                  <PenLine /> Edit wording
-                </Button>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      {on && s.timing?.(form, set)}
+    </fieldset>
+  );
+}
+
+interface ShiftOption {
+  id: string;
+  label: string;
+}
+
+/** Test rule: pick a shift and see who would get what, or why the rule wouldn't send. Nothing is sent. */
+function TestPanel({ input }: { input: EmailRuleInput }) {
+  const shifts = useQuery({ queryKey: liveKey("shift", "email-options"), queryFn: () => get<ShiftOption[]>("/api/email/shift-options") });
+  const [shiftId, setShiftId] = useState("");
+  useEffect(() => {
+    if (!shiftId && shifts.data?.[0]) setShiftId(shifts.data[0].id);
+  }, [shifts.data, shiftId]);
+  const test = useMutation({ mutationFn: () => post<EmailRuleTestResult>("/api/email/rules/test", { rule: input, shiftId }) });
+  const res = test.data;
+  return (
+    <section className="mt-group space-y-stack rounded-card border p-3" aria-label="Test this rule">
+      <div className="flex flex-wrap items-end gap-stack">
+        <Field label="Test with a shift" className="min-w-0 flex-1" hint="Shows what this rule would send if it happened to this shift now. Nothing is sent.">
+          <NativeSelect className="w-full" value={shiftId} onChange={(e) => setShiftId(e.target.value)} data-no-dirty>
+            {(shifts.data ?? []).map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.label}
+              </option>
+            ))}
+          </NativeSelect>
+        </Field>
+        <Button type="button" variant="outline" onClick={() => test.mutate()} disabled={!shiftId || !input.templateId} loading={test.isPending}>
+          <FlaskConical /> Test rule
+        </Button>
+      </div>
+      {res && (
+        <div className="space-y-stack" role="status">
+          {res.matches ? (
+            <Alert>
+              <AlertDescription>It would send {res.emails.length === 1 ? "this email" : `these ${res.emails.length} emails`}.</AlertDescription>
+            </Alert>
+          ) : (
+            <Alert variant="warning">
+              <AlertDescription>
+                <span>
+                  It wouldn't send for this shift: {res.blockedBy.join(" ")}
+                  {res.emails.length > 0 && " If it did, this is what would go out:"}
+                </span>
+              </AlertDescription>
+            </Alert>
+          )}
+          {res.emails.map((e) => (
+            <EmailPreview key={e.to} who={e.who} to={e.toName ? `${e.toName} <${e.to}>` : e.to} subject={e.subject} body={e.body} />
+          ))}
+        </div>
+      )}
     </section>
   );
 }
 
-function SwitchText({ id, label, hint, off }: { id: string; label: string; hint?: ReactNode; off?: boolean }) {
+function EmailPreview({ who, to, subject, body }: { who: string; to: ReactNode; subject: string; body: string }) {
   return (
-    <div>
-      <div className="flex flex-wrap items-center gap-stack text-sm font-medium">
-        <span id={`${id}-label`}>{label}</span>
-        {off && <Badge variant="outline">Off</Badge>}
-      </div>
-      {hint && (
-        <div className="text-muted-foreground text-sm" id={`${id}-hint`}>
-          {hint}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function TimingLine({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="text-muted-foreground flex flex-wrap items-center gap-stack text-sm">
-      <span>{label}</span>
-      {children}
-    </div>
-  );
-}
-
-/** A small number field that saves when you leave it (or press Enter), not on every keystroke. */
-function NumberBox({ label, value, min, max, onCommit }: { label: string; value: number; min: number; max: number; onCommit: (v: number) => void }) {
-  const [text, setText] = useState(String(value));
-  useEffect(() => setText(String(value)), [value]);
-  const commit = () => {
-    const n = Math.round(Number(text));
-    if (!Number.isFinite(n) || n < min || n > max) return setText(String(value));
-    if (n !== value) onCommit(n);
-  };
-  return (
-    <Input
-      aria-label={label}
-      type="number"
-      inputMode="numeric"
-      min={min}
-      max={max}
-      className="h-8 w-20"
-      value={text}
-      onChange={(e) => setText(e.target.value)}
-      onBlur={commit}
-      onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
-    />
-  );
-}
-
-/** Ale's long time-off case, step by step, as the switches stand now. */
-function ExampleCard({ form }: { form: EmailSettingsInput }) {
-  const team = form.providerTeamCopiesOn ? " and their team" : "";
-  const steps: { text: string; on: boolean }[] = [
-    {
-      text: `Day 0, time off approved two months ahead: the scribe gets “No longer needed on a shift”.`,
-      on: form.releasedEmailsOn && form.scribeEmailDays >= 60,
-    },
-    {
-      text:
-        form.openNoticeTiming === "right_away"
-          ? `Same day: the provider${team} hear the shift is open because of the scheduled scribe's time off.`
-          : `${form.openNoticeDays} days before the shift: the provider${team} hear it's open because of the scheduled scribe's time off.`,
-      on: form.providerOpenNoticesOn,
-    },
-    { text: `${form.stillOpenReminderDays} days before, if it's still open: the provider${team} get “still looking”.`, on: form.stillOpenReminderOn },
-    { text: "A scribe picks it up: they get a confirmation.", on: form.pickupEmailsOn },
-    { text: `The provider${team} get “coverage found”.`, on: form.coverageFoundOn },
-  ];
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Example: time off two months ahead</CardTitle>
-        <CardDescription>What goes out with the switches above.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <ol className="space-y-1.5 text-sm">
-          {steps.map((s, i) => (
-            <li key={i} className="flex items-start gap-stack">
-              <Badge variant={s.on ? "success" : "outline"} className="mt-0.5 w-10 justify-center">
-                {s.on ? "On" : "Off"}
-              </Badge>
-              <span className={s.on ? "" : "text-muted-foreground line-through"}>{s.text}</span>
-            </li>
-          ))}
-        </ol>
-      </CardContent>
-    </Card>
+    <details className="rounded-card border px-3 py-2 text-sm">
+      <summary className="cursor-pointer">
+        <span className="font-medium">{who}</span> · {to}
+      </summary>
+      <div className="mt-2 font-medium">{subject}</div>
+      <pre className="text-muted-foreground mt-1 font-sans whitespace-pre-wrap">{body}</pre>
+    </details>
   );
 }

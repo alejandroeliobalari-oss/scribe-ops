@@ -297,19 +297,9 @@ export const EmailSettingsInput = z.object({
   providerNoticesOn: z.boolean(),
   shiftRemindersOn: z.boolean(),
   /** Emails when a Scribe gets a shift they picked up: to them, and to the Scribe who posted it. */
+  /** Before email rules (docs/adr/0038) these switched the built-in emails; now they only seed the starter rules. */
   pickupEmailsOn: z.boolean(),
   reminderHour: z.number().int().min(0).max(23),
-  /** Automatic emails page. Defaults let older callers send the settings without these. */
-  providerOpenNoticesOn: z.boolean().default(true),
-  openNoticeTiming: z.enum(["right_away", "days_before"]).default("right_away"),
-  openNoticeDays: z.number().int().min(1).max(120).default(14),
-  stillOpenReminderOn: z.boolean().default(false),
-  stillOpenReminderDays: z.number().int().min(1).max(60).default(7),
-  coverageFoundOn: z.boolean().default(true),
-  assignEmailsOn: z.boolean().default(true),
-  releasedEmailsOn: z.boolean().default(true),
-  scribeEmailDays: z.number().int().min(1).max(365).default(90),
-  providerTeamCopiesOn: z.boolean().default(true),
   bookingWeekdays: z.array(z.number().int().min(0).max(6)).min(1),
   bookingStartTime: hhmm,
   bookingEndTime: hhmm,
@@ -338,11 +328,7 @@ export type TemplateStats = z.infer<typeof TemplateStats>;
  */
 export const SYSTEM_TEMPLATE_SWITCH: Partial<Record<EmailTemplateSystemKey, EmailSwitch>> = {
   provider_notice: "providerNoticesOn",
-  provider_unfilled: "providerOpenNoticesOn",
-  provider_coverage_found: "coverageFoundOn",
-  provider_still_open: "stillOpenReminderOn",
-  assigned_confirmation: "assignEmailsOn",
-  scribe_released: "releasedEmailsOn",
+  provider_unfilled: "providerNoticesOn",
   shift_reminder: "shiftRemindersOn",
   pickup_confirmation: "pickupEmailsOn",
   posted_shift_taken: "pickupEmailsOn",
@@ -358,7 +344,7 @@ export type EmailStatus = z.infer<typeof EmailStatus>;
 
 export const OutboxEmail = z.object({
   id: z.string(),
-  kind: z.enum(["manual", "provider_notice", "shift_reminder", "booking_invite", "pickup_email", "open_shift_digest", "segment_message", "provider_preview", "clinic_notice", "notification", "briefing", "leadership_report", "provider_pulse", "scribe_intro", "weekly_schedule", "scribe_shift_email"]),
+  kind: z.enum(["manual", "provider_notice", "shift_reminder", "booking_invite", "pickup_email", "open_shift_digest", "segment_message", "provider_preview", "clinic_notice", "notification", "briefing", "leadership_report", "provider_pulse", "scribe_intro", "weekly_schedule", "scribe_shift_email", "rule_email"]),
   toEmail: z.string(),
   toName: z.string().nullable(),
   subject: z.string(),
