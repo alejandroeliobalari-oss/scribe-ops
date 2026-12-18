@@ -162,7 +162,7 @@ function WeekDay({
           type="button"
           onClick={() => menu.onPickDay(date)}
           aria-current={isToday ? "date" : undefined}
-          className="flex shrink-0 items-baseline gap-inner rounded-control px-1 text-sm whitespace-nowrap hover:underline"
+          className="flex min-h-6 shrink-0 items-center gap-inner rounded-control px-1 text-sm whitespace-nowrap hover:underline"
         >
           <span className="text-muted-foreground text-xs">{formatDay(date, { weekday: "short" })}</span>{" "}
           <span className={cn("font-semibold tabular-nums", isToday && "bg-brand text-brand-foreground rounded-control px-1")}>{Number(date.slice(8))}</span>
