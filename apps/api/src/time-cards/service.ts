@@ -131,10 +131,14 @@ export async function correctableShifts(d: DB, orgId: string, scribeId: string, 
       providerName: providers.name,
       siteName: sites.name,
       tz: sites.timezone,
+      clockInAt: schema.attendanceRecords.clockInAt,
+      clockOutAt: schema.attendanceRecords.clockOutAt,
     })
     .from(shifts)
     .innerJoin(providers, eq(providers.id, shifts.providerId))
     .innerJoin(sites, eq(sites.id, shifts.siteId))
+    // PRT10: the clocked times, so the Scribe sees which shift needs fixing.
+    .leftJoin(schema.attendanceRecords, eq(schema.attendanceRecords.shiftId, shifts.id))
     .where(
       and(
         eq(shifts.orgId, orgId),
@@ -171,6 +175,8 @@ export async function correctableShifts(d: DB, orgId: string, scribeId: string, 
         scheduledEnd: localTime(r.endsAt, tz),
         closed: now.getTime() > Date.parse(p.cutoffAt),
         correctionId: byShift.get(r.id) ?? null,
+        clockIn: r.clockInAt ? localTime(r.clockInAt, tz) : null,
+        clockOut: r.clockOutAt ? localTime(r.clockOutAt, tz) : null,
       };
     })
     .filter((s) => s.workDate >= from);

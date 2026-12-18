@@ -5,7 +5,7 @@
 import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { Camera, Download, FileText, Trash2 } from "lucide-react";
-import { PHOTO_MAX_CHARS, PHOTO_SIZE_PX, WORK_HISTORY_COLUMNS, addDays } from "@scribe-ops/shared";
+import { PHOTO_MAX_CHARS, PHOTO_SIZE_PX, WORK_HISTORY_COLUMNS, addDays, orgToday } from "@scribe-ops/shared";
 import { ScribeAvatar } from "@/components/scribe-avatar";
 import { useToast } from "@/components/toast";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -17,7 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { useMe } from "@/lib/auth";
 import { downloadTable } from "@/lib/export";
-import { fetchHistory, hubError, useHubActions, useHubMe, usePayCalendar } from "./hub-api";
+import { fetchHistory, hubError, useHubActions, useHubMe, useLibrary, usePayCalendar } from "./hub-api";
 
 /** Crops the middle square and scales it to PHOTO_SIZE_PX, as a JPEG data URL small enough for D1. */
 export async function resizePhoto(file: File): Promise<string> {
@@ -102,7 +102,7 @@ export function WeeklyEmailSection() {
   );
 }
 
-const today = () => new Date().toLocaleDateString("en-CA");
+const today = () => orgToday();
 
 export function WorkHistorySection() {
   const [from, setFrom] = useState(() => addDays(today(), -90));
@@ -165,7 +165,10 @@ export function WorkHistorySection() {
   );
 }
 
+/** PRT16: the Documents entry only shows once there is a document in it. */
 export function DocumentsLink() {
+  const q = useLibrary();
+  if (!q.data?.length) return null;
   return (
     <Button size="sm" variant="outline" asChild>
       <Link to="/library">
@@ -177,52 +180,45 @@ export function DocumentsLink() {
 
 const fmt = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 
-/** POR12: pay dates and correction cutoffs for the next few pay periods. */
+/**
+ * POR12: pay dates and correction cutoffs for the next few pay periods. One card per period with the
+ * current one first, so nothing is cut off on a phone (PRT9).
+ */
 export function PayCalendarSection() {
   const q = usePayCalendar();
   if (q.isPending) return <Skeleton className="h-32" />;
   if (!q.data) return null;
+  const periods = [...q.data.periods.filter((p) => p.current), ...q.data.periods.filter((p) => !p.current)];
   return (
     <section className="space-y-2" aria-labelledby="pay-calendar-title">
       <div>
         <h2 id="pay-calendar-title" className="text-title-card font-semibold">
           Pay calendar
         </h2>
-        <p className="text-muted-foreground text-xs">Send time card corrections by 11:59 pm on the cutoff day so they make that paycheck.</p>
+        <p className="text-muted-foreground text-xs">Send time card corrections by 11:59 PM on the cutoff day so they make that paycheck.</p>
       </div>
-      <div className="overflow-x-auto rounded-control border" tabIndex={0} role="region" aria-labelledby="pay-calendar-title">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/50 text-muted-foreground text-xs">
-            <tr>
-              <th scope="col" className="px-3 py-1.5 text-left font-medium">
-                Pay period
-              </th>
-              <th scope="col" className="px-3 py-1.5 text-left font-medium">
-                Corrections due
-              </th>
-              <th scope="col" className="px-3 py-1.5 text-left font-medium">
-                Payday
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y">
-            {q.data.periods.map((p) => (
-              <tr key={p.start} className={p.current ? "selected" : undefined}>
-                <td className="px-3 py-1.5 whitespace-nowrap">
-                  {fmt(p.start)} – {fmt(p.end)}
-                  {p.current && (
-                    <Badge variant="info" className="ml-1.5">
-                      Now
-                    </Badge>
-                  )}
-                </td>
-                <td className="px-3 py-1.5 whitespace-nowrap tabular-nums">{fmt(p.end)}</td>
-                <td className="px-3 py-1.5 font-medium whitespace-nowrap">{fmt(p.payDate)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <ul className="grid gap-inner sm:grid-cols-2">
+        {periods.map((p) => (
+          <li key={p.start} className={p.current ? "selected rounded-card border border-brand/40 px-4 py-3" : "rounded-card border px-4 py-3"}>
+            <div className="flex flex-wrap items-center justify-between gap-stack">
+              <span className="text-sm font-medium tabular-nums">
+                {fmt(p.start)} – {fmt(p.end)}
+              </span>
+              {p.current && <Badge variant="info">Now</Badge>}
+            </div>
+            <dl className="mt-1.5 grid grid-cols-2 gap-stack text-sm">
+              <div>
+                <dt className="text-muted-foreground text-xs">Corrections due</dt>
+                <dd className="tabular-nums">{fmt(p.end)}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground text-xs">Payday</dt>
+                <dd className="font-semibold tabular-nums">{fmt(p.payDate)}</dd>
+              </div>
+            </dl>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

@@ -105,6 +105,8 @@ export const PortalShift = z.object({
   remote: z.boolean().optional(),
   /** The Time Off Request this Shift is posted for, if any. */
   timeOff: z.object({ id, status: z.enum(["finding_coverage", "pending_leave", "approved", "withdrawn", "denied"]) }).nullable(),
+  /** POR16: other Scribes working at the same Site that day (names only). */
+  coworkers: z.array(z.string()).optional(),
 }).merge(ShiftDetails);
 export type PortalShift = z.infer<typeof PortalShift>;
 
@@ -117,6 +119,8 @@ export const PortalPickup = OpenShiftView.extend({
   firstChanceUntil: z.string().nullable().optional(),
   /** I follow its Provider or Site (OPE5). */
   followed: z.boolean().optional(),
+  /** Miles from my home ZIP to the Site (PRT7); null without a saved ZIP or for remote Shifts. */
+  commuteMiles: z.number().nullable().optional(),
 });
 export type PortalPickup = z.infer<typeof PortalPickup>;
 

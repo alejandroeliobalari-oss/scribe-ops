@@ -607,7 +607,7 @@ function Composer({ channel }: { channel: ChatChannelView }) {
     send.mutate({ body }, { onSuccess: sent });
   };
   return (
-    <div className="bg-background shrink-0 space-y-2 border-t px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-4">
+    <div data-composer className="bg-background shrink-0 space-y-2 border-t px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-4">
       {/* CHT4: one fixed line, instead of the placeholder and a note under the list. */}
       <p className="text-muted-foreground flex items-center gap-inner text-xs">
         <ShieldAlert className="size-3.5 shrink-0" aria-hidden />
