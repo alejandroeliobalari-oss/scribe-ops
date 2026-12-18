@@ -28,12 +28,12 @@ export async function prefsFor(env: Bindings, userIds: string[]): Promise<Map<st
   const out = new Map<string, NotificationPrefs>();
   if (!userIds.length) return out;
   const rows = await db(env.DB).select().from(schema.notificationPrefs).where(inArray(schema.notificationPrefs.userId, userIds));
-  for (const r of rows) out.set(r.userId, { push: r.push, email: r.email, sms: r.sms, muted: cleanMuted(r.muted), smsPhone: r.smsPhone, sharePhone: r.sharePhone });
+  for (const r of rows) out.set(r.userId, { push: r.push, email: r.email, sms: r.sms, muted: cleanMuted(r.muted), smsPhone: r.smsPhone });
   for (const u of userIds) if (!out.has(u)) out.set(u, DEFAULT_NOTIFICATION_PREFS);
   return out;
 }
 
 export async function savePrefs(env: Bindings, orgId: string, userId: string, p: NotificationPrefs): Promise<void> {
-  const set = { push: p.push, email: p.email, sms: p.sms, muted: p.muted, smsPhone: p.smsPhone || null, sharePhone: p.sharePhone ?? false, updatedAt: new Date().toISOString() };
+  const set = { push: p.push, email: p.email, sms: p.sms, muted: p.muted, smsPhone: p.smsPhone || null, updatedAt: new Date().toISOString() };
   await db(env.DB).insert(schema.notificationPrefs).values({ userId, orgId, ...set }).onConflictDoUpdate({ target: schema.notificationPrefs.userId, set });
 }

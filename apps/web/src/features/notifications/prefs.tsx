@@ -43,8 +43,8 @@ export function NotificationPrefsPanel() {
   const [draft, setDraft] = useState<NotificationPrefs | null>(null);
   useEffect(() => {
     if (prefs.data && !draft) {
-      const { push, email, sms, muted, smsPhone, sharePhone } = prefs.data;
-      setDraft({ push, email, sms, muted, smsPhone: smsPhone ?? "", sharePhone: sharePhone ?? false });
+      const { push, email, sms, muted, smsPhone } = prefs.data;
+      setDraft({ push, email, sms, muted, smsPhone: smsPhone ?? "" });
     }
   }, [prefs.data, draft]);
 
@@ -157,18 +157,7 @@ export function NotificationPrefsPanel() {
             />
             <p className="text-muted-foreground text-xs">Standard message rates may apply. Reply STOP to any text to stop them.</p>
             {me.role !== "scribe" && (
-              <label className="flex items-start gap-stack pt-1 text-sm">
-                <input
-                  type="checkbox"
-                  className="accent-brand mt-0.5 size-4 shrink-0"
-                  checked={!!draft.sharePhone}
-                  onChange={(e) => set({ sharePhone: e.target.checked })}
-                />
-                <span>
-                  Show this number to my scribes when they can't make a shift
-                  <span className="text-muted-foreground block text-xs">Off unless you turn it on. Otherwise they see your name only.</span>
-                </span>
-              </label>
+              <p className="text-muted-foreground text-xs">Your scribes see this number when they can't make a shift, so they can text you.</p>
             )}
           </div>
         )}

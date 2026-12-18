@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 vi.mock("../live/hub", () => ({ emitLive: async () => undefined }));
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { createHmac } from "node:crypto";
 import { testD1 } from "../test/d1";
 import type { Bindings } from "../env";
@@ -152,6 +152,10 @@ describe("Site Emergency", () => {
     // Midday in New York, so "today" is the same day at the Site whenever the suite runs.
     const midday = new Date();
     midday.setUTCHours(16, 0, 0, 0);
+    // The clock reads midday too: closing a Site only cancels Shifts that haven't started yet.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(midday);
+    onTestFinished(() => void vi.useRealTimers());
     await shift("shf_e", 2, { scribe: "scr_ana", status: "assigned", site: "site_2" }, midday.getTime());
     const res = await declareEmergency(env, { orgId: "org_a", userId: "usr_senior", name: "Senior" }, { siteId: "site_2", message: "Power outage. Please go home." }, "all", midday);
     expect(res).toMatchObject({ ok: true, scribes: 1, providers: 1 });
