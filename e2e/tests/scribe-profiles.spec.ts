@@ -71,6 +71,8 @@ test("chief scribes edit their own division's scribes and ask another division t
 
 test("scribes see a directory without personal details, and what's on file @phone", async ({ page }) => {
   await signIn(page, SCRIBE);
+  // The directory sits under Chat (PRT1).
+  await page.getByRole("link", { name: /^Chat/ }).click();
   await page.getByRole("link", { name: "Scribes", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Scribes" })).toBeVisible();
   await expect(page.getByText("taylor.kim@scribeamerica.com")).toBeVisible();

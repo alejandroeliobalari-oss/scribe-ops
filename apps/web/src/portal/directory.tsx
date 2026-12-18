@@ -67,9 +67,9 @@ export function DirectoryPage() {
               <Card className="py-0">
                 <CardContent className="flex gap-stack px-4 py-3">
                   <ScribeAvatar name={r.name} photoUrl={r.photoUrl} />
-                  <div className="grid min-w-0 flex-1 gap-inner">
+                  <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] gap-inner">
                   <div className="flex flex-wrap items-center gap-stack">
-                    <span className="font-medium">{r.name}</span>
+                    <span className="font-medium [overflow-wrap:anywhere]">{r.name}</span>
                     {r.me && <Badge variant="info">{t("You")}</Badge>}
                     {r.divisionNames.map((n) => (
                       <Badge key={n} variant="secondary">
@@ -90,7 +90,7 @@ export function DirectoryPage() {
                           <Phone className="size-3.5" aria-hidden /> {r.phone}
                         </a>
                       )}
-                      <a className="text-link inline-flex w-fit items-center gap-inner text-sm hover:underline" href={`mailto:${r.workEmail}`}>
+                      <a className="text-link inline-flex w-fit max-w-full items-center gap-inner text-sm [overflow-wrap:anywhere] hover:underline" href={`mailto:${r.workEmail}`}>
                         <Mail className="size-3.5" aria-hidden /> {r.workEmail}
                       </a>
                     </div>

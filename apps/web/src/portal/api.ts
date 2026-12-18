@@ -23,13 +23,43 @@ import type {
 } from "@scribe-ops/shared";
 import { API_URL, ApiError, api, del, get, patch, post } from "@/lib/api";
 import { liveKey } from "@/lib/live";
+import { useMe } from "@/lib/auth";
+import { markFirstAction } from "./prompts";
 
 const base = "/api/portal";
 
 // Keys start with the entity whose live events refetch them (see lib/live.ts).
-// The schedule works offline (MOB2): the service worker answers from its cache, so don't pause.
-export const useMySchedule = () =>
-  useQuery({ queryKey: liveKey("shift", "portal-mine"), queryFn: () => get<PortalShift[]>(`${base}/shifts`), networkMode: "offlineFirst" });
+// The schedule works offline (MOB2, PRT19): the service worker answers from its cache, and the
+// last schedule is kept on this device per person, so it opens with no signal at all. The app's
+// saved query cache (lib/query-persist, W3) does the same for every page; this is the fallback.
+const SAVED = "roster.portal.schedule.";
+function savedSchedule(userId: string): { at: number; data: PortalShift[] } | undefined {
+  try {
+    const raw = localStorage.getItem(SAVED + userId);
+    return raw ? (JSON.parse(raw) as { at: number; data: PortalShift[] }) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+export const useMySchedule = () => {
+  const { userId } = useMe();
+  const saved = savedSchedule(userId);
+  return useQuery({
+    queryKey: liveKey("shift", "portal-mine"),
+    queryFn: async () => {
+      const data = await get<PortalShift[]>(`${base}/shifts`);
+      try {
+        localStorage.setItem(SAVED + userId, JSON.stringify({ at: Date.now(), data }));
+      } catch {
+        /* storage full or blocked */
+      }
+      return data;
+    },
+    networkMode: "offlineFirst",
+    initialData: saved?.data,
+    initialDataUpdatedAt: saved?.at,
+  });
+};
 export const useMyTimeOff = () => useQuery({ queryKey: liveKey("time_off", "portal-mine"), queryFn: () => get<TimeOffView[]>(`${base}/time-off`) });
 export const usePickups = () => useQuery({ queryKey: liveKey("shift", "portal-pickups"), queryFn: () => get<PortalPickups>(`${base}/pickups`) });
 
@@ -88,20 +118,24 @@ export function useProfileActions() {
 
 export function usePortalActions() {
   const qc = useQueryClient();
-  const useMutation = <V, R = unknown>(opts: { mutationFn: (v: V) => Promise<R> }) =>
+  const useMutation = <V, R = unknown>(opts: { mutationFn: (v: V) => Promise<R>; first?: boolean }) =>
     useMutationBase({
-      ...opts,
+      mutationFn: opts.mutationFn,
+      // PRT18, POR15: the first pickup or request is the moment to offer notifications and install.
+      onSuccess: opts.first ? () => markFirstAction() : undefined,
       onSettled: () => Promise.all(["shift", "shift_request", "time_off"].map((k) => qc.invalidateQueries({ queryKey: [k] }))),
     });
   return {
-    request: useMutation({ mutationFn: (shiftId: string) => post(`${base}/pickups/${shiftId}/request`) }),
-    claim: useMutation({ mutationFn: (shiftId: string) => post(`${base}/pickups/${shiftId}/claim`) }),
+    request: useMutation({ mutationFn: (shiftId: string) => post(`${base}/pickups/${shiftId}/request`), first: true }),
+    claim: useMutation({ mutationFn: (shiftId: string) => post(`${base}/pickups/${shiftId}/claim`), first: true }),
     withdrawRequest: useMutation({ mutationFn: (requestId: string) => del(`${base}/requests/${requestId}`) }),
     post: useMutation({ mutationFn: (shiftId: string) => post(`${base}/shifts/${shiftId}/post`) }),
     unpost: useMutation({ mutationFn: (shiftId: string) => del(`${base}/shifts/${shiftId}/post`) }),
     timeOff: useMutation({
       mutationFn: (v: TimeOffInput) =>
         post<{ id: string; notice: "advance" | "short" | "call_out" | "leave"; status: "approved" | "finding_coverage" | "awaiting_chief" | "pending_leave"; shiftIds: string[] }>(`${base}/time-off`, v),
+   
+      first: true,
     }),
     withdrawTimeOff: useMutation({ mutationFn: (id: string) => del(`${base}/time-off/${id}`) }),
   };

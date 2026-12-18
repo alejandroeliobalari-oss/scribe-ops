@@ -1,5 +1,5 @@
 /**
- * Feedback button (POR6, docs/adr/0027): in the portal header on every page. What the Scribe
+ * Feedback (POR6, docs/adr/0027): under the account menu and on Me (PRT2). What the Scribe
  * writes becomes a Task for senior roles, with the page and device attached.
  */
 import { useState } from "react";
@@ -25,23 +25,32 @@ function device(): FeedbackInput["device"] {
   };
 }
 
+/** "Send feedback" as a labelled button (Me > Help). */
 export function FeedbackButton() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+        <MessageSquarePlus /> Send feedback
+      </Button>
+      <FeedbackDialog open={open} onOpenChange={setOpen} />
+    </>
+  );
+}
+
+export function FeedbackDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const toast = useToast();
   const location = useLocation();
   const { feedback } = useHubActions();
-  const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<FeedbackInput["kind"]>("idea");
   const [message, setMessage] = useState("");
   const close = () => {
-    setOpen(false);
+    onOpenChange(false);
     feedback.reset();
   };
   return (
     <>
-      <Button variant="ghost" size="icon-sm" onClick={() => setOpen(true)} aria-label="Feedback" title="Feedback">
-        <MessageSquarePlus />
-      </Button>
-      <Dialog open={open} onOpenChange={(o) => (o ? setOpen(true) : close())} aria-labelledby="feedback-title">
+      <Dialog open={open} onOpenChange={(o) => (o ? onOpenChange(true) : close())} aria-labelledby="feedback-title">
         <DialogHeader>
           <DialogTitle id="feedback-title">Send feedback</DialogTitle>
           <DialogDescription>An idea, a problem or a question about Roster. Your managers get it, with the page you're on.</DialogDescription>

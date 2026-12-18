@@ -46,6 +46,7 @@ import {
   attendanceList,
   clockIn,
   clockOut,
+  undoClockIn,
   decideFreeClock,
   freeClockIn,
   freeClockOut,
@@ -213,6 +214,19 @@ export const portalClockRoutes = new Hono<AppEnv>()
     const d = db(c.env.DB);
     try {
       const res = c.req.param("dir") === "in" ? await clockIn(d, c.var.user.orgId, me, c.req.param("id"), input) : await clockOut(d, c.var.user.orgId, me, c.req.param("id"), input);
+      setActivity(c, { entityId: c.req.param("id") });
+      live(c, c.req.param("id"));
+      return c.json(res);
+    } catch (e) {
+      return clockError(c, e);
+    }
+  })
+  // PRT4: Undo a clock-in within a minute of the tap.
+  .post("/shifts/:id/undo", async (c) => {
+    const me = c.var.user.scribeId;
+    if (!me) return c.json({ error: "not_found" }, 404);
+    try {
+      const res = await undoClockIn(db(c.env.DB), c.var.user.orgId, me, c.req.param("id"));
       setActivity(c, { entityId: c.req.param("id") });
       live(c, c.req.param("id"));
       return c.json(res);

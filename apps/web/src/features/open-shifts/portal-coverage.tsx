@@ -1,10 +1,13 @@
 /**
- * Owned by workstream 4. Scribe portal coverage pieces, mounted by the portal's schedule page:
- * - PortalCoverageCards: my call-out (and the attestation step), swap requests, and standby days.
- * - ShiftCoverageActions: "I can't make it" (today or tomorrow) and "Swap" on one of my Shifts.
+ * Owned by workstream 4; the portal's design pass (UI round 3, W9) reshaped the parts below.
+ * Scribe portal coverage pieces, mounted by the portal's schedule page:
+ * - PortalCoverageCards: my call-out (and the attestation step) and swap requests.
+ * - StandbyCard: standby days as a two-week grid (PRT11), shown only when I have free days.
+ * - CallOutButton: "I can't make it" (today or tomorrow), with a confirm step (PRT12).
+ * - SwapDialog: "Swap" on one of my Shifts, opened from the shift's More menu (POR7).
  */
 import { useEffect, useState } from "react";
-import { ArrowLeftRight, Hand, PhoneOff } from "lucide-react";
+import { ArrowLeft, Hand, Phone, PhoneOff } from "lucide-react";
 import { addDays, formatShiftWhen, nextDates, type CallOutView, type PortalShift, type SwapView } from "@scribe-ops/shared";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -19,6 +22,7 @@ import { useToast } from "@/components/toast";
 import { shiftDate, todayLocal } from "@/features/calendar/lib";
 import { useMe } from "@/lib/auth";
 import { cn } from "@/lib/utils";
+import { useOnFile } from "@/portal/api";
 import {
   coverageError,
   useMyCallOuts,
@@ -38,7 +42,6 @@ export function PortalCoverageCards() {
     <>
       <MyCallOuts />
       <MySwaps scribeId={me.scribeId} />
-      <StandbyCard />
     </>
   );
 }
@@ -126,7 +129,7 @@ function MySwaps({ scribeId }: { scribeId: string }) {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-stack">
-          <ArrowLeftRight className="size-4" aria-hidden /> Shift swaps
+          Shift swaps
         </CardTitle>
       </CardHeader>
       <CardContent className="divide-y px-0">
@@ -180,7 +183,8 @@ function SwapRow({ s, mine }: { s: SwapView; mine: boolean }) {
   );
 }
 
-function StandbyCard() {
+/** PRT11: standby days as a two-week grid. Shown only when some of the next 14 days are free (POR5). */
+export function StandbyCard({ busyDates }: { busyDates: string[] }) {
   const features = usePortalCoverageFeatures();
   const q = useMyStandby();
   const a = usePortalCoverageActions();
@@ -188,12 +192,15 @@ function StandbyCard() {
   if (!features.data?.standby || !q.data) return null;
   const dates = q.data.dates;
   const days = nextDates(todayLocal(), 14);
-  const fmt = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+  const busy = new Set(busyDates);
+  if (!dates.length && days.every((d) => busy.has(d))) return null;
+  const at = (d: string) => new Date(`${d}T12:00:00Z`);
+  const fmt = (d: string) => at(d).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
   const toggle = (d: string) => a.setStandby.mutate(dates.includes(d) ? dates.filter((x) => x !== d) : [...dates, d]);
   return (
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-stack">
-        <div>
+        <div className="min-w-0">
           <CardTitle className="flex items-center gap-stack">
             <Hand className="size-4" aria-hidden /> Standby
           </CardTitle>
@@ -207,25 +214,42 @@ function StandbyCard() {
       </CardHeader>
       {open && (
         <CardContent>
-          <div className="flex flex-wrap gap-inner" role="group" aria-label="Standby days">
-            {days.map((d) => (
-              <button
-                key={d}
-                type="button"
-                aria-pressed={dates.includes(d)}
-                disabled={a.setStandby.isPending}
-                onClick={() => toggle(d)}
-                className={cn(
-                  "rounded-control border px-2.5 py-1 text-xs tabular-nums transition-colors",
-                  dates.includes(d) ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted",
-                )}
-              >
-                {fmt(d)}
-              </button>
+          <div className="grid grid-cols-7 gap-1" role="group" aria-label="Standby days, next two weeks">
+            {days.slice(0, 7).map((d) => (
+              <div key={`h-${d}`} aria-hidden className="text-muted-foreground text-center text-xs font-medium">
+                {at(d).toLocaleDateString("en-US", { weekday: "narrow", timeZone: "UTC" })}
+              </div>
             ))}
+            {days.map((d) => {
+              const on = dates.includes(d);
+              const working = busy.has(d);
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  aria-pressed={on}
+                  aria-label={`${fmt(d)}${working ? ", you're working" : ""}`}
+                  disabled={a.setStandby.isPending}
+                  onClick={() => toggle(d)}
+                  className={cn(
+                    "flex aspect-square min-h-11 flex-col items-center justify-center rounded-control border text-sm tabular-nums transition-colors duration-fast",
+                    on ? "border-brand bg-brand text-brand-foreground" : "hover:bg-accent",
+                    working && !on && "text-muted-foreground",
+                  )}
+                >
+                  {at(d).getUTCDate()}
+                  {working && <span aria-hidden className={cn("mt-0.5 size-1 rounded-pill", on ? "bg-brand-foreground" : "bg-muted-foreground")} />}
+                </button>
+              );
+            })}
           </div>
+          <p className="text-muted-foreground mt-2 text-xs">A dot marks a day you're already working.</p>
           {a.setStandby.error && <p className="text-destructive mt-2 text-xs">{coverageError(a.setStandby.error)}</p>}
-          {a.setStandby.isSuccess && !a.setStandby.isPending && <p className="text-muted-foreground mt-2 text-xs">Saved.</p>}
+          {a.setStandby.isSuccess && !a.setStandby.isPending && (
+            <p role="status" className="text-muted-foreground mt-2 text-xs">
+              Saved.
+            </p>
+          )}
         </CardContent>
       )}
     </Card>
@@ -234,26 +258,27 @@ function StandbyCard() {
 
 // ---- Actions on one of my Shifts ------------------------------------------
 
-export function ShiftCoverageActions({ shift: s }: { shift: PortalShift }) {
+/** Which coverage tools are on for my shifts (call-outs today and tomorrow, swaps). */
+export function useShiftCoverage(s: PortalShift) {
   const features = usePortalCoverageFeatures();
-  const [dialog, setDialog] = useState<"call-out" | "swap" | null>(null);
-  if (s.status !== "assigned" || s.timeOff || s.postedAt || !features.data) return null;
-  const today = todayLocal();
-  const soon = shiftDate(s) <= addDays(today, 1);
+  const ok = s.status === "assigned" && !s.timeOff && !s.postedAt && !!features.data;
+  return {
+    callOut: ok && !!features.data?.callOuts && shiftDate(s) <= addDays(todayLocal(), 1),
+    swap: ok && !!features.data?.swaps,
+  };
+}
+
+/** "I can't make it" on today's or tomorrow's shift (PRT12: a confirm step names the consequence). */
+export function CallOutButton({ shift: s }: { shift: PortalShift }) {
+  const can = useShiftCoverage(s);
+  const [open, setOpen] = useState(false);
+  if (!can.callOut) return null;
   return (
     <>
-      {features.data.callOuts && soon && (
-        <Button size="sm" variant="outline" className="text-destructive" onClick={() => setDialog("call-out")}>
-          <PhoneOff /> I can't make it
-        </Button>
-      )}
-      {features.data.swaps && (
-        <Button size="sm" variant="ghost" onClick={() => setDialog("swap")}>
-          <ArrowLeftRight /> Swap
-        </Button>
-      )}
-      {dialog === "call-out" && <CallOutDialog shift={s} onClose={() => setDialog(null)} />}
-      {dialog === "swap" && <SwapDialog shift={s} onClose={() => setDialog(null)} />}
+      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+        <PhoneOff /> I can't make it
+      </Button>
+      {open && <CallOutDialog shift={s} onClose={() => setOpen(false)} />}
     </>
   );
 }
@@ -261,13 +286,17 @@ export function ShiftCoverageActions({ shift: s }: { shift: PortalShift }) {
 function CallOutDialog({ shift: s, onClose }: { shift: PortalShift; onClose: () => void }) {
   const a = usePortalCoverageActions();
   const toast = useToast();
+  const onFile = useOnFile();
   const [reason, setReason] = useState("");
+  const [step, setStep] = useState<"reason" | "confirm">("reason");
+  const chiefs = onFile.data?.chiefContacts ?? (onFile.data?.chiefs ?? []).map((name) => ({ name, phone: null }));
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()} className="sm:max-w-md">
       <form
         className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault();
+          if (step === "reason") return setStep("confirm");
           a.callOut.mutate(
             { shiftId: s.id, reason: reason.trim() || undefined },
             {
@@ -280,30 +309,78 @@ function CallOutDialog({ shift: s, onClose }: { shift: PortalShift; onClose: () 
         }}
       >
         <DialogHeader>
-          <DialogTitle>Can't make it?</DialogTitle>
+          <DialogTitle>{step === "reason" ? "Can't make it?" : "Call out of this shift?"}</DialogTitle>
           <DialogDescription>
-            {formatShiftWhen(s)} · {s.providerName}. We'll tell your chief scribe right away. Please let the provider know too. Your shifts that day are posted once your chief approves.
+            {formatShiftWhen(s)} · {s.providerName}, {s.siteName}
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-1">
-          <Label htmlFor={`co-${s.id}`}>Reason (optional)</Label>
-          <Textarea id={`co-${s.id}`} maxLength={300} rows={2} placeholder="e.g. car trouble. No health details, please." value={reason} onChange={(e) => setReason(e.target.value)} />
-        </div>
+        {step === "reason" ? (
+          <div className="space-y-1">
+            <Label htmlFor={`co-${s.id}`}>Reason (optional)</Label>
+            <Textarea id={`co-${s.id}`} maxLength={300} rows={2} placeholder="e.g. car trouble. No health details, please." value={reason} onChange={(e) => setReason(e.target.value)} />
+          </div>
+        ) : (
+          <dl className="space-y-2 text-sm">
+            <div>
+              <dt className="font-medium">Who Roster tells right away</dt>
+              <dd className="text-muted-foreground">
+                {chiefs.length ? (
+                  <ul className="space-y-1">
+                    {chiefs.map((c) => (
+                      <li key={c.name} className="flex flex-wrap items-center gap-x-stack">
+                        {c.name}, your chief scribe
+                        {c.phone && (
+                          <a href={`tel:${c.phone}`} className="text-link inline-flex items-center gap-1 tabular-nums">
+                            <Phone className="size-3.5" aria-hidden /> {c.phone}
+                          </a>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  "Your chief scribe"
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt className="font-medium">Who you tell</dt>
+              <dd className="text-muted-foreground">{s.providerName}. Roster doesn't contact the provider for you.</dd>
+            </div>
+            <div>
+              <dt className="font-medium">What happens next</dt>
+              <dd className="text-muted-foreground">You stay on the shift until your chief scribe approves. Then your shifts that day are posted as urgent.</dd>
+            </div>
+          </dl>
+        )}
         {a.callOut.error && (
           <Alert variant="destructive">
             <AlertDescription>{coverageError(a.callOut.error)}</AlertDescription>
           </Alert>
         )}
         <DialogFooter>
-          <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button type="submit" variant="destructive" loading={a.callOut.isPending}>Call out</Button>
+          {step === "reason" ? (
+            <Button type="button" variant="ghost" onClick={onClose}>
+              Cancel
+            </Button>
+          ) : (
+            <Button type="button" variant="ghost" onClick={() => setStep("reason")}>
+              <ArrowLeft /> Back
+            </Button>
+          )}
+          {step === "reason" ? (
+            <Button type="submit">Next</Button>
+          ) : (
+            <Button type="submit" variant="destructive" loading={a.callOut.isPending}>
+              Call out
+            </Button>
+          )}
         </DialogFooter>
       </form>
     </Dialog>
   );
 }
 
-function SwapDialog({ shift: s, onClose }: { shift: PortalShift; onClose: () => void }) {
+export function SwapDialog({ shift: s, onClose }: { shift: PortalShift; onClose: () => void }) {
   const q = useSwapOptions(s.id);
   const a = usePortalCoverageActions();
   const toast = useToast();

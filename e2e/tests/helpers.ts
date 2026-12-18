@@ -28,17 +28,17 @@ export async function closeTour(page: Page) {
   await expect(skip).toBeHidden();
 }
 
-/** Closes the What's new panel (PLA6) if it opens for this person, so it does not cover the page. */
+/** Closes the What's new banner (PLA6, POR3) if it shows for this person, so screenshots start clean. */
 export async function closeWhatsNew(page: Page) {
-  const gotIt = page.getByRole("button", { name: "Got it" });
+  const close = page.getByRole("button", { name: "Close what's new" });
   try {
-    await gotIt.waitFor({ state: "visible", timeout: 3000 });
+    await close.waitFor({ state: "visible", timeout: 3000 });
   } catch {
     return;
   }
   await expectAccessible(page);
-  await gotIt.click();
-  await expect(gotIt).toBeHidden();
+  await close.click();
+  await expect(close).toBeHidden();
 }
 
 /** Fails on serious or critical WCAG 2.2 AA problems on the current page (PLA4). */

@@ -345,8 +345,9 @@ function Composer({ channel, variant }: { channel: ChatChannelView; variant: Var
   const error =
     patientInfoMessage(send.error) ??
     (send.error instanceof ApiError && send.error.status === 409 ? t("That shift can't be shared any more.") : send.error ? t("Couldn't send. Check your connection and try again.") : null);
-  // Above the admin app's phone tab bar; the portal has none.
-  const bottom = variant === "admin" ? "bottom-[calc(3.5rem+env(safe-area-inset-bottom))] md:bottom-0" : "bottom-0";
+  // Above the phone tab bar: both shells have one (the portal's shows below 40rem, POR1).
+  const bottom =
+    variant === "admin" ? "bottom-[calc(3.5rem+env(safe-area-inset-bottom))] md:bottom-0" : "bottom-[calc(3.5rem+env(safe-area-inset-bottom))] sm:bottom-0";
 
   if (!channel.canPost) {
     return (
@@ -361,7 +362,7 @@ function Composer({ channel, variant }: { channel: ChatChannelView; variant: Var
     send.mutate({ body }, { onSuccess: () => setText("") });
   };
   return (
-    <div className={cn("bg-background/95 supports-[backdrop-filter]:bg-background/80 sticky -mx-4 space-y-2 border-t px-4 pt-2 pb-2 backdrop-blur sm:mx-0 sm:px-0", bottom)}>
+    <div data-composer className={cn("bg-background/95 supports-[backdrop-filter]:bg-background/80 sticky -mx-4 space-y-2 border-t px-4 pt-2 pb-2 backdrop-blur sm:mx-0 sm:px-0", bottom)}>
       {findings.length > 0 && <NoPatientInfo value={text} />}
       {error && (
         <Alert variant="destructive">
