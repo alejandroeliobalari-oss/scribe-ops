@@ -34,7 +34,7 @@ export function WhatsNew() {
   return (
     <aside
       aria-labelledby="whats-new-title"
-      className="bg-card fixed inset-x-4 bottom-20 z-dialog max-h-[calc(100svh-7rem)] overflow-y-auto md:inset-x-auto md:right-4 md:w-96 rounded-card border p-4 shadow-lg md:bottom-4"
+      className="bg-card fixed inset-x-4 bottom-20 z-dialog max-h-[calc(100svh-7rem)] overflow-y-auto md:inset-x-auto md:right-4 md:w-96 rounded-card border p-4 shadow-modal md:bottom-4"
       onKeyDown={(e) => e.key === "Escape" && close()}
     >
       <div className="flex items-start justify-between gap-stack">

@@ -1845,7 +1845,12 @@ export const chatReads = sqliteTable(
     channelId: text("channel_id").notNull().references(() => chatChannels.id, { onDelete: "cascade" }),
     userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
     lastReadAt: text("last_read_at"),
+    /** Snoozed with no end ("Always"). */
     muted: integer("muted", { mode: "boolean" }).notNull().default(false),
+    /** Snoozed until this time (ISO); alerts come back by themselves after it (inbox #53). */
+    snoozedUntil: text("snoozed_until"),
+    /** While snoozed, an @mention of this person still alerts them. */
+    mentionsThrough: integer("mentions_through", { mode: "boolean" }).notNull().default(true),
     /** Set when an alert went out; cleared when they open the channel. One alert per channel until then. */
     alertPending: integer("alert_pending", { mode: "boolean" }).notNull().default(false),
   },

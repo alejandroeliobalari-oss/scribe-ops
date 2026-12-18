@@ -165,4 +165,68 @@ describe("chat", () => {
     expect(res.json.shift).toMatchObject({ state: "posted", postedByName: "Taylor Kim", mine: true });
     expect((await call("sam", "POST", `/portal/chat/channels/${main.id}/messages`, { shiftId: "shf_kim" })).status).toBe(409);
   });
+
+  it("snoozes a chat for a while, lets @mentions through, and wakes up by itself (inbox #53)", async () => {
+    const ann = (await channels("senior")).find((c) => c.kind === "announcements")!;
+    const annAlerts = async () => (await chatNotes("usr_kim")).filter((n) => n.title.startsWith("Announcement")).length;
+    const mentions = async () =>
+      (await t.DB.prepare("SELECT title FROM notifications WHERE user_id = 'usr_kim' AND kind = 'mention'").all<{ title: string }>()).results.length;
+    const view = async () => (await call("kim", "GET", "/portal/chat/channels")).json.find((c: { id: string }) => c.id === ann.id);
+
+    expect((await call("kim", "PUT", `/portal/chat/channels/${ann.id}/mute`, { snooze: "8h" })).status).toBe(200);
+    const snoozed = await view();
+    expect(snoozed).toMatchObject({ muted: true, mentionsThrough: true });
+    const hours = (Date.parse(snoozed.snoozedUntil) - Date.now()) / 3_600_000;
+    expect(hours).toBeGreaterThan(7.9);
+    expect(hours).toBeLessThanOrEqual(8);
+
+    const before = await annAlerts();
+    await call("north", "POST", `/chat/channels/${ann.id}/messages`, { body: "Parking lot closed today" });
+    expect(await annAlerts()).toBe(before);
+
+    // Scribes can be @mentioned in chat, and a mention comes through the snooze.
+    const people = (await call("sam", "GET", `/portal/chat/channels/${ann.id}/mentionable`)).json as { name: string }[];
+    expect(people.map((p) => p.name)).toEqual(expect.arrayContaining(["Taylor Kim", "Chief North"]));
+    expect(people.map((p) => p.name)).not.toContain("Sam Rivera");
+    await call("north", "POST", `/chat/channels/${ann.id}/messages`, { body: "@Taylor Kim can you cover the front desk?" });
+    expect(await mentions()).toBe(1);
+    expect(await annAlerts()).toBe(before);
+
+    // "Still alert me when I'm @mentioned" off: a mention stays quiet too.
+    await call("kim", "PUT", `/portal/chat/channels/${ann.id}/mute`, { mentions: false });
+    expect(await view()).toMatchObject({ muted: true, mentionsThrough: false });
+    await call("north", "POST", `/chat/channels/${ann.id}/messages`, { body: "@Taylor Kim one more thing" });
+    expect(await mentions()).toBe(1);
+
+    // When the time runs out, alerts are back on with no job.
+    await t.DB.prepare("UPDATE chat_reads SET snoozed_until = ? WHERE user_id = 'usr_kim' AND channel_id = ?").bind(new Date(Date.now() - 60_000).toISOString(), ann.id).run();
+    expect(await view()).toMatchObject({ muted: false, snoozedUntil: null });
+    await call("north", "POST", `/chat/channels/${ann.id}/messages`, { body: "Party moved to 5 PM" });
+    expect(await annAlerts()).toBe(before + 1);
+
+    // "Always", the older { muted } form, and turning alerts back on.
+    await call("kim", "PUT", `/portal/chat/channels/${ann.id}/mute`, { snooze: "always" });
+    expect(await view()).toMatchObject({ muted: true, snoozedUntil: null });
+    await call("kim", "PUT", `/portal/chat/channels/${ann.id}/mute`, { muted: false });
+    expect(await view()).toMatchObject({ muted: false });
+    expect((await call("kim", "PUT", `/portal/chat/channels/${ann.id}/mute`, {})).status).toBe(400);
+    await call("kim", "PUT", `/portal/chat/channels/${ann.id}/mute`, { mentions: true });
+  });
+
+  it("snoozes every chat at once, keeping chats snoozed for good (inbox #53)", async () => {
+    const list = async () => (await call("sam", "GET", "/portal/chat/channels")).json as { id: string; kind: string; muted: boolean; snoozedUntil: string | null }[];
+    const main = (await list()).find((c) => c.kind === "everyone")!;
+    await call("sam", "PUT", `/portal/chat/channels/${main.id}/mute`, { snooze: "always" });
+    const res = await call("sam", "PUT", "/portal/chat/snooze-all", { snooze: "1h" });
+    expect(res.status).toBe(200);
+    const after = await list();
+    expect(after.every((c) => c.muted)).toBe(true);
+    expect(after.find((c) => c.id === main.id)!.snoozedUntil).toBeNull();
+    expect(after.filter((c) => c.id !== main.id).every((c) => c.snoozedUntil)).toBe(true);
+    await call("sam", "PUT", "/portal/chat/snooze-all", { snooze: "off" });
+    const off = await list();
+    expect(off.find((c) => c.id === main.id)!.muted).toBe(true);
+    expect(off.filter((c) => c.id !== main.id).every((c) => !c.muted)).toBe(true);
+    expect((await call("sam", "PUT", "/portal/chat/snooze-all", { snooze: "always" })).status).toBe(400);
+  });
 });

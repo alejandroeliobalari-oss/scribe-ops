@@ -11,6 +11,7 @@ import type {
   ChatMessageView,
   ChatPerson,
   ChatShareableShift,
+  ChatSnooze,
 } from "@scribe-ops/shared";
 import { api, del, get, patch, post } from "@/lib/api";
 import { useMe } from "@/lib/auth";
@@ -69,6 +70,17 @@ export function usePeople(q: string, enabled: boolean) {
   return useQuery({ queryKey: ["chat", "people", q], queryFn: () => get<ChatPerson[]>(`${base}/people?q=${encodeURIComponent(q)}`), enabled, staleTime: 60_000 });
 }
 
+/** Everyone who can be @mentioned in this chat, Scribes included (inbox #53). */
+export function useChatMentionable(channelId: string, enabled: boolean) {
+  const base = useChatBase();
+  return useQuery({
+    queryKey: ["chat", "mentionable", channelId],
+    queryFn: () => get<{ userId: string; name: string }[]>(`${base}/channels/${channelId}/mentionable`),
+    enabled,
+    staleTime: 5 * 60_000,
+  });
+}
+
 export function useChatActions(channelId?: string) {
   const base = useChatBase();
   const qc = useQueryClient();
@@ -82,8 +94,15 @@ export function useChatActions(channelId?: string) {
       mutationFn: (id: string) => post(`${base}/channels/${id}/read`),
       onSuccess: () => qc.invalidateQueries({ queryKey: chatKeys.channels }),
     }),
+    /** Snooze a chat's alerts (inbox #53): { snooze?, mentions? }. */
     mute: useMutation({
-      mutationFn: (v: { id: string; muted: boolean }) => api(`${base}/channels/${v.id}/mute`, { method: "PUT", body: JSON.stringify({ muted: v.muted }) }),
+      mutationFn: (v: { id: string; snooze?: ChatSnooze; mentions?: boolean }) =>
+        api(`${base}/channels/${v.id}/mute`, { method: "PUT", body: JSON.stringify({ snooze: v.snooze, mentions: v.mentions }) }),
+      onSuccess: refresh,
+    }),
+    /** Snooze every chat at once (inbox #53). */
+    snoozeAll: useMutation({
+      mutationFn: (snooze: "1h" | "8h" | "24h" | "off") => api(`${base}/snooze-all`, { method: "PUT", body: JSON.stringify({ snooze }) }),
       onSuccess: refresh,
     }),
     pin: useMutation({

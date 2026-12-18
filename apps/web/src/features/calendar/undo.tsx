@@ -70,7 +70,7 @@ export function UndoProvider({ children }: { children: React.ReactNode }) {
       {children}
       {pending && (
         <div className="pointer-events-none fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-dialog flex justify-center px-4 md:bottom-6">
-          <div role="status" className="bg-foreground text-background pointer-events-auto flex items-center gap-stack rounded-card py-1.5 pr-1.5 pl-4 text-sm shadow-lg">
+          <div role="status" className="bg-foreground text-background pointer-events-auto flex items-center gap-stack rounded-card py-1.5 pr-1.5 pl-4 text-sm shadow-modal">
             <span>{pending.message}</span>
             <Button size="sm" variant="secondary" loading={busy} onClick={() => void run()} title="Undo (Ctrl+Z)">
               <Undo2 /> Undo

@@ -44,7 +44,12 @@ export const ChatChannelView = z.object({
   canModerate: z.boolean(),
   /** Unread messages from other people (capped at 99). */
   unread: z.number(),
+  /** Alerts are snoozed right now (for a while, or "Always"). */
   muted: z.boolean(),
+  /** When the snooze ends; null while not snoozed or snoozed "Always" (inbox #53). */
+  snoozedUntil: z.string().nullable(),
+  /** While snoozed, an @mention still alerts. */
+  mentionsThrough: z.boolean(),
   lastMessage: z.object({ preview: z.string(), authorName: z.string(), at: z.string() }).nullable(),
 });
 export type ChatChannelView = z.infer<typeof ChatChannelView>;
@@ -117,7 +122,37 @@ export type ChatChannelInput = z.infer<typeof ChatChannelInput>;
 export const ChatPinInput = z.object({ pinned: z.boolean() });
 
 export const ChatDirectInput = z.object({ userId: id });
-export const ChatMuteInput = z.object({ muted: z.boolean() });
+/** How long to snooze a chat's alerts (inbox #53). "off" turns alerts back on. */
+export const CHAT_SNOOZES = ["1h", "8h", "24h", "always", "off"] as const;
+export const ChatSnooze = z.enum(CHAT_SNOOZES);
+export type ChatSnooze = z.infer<typeof ChatSnooze>;
+const SNOOZE_HOURS: Record<"1h" | "8h" | "24h", number> = { "1h": 1, "8h": 8, "24h": 24 };
+
+/**
+ * Snooze a chat: { snooze, mentions? }. The older { muted } form still works (true = "always").
+ * mentions: whether an @mention still alerts while snoozed (default: keep what it was, else on).
+ */
+export const ChatMuteInput = z
+  .object({ muted: z.boolean().optional(), snooze: ChatSnooze.optional(), mentions: z.boolean().optional() })
+  .refine((v) => v.muted !== undefined || v.snooze !== undefined || v.mentions !== undefined, "Nothing to change");
+export type ChatMuteInput = z.infer<typeof ChatMuteInput>;
+
+/** Snooze every chat at once (inbox #53). Chats snoozed "Always" stay that way; "off" ends timed snoozes only. */
+export const ChatSnoozeAllInput = z.object({ snooze: z.enum(["1h", "8h", "24h", "off"]) });
+export type ChatSnoozeAllInput = z.infer<typeof ChatSnoozeAllInput>;
+
+/** The stored snooze for a choice: { muted, snoozedUntil }. */
+export function snoozeFields(snooze: ChatSnooze, now: Date = new Date()): { muted: boolean; snoozedUntil: string | null } {
+  if (snooze === "always") return { muted: true, snoozedUntil: null };
+  if (snooze === "off") return { muted: false, snoozedUntil: null };
+  return { muted: false, snoozedUntil: new Date(now.getTime() + SNOOZE_HOURS[snooze] * 3_600_000).toISOString() };
+}
+
+/** Is a chat snoozed at this moment? A snooze that has run out counts as off. */
+export function isSnoozed(r: { muted: boolean; snoozedUntil: string | null } | undefined, now: Date = new Date()): boolean {
+  if (!r) return false;
+  return r.muted || (!!r.snoozedUntil && r.snoozedUntil > now.toISOString());
+}
 
 /** Someone the user can start a direct message with. */
 export const ChatPerson = z.object({ userId: id, name: z.string(), role: z.string() });

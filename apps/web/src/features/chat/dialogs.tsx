@@ -3,7 +3,7 @@ import { useId, useState } from "react";
 import { useNavigate } from "react-router";
 import { CalendarPlus, Pin, Search } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import type { ChatChannelView, ClientsPage } from "@scribe-ops/shared";
+import type { ChatChannelView, ChatSnooze, ClientsPage } from "@scribe-ops/shared";
 import { NativeSelect } from "@/components/ui/native-select";
 import { get } from "@/lib/api";
 import { NoPatientInfo } from "@/components/no-patient-info";
@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
-import { fmtShiftWhen, useLocale, useT } from "@/lib/i18n";
+import { fmtShiftWhen, intlLocale, useLocale, useT } from "@/lib/i18n";
 import { patientInfoMessage } from "@/lib/patient-info";
 import { useChatActions, usePeople, usePinned, useShareable } from "./api";
 import { MessageText } from "./message";
@@ -267,6 +267,132 @@ export function PinnedDialog({ channel, open, onOpenChange }: { channel: ChatCha
         ))}
       </div>
       <DialogFooter>
+        <Button variant="outline" onClick={() => onOpenChange(false)}>
+          {t("Close")}
+        </Button>
+      </DialogFooter>
+    </Dialog>
+  );
+}
+
+const SNOOZE_CHOICES: { snooze: Exclude<ChatSnooze, "off">; label: string }[] = [
+  { snooze: "1h", label: "1 hour" },
+  { snooze: "8h", label: "8 hours" },
+  { snooze: "24h", label: "24 hours" },
+  { snooze: "always", label: "Always (until I turn alerts back on)" },
+];
+
+/** "Snoozed until 3:40 PM" / "Snoozed until Fri 9:15 AM" / "Snoozed". */
+export function snoozeLabel(c: Pick<ChatChannelView, "muted" | "snoozedUntil">, locale: string, now: Date = new Date()): string | null {
+  if (!c.muted) return null;
+  if (!c.snoozedUntil) return "Snoozed";
+  const end = new Date(c.snoozedUntil);
+  const sameDay = end.toDateString() === now.toDateString();
+  const time = end.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" });
+  return `Snoozed until ${sameDay ? time : `${end.toLocaleDateString(locale, { weekday: "short" })} ${time}`}`;
+}
+
+/** "3:40 PM" today, else "Fri", for the chat list. */
+export function snoozeUntilShort(iso: string, locale: string, now: Date = new Date()): string {
+  const end = new Date(iso);
+  return end.toDateString() === now.toDateString() ? end.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" }) : end.toLocaleDateString(locale, { weekday: "short" });
+}
+
+/** Snooze a chat's alerts for a while or for good; @mentions can still come through (inbox #53). */
+export function SnoozeDialog({ channel, open, onOpenChange }: { channel: ChatChannelView; open: boolean; onOpenChange: (o: boolean) => void }) {
+  const t = useT();
+  const locale = useLocale();
+  const titleId = useId();
+  const actions = useChatActions(channel.id);
+  const mute = actions.mute;
+  const status = snoozeLabel(channel, intlLocale(locale));
+  const choose = (snooze: ChatSnooze) => mute.mutate({ id: channel.id, snooze }, { onSuccess: () => onOpenChange(false) });
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange} aria-labelledby={titleId}>
+      <DialogHeader>
+        <DialogTitle id={titleId}>{t("Snooze alerts")}</DialogTitle>
+        <DialogDescription>
+          {status ? t(status) : t("No alerts for new messages in {name}. Unread counts still go up.", { name: channel.name })}
+        </DialogDescription>
+      </DialogHeader>
+      {channel.kind === "announcements" && <p className="text-muted-foreground text-xs">{t("Announcements may be urgent.")}</p>}
+      <div className="grid gap-stack" role="group" aria-label={t("Snooze for")}>
+        {SNOOZE_CHOICES.map((o) => (
+          <Button
+            key={o.snooze}
+            variant="outline"
+            className="h-11 justify-start"
+            onClick={() => choose(o.snooze)}
+            loading={mute.isPending && mute.variables?.snooze === o.snooze}
+            disabled={mute.isPending}
+          >
+            {t(o.label)}
+          </Button>
+        ))}
+      </div>
+      {channel.kind !== "direct" && (
+        <div className="flex min-h-11 items-center justify-between gap-stack rounded-control border px-3 py-2">
+          <Label htmlFor={`${titleId}-mentions`} className="text-sm font-normal">
+            {t("Still alert me when I'm @mentioned")}
+          </Label>
+          <Switch
+            id={`${titleId}-mentions`}
+            checked={channel.mentionsThrough}
+            onCheckedChange={(v) => mute.mutate({ id: channel.id, mentions: v })}
+            disabled={mute.isPending}
+          />
+        </div>
+      )}
+      {mute.isError && (
+        <Alert variant="destructive">
+          <AlertDescription>{t("Couldn't save. Check your connection and try again.")}</AlertDescription>
+        </Alert>
+      )}
+      <DialogFooter>
+        {channel.muted && (
+          <Button variant="secondary" onClick={() => choose("off")} disabled={mute.isPending}>
+            {t("Turn alerts back on")}
+          </Button>
+        )}
+        <Button variant="outline" onClick={() => onOpenChange(false)}>
+          {t("Close")}
+        </Button>
+      </DialogFooter>
+    </Dialog>
+  );
+}
+
+/** Snooze every chat for a while from the chat list; @mentions still alert where that's on (inbox #53). */
+export function SnoozeAllDialog({ channels, open, onOpenChange }: { channels: ChatChannelView[]; open: boolean; onOpenChange: (o: boolean) => void }) {
+  const t = useT();
+  const titleId = useId();
+  const snoozeAll = useChatActions().snoozeAll;
+  const timed = channels.some((c) => c.muted && c.snoozedUntil);
+  const choose = (snooze: "1h" | "8h" | "24h" | "off") => snoozeAll.mutate(snooze, { onSuccess: () => onOpenChange(false) });
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange} aria-labelledby={titleId}>
+      <DialogHeader>
+        <DialogTitle id={titleId}>{t("Snooze all chats")}</DialogTitle>
+        <DialogDescription>{t("No alerts for new messages in any chat. @mentions still alert you, and chats you snoozed for good stay snoozed.")}</DialogDescription>
+      </DialogHeader>
+      <div className="grid gap-stack" role="group" aria-label={t("Snooze all for")}>
+        {(["1h", "8h", "24h"] as const).map((s) => (
+          <Button key={s} variant="outline" className="h-11 justify-start" onClick={() => choose(s)} loading={snoozeAll.isPending && snoozeAll.variables === s} disabled={snoozeAll.isPending}>
+            {t(SNOOZE_CHOICES.find((o) => o.snooze === s)!.label)}
+          </Button>
+        ))}
+      </div>
+      {snoozeAll.isError && (
+        <Alert variant="destructive">
+          <AlertDescription>{t("Couldn't save. Check your connection and try again.")}</AlertDescription>
+        </Alert>
+      )}
+      <DialogFooter>
+        {timed && (
+          <Button variant="secondary" onClick={() => choose("off")} disabled={snoozeAll.isPending}>
+            {t("Turn alerts back on")}
+          </Button>
+        )}
         <Button variant="outline" onClick={() => onOpenChange(false)}>
           {t("Close")}
         </Button>

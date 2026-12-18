@@ -12,6 +12,7 @@ import {
   CHAT_PAGE_SIZE,
   siteInClientScope,
   chatAccess,
+  isSnoozed,
   chatPreview,
   isManager,
   ROLE_LABELS,
@@ -215,7 +216,7 @@ export async function listChannels(d: DB, u: SessionUser): Promise<ChatChannelVi
         canPost: access.post,
         canModerate: access.moderate,
         unread: unread[ids.indexOf(row.id)] ?? 0,
-        muted: readOf.get(row.id)?.muted ?? false,
+        ...snoozeView(readOf.get(row.id)),
         lastMessage: row.lastMessageAt ? { preview: row.lastMessagePreview ?? "", authorName: row.lastMessageAuthor ?? "", at: row.lastMessageAt } : null,
       };
     });
@@ -434,7 +435,8 @@ async function alert(env: Bindings, orgId: string, channel: ChannelRow, author: 
   let to = (await readersOf(d, orgId, channel)).filter((id) => id !== author.userId);
   if (!to.length) return;
   const mine = await chunked(to, (part) => d.select().from(reads).where(and(eq(reads.channelId, channel.id), inArray(reads.userId, part))));
-  const muted = new Set(mine.filter((r) => r.muted).map((r) => r.userId));
+  const now = new Date();
+  const muted = new Set(mine.filter((r) => isSnoozed(r, now)).map((r) => r.userId));
   to = to.filter((id) => !muted.has(id));
   if (channel.kind !== "announcements") {
     const pending = new Set(mine.filter((r) => r.alertPending).map((r) => r.userId));
@@ -465,6 +467,28 @@ async function alert(env: Bindings, orgId: string, channel: ChannelRow, author: 
         .onConflictDoUpdate({ target: [reads.channelId, reads.userId], set: { alertPending: true } });
     }
   }
+}
+
+/** A person's snooze as the chat list shows it. A snooze that ran out shows as off. */
+export function snoozeView(r: { muted: boolean; snoozedUntil: string | null; mentionsThrough: boolean } | undefined, now: Date = new Date()) {
+  const on = isSnoozed(r, now);
+  return { muted: on, snoozedUntil: on && !r!.muted ? r!.snoozedUntil : null, mentionsThrough: r?.mentionsThrough ?? true };
+}
+
+/**
+ * Who can be @mentioned in a channel: everyone who reads it, Scribes included (inbox #53).
+ * Leaves out readers who snoozed it and turned "Still alert me when @mentioned" off.
+ */
+export async function chatMentionables(d: DB, orgId: string, channel: ChannelRow): Promise<{ people: { userId: string; name: string; role: string }[]; quiet: Set<string> }> {
+  const ids = await readersOf(d, orgId, channel);
+  if (!ids.length) return { people: [], quiet: new Set() };
+  const [people, mine] = await Promise.all([
+    chunked(ids, (part) => d.select({ userId: schema.users.id, name: schema.users.name, role: schema.users.role }).from(schema.users).where(inArray(schema.users.id, part))),
+    chunked(ids, (part) => d.select().from(reads).where(and(eq(reads.channelId, channel.id), inArray(reads.userId, part)))),
+  ]);
+  const now = new Date();
+  const quiet = new Set(mine.filter((r) => isSnoozed(r, now) && !r.mentionsThrough).map((r) => r.userId));
+  return { people: people.sort((a, b) => a.name.localeCompare(b.name)), quiet };
 }
 
 function split<T>(xs: T[], n: number): T[][] {

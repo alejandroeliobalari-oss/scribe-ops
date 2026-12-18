@@ -8,7 +8,9 @@
  *   GET    /channels/:id/messages        ?before= for older; oldest first
  *   POST   /channels/:id/messages        { body?, shiftId? }
  *   POST   /channels/:id/read            I've read up to now
- *   PUT    /channels/:id/mute            { muted }
+ *   PUT    /channels/:id/mute            { snooze: 1h|8h|24h|always|off, mentions? } (or the older { muted })
+ *   GET    /channels/:id/mentionable     who can be @mentioned here (everyone reading it)
+ *   PUT    /snooze-all                   { snooze: 1h|8h|24h|off } every chat I can see ("Always" ones stay)
  *   GET    /channels/:id/pinned          pinned messages
  *   GET    /channels/:id/shareable       shifts I may post as a card here
  *   PUT    /messages/:id/pin             managers who look after the channel: { pinned }
@@ -27,7 +29,9 @@ import {
   ChatMessageInput,
   ChatMuteInput,
   ChatPinInput,
+  ChatSnoozeAllInput,
   isManager,
+  snoozeFields,
   type ChatMessagesPage,
 } from "@scribe-ops/shared";
 import { requireUser } from "../auth/session";
@@ -37,11 +41,12 @@ import { emitLive } from "../live/hub";
 import { requireFlag } from "../ops/flags";
 import { setActivity } from "../activity/middleware";
 import { assertNoPatientInfo } from "../notifications/guard";
-import { managersReadingChannel, recordMentions } from "../manager-ai/mentions";
+import { recordMentions } from "../manager-ai/mentions";
 import type { AppEnv } from "../env";
 import { clientScopeOf } from "../clients/wall";
 import {
   channelFor,
+  chatMentionables,
   directChannel,
   listChannels,
   markRead,
@@ -145,11 +150,14 @@ export const chatRoutes = new Hono<AppEnv>()
     }
     const author = { userId: u.userId, name: u.name, role: isManager(u.role) ? ("manager" as const) : ("scribe" as const) };
     const row = await postMessage(c.env, c.executionCtx, u.orgId, found.channel, author, input);
-    // Mention a manager (COM5, docs/adr/0031): only managers who can read this channel are told.
+    // Mentions (COM5, docs/adr/0031; anyone reading the channel since inbox #53). A mention alerts
+    // even while the chat is snoozed, unless that person turned "Still alert me" off.
     if (row && input.body?.includes("@")) {
       const channel = found.channel;
+      const { people, quiet } = await chatMentionables(d, u.orgId, channel);
       c.executionCtx.waitUntil(
         recordMentions(c.env, {
+          people,
           orgId: u.orgId,
           by: { userId: u.userId, name: u.name },
           where: "chat",
@@ -158,7 +166,7 @@ export const chatRoutes = new Hono<AppEnv>()
           text: input.body,
           link: `/chat/${channel.id}`,
           place: channel.kind === "direct" ? "a direct message" : `#${channel.name}`,
-          canSee: (ids) => managersReadingChannel(d, channel, ids),
+          canSee: async (ids) => new Set(ids.filter((id) => !quiet.has(id) && people.some((p) => p.userId === id))),
         }),
       );
     }
@@ -187,12 +195,38 @@ export const chatRoutes = new Hono<AppEnv>()
     const d = db(c.env.DB);
     const found = await channelFor(d, u, c.req.param("id"));
     if (!found) return notFound(c);
-    const { muted } = ChatMuteInput.parse(await c.req.json());
+    const input = ChatMuteInput.parse(await c.req.json());
+    const snooze = input.snooze ?? (input.muted === undefined ? undefined : input.muted ? "always" : "off");
+    const set = {
+      ...(snooze ? snoozeFields(snooze) : {}),
+      ...(input.mentions === undefined ? {} : { mentionsThrough: input.mentions }),
+    };
     await d
       .insert(schema.chatReads)
-      .values({ channelId: found.channel.id, userId: u.userId, muted })
-      .onConflictDoUpdate({ target: [schema.chatReads.channelId, schema.chatReads.userId], set: { muted } });
+      .values({ channelId: found.channel.id, userId: u.userId, ...set })
+      .onConflictDoUpdate({ target: [schema.chatReads.channelId, schema.chatReads.userId], set });
     return c.json({ ok: true });
+  })
+  .put("/snooze-all", async (c) => {
+    const u = c.var.user;
+    const d = db(c.env.DB);
+    const { snooze } = ChatSnoozeAllInput.parse(await c.req.json());
+    const { snoozedUntil } = snoozeFields(snooze);
+    const ids = (await listChannels(d, u)).filter((ch) => !(ch.muted && !ch.snoozedUntil)).map((ch) => ch.id);
+    for (let i = 0; i < ids.length; i += 40) {
+      await d
+        .insert(schema.chatReads)
+        .values(ids.slice(i, i + 40).map((channelId) => ({ channelId, userId: u.userId, snoozedUntil })))
+        .onConflictDoUpdate({ target: [schema.chatReads.channelId, schema.chatReads.userId], set: { snoozedUntil } });
+    }
+    return c.json({ ok: true, channels: ids.length });
+  })
+  .get("/channels/:id/mentionable", async (c) => {
+    const d = db(c.env.DB);
+    const found = await channelFor(d, c.var.user, c.req.param("id"));
+    if (!found) return notFound(c);
+    const { people } = await chatMentionables(d, c.var.user.orgId, found.channel);
+    return c.json(people.filter((p) => p.userId !== c.var.user.userId).map((p) => ({ userId: p.userId, name: p.name })));
   })
   .get("/channels/:id/pinned", async (c) => {
     const d = db(c.env.DB);

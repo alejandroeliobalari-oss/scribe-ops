@@ -325,7 +325,7 @@ function WeeklyFill({ weeks }: { weeks: MetricsSummary["weekly"] }) {
                   </span>
                 )}
               </div>
-              <div className="bg-popover pointer-events-none absolute bottom-full left-1/2 z-sticky mb-1 hidden -translate-x-1/2 rounded-control border px-2 py-1 text-xs whitespace-nowrap shadow-sm group-hover:block">
+              <div className="bg-popover pointer-events-none absolute bottom-full left-1/2 z-sticky mb-1 hidden -translate-x-1/2 rounded-control border px-2 py-1 text-xs whitespace-nowrap shadow-raised group-hover:block">
                 <div className="font-medium">{Math.round(rate * 100)}%</div>
                 <div className="text-muted-foreground">
                   {formatDate(w.weekStart)} · {w.assigned}/{w.total}
