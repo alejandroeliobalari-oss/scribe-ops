@@ -137,6 +137,13 @@ export const ACTIONS: Record<string, Action> = {
   "POST /api/admin-tools/rules": ["admin.rule_add", "settings", "Added an automation rule"],
   "PATCH /api/admin-tools/rules/:id": ["admin.rule_toggle", "settings", "Turned an automation rule on or off"],
   "DELETE /api/admin-tools/rules/:id": ["admin.rule_remove", "settings", "Removed an automation rule"],
+  // Task rules (docs/adr/0037)
+  "POST /api/task-rules": ["task_rule.add", "settings", "Added a task rule"],
+  "PATCH /api/task-rules/:id": ["task_rule.edit", "settings", "Changed a task rule"],
+  "DELETE /api/task-rules/:id": ["task_rule.delete", "settings", "Deleted a task rule"],
+  "DELETE /api/task-rules/google": ["task_rule.inbox_disconnect", "settings", "Disconnected their Gmail from task rules"],
+  "PUT /api/task-rules/ai-watch": ["task_rule.ai_watch", "settings", "Turned AI watching their inbox on or off"],
+  "POST /api/task-rules/reorder": ["task_rule.reorder", "settings", "Reordered their task rules"],
   "POST /api/admin-tools/command": ["assistant.command", "suggestion", "Used the command bar"],
   "POST /api/admin-tools/view-as/:userId": ["admin.view_as", "session", "Started viewing as someone else"],
   "POST /api/admin-tools/delegations": ["admin.cover_add", "settings", "Set cover while away"],

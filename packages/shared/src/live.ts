@@ -19,6 +19,7 @@ export const LIVE_ENTITIES = [
   /** Sent/pending emails, the Google connection and Settings > Email. */
   "email",
   "task",
+  "task_rule",
   "suggestion",
   /** Google Sheet sources for the directories (Sheet sync). */
   "sheet_source",

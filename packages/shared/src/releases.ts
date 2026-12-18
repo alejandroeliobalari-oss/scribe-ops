@@ -14,6 +14,14 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-18.2",
+    title: "Task rules",
+    items: [
+      { for: "managers", text: "Tasks > Task rules: make your own rules that add a task when an email arrives (from a scribe, a provider or an address, with words you choose) or when something happens, like a call-out." },
+      { for: "managers", text: "Connect your Gmail in Settings > You so your email rules can read new mail. Roster only reads it and never keeps the email." },
+    ],
+  },
+  {
     id: "2026-12-18",
     title: "Snooze chats",
     items: [

@@ -273,7 +273,7 @@ export const Task = TaskInput.extend({
   id,
   orgId: id,
   status: z.enum(["open", "done", "dismissed"]),
-  source: z.enum(["manual", "email", "whatsapp", "change_request", "feedback"]),
+  source: z.enum(["manual", "email", "whatsapp", "change_request", "feedback", "rule"]),
   createdBy: id.nullable(),
   /** Who assigned it (a senior role). */
   assignedBy: id.nullable(),

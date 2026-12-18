@@ -3,6 +3,7 @@
  * Admin's token from google/token.ts (owned by the email workstream). Nothing read here
  * is stored: callers keep only message ids, summaries and proposed changes (docs/adr/0006).
  */
+import { isAutomaticEmail } from "@scribe-ops/shared";
 import { htmlToText } from "./scrub";
 
 const BASE = "https://gmail.googleapis.com/gmail/v1/users/me";
@@ -38,6 +39,7 @@ interface GmailPart {
 }
 interface GmailMessage {
   id: string;
+  threadId?: string;
   internalDate?: string;
   payload?: GmailPart;
 }
@@ -48,6 +50,10 @@ export interface MessageHeaders {
   fromName: string | null;
   subject: string;
   receivedAt: string;
+  /** Gmail conversation id (Task rules: one task per conversation). */
+  threadId?: string;
+  /** Machine-sent mail: Auto-Submitted, Precedence, List-Id or X-Autoreply headers (RFC 3834). */
+  automatic?: boolean;
 }
 
 function header(part: GmailPart | undefined, name: string): string | undefined {
@@ -62,11 +68,41 @@ export function parseFrom(value: string | undefined): { email: string | null; na
   return { name: null, email: value.trim().toLowerCase() };
 }
 
+/** The mailbox's current history id: where incremental sync (history.list) starts from. */
+export async function getHistoryId(token: string): Promise<string> {
+  return (await gmail<{ historyId: string }>(token, "/profile")).historyId;
+}
+
+/**
+ * Ids of messages added to the inbox since `startHistoryId`, oldest first, and the newest history
+ * id to store. Throws GmailError 404 when the id is too old (Gmail keeps about a week, sometimes
+ * less): the caller then falls back to listing by date. Google's recommended sync for Gmail.
+ */
+export async function listAddedSince(token: string, startHistoryId: string, maxPages = 3): Promise<{ ids: string[]; historyId: string; calls: number }> {
+  type Page = { history?: { messagesAdded?: { message: { id: string; labelIds?: string[] } }[] }[]; historyId: string; nextPageToken?: string };
+  const ids: string[] = [];
+  let pageToken: string | undefined;
+  let historyId = startHistoryId;
+  let calls = 0;
+  do {
+    const res = await gmail<Page>(
+      token,
+      `/history?startHistoryId=${encodeURIComponent(startHistoryId)}&historyTypes=messageAdded&labelId=INBOX&maxResults=100${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ""}`,
+    );
+    calls++;
+    historyId = res.historyId;
+    for (const h of res.history ?? [])
+      for (const a of h.messagesAdded ?? []) if (!a.message.labelIds?.includes("SENT") && !ids.includes(a.message.id)) ids.push(a.message.id);
+    pageToken = res.nextPageToken;
+  } while (pageToken && calls < maxPages);
+  return { ids, historyId, calls };
+}
+
 /** Headers only: lets us drop mail from unknown senders without fetching its body. */
 export async function getHeaders(token: string, id: string): Promise<MessageHeaders> {
   const msg = await gmail<GmailMessage>(
     token,
-    `/messages/${id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject`,
+    `/messages/${id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Auto-Submitted&metadataHeaders=Precedence&metadataHeaders=List-Id&metadataHeaders=X-Autoreply`,
   );
   const from = parseFrom(header(msg.payload, "From"));
   return {
@@ -75,6 +111,13 @@ export async function getHeaders(token: string, id: string): Promise<MessageHead
     fromName: from.name,
     subject: header(msg.payload, "Subject") ?? "",
     receivedAt: new Date(Number(msg.internalDate ?? Date.now())).toISOString(),
+    threadId: msg.threadId,
+    automatic: isAutomaticEmail({
+      autoSubmitted: header(msg.payload, "Auto-Submitted"),
+      precedence: header(msg.payload, "Precedence"),
+      listId: header(msg.payload, "List-Id"),
+      autoReply: header(msg.payload, "X-Autoreply"),
+    }),
   };
 }
 

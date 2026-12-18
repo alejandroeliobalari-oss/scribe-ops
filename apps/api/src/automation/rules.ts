@@ -33,7 +33,7 @@ const STATE_TRIGGERS: ReadonlySet<RuleTrigger> = new Set(["scribe_on_probation",
 const CHUNK = 80;
 
 /** Which keys to act on now, and which stale state keys to forget. Pure, for tests. */
-export function plan(matches: RuleMatch[], seen: Set<string>, trigger: RuleTrigger, primed: boolean): { act: RuleMatch[]; record: RuleMatch[]; forget: string[] } {
+export function plan<M extends RuleMatch>(matches: M[], seen: Set<string>, trigger: RuleTrigger, primed: boolean): { act: M[]; record: M[]; forget: string[] } {
   const fresh = matches.filter((m) => !seen.has(m.key));
   const current = new Set(matches.map((m) => m.key));
   const forget = STATE_TRIGGERS.has(trigger) ? [...seen].filter((k) => !current.has(k)) : [];

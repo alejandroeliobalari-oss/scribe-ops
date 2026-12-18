@@ -9,6 +9,7 @@ import { CoverCard } from "@/features/admin-tools/cover-when-away";
 import { NotificationPrefsPanel } from "@/features/notifications/prefs";
 import { SessionsCard } from "@/features/platform/security-settings";
 import { useCan } from "@/lib/auth";
+import { YourGmailCard } from "@/features/task-rules/gmail-card";
 
 export function PersonalSettingsPanel() {
   const team = useCan("team");
@@ -23,6 +24,7 @@ export function PersonalSettingsPanel() {
           <DensityToggle />
         </CardContent>
       </Card>
+      <YourGmailCard />
       <Card>
         <CardHeader>
           <CardTitle>Your notifications</CardTitle>

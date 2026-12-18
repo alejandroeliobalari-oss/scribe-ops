@@ -123,10 +123,25 @@ export const HELP: Record<string, HelpTopic> = {
     title: "Tasks",
     summary: "Work through your to-dos. Each task says what created it: a rule, a WhatsApp message, feedback, or a person.",
     points: [
-      { q: "Where do automatic tasks come from?", a: "Automation rules (in Settings), shift requests shared from WhatsApp, and emails the assistant read once you approve them in Suggested changes." },
+      { q: "Where do automatic tasks come from?", a: "Your own task rules, automation rules (in Settings), shift requests shared from WhatsApp, and emails the assistant read once you approve them in Suggested changes." },
       { q: "What about change requests?", a: "A Chief Scribe's request for something only a senior role can change arrives as a task. If you're a Chief Scribe, the ones you sent show here too." },
       { q: "How do I hand one over?", a: "Change its owner. If you're away, choose someone to cover for you and they get your notifications." },
       { q: "What does Snooze do?", a: "It moves the due date to tomorrow, so the task leaves today's list without being lost." },
+    ],
+  },
+  "/tasks/rules": {
+    title: "Task rules",
+    summary: "Add tasks for yourself when an email or an event comes in. Your rules are yours: nobody else sees them.",
+    points: [
+      { q: "Which emails does a rule read?", a: "New email in your own Gmail, connected when you first signed in or in Settings > You. Only email that arrives after you make the rule counts." },
+      { q: "Does Roster keep my email?", a: "No. It reads the sender and subject, and the body only when a rule looks for words in it. It keeps the message id so it never adds the same task twice." },
+      { q: "Can AI just watch my inbox?", a: "Yes. Turn on AI watches my inbox at the top of Task rules. AI reads new email from scribes, providers and leadership and adds a task when something needs you. Email from leadership always becomes a task, and general announcements become FYI tasks with no due date. Your own rules go first." },
+      { q: "What does Let AI decide do?", a: "Describe the emails you care about in your own words. After the sender and word checks, AI reads the email, decides if it fits, and writes the task's title, details and due date. Patient details are hidden from it first, and the email isn't kept. AI reads up to 100 emails a day for the whole team." },
+      { q: "What if several rules match one email?", a: "Rules run top to bottom, and only the first one that matches adds a task. Use the arrows to change the order." },
+      { q: "Why didn't a rule add a task?", a: "Open its activity under the rule. Replies in the same conversation, automatic emails like out-of-office replies, and emails with your skip words add nothing. A rule also stops after 20 tasks in an hour and tells you." },
+      { q: "What if the subject has patient information?", a: "The subject is left out of the task title. The task still links to the email." },
+      { q: "How fast does a rule run?", a: "Every 5 minutes. A rule about events starts with new ones, so turning it on doesn't add tasks for old call-outs." },
+      { q: "How are these different from automation rules?", a: "Automation rules in Settings are the team's and notify roles. Task rules are yours and add tasks for you. A Chief Scribe's rules only see events in their divisions." },
     ],
   },
   "/organization": {
