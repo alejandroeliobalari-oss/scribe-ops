@@ -14,7 +14,7 @@ import { useToast } from "@/components/toast";
 import { SmartAssignButton } from "@/features/open-shifts/smart-assign";
 import { decide, useApprovals, useInvalidateApprovals, type ApprovalItem } from "@/features/approvals/items";
 
-/** Open in the next 48 hours: each row with Suggest (Smart Assign) and Assign (opens the shift). */
+/** Open in the next 48 hours: each row with Suggest (Smart assign) and Assign (opens the shift). */
 export function OpenSoonRows({ rows, label }: { rows: TodayRow[]; label: string }) {
   return (
     <ul className="divide-y text-sm" aria-label={label}>

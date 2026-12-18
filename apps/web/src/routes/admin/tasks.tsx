@@ -188,7 +188,7 @@ function TaskRow({ t }: { t: TaskView }) {
             <Button size="sm" variant="ghost" onClick={() => update.mutate("open")} aria-label={`Reopen ${t.title}`}>
               <RotateCcw /> Reopen
             </Button>
-            <Button size="icon-sm" variant="ghost" aria-label={`Delete ${t.title}`} onClick={async () => (await confirm({ title: "Delete this task?", description: t.title, confirmLabel: "Delete task", destructive: true })) && remove.mutate()}>
+            <Button size="icon-sm" variant="ghost" aria-label={`Delete ${t.title}`} onClick={async () => (await confirm({ title: `Delete “${t.title}”?`, description: "It's gone for everyone. This can't be undone.", confirmLabel: "Delete task", destructive: true })) && remove.mutate()}>
               <Trash2 />
             </Button>
           </>

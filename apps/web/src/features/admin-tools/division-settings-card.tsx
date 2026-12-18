@@ -41,14 +41,14 @@ function DivisionSettingsInner() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Settings by Division</CardTitle>
+        <CardTitle>Settings by division</CardTitle>
         <CardDescription>
-          Leave a box empty to use the org setting. Overtime warnings use the limits of the shift's provider's Division; the WhatsApp group is shown when you announce that Division's open shifts.
+          Leave a box empty to use the org setting. Overtime warnings use the limits of the shift's provider's division; the WhatsApp group is shown when you announce that division's open shifts.
         </CardDescription>
       </CardHeader>
       <CardContent className="px-0">
         {!q.data || !org.data ? null : rows.length === 0 ? (
-          <p className="px-5 text-sm">No Divisions yet.</p>
+          <p className="px-5 text-sm">No divisions yet.</p>
         ) : (
           <form
             onSubmit={async (e) => {

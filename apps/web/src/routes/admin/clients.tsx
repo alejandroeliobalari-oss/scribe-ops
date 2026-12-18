@@ -138,7 +138,7 @@ function ClientCard({ client, canEdit, onEdit }: { client: ClientOverview; canEd
               {client.divisions.map((d) => (
                 <li key={d.id}>
                   <span className="font-medium">{d.name}</span>
-                  <span className="text-muted-foreground"> · {d.chiefs.length ? d.chiefs.join(", ") : "no chief scribe yet"}</span>
+                  <span className="text-muted-foreground"> · {d.chiefs.length ? d.chiefs.join(", ") : "no Chief Scribe yet"}</span>
                 </li>
               ))}
             </ul>
@@ -330,7 +330,7 @@ function ClientEditor({
               onClick={async () =>
                 (await confirm({
                   title: `Delete ${client.name}?`,
-                  description: "Its sites and divisions stay, just not grouped under this client, so its scribes can see every unplaced site again. Its home chat and coverage commitment are removed.",
+                  description: `Its ${client.sites.length} site${client.sites.length === 1 ? "" : "s"} and ${client.divisions.length} division${client.divisions.length === 1 ? "" : "s"} stay, but no longer under this client, so its ${client.scribeCount} scribe${client.scribeCount === 1 ? "" : "s"} can see every unplaced site again. Its home chat and coverage commitment are deleted.`,
                   confirmLabel: "Delete client",
                   destructive: true,
                 })) && remove.mutate(undefined, { onSuccess: () => (toast("Client deleted."), onDone()), onError: (e) => toast(errText(e)) })

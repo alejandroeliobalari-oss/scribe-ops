@@ -107,7 +107,7 @@ function useLookups() {
 const STARTERS: { name: string; spec: ReportSpec }[] = [
   { name: "Coverage by client, last month", spec: { ...DEFAULT_REPORT_SPEC, groupBy: "client", measures: ["shifts", "covered", "coverage"], range: { preset: "last_month", from: null, to: null } } },
   { name: "Open shifts by site, next 14 days", spec: { ...DEFAULT_REPORT_SPEC, groupBy: "site", measures: ["shifts", "open", "coverage"], range: { preset: "next_14", from: null, to: null } } },
-  { name: "Scribe hours by Division, this month", spec: { ...DEFAULT_REPORT_SPEC, groupBy: "division", measures: ["hours", "scribes"], range: { preset: "this_month", from: null, to: null } } },
+  { name: "Scribe hours by division, this month", spec: { ...DEFAULT_REPORT_SPEC, groupBy: "division", measures: ["hours", "scribes"], range: { preset: "this_month", from: null, to: null } } },
   { name: "Call-outs by weekday, last 90 days", spec: { ...DEFAULT_REPORT_SPEC, dataset: "call_outs", groupBy: "weekday", measures: ["call_outs"], range: { preset: "last_90", from: null, to: null } } },
   { name: "Coverage by week, this quarter vs last year", spec: { ...DEFAULT_REPORT_SPEC, groupBy: "week", measures: ["shifts", "coverage"], range: { preset: "this_quarter", from: null, to: null }, compareYearAgo: true } },
 ];
@@ -183,7 +183,7 @@ function ReportBuilder() {
         <Card>
           <CardHeader>
             <CardTitle>{fresh ? fresh.name : "New report"}</CardTitle>
-            <CardDescription>Choose what to count, how to group it and which dates. The result updates as you choose. Chief Scribes see their Divisions' shifts.</CardDescription>
+            <CardDescription>Choose what to count, how to group it and which dates. The result updates as you choose. You see shifts in the divisions you look after.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {!fresh && (

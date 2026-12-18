@@ -58,7 +58,7 @@ export function BulkBar({
       <div className="flex flex-wrap items-center gap-inner">
         <span className="px-1 text-sm font-medium tabular-nums" aria-live="polite">
           {n} selected
-          {n === 0 && <span className="text-muted-foreground font-normal"> · Tap shifts to select them (Shift-click selects a range)</span>}
+          {n === 0 && <span className="text-muted-foreground font-normal"> · Tap shifts to select them (shift-click selects a range)</span>}
         </span>
         <Button variant="ghost" size="sm" onClick={onSelectAll}>All in view</Button>
         <Button variant="ghost" size="sm" onClick={onSelectOpen}>Open only</Button>

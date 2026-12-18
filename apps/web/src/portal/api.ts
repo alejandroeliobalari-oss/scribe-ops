@@ -151,7 +151,7 @@ const MESSAGES: Record<string, string> = {
   shift_over: "This shift has already ended.",
   not_found: "Not found. It may have been removed.",
   conflict: "This overlaps another shift you're on.",
-  needs: "This provider needs a scribe with a language or gender that isn't on your record. Ask your chief scribe if that's wrong.",
+  needs: "This provider needs a scribe with a language or gender that isn't on your record. Ask your Chief Scribe if that's wrong.",
   in_the_past: "Choose today or a later day.",
   end_before_start: "The last day is before the first day.",
   not_a_leave: "A leave of absence is 30 days or more, up to a year.",
@@ -163,15 +163,15 @@ const MESSAGES: Record<string, string> = {
   claim_instead: "This shift just changed. Refresh and try again.",
   not_withdrawable: "This request can't be withdrawn anymore.",
   // Coverage rules (workstream 4)
-  already_called_out: "You already called out for that day. Your chief scribe has it.",
-  do_not_pair: "This provider's shifts go to other scribes. Ask your chief scribe if you think that's a mistake.",
+  already_called_out: "You already called out for that day. Your Chief Scribe has it.",
+  do_not_pair: "This provider's shifts go to other scribes. Ask your Chief Scribe if you think that's a mistake.",
   fair_claim_limit: "You've claimed the most bonus shifts anyone can this week, so others get a turn. Shifts in other weeks are still open to you.",
   blackout: "Time off can't be requested on those days (blackout dates). For a sudden absence today or tomorrow, it still goes through.",
   too_many: "That's the most weekly times you can add.",
   // Time card corrections (docs/adr/0018)
   already_sent: "You already sent a correction for this shift.",
   not_started: "This shift hasn't started yet.",
-  too_old: "That shift is too long ago to correct here. Ask your chief scribe.",
+  too_old: "That shift is too long ago to correct here. Ask your Chief Scribe.",
   too_long: "That's more than 18 hours. Check the times; an out time earlier than the in time counts as the next day.",
   break_too_long: "The break is longer than the time worked.",
   // Open shift and coverage tools, round two (docs/adr/0026)

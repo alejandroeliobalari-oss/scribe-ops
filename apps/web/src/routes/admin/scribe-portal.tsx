@@ -233,7 +233,7 @@ function DocumentsTab() {
                       variant="ghost"
                       aria-label={`Remove ${d.title}`}
                       onClick={async () => {
-                        if (!(await confirm({ title: `Remove "${d.title}"?`, description: "Scribes won't see it any more, and notices that link it lose the link.", confirmLabel: "Remove", destructive: true }))) return;
+                        if (!(await confirm({ title: `Remove "${d.title}"?`, description: "Scribes won't see it any more, and notices that link it lose the link.", confirmLabel: "Remove document", destructive: true }))) return;
                         removeDocument.mutate(d.id, { onSuccess: () => toast("Document removed."), onError: (e) => toast(adminError(e)) });
                       }}
                     >

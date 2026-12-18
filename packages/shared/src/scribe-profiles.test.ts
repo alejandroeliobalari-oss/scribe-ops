@@ -29,7 +29,7 @@ describe("scribe change sets", () => {
     expect(scribeChangeLines({ active: true, siteIds: ["a"], gender: null }, { active: false, siteIds: ["a", "b"], gender: "female" }, (id) => id.toUpperCase())).toEqual([
       { field: "active", label: "Active", from: "Yes", to: "No" },
       { field: "gender", label: "Gender", from: "None", to: "Female" },
-      { field: "siteIds", label: "Site Training", from: "A", to: "A, B" },
+      { field: "siteIds", label: "Site training", from: "A", to: "A, B" },
     ]);
   });
   it("refuses fields a request can't change", () => {

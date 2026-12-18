@@ -86,7 +86,7 @@ const MESSAGES: Record<string, string> = {
   already_called_out: "You already called out for that day.",
   overlaps_time_off: "You already have time off that day.",
   not_pending: "Already handled.",
-  too_soon: "Give your chief scribe a little longer to answer first.",
+  too_soon: "Give your Chief Scribe a little longer to answer first.",
   stale: "This no longer works because one of the shifts changed, so it was closed.",
   already_pending: "One of these shifts already has a swap waiting.",
   not_swappable: "That shift can't be swapped.",

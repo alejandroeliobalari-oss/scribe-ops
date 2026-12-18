@@ -61,7 +61,7 @@ function SignoffItem({ s }: { s: SignoffView }) {
           ))}
         </fieldset>
         <div className="space-y-1">
-          <Label htmlFor={`pso-${s.shiftId}`}>{t("Note for the chief scribe (optional)")}</Label>
+          <Label htmlFor={`pso-${s.shiftId}`}>{t("Note for the Chief Scribe (optional)")}</Label>
           <NoPatientInfo value={note} />
           <Textarea id={`pso-${s.shiftId}`} rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
         </div>

@@ -105,7 +105,7 @@ export function ClockHero({ s }: { s: PortalClockShift }) {
         {s.clockInAt
           ? `In at ${time(s.clockInAt)}. Shift ends at ${time(s.endsAt)}.`
           : s.earlyFlag
-            ? "This is earlier than usual, so your chief scribe will see it flagged as early."
+            ? "This is earlier than usual, so your Chief Scribe will see it flagged as early."
             : s.siteHasLocation
               ? "Your location is checked once when you tap."
               : `${s.siteName} · until ${time(s.endsAt)}`}
@@ -241,7 +241,7 @@ function ShiftClock({ s }: { s: PortalClockShift }) {
           {s.clockOutAt ? ` · ${t("Out at {time}", { time: time(s.clockOutAt) })}` : ""}
         </div>
         {s.earlyFlag && (
-          <div className="text-warning-foreground text-xs">{t("This is earlier than usual, so your chief scribe will see it flagged as early.")}</div>
+          <div className="text-warning-foreground text-xs">{t("This is earlier than usual, so your Chief Scribe will see it flagged as early.")}</div>
         )}
         {s.siteHasLocation && !s.clockOutAt && (
           <div className="text-muted-foreground flex items-center gap-inner text-xs">

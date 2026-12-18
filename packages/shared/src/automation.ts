@@ -42,7 +42,7 @@ export const RULE_ACTION_LABELS: Record<RuleAction, string> = {
   notify_chiefs: "Notify their Chief Scribe",
   notify_seniors: "Notify Senior Chief Scribes and Account Managers",
   notify_user: "Notify a manager",
-  create_task: "Add a Task",
+  create_task: "Add a task",
 };
 
 export const AutomationRuleInput = z

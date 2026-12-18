@@ -129,7 +129,7 @@ export function MessagingSettingsCard() {
           title="WhatsApp Business number"
           control={<Switch checked={v.whatsappNumberOn} onCheckedChange={(x) => set({ whatsappNumberOn: x })} disabled={!info.whatsappConfigured && !v.whatsappNumberOn} aria-labelledby="ms-wa" />}
         >
-          Scribes message a dedicated number one to one and their shift requests become Tasks, without you sharing anything.
+          Scribes message a dedicated number one to one and their shift requests become tasks, without you sharing anything.
           {info.whatsappConfigured ? (
             <p className="mt-1 text-xs">
               Webhook URL for the Meta app: <code className="font-mono">{info.whatsappWebhookUrl}</code>

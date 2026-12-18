@@ -66,10 +66,10 @@ const PAGES: SettingsPage[] = [
   {
     id: "team",
     label: "Team",
-    description: "Divisions, managers, and the limits and WhatsApp group each Division uses.",
+    description: "Divisions, managers, and the limits and WhatsApp group each division uses.",
     perm: "team",
     areas: ["division"],
-    terms: ["Divisions", "Add division", "Managers", "Add manager", "Resend invite", "Settings by Division", "WhatsApp group"],
+    terms: ["Divisions", "Add division", "Managers", "Add manager", "Resend invite", "Settings by division", "WhatsApp group"],
     render: () => (
       <>
         <TeamSettings />
@@ -166,13 +166,13 @@ const PAGES: SettingsPage[] = [
     description: "The Monday briefing, the monthly leadership report and the provider pulse.",
     perm: "settings",
     areas: ["reports"],
-    terms: ["Monday briefing", "Monthly leadership report", "Monthly provider pulse", "Scribe intros to Providers", "Preview"],
+    terms: ["Monday briefing", "Monthly leadership report", "Monthly provider pulse", "Scribe intros to providers", "Preview"],
     render: () => <ReportSettingsCard />,
   },
   {
     id: "automation",
     label: "Automation",
-    description: "Rules that notify someone or add a Task when something happens, and the assistant's last day available (LDA) requests.",
+    description: "Rules that notify someone or add a task when something happens, and the assistant's last day available (LDA) requests.",
     perm: "settings",
     areas: ["assistant"],
     terms: ["Automation rules", "When this happens", "Ready-made templates", "Assistant", "LDA request schedule"],
@@ -197,7 +197,7 @@ const PAGES: SettingsPage[] = [
     label: "Danger zone",
     description: "Actions that can't be undone.",
     perm: "team",
-    terms: ["Delete a Division", "Remove a manager", "Remove access"],
+    terms: ["Delete a division", "Remove a manager", "Remove access"],
     render: () => <DangerZone />,
   },
 ];

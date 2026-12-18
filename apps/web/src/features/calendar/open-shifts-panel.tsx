@@ -2,7 +2,7 @@
  * Open shifts beside the Calendar, so a manager sees the schedule and what still needs a scribe
  * at once. Lists the same shifts as the Open Shifts board (no scribe, or posted for pickup),
  * narrowed to the calendar's dates and site/provider filters, with the quick fill actions:
- * assign a scribe, Suggest (Smart Assign), and approve or decline Shift Requests. Hovering or
+ * assign a scribe, Suggest (Smart assign), and approve or decline Shift Requests. Hovering or
  * focusing a row highlights its shift on the calendar; "Show" jumps the calendar to it.
  * Announcing, Fill Mode, bonuses and older drop requests stay on the full board.
  */

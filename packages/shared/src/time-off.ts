@@ -148,7 +148,7 @@ export const DEFAULT_LEAVE_STEPS = [
   "Request the leave in Workday: Absence, then Request Leave of Absence.",
   "Choose the leave type and your first and last day, and add any documents HR asks for.",
   "Submit it. HR or your manager will follow up in Workday.",
-  "Tell your chief scribe and the providers you work with.",
+  "Tell your Chief Scribe and the providers you work with.",
 ].join("\n");
 export const LeaveDecisionInput = z.object({ approved: z.boolean() });
 

@@ -1,7 +1,7 @@
 /**
  * Scribe portal: Time Card Corrections (docs/adr/0018). Missed a clock-in or clock-out, or
  * worked different hours than scheduled? Choose the shift, enter the real times and why; the
- * correction goes to the chief scribe of that provider's division. Corrections are due by
+ * correction goes to the Chief Scribe of that provider's division. Corrections are due by
  * 11:59 pm on the last day of the pay period; one sent later is still taken, marked Late, and
  * needs a historical time card correction in Workday (Ale, 2026-12-17).
  */
@@ -60,7 +60,7 @@ export function TimeCardPage() {
   const q = useMyTimeCards();
   return (
     <div className="space-y-4">
-      <PageHeader title={t("Time card")} description={t("Missed a clock-in or clock-out, or worked different hours? Send a correction to your chief scribe.")} />
+      <PageHeader title={t("Time card")} description={t("Missed a clock-in or clock-out, or worked different hours? Send a correction to your Chief Scribe.")} />
       {!me.scribeId ? (
         <Card>
           <EmptyState icon={Clock} title={t("Your account isn't linked to a scribe profile yet")}>
@@ -153,7 +153,7 @@ function CorrectionForm({ shifts }: { shifts: TimeCardShift[] }) {
   const send = useMutation({
     mutationFn: (v: TimeCardCorrectionInput) => post<TimeCardCorrectionView>(base, v),
     onSuccess: (c) => {
-      toast(c.late ? t("Sent, marked late. Your chief scribe will enter it in Workday.") : t("Sent to your chief scribe."));
+      toast(c.late ? t("Sent, marked late. Your Chief Scribe will enter it in Workday.") : t("Sent to your Chief Scribe."));
       setShiftId("");
       setF({ clockIn: "", clockOut: "", breakMinutes: "0", reason: "", note: "" });
     },
@@ -279,13 +279,13 @@ function CorrectionForm({ shifts }: { shifts: TimeCardShift[] }) {
                 </NativeSelect>
               </div>
               <div className="space-y-1">
-                <Label htmlFor="tc-note">{t("Details for your chief scribe (optional)")}</Label>
+                <Label htmlFor="tc-note">{t("Details for your Chief Scribe (optional)")}</Label>
                 <NoPatientInfo value={f.note} />
                 <Textarea id="tc-note" rows={2} maxLength={300} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
               </div>
               {send.isError && <p className="text-destructive text-sm">{t(portalError(send.error) ?? "")}</p>}
               <Button type="submit" loading={send.isPending} disabled={!f.reason || !!problem}>
-                {t("Send to chief scribe")}
+                {t("Send to Chief Scribe")}
               </Button>
             </>
           )}
@@ -331,7 +331,7 @@ function CorrectionCard({ c }: { c: TimeCardCorrectionView }) {
         {c.late && c.status !== "withdrawn" && <p className="text-muted-foreground text-xs">{t(LATE_CORRECTION_MESSAGE)}</p>}
         {c.decisionNote && (
           <p className="text-sm">
-            <span className="text-muted-foreground">{c.decidedByName ?? t("Your chief scribe")}:</span> {c.decisionNote}
+            <span className="text-muted-foreground">{c.decidedByName ?? t("Your Chief Scribe")}:</span> {c.decisionNote}
           </p>
         )}
         {c.status === "pending" && (

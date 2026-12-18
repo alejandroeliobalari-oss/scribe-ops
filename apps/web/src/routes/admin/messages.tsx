@@ -741,7 +741,7 @@ function ContactsTab() {
                     size="icon-sm"
                     aria-label={`Remove ${c.name}`}
                     onClick={async () => {
-                      if (await confirm({ title: `Remove ${c.name}?`, confirmLabel: "Remove contact", destructive: true })) remove.mutate(c.id);
+                      if (await confirm({ title: `Remove ${c.name}?`, description: "They stop getting provider notices about who's coming.", confirmLabel: "Remove contact", destructive: true })) remove.mutate(c.id);
                     }}
                   >
                     <Trash2 />

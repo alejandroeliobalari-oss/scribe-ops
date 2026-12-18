@@ -269,7 +269,7 @@ export function PickupAction({ shift: s, actions }: { shift: PortalPickup; actio
       variant="outline"
       disabled={conflict}
       loading={actions.request.isPending && actions.request.variables === s.id}
-      onClick={() => actions.request.mutate(s.id, { onSuccess: () => toast("Requested. Your chief scribe decides, and you're told by email.") })}
+      onClick={() => actions.request.mutate(s.id, { onSuccess: () => toast("Requested. Your Chief Scribe decides, and you're told by email.") })}
     >
       {t("Request shift")}
     </Button>

@@ -95,7 +95,7 @@ test("a scribe follows a provider, asks for part of a shift, and says they're ru
   await expectAccessible(page);
   await shot(page, "ws2-partial-pickup");
   await part.getByRole("button", { name: "Ask for these hours" }).click();
-  await expect(page.getByText(/If your chief scribe approves, that part is yours/)).toBeVisible();
+  await expect(page.getByText(/If your Chief Scribe approves, that part is yours/)).toBeVisible();
   await expect(page.getByText("Requested").first()).toBeVisible();
   await shot(page, "ws2-pickup-following");
 

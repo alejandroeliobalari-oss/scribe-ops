@@ -171,7 +171,7 @@ export function MePage() {
   );
 }
 
-/** Everything on file about me (docs/adr/0023), read-only: my chief scribe changes it. */
+/** Everything on file about me (docs/adr/0023), read-only: my Chief Scribe changes it. */
 function OnFileSection() {
   const t = useT();
   const locale = useLocale();
@@ -184,7 +184,7 @@ function OnFileSection() {
   const day = (d: string | null) => (d ? fmtDay(locale, d, { month: "short", day: "numeric", year: "numeric" }) : t("Not on file"));
   const rows: [string, string][] = [
     [t("Division"), p.divisionNames.length ? p.divisionNames.join(", ") : t("Not on file")],
-    [t("Chief scribe"), p.chiefs.length ? p.chiefs.join(", ") : t("Senior Chief Scribe")],
+    [t("Chief Scribe"), p.chiefs.length ? p.chiefs.join(", ") : t("Senior Chief Scribe")],
     [t("Employee ID"), p.employeeId ?? t("Not on file")],
     [t("Start date"), day(p.startDate)],
     ...(p.soloFrom ? [[t("Solo from"), day(p.soloFrom)] as [string, string]] : []),
@@ -194,7 +194,7 @@ function OnFileSection() {
     ...(p.skills.length ? [[t("Skills"), p.skills.join(", ")] as [string, string]] : []),
   ];
   return (
-    <Section title={t("On file")} description={t("What Roster has about you. If something is wrong, tell your chief scribe.")}>
+    <Section title={t("On file")} description={t("What Roster has about you. If something is wrong, tell your Chief Scribe.")}>
       <dl className="divide-y text-sm">
         {rows.map(([label, value]) => (
           <div key={label} className="grid grid-cols-[8rem_minmax(0,1fr)] gap-stack py-1.5">
@@ -219,7 +219,7 @@ function ContactSection() {
   }, [profile.data]);
   if (profile.isPending) return <Skeleton className="h-28" />;
   return (
-    <Section title={t("Contact details")} description={t("Your chief scribe uses these to reach you. Your work email can't be changed here.")}>
+    <Section title={t("Contact details")} description={t("Your Chief Scribe uses these to reach you. Your work email can't be changed here.")}>
       <form
         className="space-y-3"
         onSubmit={(e) => {
@@ -338,7 +338,7 @@ function PreferencesSection() {
   return (
     <Section
       title="When I'd like to work"
-      description="Your chief scribe sees this when offering shifts, and Pick up marks the ones that fit. Leave anything blank for no preference."
+      description="Your Chief Scribe sees this when offering shifts, and Pick up marks the ones that fit. Leave anything blank for no preference."
     >
       <form
         className="space-y-3"
@@ -446,7 +446,7 @@ function UnavailableSection() {
   return (
     <Section
       title={t("Times I'm usually not available")}
-      description={t("For school or a second job, e.g. every Tuesday after 3 pm. Your chief scribe sees it when scheduling. It doesn't stop you picking up shifts.")}
+      description={t("For school or a second job, e.g. every Tuesday after 3 pm. Your Chief Scribe sees it when scheduling. It doesn't stop you picking up shifts.")}
     >
       {list.data && list.data.length > 0 && (
         <ul className="divide-y rounded-control border text-sm">

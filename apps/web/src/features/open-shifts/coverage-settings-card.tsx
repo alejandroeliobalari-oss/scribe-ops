@@ -59,7 +59,7 @@ export function CoverageSettingsCard() {
         >
           <fieldset className="space-y-3">
             <SubHeading as="legend">Escalation</SubHeading>
-            {flag("escalationOn", "Chase open shifts automatically", "Re-announce to scribes, then alert the chief scribe with a suggested bonus and ask standby scribes.")}
+            {flag("escalationOn", "Chase open shifts automatically", "Re-announce to scribes, then alert the Chief Scribe with a suggested bonus and ask standby scribes.")}
             <DependsOn on={s.escalationOn}>
               <div className="flex flex-wrap gap-x-group gap-y-stack">
                 {hours("cv-re", "reannounceAfterHours", "Re-announce after")}
@@ -75,7 +75,7 @@ export function CoverageSettingsCard() {
 
           <fieldset className="space-y-3">
             <SubHeading as="legend">Call-outs</SubHeading>
-            {flag("callOutsOn", "Scribes can call out in the portal", "For shifts today or tomorrow. Their chief scribe is told at once and approves.")}
+            {flag("callOutsOn", "Scribes can call out in the portal", "For shifts today or tomorrow. Their Chief Scribe is told at once and approves.")}
             <DependsOn on={s.callOutsOn}>
               {hours("cv-wait", "callOutPromptMinutes", "Time the chief has to answer", "min", 5, 720)}
               <Effect>After {s.callOutPromptMinutes} minutes without an answer, the scribe confirms they told the chief and the provider, and the shift is posted as urgent.</Effect>

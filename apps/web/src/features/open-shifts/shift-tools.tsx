@@ -295,7 +295,7 @@ export function SiteEmergencies() {
                       variant="outline"
                       loading={remind.isPending && remind.variables === e.id}
                       onClick={async () => {
-                        if (await confirm({ title: `Remind ${unread} who haven't read it?`, confirmLabel: "Send reminder" }))
+                        if (await confirm({ title: `Remind the ${unread} who haven't read it?`, description: "They're sent the message again now.", confirmLabel: "Send reminder" }))
                           remind.mutate(e.id, { onSuccess: (r) => toast(`Reminded ${r.scribes} scribes and ${r.providers} providers.`) });
                       }}
                     >
@@ -350,7 +350,7 @@ export function ScribeCoverageFields({ scribeId }: { scribeId: string }) {
         <Checkbox className="mt-0.5" checked={row.isFloat} onChange={(e) => save.mutate({ isFloat: e.target.checked })} />
         <span>
           Float scribe
-          <span className="text-muted-foreground block text-xs">Works across Divisions. Smart Assign puts them first when a Division's own scribes can't take a shift.</span>
+          <span className="text-muted-foreground block text-xs">Works across divisions. Smart assign puts them first when a division's own scribes can't take a shift.</span>
         </span>
       </label>
       <div className="space-y-1">
@@ -369,7 +369,7 @@ export function ScribeCoverageFields({ scribeId }: { scribeId: string }) {
           </Button>
         </div>
         <p className="text-muted-foreground text-xs">
-          <MapPin className="inline size-3" aria-hidden /> Only the ZIP. For same-day gaps, Smart Assign favours scribes who live near the site (sites need a map pin).
+          <MapPin className="inline size-3" aria-hidden /> Only the ZIP. For same-day gaps, Smart assign favours scribes who live near the site (sites need a map pin).
         </p>
       </div>
     </fieldset>
@@ -379,7 +379,7 @@ export function ScribeCoverageFields({ scribeId }: { scribeId: string }) {
 export function FloatBadge({ isFloat }: { isFloat?: boolean }) {
   if (!isFloat) return null;
   return (
-    <Badge variant="outline" title="Float scribe: works across Divisions">
+    <Badge variant="outline" title="Float scribe: works across divisions">
       <Map /> Float
     </Badge>
   );

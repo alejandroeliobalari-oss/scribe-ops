@@ -108,7 +108,7 @@ export function mappingProblems(kind: ImportKind, m: ImportMapping): string[] {
     if (!has("email")) out.push("Choose the Work email column: Roster matches scribes by it.");
   } else {
     if (!has("start") || !has("end")) out.push("Pick Start and End columns.");
-    if (!has("provider")) out.push("Choose the Provider column.");
+    if (!has("provider")) out.push("Choose the provider column.");
   }
   return out;
 }

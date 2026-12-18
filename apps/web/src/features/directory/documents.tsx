@@ -74,7 +74,7 @@ export function DocumentList({ documents, canDelete }: { documents: PreferenceDo
               aria-label={`Delete ${d.fileName}`}
               loading={remove.isPending && remove.variables === d.id}
               onClick={async () => {
-                const ok = await confirm({ title: `Delete ${d.fileName}?`, description: "Scribes can no longer open it.", confirmLabel: "Delete document", destructive: true });
+                const ok = await confirm({ title: `Delete ${d.fileName}?`, description: "Scribes can no longer open it. This can't be undone.", confirmLabel: "Delete document", destructive: true });
                 if (ok) remove.mutate(d.id);
               }}
             >

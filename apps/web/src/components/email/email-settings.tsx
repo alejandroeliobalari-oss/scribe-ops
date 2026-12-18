@@ -149,19 +149,19 @@ function EmailPreferencesCard() {
         <div className="space-y-3">
           <ToggleRow
             label="Provider notices"
-            hint="Email a Provider when the Scribe on their Shift changes, or when a Shift in the next 14 days has no Scribe."
+            hint="Email a provider when the scribe on their shift changes, or when a shift in the next 14 days has no scribe."
             checked={form.providerNoticesOn}
             onChange={(v) => set("providerNoticesOn", v)}
           />
           <ToggleRow
             label="Shift reminders"
-            hint="Email each Scribe's personal address the day before their Shift."
+            hint="Email each scribe's personal address the day before their shift."
             checked={form.shiftRemindersOn}
             onChange={(v) => set("shiftRemindersOn", v)}
           />
           <ToggleRow
             label="Pickup emails"
-            hint="When a Scribe gets a shift they picked up in the scribe portal, confirm it to them and tell the Scribe who posted it."
+            hint="When a scribe gets a shift they picked up in the scribe portal, confirm it to them and tell the scribe who posted it."
             checked={form.pickupEmailsOn}
             onChange={(v) => set("pickupEmailsOn", v)}
           />

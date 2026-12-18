@@ -220,8 +220,8 @@ export function WorkloadCard({ range }: { range: Range }) {
     <ChartCard
       flush
       title="Chief workload"
-      description="What each manager did in this range, and open shifts in their Divisions over the next 14 days."
-      info="Counted from the activity log: approvals, Tasks closed and scheduling changes each manager made."
+      description="What each manager did in this range, and open shifts in their divisions over the next 14 days."
+      info="Counted from the activity log: approvals, tasks closed and scheduling changes each manager made."
       table={q.data && (() => ({ title: "Chief workload", columns: ["Manager", "Role", "Approvals", "Tasks", "Scheduling", "Total", "Open shifts ahead"], rows: q.data.map((r) => [r.user.name, ROLE_LABELS[r.role as Role] ?? r.role, r.approvals, r.tasks, r.scheduling, r.total, r.openGaps]) }))}
     >
         {q.isError && <QueryError message={errText(q.error)} onRetry={() => q.refetch()} />}
@@ -269,8 +269,8 @@ export function LeadTimeCard({ range }: { range: Range }) {
     <ChartCard
       flush
       title="Publish lead time"
-      description={<>How far ahead each Division's shifts were visible to scribes, and its call-out rate.</>}
-      info={`Days between a shift being published and its start, middle value per Division. Short notice is under ${SHORT_NOTICE_DAYS} days. Call-outs per 100 covered shifts.`}
+      description={<>How far ahead each division's shifts were visible to scribes, and its call-out rate.</>}
+      info={`Days between a shift being published and its start, middle value per division. Short notice is under ${SHORT_NOTICE_DAYS} days. Call-outs per 100 covered shifts.`}
       table={q.data && (() => ({ title: "Publish lead time", columns: ["Division", "Shifts", "Median days ahead", "Short notice", "Call-outs per 100"], rows: q.data.map((r) => [r.division.name, r.shifts, r.medianDays, pct(r.shortShare), r.callOutRate]) }))}
     >
         {q.isError && <QueryError message={errText(q.error)} onRetry={() => q.refetch()} />}

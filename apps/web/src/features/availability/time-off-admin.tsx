@@ -259,8 +259,8 @@ export function TimeOffRulesCard() {
       <CardHeader>
         <CardTitle>Time off rules</CardTitle>
         <CardDescription>
-          Requests with enough notice are approved at once and the chief scribe finds coverage. With less, the scribe finds coverage and it's approved
-          once every shift is taken. Call-outs (today or soon after) work the same way, but the chief scribe is told at once, they can't be denied, and
+          Requests with enough notice are approved at once and the Chief Scribe finds coverage. With less, the scribe finds coverage and it's approved
+          once every shift is taken. Call-outs (today or soon after) work the same way, but the Chief Scribe is told at once, they can't be denied, and
           blackout dates don't stop them. Requests that touch no shifts are always approved at once.
         </CardDescription>
       </CardHeader>

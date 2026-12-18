@@ -89,7 +89,7 @@ export function formatShiftTimeRange(startIso: string, endIso: string, timeZone:
 export const DEFAULT_SYSTEM_TEMPLATES: Record<EmailTemplateSystemKey, { name: string; subject: string; body: string; description: string }> = {
   provider_notice: {
     name: "Provider notice: scribe changed",
-    description: "Sent automatically to a Provider when the Scribe on their Shift changes.",
+    description: "Sent automatically to a provider when the scribe on their shift changes.",
     subject: "Scribe update for your shift on {{shift.date}}",
     body: `Hi {{provider.name}},
 
@@ -100,7 +100,7 @@ Thanks,
   },
   provider_unfilled: {
     name: "Provider notice: shift unfilled",
-    description: "Sent automatically to a Provider when their Shift has no Scribe.",
+    description: "Sent automatically to a provider when their shift has no scribe.",
     subject: "Your shift on {{shift.date}} doesn't have a scribe yet",
     body: `Hi {{provider.name}},
 
@@ -111,7 +111,7 @@ Thanks,
   },
   shift_reminder: {
     name: "Shift reminder",
-    description: "Sent automatically to a Scribe's personal email the day before their Shift.",
+    description: "Sent automatically to a scribe's personal email the day before their shift.",
     subject: "Reminder: your shift tomorrow at {{site.name}}",
     body: `Hi {{scribe.first_name}},
 
@@ -124,7 +124,7 @@ Thanks,
   },
   booking_invite: {
     name: "Booking link invite",
-    description: "Sent to a new Scribe with their booking link for an intro meeting.",
+    description: "Sent to a new scribe with their booking link for an intro meeting.",
     subject: "Welcome! Choose a time for our intro meeting",
     body: `Hi {{scribe.first_name}},
 
@@ -137,7 +137,7 @@ Thanks,
   },
   lda_request: {
     name: "LDA request",
-    description: "Sent automatically to ask a Scribe to confirm their last day available.",
+    description: "Sent automatically to ask a scribe to confirm their last day available.",
     subject: "Please confirm your last day available",
     body: `Hi {{scribe.first_name}},
 
@@ -150,7 +150,7 @@ Thanks,
   },
   pickup_confirmation: {
     name: "Pickup confirmation",
-    description: "Sent automatically to a Scribe's personal email when they get a shift they picked up in the scribe portal.",
+    description: "Sent automatically to a scribe's personal email when they get a shift they picked up in the scribe portal.",
     subject: "You're confirmed for {{shift.date}} at {{site.name}}",
     body: `Hi {{scribe.first_name}},
 
@@ -161,7 +161,7 @@ Thanks,
   },
   posted_shift_taken: {
     name: "Posted shift taken",
-    description: "Sent automatically to a Scribe when another Scribe takes the shift they posted for pickup.",
+    description: "Sent automatically to a scribe when another scribe takes the shift they posted for pickup.",
     subject: "Your shift on {{shift.date}} was picked up",
     body: `Hi {{scribe.first_name}},
 
@@ -172,7 +172,7 @@ Thanks,
   },
   provider_weekly_preview: {
     name: "Provider weekly preview",
-    description: "Sent automatically each week to every Provider with Shifts next week, naming their Scribes.",
+    description: "Sent automatically each week to every provider with shifts next week, naming their scribes.",
     subject: "Your scribes for {{week.range}}",
     body: `Hi {{provider.name}},
 

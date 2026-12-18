@@ -54,7 +54,7 @@ export function MeetingsPage() {
       <Card>
         <CardHeader>
           <CardTitle>Send a booking link</CardTitle>
-          <CardDescription>The Scribe gets an email at their personal address and picks a time from your free calendar slots.</CardDescription>
+          <CardDescription>The scribe gets an email at their personal address and picks a time from your free calendar slots.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           <form
@@ -92,7 +92,7 @@ export function MeetingsPage() {
             {meetings.isPending && <Skeleton className="m-4 h-6" />}
             {meetings.isError && <QueryError message="Couldn't load meetings." onRetry={() => meetings.refetch()} />}
             {meetings.data && upcoming.length === 0 && (
-              <EmptyState icon={CalendarClock} title="No meetings coming up">Send a booking link above when a new Scribe joins.</EmptyState>
+              <EmptyState icon={CalendarClock} title="No meetings coming up">Send a booking link above when a new scribe joins.</EmptyState>
             )}
             {upcoming.map((m) => (
               <MeetingRow
@@ -203,7 +203,7 @@ function CreatedLink({ result }: { result: CreateBookingLinkResult }) {
           <AlertDescription>{email.error}</AlertDescription>
         </Alert>
       )}
-      <p className="text-muted-foreground text-xs">This link is shown once. Creating a new link for the same Scribe replaces it.</p>
+      <p className="text-muted-foreground text-xs">This link is shown once. Creating a new link for the same scribe replaces it.</p>
     </div>
   );
 }

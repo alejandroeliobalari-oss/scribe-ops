@@ -50,7 +50,7 @@ export function DivisionsCard({ r }: { r: ReportsSummary | undefined }) {
   return (
     <ChartCard
       title="Divisions side by side"
-      description={`Fill rate, call-outs${attendance ? ", lateness" : ""} and overtime for each Division in this range.`}
+      description={`Fill rate, call-outs${attendance ? ", lateness" : ""} and overtime for each division in this range.`}
       info="Fill rate is covered shifts out of all shifts that weren't cancelled. Call-outs per 100 counts call-outs for every 100 covered shifts. Overtime is hours scheduled past each scribe's weekly limit."
       flush
       table={
@@ -65,7 +65,7 @@ export function DivisionsCard({ r }: { r: ReportsSummary | undefined }) {
       {!r ? (
         <Skeleton className="mx-5 mb-5 h-24" />
       ) : r.divisions.length === 0 ? (
-        <p className="px-5 pb-5 text-sm">No Divisions yet. Add them in Settings, under Team.</p>
+        <p className="px-5 pb-5 text-sm">No divisions yet. Add them in Settings, under Team.</p>
       ) : (
         <Table scrollLabel="Divisions side by side table">
           <TableHeader>

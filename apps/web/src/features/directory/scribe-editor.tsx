@@ -258,7 +258,7 @@ export function ScribeEditor({
             </div>
             <p id="s-division-hint" className="text-muted-foreground text-xs">
               {canSetDivision
-                ? "The chief scribes of these divisions manage this scribe. Scribes still pick up shifts in any division."
+                ? "The Chief Scribes of these divisions manage this scribe. Scribes still pick up shifts in any division."
                 : "Only the Senior Chief Scribe or Account Manager changes a scribe's divisions."}
             </p>
           </fieldset>

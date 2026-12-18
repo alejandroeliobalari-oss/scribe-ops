@@ -19,7 +19,7 @@ export const DATA_HEALTH_CHECKS = [
 export type DataHealthCheck = (typeof DATA_HEALTH_CHECKS)[number];
 
 export const DATA_HEALTH_LABELS: Record<DataHealthCheck, { title: string; why: string }> = {
-  provider_no_division: { title: "Providers without a Division", why: "Only senior roles see them, and no Chief Scribe gets their requests." },
+  provider_no_division: { title: "Providers without a division", why: "Only senior roles see them, and no Chief Scribe gets their requests." },
   provider_no_email: { title: "Providers without an email", why: "They miss notices when their scribe changes or a shift goes unfilled." },
   pattern_no_scribe: { title: "Regular schedules without a regular scribe", why: "Every shift they make starts open." },
   scribe_no_phone: { title: "Active scribes without a phone", why: "Managers can't call or text them about same-day changes." },
@@ -199,7 +199,7 @@ export type HandoverPart = (typeof HANDOVER_PARTS)[number];
 
 export const HANDOVER_PART_LABELS: Record<HandoverPart, string> = {
   divisions: "Divisions (and the pending requests routed through them)",
-  tasks: "Open Tasks they own",
+  tasks: "Open tasks they own",
   rules: "Automation rules that notify them",
   delegations: "Cover-when-away dates where they cover someone",
 };

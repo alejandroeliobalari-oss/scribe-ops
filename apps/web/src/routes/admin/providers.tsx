@@ -381,7 +381,7 @@ function ProviderForm({ provider, variant, onDone }: { provider?: DirectoryProvi
   const askDelete = async () => {
     const ok = await confirm({
       title: `Delete ${provider!.name}?`,
-      description: "Their Preference Documents are deleted too. Providers with shifts can't be deleted.",
+      description: "Their preference documents are deleted too. This can't be undone. (A provider with shifts can't be deleted.)",
       confirmLabel: "Delete provider",
       destructive: true,
     });

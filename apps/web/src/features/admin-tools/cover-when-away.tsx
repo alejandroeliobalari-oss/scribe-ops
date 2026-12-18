@@ -107,7 +107,7 @@ function CoverList() {
 }
 
 const EXPLAIN =
-  "While you're away, the manager covering for you gets your notifications (call-outs, requests, alerts) and, for Chief Scribes, your Divisions, so they can approve things for you.";
+  "While you're away, the manager covering for you gets your notifications (call-outs, requests, alerts) and, for Chief Scribes, your divisions, so they can approve things for you.";
 
 export function CoverDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   return (

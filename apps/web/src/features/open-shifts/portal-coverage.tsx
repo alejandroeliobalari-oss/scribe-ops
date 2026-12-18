@@ -81,10 +81,10 @@ function CallOutCard({ c }: { c: CallOutView }) {
     <Card className="border-warning/60">
       <CardHeader>
         <CardTitle className="flex items-center gap-stack">
-          <PhoneOff className="size-4" aria-hidden /> Call-out waiting for your chief scribe
+          <PhoneOff className="size-4" aria-hidden /> Call-out waiting for your Chief Scribe
         </CardTitle>
         <CardDescription>
-          {formatShiftWhen(c)} · {c.providerName}. Your chief scribe has been told. You're still on the shift until they approve.
+          {formatShiftWhen(c)} · {c.providerName}. Your Chief Scribe has been told. You're still on the shift until they approve.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -98,7 +98,7 @@ function CallOutCard({ c }: { c: CallOutView }) {
           >
             <p className="text-sm font-medium">No answer yet. If you've already let them know, confirm below and your shift is posted as urgent.</p>
             <label className="flex items-start gap-stack text-sm">
-              <Checkbox checked={toldChief} onChange={(e) => setToldChief(e.target.checked)} /> I told my chief scribe I can't make this shift.
+              <Checkbox checked={toldChief} onChange={(e) => setToldChief(e.target.checked)} /> I told my Chief Scribe I can't make this shift.
             </label>
             <label className="flex items-start gap-stack text-sm">
               <Checkbox checked={toldProvider} onChange={(e) => setToldProvider(e.target.checked)} /> I told the provider ({c.providerName}).
@@ -301,7 +301,7 @@ function CallOutDialog({ shift: s, onClose }: { shift: PortalShift; onClose: () 
             { shiftId: s.id, reason: reason.trim() || undefined },
             {
               onSuccess: () => {
-                toast("Your chief scribe has been told.");
+                toast("Your Chief Scribe has been told.");
                 onClose();
               },
             },
@@ -328,7 +328,7 @@ function CallOutDialog({ shift: s, onClose }: { shift: PortalShift; onClose: () 
                   <ul className="space-y-1">
                     {chiefs.map((c) => (
                       <li key={c.name} className="flex flex-wrap items-center gap-x-stack">
-                        {c.name}, your chief scribe
+                        {c.name}, your Chief Scribe
                         {c.phone && (
                           <a href={`tel:${c.phone}`} className="text-link inline-flex items-center gap-1 tabular-nums">
                             <Phone className="size-3.5" aria-hidden /> {c.phone}
@@ -338,7 +338,7 @@ function CallOutDialog({ shift: s, onClose }: { shift: PortalShift; onClose: () 
                     ))}
                   </ul>
                 ) : (
-                  "Your chief scribe"
+                  "Your Chief Scribe"
                 )}
               </dd>
             </div>
@@ -348,7 +348,7 @@ function CallOutDialog({ shift: s, onClose }: { shift: PortalShift; onClose: () 
             </div>
             <div>
               <dt className="font-medium">What happens next</dt>
-              <dd className="text-muted-foreground">You stay on the shift until your chief scribe approves. Then your shifts that day are posted as urgent.</dd>
+              <dd className="text-muted-foreground">You stay on the shift until your Chief Scribe approves. Then your shifts that day are posted as urgent.</dd>
             </div>
           </dl>
         )}

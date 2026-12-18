@@ -186,7 +186,7 @@ function DivisionList({ ids, byId, counts, to }: { ids: string[]; byId: Map<stri
                   ) : (
                     <span className="font-medium">{d.name}</span>
                   )}
-                  <span className="text-muted-foreground text-xs">{d.chiefs.length ? `Chief: ${d.chiefs.map((c) => c.name).join(", ")}` : "No chief scribe yet"}</span>
+                  <span className="text-muted-foreground text-xs">{d.chiefs.length ? `Chief: ${d.chiefs.map((c) => c.name).join(", ")}` : "No Chief Scribe yet"}</span>
                 </div>
                 <div className="flex flex-wrap gap-x-group gap-y-0.5">
                   <CountLink n={counts.divisionProviders(id)} one="provider" many="providers" to={`/providers?division=${id}`} icon={Stethoscope} />

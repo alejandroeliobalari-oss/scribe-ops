@@ -192,7 +192,7 @@ export function MetricsPage() {
                 hint={m && `From ${m.automation.total} automated actions (estimate)`}
                 change={m && b ? countChange(m.automation.estimatedHoursSaved, b.automation.estimatedHoursSaved, false, vs) : undefined}
               />
-              <Tile label="Automated actions" info="Emails, reminders, announcements, Tasks and rules Roster ran on its own in this range." value={m ? m.automation.total : null} change={m && b ? countChange(m.automation.total, b.automation.total, false, vs) : undefined} />
+              <Tile label="Automated actions" info="Emails, reminders, announcements, tasks and rules Roster ran on its own in this range." value={m ? m.automation.total : null} change={m && b ? countChange(m.automation.total, b.automation.total, false, vs) : undefined} />
             </div>
             <AutomationCard m={m} />
             <RoiCard />

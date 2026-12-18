@@ -114,8 +114,8 @@ export function RulesCard() {
       <CardHeader>
         <CardTitle>Automation rules</CardTitle>
         <CardDescription>
-          Simple rules that run on their own every few minutes. They only send a notification or add a Task; they never change the schedule. Chief Scribe means the
-          chiefs of the Divisions the scribe works in, or senior managers when there are none.
+          Simple rules that run on their own every few minutes. They only send a notification or add a task; they never change the schedule. Chief Scribe means the
+          chiefs of the divisions the scribe works in, or senior managers when there are none.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

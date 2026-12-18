@@ -654,7 +654,7 @@ function Composer({ channel }: { channel: ChatChannelView }) {
           <Button type="button" variant="ghost" size="sm" className="whitespace-nowrap" onClick={() => setShare(true)} aria-haspopup="dialog">
             <CalendarPlus /> {t("Share a shift")}
           </Button>
-          {keyboard && <span className="text-muted-foreground ml-auto hidden truncate text-xs @md:inline">{t("Enter to send, Shift+Enter for a new line")}</span>}
+          {keyboard && <span className="text-muted-foreground ml-auto hidden truncate text-xs @md:inline">{t("Enter to send, shift+Enter for a new line")}</span>}
           <Button type="submit" size="sm" className={cn("ml-auto rounded-pill whitespace-nowrap", keyboard && "@md:ml-0")} disabled={blocked} loading={send.isPending}>
             <SendHorizontal /> {t("Send")}
           </Button>

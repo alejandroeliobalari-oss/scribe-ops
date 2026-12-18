@@ -338,7 +338,7 @@ function TemplateForm({
                 variant="ghost"
                 className="text-destructive"
                 onClick={async () =>
-                  (await confirm({ title: `Delete “${template.name}”?`, confirmLabel: "Delete template", destructive: true })) && remove.mutate()
+                  (await confirm({ title: `Delete “${template.name}”?`, description: "Nobody can send it again. Emails already sent aren't affected. This can't be undone.", confirmLabel: "Delete template", destructive: true })) && remove.mutate()
                 }
                 loading={remove.isPending}
               >

@@ -1,6 +1,6 @@
 /**
  * Provider handoff notes (POR1, docs/adr/0027): short tips Scribes write about a Provider for the
- * next Scribe, shown on the prep card. A chief scribe can hide one. No patient information.
+ * next Scribe, shown on the prep card. A Chief Scribe can hide one. No patient information.
  */
 import { useState } from "react";
 import { Lightbulb, Pencil, Trash2 } from "lucide-react";
@@ -41,7 +41,7 @@ function TipEditor({ providerId, providerName, mine, onDone }: { providerId: str
         value={body}
         onChange={(e) => setBody(e.target.value)}
       />
-      <p className="text-muted-foreground text-xs">Other scribes see your first name. Your chief scribe can hide a tip.</p>
+      <p className="text-muted-foreground text-xs">Other scribes see your first name. Your Chief Scribe can hide a tip.</p>
       {(saveTip.isError || removeTip.isError) && (
         <Alert variant="destructive">
           <AlertDescription>{hubError(saveTip.error ?? removeTip.error)}</AlertDescription>
@@ -74,7 +74,7 @@ function TipList({ notes }: { notes: HandoffNoteView[] }) {
             {n.mine ? "You" : n.authorName}
             {n.hidden && (
               <Badge variant="secondary" className="ml-2">
-                Hidden by your chief scribe
+                Hidden by your Chief Scribe
               </Badge>
             )}
           </p>
@@ -124,7 +124,7 @@ export function MyTipsSection() {
               {p.note ? (
                 <p className="text-muted-foreground line-clamp-2 text-xs break-words">
                   {p.note.body}
-                  {p.note.hidden && " (hidden by your chief scribe)"}
+                  {p.note.hidden && " (hidden by your Chief Scribe)"}
                 </p>
               ) : (
                 <p className="text-muted-foreground text-xs">No tip yet</p>

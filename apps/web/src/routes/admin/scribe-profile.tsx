@@ -148,7 +148,7 @@ function Profile({ p }: { p: ScribeProfileView }) {
           <dl className="divide-y">
             <Row label={p.divisions.length > 1 ? "Divisions" : "Division"}>
               {p.divisions.length ? p.divisions.map((d) => d.name).join(", ") : none}
-              {p.divisionChiefs.length > 0 && <span className="text-muted-foreground block text-xs">Chief scribe: {p.divisionChiefs.map((c) => c.name).join(", ")}</span>}
+              {p.divisionChiefs.length > 0 && <span className="text-muted-foreground block text-xs">Chief Scribe: {p.divisionChiefs.map((c) => c.name).join(", ")}</span>}
             </Row>
             <Row label="Employee ID">{p.employeeId ?? none}</Row>
             <Row label="Start date">{p.startDate ? formatDate(p.startDate) : none}</Row>
