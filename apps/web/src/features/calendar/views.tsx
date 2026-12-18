@@ -157,12 +157,12 @@ function WeekDay({
       aria-label={longDay}
     >
       {/* CLV16: the day names stay in view on long weeks. */}
-      <header className="bg-background/95 sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-sticky flex items-center justify-between gap-inner border-b px-2 py-1.5 backdrop-blur md:top-0">
+      <header className="@container bg-background/95 sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-sticky flex flex-wrap items-center justify-between gap-x-inner gap-y-0.5 border-b px-2 py-1.5 backdrop-blur md:top-0">
         <button
           type="button"
           onClick={() => menu.onPickDay(date)}
           aria-current={isToday ? "date" : undefined}
-          className="flex min-w-0 items-baseline gap-inner rounded-control px-1 text-sm hover:underline"
+          className="flex shrink-0 items-baseline gap-inner rounded-control px-1 text-sm whitespace-nowrap hover:underline"
         >
           <span className="text-muted-foreground text-xs">{formatDay(date, { weekday: "short" })}</span>{" "}
           <span className={cn("font-semibold tabular-nums", isToday && "bg-brand text-brand-foreground rounded-control px-1")}>{Number(date.slice(8))}</span>
@@ -170,13 +170,19 @@ function WeekDay({
           {isToday && <span className="text-brand text-xs font-semibold md:sr-only">Today</span>}
           <span className="sr-only">: open {longDay} in day view</span>
         </button>
-        <div className="flex items-center gap-inner">
+        {/* Narrow columns put these on a second line rather than cut the date. */}
+        <div className="ml-auto flex items-center gap-inner">
           {hasNote && (
             <button type="button" onClick={() => menu.onNote(date)} className="text-info hover:bg-accent inline-flex size-7 items-center justify-center rounded-control" aria-label={`Note for ${longDay}`}>
               <StickyNote className="size-3.5" aria-hidden />
             </button>
           )}
-          {open > 0 && <span className="text-status-open-foreground text-xs font-medium whitespace-nowrap">{open} open</span>}
+          {open > 0 && (
+            <span className="bg-status-open text-status-open-foreground rounded-pill px-1.5 text-xs font-medium whitespace-nowrap tabular-nums">
+              {open}
+              <span className="@max-[9rem]:sr-only"> open</span>
+            </span>
+          )}
           <DayActions date={date} menu={menu} hasNote={hasNote} />
         </div>
       </header>

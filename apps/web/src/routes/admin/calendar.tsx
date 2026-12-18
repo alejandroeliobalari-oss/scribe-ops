@@ -104,7 +104,6 @@ const store = (key: string, value: string) => {
     // Private mode: the choice just isn't remembered.
   }
 };
-const isPhone = () => typeof window !== "undefined" && window.matchMedia?.("(max-width: 767px)").matches;
 
 /** Re-renders every minute, for the now line and dimmed past shifts (CLV10). */
 function useNow() {
@@ -202,10 +201,11 @@ function Calendar() {
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const lastToggled = useRef<string | null>(null);
-  // Open shifts panel: open by default on bigger screens, closed on phones (PHO4); remembered per browser.
+  // Open shifts panel: open by default only where it fits beside the grid; closed on phones and tablets,
+  // where it would cover the shifts (PHO4, CAL3). Remembered per browser.
   const [panel, setPanel] = useState(() => {
     const v = stored(PANEL_KEY);
-    return v === null ? !isPhone() : v !== "0";
+    return v === null ? window.matchMedia("(min-width: 1280px)").matches : v !== "0";
   });
   const [scope, setScope] = useState<OpenScope>(() => (stored(SCOPE_KEY) === "all" ? "all" : "view"));
   const [density, setDensity] = useState<Density>(() => (stored(DENSITY_KEY) === "compact" ? "compact" : "comfortable"));
