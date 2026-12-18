@@ -17,6 +17,8 @@ import {
   eventMatches,
   fillTaskTitle,
   isEmailTrigger,
+  isChatTrigger,
+  isMessageTrigger,
   needsBody,
   isLeader,
   MANAGER_ROLES,
@@ -32,6 +34,7 @@ import {
 import { db, newId, schema } from "../db/client";
 import type { AiRunner } from "../assistant/extract";
 import { askAi, type AiEmail, type AiTask } from "./ai";
+import { runChatRules } from "./chat";
 import type { Bindings } from "../env";
 import { emitLive } from "../live/hub";
 import { notify } from "../notifications/notify";
@@ -172,10 +175,12 @@ interface NewTask {
   threadKey?: string | null;
   /** What AI wrote for a "Let AI decide" rule; empty parts fall back to the rule's own. */
   written?: AiTask;
+  /** Chat rules (docs/adr/0038): the message the task came from. */
+  chatMessageId?: string | null;
 }
 
 /** Records what a rule did with an email or event, without adding a task. */
-async function recordHit(env: Bindings, ruleId: string, key: string, outcome: TaskRuleOutcome, usedAi = false): Promise<void> {
+export async function recordHit(env: Bindings, ruleId: string, key: string, outcome: TaskRuleOutcome, usedAi = false): Promise<void> {
   await db(env.DB).insert(schema.taskRuleHits).values({ ruleId, key, acted: false, outcome, usedAi }).onConflictDoNothing();
 }
 
@@ -194,7 +199,7 @@ async function tasksLastHour(env: Bindings, ruleId: string, now: Date): Promise<
  * The guard before a task is made (RT's "Prepare" step): the flood cap, then the hit is recorded
  * first so two overlapping runs never add the same task twice. Only then is the task created.
  */
-async function addTask(env: Bindings, orgId: string, rule: LoadedRule, t: NewTask, now: Date): Promise<string | null> {
+export async function addTask(env: Bindings, orgId: string, rule: LoadedRule, t: NewTask, now: Date): Promise<string | null> {
   const d = db(env.DB);
   if ((await tasksLastHour(env, rule.id, now)) >= TASK_RULE_HOURLY_CAP) {
     await recordHit(env, rule.id, t.key, "capped");
@@ -223,7 +228,7 @@ async function addTask(env: Bindings, orgId: string, rule: LoadedRule, t: NewTas
     title: t.written?.title ?? t.title,
     details: t.written?.details ?? rule.task.details ?? `Added by your rule “${rule.name}”.`,
     dueDate: due === null ? null : addDays(dateIn(now), due),
-    source: "rule",
+    source: t.chatMessageId ? "chat" : "rule",
     ruleId: rule.id,
     createdBy: rule.ownerUserId,
     assignedTo: assignee?.id ?? null,
@@ -232,6 +237,9 @@ async function addTask(env: Bindings, orgId: string, rule: LoadedRule, t: NewTas
     providerId: t.providerId,
     shiftId: t.shiftId,
     gmailMessageId: t.gmailMessageId,
+    chatMessageId: t.chatMessageId ?? null,
+    // AI wrote it: the Tasks page asks the person to keep or dismiss it.
+    aiReview: !!t.written,
   });
   await d.update(schema.taskRuleHits).set({ taskId: id }).where(and(eq(schema.taskRuleHits.ruleId, rule.id), eq(schema.taskRuleHits.key, t.key)));
   if (t.threadKey) await d.insert(schema.taskRuleHits).values({ ruleId: rule.id, key: t.threadKey, acted: false, outcome: "same_conversation", taskId: id }).onConflictDoNothing();
@@ -316,10 +324,15 @@ export type AskAi = (rule: LoadedRule, facts: EmailFacts) => Promise<AiTask | "l
  */
 export async function matchEmail(rules: LoadedRule[], h: MessageHeaders, dir: SenderDirectory, body: () => Promise<string>, ask?: AskAi): Promise<EmailVerdict[]> {
   const facts: EmailFacts = { fromEmail: h.fromEmail, fromName: h.fromName, sender: dir.lookup(h.fromEmail), subject: h.subject, automatic: h.automatic };
+  return matchMessage(rules, facts, h.receivedAt, body, ask);
+}
+
+/** One email or chat message against one person's rules, in their order (first match wins). */
+export async function matchMessage(rules: LoadedRule[], facts: EmailFacts, receivedAt: string, body: () => Promise<string>, ask?: AskAi): Promise<EmailVerdict[]> {
   const out: EmailVerdict[] = [];
   let matched = false;
   for (const rule of rules) {
-    if (h.receivedAt < rule.createdAt) continue;
+    if (receivedAt < rule.createdAt) continue;
     if (!senderMatches(rule.conditions, facts)) {
       out.push({ rule, facts, outcome: "no_match" });
       continue;
@@ -379,13 +392,14 @@ export function aiEmail(f: EmailFacts, rule: Pick<LoadedRule, "conditions">): Ai
 }
 
 /** AI reads an org's rules have used today (UTC), toward TASK_RULE_AI_PER_DAY. */
-async function aiReadsToday(env: Bindings, orgId: string, now: Date): Promise<number> {
+/** `source`: "gm" for email, "cm" for chat; each has its own daily allowance. */
+export async function aiReadsToday(env: Bindings, orgId: string, now: Date, source: "gm" | "cm" = "gm"): Promise<number> {
   const h = schema.taskRuleHits;
   const row = await db(env.DB)
     .select({ n: sql<number>`count(*)` })
     .from(h)
     .innerJoin(schema.taskRules, eq(schema.taskRules.id, h.ruleId))
-    .where(and(eq(schema.taskRules.orgId, orgId), eq(h.usedAi, true), gte(h.createdAt, `${now.toISOString().slice(0, 10)}T00:00:00.000Z`)))
+    .where(and(eq(schema.taskRules.orgId, orgId), eq(h.usedAi, true), like(h.key, `${source}:%`), gte(h.createdAt, `${now.toISOString().slice(0, 10)}T00:00:00.000Z`)))
     .get();
   return Number(row?.n ?? 0);
 }
@@ -565,9 +579,11 @@ export async function runTaskRules(env: Bindings, orgId: string, now = new Date(
   const rules = await loadRules(env, orgId);
   if (!rules.length) return 0;
   const email = rules.filter((r) => isEmailTrigger(r.trigger));
-  const events = rules.filter((r) => !isEmailTrigger(r.trigger));
+  const chat = rules.filter((r) => isChatTrigger(r.trigger));
+  const events = rules.filter((r) => !isMessageTrigger(r.trigger));
   let added = 0;
   if (events.length) added += await runEventRules(env, orgId, events, now);
+  if (chat.length) added += await runChatRules(env, orgId, chat, now, deps);
   if (email.length) {
     added += await runEmailRules(env, orgId, email, now, deps);
     // Email look-ups that added nothing only matter while Gmail could hand them back: keep two weeks.

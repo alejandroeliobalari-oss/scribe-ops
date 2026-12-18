@@ -273,7 +273,7 @@ export const Task = TaskInput.extend({
   id,
   orgId: id,
   status: z.enum(["open", "done", "dismissed"]),
-  source: z.enum(["manual", "email", "whatsapp", "change_request", "feedback", "rule"]),
+  source: z.enum(["manual", "email", "whatsapp", "change_request", "feedback", "rule", "chat"]),
   createdBy: id.nullable(),
   /** Who assigned it (a senior role). */
   assignedBy: id.nullable(),
@@ -282,6 +282,10 @@ export const Task = TaskInput.extend({
   deadlineMovedBy: id.nullable(),
   deadlineMovedAt: isoDateTime.nullable(),
   gmailMessageId: z.string().nullable(),
+  /** The chat message an AI-made Task came from (docs/adr/0038). */
+  chatMessageId: id.nullable().optional(),
+  /** Made by AI and not yet looked at: shows the AI tag with Keep and Dismiss. */
+  aiReview: z.boolean().optional(),
   completedAt: isoDateTime.nullable(),
   createdAt: isoDateTime,
 });

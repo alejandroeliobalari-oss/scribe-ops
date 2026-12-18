@@ -152,6 +152,10 @@ export const taskRoutes = new Hono<AppEnv>()
     const authors = authorIds.length
       ? await d.select({ id: schema.users.id, name: schema.users.name }).from(schema.users).where(inArray(schema.users.id, authorIds))
       : [];
+    const chatIds = [...new Set(rows.flatMap((r) => (r.chatMessageId ? [r.chatMessageId] : [])))];
+    const chats = new Map(
+      (chatIds.length ? await d.select({ id: schema.chatMessages.id, channelId: schema.chatMessages.channelId }).from(schema.chatMessages).where(inArray(schema.chatMessages.id, chatIds.slice(0, 90))) : []).map((m) => [m.id, m.channelId]),
+    );
     const sn = new Map(scribes.map((s) => [s.id, s.name]));
     const pn = new Map(providers.map((p) => [p.id, p.name]));
     const un = new Map(authors.map((u) => [u.id, u.name]));
@@ -166,6 +170,7 @@ export const taskRoutes = new Hono<AppEnv>()
       assignedToName: r.assignedTo ? un.get(r.assignedTo) ?? null : null,
       assignedByName: r.assignedBy ? un.get(r.assignedBy) ?? null : null,
       deadlineMovedByName: r.deadlineMovedBy ? un.get(r.deadlineMovedBy) ?? null : null,
+      chatChannelId: r.chatMessageId ? chats.get(r.chatMessageId) ?? null : null,
     }));
     return c.json(body);
   })
@@ -272,6 +277,8 @@ export const taskRoutes = new Hono<AppEnv>()
       set.assignedBy = assignedTo ? c.var.user.userId : null;
     }
     if (input.status) set.completedAt = input.status === "open" ? null : nowIso();
+    // Done or dismissed, an AI-made Task has been looked at.
+    if (input.status && input.status !== "open") set.aiReview = false;
     const res = await db(c.env.DB).update(t).set(set).where(and(eq(t.id, id), eq(t.orgId, orgId))).returning();
     if (!res[0]) return c.json({ error: "not_found" }, 404);
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "task", id, op: "update" }));

@@ -47,6 +47,8 @@ export type SuggestionView = z.infer<typeof SuggestionView>;
 
 export const TaskUpdate = TaskInput.partial().extend({
   status: z.enum(["open", "done", "dismissed"]).optional(),
+  /** Keep on an AI-made Task: clears the AI tag (docs/adr/0038). */
+  aiReview: z.literal(false).optional(),
   /** Required when the person a Task was given to moves its deadline (Ale, 2026-12-18). */
   deadlineReason: patientSafe(z.string().trim().max(500)).optional(),
 });
@@ -60,6 +62,8 @@ export const TaskView = Task.extend({
   assignedToName: z.string().nullable(),
   assignedByName: z.string().nullable(),
   deadlineMovedByName: z.string().nullable(),
+  /** The chat an AI-made Task came from, for "Open in chat". */
+  chatChannelId: z.string().nullable().optional(),
 });
 
 /**

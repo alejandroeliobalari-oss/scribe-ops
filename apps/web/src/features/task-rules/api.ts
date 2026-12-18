@@ -20,8 +20,12 @@ export const useRuleActivity = (id: string, enabled: boolean) =>
   useQuery({ queryKey: [...liveKey("task_rule"), id, "activity"], queryFn: () => get<TaskRuleActivity[]>(`/api/task-rules/${id}/activity`), enabled });
 
 export interface AiWatch {
+  /** On when either box is on. */
   enabled: boolean;
+  email: boolean;
+  chat: boolean;
   ruleId: string | null;
+  chatRuleId: string | null;
   /** Leadership addresses and @domains beyond the managers on the Roster team. */
   leaders: string[];
   perDay: number;
@@ -37,7 +41,7 @@ export function useTaskRuleMutations() {
       onSettled,
     }),
     toggle: useMutation({ mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) => patch(`/api/task-rules/${id}`, { enabled }), onSettled }),
-    aiWatch: useMutation({ mutationFn: (body: { enabled: boolean; leaders?: string[] }) => api<AiWatch>("/api/task-rules/ai-watch", { method: "PUT", body: JSON.stringify(body) }), onSettled }),
+    aiWatch: useMutation({ mutationFn: (body: { enabled?: boolean; email?: boolean; chat?: boolean; leaders?: string[] }) => api<AiWatch>("/api/task-rules/ai-watch", { method: "PUT", body: JSON.stringify(body) }), onSettled }),
     reorder: useMutation({ mutationFn: (ids: string[]) => post("/api/task-rules/reorder", { ids }), onSettled }),
     remove: useMutation({ mutationFn: (id: string) => del(`/api/task-rules/${id}`), onSettled }),
     test: useMutation({ mutationFn: (input: TaskRuleInput) => post<TaskRuleTestResult>("/api/task-rules/test", input) }),

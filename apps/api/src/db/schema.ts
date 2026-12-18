@@ -377,7 +377,7 @@ export const tasks = sqliteTable(
     deadlineMovedBy: text("deadline_moved_by").references(() => users.id, { onDelete: "set null" }),
     deadlineMovedAt: text("deadline_moved_at"),
     /** change_request: a Chief Scribe asked a senior role to update Sites, Providers or Scribes (docs/adr/0011). */
-    source: text("source", { enum: ["manual", "email", "whatsapp", "change_request", "feedback", "rule"] }).notNull().default("manual"),
+    source: text("source", { enum: ["manual", "email", "whatsapp", "change_request", "feedback", "rule", "chat"] }).notNull().default("manual"),
     /** The Task rule that added it (source "rule", docs/adr/0037). */
     ruleId: text("rule_id"),
     /** The manager who created it by hand or as a Change Request; null for automatic Tasks. */
@@ -387,6 +387,10 @@ export const tasks = sqliteTable(
     shiftId: text("shift_id").references(() => shifts.id),
     /** Gmail message id the task came from, for "open in Gmail". */
     gmailMessageId: text("gmail_message_id"),
+    /** The chat message an AI-made Task came from (docs/adr/0038). No FK: the message can be removed. */
+    chatMessageId: text("chat_message_id"),
+    /** Made by AI and not yet looked at: the Tasks page shows the AI tag with Keep and Dismiss. */
+    aiReview: integer("ai_review", { mode: "boolean" }).notNull().default(false),
     completedAt: text("completed_at"),
     createdAt: createdAt(),
   },
@@ -1405,7 +1409,7 @@ export const taskRules = sqliteTable(
     /** Run order within the owner's rules; for one email, only the first rule that matches adds a task. */
     position: integer("position").notNull().default(0),
     /** "ai_watch": the rule behind "AI watches my inbox" (one per person). */
-    kind: text("kind", { enum: ["rule", "ai_watch"] }).notNull().default("rule"),
+    kind: text("kind", { enum: ["rule", "ai_watch", "ai_watch_chat"] }).notNull().default("rule"),
     /** Event rules: set on the first run, which only records what already matches. Email rules only look at mail received after createdAt. */
     primedAt: text("primed_at"),
     createdAt: createdAt(),
@@ -1447,6 +1451,8 @@ export const ruleInboxes = sqliteTable("rule_inboxes", {
   cursor: integer("cursor"),
   /** Gmail history id to read changes from (users.history.list); null until the first run. */
   historyId: text("history_id"),
+  /** Chat rules: the newest chat message (createdAt ISO) already checked for this person (docs/adr/0038). */
+  chatCursor: text("chat_cursor"),
   lastRunAt: text("last_run_at"),
   lastError: text("last_error"),
   connectedAt: text("connected_at"),

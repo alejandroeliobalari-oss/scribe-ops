@@ -264,14 +264,14 @@ describe("task rules", () => {
     await t.DB.prepare("DELETE FROM rule_inboxes WHERE user_id = 'usr_admin'").run();
     const mine = (await call<{ id: string }>("POST", "/api/task-rules", { name: "Sick", trigger: "email_received", conditions: { from: "any_scribe", subjectWords: ["sick"] }, task: { title: "{subject}" } })).json.id;
     expect((await call<{ enabled: boolean }>("GET", "/api/task-rules/ai-watch")).json.enabled).toBe(false);
-    const on = await call<{ enabled: boolean; ruleId: string }>("PUT", "/api/task-rules/ai-watch", { enabled: true });
+    const on = await call<{ enabled: boolean; ruleId: string }>("PUT", "/api/task-rules/ai-watch", { email: true });
     expect(on.json.enabled).toBe(true);
-    const again = await call<{ ruleId: string }>("PUT", "/api/task-rules/ai-watch", { enabled: true });
+    const again = await call<{ ruleId: string }>("PUT", "/api/task-rules/ai-watch", { email: true });
     expect(again.json.ruleId).toBe(on.json.ruleId); // one per person
     const rules = (await call<TaskRuleView[]>("GET", "/api/task-rules")).json;
     expect(rules.map((r) => [r.name, r.kind])).toEqual([["Sick", "rule"], ["AI watches my inbox", "ai_watch"]]);
     expect(rules[1]!.sentence).toContain("AI reads email from scribes, providers and leadership");
-    expect((await call<{ leaders: string[] }>("PUT", "/api/task-rules/ai-watch", { enabled: true, leaders: ["@corp.example"] })).json.leaders).toEqual(["@corp.example"]);
+    expect((await call<{ leaders: string[] }>("PUT", "/api/task-rules/ai-watch", { email: true, leaders: ["@corp.example"] })).json.leaders).toEqual(["@corp.example"]);
     const prompts: string[] = [];
     const ai = {
       run: async (_m: string, input: Record<string, unknown>) => {
@@ -347,6 +347,67 @@ describe("task rules", () => {
     expect((await outcomes(id)).filter((o) => o.startsWith("gm:a4"))).toEqual(["gm:a4=ai_limit"]);
     const n = await t.DB.prepare("SELECT count(*) AS n FROM notifications WHERE title LIKE 'AI has read%'").first<{ n: number }>();
     expect(n?.n).toBe(1);
+  });
+
+  it("reads direct messages to a manager and @mentions of them, never scribes' own chats, and makes AI tasks to keep or dismiss", async () => {
+    await t.DB.prepare("DELETE FROM task_rules WHERE owner_user_id = 'usr_admin'").run();
+    const at = (s: number) => new Date(Date.now() + s * 1000).toISOString();
+    await exec(`INSERT INTO users (id, org_id, email, name, role) VALUES ('usr_sam', 'org_demo', 'sam.u@example.com', 'Sam Rivera', 'scribe')
+UPDATE scribes SET user_id = 'usr_sam' WHERE id = 'scr_1'
+INSERT INTO users (id, org_id, email, name, role) VALUES ('usr_tay', 'org_demo', 'tay.u@example.com', 'Taylor Kim', 'scribe')
+INSERT INTO chat_channels (id, org_id, kind, name) VALUES ('chc_dm', 'org_demo', 'direct', 'dm')
+INSERT INTO chat_members (channel_id, user_id) VALUES ('chc_dm', 'usr_sam')
+INSERT INTO chat_members (channel_id, user_id) VALUES ('chc_dm', 'usr_admin')
+INSERT INTO chat_channels (id, org_id, kind, name) VALUES ('chc_dm2', 'org_demo', 'direct', 'dm2')
+INSERT INTO chat_members (channel_id, user_id) VALUES ('chc_dm2', 'usr_sam')
+INSERT INTO chat_members (channel_id, user_id) VALUES ('chc_dm2', 'usr_tay')
+INSERT INTO chat_channels (id, org_id, kind, name) VALUES ('chc_div', 'org_demo', 'division', 'North')`);
+    const post = (id: string, channel: string, author: string, name: string, body: string, when: string) =>
+      t.DB.prepare("INSERT INTO chat_messages (id, org_id, channel_id, author_user_id, author_name, author_role, body, created_at) VALUES (?, 'org_demo', ?, ?, ?, 'scribe', ?, ?)").bind(id, channel, author, name, body, when).run();
+    const on = await call<{ chat: boolean; email: boolean; chatRuleId: string }>("PUT", "/api/task-rules/ai-watch", { chat: true });
+    expect(on.json).toMatchObject({ chat: true, email: false });
+    const ruleId = on.json.chatRuleId;
+    await post("chm_1", "chc_dm", "usr_sam", "Sam Rivera", "Hey, can you approve my swap for Friday?", at(60));
+    await post("chm_2", "chc_dm", "usr_sam", "Sam Rivera", "It's with Taylor at North Clinic", at(70));
+    await post("chm_3", "chc_dm", "usr_sam", "Sam Rivera", "thanks!", at(4000));
+    await post("chm_4", "chc_dm2", "usr_sam", "Sam Rivera", "Can you cover me Friday?", at(80));
+    await post("chm_5", "chc_div", "usr_tay", "Taylor Kim", "@Demo Senior Chief the badge reader at North is broken", at(90));
+    await post("chm_6", "chc_div", "usr_tay", "Taylor Kim", "Anyone want lunch?", at(95));
+    await exec(`INSERT INTO mentions (id, org_id, user_id, by_user_id, by_name, "where", entity_id, source_id, excerpt, link) VALUES ('men_1', 'org_demo', 'usr_admin', 'usr_tay', 'Taylor Kim', 'chat', 'chc_div', 'chm_5', 'x', '/chat/chc_div')`);
+    const seen: string[] = [];
+    const ai = {
+      run: async (_m: string, input: Record<string, unknown>) => {
+        const user = (input.messages as { content: string }[])[1]!.content;
+        seen.push(user);
+        return user.includes("badge")
+          ? { response: { fits: true, title: "Get the North badge reader fixed", details: "", due_in_days: 1, fyi: false } }
+          : { response: { fits: true, title: "Approve Sam's Friday swap", details: "With Taylor at North Clinic.", due_in_days: 0, fyi: false } };
+      },
+    };
+    await runTaskRules(env, "org_demo", new Date(Date.now() + 5000_000), { ...fakeInbox([]).deps, ai });
+    // Sam's two messages in a row are one read; "thanks!" is dropped; scribe-to-scribe and plain channel chatter are never read.
+    expect(seen).toHaveLength(2);
+    expect(seen.join("\n")).toContain("approve my swap for Friday?\nIt's with Taylor");
+    expect(seen.join("\n")).not.toContain("cover me");
+    expect(seen.join("\n")).not.toContain("lunch");
+    const made = (await t.DB.prepare("SELECT id, title, source, scribe_id, chat_message_id, ai_review FROM tasks WHERE rule_id = ? ORDER BY title").bind(ruleId).all()).results as Record<string, unknown>[];
+    expect(made).toEqual([
+      { id: expect.any(String), title: "Approve Sam's Friday swap", source: "chat", scribe_id: "scr_1", chat_message_id: "chm_2", ai_review: 1 },
+      { id: expect.any(String), title: "Get the North badge reader fixed", source: "chat", scribe_id: null, chat_message_id: "chm_5", ai_review: 1 },
+    ]);
+    // Nothing twice on the next run.
+    seen.length = 0;
+    await runTaskRules(env, "org_demo", new Date(Date.now() + 5100_000), { ...fakeInbox([]).deps, ai });
+    expect(seen).toHaveLength(0);
+
+    // The Tasks page links back to the chat; Keep clears the AI tag, Dismiss closes the task.
+    const list = (await call<{ id: string; chatChannelId: string | null; aiReview: boolean }[]>("GET", "/api/tasks")).json;
+    const swap = list.find((x) => x.id === made[0]!.id)!;
+    expect(swap).toMatchObject({ chatChannelId: "chc_dm", aiReview: true });
+    expect((await call("PATCH", `/api/tasks/${swap.id}`, { aiReview: false })).status).toBe(200);
+    expect((await call("PATCH", `/api/tasks/${made[1]!.id}`, { status: "dismissed" })).status).toBe(200);
+    const after = (await t.DB.prepare("SELECT ai_review, status FROM tasks WHERE rule_id = ? ORDER BY title").bind(ruleId).all()).results;
+    expect(after).toEqual([{ ai_review: 0, status: "open" }, { ai_review: 0, status: "dismissed" }]);
   });
 
   it("deletes a rule", async () => {

@@ -15,7 +15,8 @@ import {
   TASK_RULE_TRIGGER_LABELS,
   TaskRuleInput as TaskRuleSchema,
   defaultTaskTitle,
-  isEmailTrigger,
+  isChatTrigger,
+  isMessageTrigger,
   type EmailFrom,
   type TaskRuleInput,
   type TaskRuleTestResult,
@@ -97,8 +98,12 @@ function toDraft(r?: TaskRuleInput): Draft {
   };
 }
 
+/** Who a chat rule can be about: chat has no email addresses or providers. */
+const CHAT_FROM: EmailFrom[] = ["anyone", "any_scribe", "scribes"];
+
 function toInput(d: Draft): TaskRuleInput {
-  const email = isEmailTrigger(d.trigger);
+  const email = isMessageTrigger(d.trigger);
+  const chat = isChatTrigger(d.trigger);
   return {
     name: d.name,
     trigger: d.trigger,
@@ -108,12 +113,12 @@ function toInput(d: Draft): TaskRuleInput {
           scribeIds: d.from === "scribes" ? d.scribeIds : [],
           providerIds: d.from === "providers" ? d.providerIds : [],
           addresses: d.from === "addresses" || d.from === "in_roster" ? words(d.addresses) : [],
-          subjectWords: words(d.subjectWords),
+          subjectWords: chat ? [] : words(d.subjectWords),
           bodyWords: words(d.bodyWords),
           skipWords: words(d.skipWords),
           wordsMatch: d.wordsMatch,
           oncePerConversation: d.oncePerConversation,
-          skipAutomatic: d.skipAutomatic,
+          skipAutomatic: chat ? false : d.skipAutomatic,
           aiAsk: d.useAi ? d.aiAsk.trim() || null : null,
         }
       : { scribeIds: d.scribeIds, providerIds: d.providerIds, siteIds: d.siteIds },
@@ -187,7 +192,8 @@ function RuleEditor({ open, onClose, id, initial, options }: { open: boolean; on
     setD((x) => ({ ...x, [k]: v }));
     setTest(null);
   };
-  const email = isEmailTrigger(d.trigger);
+  const email = isMessageTrigger(d.trigger);
+  const chat = isChatTrigger(d.trigger);
   const check = () => {
     if (email && d.useAi && !d.aiAsk.trim()) {
       setProblem("Say which emails AI should look for, or turn off Let AI decide.");
@@ -235,7 +241,7 @@ function RuleEditor({ open, onClose, id, initial, options }: { open: boolean; on
               value={d.trigger}
               onChange={(e) => {
                 const t = e.target.value as TaskRuleTrigger;
-                setD((x) => ({ ...x, trigger: t, title: x.title === defaultTaskTitle(x.trigger) ? defaultTaskTitle(t) : x.title, scribeIds: [], providerIds: [], siteIds: [] }));
+                setD((x) => ({ ...x, trigger: t, from: isChatTrigger(t) && !CHAT_FROM.includes(x.from) ? "anyone" : x.from, title: x.title === defaultTaskTitle(x.trigger) ? defaultTaskTitle(t) : x.title, scribeIds: [], providerIds: [], siteIds: [] }));
                 setTest(null);
               }}
             >
@@ -249,10 +255,11 @@ function RuleEditor({ open, onClose, id, initial, options }: { open: boolean; on
 
           {email ? (
             <fieldset className="grid gap-4">
-              <legend className="text-title-card mb-2 font-semibold">Which emails</legend>
+              <legend className="text-title-card mb-2 font-semibold">{chat ? "Which messages" : "Which emails"}</legend>
+              {chat && <p className="text-muted-foreground text-sm">Direct messages to you, and chat messages that @mention you.</p>}
               <Field label="From">
                 <NativeSelect className="w-full" value={d.from} onChange={(e) => set("from", e.target.value as EmailFrom)}>
-                  {EMAIL_FROM.map((f) => (
+                  {(chat ? CHAT_FROM : EMAIL_FROM).map((f) => (
                     <NativeSelectOption key={f} value={f}>
                       {EMAIL_FROM_LABELS[f]}
                     </NativeSelectOption>
@@ -271,10 +278,12 @@ function RuleEditor({ open, onClose, id, initial, options }: { open: boolean; on
                   <Input value={d.addresses} placeholder="frontdesk@clinic.org, @hospital.org" onChange={(e) => set("addresses", e.target.value)} />
                 </Field>
               )}
-              <Field label="Subject has" optional hint="Words or phrases, separated with commas. Capitals don't matter.">
-                <Input value={d.subjectWords} placeholder="sick, call out, running late" onChange={(e) => set("subjectWords", e.target.value)} />
-              </Field>
-              <Field label="Body has" optional hint="Roster reads the body only to check these words, and never keeps it.">
+              {!chat && (
+                <Field label="Subject has" optional hint="Words or phrases, separated with commas. Capitals don't matter.">
+                  <Input value={d.subjectWords} placeholder="sick, call out, running late" onChange={(e) => set("subjectWords", e.target.value)} />
+                </Field>
+              )}
+              <Field label={chat ? "Message has" : "Body has"} optional hint={chat ? "Words or phrases, separated with commas. Capitals don't matter." : "Roster reads the body only to check these words, and never keeps it."}>
                 <Input value={d.bodyWords} placeholder="clinic closed, vacation" onChange={(e) => set("bodyWords", e.target.value)} />
               </Field>
               {(words(d.subjectWords).length + words(d.bodyWords).length > 1) && (
@@ -291,7 +300,7 @@ function RuleEditor({ open, onClose, id, initial, options }: { open: boolean; on
                   <Sparkles className="size-4" aria-hidden /> Let AI decide
                 </label>
                 {d.useAi && (
-                  <Field label="Which emails, in your words" hint="After the checks above, AI reads the email, decides if it fits, and writes the task's title, details and due date. Patient details are hidden from it, and the email isn't kept.">
+                  <Field label={chat ? "Which messages, in your words" : "Which emails, in your words"} hint={`After the checks above, AI reads the ${chat ? "message" : "email"}, decides if it fits, and writes the task's title, details and due date. Patient details are hidden from it, and the ${chat ? "message" : "email"} isn't kept.`}>
                     <Input value={d.aiAsk} maxLength={300} placeholder="A scribe says they can't make a shift" onChange={(e) => set("aiAsk", e.target.value)} />
                   </Field>
                 )}
@@ -301,12 +310,14 @@ function RuleEditor({ open, onClose, id, initial, options }: { open: boolean; on
               </Field>
               <label className="flex items-center gap-2 text-sm">
                 <Checkbox checked={d.oncePerConversation} onChange={(e) => set("oncePerConversation", e.target.checked)} />
-                One task per conversation (replies in the same thread add nothing)
+                {chat ? "One task per conversation (more messages soon after add nothing)" : "One task per conversation (replies in the same thread add nothing)"}
               </label>
-              <label className="flex items-center gap-2 text-sm">
-                <Checkbox checked={d.skipAutomatic} onChange={(e) => set("skipAutomatic", e.target.checked)} />
-                Skip automatic emails (out-of-office replies and mailing lists)
-              </label>
+              {!chat && (
+                <label className="flex items-center gap-2 text-sm">
+                  <Checkbox checked={d.skipAutomatic} onChange={(e) => set("skipAutomatic", e.target.checked)} />
+                  Skip automatic emails (out-of-office replies and mailing lists)
+                </label>
+              )}
             </fieldset>
           ) : (
             <fieldset className="grid gap-4">
@@ -459,15 +470,19 @@ function RuleRow({ r, onEdit, onMove, first, last }: { r: TaskRuleView; onEdit: 
   );
 }
 
-/** One switch: AI reads email from scribes and providers and adds a task when something needs you. */
+/** One switch for AI watching email and chat, with a box for each. */
 function AiWatchCard() {
   const watch = useAiWatch();
   const { aiWatch } = useTaskRuleMutations();
   const toast = useToast();
   const [leaders, setLeaders] = useState<string | null>(null);
-  const on = aiWatch.isPending && aiWatch.variables ? aiWatch.variables.enabled : !!watch.data?.enabled;
+  const v = aiWatch.isPending ? aiWatch.variables : undefined;
+  const email = v?.email ?? v?.enabled ?? !!watch.data?.email;
+  const chat = v?.chat ?? v?.enabled ?? !!watch.data?.chat;
+  const on = email || chat;
   const shown = leaders ?? (watch.data?.leaders ?? []).join(", ");
   const fail = (e: unknown) => toast(patientInfoMessage(e) ?? errorMessage(e), { tone: "error" });
+  const perDay = watch.data?.perDay ?? 100;
   return (
     <Card>
       <CardContent className="grid gap-stack">
@@ -475,10 +490,10 @@ function AiWatchCard() {
           <Sparkles className="text-primary mt-0.5 size-5 shrink-0" aria-hidden />
           <div className="min-w-0 flex-1">
             <p id="ai-watch-label" className="text-sm font-medium">
-              AI watches my inbox
+              AI watches my inbox and chat
             </p>
             <p className="text-muted-foreground text-sm">
-              AI reads new email from scribes, providers and leadership. Anything that needs you becomes a task, email from leadership always does, and general announcements become FYI tasks with no due date. Your own rules go first. Patient details are hidden from AI, and the email isn't kept. Up to {watch.data?.perDay ?? 100} emails a day for the whole team.
+              AI reads new email from scribes, providers and leadership, plus chat messages sent to you or that @mention you. Anything that needs you becomes a task marked AI, for you to keep or dismiss. Email from leadership always becomes a task, and general announcements become FYI tasks with no due date. Your own rules go first. Patient details are hidden from AI, and messages aren't kept. Up to {perDay} emails and {perDay} chats a day for the whole team.
             </p>
           </div>
           <Switch
@@ -488,17 +503,29 @@ function AiWatchCard() {
             onCheckedChange={(enabled) =>
               aiWatch.mutate(
                 { enabled },
-                { onSuccess: () => toast(enabled ? "AI is watching your inbox. It looks at new email from now on." : "AI stopped watching your inbox."), onError: fail },
+                { onSuccess: () => toast(enabled ? "AI is watching your inbox and chat. It looks at new messages from now on." : "AI stopped watching your inbox and chat."), onError: fail },
               )
             }
           />
         </div>
         {on && (
+          <div className="flex flex-wrap gap-x-6 gap-y-2 pl-8" role="group" aria-label="What AI reads">
+            <label className="flex items-center gap-2 text-sm">
+              <Checkbox checked={email} disabled={aiWatch.isPending} onChange={(e) => aiWatch.mutate({ email: e.target.checked }, { onError: fail })} />
+              Email
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <Checkbox checked={chat} disabled={aiWatch.isPending} onChange={(e) => aiWatch.mutate({ chat: e.target.checked }, { onError: fail })} />
+              Chat: direct messages to me and @mentions of me
+            </label>
+          </div>
+        )}
+        {on && email && (
           <form
             className="flex flex-wrap items-end gap-stack pl-8"
             onSubmit={(e) => {
               e.preventDefault();
-              aiWatch.mutate({ enabled: true, leaders: words(shown) }, { onSuccess: () => (setLeaders(null), toast("Leadership saved.")), onError: fail });
+              aiWatch.mutate({ leaders: words(shown) }, { onSuccess: () => (setLeaders(null), toast("Leadership saved.")), onError: fail });
             }}
           >
             <Field label="Leadership outside Roster" optional hint="Managers on the Roster team already count. Add other addresses, or @domain for everyone there." className="min-w-0 flex-1">
