@@ -271,7 +271,21 @@
     {
       "idx": 38,
       "version": "6",
-      "when": 1797619017592,
+      "when": 1797598479531,
+      "tag": "0042_task_deadlines_assign",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "6",
+      "when": 1797598480531,
+      "tag": "0043_client_logins",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "6",
+      "when": 1797622146704,
       "tag": "0044_task_rules",
       "breakpoints": true
     }

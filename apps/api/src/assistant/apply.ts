@@ -39,6 +39,8 @@ export async function createTask(
   source: "manual" | "email" | "whatsapp" | "change_request" | "feedback",
   gmailMessageId: string | null = null,
   createdBy: string | null = null,
+  /** Only the Tasks route passes this, after checking a senior role is assigning. */
+  assignment: { assignedTo: string; assignedBy: string } | null = null,
 ): Promise<typeof schema.tasks.$inferSelect> {
   const row = {
     id: newId("tsk"),
@@ -46,6 +48,9 @@ export async function createTask(
     title: input.title,
     details: input.details ?? null,
     dueDate: input.dueDate ?? null,
+    dueTime: input.dueDate ? input.dueTime ?? null : null,
+    assignedTo: assignment?.assignedTo ?? null,
+    assignedBy: assignment?.assignedBy ?? null,
     providerId: input.providerId ?? null,
     scribeId: input.scribeId ?? null,
     shiftId: input.shiftId ?? null,

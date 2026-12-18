@@ -36,6 +36,8 @@ const ChangeRequestsPage = lazy(() => import("@/routes/admin/change-requests").t
 const PortalDirectoryPage = lazy(() => import("@/portal/directory").then((m) => ({ default: m.DirectoryPage })));
 const ProvidersPage = lazy(() => import("@/routes/admin/providers").then((m) => ({ default: m.ProvidersPage })));
 const SitesPage = lazy(() => import("@/routes/admin/sites").then((m) => ({ default: m.SitesPage })));
+const ClientDashboardPage = lazy(() => import("@/routes/admin/client-dashboard").then((m) => ({ default: m.ClientDashboardPage })));
+const ClientShell = lazy(() => import("@/features/client-portal/client-shell").then((m) => ({ default: m.ClientShell })));
 const ClientsPage = lazy(() => import("@/routes/admin/clients").then((m) => ({ default: m.ClientsPage })));
 const OrganizationPage = lazy(() => import("@/routes/admin/organization").then((m) => ({ default: m.OrganizationPage })));
 const MeetingsPage = lazy(() => import("@/routes/admin/meetings").then((m) => ({ default: m.MeetingsPage })));
@@ -105,7 +107,8 @@ function AppRoutes() {
     clearPersistedCache();
     qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" });
   }, [signedOut, qc]);
-  useLiveSync(!!me.data, me.data?.userId);
+  // Client logins (docs/adr/0036) get no live updates: their dashboard refreshes on its own.
+  useLiveSync(!!me.data && me.data.role !== "client", me.data?.userId);
 
   // Public Booking Link: works signed in or not (email workstream).
   const booking = window.location.pathname.match(/^\/book\/([^/]+)\/?$/);
@@ -152,12 +155,19 @@ function AppRoutes() {
           <SignInAgain expired={expired} />
           <IdleSignOut />
           <ViewAsBanner />
-          {!user.viewAsBy && (
+          {!user.viewAsBy && user.role !== "client" && (
             <Suspense fallback={null}>
               <WhatsNew />
             </Suspense>
           )}
-          {user.role === "scribe" ? (
+          {user.role === "client" ? (
+            // Client logins see only their own Client's metrics (docs/adr/0036); the API refuses everything else.
+            <Suspense fallback={<Loading />}>
+              <Routes>
+                <Route path="*" element={<ClientShell />} />
+              </Routes>
+            </Suspense>
+          ) : user.role === "scribe" ? (
             // Scribes only ever see the portal (docs/adr/0009); the API keeps every other route admin-only.
             <Suspense fallback={<Loading />}>
               <Routes>
@@ -205,6 +215,7 @@ function AppRoutes() {
                 <Route path="sheets" element={<SheetsPage />} />
                 <Route path="sites" element={<SitesPage />} />
                 <Route path="clients" element={<ClientsPage />} />
+                <Route path="clients/:id/dashboard" element={<ClientDashboardPage />} />
                 <Route path="organization" element={<OrganizationPage />} />
                 <Route path="meetings" element={<MeetingsPage />} />
                 <Route path="templates" element={<TemplatesPage />} />

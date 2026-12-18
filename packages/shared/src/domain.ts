@@ -8,8 +8,10 @@ import { z } from "zod";
 /**
  * Who a user is in Roster. Scribes only use the scribe portal (docs/adr/0009); the three
  * manager roles use the admin app, with what they may do and see set in access.ts (docs/adr/0011).
+ * A Client login (docs/adr/0036) is a read-only person at a Client (e.g. a practice manager at
+ * University of Miami) who sees only metrics for their own Client, in the client portal.
  */
-export const ROLES = ["account_manager", "senior_chief", "chief_scribe", "scribe"] as const;
+export const ROLES = ["account_manager", "senior_chief", "chief_scribe", "scribe", "client"] as const;
 export const Role = z.enum(ROLES);
 export type Role = z.infer<typeof Role>;
 
@@ -227,6 +229,8 @@ export const Me = z.object({
   coveringFor: z.array(z.object({ userId: id, name: z.string() })).optional(),
   /** Managers: the page Roster opens on (MET1, docs/adr/0031). */
   startPage: z.enum(["calendar", "today"]).optional(),
+  /** Client logins (docs/adr/0036): the Client whose metrics they see. */
+  client: z.object({ id, name: z.string() }).optional(),
 });
 export type Me = z.infer<typeof Me>;
 
@@ -257,6 +261,10 @@ export const TaskInput = z.object({
   title: patientSafe(z.string().min(1)),
   details: patientSafe(z.string()).optional(),
   dueDate: isoDate.nullable().optional(),
+  /** Deadline time on dueDate, in the organization's time zone; null = end of that day. */
+  dueTime: hhmm.nullable().optional(),
+  /** A Chief Scribe (or Senior Chief) a senior role gave this Task to; only senior roles set it. */
+  assignedTo: id.nullable().optional(),
   providerId: id.nullable().optional(),
   scribeId: id.nullable().optional(),
   shiftId: id.nullable().optional(),
@@ -267,6 +275,12 @@ export const Task = TaskInput.extend({
   status: z.enum(["open", "done", "dismissed"]),
   source: z.enum(["manual", "email", "whatsapp", "change_request", "feedback", "rule"]),
   createdBy: id.nullable(),
+  /** Who assigned it (a senior role). */
+  assignedBy: id.nullable(),
+  /** Why the assignee last moved the deadline, who did and when; the assigner is told. */
+  deadlineReason: z.string().nullable(),
+  deadlineMovedBy: id.nullable(),
+  deadlineMovedAt: isoDateTime.nullable(),
   gmailMessageId: z.string().nullable(),
   completedAt: isoDateTime.nullable(),
   createdAt: isoDateTime,

@@ -7,7 +7,7 @@ import { sql } from "drizzle-orm";
 import { integer, primaryKey, real, sqliteTable, text, index, uniqueIndex, type AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 
 /** Keep in step with ROLES in packages/shared/src/domain.ts. */
-const ROLES = ["account_manager", "senior_chief", "chief_scribe", "scribe"] as const;
+const ROLES = ["account_manager", "senior_chief", "chief_scribe", "scribe", "client"] as const;
 
 const id = () => text("id").primaryKey();
 const orgId = () => text("org_id").notNull().references(() => orgs.id);
@@ -32,9 +32,11 @@ export const users = sqliteTable(
     removedAt: text("removed_at"),
     /** Managers: the page Roster opens on, "calendar" or "today" (MET1, docs/adr/0031). Null = calendar. */
     startPage: text("start_page", { enum: ["calendar", "today"] }),
+    /** Client logins (role "client", docs/adr/0036): the Client whose metrics they see. Null for everyone else; a Client login whose Client was deleted can't sign in. */
+    clientId: text("client_id").references((): AnySQLiteColumn => clients.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("users_email_uq").on(t.email)],
+  (t) => [uniqueIndex("users_email_uq").on(t.email), index("users_client_idx").on(t.clientId)],
 );
 
 export const sessions = sqliteTable("sessions", {
@@ -365,6 +367,15 @@ export const tasks = sqliteTable(
     details: text("details"),
     status: text("status", { enum: ["open", "done", "dismissed"] }).notNull().default("open"),
     dueDate: text("due_date"),
+    /** "HH:MM" deadline on dueDate in the org's time zone; null = end of that day. */
+    dueTime: text("due_time"),
+    /** The manager a senior role assigned this Task to, and who assigned it. */
+    assignedTo: text("assigned_to").references(() => users.id, { onDelete: "set null" }),
+    assignedBy: text("assigned_by").references(() => users.id, { onDelete: "set null" }),
+    /** An assignee who moves an assigned Task's deadline says why; the assigner is told (Ale, 2026-12-18). */
+    deadlineReason: text("deadline_reason"),
+    deadlineMovedBy: text("deadline_moved_by").references(() => users.id, { onDelete: "set null" }),
+    deadlineMovedAt: text("deadline_moved_at"),
     /** change_request: a Chief Scribe asked a senior role to update Sites, Providers or Scribes (docs/adr/0011). */
     source: text("source", { enum: ["manual", "email", "whatsapp", "change_request", "feedback", "rule"] }).notNull().default("manual"),
     /** The Task rule that added it (source "rule", docs/adr/0037). */
@@ -379,7 +390,7 @@ export const tasks = sqliteTable(
     completedAt: text("completed_at"),
     createdAt: createdAt(),
   },
-  (t) => [index("tasks_org_status_idx").on(t.orgId, t.status)],
+  (t) => [index("tasks_org_status_idx").on(t.orgId, t.status), index("tasks_assigned_idx").on(t.assignedTo)],
 );
 
 /**

@@ -52,6 +52,8 @@ export interface SessionUser {
   divisionIds: string[] | null;
   /** A Senior Chief Scribe limited to these Clients (docs/adr/0035); null = not limited by Client. */
   clientIds?: string[] | null;
+  /** Client logins (role "client", docs/adr/0036): the one Client whose metrics they see. */
+  clientId?: string | null;
   /** View as (ADM5): set when a senior manager is looking as this user (read-only requests only). */
   viewAsBy?: { userId: string; name: string };
   /** Cover when away (ADM6): managers whose Divisions this user covers today. */

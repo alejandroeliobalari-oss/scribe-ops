@@ -6,7 +6,7 @@
  * it isn't done (hourly admin job, one notification each).
  */
 import { and, asc, desc, eq, inArray, isNull, max } from "drizzle-orm";
-import { MANAGER_ROLES, ROLE_LABELS, quarterOf, type AccessDecisionInput, type AccessReviewView } from "@scribe-ops/shared";
+import { MANAGER_ROLES, ROLE_LABELS, isManager, quarterOf, type AccessDecisionInput, type AccessReviewView } from "@scribe-ops/shared";
 import { db, newId, schema, type DB } from "../db/client";
 import type { Bindings, SessionUser } from "../env";
 import { notify } from "../notifications/notify";
@@ -96,7 +96,7 @@ export type DecideResult = { ok: true; view: AccessReviewView } | { ok: false; s
 export async function decideAccess(env: Bindings, me: SessionUser, input: AccessDecisionInput, now = new Date()): Promise<DecideResult> {
   const d = db(env.DB);
   const target = await d.select().from(users).where(and(eq(users.id, input.userId), eq(users.orgId, me.orgId))).get();
-  if (!target || target.role === "scribe" || target.removedAt) return { ok: false, status: 404, error: "not_found" };
+  if (!target || !isManager(target.role) || target.removedAt) return { ok: false, status: 404, error: "not_found" };
   if (input.decision === "remove") {
     if (target.id === me.userId) return { ok: false, status: 403, error: "forbidden", message: "You can't remove yourself." };
     if (target.role === "account_manager" && me.role !== "account_manager") {

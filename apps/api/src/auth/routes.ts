@@ -41,7 +41,8 @@ async function admit(c: Context<AppEnv>, who: Identity) {
     emailVerified: who.emailVerified,
     firstAdminEmail: c.env.FIRST_ADMIN_EMAIL,
     existingUser: !!existing,
-    removedUser: !!existing?.removedAt,
+    // A Client login whose Client was deleted counts as removed (docs/adr/0036).
+    removedUser: !!existing?.removedAt || (existing?.role === "client" && !existing.clientId),
     anyAdminExists: !!anyAdmin,
     invitedScribe: !!scribe && scribe.active,
   });

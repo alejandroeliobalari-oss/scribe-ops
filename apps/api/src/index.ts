@@ -70,6 +70,7 @@ import { providerToolRoutes, publicProviderRoutes } from "./routes/provider-tool
 import { runAttendanceHourly, runPeopleDaily } from "./attendance/cron";
 import { clientReportRoutes } from "./routes/client-reports";
 import { clientRoutes } from "./routes/clients";
+import { clientPortalRoutes } from "./routes/client-portal";
 import { runClientReportsDaily } from "./client-reports/service";
 import { payrollRoutes } from "./routes/payroll";
 import { runClockOutNudges, runPayPeriodClose, runPayrollDaily } from "./payroll/cron";
@@ -80,6 +81,7 @@ import { runPortalNudges, runWeeklyScheduleEmails } from "./scribe-portal/cron";
 import { managerAiRoutes } from "./routes/manager-ai";
 import { taskRuleRoutes } from "./routes/task-rules";
 import { runStaleNudges } from "./manager-ai/stale";
+import { runTaskAgeReminders, runTaskDeadlineReminders } from "./manager-ai/task-age";
 import { runUnusualDaily } from "./manager-ai/unusual";
 
 export { LiveHub } from "./live/hub";
@@ -190,6 +192,7 @@ const api = new Hono<AppEnv>()
   // Round two, workstream 6: providers, clients and reports (docs/adr/0030)
   .route("/client-reports", clientReportRoutes)
   .route("/clients", clientRoutes)
+  .route("/client-portal", clientPortalRoutes)
   // Round two, workstream 1: scheduling and calendar (docs/adr/0025)
   .route("/planning", planningRoutes)
   // Round two, workstream 7: AI, automation and manager messaging (docs/adr/0031)
@@ -254,6 +257,10 @@ export default {
     // AI, automation and manager messaging (round two, docs/adr/0031): stale request nudges hourly,
     // unusual call-out and lateness patterns daily.
     run(EMAIL_CRON, "cron stale nudges", () => runStaleNudges(env, now));
+    // Task age (packages/shared/src/task-age.ts): an open Task passing 24 hours reminds its owner once.
+    run(EMAIL_CRON, "cron task age", () => runTaskAgeReminders(env, now));
+    // Task deadlines: "due soon" and "overdue" reminders, every 5 minutes so timed deadlines land on time.
+    run(ASSISTANT_CRON, "cron task deadlines", () => runTaskDeadlineReminders(env, now));
     run(GENERATOR_CRON, "cron unusual patterns", () => runUnusualDaily(env, now));
   },
 } satisfies ExportedHandler<AppEnv["Bindings"]>;
