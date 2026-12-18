@@ -98,7 +98,20 @@ export function SitesPage() {
           )}
           {sites.data?.map((s) =>
             editing === s.id ? (
-              <SiteEditor key={s.id} site={s} onDone={() => setEditing(null)} />
+              <SiteEditor
+                key={s.id}
+                site={s}
+                onDone={() => setEditing(null)}
+                deleting={remove.isPending}
+                onDelete={async () =>
+                  (await confirm({
+                    title: `Delete ${s.name}?`,
+                    description: "This can't be undone. Sites that still have shifts or regular schedules can't be deleted.",
+                    confirmLabel: "Delete site",
+                    destructive: true,
+                  })) && remove.mutate(s.id, { onSuccess: () => setEditing(null) })
+                }
+              />
             ) : (
               <div key={s.id} className="flex items-center justify-between gap-group px-4 py-2.5">
                 <div className="min-w-0">
@@ -111,31 +124,16 @@ export function SitesPage() {
                   </div>
                 </div>
                 <div className="flex items-center gap-group">
-                  <div className="text-muted-foreground hidden text-xs tabular-nums sm:block">
+                  <div className="text-muted-foreground hidden text-xs tabular-nums md:block">
                     {counts(s.id).providers} {counts(s.id).providers === 1 ? "provider" : "providers"}, {counts(s.id).trained} trained{" "}
                     {counts(s.id).trained === 1 ? "scribe" : "scribes"}
                   </div>
                   {!canEdit && <SuggestChangeButton target={{ about: "site", siteId: s.id, name: s.name }} size="sm" variant="ghost" />}
-                  {canEdit && <div className="flex">
-                    <Button variant="ghost" size="icon" aria-label={`Edit ${s.name}`} onClick={() => setEditing(s.id)}>
-                      <Pencil />
+                  {canEdit && (
+                    <Button variant="ghost" size="sm" aria-label={`Edit ${s.name}`} onClick={() => setEditing(s.id)}>
+                      <Pencil /> Edit
                     </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`Delete ${s.name}`}
-                      onClick={async () =>
-                        (await confirm({
-                          title: `Delete ${s.name}?`,
-                          description: "This can't be undone. Sites that still have shifts or regular schedules can't be deleted.",
-                          confirmLabel: "Delete site",
-                          destructive: true,
-                        })) && remove.mutate(s.id)
-                      }
-                    >
-                      <Trash2 />
-                    </Button>
-                  </div>}
+                  )}
                 </div>
               </div>
             ),
@@ -146,7 +144,8 @@ export function SitesPage() {
   );
 }
 
-function SiteEditor({ site, onDone }: { site: Site; onDone: () => void }) {
+/** PPL15: Delete sits in the editor, away from Edit, at the far end from Save. */
+function SiteEditor({ site, onDone, onDelete, deleting }: { site: Site; onDone: () => void; onDelete: () => void; deleting: boolean }) {
   const [form, setForm] = useState({ name: site.name, address: site.address ?? "", timezone: site.timezone });
   const [info, setInfo] = useState(siteInfoForm(site));
   const toast = useToast();
@@ -185,6 +184,11 @@ function SiteEditor({ site, onDone }: { site: Site; onDone: () => void }) {
       </div>
       <SiteInfoFields value={info} onChange={setInfo} className="sm:col-span-4" />
       {save.isError && <p className="text-destructive text-xs sm:col-span-4">{errorMessage(save.error)}</p>}
+      <div className="flex justify-end border-t pt-3 sm:col-span-4">
+        <Button type="button" variant="ghost" className="text-destructive hover:text-destructive" loading={deleting} onClick={onDelete}>
+          <Trash2 /> Delete site
+        </Button>
+      </div>
     </form>
   );
 }

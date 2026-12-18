@@ -36,7 +36,6 @@ export function LeavingSoonCard({ className }: { className?: string }) {
                 type="button"
                 onClick={() => setWin(w)}
                 aria-pressed={win === w}
-                aria-label={`Next ${w}\u00a0days`}
                 className={cn(
                   "rounded-control border px-2 py-1.5 text-left transition-colors",
                   win === w ? "selected border-brand/40" : "hover:bg-accent",

@@ -64,7 +64,16 @@ export function DataTable<T>({
   /** Highlights the open row with the shared selected style (COL5). */
   isRowSelected?: (row: T) => boolean;
   /** Checkbox selection. */
-  selection?: { selected: ReadonlySet<string>; onChange: (next: Set<string>) => void; label: (row: T) => string };
+  selection?: {
+    selected: ReadonlySet<string>;
+    onChange: (next: Set<string>) => void;
+    label: (row: T) => string;
+    /**
+     * PPL4: checkboxes without a "Select" mode. The checkbox column is always there (shown on hover
+     * with a mouse, always on touch and once anything is ticked) and a row click still opens the row.
+     */
+    always?: boolean;
+  };
   loading?: boolean;
   error?: { message?: string; onRetry?: () => void } | null;
   empty?: React.ReactNode;
@@ -120,8 +129,12 @@ export function DataTable<T>({
     else next.add(id);
     sel.onChange(next);
   };
-  const open = (r: T) => (sel ? toggle(getRowId(r)) : onRowClick?.(r));
-  const clickable = !!(sel || onRowClick);
+  const toggleMode = !!sel && !sel.always;
+  const open = (r: T) => (toggleMode ? toggle(getRowId(r)) : onRowClick?.(r));
+  const clickable = !!(toggleMode || onRowClick);
+  const anyTicked = !!sel && sel.selected.size > 0;
+  // With `always`, the checkbox hides until the row is hovered or focused, unless something is ticked.
+  const hoverBox = sel?.always && !anyTicked ? "pointer-fine:opacity-0 pointer-fine:group-hover/row:opacity-100 pointer-fine:focus-within:opacity-100" : "";
 
   /**
    * The first column's content. In the table it is a link when `rowHref` is given (TAB4). In the
@@ -138,7 +151,7 @@ export function DataTable<T>({
           href={href}
           onClick={(e) => {
             // Plain click keeps the in-page behaviour (open the editor); modifiers open a new tab.
-            if ((onRowClick || sel) && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) {
+            if ((onRowClick || toggleMode) && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) {
               e.preventDefault();
               if (stretch) open(r);
             }
@@ -161,7 +174,7 @@ export function DataTable<T>({
     clickable
       ? {
           tabIndex: 0,
-          "aria-label": sel ? sel.label(r) : rowLabel?.(r),
+          "aria-label": toggleMode ? sel!.label(r) : rowLabel?.(r),
           onClick: (e: React.MouseEvent) => {
             // Clicks on a control inside the row (a menu, a link with a modifier) are theirs.
             const t = e.target as HTMLElement;
@@ -197,7 +210,7 @@ export function DataTable<T>({
       <ul aria-label={label} className="divide-y">
         {sorted.map((r) => {
           const id = getRowId(r);
-          const on = sel ? sel.selected.has(id) : isRowSelected?.(r);
+          const on = toggleMode ? sel!.selected.has(id) : isRowSelected?.(r) || (!!sel && sel.selected.has(id));
           return (
             <li
               key={id}
@@ -215,7 +228,7 @@ export function DataTable<T>({
                     return (
                       <React.Fragment key={c.id}>
                         <dt className="text-muted-foreground">{c.cardLabel ?? (typeof c.header === "string" ? c.header : c.id)}</dt>
-                        <dd className="min-w-0 break-words">{v}</dd>
+                        <dd className="relative z-[1] min-w-0 break-words [&:not(:has(a,button,input))]:static">{v}</dd>
                       </React.Fragment>
                     );
                   })}
@@ -232,7 +245,7 @@ export function DataTable<T>({
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             {sel && (
-              <TableHead className="w-10">
+              <TableHead className={cn("w-10", hoverBox && "pointer-fine:[&:not(:hover):not(:focus-within)]:opacity-0")}>
                 <Checkbox
                   aria-label="Select all shown"
                   checked={!!allOn}
@@ -268,18 +281,24 @@ export function DataTable<T>({
         <TableBody>
           {sorted.map((r) => {
             const id = getRowId(r);
-            const on = sel ? sel.selected.has(id) : isRowSelected?.(r);
+            const on = toggleMode ? sel!.selected.has(id) : isRowSelected?.(r) || (!!sel && sel.selected.has(id));
             return (
               <TableRow
                 key={id}
                 aria-selected={clickable ? !!on : undefined}
                 data-state={on ? "selected" : undefined}
-                className={cn(clickable && "cursor-pointer")}
+                className={cn("group/row", clickable && "cursor-pointer")}
                 {...rowKeys(r)}
               >
                 {sel && (
-                  <TableCell>
-                    <Checkbox aria-label={sel.label(r)} tabIndex={-1} checked={sel.selected.has(id)} onClick={(e) => e.stopPropagation()} onChange={() => toggle(id)} />
+                  <TableCell className={cn("w-10", hoverBox)}>
+                    <Checkbox
+                      aria-label={sel.label(r)}
+                      tabIndex={toggleMode ? -1 : 0}
+                      checked={sel.selected.has(id)}
+                      onClick={(e) => e.stopPropagation()}
+                      onChange={() => toggle(id)}
+                    />
                   </TableCell>
                 )}
                 {visible.map((c, i) => (
