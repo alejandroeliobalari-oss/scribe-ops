@@ -4,6 +4,7 @@
  */
 import { and, asc, eq, gte, inArray, lt, ne, sql, type SQL } from "drizzle-orm";
 import {
+  MANAGER_ROLES,
   parsePreferences,
   previousQuarter,
   quarterRange,
@@ -233,7 +234,7 @@ export async function loadWorkload(d: DB, orgId: string, range: { from: string; 
     d
       .select({ id: schema.users.id, name: schema.users.name, role: schema.users.role })
       .from(schema.users)
-      .where(and(eq(schema.users.orgId, orgId), ne(schema.users.role, "scribe"), sql`${schema.users.removedAt} is null`)),
+      .where(and(eq(schema.users.orgId, orgId), inArray(schema.users.role, [...MANAGER_ROLES]), sql`${schema.users.removedAt} is null`)),
     d.select({ userId: schema.managerDivisions.userId, divisionId: schema.managerDivisions.divisionId }).from(schema.managerDivisions).innerJoin(divisions, eq(divisions.id, schema.managerDivisions.divisionId)).where(eq(divisions.orgId, orgId)),
     d
       .select({ actorUserId: schema.activityLog.actorUserId, action: schema.activityLog.action })

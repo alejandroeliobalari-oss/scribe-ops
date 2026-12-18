@@ -19,6 +19,7 @@ import {
   TeamMemberInput,
   TeamMemberPatch,
   canAssignRole,
+  isManager,
   seesAllDivisions,
   type DivisionView,
   type ManagerRole,
@@ -154,7 +155,7 @@ export const teamRoutes = new Hono<AppEnv>()
     const id = c.req.param("id");
     const d = db(c.env.DB);
     const target = await d.select().from(users).where(and(eq(users.id, id), eq(users.orgId, me.orgId))).get();
-    if (!target || target.role === "scribe" || target.removedAt) return c.json({ error: "not_found" }, 404);
+    if (!target || !isManager(target.role) || target.removedAt) return c.json({ error: "not_found" }, 404);
     const from = target.role as ManagerRole;
     const to = input.role ?? from;
     if (input.role && input.role !== from && !canAssignRole(me, { userId: id, from, to })) {
@@ -175,7 +176,7 @@ export const teamRoutes = new Hono<AppEnv>()
     if (id === me.userId) return forbidden(c, "You can't remove yourself.");
     const d = db(c.env.DB);
     const target = await d.select().from(users).where(and(eq(users.id, id), eq(users.orgId, me.orgId))).get();
-    if (!target || target.role === "scribe" || target.removedAt) return c.json({ error: "not_found" }, 404);
+    if (!target || !isManager(target.role) || target.removedAt) return c.json({ error: "not_found" }, 404);
     if (target.role === "account_manager" && me.role !== "account_manager") return forbidden(c, "Only a Senior Account Manager can remove a Senior Account Manager.");
     // Sign them out everywhere and mark the account removed; the row stays because uploads,
     // sent emails and Tasks point at it.

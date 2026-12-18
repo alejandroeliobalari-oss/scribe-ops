@@ -209,7 +209,10 @@ export async function managerClientScopes(
  * meet every manager; a Scribe meets managers who look after one of their Clients and Scribes
  * who share one; a manager meets the Scribes they can see (visibleScribeIds).
  */
-export async function meetable<P extends { userId: string; role: string; scribeId: string | null }>(d: DB, u: SessionUser, list: P[]): Promise<P[]> {
+export async function meetable<P extends { userId: string; role: string; scribeId: string | null }>(d: DB, u: SessionUser, all: P[]): Promise<P[]> {
+  // Client logins (docs/adr/0036) never meet anyone in chat, either way.
+  if (u.role === "client") return [];
+  const list = all.filter((p) => p.role !== "client");
   const viewerManager = isManager(u.role);
   if (viewerManager) {
     const scribes = await visibleScribeIds(d, u);
