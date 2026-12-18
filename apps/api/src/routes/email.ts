@@ -6,7 +6,7 @@ import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { decodeIdToken, generateCodeVerifier, generateState } from "arctic";
-import { and, asc, desc, eq, gt, inArray, lt } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
   DEFAULT_SYSTEM_TEMPLATES,
@@ -23,6 +23,7 @@ import {
   type PlaceholderValues,
   type RenderedEmail,
   type SendEmailResult,
+  type TemplateStats,
 } from "@scribe-ops/shared";
 import { requireAdmin, requireManager } from "../auth/session";
 import { providerFilter } from "../auth/scope";
@@ -199,6 +200,24 @@ export const emailRoutes = new Hono<AppEnv>()
       return ia - ib || a.name.localeCompare(b.name);
     });
     return c.json(rows);
+  })
+  /** CHT9: last send and sends this month, per template (sent or opened in Gmail). */
+  .get("/templates/stats", requireAdmin(), async (c) => {
+    const orgId = c.var.user.orgId;
+    const o = schema.emailOutbox;
+    const now = new Date();
+    const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
+    const rows = await db(c.env.DB)
+      .select({
+        templateId: o.templateId,
+        lastSentAt: sql<string | null>`max(coalesce(${o.sentAt}, ${o.createdAt}))`,
+        sentThisMonth: sql<number>`sum(case when ${o.createdAt} >= ${monthStart} then 1 else 0 end)`,
+      })
+      .from(o)
+      .where(and(eq(o.orgId, orgId), isNotNull(o.templateId), inArray(o.status, ["sent", "opened_manually", "bounced"])))
+      .groupBy(o.templateId);
+    const out: TemplateStats[] = rows.map((r) => ({ templateId: r.templateId!, lastSentAt: r.lastSentAt, sentThisMonth: Number(r.sentThisMonth ?? 0) }));
+    return c.json(out);
   })
   .post("/templates", requireManager("settings"), async (c) => {
     const input = EmailTemplateInput.parse(await c.req.json());
