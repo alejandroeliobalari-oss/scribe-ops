@@ -1,20 +1,21 @@
 /**
  * Review Queue (owned by workstream: AI assistant). Every change the AI proposes from email
- * waits here; nothing happens until the Admin approves it (docs/adr/0006).
+ * waits here; nothing happens until the Admin approves it (docs/adr/0006). Round 3 (CVG16): only
+ * suggestions live here; Leaving soon and LDA Requests moved to People (/people#leaving). Pending
+ * suggestions also show on Approvals (round 2 FLO1).
  */
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsCount, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/components/toast";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { Inbox } from "lucide-react";
 import { Link } from "react-router";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ExternalLink, Pencil, RefreshCw, X } from "lucide-react";
+import { Check, ExternalLink, Pencil, RefreshCw, UserMinus, X } from "lucide-react";
 import type { SuggestionPayload, SuggestionView } from "@scribe-ops/shared";
+import { describeSuggestion, KIND_LABEL } from "@/features/approvals/suggestions";
 import { PageHeader } from "@/components/placeholder-page";
-import { formatDate, timeAgo, useAssistantStatus } from "@/components/assistant/api";
-import { LdaRequestsCard } from "@/components/assistant/lda-requests-card";
-import { LeavingSoonCard } from "@/components/assistant/leaving-soon-card";
+import { timeAgo, useAssistantStatus } from "@/components/assistant/api";
 import { isEditable, SuggestionEditor } from "@/components/assistant/suggestion-editor";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -25,50 +26,9 @@ import { ApiError, get, post } from "@/lib/api";
 import { liveKey } from "@/lib/live";
 import { cn } from "@/lib/utils";
 
-const KIND_LABEL: Record<SuggestionView["kind"], string> = {
-  lda_update: "LDA update",
-  create_task: "New task",
-  drop_request: "Drop Request",
-  shift_request: "Shift Request",
-  provider_contact_update: "Provider contact",
-  preference_note: "Preference note",
-  new_scribe: "New scribe",
-  reassign_shifts: "Shift change",
-  schedule_change: "Regular schedule",
-};
 
 const TABS = ["pending", "approved", "rejected", "expired"] as const;
 type Tab = (typeof TABS)[number];
-
-/** What approving will do, in plain words. */
-function describe(p: SuggestionPayload): string {
-  switch (p.kind) {
-    case "lda_update":
-      return p.lastDayAvailable ? `Set last day available to ${formatDate(p.lastDayAvailable)}` : "Clear the last day available (not leaving)";
-    case "create_task":
-      return `Add task: ${p.task.title}${p.task.dueDate ? ` (due ${formatDate(p.task.dueDate)})` : ""}`;
-    case "drop_request":
-      return `Create a ${p.isCallOut ? "same-day call-out " : ""}Drop Request${p.reason ? `: ${p.reason}` : ""}`;
-    case "shift_request":
-      return "Create a Shift Request for this open shift";
-    case "provider_contact_update":
-      return `Update contact: ${[p.email, p.phone].filter(Boolean).join(", ")}`;
-    case "preference_note":
-      return `Add a task to file this preference: ${p.note}`;
-    case "new_scribe":
-      return `Add scribe ${p.scribe.name} (${p.scribe.workEmail})`;
-    case "reassign_shifts": {
-      const n = p.shiftIds.length;
-      const what = `${n} shift${n === 1 ? "" : "s"}`;
-      const list = p.shiftLabels.length ? `: ${p.shiftLabels.join("; ")}` : "";
-      return p.toScribeId ? `Give ${what} to ${p.toScribeName ?? "another scribe"}${list}` : `Open ${what} for pickup${list}`;
-    }
-    case "schedule_change":
-      return p.replacesPatternId
-        ? `Replace the current regular schedule with ${p.label}. The regular scribe stays the same.`
-        : `Add a regular schedule: ${p.label}. New shifts start open.`;
-  }
-}
 
 const ERRORS: Record<string, string> = {
   not_pending: "Already decided, maybe on another device.",
@@ -119,7 +79,7 @@ function SuggestionCard({ s }: { s: SuggestionView }) {
         <p className="text-sm font-medium">{s.summary}</p>
         <p className="text-sm">
           <span className="text-muted-foreground">If you approve: </span>
-          {describe(s.payload)}
+          {describeSuggestion(s.payload)}
         </p>
         {s.shiftLabel && <p className="text-muted-foreground text-xs">Shift: {s.shiftLabel}</p>}
         {s.rationale && <p className="text-muted-foreground text-xs italic">“{s.rationale.replace(/^["“”']+|["“”']+$/g, "")}”</p>}
@@ -178,6 +138,10 @@ export function ReviewPage() {
     queryKey: liveKey("suggestion", "list", tab),
     queryFn: () => get<SuggestionView[]>(`/api/assistant/suggestions?status=${tab}`),
   });
+  const pending = useQuery({
+    queryKey: liveKey("suggestion", "list", "pending"),
+    queryFn: () => get<SuggestionView[]>("/api/assistant/suggestions?status=pending"),
+  });
   const status = useAssistantStatus();
   const qc = useQueryClient();
   const toast = useToast();
@@ -223,12 +187,22 @@ export function ReviewPage() {
         </p>
       )}
 
-      <div className="grid gap-group lg:grid-cols-[minmax(0,1fr)_320px]">
+      <p className="text-muted-foreground flex items-center gap-inner text-sm">
+        <UserMinus className="size-4" aria-hidden /> Leaving soon and LDA Requests are on{" "}
+        <Link to="/people#leaving" className="text-link underline underline-offset-2">
+          People
+        </Link>
+        .
+      </p>
+      <div className="max-w-reading">
         <div className="space-y-3">
           <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
             <TabsList aria-label="Suggestion status">
               {TABS.map((t) => (
-                <TabsTrigger key={t} value={t}>{TAB_LABEL[t]}</TabsTrigger>
+                <TabsTrigger key={t} value={t}>
+                  {TAB_LABEL[t]}
+                  {t === "pending" && !!pending.data?.length && <TabsCount>{pending.data.length}</TabsCount>}
+                </TabsTrigger>
               ))}
             </TabsList>
           </Tabs>
@@ -242,10 +216,6 @@ export function ReviewPage() {
             </div>
           )}
           {list.data?.map((s) => <SuggestionCard key={s.id} s={s} />)}
-        </div>
-        <div className="space-y-4">
-          <LeavingSoonCard />
-          <LdaRequestsCard />
         </div>
       </div>
     </div>

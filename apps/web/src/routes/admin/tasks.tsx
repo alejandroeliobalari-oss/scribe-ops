@@ -1,17 +1,20 @@
-/** Tasks (owned by workstream: AI assistant): the Admin's to-dos, by hand or from approved Suggestions. */
+/**
+ * Tasks (owned by workstream: AI assistant): the Admin's to-dos, by hand or from approved Suggestions.
+ * Round 3 (W5): each row shows where it came from, a due chip (Today, Tomorrow, Overdue 2 days:
+ * FLO8) and Done and Snooze without opening it (CVG17). Snooze moves the due date to tomorrow.
+ */
 import { patientInfoMessage } from "@/lib/patient-info";
 import { useRef, useState } from "react";
 import { MENTION_HINT, useMentionPicker } from "@/features/manager-ai/mention-picker";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Check, CheckSquare, ExternalLink, Mail, MessageCircle, MessageSquarePlus, RotateCcw, Trash2, X } from "lucide-react";
+import { AlarmClock, Check, CheckSquare, ExternalLink, Hand, Mail, MessageCircle, MessageSquarePlus, MessagesSquare, RotateCcw, Trash2, X } from "lucide-react";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { useConfirm } from "@/components/confirm";
 import { useToast } from "@/components/toast";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsCount, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Label } from "@/components/ui/label";
 import type { TaskView } from "@scribe-ops/shared";
 import { PageHeader } from "@/components/placeholder-page";
-import { formatDate } from "@/components/assistant/api";
 import { NoPatientInfo } from "@/components/no-patient-info";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,9 +32,38 @@ const TABS = ["open", "done", "dismissed"] as const;
 type Tab = (typeof TABS)[number];
 const TAB_LABEL: Record<Tab, string> = { open: "Open", done: "Done", dismissed: "Dismissed" };
 
-function todayIso() {
+function todayIso(offset = 0) {
   const d = new Date();
+  d.setDate(d.getDate() + offset);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
+
+/** FLO8: "Overdue 2 days", "Today", "Tomorrow", "Fri", or "Dec 30". */
+export function dueChip(due: string, today = todayIso()): { label: string; variant: "attention" | "secondary" | "outline" } {
+  const d = daysBetween(today, due);
+  if (d < 0) return { label: d === -1 ? "Overdue 1 day" : `Overdue ${-d} days`, variant: "attention" };
+  if (d === 0) return { label: "Due today", variant: "attention" };
+  if (d === 1) return { label: "Due tomorrow", variant: "secondary" };
+  const date = new Date(`${due}T12:00:00Z`);
+  const opts: Intl.DateTimeFormatOptions = d < 7 ? { weekday: "long", timeZone: "UTC" } : { month: "short", day: "numeric", timeZone: "UTC" };
+  return { label: `Due ${date.toLocaleDateString("en-US", opts)}`, variant: "outline" };
+}
+
+/** Where a Task came from (CVG17). */
+function SourceTag({ t }: { t: TaskView }) {
+  const [Icon, text] =
+    t.source === "email" ? [Mail, "From email"]
+    : t.source === "whatsapp" ? [MessageCircle, "From WhatsApp"]
+    : t.source === "change_request" ? [MessageSquarePlus, `Change request${t.createdByName ? ` from ${t.createdByName}` : ""}`]
+    : t.source === "feedback" ? [MessagesSquare, `Feedback${t.scribeName ? ` from ${t.scribeName}` : " from a scribe"}`]
+    : [Hand, t.createdByName ? `Added by ${t.createdByName}` : "Added by hand"];
+  return (
+    <Badge variant="outline">
+      <Icon /> {text}
+    </Badge>
+  );
 }
 
 function NewTaskForm() {
@@ -110,61 +142,58 @@ function TaskRow({ t }: { t: TaskView }) {
     mutationFn: (status: Tab) => patch(`/api/tasks/${t.id}`, { status }),
     onSuccess: (_r, status) => toast(status === "done" ? "Task done" : status === "dismissed" ? "Task dismissed" : "Task reopened"),
   });
+  const snooze = useMutation({
+    mutationFn: () => patch(`/api/tasks/${t.id}`, { dueDate: todayIso(1) }),
+    onSuccess: () => toast("Snoozed until tomorrow"),
+  });
   const remove = useMutation({ mutationFn: () => del(`/api/tasks/${t.id}`), onSuccess: () => toast("Task deleted") });
-  const overdue = t.status === "open" && t.dueDate && t.dueDate < todayIso();
+  const due = t.status === "open" && t.dueDate ? dueChip(t.dueDate) : null;
   const links = [t.providerName, t.scribeName].filter(Boolean).join(" · ");
+  const busy = update.isPending || snooze.isPending;
 
   return (
-    <div className="flex items-start gap-stack px-4 py-3">
-      {t.status === "open" ? (
-        <Button variant="outline" size="icon-sm" className="shrink-0" aria-label={`Complete ${t.title}`} onClick={() => update.mutate("done")}>
-          <Check />
-        </Button>
-      ) : (
-        <Button variant="ghost" size="icon-sm" className="shrink-0" aria-label={`Reopen ${t.title}`} onClick={() => update.mutate("open")}>
-          <RotateCcw />
-        </Button>
-      )}
+    <div className="flex flex-col gap-stack px-4 py-3 sm:flex-row sm:items-start">
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-stack">
           <span className={t.status === "open" ? "font-medium" : t.status === "done" ? "text-muted-foreground line-through" : "text-muted-foreground"}>{t.title}</span>
-          {t.source === "email" && (
-            <Badge variant="outline">
-              <Mail /> From email
-            </Badge>
-          )}
-          {t.source === "whatsapp" && (
-            <Badge variant="outline">
-              <MessageCircle /> From WhatsApp
-            </Badge>
-          )}
-          {t.source === "change_request" && (
-            <Badge variant="outline">
-              <MessageSquarePlus /> Change request{t.createdByName ? ` from ${t.createdByName}` : ""}
-            </Badge>
-          )}
-          {t.dueDate && <Badge variant={overdue ? "warning" : "secondary"}>{overdue ? "Overdue since" : "Due"} {formatDate(t.dueDate)}</Badge>}
+          {due && <Badge variant={due.variant}>{due.label}</Badge>}
         </div>
-        {t.details && <p className="mt-0.5 text-sm whitespace-pre-line">{t.details}</p>}
+        <div className="mt-1 flex flex-wrap items-center gap-inner">
+          <SourceTag t={t} />
+          {links && <span className="text-muted-foreground text-xs">{links}</span>}
+        </div>
+        {t.details && <p className="mt-1 text-sm whitespace-pre-line">{t.details}</p>}
         {t.source === "whatsapp" && <ReplyDraftButton taskId={t.id} />}
-        <div className="text-muted-foreground mt-0.5 flex flex-wrap gap-stack text-xs">
-          {links && <span>{links}</span>}
-          {t.gmailMessageId && (
-            <a className="text-link inline-flex items-center gap-inner hover:underline" href={`https://mail.google.com/mail/u/0/#all/${t.gmailMessageId}`} target="_blank" rel="noreferrer">
-              Open email <ExternalLink className="size-3" />
-            </a>
-          )}
-        </div>
+        {t.gmailMessageId && (
+          <a className="text-link mt-0.5 inline-flex items-center gap-inner text-xs hover:underline" href={`https://mail.google.com/mail/u/0/#all/${t.gmailMessageId}`} target="_blank" rel="noreferrer">
+            Open email <ExternalLink className="size-3" />
+          </a>
+        )}
       </div>
-      {t.status === "open" ? (
-        <Button variant="ghost" size="icon-sm" aria-label={`Dismiss ${t.title}`} onClick={() => update.mutate("dismissed")}>
-          <X />
-        </Button>
-      ) : (
-        <Button variant="ghost" size="icon-sm" aria-label={`Delete ${t.title}`} onClick={async () => (await confirm({ title: "Delete this task?", description: t.title, confirmLabel: "Delete task", destructive: true })) && remove.mutate()}>
-          <Trash2 />
-        </Button>
-      )}
+      <div className="flex shrink-0 flex-wrap gap-inner">
+        {t.status === "open" ? (
+          <>
+            <Button size="sm" variant="outline" disabled={busy} loading={update.isPending && update.variables === "done"} onClick={() => update.mutate("done")} aria-label={`Done: ${t.title}`}>
+              <Check /> Done
+            </Button>
+            <Button size="sm" variant="ghost" disabled={busy} loading={snooze.isPending} onClick={() => snooze.mutate()} aria-label={`Snooze until tomorrow: ${t.title}`}>
+              <AlarmClock /> Snooze
+            </Button>
+            <Button size="icon-sm" variant="ghost" disabled={busy} aria-label={`Dismiss ${t.title}`} onClick={() => update.mutate("dismissed")}>
+              <X />
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button size="sm" variant="ghost" onClick={() => update.mutate("open")} aria-label={`Reopen ${t.title}`}>
+              <RotateCcw /> Reopen
+            </Button>
+            <Button size="icon-sm" variant="ghost" aria-label={`Delete ${t.title}`} onClick={async () => (await confirm({ title: "Delete this task?", description: t.title, confirmLabel: "Delete task", destructive: true })) && remove.mutate()}>
+              <Trash2 />
+            </Button>
+          </>
+        )}
+      </div>
     </div>
   );
 }
@@ -174,6 +203,7 @@ export function TasksPage() {
   const [tab, setTab] = useState<Tab>("open");
   const [whatsapp, setWhatsapp] = useState(false);
   const tasks = useQuery({ queryKey: liveKey("task", tab), queryFn: () => get<TaskView[]>(`/api/tasks?status=${tab}`) });
+  const open = useQuery({ queryKey: liveKey("task", "open"), queryFn: () => get<TaskView[]>("/api/tasks?status=open") });
 
   return (
     <div className="space-y-4">
@@ -195,7 +225,10 @@ export function TasksPage() {
       <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
         <TabsList aria-label="Task status">
           {TABS.map((t) => (
-            <TabsTrigger key={t} value={t}>{TAB_LABEL[t]}</TabsTrigger>
+            <TabsTrigger key={t} value={t}>
+              {TAB_LABEL[t]}
+              {t === "open" && !!open.data?.length && <TabsCount>{open.data.length}</TabsCount>}
+            </TabsTrigger>
           ))}
         </TabsList>
       </Tabs>

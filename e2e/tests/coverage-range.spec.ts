@@ -7,13 +7,13 @@ test("Coverage defaults to the next 2 weeks and lets the manager pick another ra
   await page.goto("/coverage");
   const range = page.getByLabel("Show coverage for");
   await expect(range).toHaveValue("14");
-  await expect(page.getByText(/unfilled in the next 2 weeks/)).toBeVisible();
+  await expect(page.getByText(/in the next 2 weeks/).first()).toBeVisible();
   await page.waitForLoadState("networkidle");
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/coverage-default.png`, fullPage: true });
 
   await range.selectOption("56");
   await expect(page).toHaveURL(/days=56/);
-  await expect(page.getByText(/unfilled in the next 8 weeks/)).toBeVisible();
+  await expect(page.getByText(/in the next 8 weeks/).first()).toBeVisible();
 
   // A shift five days ago that nobody covered, for the look back below.
   const made = await page.evaluate(async () => {

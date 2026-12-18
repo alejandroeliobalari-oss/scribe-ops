@@ -52,6 +52,7 @@ export const HELP: Record<string, HelpTopic> = {
       { q: "Can I approve several at once?", a: "Tick them (or Tick all) and press Approve. Rows with Shift Warnings are left out of Tick all so you look at them first." },
       { q: "What does OK mean on time off?", a: "Short Notice time off doesn't need approval: the scribe keeps finding coverage. OK records that you saw it; Deny refuses it." },
       { q: "Can I do this from a notification?", a: "Yes. Pickups, swaps, time card corrections, time off, call-outs and overtime all have Approve and Deny buttons on your phone." },
+      { q: "Is there a keyboard shortcut?", a: "On a computer, J and K move between rows, A approves, D declines and U undoes the last one within four seconds." },
     ],
   },
   "/coverage": {
@@ -61,6 +62,8 @@ export const HELP: Record<string, HelpTopic> = {
       { q: "How do I find someone?", a: "Use Smart Assign: it ranks eligible scribes by training, hours, Standby and distance. You still choose." },
       { q: "What happens when I approve a Call-out?", a: "That day's Shifts are posted for coverage and the right scribes are told." },
       { q: "What is Standby?", a: "Days a scribe said they can be called in at short notice. They are ranked first for same-day gaps." },
+      { q: "Can I fill several at once?", a: "Tick the gaps with a suggested scribe and press Review. You see every assignment before anything is saved, and each row has Undo for a few seconds." },
+      { q: "Where did Planning go?", a: "Planning moved here from the Calendar: schedule health, departures and suggested regular schedules." },
     ],
     terms: [{ term: "Do-not-pair", meaning: "A scribe and Provider who shouldn't work together. Assigning them shows a warning." }],
   },
@@ -71,6 +74,8 @@ export const HELP: Record<string, HelpTopic> = {
       { q: "Do I approve each request?", a: "Advance requests (2 months or more, unless changed in Settings) are approved at once and you find coverage. Short Notice ones: the scribe finds coverage and it is approved once every Shift is picked up. You can OK or deny them." },
       { q: "What about a Call-out?", a: "Time off for today or tomorrow is a Call-out and comes to the Chief Scribe at once." },
       { q: "What about a Leave of Absence?", a: "30 days or more. It is decided in Workday; record Workday's answer here and the Shifts open." },
+      { q: "Who sees a request?", a: "Requests under 30 days go to the Chief Scribe for the Provider. Advance requests are approved at once and you find coverage; with less notice the scribe finds it and it is approved once every Shift is picked up." },
+      { q: "Where do I fill the Shifts?", a: "On Coverage, which lists every Shift still without a scribe, most urgent first." },
     ],
     terms: [{ term: "Blackout Date", meaning: "A busy day when time off isn't allowed for a Division." }],
   },
@@ -90,6 +95,7 @@ export const HELP: Record<string, HelpTopic> = {
     points: [
       { q: "What does Late mean?", a: "It was sent after the pay period cutoff. Approve it, then enter it in Workday as a historical correction." },
       { q: "Can I approve several?", a: "Yes, on the Approvals page: tick them and press Approve." },
+      { q: "Where are the reminder settings?", a: "In Settings, under Time card reminders: which days before the cutoff scribes are reminded, and at what time." },
     ],
   },
   "/review": {
@@ -98,6 +104,7 @@ export const HELP: Record<string, HelpTopic> = {
     points: [
       { q: "Why does the assistant ask first?", a: "AI only proposes. Every change it suggests waits here for a person." },
       { q: "Where do LDA Requests come from?", a: "Emails or messages that mention a scribe's last day. Approve to set their Last Day Available." },
+      { q: "Where did Leaving soon go?", a: "Leaving soon and LDA Requests due are on People, under Leaving. Review only holds suggestions." },
     ],
   },
   "/tasks": {
@@ -106,6 +113,7 @@ export const HELP: Record<string, HelpTopic> = {
     points: [
       { q: "Where do automatic Tasks come from?", a: "Automation rules (Settings) and shared WhatsApp messages create them. Each says what created it." },
       { q: "How do I hand one over?", a: "Change its owner. If you're away, set someone to cover for you and they get your notifications." },
+      { q: "What does Snooze do?", a: "It moves the due date to tomorrow, so the Task drops out of today's list without being lost." },
     ],
   },
   "/scribes": {
