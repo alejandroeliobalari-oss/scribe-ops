@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { DEFAULT_PORTAL_SETTINGS, type PortalSettings } from "@scribe-ops/shared";
 import { useToast } from "@/components/toast";
+import { SendTestButton } from "@/features/settings/kit";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -59,6 +60,7 @@ export function PortalSettingsCard() {
               checked={s.weeklyEmailOn}
               onChange={(v) => set("weeklyEmailOn", v)}
             />
+            <SendTestButton what="Sunday email" title="Your week, Monday to Sunday" body="Mon 8:00 AM to 5:00 PM, North Clinic, Dr. Patel. Wed 7:00 AM to 3:00 PM, Central Hospital ED, Dr. Kim." />
             <div className="space-y-1">
               <Label htmlFor="ps-weekly-hour">Send from</Label>
               <NativeSelect id="ps-weekly-hour" value={s.weeklyEmailHour} disabled={!s.weeklyEmailOn} onChange={(e) => set("weeklyEmailHour", Number(e.target.value))}>

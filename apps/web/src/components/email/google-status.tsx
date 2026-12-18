@@ -40,7 +40,7 @@ export function GoogleStatusBanner({ calendar = false }: { calendar?: boolean })
       action={
         <div className="flex flex-wrap gap-inner">
           <Button size="sm" variant="outline" asChild>
-            <Link to="/settings">Connect in Settings</Link>
+            <Link to="/settings?page=email">Connect in Settings</Link>
           </Button>
           <Button
             size="sm"

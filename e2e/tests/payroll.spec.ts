@@ -59,7 +59,7 @@ test("a manager records Workday's answer on a leave", async ({ page }) => {
 
 test("a manager sets pay holidays and points, then checks the pay period close", async ({ page }) => {
   await signIn(page, ADMIN);
-  await page.goto("/settings");
+  await page.goto("/settings?page=attendance");
   const year = new Date().getFullYear();
   await page.getByRole("button", { name: `Add US holidays for ${year}` }).click();
   await expect(page.getByText("Thanksgiving").first()).toBeVisible();
@@ -67,7 +67,7 @@ test("a manager sets pay holidays and points, then checks the pay period close",
   await page.getByLabel("Clocking in earlier than the window").selectOption("flag");
   await page.locator('[data-slot="card"]', { hasText: "Early clock-ins, clock-outs and points" }).getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Attendance rules saved")).toBeVisible();
-  await page.getByText("Pay holidays").scrollIntoViewIfNeeded();
+  await page.getByRole("heading", { name: "Pay holidays" }).scrollIntoViewIfNeeded();
   await shot(page, "settings-attendance-rules");
 
   await page.goto("/attendance?tab=close");

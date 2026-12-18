@@ -5,13 +5,17 @@ import { ADMIN, expectAccessible, signIn } from "./helpers";
 test("Metrics shows reports and the forecast; Settings previews the Monday briefing", async ({ page }) => {
   await signIn(page, ADMIN);
   await page.goto("/metrics");
-  await expect(page.getByText("Divisions side by side")).toBeVisible();
-  await expect(page.getByText("Coverage forecast")).toBeVisible();
-  await expect(page.getByText("Hours saved versus Humanity")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Coverage forecast/ })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await expectAccessible(page);
+  await page.getByRole("tab", { name: "Divisions" }).click();
+  await expect(page.getByRole("heading", { name: /^Divisions side by side/ })).toBeVisible();
+  await page.getByRole("tab", { name: "Automation" }).click();
+  await expect(page.getByText("Hours saved versus Humanity").first()).toBeVisible();
   await page.waitForLoadState("networkidle");
   await expectAccessible(page);
 
-  await page.goto("/settings");
+  await page.goto("/settings?page=reports");
   await page.getByRole("button", { name: "Preview mine" }).click();
   await expect(page.getByRole("dialog").getByText("OPEN SHIFTS THIS WEEK", { exact: false })).toBeVisible();
   await expectAccessible(page);
