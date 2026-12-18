@@ -136,7 +136,7 @@ function GroupCard({ g, periodEnd, mine }: { g: CloseChecklistGroup; periodEnd: 
             size="sm"
             variant={g.signedOffAt ? "ghost" : "default"}
             loading={sign.isPending}
-            onClick={() => sign.mutate(!g.signedOffAt, { onSuccess: () => toast(g.signedOffAt ? "Sign-off taken back" : "Signed off for this pay period"), onError: (e) => toast(errText(e)) })}
+            onClick={() => sign.mutate(!g.signedOffAt, { onSuccess: () => toast(g.signedOffAt ? "Sign-off taken back." : "Signed off for this pay period."), onError: (e) => toast(errText(e)) })}
           >
             <ClipboardCheck /> {g.signedOffAt ? "Take back sign-off" : left ? "Sign off anyway" : "Sign off"}
           </Button>
@@ -175,7 +175,7 @@ export function PointsView() {
       </p>
       {!scribes.length ? (
         <Card>
-          <EmptyState icon={Gauge} title="Nobody has points right now" />
+          <EmptyState icon={Gauge} title="No attendance points">Late arrivals, no-shows and call-outs add points here.</EmptyState>
         </Card>
       ) : (
         <Card className="py-0">

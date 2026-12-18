@@ -67,7 +67,7 @@ function DivisionsCard() {
   const toast = useToast();
   const [name, setName] = useState("");
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
-  const create = useMutation({ mutationFn: () => post("/api/team/divisions", { name: name.trim() }), onSuccess: () => (setName(""), toast("Division added")) });
+  const create = useMutation({ mutationFn: () => post("/api/team/divisions", { name: name.trim() }), onSuccess: () => (setName(""), toast("Division added.")) });
   const rename = useMutation({ mutationFn: (v: { id: string; name: string }) => patch(`/api/team/divisions/${v.id}`, { name: v.name.trim() }), onSuccess: () => setEditing(null) });
   const unassigned = (providers.data ?? []).filter((p) => !p.divisionId).length;
 
@@ -224,7 +224,7 @@ function MemberForm({ member, onDone }: { member?: TeamMemberView; onDone: () =>
         ? patch(`/api/team/members/${member.userId}`, { name: form.name, role: form.role, divisionIds: form.divisionIds })
         : post("/api/team/members", form),
     onSuccess: () => {
-      toast(member ? "Saved" : `${form.name} added. They can sign in with Google as ${form.email}.`);
+      toast(member ? `${form.name} saved.` : `${form.name} added. They can sign in with Google as ${form.email}.`);
       onDone();
     },
   });
@@ -269,7 +269,7 @@ function MemberForm({ member, onDone }: { member?: TeamMemberView; onDone: () =>
           {form.role === "chief_scribe"
             ? "Runs shifts, open shifts, approvals, time off and tasks for their divisions. Sees directories but suggests changes instead of editing."
             : form.role === "senior_chief"
-              ? "Sees every division. Manages sites, the scribe roster, Site Training, provider assignments, settings and the team."
+              ? "Sees every division. Manages sites, the scribe roster, site training, provider assignments, settings and the team."
               : "Oversees everything, with full access."}
         </p>
       </Field>

@@ -72,7 +72,7 @@ export const SHEET_FIELDS: Record<SheetKind, SheetFieldDef[]> = {
     { key: "personalEmail", label: "Personal email", kind: "email", description: "personal email (gmail etc.)", synonyms: ["personalemail", "personal", "homeemail", "gmail"] },
     PHONE,
     { key: "startDate", label: "Start date", kind: "date", description: "date the scribe started / was hired", synonyms: ["startdate", "start", "hiredate", "datehired", "hired"] },
-    { key: "lastDayAvailable", label: "Last Day Available", kind: "date", description: "last day before leaving (LDA)", synonyms: ["lda", "lastdayavailable", "lastday", "lastdate"] },
+    { key: "lastDayAvailable", label: "Last day available", kind: "date", description: "last day before leaving (LDA)", synonyms: ["lda", "lastdayavailable", "lastday", "lastdate"] },
     { key: "sites", label: "Trained sites", kind: "sites", description: "site(s) the scribe is trained for, by name", synonyms: ["sites", "site", "trainedsites", "training", "location", "locations", "clinic"] },
   ],
 };

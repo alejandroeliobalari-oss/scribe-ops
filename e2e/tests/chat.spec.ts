@@ -59,7 +59,7 @@ test("managers post and share shifts, scribes chat and pick up from a card @phon
   await page.getByRole("button", { name: "Channel" }).click();
   await page.getByLabel("Name").fill(channel);
   await page.getByLabel("What it's for (optional)").fill("Epic, logins and devices");
-  await page.getByRole("button", { name: "Create channel" }).click();
+  await page.getByRole("button", { name: "Add channel" }).click();
   await expect(page.getByRole("heading", { name: channel })).toBeVisible();
   await send(page, "If Epic logs you out, clear the cache and sign in again.");
   await page.getByRole("button", { name: "Message options" }).first().click();

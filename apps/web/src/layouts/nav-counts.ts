@@ -28,6 +28,6 @@ export const COUNT_WORDS: Record<NavCount, string> = {
   approvals: "waiting for approval",
   coverage: "open shifts starting soon",
   time_cards: "corrections waiting",
-  change_requests: "change requests waiting",
-  review: "waiting for review",
+  change_requests: "profile changes waiting",
+  review: "suggested changes waiting",
 };

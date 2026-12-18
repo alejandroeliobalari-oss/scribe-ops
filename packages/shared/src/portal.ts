@@ -121,7 +121,7 @@ export const SITE_INFO_LABEL: Record<(typeof SITE_INFO_FIELDS)[number] | "addres
   entrance: "Entrance",
   parking: "Parking",
   clinicContact: "Clinic contact",
-  ehr: "EHR",
+  ehr: "Electronic health record (EHR)",
 };
 
 export const PrepCard = z.object({

@@ -40,7 +40,7 @@ export function SheetsPage() {
     <div className="space-y-4">
       <PageHeader
         title="Sheets"
-        description="Connect Google spreadsheets that list sites, providers or scribes. The AI reads each tab when you press Check; every value comes from a cell you can open. Nothing changes until you apply."
+        description="Connect Google spreadsheets that list sites, providers or scribes. Press Check to read them; nothing changes until you apply."
       />
       <GoogleAccess />
       {sources.isPending ? (

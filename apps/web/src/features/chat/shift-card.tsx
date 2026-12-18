@@ -58,7 +58,7 @@ export function ShiftCard({ shift: s, scribe }: { shift: ChatShiftCard; scribe: 
             <ScribeAction id={s.id} />
           ) : (
             <Link to={`/open-shifts`} className="text-link text-sm font-medium underline-offset-4 hover:underline">
-              {t("See in Open Shifts")}
+              {t("See in open shifts")}
             </Link>
           )}
         </div>

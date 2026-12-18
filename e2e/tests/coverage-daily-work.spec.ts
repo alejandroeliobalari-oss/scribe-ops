@@ -78,7 +78,7 @@ test("Open Shifts stacks actions under the shift and labels its dropdowns @phone
   await signIn(page, ADMIN);
   await page.goto("/open-shifts");
   await expect(page.getByLabel("Assign to").first()).toBeVisible();
-  await expect(page.getByLabel("How it's filled").first()).toBeVisible();
+  await expect(page.getByLabel("Fill mode").first()).toBeVisible();
   await expect(page.getByText("Tick shifts to announce them")).toBeVisible();
   // PHO1: the shift's date stays on one line on a phone.
   const when = page.locator(".font-medium", { hasText: /·/ }).first();

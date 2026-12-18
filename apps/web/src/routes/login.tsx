@@ -116,9 +116,9 @@ export function LoginPage() {
           <details className="text-sm" open={error === "not_invited" || undefined}>
             <summary className="text-link cursor-pointer">Not working?</summary>
             <ul className="text-muted-foreground mt-2 list-disc space-y-1 pl-5 text-xs">
-              <li>Ask your chief scribe to invite the email you sign in with{tried ? ` (${tried})` : ""}.</li>
+              <li>Ask your Chief Scribe to invite the email you sign in with{tried ? ` (${tried})` : ""}.</li>
               <li>Signed in to Google with a personal account? Pick your work account when Google asks, or sign out of Google first.</li>
-              <li>Still stuck? Your chief scribe can check your invite in Roster.</li>
+              <li>Still stuck? Your Chief Scribe can check your invite in Roster.</li>
             </ul>
           </details>
 

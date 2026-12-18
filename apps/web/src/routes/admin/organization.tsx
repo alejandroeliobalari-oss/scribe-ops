@@ -50,7 +50,7 @@ export function OrganizationPage() {
     <div className="space-y-4">
       <PageHeader
         title="Organization"
-        description="Every client, division and site, with who works where. Tap a count to open that list; change things on the page each one links to."
+        description="See every client, division and site, and who works where. Tap a count to open that list."
       />
       {loading ? (
         <Skeleton className="h-64" />
@@ -70,7 +70,7 @@ export function OrganizationPage() {
 
           {!data.clients.length && !(divisions.data ?? []).length && !(sites.data ?? []).length ? (
             <Card>
-              <EmptyState icon={Network} title="Nothing set up yet">
+              <EmptyState icon={Network} title="No clients, divisions or sites yet">
                 Add sites on the Sites page and divisions in Settings, Team. Group them under a client on the Clients page.
               </EmptyState>
             </Card>
@@ -186,7 +186,7 @@ function DivisionList({ ids, byId, counts, to }: { ids: string[]; byId: Map<stri
                   ) : (
                     <span className="font-medium">{d.name}</span>
                   )}
-                  <span className="text-muted-foreground text-xs">{d.chiefs.length ? `Chief: ${d.chiefs.map((c) => c.name).join(", ")}` : "No chief scribe yet"}</span>
+                  <span className="text-muted-foreground text-xs">{d.chiefs.length ? `Chief: ${d.chiefs.map((c) => c.name).join(", ")}` : "No Chief Scribe yet"}</span>
                 </div>
                 <div className="flex flex-wrap gap-x-group gap-y-0.5">
                   <CountLink n={counts.divisionProviders(id)} one="provider" many="providers" to={`/providers?division=${id}`} icon={Stethoscope} />

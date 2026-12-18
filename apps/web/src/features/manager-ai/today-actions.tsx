@@ -14,7 +14,7 @@ import { useToast } from "@/components/toast";
 import { SmartAssignButton } from "@/features/open-shifts/smart-assign";
 import { decide, useApprovals, useInvalidateApprovals, type ApprovalItem } from "@/features/approvals/items";
 
-/** Open in the next 48 hours: each row with Suggest (Smart Assign) and Assign (opens the shift). */
+/** Open in the next 48 hours: each row with Suggest (Smart assign) and Assign (opens the shift). */
 export function OpenSoonRows({ rows, label }: { rows: TodayRow[]; label: string }) {
   return (
     <ul className="divide-y text-sm" aria-label={label}>
@@ -56,7 +56,7 @@ export function ApprovalsCard({ kinds, label, division }: { kinds: TodayApproval
     setBusy(`${item.key}:${approve}`);
     try {
       await decide(item, approve);
-      toast(`${approve ? "Approved" : "Denied"}: ${item.who}, ${item.what}`);
+      toast(`${approve ? "Approved" : "Denied"}: ${item.who}, ${item.what}.`);
     } catch (e) {
       toast(e instanceof ApiError && (e.status === 409 || e.status === 404) ? "Someone already decided that one." : "Couldn't save that. Try again.", "error");
     } finally {

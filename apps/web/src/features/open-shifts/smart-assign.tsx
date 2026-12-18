@@ -1,5 +1,5 @@
 /**
- * Owned by workstream 4. Smart Assign (SCH8): who to put on a Shift, ranked by pairing history,
+ * Owned by workstream 4. Smart assign (SCH8): who to put on a Shift, ranked by pairing history,
  * the Provider's preferred and do-not-pair Scribes, site training, standby, conflicts and
  * overtime. One tap assigns; a manager can still pick anyone from the calendar. Round 3 (CVG7):
  * eligible scribes first, the rest under their own heading, and each one's hours that week.
@@ -66,7 +66,7 @@ function SmartAssignDialog({ shiftId, title, onClose }: { shiftId: string; title
           { shiftId, scribeId: c.scribeId },
           {
             onSuccess: () => {
-              toast(`Assigned to ${c.name}`);
+              toast(`Assigned to ${c.name}.`);
               onClose();
             },
           },

@@ -285,7 +285,7 @@ export interface TraineeView {
 
 export const PROVIDER_ONBOARDING_ITEMS = [
   { key: "preferences", label: "Preferences gathered" },
-  { key: "ehr_access", label: "EHR access for scribes" },
+  { key: "ehr_access", label: "Electronic health record (EHR) access for scribes" },
   { key: "intro_meeting", label: "Intro meeting held" },
   { key: "first_shift", label: "First scribed shift" },
 ] as const;

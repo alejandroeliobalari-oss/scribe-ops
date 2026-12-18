@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * LOO5: loading placeholders shaped like what's coming, so the page doesn't jump when data
- * arrives. Pick the one that matches the content: rows of a list, cards in a grid, or stat tiles.
+ * arrives. Choose the one that matches the content: rows of a list, cards in a grid, or stat tiles.
  */
 export function ListSkeleton({ rows = 5, className }: { rows?: number; className?: string }) {
   return (

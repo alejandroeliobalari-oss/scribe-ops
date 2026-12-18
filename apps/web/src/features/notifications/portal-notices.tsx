@@ -27,7 +27,7 @@ export function PortalNotices() {
   });
   const ack = useMutation({
     mutationFn: (id: string) => post(`/api/notices/${id}/ack`),
-    onSuccess: () => toast("Thanks, marked as read"),
+    onSuccess: () => toast("Marked as read."),
     onSettled: () => qc.invalidateQueries({ queryKey: ["notice"] }),
   });
   const dismiss = (id: string) => {

@@ -54,12 +54,12 @@ export function CoverageSettingsCard() {
           className="space-y-5"
           onSubmit={(e) => {
             e.preventDefault();
-            saveSettings.mutate(s, { onSuccess: () => toast("Coverage settings saved") });
+            saveSettings.mutate(s, { onSuccess: () => toast("Coverage settings saved.") });
           }}
         >
           <fieldset className="space-y-3">
             <SubHeading as="legend">Escalation</SubHeading>
-            {flag("escalationOn", "Chase open shifts automatically", "Re-announce to scribes, then alert the chief scribe with a suggested bonus and ask standby scribes.")}
+            {flag("escalationOn", "Chase open shifts automatically", "Re-announce to scribes, then alert the Chief Scribe with a suggested bonus and ask standby scribes.")}
             <DependsOn on={s.escalationOn}>
               <div className="flex flex-wrap gap-x-group gap-y-stack">
                 {hours("cv-re", "reannounceAfterHours", "Re-announce after")}
@@ -75,7 +75,7 @@ export function CoverageSettingsCard() {
 
           <fieldset className="space-y-3">
             <SubHeading as="legend">Call-outs</SubHeading>
-            {flag("callOutsOn", "Scribes can call out in the portal", "For shifts today or tomorrow. Their chief scribe is told at once and approves.")}
+            {flag("callOutsOn", "Scribes can call out in the portal", "For shifts today or tomorrow. Their Chief Scribe is told at once and approves.")}
             <DependsOn on={s.callOutsOn}>
               {hours("cv-wait", "callOutPromptMinutes", "Time the chief has to answer", "min", 5, 720)}
               <Effect>After {s.callOutPromptMinutes} minutes without an answer, the scribe confirms they told the chief and the provider, and the shift is posted as urgent.</Effect>
@@ -89,8 +89,8 @@ export function CoverageSettingsCard() {
           </fieldset>
 
           <fieldset className="space-y-3">
-            <SubHeading as="legend">Fair First Claim</SubHeading>
-            <Field id="cv-cap" label="Most First Claim pickups per scribe per week" optional hint={s.fairClaimLimit === null ? "Empty means no limit." : def("fairClaimLimit", "a week")}>
+            <SubHeading as="legend">Fair share of first to claim</SubHeading>
+            <Field id="cv-cap" label="Most first-to-claim pickups per scribe a week" optional hint={s.fairClaimLimit === null ? "Empty means no limit." : def("fairClaimLimit", "a week")}>
               <NumberField className="w-32" min={1} max={50} placeholder="No limit" value={s.fairClaimLimit ?? ""} onValueChange={(v) => setS({ ...s, fairClaimLimit: v === "" ? null : v })} />
             </Field>
             {flag("fairClaimBonusOnly", "Only count shifts with a bonus", "Scribes can still claim plain shifts past the limit, and can always ask for a shift.")}

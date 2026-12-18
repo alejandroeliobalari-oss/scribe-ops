@@ -123,7 +123,7 @@ export function PickupList({ compact }: { compact?: boolean }) {
             </EmptyState>
           )}
           {pickups.data && !pickups.data.blocked && open.length === 0 && (
-            <EmptyState icon={Inbox} title={shown.length < all.length ? "Nothing matches these filters" : t("Nothing to pick up right now")}>
+            <EmptyState icon={Inbox} title={shown.length < all.length ? "No shifts match these filters" : t("No shifts to pick up right now")}>
               {shown.length < all.length ? "Clear a filter to see more." : t("New shifts show up here as soon as they open.")}
             </EmptyState>
           )}
@@ -269,7 +269,7 @@ export function PickupAction({ shift: s, actions }: { shift: PortalPickup; actio
       variant="outline"
       disabled={conflict}
       loading={actions.request.isPending && actions.request.variables === s.id}
-      onClick={() => actions.request.mutate(s.id, { onSuccess: () => toast("Requested. Your chief scribe decides, and you're told by email.") })}
+      onClick={() => actions.request.mutate(s.id, { onSuccess: () => toast("Requested. Your Chief Scribe decides, and you're told by email.") })}
     >
       {t("Request shift")}
     </Button>

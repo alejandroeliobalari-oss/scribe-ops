@@ -22,9 +22,9 @@ export const RuleTrigger = z.enum(RULE_TRIGGERS);
 export type RuleTrigger = z.infer<typeof RuleTrigger>;
 
 export const RULE_TRIGGER_LABELS: Record<RuleTrigger, string> = {
-  scribe_on_probation: "A scribe goes On Probation",
+  scribe_on_probation: "A scribe goes on probation",
   scribe_deactivated: "A scribe is made inactive",
-  scribe_last_day_set: "A scribe's Last Day Available is set or changed",
+  scribe_last_day_set: "A scribe's last day available is set or changed",
   call_out: "A scribe calls out",
   time_off_requested: "A scribe asks for time off",
   open_shift_soon: "A shift is still open 2 days before it starts",
@@ -42,7 +42,7 @@ export const RULE_ACTION_LABELS: Record<RuleAction, string> = {
   notify_chiefs: "Notify their Chief Scribe",
   notify_seniors: "Notify Senior Chief Scribes and Account Managers",
   notify_user: "Notify a manager",
-  create_task: "Add a Task",
+  create_task: "Add a task",
 };
 
 export const AutomationRuleInput = z
@@ -53,7 +53,7 @@ export const AutomationRuleInput = z
     targetUserId: z.string().min(1).nullable().optional(),
     enabled: z.boolean().optional(),
   })
-  .refine((r) => r.action !== "notify_user" || !!r.targetUserId, { message: "Pick who to notify.", path: ["targetUserId"] });
+  .refine((r) => r.action !== "notify_user" || !!r.targetUserId, { message: "Choose who to notify.", path: ["targetUserId"] });
 export type AutomationRuleInput = z.infer<typeof AutomationRuleInput>;
 
 export interface AutomationRuleView {
@@ -74,7 +74,7 @@ export interface AutomationRuleView {
 export function ruleSentence(trigger: RuleTrigger, action: RuleAction, targetName?: string | null): string {
   const when = RULE_TRIGGER_LABELS[trigger].replace(/^A /, "a ");
   const what =
-    action === "notify_user" ? `notify ${targetName ?? "a manager"}` : RULE_ACTION_LABELS[action].replace(/^N/, "n").replace(/^Add a Task/, "add a Task");
+    action === "notify_user" ? `notify ${targetName ?? "a manager"}` : RULE_ACTION_LABELS[action].replace(/^N/, "n").replace(/^Add a task/, "add a task");
   return `When ${when}, ${what}.`;
 }
 
@@ -98,5 +98,5 @@ export const RULE_TEMPLATES: RuleTemplate[] = [
   { id: "requirement_task", title: "Task for expiring requirements", why: "Badges and screenings are renewed before they lapse.", trigger: "requirement_expiring", action: "create_task" },
   { id: "swap_chief", title: "Tell the chief about proposed swaps", why: "The chief sees swaps coming before they need approval.", trigger: "swap_proposed", action: "notify_chiefs" },
   { id: "lda_seniors", title: "Tell senior managers about departures", why: "Replacements and the exit steps start the same day.", trigger: "scribe_last_day_set", action: "notify_seniors" },
-  { id: "probation_task", title: "Task when a scribe goes On Probation", why: "Every probation gets a follow-up plan.", trigger: "scribe_on_probation", action: "create_task" },
+  { id: "probation_task", title: "Task when a scribe goes on probation", why: "Every probation gets a follow-up plan.", trigger: "scribe_on_probation", action: "create_task" },
 ];

@@ -50,7 +50,7 @@ test("a scribe uses the round-two portal @phone", async ({ page }) => {
   await expectAccessible(page);
   await shot(page, "portal-feedback");
   await page.getByRole("dialog").getByRole("button", { name: "Send" }).click();
-  await expect(page.getByText("Thanks, your feedback was sent")).toBeVisible();
+  await expect(page.getByText("Feedback sent. Thank you.")).toBeVisible();
 
   // Pay calendar on Time card, under Requests.
   await page.getByRole("link", { name: "Requests", exact: true }).click();

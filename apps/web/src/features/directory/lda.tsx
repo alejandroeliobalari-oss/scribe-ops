@@ -11,7 +11,7 @@ export function LdaBadge({ lastDayAvailable }: { lastDayAvailable: string | null
   const days = daysUntil(lastDayAvailable);
   if (days < 0) return <Badge variant="secondary">Left {formatDate(lastDayAvailable)}</Badge>;
   return (
-    <Badge variant={days <= 30 ? "warning" : "outline"} title={`Last Day Available: ${formatDate(lastDayAvailable)}`}>
+    <Badge variant={days <= 30 ? "warning" : "outline"} title={`Last day available: ${formatDate(lastDayAvailable)}`}>
       <CalendarX2 />
       {days === 0 ? "Last day today" : `LDA in ${days} day${days === 1 ? "" : "s"}`}
     </Badge>

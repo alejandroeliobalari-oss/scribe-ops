@@ -53,7 +53,7 @@ function SuggestionCard({ s }: { s: SuggestionView }) {
     mutationFn: (payload?: SuggestionPayload) => post(`/api/assistant/suggestions/${s.id}/approve`, payload ? { payload } : {}),
     onSuccess: () => {
       setEditing(false);
-      toast(`Approved: ${KIND_LABEL[s.kind]}`);
+      toast(`Approved: ${KIND_LABEL[s.kind]}.`);
     },
   });
   const reject = useMutation({ mutationFn: () => post(`/api/assistant/suggestions/${s.id}/reject`), onSuccess: () => toast("Rejected. Nothing changed.") });
@@ -147,7 +147,7 @@ export function ReviewPage() {
   const toast = useToast();
   const runInbox = useMutation({
     mutationFn: () => post<{ status: string; suggestions: number }>("/api/assistant/inbox/run"),
-    onSuccess: (r) => toast(r.suggestions ? `Found ${r.suggestions} new ${r.suggestions === 1 ? "suggestion" : "suggestions"}` : "Inbox checked. Nothing new."),
+    onSuccess: (r) => toast(r.suggestions ? `Found ${r.suggestions} new ${r.suggestions === 1 ? "suggestion" : "suggestions"}.` : "Inbox checked. Nothing new."),
     onError: () => toast("Couldn't check the inbox. Try again in a minute.", "error"),
     onSettled: () => qc.invalidateQueries({ queryKey: ["assistant-status"] }),
   });
@@ -155,8 +155,8 @@ export function ReviewPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Review"
-        description="Changes the assistant proposes from email and the command bar. Nothing changes until you approve."
+        title="Suggested changes"
+        description="Approve or decline the changes the assistant drafted from email and the command bar. Nothing changes until you approve."
         actions={
           <Button
             variant="outline"
@@ -173,7 +173,7 @@ export function ReviewPage() {
         <Alert variant="setup">
           <AlertDescription>
             <span>
-              Gmail isn't connected, so the assistant can't read email or send LDA Requests.{" "}
+              Gmail isn't connected, so the assistant can't read email or send last day available (LDA) requests.{" "}
               <Link to="/settings?page=email" className="font-medium underline underline-offset-4">Connect Google in Settings</Link>
             </span>
           </AlertDescription>
@@ -188,7 +188,7 @@ export function ReviewPage() {
       )}
 
       <p className="text-muted-foreground flex items-center gap-inner text-sm">
-        <UserMinus className="size-4" aria-hidden /> Leaving soon and LDA Requests are on{" "}
+        <UserMinus className="size-4" aria-hidden /> Leaving soon and LDA requests are on{" "}
         <Link to="/people#leaving" className="text-link underline underline-offset-2">
           People
         </Link>
@@ -210,8 +210,8 @@ export function ReviewPage() {
           {list.isError && <Card className="max-w-row py-0"><QueryError message="Couldn't load suggestions." onRetry={() => list.refetch()} /></Card>}
           {list.data?.length === 0 && (
             <div className="rounded-card border border-dashed">
-              <EmptyState icon={Inbox} title={tab === "pending" ? "All caught up" : `No ${TAB_LABEL[tab].toLowerCase()} suggestions`}>
-                {tab === "pending" ? "New suggestions appear here as email arrives." : undefined}
+              <EmptyState icon={Inbox} title={tab === "pending" ? "No suggested changes waiting" : `No ${TAB_LABEL[tab].toLowerCase()} suggestions`}>
+                {tab === "pending" ? "Changes the assistant drafts from email show up here." : undefined}
               </EmptyState>
             </div>
           )}

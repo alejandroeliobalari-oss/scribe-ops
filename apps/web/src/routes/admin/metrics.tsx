@@ -39,11 +39,11 @@ import { openSummary } from "@/features/reports/share-summary";
 import { CommitmentsCard, LeadTimeCard, UtilisationCard, WorkloadCard } from "@/features/client-reports/metrics-cards";
 
 export const AUTOMATION_LABELS: Record<AutomationKind, string> = {
-  provider_notice: "Provider Notices",
-  shift_reminder: "Shift Reminders",
+  provider_notice: "Provider notices",
+  shift_reminder: "Shift reminders",
   announcement: "Announcements",
   booking_invite: "Booking invites",
-  lda_request: "LDA Requests",
+  lda_request: "Last day available (LDA) requests",
   suggestion_approved: "Suggestions approved",
   task_from_email: "Tasks from email",
   task_from_whatsapp: "Tasks from WhatsApp",
@@ -86,7 +86,7 @@ export function MetricsPage() {
     <div className="space-y-4">
       <PageHeader
         title="Metrics"
-        description="How well shifts are covered, how the team is doing, and how much admin time automation saves."
+        description="See how well shifts are covered, how the team is doing, and how much admin time automation saves."
         actions={
           <Button variant="outline" disabled={!m} onClick={() => m && openSummary({ m, b, vs, range, reports: r })}>
             <Share2 /> Share a summary
@@ -192,7 +192,7 @@ export function MetricsPage() {
                 hint={m && `From ${m.automation.total} automated actions (estimate)`}
                 change={m && b ? countChange(m.automation.estimatedHoursSaved, b.automation.estimatedHoursSaved, false, vs) : undefined}
               />
-              <Tile label="Automated actions" info="Emails, reminders, announcements, Tasks and rules Roster ran on its own in this range." value={m ? m.automation.total : null} change={m && b ? countChange(m.automation.total, b.automation.total, false, vs) : undefined} />
+              <Tile label="Automated actions" info="Emails, reminders, announcements, tasks and rules Roster ran on its own in this range." value={m ? m.automation.total : null} change={m && b ? countChange(m.automation.total, b.automation.total, false, vs) : undefined} />
             </div>
             <AutomationCard m={m} />
             <RoiCard />
@@ -462,7 +462,7 @@ function AutomationCard({ m }: { m: MetricsSummary | undefined }) {
               <TableRow key={k}>
                 <TableCell className="pl-5">
                   {AUTOMATION_LABELS[k]}
-                  <span className="text-muted-foreground ml-1 text-xs">({MINUTES_SAVED_PER_AUTOMATION[k]} min each)</span>
+                  <span className="text-muted-foreground ml-1 text-xs">({MINUTES_SAVED_PER_AUTOMATION[k]}&nbsp;minutes each)</span>
                 </TableCell>
                 <TableCell className="text-right">
                   <Num value={n} />

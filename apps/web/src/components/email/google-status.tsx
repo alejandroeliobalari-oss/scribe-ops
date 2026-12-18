@@ -63,7 +63,7 @@ export function GoogleStatusBanner({ calendar = false }: { calendar?: boolean })
       <AlertTitle>{google ? "Google needs to be reconnected" : "Google isn't connected yet"}</AlertTitle>
       <AlertDescription>
         {calendar
-          ? "Booking Links can't show your free times until your work Google account is connected."
+          ? "Booking links can't show your free times until your work Google account is connected."
           : "Until then, emails open as prefilled Gmail drafts for you to send, and automatic emails wait in Settings."}
       </AlertDescription>
     </Alert>

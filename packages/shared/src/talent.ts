@@ -36,7 +36,7 @@ export const scaleMin = (s: QualityScale) => (s === "percent" ? 0 : 1);
 export const STARTER_SIGNOFF_ITEMS = [
   "Kept up with the provider",
   "Charted the visit fully (history, exam, plan)",
-  "Used the site's EHR without help",
+  "Used the site's electronic health record (EHR) without help",
   "Followed the site's workflow",
   "Ready to work this provider solo",
 ] as const;
@@ -597,7 +597,7 @@ export const BulkScribeEdit = z
     removeSkill: z.string().trim().min(1).max(40).optional(),
     status: z.enum(BULK_STATUSES).optional(),
   })
-  .refine((b) => b.addDivisionId || b.removeDivisionId || b.addSkill || b.removeSkill || b.status, { message: "Pick a change." });
+  .refine((b) => b.addDivisionId || b.removeDivisionId || b.addSkill || b.removeSkill || b.status, { message: "Choose a change." });
 export type BulkScribeEdit = z.infer<typeof BulkScribeEdit>;
 
 export interface BulkResult {
@@ -740,9 +740,9 @@ export const WEEKLY_METRICS = [
   { key: "expectedAssigned", label: "# of shifts expected to fill based only on providers with current scribe assignments" },
   { key: "worked", label: "# of shifts actually worked this week (taking into consideration scribe requests off, no shows, etc)" },
   { key: "staffingPct", label: "Staffing Percentage (based on all providers in division)" },
-  { key: "openNextWeek", label: "Open Shifts for Next Week" },
+  { key: "openNextWeek", label: "Open shifts next week" },
   { key: "trained", label: "Fully Trained Scribes" },
-  { key: "inTraining", label: "In Training" },
+  { key: "inTraining", label: "In training" },
   { key: "needToHire", label: "Need to Hire" },
 ] as const;
 export type WeeklyMetricKey = (typeof WEEKLY_METRICS)[number]["key"];

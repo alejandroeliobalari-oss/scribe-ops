@@ -57,11 +57,11 @@ export function LeavingSoonCard({ className }: { className?: string }) {
               <div className="flex items-center justify-between gap-stack">
                 <span className="font-medium">{s.name}</span>
                 <Badge variant={s.daysLeft <= 14 ? "warning" : "secondary"}>
-                  {formatDate(s.lastDayAvailable)} · {s.daysLeft}d
+                  {formatDate(s.lastDayAvailable)} · {s.daysLeft}&nbsp;{s.daysLeft === 1 ? "day" : "days"}
                 </Badge>
               </div>
               <div className="text-muted-foreground text-xs">
-                {s.weeklyHours} h/week
+                {s.weeklyHours}&nbsp;hours a week
                 {s.providers.length > 0 && ` · ${s.providers.map((p) => p.name).join(", ")}`}
                 {s.sites.length > 0 && ` · ${s.sites.map((x) => x.name).join(", ")}`}
               </div>

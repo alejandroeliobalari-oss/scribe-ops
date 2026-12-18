@@ -50,7 +50,7 @@ export function SitesPage() {
       toast(`${s.name} added. Set its address and time zone with the pencil.`);
     },
   });
-  const remove = useMutation({ mutationFn: (id: string) => del(`/api/sites/${id}`), onSuccess: () => toast("Site deleted") });
+  const remove = useMutation({ mutationFn: (id: string) => del(`/api/sites/${id}`), onSuccess: () => toast("Site deleted.") });
 
   const counts = (siteId: string) => ({
     providers: providers.data?.filter((p) => p.siteIds.includes(siteId)).length ?? 0,
@@ -63,8 +63,8 @@ export function SitesPage() {
         title="Sites"
         description={
           canEdit
-            ? "Clinics and hospitals where shifts happen, shared by every division. Each site's time zone sets its shift times."
-            : "Clinics and hospitals where shifts happen, shared by every division. To change one, suggest a change and the Senior Chief Scribe gets a task."
+            ? "Keep each clinic's address, time zone and contacts up to date. Every division shares them."
+            : "Find the clinics where shifts happen. To change one, suggest a change and the Senior Chief Scribe gets a task."
         }
         actions={
           <div className="flex gap-stack">
@@ -94,7 +94,7 @@ export function SitesPage() {
           {sites.isPending && <Skeleton className="m-4 h-6" />}
           {sites.isError && <QueryError message="Couldn't load sites." onRetry={() => sites.refetch()} />}
           {sites.data?.length === 0 && (
-            <EmptyState icon={Building2} title="No sites yet">Add the first clinic or hospital above. Shifts, providers and Site Training all hang off a site.</EmptyState>
+            <EmptyState icon={Building2} title="No sites yet">Add the first clinic or hospital above. Shifts, providers and site training all hang off a site.</EmptyState>
           )}
           {sites.data?.map((s) =>
             editing === s.id ? (
@@ -157,7 +157,7 @@ function SiteEditor({ site, onDone, onDelete, deleting }: { site: Site; onDone: 
         ...siteInfoPayload(info),
       }),
     onSuccess: () => {
-      toast("Site saved");
+      toast("Site saved.");
       onDone();
     },
   });

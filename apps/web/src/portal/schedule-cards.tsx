@@ -69,11 +69,11 @@ export function HoursCard() {
               <span className="font-semibold tabular-nums">{t("{n} h", { n: fmtH(h.week.hours) })}</span> <span className="text-muted-foreground">this week</span>
             </span>
           }
-          showValue={over ? t("Over the {limit} h overtime limit", { limit: h.week.limit }) : t("{n} h before overtime", { n: fmtH(room) })}
+          showValue={over ? t("Over the {limit}-hour overtime limit", { limit: h.week.limit }) : t("{n} hours before overtime", { n: fmtH(room) })}
         />
         <p className="text-muted-foreground text-xs tabular-nums">
-          {t("Pay period {from} to {to}", { from: day(h.payPeriod.start), to: day(h.payPeriod.end) })}: {fmtH(h.payPeriod.hours)} h scheduled,{" "}
-          {fmtH(h.payPeriod.worked)} h worked so far
+          {t("Pay period {from} to {to}", { from: day(h.payPeriod.start), to: day(h.payPeriod.end) })}: {fmtH(h.payPeriod.hours)}&nbsp;hours scheduled,{" "}
+          {fmtH(h.payPeriod.worked)}&nbsp;hours worked so far
         </p>
       </CardContent>
     </Card>
@@ -115,7 +115,7 @@ export function PrepCardView({ hero, heroShiftId, shifts }: { hero?: ReactNode; 
     [DoorOpen, t("Entrance"), p.site.entrance],
     [Car, t("Parking"), p.site.parking],
     [Phone, t("Clinic contact"), p.site.clinicContact],
-    [Monitor, t("EHR"), p.site.ehr],
+    [Monitor, t("Health record (EHR)"), p.site.ehr],
   ];
   return (
     <>

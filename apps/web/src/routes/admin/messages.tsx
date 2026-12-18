@@ -56,9 +56,9 @@ const errorText = (e: unknown) => {
     if (code === "patient_info") return "That looks like it has patient information (a record number, birth date or patient name). Take it out and try again.";
     if (code === "forbidden_segment") return "You can only message scribes in your own divisions.";
     if (code === "empty_segment") return "Nobody is in that group.";
-    if (code === "too_many") return "That's more than 40 scribes. Narrow the group, or send a Notice instead.";
+    if (code === "too_many") return "That's more than 40 scribes. Narrow the group, or send a notice instead.";
   }
-  return "Something went wrong. Try again.";
+  return "That didn't work. Check your connection and try again.";
 };
 
 export function MessagesPage() {
@@ -106,7 +106,7 @@ function WhichOne() {
     { icon: MessagesSquare, name: "Chat", text: "Talk back and forth. The Announcements channel there is for news from managers.", to: "/chat" },
     { icon: Megaphone, name: "Notices", text: "Something every scribe must read, with a tap to say they have." },
     { icon: Mail, name: "Email scribes", text: "One email to each scribe in a group, from your Gmail." },
-    { icon: AlarmClock, name: "Reminders", text: "A nudge to you to post an Announcement later." },
+    { icon: AlarmClock, name: "Reminders", text: "A nudge to you to post an announcement later." },
   ];
   // Open on wide screens; one line on a phone, tap to see all four.
   const wide = useMediaQuery("(min-width: 40rem)");
@@ -221,7 +221,7 @@ function SegmentReach({ segment }: { segment: Segment }) {
     queryFn: () => post<SegmentPreview>("/api/messages/segments/preview", { segment }),
     enabled: segmentReady(segment),
   });
-  if (!segmentReady(segment)) return <p className="text-sm">Pick at least one.</p>;
+  if (!segmentReady(segment)) return <p className="text-sm">Choose at least one.</p>;
   if (!q.data) return <p className="text-sm">Counting…</p>;
   return (
     <p className="text-sm" aria-live="polite">
@@ -321,7 +321,7 @@ function NewNotice({ onDone }: { onDone: () => void }) {
     mutationFn: () => post<{ recipients: number }>("/api/messages/notices", { title, body, segment, requireAck, documentId: documentId || null }),
     onSuccess: (r) => {
       draft.clear();
-      toast(`Notice sent to ${r.recipients} scribe${r.recipients === 1 ? "" : "s"}`);
+      toast(`Notice sent to ${r.recipients} scribe${r.recipients === 1 ? "" : "s"}.`);
       qc.invalidateQueries({ queryKey: ["notice"] });
       onDone();
     },
@@ -464,7 +464,7 @@ function AckList({ notice, onClose }: { notice: NoticeView; onClose: () => void 
   const q = useQuery({ queryKey: liveKey("notice", notice.id, "acks"), queryFn: () => get<NoticeAckList>(`/api/messages/notices/${notice.id}/acks`) });
   const remind = useMutation({
     mutationFn: () => post<{ reminded: number }>(`/api/messages/notices/${notice.id}/remind`),
-    onSuccess: (r) => toast(`Reminded ${r.reminded} scribe${r.reminded === 1 ? "" : "s"}`),
+    onSuccess: (r) => toast(`Reminded ${r.reminded} scribe${r.reminded === 1 ? "" : "s"}.`),
   });
   const archive = useMutation({
     mutationFn: () => post(`/api/messages/notices/${notice.id}/archive`),
@@ -583,7 +583,7 @@ function RemindersTab() {
     <section className="space-y-4">
       <SectionHeader
         title="Announcement reminders"
-        description='Set one from the Announcement on Open Shifts ("Remind me later"). At that time you get a notification; tap it and send the Announcement in one tap.'
+        description='Set one from the announcement on open shifts ("Remind me later"). At that time you get a notification; tap it and send the announcement in one tap.'
       />
       {!q.data?.length ? (
         <EmptyState icon={AlarmClock} title="No reminders set">
@@ -627,7 +627,7 @@ function DeliveryTab({ q }: { q: ReturnType<typeof useQuery<DeliveryProblem[]>> 
   const qc = useQueryClient();
   const retry = useMutation({
     mutationFn: (id: string) => post<{ status: string; error: string | null }>(`/api/email/outbox/${id}/retry`),
-    onSuccess: (r) => toast(r.status === "sent" ? "Sent" : `Still not sent: ${deliveryReason({ status: r.status === "needs_manual" ? "needs_manual" : "failed", error: r.error }).reason}`, r.status === "sent" ? "success" : "error"),
+    onSuccess: (r) => toast(r.status === "sent" ? "Sent." : `Still not sent: ${deliveryReason({ status: r.status === "needs_manual" ? "needs_manual" : "failed", error: r.error }).reason}.`, r.status === "sent" ? "success" : "error"),
     onSettled: () => qc.invalidateQueries({ queryKey: ["email"] }),
   });
   return (
@@ -741,7 +741,7 @@ function ContactsTab() {
                     size="icon-sm"
                     aria-label={`Remove ${c.name}`}
                     onClick={async () => {
-                      if (await confirm({ title: `Remove ${c.name}?`, confirmLabel: "Remove contact", destructive: true })) remove.mutate(c.id);
+                      if (await confirm({ title: `Remove ${c.name}?`, description: "They stop getting provider notices about who's coming.", confirmLabel: "Remove contact", destructive: true })) remove.mutate(c.id);
                     }}
                   >
                     <Trash2 />

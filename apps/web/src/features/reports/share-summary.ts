@@ -43,7 +43,7 @@ export function summaryHtml({ m, b, vs, range, reports }: { m: MetricsSummary; b
 </style></head><body>
 <div class="actions"><button onclick="window.print()">Print or save as PDF</button></div>
 <h1>${esc(title)}</h1>
-<p class="sub">Coverage and automation for every Division you manage. Made in Roster on ${esc(new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }))}.</p>
+<p class="sub">Coverage and automation for every division you manage. Made in Roster on ${esc(new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }))}.</p>
 <div class="tiles">${tiles.map(([l, v, d]) => `<div class="tile"><span>${esc(l)}</span><b>${esc(v)}</b><small>${esc(d)}</small></div>`).join("")}</div>
 ${
   divisions.length

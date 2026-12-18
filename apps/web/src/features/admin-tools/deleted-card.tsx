@@ -31,7 +31,7 @@ function DeletedInner() {
       </CardHeader>
       <CardContent>
         {q.isPending ? null : rows.length === 0 ? (
-          <p className="text-sm">Nothing deleted lately.</p>
+          <p className="text-sm">No deleted records lately. Anything deleted shows up here so you can bring it back.</p>
         ) : (
           <ul className="divide-y">
             {rows.slice(0, 20).map((r) => (
@@ -50,7 +50,7 @@ function DeletedInner() {
                     disabled={restore.isPending}
                     onClick={() =>
                       restore.mutate(r.id, {
-                        onSuccess: () => toast(`${KIND[r.entityType]} restored`),
+                        onSuccess: () => toast(`${KIND[r.entityType]} restored.`),
                         onError: (e) => toast(errorMessage(e)),
                       })
                     }

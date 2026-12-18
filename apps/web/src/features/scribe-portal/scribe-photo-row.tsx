@@ -20,7 +20,7 @@ export function ScribePhotoRow({ id, name, photoUrl, canEdit }: { id: string; na
           loading={removePhoto.isPending}
           onClick={async () => {
             if (!(await confirm({ title: `Remove ${name}'s photo?`, description: "They can add a new one under Me in the portal.", confirmLabel: "Remove photo" }))) return;
-            removePhoto.mutate(id, { onSuccess: () => toast("Photo removed"), onError: (e) => toast(adminError(e)) });
+            removePhoto.mutate(id, { onSuccess: () => toast("Photo removed."), onError: (e) => toast(adminError(e)) });
           }}
         >
           <Trash2 /> Remove photo

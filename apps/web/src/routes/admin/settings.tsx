@@ -66,10 +66,10 @@ const PAGES: SettingsPage[] = [
   {
     id: "team",
     label: "Team",
-    description: "Divisions, managers, and the limits and WhatsApp group each Division uses.",
+    description: "Divisions, managers, and the limits and WhatsApp group each division uses.",
     perm: "team",
     areas: ["division"],
-    terms: ["Divisions", "Add division", "Managers", "Add manager", "Resend invite", "Settings by Division", "WhatsApp group"],
+    terms: ["Divisions", "Add division", "Managers", "Add manager", "Resend invite", "Settings by division", "WhatsApp group"],
     render: () => (
       <>
         <TeamSettings />
@@ -97,7 +97,7 @@ const PAGES: SettingsPage[] = [
     description: "How Roster chases open shifts, handles call-outs, and keeps bonus shifts fair.",
     perm: "settings",
     areas: ["coverage"],
-    terms: ["Escalation", "Re-announce", "Alert the chief", "Call-outs", "Pickup waitlist", "Fair First Claim", "Standby list", "Shift swaps", "Morning open-shift email"],
+    terms: ["Escalation", "Re-announce", "Alert the chief", "Call-outs", "Pickup waitlist", "Fair share of first to claim", "Standby list", "Shift swaps", "Morning open-shift email"],
     render: () => <CoverageSettingsCard />,
   },
   {
@@ -130,16 +130,16 @@ const PAGES: SettingsPage[] = [
     description: "Chart quality scores, the hiring planner, trainer sign-off and departed scribes' data.",
     perm: "settings",
     areas: ["people"],
-    terms: ["QAA Eval scores", "Hiring planner", "Weeks of training", "Trainer sign-off", "Departed scribes", "Departed scribe data"],
+    terms: ["QAA eval scores", "Quality assurance audit", "Hiring planner", "Weeks of training", "Trainer sign-off", "Departed scribes", "Departed scribe data"],
     render: () => <PeopleSettingsSection />,
   },
   {
     id: "email",
     label: "Email and Google",
-    description: "Your Google connection, which emails go out on their own, and Booking Link hours.",
+    description: "Your Google connection, which emails go out on their own, and booking link hours.",
     perm: "settings",
     areas: ["email"],
-    terms: ["Google account", "Connect Google", "Automatic emails", "Provider Notices", "Shift Reminders", "Pickup emails", "Booking Links", "Intro meetings", "Meeting length", "Time zone"],
+    terms: ["Google account", "Connect Google", "Automatic emails", "Provider notices", "Shift reminders", "Pickup emails", "Booking links", "Intro meetings", "Meeting length", "Time zone"],
     render: () => <EmailSettingsSection />,
   },
   {
@@ -166,16 +166,16 @@ const PAGES: SettingsPage[] = [
     description: "The Monday briefing, the monthly leadership report and the provider pulse.",
     perm: "settings",
     areas: ["reports"],
-    terms: ["Monday briefing", "Monthly leadership report", "Monthly provider pulse", "Scribe intros to Providers", "Preview"],
+    terms: ["Monday briefing", "Monthly leadership report", "Monthly provider pulse", "Scribe intros to providers", "Preview"],
     render: () => <ReportSettingsCard />,
   },
   {
     id: "automation",
     label: "Automation",
-    description: "Rules that notify someone or add a Task when something happens, and the assistant's LDA Requests.",
+    description: "Rules that notify someone or add a task when something happens, and the assistant's last day available (LDA) requests.",
     perm: "settings",
     areas: ["assistant"],
-    terms: ["Automation rules", "When this happens", "Ready-made templates", "Assistant", "LDA Request schedule"],
+    terms: ["Automation rules", "When this happens", "Ready-made templates", "Assistant", "LDA request schedule"],
     render: () => (
       <>
         <RulesCard />
@@ -186,10 +186,10 @@ const PAGES: SettingsPage[] = [
   {
     id: "security",
     label: "Security",
-    description: "Idle sign-out, error alerts, backups and the Activity Log export.",
+    description: "Idle sign-out, error alerts, backups and the activity log export.",
     perm: "settings",
     areas: ["security"],
-    terms: ["Idle sign-out", "Sign people out when idle", "Keep records for", "Error alerts", "Backups", "Export the Activity Log"],
+    terms: ["Idle sign-out", "Sign people out when idle", "Keep records for", "Error alerts", "Backups", "Export the activity log"],
     render: () => <SecuritySettingsSection />,
   },
   {
@@ -197,7 +197,7 @@ const PAGES: SettingsPage[] = [
     label: "Danger zone",
     description: "Actions that can't be undone.",
     perm: "team",
-    terms: ["Delete a Division", "Remove a manager", "Remove access"],
+    terms: ["Delete a division", "Remove a manager", "Remove access"],
     render: () => <DangerZone />,
   },
 ];
@@ -233,7 +233,7 @@ export function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Settings" description="How Roster works for your organization, one section at a time, and the settings that are only about you." />
+      <PageHeader title="Settings" description="Choose how Roster works for your organization, one section at a time, and set the things that are only about you." />
       <div className="grid items-start gap-group md:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8">
         <aside className="space-y-3 md:sticky md:top-[calc(var(--view-as-h,0px)+1rem)]">
           <SettingsSearch pages={pages} onPick={go} />

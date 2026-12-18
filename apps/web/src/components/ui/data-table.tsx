@@ -208,7 +208,7 @@ export function DataTable<T>({
   } else if (error) {
     body = <QueryError message={error.message} onRetry={error.onRetry} />;
   } else if (sorted.length === 0) {
-    body = empty ?? <EmptyState title="Nothing here yet" />;
+    body = empty ?? <EmptyState title="No rows to show yet" />;
   } else if (cards) {
     body = (
       <ul aria-label={label} className="divide-y">

@@ -145,9 +145,16 @@ export type PortalPickups = z.infer<typeof PortalPickups>;
 export const FillModeInput = z.object({ fillMode: FillMode });
 export const AnnouncementInput = z.object({ shiftIds: z.array(id).min(1).max(50) });
 
+/** The one name for each fill mode (docs/design/words.md). */
 export const FILL_MODE_LABEL: Record<FillMode, string> = {
-  request: "Request",
-  first_claim: "First Claim",
+  request: "Scribes ask",
+  first_claim: "First to claim",
+};
+
+/** The one description for each fill mode, shown beside or under its name. */
+export const FILL_MODE_HINT: Record<FillMode, string> = {
+  request: "You choose from the scribes who ask.",
+  first_claim: "The first eligible scribe to claim it gets it.",
 };
 
 /** Calendar date (YYYY-MM-DD) of an instant in a time zone. */

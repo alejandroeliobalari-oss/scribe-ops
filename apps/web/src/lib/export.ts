@@ -72,5 +72,5 @@ export function exportErrorMessage(e: unknown): string {
     }
     return `The export didn't work (error ${e.status}). Try again.`;
   }
-  return "Something went wrong. Check your connection and try again.";
+  return "That didn't work. Check your connection and try again.";
 }

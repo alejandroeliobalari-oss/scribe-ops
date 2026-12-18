@@ -58,7 +58,7 @@ export function ScribeProfilePage() {
   const { id } = useParams();
   const on = useFlag("scribe_profiles");
   const profile = useScribeProfile(on ? id : undefined);
-  if (!on) return <PageHeader title="Scribe profile" description="Turn on Scribe profiles and change requests in Settings > Features." />;
+  if (!on) return <PageHeader title="Scribe profile" description="Scribe profiles are turned off for your organization." />;
   if (profile.isPending) return <Skeleton className="h-64" />;
   if (profile.isError)
     return (
@@ -148,13 +148,13 @@ function Profile({ p }: { p: ScribeProfileView }) {
           <dl className="divide-y">
             <Row label={p.divisions.length > 1 ? "Divisions" : "Division"}>
               {p.divisions.length ? p.divisions.map((d) => d.name).join(", ") : none}
-              {p.divisionChiefs.length > 0 && <span className="text-muted-foreground block text-xs">Chief scribe: {p.divisionChiefs.map((c) => c.name).join(", ")}</span>}
+              {p.divisionChiefs.length > 0 && <span className="text-muted-foreground block text-xs">Chief Scribe: {p.divisionChiefs.map((c) => c.name).join(", ")}</span>}
             </Row>
             <Row label="Employee ID">{p.employeeId ?? none}</Row>
             <Row label="Start date">{p.startDate ? formatDate(p.startDate) : none}</Row>
             <Row label="Solo from">{p.soloFrom ? `${formatDate(p.soloFrom)}${inTraining ? " (in training)" : ""}` : <span className="text-muted-foreground">Past training</span>}</Row>
             {p.onboardingStage && <Row label="Onboarding">{STAGE[p.onboardingStage] ?? p.onboardingStage}</Row>}
-            <Row label="Last Day Available">{p.lastDayAvailable ? formatDate(p.lastDayAvailable) : <span className="text-muted-foreground">None set</span>}</Row>
+            <Row label="Last day available">{p.lastDayAvailable ? formatDate(p.lastDayAvailable) : <span className="text-muted-foreground">None set</span>}</Row>
             <Row label="Probation">{p.onProbation ? p.probationReason || "Yes" : "No"}</Row>
           </dl>
         </Section>
@@ -179,7 +179,7 @@ function Profile({ p }: { p: ScribeProfileView }) {
           </dl>
         </Section>
 
-        <Section title="Site Training">
+        <Section title="Site training">
           {p.sites.length ? (
             <ul className="divide-y text-sm">
               {p.sites.map((s) => (
@@ -237,14 +237,14 @@ function Profile({ p }: { p: ScribeProfileView }) {
       </div>
 
       <section className="space-y-2">
-        <h2 className="text-title-card font-semibold">Change requests</h2>
+        <h2 className="text-title-card font-semibold">Profile changes</h2>
         {history.isPending ? (
           <Skeleton className="h-16" />
         ) : history.data?.length ? (
           history.data.map((r) => <ChangeRequestCard key={r.id} request={r} showScribe={false} />)
         ) : (
           <Card className="py-0">
-            <EmptyState title="No change requests">Requests from chief scribes in other divisions show up here.</EmptyState>
+            <EmptyState title="No profile changes">Edits that Chief Scribes in other divisions ask for show up here.</EmptyState>
           </Card>
         )}
       </section>
@@ -257,7 +257,7 @@ function CompleteProfile({ p }: { p: ScribeProfileView }) {
   const missing = [
     !p.phone && { label: "Phone", section: "details" },
     !p.personalEmail && { label: "Personal email (reminders go here)", section: "details" },
-    !p.divisions.length && { label: "Home Division", section: "work" },
+    !p.divisions.length && { label: "Home division", section: "work" },
     !p.startDate && { label: "Start date", section: "work" },
   ].filter((x): x is { label: string; section: string } => !!x);
   if (!missing.length || !p.canEdit) return null;

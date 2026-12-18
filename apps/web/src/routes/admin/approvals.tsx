@@ -98,9 +98,9 @@ export function ApprovalsPage() {
     mark(item.key, true);
     try {
       await decide(item, approve);
-      toast(`${approve ? (item.approveLabel === "OK" ? "OK'd" : "Approved") : "Declined"}: ${item.who}`);
+      toast(`${approve ? (item.approveLabel === "OK" ? "OK'd" : "Approved") : "Declined"}: ${item.who}.`);
     } catch (e) {
-      toast(outcome(e) === "handled" ? "Someone already decided that one" : errorText(e), "error");
+      toast(outcome(e) === "handled" ? "Someone already decided that one." : errorText(e), "error");
     } finally {
       mark(item.key, false);
       setSelected((s) => {
@@ -220,7 +220,7 @@ export function ApprovalsPage() {
     <div className="space-y-4 pb-16">
       <PageHeader
         title="Approvals"
-        description="Everything waiting for your yes or no. Swipe right to approve and left to decline, or tick several and approve them together."
+        description="Say yes or no to scribes' requests. Swipe right to approve and left to decline, or tick several and approve them together."
       />
 
       {items.length > 0 && counts.size > 1 && (
@@ -246,7 +246,7 @@ export function ApprovalsPage() {
           <Skeleton className="h-12" />
         </Card>
       ) : shown.length === 0 ? (
-        <EmptyState icon={Inbox} title="Nothing waiting">
+        <EmptyState icon={Inbox} title="No requests waiting">
           New pickups, swaps, time card corrections and time off show up here, and on your phone as notifications you can approve.
         </EmptyState>
       ) : (

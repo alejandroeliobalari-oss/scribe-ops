@@ -192,8 +192,8 @@ export function ProvidersPage() {
         title="Providers"
         description={
           canEdit
-            ? "Clinicians your scribes work for, who scribes for them, and their Preference Documents."
-            : "Clinicians at your sites, and their Preference Documents. If a provider's schedule or details change, open them and suggest a change."
+            ? "Keep each clinician's details, scribes and preference documents up to date."
+            : "Find clinicians at your sites and their preference documents. If something changes, open the provider and suggest a change."
         }
         actions={
           <div className="flex flex-wrap gap-stack">
@@ -268,7 +268,7 @@ export function ProvidersPage() {
           current={filters}
           canSave={anyFilter}
           onApply={(f) => setFilters(JSON.stringify(f) === JSON.stringify(filters) ? NO_FILTERS : f)}
-          onSave={(name) => (saved.save(name, filters), toast(`View “${name}” saved on this device`))}
+          onSave={(name) => (saved.save(name, filters), toast(`View “${name}” saved on this device.`))}
           onRemove={saved.remove}
         />
       </div>
@@ -302,7 +302,7 @@ export function ProvidersPage() {
       </SplitPane>
       {/* PPL18: below 1024px the editor opens as a sheet over the list, not below it. */}
       {!isWide && (
-        <Dialog open={!!editor} onOpenChange={(o) => !o && setSelection(null)} fullScreenOnPhone aria-label={selected ? `Edit ${selected.name}` : "New provider"}>
+        <Dialog open={!!editor} onOpenChange={(o) => !o && setSelection(null)} fullScreenOnPhone aria-label={selected ? `Edit ${selected.name}` : "Add provider"}>
           {editor}
         </Dialog>
       )}
@@ -365,14 +365,14 @@ function ProviderForm({ provider, variant, onDone }: { provider?: DirectoryProvi
       });
     },
     onSuccess: (row) => {
-      toast(provider ? `${row.name} saved` : `${row.name} added`);
+      toast(provider ? `${row.name} saved.` : `${row.name} added.`);
       if (!provider) onDone(row.id);
     },
   });
   const remove = useMutation({
     mutationFn: () => del(`/api/directory/providers/${provider!.id}`),
     onSuccess: () => {
-      toast(`${provider!.name} deleted`);
+      toast(`${provider!.name} deleted.`);
       onDone();
     },
   });
@@ -381,13 +381,13 @@ function ProviderForm({ provider, variant, onDone }: { provider?: DirectoryProvi
   const askDelete = async () => {
     const ok = await confirm({
       title: `Delete ${provider!.name}?`,
-      description: "Their Preference Documents are deleted too. Providers with shifts can't be deleted.",
+      description: "Their preference documents are deleted too. This can't be undone. (A provider with shifts can't be deleted.)",
       confirmLabel: "Delete provider",
       destructive: true,
     });
     if (ok) remove.mutate();
   };
-  const title = provider ? provider.name : "New provider";
+  const title = provider ? provider.name : "Add provider";
   // PPL15: Delete lives in a menu, never beside Save or Edit.
   const more = canEdit && provider && (
     <Menu label={`More actions for ${provider.name}`}>
@@ -428,7 +428,7 @@ function ProviderForm({ provider, variant, onDone }: { provider?: DirectoryProvi
           <div className="grid grid-cols-2 gap-stack">
             <Field label="Email" htmlFor="p-email" className="col-span-2">
               <Input id="p-email" type="email" aria-describedby="p-email-hint" value={form.email} onChange={(e) => set("email", e.target.value)} />
-              <p id="p-email-hint" className="text-muted-foreground text-xs">Provider Notices go here.</p>
+              <p id="p-email-hint" className="text-muted-foreground text-xs">Provider notices go here.</p>
             </Field>
             <Field label="Phone" htmlFor="p-phone">
               <Input id="p-phone" type="tel" value={form.phone} onChange={(e) => set("phone", e.target.value)} />

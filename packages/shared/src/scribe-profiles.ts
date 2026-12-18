@@ -79,13 +79,13 @@ export const SCRIBE_CHANGE_LABELS: Record<ScribeChangeField, string> = {
   personalEmail: "Personal email",
   phone: "Phone",
   startDate: "Start date",
-  lastDayAvailable: "Last Day Available",
+  lastDayAvailable: "Last day available",
   active: "Active",
   soloFrom: "Solo from",
   onProbation: "On probation",
   languages: "Other languages",
   gender: "Gender",
-  siteIds: "Site Training",
+  siteIds: "Site training",
 };
 
 const sameValue = (a: unknown, b: unknown) => {
@@ -250,7 +250,7 @@ export interface PortalOnFile {
   employeeId: string | null;
   divisionNames: string[];
   chiefs: string[];
-  /** PRT12: the chief scribes' names and text numbers, for "Can't make it?". */
+  /** PRT12: the Chief Scribes' names and text numbers, for "Can't make it?". */
   chiefContacts?: { name: string; phone: string | null }[];
   startDate: string | null;
   soloFrom: string | null;

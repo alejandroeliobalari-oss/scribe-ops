@@ -54,7 +54,7 @@ test("the pay calendar fits a phone and the time card has clean landmarks @phone
 test("sign-in says which account was tried and why someone was signed out @phone", async ({ page }) => {
   await page.goto("/login?error=not_invited&tried=sam.personal%40gmail.com");
   await expect(page.getByText("sam.personal@gmail.com").first()).toBeVisible();
-  await expect(page.getByText(/Ask your chief scribe to invite/)).toBeVisible();
+  await expect(page.getByText(/Ask your Chief Scribe to invite/)).toBeVisible();
   await expectAccessible(page);
   await page.goto("/login?error=idle&minutes=30");
   await expect(page.getByText("Signed out after 30 minutes idle.", { exact: false })).toBeVisible();

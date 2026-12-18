@@ -52,7 +52,7 @@ export function OpenReasonSelect({ shift: s }: { shift: OpenShiftView }) {
   const toast = useToast();
   const set = useMutation({
     mutationFn: (reason: OpenReason) => patch(`${base}/shifts/${s.id}/open-reason`, { reason }),
-    onSuccess: () => toast("Reason saved"),
+    onSuccess: () => toast("Reason saved."),
     onSettled: done,
   });
   if (!s.openReason) return null;
@@ -165,7 +165,7 @@ export function SiteEmergencyButton() {
           <DialogTitle id="emergency-title">{step === "write" ? "Close a site for today" : `Close ${siteName} today?`}</DialogTitle>
           <DialogDescription>
             {step === "write"
-              ? "Pick the site and write the message. You'll see who is told before anything is sent."
+              ? "Choose the site and write the message. You'll see who is told before anything is sent."
               : "Nothing is sent until you press Close site and send. Delete the closure on the Calendar to bring the shifts back."}
           </DialogDescription>
         </DialogHeader>
@@ -174,7 +174,7 @@ export function SiteEmergencyButton() {
             <div className="space-y-1.5">
               <Label htmlFor="emergency-site">Site</Label>
               <NativeSelect id="emergency-site" value={siteId} onChange={(e) => setSiteId(e.target.value)}>
-                <option value="">Pick a site…</option>
+                <option value="">Choose a site</option>
                 {(sites.data ?? []).map((x) => (
                   <option key={x.id} value={x.id}>
                     {x.name}
@@ -295,8 +295,8 @@ export function SiteEmergencies() {
                       variant="outline"
                       loading={remind.isPending && remind.variables === e.id}
                       onClick={async () => {
-                        if (await confirm({ title: `Remind ${unread} who haven't read it?`, confirmLabel: "Send reminder" }))
-                          remind.mutate(e.id, { onSuccess: (r) => toast(`Reminded ${r.scribes} scribes and ${r.providers} providers`) });
+                        if (await confirm({ title: `Remind the ${unread} who haven't read it?`, description: "They're sent the message again now.", confirmLabel: "Send reminder" }))
+                          remind.mutate(e.id, { onSuccess: (r) => toast(`Reminded ${r.scribes} scribes and ${r.providers} providers.`) });
                       }}
                     >
                       Remind unread
@@ -337,7 +337,7 @@ export function ScribeCoverageFields({ scribeId }: { scribeId: string }) {
   const [zip, setZip] = useState<string | null>(null);
   const save = useMutation({
     mutationFn: (v: { isFloat?: boolean; homeZip?: string | null }) => patch(`${base}/scribes/${scribeId}`, v),
-    onSuccess: () => toast("Saved"),
+    onSuccess: () => toast("Float and home ZIP saved."),
     onSettled: done,
   });
   if (!row) return null;
@@ -350,7 +350,7 @@ export function ScribeCoverageFields({ scribeId }: { scribeId: string }) {
         <Checkbox className="mt-0.5" checked={row.isFloat} onChange={(e) => save.mutate({ isFloat: e.target.checked })} />
         <span>
           Float scribe
-          <span className="text-muted-foreground block text-xs">Works across Divisions. Smart Assign puts them first when a Division's own scribes can't take a shift.</span>
+          <span className="text-muted-foreground block text-xs">Works across divisions. Smart assign puts them first when a division's own scribes can't take a shift.</span>
         </span>
       </label>
       <div className="space-y-1">
@@ -365,11 +365,11 @@ export function ScribeCoverageFields({ scribeId }: { scribeId: string }) {
             loading={save.isPending}
             onClick={() => save.mutate({ homeZip: value || null }, { onSuccess: () => setZip(null) })}
           >
-            Save ZIP
+            Save
           </Button>
         </div>
         <p className="text-muted-foreground text-xs">
-          <MapPin className="inline size-3" aria-hidden /> Only the ZIP. For same-day gaps, Smart Assign favours scribes who live near the site (sites need a map pin).
+          <MapPin className="inline size-3" aria-hidden /> Only the ZIP. For same-day gaps, Smart assign favours scribes who live near the site (sites need a map pin).
         </p>
       </div>
     </fieldset>
@@ -379,7 +379,7 @@ export function ScribeCoverageFields({ scribeId }: { scribeId: string }) {
 export function FloatBadge({ isFloat }: { isFloat?: boolean }) {
   if (!isFloat) return null;
   return (
-    <Badge variant="outline" title="Float scribe: works across Divisions">
+    <Badge variant="outline" title="Float scribe: works across divisions">
       <Map /> Float
     </Badge>
   );
