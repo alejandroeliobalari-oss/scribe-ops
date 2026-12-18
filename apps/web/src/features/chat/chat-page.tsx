@@ -43,6 +43,7 @@ import { cn } from "@/lib/utils";
 import { ApiError } from "@/lib/api";
 import { flatMessages, useChannels, useChatActions, useChatMentionable, useMessages } from "./api";
 import { useFillHeight, useMediaQuery, useVisualViewport, WIDE_QUERY } from "./layout";
+import { LONG_LIST } from "@/lib/long-list";
 import { Avatar, ChannelDialog, NewMessageDialog, PinnedDialog, ShareShiftDialog, SnoozeAllDialog, SnoozeDialog, snoozeLabel, snoozeUntilShort } from "./dialogs";
 import { Message, timeOf } from "./message";
 
@@ -59,13 +60,14 @@ export function ChatPage({ variant }: { variant: Variant }) {
   useFillHeight(box, wide);
   const twoPane = variant === "admin";
   return (
-    <div ref={box} data-wide={twoPane || undefined} className="md:flex md:min-h-0 md:gap-group">
+    <div ref={box} data-wide={twoPane || undefined} className="min-[600px]:flex min-[600px]:min-h-0 min-[600px]:gap-group">
       <aside
         aria-label={t("Chats")}
         className={cn(
-          "min-w-0 md:min-h-0 md:flex-col",
-          twoPane ? "md:flex-1 lg:w-[var(--panel-width,360px)] lg:flex-none" : "md:flex-1",
-          !channelId ? "md:flex" : twoPane ? "hidden lg:flex" : "hidden",
+          "min-w-0 min-[600px]:min-h-0 min-[600px]:flex-col",
+                    // TAB3: list and conversation side by side from 600px (tablets, unfolded foldables).
+          twoPane ? "min-[600px]:w-[min(var(--panel-width,360px),40%)] min-[600px]:flex-none" : "min-[600px]:flex-1",
+          !channelId ? "min-[600px]:flex" : twoPane ? "hidden min-[600px]:flex" : "hidden",
         )}
       >
         <ChannelList variant={variant} activeId={channelId} />
@@ -74,7 +76,7 @@ export function ChatPage({ variant }: { variant: Variant }) {
         <Conversation key={channelId} channelId={channelId} variant={variant} wide={wide} />
       ) : (
         twoPane && (
-          <div className="hidden min-w-0 flex-1 lg:flex">
+          <div className="hidden min-w-0 flex-1 min-[600px]:flex">
             <EmptyState icon={MessagesSquare} title={t("Pick a conversation")} className="flex-1 justify-center rounded-card border py-16">
               {t("Or start one with New message.")}
             </EmptyState>
@@ -146,7 +148,7 @@ function ChannelList({ variant, activeId }: { variant: Variant; activeId?: strin
     .sort((a, b) => (b.lastMessage?.at ?? "").localeCompare(a.lastMessage?.at ?? ""));
   const rest = all.filter((c) => !unread.includes(c));
   return (
-    <div className="space-y-3 md:flex md:min-h-0 md:flex-1 md:flex-col md:space-y-0 md:gap-stack">
+    <div className="space-y-3 min-[600px]:flex min-[600px]:min-h-0 min-[600px]:flex-1 min-[600px]:flex-col min-[600px]:space-y-0 min-[600px]:gap-stack">
       <div className="flex flex-wrap items-center justify-between gap-stack">
         <h1 className="text-title-page font-title font-semibold">{t("Chat")}</h1>
         <div className="flex flex-wrap items-center gap-inner">
@@ -163,7 +165,7 @@ function ChannelList({ variant, activeId }: { variant: Variant; activeId?: strin
           </Button>
         </div>
       </div>
-      <nav aria-label={t("Conversations")} className="bg-card -mx-4 border-y sm:mx-0 sm:rounded-card sm:border md:min-h-0 md:flex-1 md:overflow-y-auto">
+      <nav aria-label={t("Conversations")} className="bg-card -mx-4 border-y sm:mx-0 sm:rounded-card sm:border min-[600px]:min-h-0 min-[600px]:flex-1 min-[600px]:overflow-y-auto">
         {channels.isPending && (
           <div className="space-y-2 p-3">
             <Skeleton className="h-10" />
@@ -349,12 +351,14 @@ function Conversation({ channelId, variant, wide }: { channelId: string; variant
   const scribe = me.role === "scribe";
   const title = channel ? channelName(t, channel) : "";
   const [detailsOpen, setDetailsOpen] = useDetailsOpen();
-  const details = variant === "admin" && channel && wide && detailsOpen;
+  // The third pane only fits on a laptop and up; tablets get the list and the conversation (TAB3).
+  const large = useMediaQuery("(min-width: 64rem)");
+  const details = variant === "admin" && channel && wide && large && detailsOpen;
   return (
-    <div className={cn("min-w-0 md:flex md:min-h-0 md:flex-1 md:gap-group", !wide && "contents")}>
+    <div className={cn("min-w-0 min-[600px]:flex min-[600px]:min-h-0 min-[600px]:flex-1 min-[600px]:gap-group", !wide && "contents")}>
       <section aria-label={title || t("Conversation")} className={frame} style={layer}>
         <header className={cn("flex shrink-0 items-center gap-stack border-b px-2 py-2 sm:px-3", !wide && "pt-[max(0.5rem,env(safe-area-inset-top))]")}>
-          <Button asChild variant="ghost" size="icon" className={cn(variant === "admin" && "lg:hidden")} aria-label={t("Back to chat")}>
+          <Button asChild variant="ghost" size="icon" className={cn(variant === "admin" && "min-[600px]:hidden")} aria-label={t("Back to chat")}>
             <Link to="/chat">
               <ArrowLeft />
             </Link>
@@ -454,7 +458,7 @@ function Conversation({ channelId, variant, wide }: { channelId: string; variant
               const gap = prev ? new Date(m.createdAt).getTime() - new Date(prev.createdAt).getTime() > 5 * 60_000 : true;
               const showAuthor = newDay || !prev || gap || prev.authorUserId !== m.authorUserId || prev.authorRole !== m.authorRole;
               return (
-                <div key={m.id} id={`msg-${m.id}`}>
+                <div key={m.id} id={`msg-${m.id}`} className={cn(list.length > LONG_LIST && "offscreen-skip [--row-estimate:4rem]")}>
                   {newDay && (
                     <p className="text-muted-foreground sticky top-2 z-sticky my-3 text-center text-xs font-medium">
                       <span className="bg-background rounded-pill border px-2.5 py-0.5 shadow-raised">{dayLabel(t, locale, m.createdAt)}</span>

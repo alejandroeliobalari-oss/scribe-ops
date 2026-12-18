@@ -59,7 +59,7 @@ export function RangeBar({
   return (
     <div
       data-slot="range-bar"
-      className="bg-background/95 supports-[backdrop-filter]:bg-background/85 z-sticky sticky top-[calc(3.5rem+env(safe-area-inset-top)+var(--view-as-h,0px))] -mx-4 flex flex-wrap items-center gap-x-group gap-y-stack border-b px-4 py-2 backdrop-blur md:top-[var(--view-as-h,0px)] md:-mx-8 md:px-8"
+      className="bg-background/95 supports-[backdrop-filter]:bg-background/85 z-sticky sticky top-[calc(3.5rem+env(safe-area-inset-top)+var(--view-as-h,0px))] -mx-4 flex flex-wrap items-center gap-x-group gap-y-stack border-b scroll-line px-4 py-2 backdrop-blur md:top-[var(--view-as-h,0px)] md:-mx-8 md:px-8"
     >
       <ToggleGroup aria-label="Date range" className="max-w-full overflow-x-auto">
         {PRESETS.map((p) => (

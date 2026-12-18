@@ -24,6 +24,8 @@ import { PageTabs, usePageTab } from "@/components/ui/page-tabs";
 import { TabsContent } from "@/components/ui/tabs";
 import { get } from "@/lib/api";
 import { liveKey } from "@/lib/live";
+import { LONG_LIST } from "@/lib/long-list";
+import { cn } from "@/lib/utils";
 
 const ACTOR_LABEL: Record<ActorType, string> = { admin: "Admin", scribe: "Scribe", system: "Automatic", public: "Public page" };
 const ACTOR_VARIANT: Record<ActorType, "secondary" | "info" | "outline" | "warning"> = {
@@ -120,6 +122,8 @@ function ChangesList() {
   });
   // Sign-ins are most of the log and rarely what you're looking for: hidden unless asked for.
   const entries = (q.data?.pages.flatMap((p) => p.entries) ?? []).filter((e) => showSignIns || entityType === "session" || e.entityType !== "session");
+  // PRF4: past 200 entries the ones far off screen skip layout and paint.
+  const long = entries.length > LONG_LIST;
   const days: [string, ActivityView[]][] = [];
   for (const e of entries) {
     const d = dayLabel(e.at);
@@ -180,7 +184,7 @@ function ChangesList() {
               <h2 className="text-muted-foreground text-title-card font-semibold">{day}</h2>
               <Card className="gap-0 divide-y py-0">
                 {list.map((e) => (
-                  <div key={e.id} className="flex gap-stack px-4 py-3 text-sm">
+                  <div key={e.id} className={cn("flex gap-stack px-4 py-3 text-sm", long && "offscreen-skip [--row-estimate:4.5rem]")}>
                     <time dateTime={e.at} className="text-muted-foreground w-16 shrink-0 tabular-nums">{timeLabel(e.at)}</time>
                     <div className="min-w-0 flex-1 space-y-0.5">
                       <div>

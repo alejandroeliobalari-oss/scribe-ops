@@ -9,6 +9,7 @@ import { can, isManager, seesAllDivisions, type Permission } from "@scribe-ops/s
 import type { AppEnv, SessionUser } from "../env";
 import { deviceName } from "@scribe-ops/shared";
 import { getSecuritySettings } from "../ops/settings";
+import { initialsOf, liveActor } from "../live/actor";
 
 /** lastSeenAt is written at most this often, so most requests stay read-only (docs/adr/0016). */
 export const TOUCH_EVERY_MS = 5 * 60 * 1000;
@@ -198,7 +199,7 @@ export function requireUser(...roles: SessionUser["role"][]): MiddlewareHandler<
     if (!user) return c.json({ error: "unauthenticated" }, 401);
     if (roles.length && !roles.includes(user.role)) return c.json({ error: "forbidden" }, 403);
     c.set("user", user);
-    await next();
+    await liveActor.run({ id: user.userId, initials: initialsOf(user.name) }, next);
   };
 }
 
@@ -213,7 +214,7 @@ export function requireManager(permission: Permission = "schedule"): MiddlewareH
     if (!user) return c.json({ error: "unauthenticated" }, 401);
     if (!isManager(user.role) || !can(user.role, permission)) return c.json({ error: "forbidden" }, 403);
     c.set("user", user);
-    await next();
+    await liveActor.run({ id: user.userId, initials: initialsOf(user.name) }, next);
   };
 }
 

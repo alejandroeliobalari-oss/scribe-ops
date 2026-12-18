@@ -1,0 +1,5 @@
+{
+  "_about": "PRF7 speed budget, checked by tests/speed.spec.ts on a 412px phone with the CPU slowed 4x. Measured 2026-12-18 on the e2e dev server: Today shown in 3.2 to 3.7 s with 1.0 to 1.5 s of blocked main thread; portal Schedule 2.9 to 3.1 s and 0.4 s. Budgets leave about 2x room for slower CI machines. Lower them when a page gets faster; raise one only on purpose, in the PR that makes the page heavier, saying why.",
+  "today": { "shownMs": 8000, "blockedMs": 3500 },
+  "portalSchedule": { "shownMs": 7000, "blockedMs": 1500 }
+}

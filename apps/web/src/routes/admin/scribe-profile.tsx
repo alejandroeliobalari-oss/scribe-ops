@@ -262,7 +262,7 @@ function CompleteProfile({ p }: { p: ScribeProfileView }) {
   ].filter((x): x is { label: string; section: string } => !!x);
   if (!missing.length || !p.canEdit) return null;
   return (
-    <Card className="border-dashed">
+    <Card className="border-dashed" data-print="hide">
       <CardHeader>
         <CardTitle className="flex items-center gap-stack">
           <ListChecks className="size-4" aria-hidden /> Complete profile

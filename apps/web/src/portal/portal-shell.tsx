@@ -18,6 +18,7 @@ import { PortalNotices } from "@/features/notifications/portal-notices";
 import { BrandMark } from "@/components/brand";
 import { Menu, MenuItem, MenuLabel, MenuSeparator } from "@/components/ui/menu";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useLinkTransitions } from "@/lib/view-transition";
 import { useSignOut } from "@/lib/sign-out";
 import { useMe } from "@/lib/auth";
 import { getLocale, setLocale } from "@/lib/i18n";
@@ -82,6 +83,7 @@ export function PortalShell() {
   const navigate = useNavigate();
   const [feedback, setFeedback] = useState(false);
   useReturnTo();
+  useLinkTransitions();
   // Roster is English only (PRT15): anyone who picked Spanish before goes back to English.
   useEffect(() => {
     if (getLocale() !== "en") setLocale("en");
@@ -126,7 +128,7 @@ export function PortalShell() {
 
   return (
     <div className="flex min-h-svh flex-col">
-      <header className="bg-card/95 supports-[backdrop-filter]:bg-card/80 sticky top-0 z-panel border-b pt-[env(safe-area-inset-top)] backdrop-blur">
+      <header data-vt-static="header" className="bg-card/95 supports-[backdrop-filter]:bg-card/80 sticky top-0 z-panel border-b scroll-line pt-[env(safe-area-inset-top)] backdrop-blur">
         <div className={cn("mx-auto flex min-h-14 flex-wrap items-center justify-between gap-x-stack px-4", wide ? "max-w-form lg:max-w-page" : "max-w-form")}>
           <BrandMark className="text-2xl" />
           <div className="flex min-w-0 items-center gap-inner">
@@ -170,7 +172,7 @@ export function PortalShell() {
             </Menu>
           </div>
         </div>
-        <nav aria-label="Main" className="mx-auto hidden max-w-form sm:flex">
+        <nav aria-label="Main" data-vt-scope className="mx-auto hidden max-w-form sm:flex">
           {tabLinks("top")}
         </nav>
         {!online && (
@@ -188,7 +190,7 @@ export function PortalShell() {
         )}
       >
         {sub && (
-          <nav aria-label={`${tab!.label} pages`} className="mb-4 flex gap-inner rounded-control border p-1">
+          <nav aria-label={`${tab!.label} pages`} data-vt-scope data-print="hide" className="mb-4 flex gap-inner rounded-control border p-1">
             {sub.map((s) => (
               <NavLink
                 key={s.to}
@@ -215,6 +217,8 @@ export function PortalShell() {
       {/* POR1: the tab bar at the bottom on phones, in thumb reach. */}
       <nav
         aria-label="Main"
+        data-vt-static="tabbar"
+        data-vt-scope
         className="bg-card/95 supports-[backdrop-filter]:bg-card/85 fixed inset-x-0 bottom-0 z-tabbar flex border-t pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden"
       >
         {tabLinks("bottom")}

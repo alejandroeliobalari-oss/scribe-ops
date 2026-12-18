@@ -33,8 +33,9 @@ export function useDismissUnusual() {
   return useMutation({ mutationFn: (id: string) => post(`/api/ai/unusual/${id}/dismiss`), onSuccess: () => qc.invalidateQueries({ queryKey: todayKey }) });
 }
 
-export function useAsk() {
-  return useMutation({ mutationFn: (question: string) => post<AskAnswer>("/api/ai/ask", { question }) });
+/** `signal` gives the current request's AbortSignal, so Cancel can stop it (MOT9). */
+export function useAsk(signal?: () => AbortSignal | undefined) {
+  return useMutation({ mutationFn: (question: string) => post<AskAnswer>("/api/ai/ask", { question }, { signal: signal?.() }) });
 }
 
 export function useShiftStory(shiftId: string, enabled: boolean) {
