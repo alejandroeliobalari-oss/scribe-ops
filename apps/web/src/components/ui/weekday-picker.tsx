@@ -41,7 +41,6 @@ export function WeekdayPicker({
             key={d}
             type="button"
             aria-pressed={on}
-            aria-label={DAYS[d]!.name}
             disabled={disabled}
             onClick={(e) => {
               markEdited(e.currentTarget);
@@ -54,6 +53,7 @@ export function WeekdayPicker({
           >
             <span aria-hidden className="@[22rem]:hidden">{DAYS[d]!.letter}</span>
             <span aria-hidden className="hidden @[22rem]:inline">{DAYS[d]!.short}</span>
+            <span className="sr-only">{DAYS[d]!.name}</span>
           </button>
         );
       })}

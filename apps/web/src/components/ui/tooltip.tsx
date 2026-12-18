@@ -195,5 +195,5 @@ export function TitleTooltips() {
       window.removeEventListener("scroll", hide, true);
     };
   }, []);
-  return <div ref={tip} role="tooltip" popover="manual" aria-hidden className={cn(bubble)} />;
+  return <div ref={tip} role="tooltip" popover="manual" className={cn(bubble)} />;
 }

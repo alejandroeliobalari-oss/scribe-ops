@@ -28,9 +28,7 @@ export function ReasonButton({
     <span className={cn("inline-flex flex-col items-start gap-1", className)}>
       <Button
         {...props}
-        aria-disabled={missing ? true : undefined}
         aria-describedby={missing && shown ? id : props["aria-describedby"]}
-        className={cn(missing && "opacity-60")}
         onClick={(e) => {
           if (missing) {
             e.preventDefault();

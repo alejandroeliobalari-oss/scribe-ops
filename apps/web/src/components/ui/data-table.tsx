@@ -114,18 +114,38 @@ export function DataTable<T>({
   const open = (r: T) => (sel ? toggle(getRowId(r)) : onRowClick?.(r));
   const clickable = !!(sel || onRowClick);
 
-  const first = (r: T) => {
+  /**
+   * The first column's content. In the table it is a link when `rowHref` is given (TAB4). In the
+   * phone cards it is the card's one control, stretched over the whole card, so the card has a
+   * real name and no nested buttons.
+   */
+  const first = (r: T, stretch = false) => {
     const content = columns[0]!.cell(r);
     const href = rowHref?.(r);
-    if (!href) return content;
-    return (
-      <a href={href} onClick={(e) => {
-        // Plain click keeps the in-page behaviour (open the editor); modifiers open a new tab.
-        if (onRowClick && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) e.preventDefault();
-      }} className="hover:underline">
-        {content}
-      </a>
-    );
+    const cover = stretch ? "after:absolute after:inset-0 after:content-['']" : "";
+    if (href)
+      return (
+        <a
+          href={href}
+          onClick={(e) => {
+            // Plain click keeps the in-page behaviour (open the editor); modifiers open a new tab.
+            if ((onRowClick || sel) && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) {
+              e.preventDefault();
+              if (stretch) open(r);
+            }
+          }}
+          className={cn("inline-flex min-h-6 items-center hover:underline", cover)}
+        >
+          {content}
+        </a>
+      );
+    if (stretch && clickable)
+      return (
+        <button type="button" onClick={() => open(r)} className={cn("min-h-6 text-left", cover)}>
+          {content}
+        </button>
+      );
+    return content;
   };
 
   const rowKeys = (r: T) =>
@@ -134,10 +154,10 @@ export function DataTable<T>({
           tabIndex: 0,
           "aria-label": sel ? sel.label(r) : rowLabel?.(r),
           onClick: (e: React.MouseEvent) => {
-            if ((e.target as HTMLElement).closest("a, button, input, label, [role=menuitem]") && !(e.target as HTMLElement).closest("a[href]")?.matches("[data-row-link]")) {
-              if ((e.target as HTMLElement).closest("a") && onRowClick && !e.defaultPrevented) return;
-              if (!(e.target as HTMLElement).closest("a")) return;
-            }
+            // Clicks on a control inside the row (a menu, a link with a modifier) are theirs.
+            const t = e.target as HTMLElement;
+            if (t.closest("button, input, label, [role=menuitem]")) return;
+            if (t.closest("a") && e.defaultPrevented === false) return;
             open(r);
           },
           onKeyDown: (e: React.KeyboardEvent) => {
@@ -172,15 +192,12 @@ export function DataTable<T>({
           return (
             <li
               key={id}
-              aria-selected={clickable ? !!on : undefined}
               data-selected={on || undefined}
-              className={cn("selectable flex items-start gap-3 px-4 py-3", clickable && "cursor-pointer active:bg-accent", on && "selected")}
-              {...rowKeys(r)}
-              role={clickable ? "button" : undefined}
+              className={cn("selectable relative flex items-start gap-3 px-4 py-3", clickable && "active:bg-accent", on && "selected")}
             >
-              {sel && <Checkbox aria-hidden tabIndex={-1} className="mt-0.5" checked={sel.selected.has(id)} onChange={() => toggle(id)} onClick={(e) => e.stopPropagation()} />}
+              {sel && <Checkbox aria-label={sel.label(r)} className="relative z-[1] mt-0.5" checked={sel.selected.has(id)} onChange={() => toggle(id)} />}
               <div className="grid min-w-0 flex-1 gap-1">
-                <div className="min-w-0 font-medium">{first(r)}</div>
+                <div className="min-w-0 font-medium">{first(r, true)}</div>
                 <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-sm">
                   {columns.slice(1).map((c) => {
                     if (c.cardLabel === false) return null;
