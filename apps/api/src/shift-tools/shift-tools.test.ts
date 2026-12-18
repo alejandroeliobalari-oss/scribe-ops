@@ -149,8 +149,11 @@ describe("Why it's open", () => {
 
 describe("Site Emergency", () => {
   it("closes the Site today, tells scribes and providers, and tracks who read it", async () => {
-    await shift("shf_e", 2, { scribe: "scr_ana", status: "assigned", site: "site_2" });
-    const res = await declareEmergency(env, { orgId: "org_a", userId: "usr_senior", name: "Senior" }, { siteId: "site_2", message: "Power outage. Please go home." }, "all");
+    // Midday in New York, so "today" is the same day at the Site whenever the suite runs.
+    const midday = new Date();
+    midday.setUTCHours(16, 0, 0, 0);
+    await shift("shf_e", 2, { scribe: "scr_ana", status: "assigned", site: "site_2" }, midday.getTime());
+    const res = await declareEmergency(env, { orgId: "org_a", userId: "usr_senior", name: "Senior" }, { siteId: "site_2", message: "Power outage. Please go home." }, "all", midday);
     expect(res).toMatchObject({ ok: true, scribes: 1, providers: 1 });
     expect((await t.DB.prepare("SELECT status FROM shifts WHERE id = 'shf_e'").first())?.status).toBe("cancelled");
     expect((await notes("usr_ana")).map((n) => [n.kind, n.title])).toEqual([["site_emergency", "South Clinic is closed today"]]);
