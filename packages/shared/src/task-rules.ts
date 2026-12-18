@@ -23,13 +23,14 @@ export const TASK_RULE_TRIGGER_LABELS: Record<TaskRuleTrigger, string> = {
 export const isEmailTrigger = (t: TaskRuleTrigger): t is "email_received" => t === "email_received";
 
 /** Who an email must come from. */
-export const EMAIL_FROM = ["anyone", "any_scribe", "any_provider", "scribes", "providers", "addresses"] as const;
+export const EMAIL_FROM = ["anyone", "in_roster", "any_scribe", "any_provider", "scribes", "providers", "addresses"] as const;
 export const EmailFrom = z.enum(EMAIL_FROM);
 export type EmailFrom = z.infer<typeof EmailFrom>;
 
 export const EMAIL_FROM_LABELS: Record<EmailFrom, string> = {
   anyone: "Anyone",
   any_scribe: "Any scribe",
+  in_roster: "Any scribe, provider or leader",
   any_provider: "Any provider",
   scribes: "Specific scribes",
   providers: "Specific providers",
@@ -145,6 +146,8 @@ export interface TaskRuleActivity {
 
 export interface TaskRuleView extends TaskRule {
   id: string;
+  /** "ai_watch": the rule behind the "AI watches my inbox" switch. */
+  kind: "rule" | "ai_watch";
   /** Rules run in this order; for one email, only the first that matches adds a task. */
   position: number;
   assignToName: string | null;
@@ -178,7 +181,8 @@ export interface TaskRuleTestResult {
 export interface EmailFacts {
   fromEmail: string | null;
   fromName: string | null;
-  sender: { type: "scribe" | "provider"; id: string; name: string } | null;
+  /** Who sent it, when Roster knows them. "leader": a manager on the Roster team. */
+  sender: { type: "scribe" | "provider" | "leader"; id: string; name: string } | null;
   subject: string;
   body?: string;
   /** Sent by a machine: Auto-Submitted, Precedence bulk/list/junk, List-Id or an auto-reply header. */
@@ -213,10 +217,18 @@ export function addressMatches(email: string | null, addresses: readonly string[
 }
 
 /** Whether the sender part of an email rule matches. Cheap: headers only. */
+/** From leadership: a manager on the Roster team, or an address the person listed as leadership. */
+export function isLeader(c: TaskRuleConditions, f: EmailFacts): boolean {
+  return f.sender?.type === "leader" || (c.from === "in_roster" && f.sender === null && addressMatches(f.fromEmail, c.addresses));
+}
+
 export function senderMatches(c: TaskRuleConditions, f: EmailFacts): boolean {
   switch (c.from) {
     case "anyone":
       return true;
+    case "in_roster":
+      // Scribes, providers and Roster managers, plus any leadership addresses the person added.
+      return !!f.sender || addressMatches(f.fromEmail, c.addresses);
     case "any_scribe":
       return f.sender?.type === "scribe";
     case "any_provider":
@@ -305,6 +317,7 @@ export function taskRuleSentence(r: Pick<TaskRule, "trigger" | "conditions" | "t
     const from =
       c.from === "anyone" ? "an email"
       : c.from === "any_scribe" ? "an email from a scribe"
+      : c.from === "in_roster" ? "an email from a scribe, provider or leader"
       : c.from === "any_provider" ? "an email from a provider"
       : c.from === "scribes" ? `an email from ${named(c.scribeIds, "scribe")}`
       : c.from === "providers" ? `an email from ${named(c.providerIds, "provider")}`
@@ -326,6 +339,25 @@ export function taskRuleSentence(r: Pick<TaskRule, "trigger" | "conditions" | "t
 }
 
 /** Ready-made task rules, filled into the editor in one tap. */
+/** What "AI watches my inbox" asks AI to look for. */
+export const AI_WATCH_ASK =
+  "anything the manager needs to act on (a request, a question, a call-out, running late, time off, a schedule or site change, a problem), any email from leadership, and general announcements worth reading";
+
+/**
+ * The one rule behind the "AI watches my inbox" switch (task_rules.kind "ai_watch"), run after the
+ * person's own rules. Email from leadership always becomes a task; announcements become FYI tasks.
+ * `leaders`: extra leadership addresses or @domains, beyond the managers on the Roster team.
+ */
+export function aiWatchRule(leaders: string[] = []): TaskRuleInput {
+  return {
+    name: "AI watches my inbox",
+    trigger: "email_received",
+    // Announcements often come through lists, so automatic mail isn't skipped here: only known senders get this far.
+    conditions: { from: "in_roster", addresses: leaders, aiAsk: AI_WATCH_ASK, oncePerConversation: true, skipAutomatic: false },
+    task: { title: "Follow up with {sender}", dueInDays: 1, notify: false },
+  };
+}
+
 export const TASK_RULE_STARTERS: { id: string; title: string; input: TaskRuleInput }[] = [
   {
     id: "ai_scribe_needs",

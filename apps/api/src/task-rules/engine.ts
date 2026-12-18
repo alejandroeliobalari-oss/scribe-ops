@@ -18,6 +18,8 @@ import {
   fillTaskTitle,
   isEmailTrigger,
   needsBody,
+  isLeader,
+  MANAGER_ROLES,
   safeSubject,
   seesAllDivisions,
   senderMatches,
@@ -213,7 +215,8 @@ async function addTask(env: Bindings, orgId: string, rule: LoadedRule, t: NewTas
   // A senior role's rule can give its tasks to a Chief Scribe (or the Senior Chief), as Tasks can.
   const assignee = rule.task.assignTo && seesAllDivisions(rule.ownerRole as never) ? await activeAssignee(env, orgId, rule.task.assignTo) : null;
   const id = newId("tsk");
-  const due = t.written?.dueInDays ?? rule.task.dueInDays;
+  // An FYI (a general announcement) has no due date.
+  const due = t.written?.fyi ? null : (t.written?.dueInDays ?? rule.task.dueInDays);
   await d.insert(schema.tasks).values({
     id,
     orgId,
@@ -285,6 +288,9 @@ export async function senderDirectory(env: Bindings, orgId: string): Promise<Sen
   const map = new Map<string, NonNullable<EmailFacts["sender"]>>();
   for (const p of await d.select({ id: schema.providers.id, name: schema.providers.name, email: schema.providers.email }).from(schema.providers).where(eq(schema.providers.orgId, orgId)))
     if (p.email) map.set(p.email.toLowerCase(), { type: "provider", id: p.id, name: p.name });
+  // Managers on the Roster team are leadership; providers and scribes win when an address is on both.
+  for (const u of await d.select({ id: schema.users.id, name: schema.users.name, email: schema.users.email }).from(schema.users).where(and(eq(schema.users.orgId, orgId), isNull(schema.users.removedAt), inArray(schema.users.role, MANAGER_ROLES))))
+    if (u.email && !map.has(u.email.toLowerCase())) map.set(u.email.toLowerCase(), { type: "leader", id: u.id, name: u.name });
   // Scribes win when an address is on both.
   for (const s of await d.select({ id: schema.scribes.id, name: schema.scribes.name, a: schema.scribes.personalEmail, b: schema.scribes.workEmail }).from(schema.scribes).where(eq(schema.scribes.orgId, orgId)))
     for (const e of [s.a, s.b]) if (e) map.set(e.toLowerCase(), { type: "scribe", id: s.id, name: s.name });
@@ -363,10 +369,10 @@ export async function matchEmail(rules: LoadedRule[], h: MessageHeaders, dir: Se
 }
 
 /** The email as AI may read it: sender, subject and the (masked) newest part of the body. */
-export function aiEmail(f: EmailFacts): AiEmail {
+export function aiEmail(f: EmailFacts, rule: Pick<LoadedRule, "conditions">): AiEmail {
   return {
     from: f.sender?.name ?? f.fromName ?? f.fromEmail ?? "someone",
-    kind: f.sender ? `a ${f.sender.type}` : null,
+    kind: isLeader(rule.conditions, f) ? "leadership" : f.sender ? `a ${f.sender.type}` : null,
     subject: f.subject,
     body: f.body ?? "",
   };
@@ -432,7 +438,7 @@ async function runEmailRules(env: Bindings, orgId: string, rules: LoadedRule[], 
         if (aiLeft <= 0 || budget < 1) return "limit";
         aiLeft--;
         budget--;
-        return askAi(ai, _rule.conditions.aiAsk!, aiEmail(f));
+        return askAi(ai, _rule.conditions.aiAsk!, aiEmail(f, _rule));
       }
     : undefined;
   const nowS = Math.floor(now.getTime() / 1000);

@@ -14,6 +14,9 @@ import {
   taskRuleSentence,
   type RuleTrigger,
   seesAllDivisions,
+  aiWatchRule,
+  AI_WATCH_ASK,
+  TASK_RULE_AI_PER_DAY,
   type TaskRuleActivity,
   type TaskRuleInboxView,
   type TaskRuleOutcome,
@@ -111,9 +114,13 @@ export const taskRuleRoutes = new Hono<AppEnv>()
       parsed.map(({ row, rule }) => ({
         ...rule,
         id: row.id,
+        kind: row.kind,
         position: row.position,
         assignToName: rule.task.assignTo ? nm.get(rule.task.assignTo) ?? null : null,
-        sentence: taskRuleSentence(rule, (id) => nm.get(id)),
+        sentence:
+          row.kind === "ai_watch" && rule.conditions.aiAsk === AI_WATCH_ASK
+            ? `AI reads email from scribes, providers and leadership${rule.conditions.addresses.length ? ` (also ${rule.conditions.addresses.join(", ")})` : ""} and adds a task when something needs you. Announcements become FYI tasks.`
+            : taskRuleSentence(rule, (id) => nm.get(id)),
         fired: Number(by.get(row.id)?.n ?? 0),
         lastFiredAt: by.get(row.id)?.last ?? null,
         createdAt: row.createdAt,
@@ -204,7 +211,7 @@ export const taskRuleRoutes = new Hono<AppEnv>()
       let bodies = 0;
       let aiReads = 0;
       // A test lets AI read at most 5 emails, so trying a rule doesn't use up the day's AI reads.
-      const ask: AskAi = async (r, f) => (aiReads++ < TEST_AI_READS ? askAi(c.env.AI, r.conditions.aiAsk!, aiEmail(f)) : "limit");
+      const ask: AskAi = async (r, f) => (aiReads++ < TEST_AI_READS ? askAi(c.env.AI, r.conditions.aiAsk!, aiEmail(f, r)) : "limit");
       for (const id of ids) {
         const h = await inbox.reader.headers(id);
         res.checked++;
@@ -233,6 +240,40 @@ export const taskRuleRoutes = new Hono<AppEnv>()
     setActivity(c, { entityId: id, subject: input.name });
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "task_rule", id, op: "create" }));
     return c.json({ id }, 201);
+  })
+  /** "AI watches my inbox": one switch for a rule that lets AI read email from scribes and providers and add tasks. */
+  .get("/ai-watch", requireAdmin(), async (c) => {
+    const { orgId, userId } = c.var.user;
+    const row = await db(c.env.DB).select({ id: t.id, enabled: t.enabled, conditions: t.conditions }).from(t).where(and(eq(t.orgId, orgId), eq(t.ownerUserId, userId), eq(t.kind, "ai_watch"))).get();
+    const leaders = (row?.conditions as { addresses?: string[] } | undefined)?.addresses ?? [];
+    return c.json({ enabled: row?.enabled ?? false, ruleId: row?.id ?? null, leaders, perDay: TASK_RULE_AI_PER_DAY });
+  })
+  .put("/ai-watch", requireAdmin(), async (c) => {
+    const { orgId, userId } = c.var.user;
+    const body = (await c.req.json()) as { enabled?: unknown; leaders?: unknown };
+    const { enabled } = body;
+    if (typeof enabled !== "boolean") return c.json({ error: "invalid_input" }, 400);
+    const d = db(c.env.DB);
+    const row = await d.select({ id: t.id, conditions: t.conditions }).from(t).where(and(eq(t.orgId, orgId), eq(t.ownerUserId, userId), eq(t.kind, "ai_watch"))).get();
+    const before = (row?.conditions as { addresses?: string[] } | undefined)?.addresses ?? [];
+    // Leadership addresses and @domains, beyond managers on the Roster team. Checked like any rule's addresses.
+    const parsed = TaskRuleInput.safeParse(aiWatchRule(Array.isArray(body.leaders) ? body.leaders.filter((x): x is string => typeof x === "string") : before));
+    if (!parsed.success) return c.json({ error: "invalid_input", message: parsed.error.issues[0]?.message ?? "Check the addresses." }, 400);
+    const leaders = parsed.data.conditions.addresses;
+    let id = row?.id;
+    if (id) await d.update(t).set({ enabled, conditions: { ...(row!.conditions as object), addresses: leaders }, updatedAt: nowIso() }).where(eq(t.id, id));
+    else if (enabled) {
+      const input = parsed.data;
+      id = newId("trl");
+      // Runs after the person's own rules, so a specific rule still wins.
+      const last = await d.select({ p: max(t.position) }).from(t).where(and(eq(t.orgId, orgId), eq(t.ownerUserId, userId))).get();
+      await d.insert(t).values({ id, orgId, ownerUserId: userId, kind: "ai_watch", name: input.name, trigger: input.trigger, conditions: input.conditions, task: input.task, enabled: true, position: last?.p == null ? 0 : Number(last.p) + 1 });
+    }
+    if (id) {
+      setActivity(c, { entityId: id, subject: enabled ? "AI watches my inbox: on" : "AI watches my inbox: off" });
+      c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "task_rule", id, op: "update" }));
+    }
+    return c.json({ enabled, ruleId: id ?? null, leaders, perDay: TASK_RULE_AI_PER_DAY });
   })
   /** Sets the order rules run in: for one email, only the first rule that matches adds a task. */
   .post("/reorder", requireAdmin(), async (c) => {

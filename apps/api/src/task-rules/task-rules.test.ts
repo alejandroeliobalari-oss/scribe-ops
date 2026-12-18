@@ -259,6 +259,50 @@ describe("task rules", () => {
     expect(row).toEqual({ assigned_to: "usr_chief", assigned_by: "usr_admin" });
   });
 
+  it("turns on AI watching the inbox with one switch, after the person's own rules", async () => {
+    await t.DB.prepare("DELETE FROM task_rules WHERE owner_user_id = 'usr_admin'").run();
+    await t.DB.prepare("DELETE FROM rule_inboxes WHERE user_id = 'usr_admin'").run();
+    const mine = (await call<{ id: string }>("POST", "/api/task-rules", { name: "Sick", trigger: "email_received", conditions: { from: "any_scribe", subjectWords: ["sick"] }, task: { title: "{subject}" } })).json.id;
+    expect((await call<{ enabled: boolean }>("GET", "/api/task-rules/ai-watch")).json.enabled).toBe(false);
+    const on = await call<{ enabled: boolean; ruleId: string }>("PUT", "/api/task-rules/ai-watch", { enabled: true });
+    expect(on.json.enabled).toBe(true);
+    const again = await call<{ ruleId: string }>("PUT", "/api/task-rules/ai-watch", { enabled: true });
+    expect(again.json.ruleId).toBe(on.json.ruleId); // one per person
+    const rules = (await call<TaskRuleView[]>("GET", "/api/task-rules")).json;
+    expect(rules.map((r) => [r.name, r.kind])).toEqual([["Sick", "rule"], ["AI watches my inbox", "ai_watch"]]);
+    expect(rules[1]!.sentence).toContain("AI reads email from scribes, providers and leadership");
+    expect((await call<{ leaders: string[] }>("PUT", "/api/task-rules/ai-watch", { enabled: true, leaders: ["@corp.example"] })).json.leaders).toEqual(["@corp.example"]);
+    const prompts: string[] = [];
+    const ai = {
+      run: async (_m: string, input: Record<string, unknown>) => {
+        const [sys, user] = (input.messages as { content: string }[]).map((m) => m.content);
+        prompts.push(`${sys}\n${user}`);
+        if (user!.includes("All hands")) return { response: { fits: true, title: "Read the all-hands note", details: "", due_in_days: 2, fyi: true } };
+        if (user!.includes("Budget")) return { response: { fits: true, title: "Send the budget numbers", details: "", due_in_days: 1, fyi: false } };
+        return { response: { fits: true, title: "Answer Sam about Friday", details: "", due_in_days: 1, fyi: false } };
+      },
+    };
+    const { deps } = fakeInbox([
+      email("w1", "sam.rivera@example.com", "Sick today"),
+      email("w2", "sam.rivera@example.com", "Quick question about Friday"),
+      email("w3", "stranger@example.com", "Sale!"),
+      email("w4", "chief@scribeamerica.com", "Budget", "Can you send the numbers?"),
+      email("w5", "ceo@corp.example", "All hands", "Notes from today", { automatic: true }),
+    ]);
+    await runTaskRules(env, "org_demo", new Date(Date.now() + 120_000), { ...deps, ai });
+    expect((await tasks(mine)).map((x) => x.title)).toEqual(["Sick today"]);
+    expect((await tasks(on.json.ruleId)).map((x) => [x.title, x.due_date === null])).toEqual([
+      ["Answer Sam about Friday", false],
+      ["Send the budget numbers", false],
+      ["FYI: Read the all-hands note", true],
+    ]);
+    expect(await outcomes(on.json.ruleId)).toEqual(["gm:w1=earlier_rule", "gm:w2=task", "gm:w3=no_match", "gm:w4=task", "gm:w5=task"]);
+    // A Roster manager and a listed domain are leadership; AI is told to make a task for them.
+    expect(prompts.filter((p) => p.includes("(leadership)") && p.includes("so fits is true"))).toHaveLength(2);
+    await call("PUT", "/api/task-rules/ai-watch", { enabled: false });
+    expect((await call<{ enabled: boolean }>("GET", "/api/task-rules/ai-watch")).json.enabled).toBe(false);
+  });
+
   it("lets AI decide: reads only emails that pass the other checks, writes the task, and stops at the daily limit", async () => {
     await t.DB.prepare("DELETE FROM task_rules WHERE owner_user_id = 'usr_admin'").run();
     await t.DB.prepare("DELETE FROM rule_inboxes WHERE user_id = 'usr_admin'").run();

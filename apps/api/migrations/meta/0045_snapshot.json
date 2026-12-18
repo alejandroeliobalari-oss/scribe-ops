@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "c7e4864c-85a4-416b-893f-922d44aa9748",
+  "id": "b889b343-6721-415a-bf16-836261096411",
   "prevId": "a2d33afa-3d01-4c36-94ad-19e0a3f1c972",
   "tables": {
     "access_review_items": {
@@ -13091,6 +13091,14 @@
           "notNull": true,
           "autoincrement": false,
           "default": 0
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'rule'"
         },
         "primed_at": {
           "name": "primed_at",

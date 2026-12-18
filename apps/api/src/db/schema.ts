@@ -1404,6 +1404,8 @@ export const taskRules = sqliteTable(
     enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
     /** Run order within the owner's rules; for one email, only the first rule that matches adds a task. */
     position: integer("position").notNull().default(0),
+    /** "ai_watch": the rule behind "AI watches my inbox" (one per person). */
+    kind: text("kind", { enum: ["rule", "ai_watch"] }).notNull().default("rule"),
     /** Event rules: set on the first run, which only records what already matches. Email rules only look at mail received after createdAt. */
     primedAt: text("primed_at"),
     createdAt: createdAt(),

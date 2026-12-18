@@ -40,7 +40,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { errorMessage, formatDateTime } from "@/features/directory/shared";
 import { patientInfoMessage } from "@/lib/patient-info";
-import { useRuleActivity, useRuleOptions, useTaskRuleMutations, useTaskRules, type RuleOptions } from "@/features/task-rules/api";
+import { useAiWatch, useRuleActivity, useRuleOptions, useTaskRuleMutations, useTaskRules, type RuleOptions } from "@/features/task-rules/api";
 import { GmailStatusLine } from "@/features/task-rules/gmail-card";
 
 interface Draft {
@@ -107,7 +107,7 @@ function toInput(d: Draft): TaskRuleInput {
           from: d.from,
           scribeIds: d.from === "scribes" ? d.scribeIds : [],
           providerIds: d.from === "providers" ? d.providerIds : [],
-          addresses: d.from === "addresses" ? words(d.addresses) : [],
+          addresses: d.from === "addresses" || d.from === "in_roster" ? words(d.addresses) : [],
           subjectWords: words(d.subjectWords),
           bodyWords: words(d.bodyWords),
           skipWords: words(d.skipWords),
@@ -261,6 +261,11 @@ function RuleEditor({ open, onClose, id, initial, options }: { open: boolean; on
               </Field>
               {d.from === "scribes" && <MultiPick label="Scribes" hint="Matches their work and personal email." noun="scribe" all={options?.scribes ?? []} value={d.scribeIds} onChange={(v) => set("scribeIds", v)} />}
               {d.from === "providers" && <MultiPick label="Providers" hint="Matches the email on their profile." noun="provider" all={options?.providers ?? []} value={d.providerIds} onChange={(v) => set("providerIds", v)} />}
+              {d.from === "in_roster" && (
+                <Field label="Leadership outside Roster" optional hint="Managers on the Roster team already count as leadership. Add other addresses, or @domain for everyone there.">
+                  <Input value={d.addresses} placeholder="director@company.com, @company.com" onChange={(e) => set("addresses", e.target.value)} />
+                </Field>
+              )}
               {d.from === "addresses" && (
                 <Field label="Email addresses" hint="Separate with commas. Use @clinic.org for anyone at that domain.">
                   <Input value={d.addresses} placeholder="frontdesk@clinic.org, @hospital.org" onChange={(e) => set("addresses", e.target.value)} />
@@ -454,6 +459,61 @@ function RuleRow({ r, onEdit, onMove, first, last }: { r: TaskRuleView; onEdit: 
   );
 }
 
+/** One switch: AI reads email from scribes and providers and adds a task when something needs you. */
+function AiWatchCard() {
+  const watch = useAiWatch();
+  const { aiWatch } = useTaskRuleMutations();
+  const toast = useToast();
+  const [leaders, setLeaders] = useState<string | null>(null);
+  const on = aiWatch.isPending && aiWatch.variables ? aiWatch.variables.enabled : !!watch.data?.enabled;
+  const shown = leaders ?? (watch.data?.leaders ?? []).join(", ");
+  const fail = (e: unknown) => toast(patientInfoMessage(e) ?? errorMessage(e), { tone: "error" });
+  return (
+    <Card>
+      <CardContent className="grid gap-stack">
+        <div className="flex items-start gap-stack">
+          <Sparkles className="text-primary mt-0.5 size-5 shrink-0" aria-hidden />
+          <div className="min-w-0 flex-1">
+            <p id="ai-watch-label" className="text-sm font-medium">
+              AI watches my inbox
+            </p>
+            <p className="text-muted-foreground text-sm">
+              AI reads new email from scribes, providers and leadership. Anything that needs you becomes a task, email from leadership always does, and general announcements become FYI tasks with no due date. Your own rules go first. Patient details are hidden from AI, and the email isn't kept. Up to {watch.data?.perDay ?? 100} emails a day for the whole team.
+            </p>
+          </div>
+          <Switch
+            aria-labelledby="ai-watch-label"
+            checked={on}
+            disabled={watch.isPending}
+            onCheckedChange={(enabled) =>
+              aiWatch.mutate(
+                { enabled },
+                { onSuccess: () => toast(enabled ? "AI is watching your inbox. It looks at new email from now on." : "AI stopped watching your inbox."), onError: fail },
+              )
+            }
+          />
+        </div>
+        {on && (
+          <form
+            className="flex flex-wrap items-end gap-stack pl-8"
+            onSubmit={(e) => {
+              e.preventDefault();
+              aiWatch.mutate({ enabled: true, leaders: words(shown) }, { onSuccess: () => (setLeaders(null), toast("Leadership saved.")), onError: fail });
+            }}
+          >
+            <Field label="Leadership outside Roster" optional hint="Managers on the Roster team already count. Add other addresses, or @domain for everyone there." className="min-w-0 flex-1">
+              <Input value={shown} placeholder="director@company.com, @company.com" onChange={(e) => setLeaders(e.target.value)} />
+            </Field>
+            <Button type="submit" variant="outline" disabled={leaders === null} loading={aiWatch.isPending && !!aiWatch.variables?.leaders}>
+              Save
+            </Button>
+          </form>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 export function TaskRulesPage() {
   const rules = useTaskRules();
   const options = useRuleOptions();
@@ -480,6 +540,7 @@ export function TaskRulesPage() {
         }
       />
       <GmailStatusLine />
+      <AiWatchCard />
       <Card className="py-0">
         <CardContent className="px-0">
           {rules.isPending && <Skeleton className="m-4 h-6" />}
