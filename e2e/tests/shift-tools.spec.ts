@@ -126,11 +126,13 @@ test("a manager closes a site for today and the scribe reads it", async ({ page,
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Site", { exact: true }).selectOption("site_east");
   await dialog.getByLabel("Message", { exact: true }).fill("Power outage, the clinic is closed today. Please don't come in.");
-  await dialog.getByRole("checkbox").check();
+  // Round 3 CVG4: a preview of who is told comes before anything is sent.
+  await dialog.getByRole("button", { name: "Preview" }).click();
+  await expect(dialog.getByText("Who is told")).toBeVisible();
   await settle(page);
   await expectAccessible(page);
   await shot(page, "ws2-site-emergency-dialog");
-  await dialog.getByRole("button", { name: "Close site today" }).click();
+  await dialog.getByRole("button", { name: "Close site and send" }).click();
   await expect(page.getByText(/Closed for today\./)).toBeVisible();
   const list = page.getByRole("region", { name: "Site emergencies" });
   await expect(list.getByText("East Urgent Care")).toBeVisible();
