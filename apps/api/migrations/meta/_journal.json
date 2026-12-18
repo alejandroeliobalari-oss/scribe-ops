@@ -260,6 +260,13 @@
       "when": 1797555523377,
       "tag": "0040_chat_snooze",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "6",
+      "when": 1797555524377,
+      "tag": "0041_chief_share_phone",
+      "breakpoints": true
     }
   ]
 }

@@ -426,7 +426,8 @@ export async function portalOnFile(env: Bindings, orgId: string, scribeId: strin
           await d
             .select({ userId: schema.notificationPrefs.userId, phone: schema.notificationPrefs.smsPhone })
             .from(schema.notificationPrefs)
-            .where(inArray(schema.notificationPrefs.userId, chiefList.map((x) => x.userId)))
+            // Only chiefs who chose to share their number (Notifications settings).
+            .where(and(inArray(schema.notificationPrefs.userId, chiefList.map((x) => x.userId)), eq(schema.notificationPrefs.sharePhone, true)))
         ).map((p) => [p.userId, p.phone] as const)
       : [],
   );

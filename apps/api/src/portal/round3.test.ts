@@ -36,7 +36,7 @@ beforeAll(async () => {
     `INSERT INTO users (id, org_id, email, name, role) VALUES ('usr_chief', 'org_a', 'c@x.test', 'Casey Chief', 'chief_scribe')`,
     `INSERT INTO users (id, org_id, email, name, role) VALUES ('usr_sam', 'org_a', 'sam@x.test', 'Sam Rivera', 'scribe')`,
     `INSERT INTO users (id, org_id, email, name, role) VALUES ('usr_kim', 'org_a', 'kim@x.test', 'Taylor Kim', 'scribe')`,
-    `INSERT INTO notification_prefs (user_id, org_id, sms_phone) VALUES ('usr_chief', 'org_a', '555-0123')`,
+    `INSERT INTO notification_prefs (user_id, org_id, sms_phone, share_phone) VALUES ('usr_chief', 'org_a', '555-0123', 1)`,
     `INSERT INTO sites (id, org_id, name, timezone) VALUES ('site_a', 'org_a', 'Central Clinic', 'America/New_York')`,
     `INSERT INTO divisions (id, org_id, name) VALUES ('div_a', 'org_a', 'ED')`,
     `INSERT INTO manager_divisions (user_id, division_id) VALUES ('usr_chief', 'div_a')`,
@@ -65,6 +65,12 @@ describe("portal round 3 additions", () => {
     const r = await call("sam", "GET", "/portal/on-file");
     expect(r.status).toBe(200);
     expect(r.json.chiefContacts).toEqual([{ name: "Casey Chief", phone: "555-0123" }]);
+  });
+
+  it("keeps the chief's number private unless they chose to share it", async () => {
+    await env.DB.prepare("UPDATE notification_prefs SET share_phone = 0 WHERE user_id = 'usr_chief'").run();
+    const r = await call("sam", "GET", "/portal/on-file");
+    expect(r.json.chiefContacts).toEqual([{ name: "Casey Chief", phone: null }]);
   });
 
   it("has no distance from home until a ZIP is saved", async () => {
