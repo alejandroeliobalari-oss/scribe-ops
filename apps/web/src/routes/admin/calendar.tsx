@@ -674,7 +674,7 @@ function Calendar() {
           <div className="relative min-w-0">
             <button
               type="button"
-              className="hover:bg-accent -mx-1 rounded-control px-1 text-left text-title-card font-semibold tabular-nums sm:min-w-52"
+              className="hover:bg-accent -mx-1 rounded-control min-h-6 px-1 text-left text-title-card font-semibold tabular-nums sm:min-w-52"
               aria-label={`${title}. Pick a date to jump to`}
               onClick={() => {
                 const el = datePicker.current;

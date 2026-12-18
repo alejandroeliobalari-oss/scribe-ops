@@ -57,7 +57,10 @@ test("organization page links into each list", async ({ page }) => {
 for (const path of ["/providers", "/people", "/people#leaving", "/training", "/attendance", "/sites", "/clients", "/change-requests"]) {
   test(`axe: ${path} @phone`, async ({ page }) => {
     await signIn(page, ADMIN);
+    // Let sign-in land before leaving, so its redirect can't pull the page back to Today.
+    await expect(page).toHaveURL(/localhost:\d+\/$/);
     await page.goto(path);
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
     await expect(page.locator("h1")).toBeVisible();
     await expectAccessible(page);
   });
