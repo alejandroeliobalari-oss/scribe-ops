@@ -455,6 +455,39 @@ export function bouncedRecipient(headers: Record<string, string>, snippet: strin
   return m ? m[1]!.toLowerCase() : null;
 }
 
+/**
+ * CHT11: why an email didn't arrive, in plain words, and what fixes it. Reads the stored error
+ * (a Gmail API error or the bounce text found by the delivery check).
+ */
+export interface DeliveryReason {
+  reason: string;
+  /** retry: sending again may work. fix_address: correct the address first. connect: reconnect Google. */
+  fix: "retry" | "fix_address" | "connect";
+}
+
+export function deliveryReason(p: Pick<DeliveryProblem, "status" | "error">): DeliveryReason {
+  const e = (p.error ?? "").toLowerCase();
+  if (p.status === "needs_manual") return { reason: "Not sent yet: Google isn't connected.", fix: "connect" };
+  if (/invalid email address/.test(e)) return { reason: "The address isn't a valid email.", fix: "fix_address" };
+  if (/(not found|doesn'?t exist|does not exist|no such user|unknown user|user unknown|5\.1\.1|address couldn'?t be found|recipient rejected)/.test(e))
+    return { reason: "The address doesn't exist. Check it for a typo.", fix: "fix_address" };
+  if (/(mailbox (is )?full|over quota|quota exceeded for the recipient|insufficient storage|5\.2\.2)/.test(e)) return { reason: "Their mailbox is full. Try again in a day or two.", fix: "retry" };
+  if (/(domain|dns|host) (not found|unknown)|domain name not found/.test(e)) return { reason: "The part after @ isn't a real email domain. Check it for a typo.", fix: "fix_address" };
+  if (/(blocked|spam|rejected for policy|policy reasons)/.test(e)) return { reason: "Their email provider blocked it as possible spam.", fix: "retry" };
+  if (/(rate limit|ratelimit|too many|429|user-rate|daily limit|sending limit)/.test(e)) return { reason: "Gmail's sending limit was reached. Try again later.", fix: "retry" };
+  if (/(401|403|invalid_grant|token|unauthori[sz]ed|not connected|insufficient permission)/.test(e)) return { reason: "Roster's connection to Google needs to be renewed.", fix: "connect" };
+  if (p.status === "bounced") return { reason: "It bounced back: the address may be wrong or the mailbox full.", fix: "fix_address" };
+  return { reason: "Gmail didn't send it. Try again.", fix: "retry" };
+}
+
+/** Plain-words bounce text for the delivery check, from the start of a bounce message. */
+export function bounceError(snippet: string): string {
+  const r = deliveryReason({ status: "bounced", error: snippet });
+  return r.reason === "It bounced back: the address may be wrong or the mailbox full."
+    ? "Bounced: the address may be wrong or the mailbox is full."
+    : `Bounced: ${r.reason}`;
+}
+
 // ---------------------------------------------------------------------------
 // WhatsApp helpers: reply drafts (AI4) and Spanish Announcements (AI10)
 

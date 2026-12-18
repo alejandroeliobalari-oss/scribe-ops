@@ -1,4 +1,4 @@
-/** Builds RFC 5322 plain-text messages for the Gmail API's users.messages.send (raw). */
+/** Builds RFC 5322 messages (plain text, plus an HTML version when given) for the Gmail API's users.messages.send (raw). */
 
 function utf8Base64(text: string): string {
   let s = "";
@@ -30,18 +30,34 @@ export interface MimeInput {
   toName?: string | null;
   subject: string;
   body: string;
+  /** The same email as HTML (email/layout.ts). Sent as multipart/alternative beside the text. */
+  html?: string;
 }
 
+const b64Lines = (text: string) => utf8Base64(text.replace(/\r?\n/g, "\r\n")).replace(/.{1,76}/g, "$&\r\n");
+
 export function buildMimeMessage(input: MimeInput): string {
-  const body = utf8Base64(input.body.replace(/\r?\n/g, "\r\n")).replace(/.{1,76}/g, "$&\r\n");
+  const head = [`To: ${formatAddress(input.to, input.toName)}`, `Subject: ${encodeHeader(input.subject)}`, "MIME-Version: 1.0"];
+  if (!input.html) {
+    return [...head, 'Content-Type: text/plain; charset="UTF-8"', "Content-Transfer-Encoding: base64", "", b64Lines(input.body)].join("\r\n");
+  }
+  const boundary = `roster_${crypto.randomUUID().replace(/-/g, "")}`;
   return [
-    `To: ${formatAddress(input.to, input.toName)}`,
-    `Subject: ${encodeHeader(input.subject)}`,
-    "MIME-Version: 1.0",
+    ...head,
+    `Content-Type: multipart/alternative; boundary="${boundary}"`,
+    "",
+    `--${boundary}`,
     'Content-Type: text/plain; charset="UTF-8"',
     "Content-Transfer-Encoding: base64",
     "",
-    body,
+    b64Lines(input.body),
+    `--${boundary}`,
+    'Content-Type: text/html; charset="UTF-8"',
+    "Content-Transfer-Encoding: base64",
+    "",
+    b64Lines(input.html),
+    `--${boundary}--`,
+    "",
   ].join("\r\n");
 }
 
