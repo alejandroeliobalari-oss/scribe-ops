@@ -26,6 +26,7 @@ import {
 import { db, newId, nowIso, schema, type DB } from "../db/client";
 import { addDays, dateIn, ORG_TIMEZONE } from "../assistant/util";
 import { notify, SENIOR_MANAGERS } from "../notifications/notify";
+import { approvalActions } from "../notifications/actions";
 import { shiftLabel } from "../activity/record";
 import { emitLive } from "../live/hub";
 import type { Bindings } from "../env";
@@ -321,6 +322,8 @@ export async function createTimeOff(
           link: "/time-off",
           dedupeKey: `tor:${id}`,
           exceptUserId: actor.userId,
+          // Short Notice: OK it (the Scribe keeps finding coverage) or deny it from the phone (COM2, docs/adr/0033).
+          actions: notice === "short" ? approvalActions(`/api/time-off/${id}`, { approve: "OK" }) : undefined,
         });
       }
     })(),
@@ -445,6 +448,7 @@ export async function listTimeOff(
       endTime: tor.endTime,
       reasonCategory: tor.reasonCategory,
       createdAt: tor.createdAt,
+      decidedBy: tor.decidedBy,
     })
     .from(tor)
     .innerJoin(scribes, eq(scribes.id, tor.scribeId))
@@ -473,8 +477,9 @@ export async function listTimeOff(
     .leftJoin(users, eq(users.id, shifts.coverageOwnerUserId))
     .where(and(eq(shifts.orgId, orgId), inArray(shifts.timeOffRequestId, rows.map((r) => r.id))))
     .orderBy(asc(shifts.startsAt));
-  return rows.map(({ reasonCategory, ...r }) => ({
+  return rows.map(({ reasonCategory, decidedBy, ...r }) => ({
     ...r,
+    okayed: r.status === "finding_coverage" && !!decidedBy,
     // OFF5: the category is for reports and the Scribe's own view only.
     reasonCategory: opts.scribeId ? reasonCategory : null,
     shifts: sh
@@ -633,4 +638,18 @@ export async function decideLeave(
     }),
   );
   return { scribeId: row.scribeId, opened, released };
+}
+
+/**
+ * A manager OKs a Short Notice request still finding coverage (COM2, docs/adr/0033). Nothing
+ * changes for the Scribe: it records who looked at it, so it leaves the Approvals list.
+ * Null when it isn't a Short Notice request still finding coverage, or someone already OK'd it.
+ */
+export async function okTimeOff(d: DB, orgId: string, id: string, userId: string): Promise<{ id: string } | null> {
+  const [row] = await d
+    .update(tor)
+    .set({ decidedBy: userId })
+    .where(and(eq(tor.orgId, orgId), eq(tor.id, id), eq(tor.notice, "short"), eq(tor.status, "finding_coverage"), isNull(tor.decidedBy)))
+    .returning({ id: tor.id });
+  return row ?? null;
 }

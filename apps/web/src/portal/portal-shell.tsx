@@ -15,7 +15,7 @@ import { PortalNotices } from "@/features/notifications/portal-notices";
 import { BrandMark } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useSignOut } from "@/layouts/app-shell";
+import { useSignOut } from "@/lib/sign-out";
 import { useMe } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -70,7 +70,7 @@ export function PortalShell() {
             </Button>
           </div>
         </div>
-        <nav aria-label={t("Main")} className="mx-auto flex max-w-xl px-2">
+        <nav aria-label={t("Main")} className="mx-auto flex max-w-xl overflow-x-auto px-2 [scrollbar-width:none]">
           {tabs.map((tab) => (
             <NavLink
               key={tab.to}
@@ -78,7 +78,7 @@ export function PortalShell() {
               end={tab.to === "/"}
               className={({ isActive }) =>
                 cn(
-                  "text-muted-foreground flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 border-b-2 border-transparent py-2 text-xs font-medium whitespace-nowrap sm:flex-row sm:gap-1.5 sm:py-2.5 sm:text-sm",
+                  "text-muted-foreground flex flex-[1_0_auto] flex-col items-center justify-center gap-0.5 border-b-2 px-1 border-transparent py-2 text-xs font-medium whitespace-nowrap sm:flex-row sm:gap-1.5 sm:py-2.5 sm:text-sm",
                   isActive && "border-primary text-foreground",
                 )
               }

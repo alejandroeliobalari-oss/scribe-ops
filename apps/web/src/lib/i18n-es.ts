@@ -246,6 +246,7 @@ export const ES: Record<string, string> = {
   "Prefers a female scribe": "Prefiere una escriba mujer",
   "Prefers a male scribe": "Prefiere un escriba hombre",
   "Clock in and out": "Entrada y salida",
+  "No shift to clock in to right now.": "No tienes un turno para marcar entrada ahora.",
   "Couldn't clock you. Try again.": "No pudimos registrarte. Inténtalo de nuevo.",
   "Clocked in. You seem far from the site, so your chief will see a note.": "Entrada registrada. Parece que estás lejos del sitio, así que tu jefe verá una nota.",
   "Clocked in late.": "Entrada registrada con retraso.",

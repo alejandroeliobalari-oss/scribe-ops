@@ -5,6 +5,7 @@
  * Mounted at /api/time-off:
  *   GET    /                 current and upcoming requests (?all=1 includes past ones)
  *   GET    /:id/impact       which Shifts it takes and who could cover each (OFF1)
+ *   POST   /:id/approve      OK a Short Notice request: the Scribe keeps finding coverage (COM2, docs/adr/0033)
  *   POST   /:id/deny         deny a planned request still finding coverage; Call-outs can't be denied
  *   GET    /calendar         ?from=&to= time off, Recurring Unavailability and blackouts for the calendar (OFF4)
  *   GET    /blackouts        Blackout Dates (OFF3)
@@ -35,7 +36,7 @@ import { dateIn } from "../assistant/util";
 import { setActivity } from "../activity/middleware";
 import { notify } from "../notifications/notify";
 import { emitLive } from "../live/hub";
-import { closeTimeOff, decideLeave, leaveSteps, listTimeOff } from "../time-off/service";
+import { closeTimeOff, decideLeave, leaveSteps, listTimeOff, okTimeOff } from "../time-off/service";
 import { publish } from "../events/bus";
 import { coverageFor } from "../time-off/impact";
 import { getTimeOffRules, listBlackouts } from "../portal/rules";
@@ -195,6 +196,19 @@ export const timeOffRoutes = new Hono<AppEnv>()
     if (scope !== "all" && !row.shifts.some((s) => scope.includes(s.providerId))) return c.json({ error: "not_found" }, 404);
     const shifts = await coverageFor(d, orgId, row.shifts.map((s) => s.id), row.scribeId);
     return c.json({ kind: row.notice, problem: null, blackout: null, shifts, uncoverable: shifts.filter((s) => !s.coveredBy && !s.candidates).length });
+  })
+  .post("/:id/approve", async (c) => {
+    const id = c.req.param("id");
+    const { orgId, userId } = c.var.user;
+    const d = db(c.env.DB);
+    const [row] = await listTimeOff(d, orgId, { ids: [id] });
+    if (!row) return c.json({ error: "not_found" }, 404);
+    const scope = await providerScope(c);
+    if (scope !== "all" && !row.shifts.some((s) => scope.includes(s.providerId))) return c.json({ error: "not_found" }, 404);
+    if (!(await okTimeOff(d, orgId, id, userId))) return c.json({ error: "not_pending" }, 409);
+    setActivity(c, { entityId: id, summary: `OK'd ${row.scribeName}'s time off` });
+    c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "time_off", id, op: "update" }));
+    return c.body(null, 204);
   })
   .post("/:id/deny", async (c) => {
     const id = c.req.param("id");

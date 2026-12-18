@@ -6,7 +6,21 @@
  * Spanish was drafted by AI: a native speaker on the team should review i18n-es.ts.
  */
 import { useSyncExternalStore } from "react";
-import { ES } from "./i18n-es";
+
+// Spanish loads only for people who use it (MOB3 speed pass, docs/adr/0033): it is ~30 KB.
+let ES: Record<string, string> = {};
+let esLoading: Promise<void> | null = null;
+/** Loads the Spanish strings once; resolves at once when they are already here. */
+export function loadSpanish(): Promise<void> {
+  esLoading ??= import("./i18n-es").then((m) => {
+    ES = m.ES;
+  });
+  return esLoading;
+}
+/** Before the first render: Spanish speakers wait for their strings so English doesn't flash. */
+export function localeReady(): Promise<void> {
+  return current === "es" ? loadSpanish().catch(() => undefined) : Promise.resolve();
+}
 
 export type Locale = "en" | "es";
 export const LOCALES: { value: Locale; label: string }[] = [
@@ -33,6 +47,12 @@ export function getLocale(): Locale {
 }
 
 export function setLocale(l: Locale): void {
+  // Switch once the Spanish strings are here, so the page never shows half-translated.
+  if (l === "es") void loadSpanish().then(() => applyLocale(l), () => applyLocale(l));
+  else applyLocale(l);
+}
+
+function applyLocale(l: Locale): void {
   current = l;
   try {
     localStorage.setItem(KEY, l);
