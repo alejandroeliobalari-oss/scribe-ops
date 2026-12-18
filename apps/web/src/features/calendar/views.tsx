@@ -1,22 +1,30 @@
 /**
- * Week, day and timeline views of the Shift calendar. Owned by workstream 3: Calendar and scheduling.
+ * Week, day and timeline views of the Shift calendar. Owned by workstream 3: Calendar and scheduling;
+ * redesigned in UI round 3 (W4).
  *
- * Shifts can be dragged (SCH1): to another day in the week view, to another Site in the day
- * view, and to another day or row (Provider or Scribe) in the timeline. In select mode a click
- * selects a Shift for bulk edit instead of opening it (SCH2). Drafts show dashed (SCH6) and
- * days a Closure covers are marked (SCH4, SCH5).
+ * Shifts can be dragged (SCH1): to another day in the week view, to another Site in the day view,
+ * and to another day or row (Provider or Scribe) in the timeline. While dragging, days show where
+ * the shift can go and which would clash, before you let go (CLV14). In select mode a click selects
+ * a Shift for bulk edit instead of opening it (SCH2). Drafts are hatched (CLV15) and days a Closure
+ * covers are marked (SCH4, SCH5). Day headers stay pinned (CLV16); Day and Timeline show a line at
+ * the current time and dim what has ended (CLV10).
  */
-import { useState } from "react";
-import { BadgeDollarSign, CalendarOff, CalendarPlus, Check, FileCheck2, House, Plus, Repeat } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { CalendarOff, CalendarPlus, Check, ChevronDown, ChevronRight, Plus, StickyNote } from "lucide-react";
 import type { ClosureView, ShiftView } from "@scribe-ops/shared";
-import { addDays, closureCovers, describeClosure, describeIncentive } from "@scribe-ops/shared";
+import { addDays, closureCovers, describeClosure, localTime, ORG_TIMEZONE } from "@scribe-ops/shared";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
+import { Menu, MenuItem } from "@/components/ui/menu";
 import { cn } from "@/lib/utils";
 import { formatDay, formatRange, shiftDate, todayLocal } from "./lib";
 import { StatusBadge } from "./parts";
+import { DRAFT_HATCH, DRAG_TYPE, ShiftChip, shiftDetails, type ShiftActions } from "./chip";
 
-const DRAG_TYPE = "application/x-roster-shift";
+export { shiftLabel, type ShiftActions } from "./chip";
+
+/** What dropping the dragged (or keyboard-picked) shift on a day would do (CLV14). */
+export type DropState = { kind: "ok" | "clash" | "closed" | "same"; note?: string };
 
 function byDay(shifts: ShiftView[]) {
   const m = new Map<string, ShiftView[]>();
@@ -25,26 +33,6 @@ function byDay(shifts: ShiftView[]) {
     m.set(d, [...(m.get(d) ?? []), s]);
   }
   return m;
-}
-
-/** What a screen reader hears for one shift, since the chip's lines are visual. */
-function shiftLabel(s: ShiftView) {
-  const who = s.status === "open" ? "open, no scribe" : s.status === "cancelled" ? "cancelled" : `scribe ${s.scribeName}`;
-  const perks = [s.incentiveCents ? describeIncentive(s) : null, s.precharted ? "precharted" : null, s.draft ? "draft, not published" : null].filter(Boolean).join(", ");
-  return `${formatRange(s)}, ${s.providerName}, ${s.siteName}, ${who}${perks ? `, ${perks}` : ""}`;
-}
-
-/** Shared by every view: what clicking, selecting and dragging a Shift does. */
-export interface ShiftActions {
-  onOpen: (s: ShiftView) => void;
-  /** Select mode: clicks toggle selection instead of opening. */
-  selecting?: boolean;
-  selected?: ReadonlySet<string>;
-  onToggle?: (s: ShiftView) => void;
-  /** Shift to point at, e.g. while its row in the Open shifts panel is hovered. */
-  highlightId?: string | null;
-  /** Assigned shifts a scribe posted for pickup → short label ("Posted"), so they read as unfilled too. */
-  posted?: ReadonlyMap<string, string>;
 }
 
 function useDrop(onDrop: (shiftId: string) => void) {
@@ -73,66 +61,20 @@ function useDrop(onDrop: (shiftId: string) => void) {
   };
 }
 
-function shiftPerks(s: ShiftView): string {
-  return [s.incentiveCents ? describeIncentive(s) : null, s.precharted ? "precharted" : null, s.remote ? "remote" : null].filter(Boolean).join(", ");
+/** Outline and note for a day while a shift is being moved. */
+function dropClasses(state: DropState | null | undefined, over: boolean) {
+  if (!state) return over ? "bg-primary/5 outline-primary outline-2 -outline-offset-2 outline-dashed" : undefined;
+  if (state.kind === "same") return undefined;
+  if (state.kind === "ok") return cn("outline-brand/60 outline-2 -outline-offset-2 outline-dashed", over && "bg-selected outline-solid");
+  return cn("outline-warning outline-2 -outline-offset-2 outline-dashed bg-warning/5", over && "bg-warning/15 outline-solid");
 }
 
-function ShiftChip({ shift, actions, compact }: { shift: ShiftView; actions: ShiftActions; compact?: "site" | "provider" }) {
-  const open = shift.status === "open";
-  const cancelled = shift.status === "cancelled";
-  const isSelected = actions.selected?.has(shift.id) ?? false;
-  const highlighted = actions.highlightId === shift.id;
-  const posted = !open && !cancelled ? actions.posted?.get(shift.id) : undefined;
-  const click = () => (actions.selecting ? actions.onToggle?.(shift) : actions.onOpen(shift));
+function DropNote({ state }: { state: DropState | null | undefined }) {
+  if (!state || state.kind === "ok" || state.kind === "same" || !state.note) return null;
   return (
-    <button
-      type="button"
-      data-shift-id={shift.id}
-      onClick={click}
-      draggable={!cancelled && !actions.selecting}
-      onDragStart={(e) => {
-        e.dataTransfer.setData(DRAG_TYPE, shift.id);
-        e.dataTransfer.effectAllowed = "move";
-      }}
-      aria-pressed={actions.selecting ? isSelected : undefined}
-      className={cn(
-        "bg-card hover:border-foreground/25 relative w-full rounded-control border border-l-[3px] px-2 py-1.5 text-left text-xs transition-colors",
-        !cancelled && !actions.selecting && "cursor-grab active:cursor-grabbing",
-        "border-l-success/70",
-        open && "border-warning/50 border-l-warning bg-warning/5",
-        cancelled && "bg-muted/60 border-l-muted-foreground/40 border-dashed text-muted-foreground",
-        shift.draft && !cancelled && "border-dashed bg-[repeating-linear-gradient(135deg,transparent,transparent_6px,var(--muted)_6px,var(--muted)_8px)]",
-        posted && "border-info/50 border-l-info bg-info/5",
-        isSelected && "selected border-brand",
-        highlighted && !isSelected && "ring-warning ring-2 ring-offset-1 ring-offset-background z-sticky",
-      )}
-    >
-      {isSelected && (
-        <span className="bg-primary text-primary-foreground absolute -top-1.5 -right-1.5 inline-flex size-4 items-center justify-center rounded-pill" aria-hidden>
-          <Check className="size-3" />
-        </span>
-      )}
-      <div className={cn("flex items-center gap-inner font-medium tabular-nums", cancelled && "line-through")}>
-        <span className="truncate">{formatRange(shift)}</span>
-        <span className="sr-only">, </span>
-        {shift.patternId && <Repeat className="text-muted-foreground size-3 shrink-0" aria-hidden />}
-        {shift.incentiveCents ? <BadgeDollarSign className="text-success size-3.5 shrink-0" aria-hidden /> : null}
-        {shift.precharted && <FileCheck2 className="text-info size-3.5 shrink-0" aria-hidden />}
-        {shift.remote && <House className="text-muted-foreground size-3.5 shrink-0" aria-hidden />}
-      </div>
-      {/* The chip's own text is its accessible name, with hidden commas, so voice control users can say what they see (WCAG 2.5.3). */}
-      {compact !== "site" && <div className="truncate">{shift.providerName}<span className="sr-only">, </span></div>}
-      {compact !== "provider" && <div className="text-muted-foreground truncate">{shift.siteName}<span className="sr-only">, </span></div>}
-      <div className="mt-0.5 flex items-center gap-inner truncate">
-        <span className="truncate">
-          {open ? <span className="text-warning-foreground font-medium">Open</span> : cancelled ? "Cancelled" : shift.scribeName}
-          {open && <span className="sr-only">, no scribe</span>}
-          {shiftPerks(shift) && <span className="sr-only">, {shiftPerks(shift)}</span>}
-        </span>
-        {posted && <span className="text-info-foreground ml-auto shrink-0 text-xs font-semibold"><span className="sr-only">, </span>{posted}</span>}
-        {shift.draft && !cancelled && <span className="text-status-draft-foreground ml-auto shrink-0 text-xs font-semibold"><span className="sr-only">, </span>Draft</span>}
-      </div>
-    </button>
+    <p role="status" className="text-warning-foreground bg-warning/10 mx-1.5 mt-1 rounded-control px-1.5 py-0.5 text-xs font-medium">
+      {state.note}
+    </p>
   );
 }
 
@@ -155,60 +97,97 @@ function ClosureTags({ closures }: { closures: ClosureView[] }) {
   );
 }
 
+export interface DayMenu {
+  onAdd: (date: string) => void;
+  onNote: (date: string) => void;
+  onPickDay: (date: string) => void;
+}
+
+/** The day's ⋯ menu (CLV4): add a shift, add a note, open the day. Notes show only where there is one. */
+function DayActions({ date, menu, hasNote }: { date: string; menu: DayMenu; hasNote: boolean }) {
+  const longDay = formatDay(date, { weekday: "long", month: "long", day: "numeric" });
+  return (
+    <Menu label={`Actions for ${longDay}`} triggerClassName="size-7">
+      <MenuItem icon={Plus} onSelect={() => menu.onAdd(date)}>
+        Add shift
+      </MenuItem>
+      <MenuItem icon={StickyNote} onSelect={() => menu.onNote(date)}>
+        {hasNote ? "Day notes" : "Add a note"}
+      </MenuItem>
+      <MenuItem icon={CalendarPlus} onSelect={() => menu.onPickDay(date)}>
+        Open in day view
+      </MenuItem>
+    </Menu>
+  );
+}
+
 function WeekDay({
   date,
   list,
   closures,
   actions,
-  onAdd,
-  onPickDay,
+  menu,
   onDropShift,
   extra,
+  hasNote,
+  drop: dropState,
+  showEmpty,
 }: {
   date: string;
   list: ShiftView[];
   closures: ClosureView[];
   actions: ShiftActions;
-  onAdd: (date: string) => void;
-  onPickDay: (date: string) => void;
+  menu: DayMenu;
   onDropShift: (shiftId: string, date: string) => void;
   extra?: React.ReactNode;
+  hasNote: boolean;
+  drop?: DropState | null;
+  showEmpty: boolean;
 }) {
   const drop = useDrop((id) => onDropShift(id, date));
   const open = list.filter((s) => s.status === "open").length;
   const isToday = date === todayLocal();
   const longDay = formatDay(date, { weekday: "long", month: "long", day: "numeric" });
+  const empty = list.length === 0;
   return (
-    <section {...drop.props} className={cn("bg-background group flex flex-col md:min-h-80", drop.over && "bg-primary/5 outline-primary outline-2 -outline-offset-2 outline-dashed")} aria-label={longDay}>
-      <header className="flex items-center justify-between gap-inner border-b px-2 py-1.5">
+    <section
+      {...drop.props}
+      data-day-column={date}
+      className={cn("bg-background group flex flex-col", empty && !closures.length ? "md:min-h-28" : "md:min-h-64", dropClasses(dropState, drop.over))}
+      aria-label={longDay}
+    >
+      {/* CLV16: the day names stay in view on long weeks. */}
+      <header className="bg-background/95 sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-sticky flex items-center justify-between gap-inner border-b px-2 py-1.5 backdrop-blur md:top-0">
         <button
           type="button"
-          onClick={() => onPickDay(date)}
+          onClick={() => menu.onPickDay(date)}
           aria-current={isToday ? "date" : undefined}
-          // Starts with the visible text ("Mon 14") so voice control users can say what they see (WCAG 2.5.3).
-          aria-label={`${formatDay(date, { weekday: "short" })} ${Number(date.slice(8))}: open ${longDay} in day view`}
-          className="-mx-1 flex items-baseline gap-inner rounded-control px-1 text-sm hover:underline"
+          className="flex min-w-0 items-baseline gap-inner rounded-control px-1 text-sm hover:underline"
         >
           <span className="text-muted-foreground text-xs">{formatDay(date, { weekday: "short" })}</span>{" "}
-          <span className={cn("font-semibold tabular-nums", isToday && "bg-primary text-primary-foreground rounded-control px-1")}>{Number(date.slice(8))}</span>
+          <span className={cn("font-semibold tabular-nums", isToday && "bg-brand text-brand-foreground rounded-control px-1")}>{Number(date.slice(8))}</span>
+          {/* CAL11: a word, not only a colored number. */}
+          {isToday && <span className="text-brand text-xs font-semibold md:sr-only">Today</span>}
+          <span className="sr-only">: open {longDay} in day view</span>
         </button>
         <div className="flex items-center gap-inner">
-          {open > 0 && <span className="text-warning-foreground text-xs font-medium whitespace-nowrap">{open} open</span>}
-          <button
-            type="button"
-            onClick={() => onAdd(date)}
-            className="text-muted-foreground hover:bg-accent hover:text-foreground inline-flex size-7 items-center justify-center rounded-control opacity-100 focus-visible:opacity-100 md:size-6 md:opacity-0 md:group-hover:opacity-100"
-            aria-label={`Add shift on ${longDay}`}
-          >
-            <Plus className="size-3.5" />
-          </button>
+          {hasNote && (
+            <button type="button" onClick={() => menu.onNote(date)} className="text-info hover:bg-accent inline-flex size-7 items-center justify-center rounded-control" aria-label={`Note for ${longDay}`}>
+              <StickyNote className="size-3.5" aria-hidden />
+            </button>
+          )}
+          {open > 0 && <span className="text-status-open-foreground text-xs font-medium whitespace-nowrap">{open} open</span>}
+          <DayActions date={date} menu={menu} hasNote={hasNote} />
         </div>
       </header>
       <ClosureTags closures={closures} />
       {extra}
-      <div className="flex flex-col gap-inner p-1.5">
-        {list.map((s) => <ShiftChip key={s.id} shift={s} actions={actions} />)}
-        {list.length === 0 && <p className="text-muted-foreground px-1 py-0.5 text-xs md:sr-only">No shifts</p>}
+      <DropNote state={dropState} />
+      <div className={cn("flex flex-col p-1.5", actions.density === "compact" ? "gap-0.5" : "gap-inner")} data-day={date}>
+        {list.map((s) => (
+          <ShiftChip key={s.id} shift={s} actions={actions} />
+        ))}
+        {empty && showEmpty && <p className="text-muted-foreground px-1 py-0.5 text-xs md:sr-only">No shifts</p>}
       </div>
     </section>
   );
@@ -219,98 +198,170 @@ export function WeekView({
   shifts,
   closures,
   actions,
-  onAdd,
-  onPickDay,
+  menu,
   onDropShift,
   dayExtra,
+  hasNote,
+  dropState,
+  hideWeekends,
   busy,
 }: {
   weekStart: string;
   shifts: ShiftView[];
   closures?: ClosureView[];
   actions: ShiftActions;
-  onAdd: (date: string) => void;
-  onPickDay: (date: string) => void;
+  menu: DayMenu;
   onDropShift: (shiftId: string, date: string) => void;
   /** Rendered under each day's header (e.g. time off). */
   dayExtra?: (date: string) => React.ReactNode;
+  hasNote: (date: string) => boolean;
+  dropState?: (date: string) => DropState | null;
+  hideWeekends?: boolean;
   busy?: boolean;
 }) {
-  const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  const all = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  const days = hideWeekends ? all.slice(0, 5) : all;
   const grouped = byDay(shifts);
+  const today = todayLocal();
+  // CAL12: on phones, days before today fold into one row.
+  const past = days.filter((d) => d < today);
+  const [showPast, setShowPast] = useState(false);
+  const firstRef = useRef<HTMLDivElement>(null);
+  // CAL11: on phones the list opens at today.
+  useEffect(() => {
+    if (!window.matchMedia("(max-width: 767px)").matches) return;
+    firstRef.current?.querySelector<HTMLElement>(`[data-day-column="${today}"]`)?.scrollIntoView({ block: "start" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [weekStart]);
+  const pastShifts = past.reduce((n, d) => n + (grouped.get(d)?.length ?? 0), 0);
   return (
     <div
+      ref={firstRef}
       aria-busy={busy || undefined}
-      className={cn("grid gap-px overflow-hidden rounded-card border bg-[var(--border)] transition-opacity md:grid-cols-7", busy && "opacity-60")}
+      data-shift-grid
+      // overflow-clip (not hidden) keeps the rounded corners without breaking the sticky day headers.
+      className={cn("grid gap-px overflow-clip rounded-card border bg-[var(--border)] transition-opacity", hideWeekends ? "md:grid-cols-5" : "md:grid-cols-7", busy && "opacity-60")}
     >
+      {past.length > 1 && (
+        <button
+          type="button"
+          className="bg-background text-muted-foreground hover:text-foreground flex items-center gap-inner px-3 py-2 text-left text-sm md:hidden"
+          aria-expanded={showPast}
+          onClick={() => setShowPast((v) => !v)}
+        >
+          {showPast ? <ChevronDown className="size-4" aria-hidden /> : <ChevronRight className="size-4" aria-hidden />}
+          Earlier this week
+          <span className="ml-auto text-xs tabular-nums">
+            {pastShifts} {pastShifts === 1 ? "shift" : "shifts"}
+          </span>
+        </button>
+      )}
       {days.map((d) => (
-        <WeekDay
-          key={d}
-          date={d}
-          list={grouped.get(d) ?? []}
-          closures={closuresOn(closures, d)}
-          actions={actions}
-          onAdd={onAdd}
-          onPickDay={onPickDay}
-          onDropShift={onDropShift}
-          extra={dayExtra?.(d)}
-        />
+        <div key={d} className={cn("contents", past.length > 1 && d < today && !showPast && "max-md:hidden")}>
+          <WeekDay
+            date={d}
+            list={grouped.get(d) ?? []}
+            closures={closuresOn(closures, d)}
+            actions={actions}
+            menu={menu}
+            onDropShift={onDropShift}
+            extra={dayExtra?.(d)}
+            hasNote={hasNote(d)}
+            drop={dropState?.(d)}
+            showEmpty
+          />
+        </div>
       ))}
     </div>
   );
 }
 
-function SiteSection({ site, siteId, list, actions, onDropSite }: { site: string; siteId: string; list: ShiftView[]; actions: ShiftActions; onDropSite: (shiftId: string, siteId: string) => void }) {
-  const drop = useDrop((id) => onDropSite(id, siteId));
+/** "Now" between the shifts that have started and those still to come (CLV10, Day view). */
+function NowRow() {
   return (
-    <section {...drop.props} className={cn("bg-card overflow-hidden rounded-card border", drop.over && "outline-primary outline-2 outline-dashed")}>
+    <li aria-hidden className="relative h-0">
+      <span className="bg-destructive absolute inset-x-0 -top-px h-0.5" />
+      <span className="bg-destructive text-background absolute -top-2 left-3 rounded-pill px-1.5 text-[0.625rem] leading-4 font-semibold">Now</span>
+    </li>
+  );
+}
+
+function SiteSection({ site, siteId, list, actions, onDropSite, nowMs, isToday }: { site: string; siteId: string; list: ShiftView[]; actions: ShiftActions; onDropSite: (shiftId: string, siteId: string) => void; nowMs: number; isToday: boolean }) {
+  const drop = useDrop((id) => onDropSite(id, siteId));
+  const sorted = [...list].sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  const nowAt = isToday ? sorted.findIndex((s) => Date.parse(s.startsAt) > nowMs) : -1;
+  return (
+    <section {...drop.props} aria-label={site} className={cn("bg-card overflow-hidden rounded-card border", drop.over && "outline-primary outline-2 outline-dashed")}>
       <h3 className="bg-muted/50 flex items-center justify-between border-b px-4 py-2 text-title-card font-semibold">
         {site}
         <span className="text-muted-foreground text-xs font-normal tabular-nums">
           {list.length} {list.length === 1 ? "shift" : "shifts"}
         </span>
       </h3>
-      <ul className="divide-y">
-        {list.map((s) => {
+      <ul className="divide-y" data-day={sorted[0] ? shiftDate(sorted[0]) : undefined}>
+        {sorted.map((s, i) => {
           const isSelected = actions.selected?.has(s.id) ?? false;
+          const ended = Date.parse(s.endsAt) < nowMs;
           return (
-            <li key={s.id}>
-              <button
-                type="button"
-                draggable={s.status !== "cancelled" && !actions.selecting}
-                onDragStart={(e) => {
-                  e.dataTransfer.setData(DRAG_TYPE, s.id);
-                  e.dataTransfer.effectAllowed = "move";
-                }}
-                onClick={() => (actions.selecting ? actions.onToggle?.(s) : actions.onOpen(s))}
-                aria-label={shiftLabel(s)}
-                aria-pressed={actions.selecting ? isSelected : undefined}
-                className={cn(
-                  "hover:bg-muted/50 focus-visible:bg-muted/50 grid w-full grid-cols-[1fr_auto] items-center gap-x-stack gap-y-0.5 px-4 py-2.5 text-left text-sm focus-visible:-outline-offset-2 sm:grid-cols-[10rem_1fr_1fr_auto]",
-                  isSelected && "selected",
-                  s.draft && "bg-[repeating-linear-gradient(135deg,transparent,transparent_6px,var(--muted)_6px,var(--muted)_8px)]",
-                )}
-              >
-                <span className={cn("font-medium whitespace-nowrap tabular-nums", s.status === "cancelled" && "text-muted-foreground line-through")}>
-                  {isSelected && <Check className="text-link mr-1 inline size-3.5" aria-hidden />}
-                  {formatRange(s)}
-                </span>
-                <span className="col-start-2 row-start-1 sm:hidden"><StatusBadge status={s.status} /></span>
-                <span className="col-span-2 truncate sm:col-span-1">{s.providerName}</span>
-                <span className={cn("col-span-2 truncate sm:col-span-1", s.scribeName ? "text-foreground sm:text-muted-foreground" : "text-warning-foreground")}>
-                  {s.scribeName ?? "No scribe"}
-                </span>
-                <span className="hidden items-center gap-inner sm:flex">
-                  {s.draft && <span className="text-status-draft-foreground text-xs font-semibold">Draft</span>}
-                  <StatusBadge status={s.status} />
-                </span>
-              </button>
-            </li>
+            <DayRow key={s.id} s={s} actions={actions} isSelected={isSelected} ended={ended} nowBefore={i === nowAt} />
           );
         })}
+        {isToday && nowAt === -1 && sorted.length > 0 && <NowRow />}
         {list.length === 0 && <li className="text-muted-foreground px-4 py-row text-sm">Drop a shift here to move it to {site}.</li>}
       </ul>
     </section>
+  );
+}
+
+function DayRow({ s, actions, isSelected, ended, nowBefore }: { s: ShiftView; actions: ShiftActions; isSelected: boolean; ended: boolean; nowBefore: boolean }) {
+  return (
+    <>
+      {nowBefore && <NowRow />}
+      <li>
+        <button
+          type="button"
+          data-shift-id={s.id}
+          data-day={shiftDate(s)}
+          data-row=""
+          draggable={s.status !== "cancelled" && !actions.selecting}
+          onDragStart={(e) => {
+            e.dataTransfer.setData(DRAG_TYPE, s.id);
+            e.dataTransfer.effectAllowed = "move";
+            actions.onDragStart?.(s);
+          }}
+          onDragEnd={() => actions.onDragEnd?.()}
+          onClick={(e) => (actions.selecting ? actions.onToggle?.(s, e.shiftKey) : actions.onOpen(s))}
+          onContextMenu={(e) => {
+            if (!actions.onMenu) return;
+            e.preventDefault();
+            actions.onMenu(s, e);
+          }}
+          aria-pressed={actions.selecting ? isSelected : undefined}
+          className={cn(
+            "hover:bg-muted/50 focus-visible:bg-muted/50 grid w-full grid-cols-[1fr_auto] items-center gap-x-stack gap-y-0.5 px-4 py-2.5 text-left text-sm focus-visible:-outline-offset-2 sm:grid-cols-[10rem_1fr_1fr_auto]",
+            isSelected && "selected",
+            s.draft && DRAFT_HATCH,
+            ended && !isSelected && "opacity-60",
+            actions.pickedId === s.id && "ring-brand ring-2 ring-inset",
+          )}
+        >
+          <span className={cn("font-medium whitespace-nowrap tabular-nums", s.status === "cancelled" && "text-muted-foreground line-through")}>
+            {isSelected && <Check className="text-link mr-1 inline size-3.5" aria-hidden />}
+            {formatRange(s)}
+          </span>
+          <span className="col-start-2 row-start-1 sm:hidden">
+            <StatusBadge status={s.status} />
+          </span>
+          <span className="col-span-2 truncate sm:col-span-1">{s.providerName}</span>
+          <span className={cn("col-span-2 truncate sm:col-span-1", s.scribeName ? "text-foreground sm:text-muted-foreground" : "text-status-open-foreground")}>{s.scribeName ?? "No scribe"}</span>
+          <span className="hidden items-center gap-inner sm:flex">
+            {s.draft && <span className="text-status-draft-foreground text-xs font-semibold">Draft</span>}
+            <StatusBadge status={s.status} />
+          </span>
+          <span className="sr-only">: {shiftDetails(s)}</span>
+        </button>
+      </li>
+    </>
   );
 }
 
@@ -336,6 +387,8 @@ export function DayView({
   busy?: boolean;
 }) {
   const dayClosures = closuresOn(closures, date);
+  const nowMs = actions.nowMs ?? Date.now();
+  const isToday = date === todayLocal();
   if (!shifts.length) {
     return (
       <div className="bg-card rounded-card border">
@@ -358,7 +411,7 @@ export function DayView({
   // While dragging, every Site is a target, so show the empty ones too (collapsed when idle).
   const allSites = [...sites].sort((a, b) => a.name.localeCompare(b.name));
   return (
-    <div className={cn("space-y-4 transition-opacity", busy && "opacity-60")} aria-busy={busy || undefined}>
+    <div className={cn("space-y-4 transition-opacity", busy && "opacity-60")} aria-busy={busy || undefined} data-shift-grid>
       {(dayClosures.length > 0 || extra) && (
         <div className="bg-card rounded-card border pb-1.5">
           <ClosureTags closures={dayClosures} />
@@ -367,12 +420,18 @@ export function DayView({
       )}
       {allSites
         .filter((s) => bySite.has(s.id))
-        .map((s) => <SiteSection key={s.id} site={s.name} siteId={s.id} list={bySite.get(s.id)!} actions={actions} onDropSite={onDropSite} />)}
+        .map((s) => (
+          <SiteSection key={s.id} site={s.name} siteId={s.id} list={bySite.get(s.id)!} actions={actions} onDropSite={onDropSite} nowMs={nowMs} isToday={isToday} />
+        ))}
       {allSites.some((s) => !bySite.has(s.id)) && (
         <details className="text-sm">
           <summary className="text-muted-foreground cursor-pointer">Other sites (drop a shift on one to move it there)</summary>
           <div className="mt-2 space-y-2">
-            {allSites.filter((s) => !bySite.has(s.id)).map((s) => <SiteSection key={s.id} site={s.name} siteId={s.id} list={[]} actions={actions} onDropSite={onDropSite} />)}
+            {allSites
+              .filter((s) => !bySite.has(s.id))
+              .map((s) => (
+                <SiteSection key={s.id} site={s.name} siteId={s.id} list={[]} actions={actions} onDropSite={onDropSite} nowMs={nowMs} isToday={false} />
+              ))}
           </div>
         </details>
       )}
@@ -384,25 +443,72 @@ export function DayView({
 
 export type TimelineGroup = "provider" | "scribe";
 
-function TimelineCell({ date, list, closed, actions, onDrop, show }: { date: string; list: ShiftView[]; closed: boolean; actions: ShiftActions; onDrop: (shiftId: string) => void; show: "site" | "provider" }) {
+/** Fraction of today gone, for the now line in today's column (CLV10). */
+function dayFraction(nowMs: number) {
+  const [h, m] = localTime(new Date(nowMs), ORG_TIMEZONE).split(":").map(Number) as [number, number];
+  return (h * 60 + m) / (24 * 60);
+}
+
+function TimelineCell({
+  date,
+  rowId,
+  list,
+  closed,
+  actions,
+  onDrop,
+  show,
+  drop: dropState,
+}: {
+  date: string;
+  rowId: string;
+  list: ShiftView[];
+  closed: boolean;
+  actions: ShiftActions;
+  onDrop: (shiftId: string) => void;
+  show: "site" | "provider";
+  drop?: DropState | null;
+}) {
   const drop = useDrop(onDrop);
+  const isToday = date === todayLocal();
   return (
-    <td
-      {...drop.props}
-      className={cn("h-12 min-w-28 border-l p-1 align-top", closed && "bg-muted/60", drop.over && "bg-primary/10 outline-primary outline-2 -outline-offset-2 outline-dashed", date === todayLocal() && "bg-primary/[0.03]")}
-    >
-      <div className="flex flex-col gap-inner">
-        {list.map((s) => <ShiftChip key={s.id} shift={s} actions={actions} compact={show} />)}
+    <td {...drop.props} className={cn("relative h-12 border-l p-0.5 align-top", closed && "bg-muted/60", isToday && "bg-brand/[0.04]", dropClasses(dropState, drop.over))}>
+      {isToday && actions.nowMs !== undefined && (
+        <span aria-hidden className="bg-destructive/70 pointer-events-none absolute inset-y-0 z-sticky w-px" style={{ left: `${dayFraction(actions.nowMs) * 100}%` }} />
+      )}
+      <div className="flex flex-col gap-0.5" data-day={date}>
+        {list.map((s) => (
+          <ShiftChip key={s.id} shift={s} actions={actions} compact={show} row={rowId} />
+        ))}
         {closed && !list.length && <span className="text-muted-foreground text-xs">Closed</span>}
       </div>
     </td>
   );
 }
 
+/** Shadows on the edges that have more to scroll to (CLV5). */
+function useScrollShadows() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ left: false, right: false });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => setEdges({ left: el.scrollLeft > 2, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 2 });
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => {
+      el.removeEventListener("scroll", update);
+      ro.disconnect();
+    };
+  }, []);
+  return { ref, edges };
+}
+
 /**
- * One row per Provider (or per Scribe, plus an "Open" row) across the week, so coverage
- * holes stand out. Dragging moves a Shift to another day; in the Scribe timeline, to
- * another row as well, which reassigns it.
+ * One row per Provider (or per Scribe, plus an "Open" row) across the week, so coverage holes stand
+ * out. Columns share the width (CLV5), so all seven days fit beside the Open shifts panel; when they
+ * can't, the provider column stays pinned and the edges show a shadow.
  */
 export function TimelineView({
   weekStart,
@@ -412,6 +518,8 @@ export function TimelineView({
   closures,
   actions,
   onDrop,
+  dropState,
+  hideWeekends,
   busy,
 }: {
   weekStart: string;
@@ -423,9 +531,12 @@ export function TimelineView({
   actions: ShiftActions;
   /** rowId is a Scribe id, or null for the Open row, in the Scribe timeline; the Provider id otherwise. */
   onDrop: (shiftId: string, date: string, rowId: string | null) => void;
+  dropState?: (date: string, rowId: string) => DropState | null;
+  hideWeekends?: boolean;
   busy?: boolean;
 }) {
-  const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  const all = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  const days = hideWeekends ? all.slice(0, 5) : all;
   const keyOf = (s: ShiftView) => (group === "provider" ? s.providerId : s.status === "open" ? "__open" : (s.scribeId ?? "__open"));
   const cells = new Map<string, ShiftView[]>();
   for (const s of shifts) {
@@ -436,53 +547,70 @@ export function TimelineView({
   const allRows = group === "scribe" ? [{ id: "__open", name: "Open shifts" }, ...rows] : rows;
   // Rows with Shifts first, then the rest, so the week's work is at the top.
   const ordered = [...allRows.filter((r) => withShifts.has(r.id)), ...allRows.filter((r) => !withShifts.has(r.id))];
-  const isClosed = (rowId: string, date: string) =>
-    group === "provider" && (closures ?? []).some((c) => c.siteId === null && closureCovers(c, { date, siteId: "", providerId: rowId }));
+  const isClosed = (rowId: string, date: string) => group === "provider" && (closures ?? []).some((c) => c.siteId === null && closureCovers(c, { date, siteId: "", providerId: rowId }));
+  const { ref, edges } = useScrollShadows();
+  const today = todayLocal();
   return (
-    <div className={cn("bg-card overflow-x-auto rounded-card border transition-opacity", busy && "opacity-60")} aria-busy={busy || undefined}>
-      <table className="w-full border-collapse text-sm">
-        <thead>
-          <tr className="border-b">
-            <th scope="col" className="bg-card sticky left-0 z-sticky min-w-36 px-3 py-2 text-left text-xs font-medium">
-              {group === "provider" ? "Provider" : "Scribe"}
-            </th>
+    <div className={cn("bg-card relative rounded-card border transition-opacity", busy && "opacity-60")} aria-busy={busy || undefined}>
+      <div ref={ref} className="overflow-x-auto" data-shift-grid tabIndex={edges.right || edges.left ? 0 : undefined} aria-label={edges.right || edges.left ? "Timeline, scrolls sideways" : undefined} role={edges.right || edges.left ? "region" : undefined}>
+        <table className="w-full min-w-[42rem] table-fixed border-collapse text-sm">
+          <colgroup>
+            <col className="w-28 lg:w-36" />
             {days.map((d) => (
-              <th key={d} scope="col" className={cn("border-l px-2 py-2 text-left text-xs font-medium", d === todayLocal() && "text-link")}>
-                {formatDay(d, { weekday: "short", day: "numeric" })}
-                {closuresOn(closures, d).some((c) => !c.providerId) && <CalendarOff className="text-muted-foreground ml-1 inline size-3" aria-label="Holiday or closure" />}
-              </th>
+              <col key={d} />
             ))}
-            <th scope="col" className="border-l px-2 py-2 text-right text-xs font-medium">Hours</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y">
-          {ordered.map((r) => {
-            const rowShifts = shifts.filter((s) => keyOf(s) === r.id && s.status !== "cancelled");
-            const hours = rowShifts.reduce((h, s) => h + (Date.parse(s.endsAt) - Date.parse(s.startsAt)) / 3_600_000, 0);
-            const gaps = group === "provider" ? rowShifts.filter((s) => s.status === "open").length : 0;
-            return (
-              <tr key={r.id} className={cn(r.id === "__open" && "bg-warning/5")}>
-                <th scope="row" className="bg-card sticky left-0 z-sticky px-3 py-1.5 text-left font-medium">
-                  <span className="block truncate">{r.name}</span>
-                  {gaps > 0 && <span className="text-warning-foreground block text-xs font-normal">{gaps} uncovered</span>}
+            <col className="w-12" />
+          </colgroup>
+          <thead>
+            <tr className="border-b">
+              <th scope="col" className="bg-card sticky left-0 z-sticky px-3 py-2 text-left text-xs font-medium">
+                {group === "provider" ? "Provider" : "Scribe"}
+              </th>
+              {days.map((d) => (
+                <th key={d} scope="col" aria-current={d === today ? "date" : undefined} className={cn("border-l px-2 py-2 text-left text-xs font-medium", d === today && "text-brand font-semibold")}>
+                  {formatDay(d, { weekday: "short", day: "numeric" })}
+                  {d === today && <span className="sr-only"> (today)</span>}
+                  {closuresOn(closures, d).some((c) => !c.providerId) && <CalendarOff className="text-muted-foreground ml-1 inline size-3" aria-label="Holiday or closure" />}
                 </th>
-                {days.map((d) => (
-                  <TimelineCell
-                    key={d}
-                    date={d}
-                    list={cells.get(`${r.id}|${d}`) ?? []}
-                    closed={isClosed(r.id, d)}
-                    actions={actions}
-                    onDrop={(id) => onDrop(id, d, r.id === "__open" ? null : r.id)}
-                    show={group === "provider" ? "site" : "provider"}
-                  />
-                ))}
-                <td className="text-muted-foreground border-l px-2 text-right text-xs tabular-nums">{hours ? Math.round(hours * 10) / 10 : ""}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+              ))}
+              <th scope="col" className="border-l px-2 py-2 text-right text-xs font-medium">
+                Hours
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {ordered.map((r) => {
+              const rowShifts = shifts.filter((s) => keyOf(s) === r.id && s.status !== "cancelled");
+              const hours = rowShifts.reduce((h, s) => h + (Date.parse(s.endsAt) - Date.parse(s.startsAt)) / 3_600_000, 0);
+              const gaps = group === "provider" ? rowShifts.filter((s) => s.status === "open").length : 0;
+              return (
+                <tr key={r.id} className={cn(r.id === "__open" && "bg-status-open")}>
+                  <th scope="row" className="bg-card sticky left-0 z-sticky px-3 py-1.5 text-left font-medium">
+                    <span className="block truncate">{r.name}</span>
+                    {gaps > 0 && <span className="text-status-open-foreground block text-xs font-normal">{gaps} uncovered</span>}
+                  </th>
+                  {days.map((d) => (
+                    <TimelineCell
+                      key={d}
+                      date={d}
+                      rowId={r.id}
+                      list={cells.get(`${r.id}|${d}`) ?? []}
+                      closed={isClosed(r.id, d)}
+                      actions={actions}
+                      onDrop={(id) => onDrop(id, d, r.id === "__open" ? null : r.id)}
+                      show={group === "provider" ? "site" : "provider"}
+                      drop={dropState?.(d, r.id)}
+                    />
+                  ))}
+                  <td className="text-muted-foreground border-l px-2 text-right text-xs tabular-nums">{hours ? Math.round(hours * 10) / 10 : ""}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {edges.left && <span aria-hidden className="pointer-events-none absolute inset-y-0 left-28 w-4 bg-gradient-to-r from-black/10 to-transparent lg:left-36" />}
+      {edges.right && <span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-4 rounded-r-card bg-gradient-to-l from-black/10 to-transparent" />}
     </div>
   );
 }

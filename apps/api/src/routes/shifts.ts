@@ -40,10 +40,10 @@ export const shiftRoutes = new Hono<AppEnv>()
     const providerScope = await providerFilter(c, schema.providers.id);
     const [sites, providers, providerSites, scribes, trainings] = await Promise.all([
       d.select({ id: schema.sites.id, name: schema.sites.name, timezone: schema.sites.timezone }).from(schema.sites).where(eq(schema.sites.orgId, orgId)).orderBy(asc(schema.sites.name)),
-      d.select({ id: schema.providers.id, name: schema.providers.name }).from(schema.providers).where(and(eq(schema.providers.orgId, orgId), providerScope)).orderBy(asc(schema.providers.name)),
+      d.select({ id: schema.providers.id, name: schema.providers.name, specialty: schema.providers.specialty }).from(schema.providers).where(and(eq(schema.providers.orgId, orgId), providerScope)).orderBy(asc(schema.providers.name)),
       d.select({ providerId: schema.providerSites.providerId, siteId: schema.providerSites.siteId }).from(schema.providerSites)
         .innerJoin(schema.providers, eq(schema.providers.id, schema.providerSites.providerId)).where(eq(schema.providers.orgId, orgId)),
-      d.select({ id: schema.scribes.id, name: schema.scribes.name, active: schema.scribes.active }).from(schema.scribes).where(eq(schema.scribes.orgId, orgId)).orderBy(asc(schema.scribes.name)),
+      d.select({ id: schema.scribes.id, name: schema.scribes.name, active: schema.scribes.active, phone: schema.scribes.phone }).from(schema.scribes).where(eq(schema.scribes.orgId, orgId)).orderBy(asc(schema.scribes.name)),
       d.select({ scribeId: schema.siteTrainings.scribeId, siteId: schema.siteTrainings.siteId }).from(schema.siteTrainings)
         .innerJoin(schema.scribes, eq(schema.scribes.id, schema.siteTrainings.scribeId)).where(eq(schema.scribes.orgId, orgId)),
     ]);

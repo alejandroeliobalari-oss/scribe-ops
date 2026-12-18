@@ -111,8 +111,10 @@ export interface WeeklyPatternView {
 /** Choices for the calendar filters and edit forms (admin only). */
 export interface CalendarLookups {
   sites: { id: string; name: string; timezone: string }[];
-  providers: { id: string; name: string; siteIds: string[] }[];
-  scribes: { id: string; name: string; siteIds: string[]; active: boolean }[];
+  /** specialty: for the shift hover card (CAL5). */
+  providers: { id: string; name: string; siteIds: string[]; specialty?: string | null }[];
+  /** phone: for the shift hover card (CAL5); managers only, like the rest of the lookups. */
+  scribes: { id: string; name: string; siteIds: string[]; active: boolean; phone?: string | null }[];
 }
 
 export const GenerateResult = z.object({ created: z.number(), updated: z.number(), removed: z.number() });

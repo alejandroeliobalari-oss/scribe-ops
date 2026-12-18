@@ -36,26 +36,14 @@ function PatientInfoCheck({ value }: { value: string }) {
 
 const forDay = (data: DayNotesResult | undefined, day: string) => (data?.notes ?? []).filter((n) => n.date === day);
 
-/** Under each day's header: the day's notes in one line, or a small button to add one. */
+/** Under the day's header: its notes in one line. Nothing when the day has none (CLV4). */
 export function DayNotesLine({ day, data, onOpen, className }: { day: string; data: DayNotesResult | undefined; onOpen: (day: string) => void; className?: string }) {
   const list = forDay(data, day);
   const notes = list.filter((n) => n.kind === "note");
   const logs = list.filter((n) => n.kind === "log").length;
   const dayName = formatDay(day, { weekday: "long", month: "long", day: "numeric" });
-  if (!list.length) {
-    return (
-      <button
-        type="button"
-        onClick={() => onOpen(day)}
-        title="Add a day note"
-        className={cn("text-muted-foreground hover:text-foreground inline-flex min-h-6 items-center gap-inner rounded-control text-xs pointer-coarse:min-h-touch", className)}
-      >
-        {/* Visible text first in the name (WCAG 2.5.3): "Note for Monday, January 5". */}
-        <StickyNote className="size-3.5" aria-hidden /> <span>Note</span>
-        <span className="sr-only"> for {dayName}</span>
-      </button>
-    );
-  }
+  // CLV4: nothing where there is no note; notes are added from the day's menu.
+  if (!list.length) return null;
   return (
     <button
       type="button"
