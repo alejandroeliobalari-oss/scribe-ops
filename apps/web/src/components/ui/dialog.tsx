@@ -75,7 +75,10 @@ function Dialog({ open, onOpenChange, dirty, fullScreenOnPhone, className, child
     if (open) {
       setRendered(true);
       setClosing(false);
-      if (!el.open) {
+      if (!el.matches(":modal")) {
+        // Reopened mid-exit: drop the closing copy first.
+        if (el.open) el.close();
+        el.inert = false;
         opener.current = document.activeElement;
         setChanged(false);
         setAskDiscard(false);
@@ -84,18 +87,29 @@ function Dialog({ open, onOpenChange, dirty, fullScreenOnPhone, className, child
       }
       return;
     }
-    if (!el.open) return;
-    // MOT3: play the exit, then close for real.
+    if (!el.matches(":modal")) return;
+    // Close the modal at once, so the page is usable straight away (focus, typing, tests); then
+    // MOT3: show it again as a non-modal, inert copy just long enough to play the exit.
+    el.close();
+    if (opener.current instanceof HTMLElement && opener.current.isConnected) opener.current.focus();
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) {
+      setRendered(false);
+      return;
+    }
+    el.inert = true;
+    el.show();
     setClosing(true);
-    const done = () => {
+    const t = window.setTimeout(() => {
       if (el.open) el.close();
+      el.inert = false;
       setClosing(false);
       setRendered(false);
-      if (opener.current instanceof HTMLElement && opener.current.isConnected) opener.current.focus();
+    }, EXIT_MS);
+    return () => {
+      window.clearTimeout(t);
+      el.inert = false;
     };
-    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const t = window.setTimeout(done, reduce ? 0 : EXIT_MS);
-    return () => window.clearTimeout(t);
   }, [open]);
 
   /** Every way of closing that the person didn't choose through a button goes through here. */
@@ -164,7 +178,7 @@ function Dialog({ open, onOpenChange, dirty, fullScreenOnPhone, className, child
           ? "m-0 h-dvh max-h-dvh rounded-none sm:m-auto sm:h-auto sm:max-h-[85svh] sm:max-w-lg sm:rounded-lg"
           : "rounded-sheet mx-auto mt-auto mb-0 max-h-[92svh] rounded-b-none sm:m-auto sm:max-h-[85svh] sm:max-w-lg sm:rounded-lg",
         "backdrop:bg-black/50 open:animate-in open:fade-in-0 open:slide-in-from-bottom-4 sm:open:slide-in-from-bottom-0 sm:open:zoom-in-95",
-        "data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-bottom-4 sm:data-[state=closed]:slide-out-to-bottom-0 sm:data-[state=closed]:zoom-out-95 data-[state=closed]:backdrop:opacity-0",
+        "data-[state=closed]:pointer-events-none data-[state=closed]:fixed data-[state=closed]:inset-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-bottom-4 sm:data-[state=closed]:slide-out-to-bottom-0 sm:data-[state=closed]:zoom-out-95 data-[state=closed]:backdrop:opacity-0",
         "transition-[translate] duration-base",
         className,
       )}

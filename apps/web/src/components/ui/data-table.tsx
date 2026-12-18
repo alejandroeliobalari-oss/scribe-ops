@@ -10,7 +10,8 @@ import { cn } from "@/lib/utils";
  * CMP11: one data table for every list of things (scribes, providers, people, metrics).
  * - Sticky header, sort by any column that has `sortValue` (DIR "sort by any column").
  * - Columns drop by the table's own width, lowest `priority` last, so it holds up when a side
- *   panel opens (TOK13). Under `cardBelow` px it becomes a list of cards (PHO "cards instead of
+ *   panel opens (TOK13). On a phone-sized screen (under 768px) with the table under `cardBelow` px
+ *   it becomes a list of cards (PHO "cards instead of
  *   tables on phones"): the first column is the title, the rest are label and value lines.
  * - Rows open with click, Enter or Space (`onRowClick`), and selection mode adds checkboxes.
  * - TAB4: give `rowHref` and the first column's content becomes a real link (new tab, long-press).
@@ -84,6 +85,13 @@ export function DataTable<T>({
     return () => ro.disconnect();
   }, []);
   const [sort, setSort] = React.useState(defaultSort ?? null);
+  const [narrowScreen, setNarrowScreen] = React.useState(() => window.matchMedia("(max-width: 767px)").matches);
+  React.useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const on = () => setNarrowScreen(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
 
   const sorted = React.useMemo(() => {
     const col = sort && columns.find((c) => c.id === sort.id);
@@ -100,7 +108,8 @@ export function DataTable<T>({
   }, [rows, columns, sort]);
 
   const w = width ?? 1024;
-  const cards = width != null && w < cardBelow;
+  // Cards on phone-sized screens only; on a laptop a narrow table drops columns instead.
+  const cards = width != null && w < cardBelow && narrowScreen;
   const visible = columns.filter((c) => w >= BREAK[c.priority ?? 1]);
   const sel = selection;
   const allOn = sel && sorted.length > 0 && sorted.every((r) => sel.selected.has(getRowId(r)));

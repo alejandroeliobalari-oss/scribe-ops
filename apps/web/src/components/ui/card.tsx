@@ -48,9 +48,19 @@ type HeadingLevel = 2 | 3 | 4;
  * default (cards sit under the page's h1); pass level={3} for a card inside a section with its own h2.
  */
 function CardTitle({ className, level = 2, ...props }: React.ComponentProps<"h2"> & { level?: HeadingLevel }) {
-  const H = `h${level}` as "h2";
+  // Older cards put their own heading inside the title; don't nest a second one around it.
+  const H = (hasHeading(props.children) ? "div" : `h${level}`) as "h2";
   return <H data-slot="card-title" className={cn("text-title-card col-start-1 leading-snug font-semibold", className)} {...props} />;
 }
+function hasHeading(node: React.ReactNode, depth = 0): boolean {
+  if (depth > 3) return false;
+  return React.Children.toArray(node).some(
+    (c) =>
+      React.isValidElement<{ children?: React.ReactNode }>(c) &&
+      ((typeof c.type === "string" && /^h[1-6]$/.test(c.type)) || hasHeading(c.props.children, depth + 1)),
+  );
+}
+
 function CardDescription({ className, ...props }: React.ComponentProps<"div">) {
   return <div data-slot="card-description" className={cn("text-muted-foreground col-start-1 max-w-[70ch] text-sm leading-normal", className)} {...props} />;
 }
