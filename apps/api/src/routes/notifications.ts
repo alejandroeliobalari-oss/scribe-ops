@@ -13,6 +13,7 @@
  *   POST /push/subscribe   save this device's push subscription
  *   POST /push/unsubscribe { endpoint }
  *   POST /push/test        send myself a test notification
+ *   POST /test             { title, body } send myself a sample of a notification or email (Settings "Send me a test")
  */
 import { Hono } from "hono";
 import { z } from "zod";
@@ -20,6 +21,7 @@ import { and, count, desc, eq, isNull } from "drizzle-orm";
 import {
   NotificationPrefs,
   PushSubscriptionInput,
+  patientSafe,
   type NotificationKind,
   type NotificationList,
   type NotificationPrefsView,
@@ -124,6 +126,23 @@ export const notificationRoutes = new Hono<AppEnv>()
       body: "This is a test from Roster.",
       link: "/",
       dedupeKey: `test:${Date.now()}`,
+    });
+    return c.json({ sent });
+  })
+
+  // STG9: "Send me a test" in Settings. Goes only to me, through my own channels, never to scribes.
+  .post("/test", async (c) => {
+    const { userId, orgId } = c.var.user;
+    const input = z.object({ title: patientSafe(z.string().trim().min(1).max(120)), body: patientSafe(z.string().trim().max(400)) }).parse(await c.req.json());
+    const sent = await notify(c.env, {
+      orgId,
+      to: { userIds: [userId] },
+      kind: c.var.user.role === "scribe" ? "notice" : "announcement_reminder",
+      title: `Test: ${input.title}`,
+      body: input.body || "This is a test from Roster.",
+      link: "/settings",
+      dedupeKey: `test:${userId}:${Date.now()}`,
+      noCovers: true,
     });
     return c.json({ sent });
   })

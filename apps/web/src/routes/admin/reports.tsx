@@ -45,6 +45,7 @@ import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ExportButton } from "@/features/export/export-button";
+import { Num } from "@/features/reports/chart-kit";
 import { DivisionReview } from "@/features/talent/division-review";
 import { del, get, patch, post } from "@/lib/api";
 import { useCan, useMe } from "@/lib/auth";
@@ -101,6 +102,15 @@ function useLookups() {
   const clients = useClients();
   return { sites: sites.data ?? [], providers: providers.data ?? [], divisions: divisions.data ?? [], clients: clients.data ?? [] };
 }
+
+/** DAT10: ready-made reports to start from. */
+const STARTERS: { name: string; spec: ReportSpec }[] = [
+  { name: "Coverage by client, last month", spec: { ...DEFAULT_REPORT_SPEC, groupBy: "client", measures: ["shifts", "covered", "coverage"], range: { preset: "last_month", from: null, to: null } } },
+  { name: "Open shifts by site, next 14 days", spec: { ...DEFAULT_REPORT_SPEC, groupBy: "site", measures: ["shifts", "open", "coverage"], range: { preset: "next_14", from: null, to: null } } },
+  { name: "Scribe hours by Division, this month", spec: { ...DEFAULT_REPORT_SPEC, groupBy: "division", measures: ["hours", "scribes"], range: { preset: "this_month", from: null, to: null } } },
+  { name: "Call-outs by weekday, last 90 days", spec: { ...DEFAULT_REPORT_SPEC, dataset: "call_outs", groupBy: "weekday", measures: ["call_outs"], range: { preset: "last_90", from: null, to: null } } },
+  { name: "Coverage by week, this quarter vs last year", spec: { ...DEFAULT_REPORT_SPEC, groupBy: "week", measures: ["shifts", "coverage"], range: { preset: "this_quarter", from: null, to: null }, compareYearAgo: true } },
+];
 
 function ReportBuilder() {
   const saved = useSavedReports();
@@ -168,14 +178,33 @@ function ReportBuilder() {
         </CardContent>
       </Card>
 
-      <div className="min-w-0 space-y-4">
+      <div className="grid min-w-0 items-start gap-group xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-4">
         <Card>
           <CardHeader>
             <CardTitle>{fresh ? fresh.name : "New report"}</CardTitle>
-            <CardDescription>Choose what to count, how to group it and which dates. Chief Scribes see their Divisions' shifts.</CardDescription>
+            <CardDescription>Choose what to count, how to group it and which dates. The result updates as you choose. Chief Scribes see their Divisions' shifts.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid gap-stack sm:grid-cols-3">
+            {!fresh && (
+              <div className="space-y-1.5">
+                <h3 className="text-sm font-semibold">Start from a ready-made report</h3>
+                <div className="flex flex-wrap gap-inner" role="group" aria-label="Ready-made reports">
+                  {STARTERS.map((st) => (
+                    <button
+                      key={st.name}
+                      type="button"
+                      onClick={() => (setSpec(st.spec), setName(st.name))}
+                      aria-pressed={name === st.name}
+                      className="text-muted-foreground hover:bg-accent hover:text-foreground aria-pressed:selected rounded-pill min-h-8 border px-3 text-xs font-medium aria-pressed:border-transparent pointer-coarse:min-h-touch"
+                    >
+                      {st.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="grid gap-stack sm:grid-cols-3 xl:grid-cols-1">
               <Field label="Data" id="rb-dataset">
                 <NativeSelect
                   id="rb-dataset"
@@ -242,7 +271,7 @@ function ReportBuilder() {
               </div>
             </fieldset>
 
-            <fieldset className="grid gap-stack sm:grid-cols-2 lg:grid-cols-4">
+            <fieldset className="grid gap-stack sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-2">
               <legend className="mb-1.5 text-sm font-medium">Only include</legend>
               <OneOf label="Division" value={spec.filters.divisionIds[0]} items={L.divisions} onChange={(v) => setFilter({ divisionIds: v ? [v] : [] })} />
               <OneOf label="Client" value={spec.filters.clientIds[0]} items={L.clients} onChange={(v) => setFilter({ clientIds: v ? [v] : [] })} />
@@ -339,7 +368,9 @@ function ReportBuilder() {
           </Card>
         )}
 
-        <Card className="pb-0">
+        </div>
+        <div className="min-w-0 xl:sticky xl:top-4">
+        <Card className="pb-0" aria-live="polite">
           <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-stack">
             <div className="space-y-1">
               <CardTitle>{name.trim() || "Results"}</CardTitle>
@@ -371,7 +402,7 @@ function ReportBuilder() {
                       <TableRow key={i} className={cn(row[0] === "Total" && i === r.rows.length - 1 && "font-medium")}>
                         {row.map((v, j) => (
                           <TableCell key={j} className={cn(j === 0 ? "pl-5" : "text-right tabular-nums", j === row.length - 1 && "pr-5")}>
-                            {v === null ? "—" : String(v)}
+                            {j === 0 ? (v === null ? "–" : String(v)) : <Num value={v as number | string | null} />}
                           </TableCell>
                         ))}
                       </TableRow>
@@ -382,6 +413,7 @@ function ReportBuilder() {
             )}
           </CardContent>
         </Card>
+        </div>
       </div>
     </div>
   );

@@ -570,12 +570,15 @@ export interface DayNotesResult {
 
 export const CALENDAR_SHORTCUTS: { keys: string; does: string }[] = [
   { keys: "N", does: "New shift on the day shown" },
-  { keys: "← →", does: "Previous or next week (or day)" },
+  { keys: "← →", does: "Previous or next week (or day), when no shift has focus" },
   { keys: "T", does: "Go to today" },
-  { keys: "W / D / L", does: "Week, Day or Timeline view" },
-  { keys: "A", does: "Assign the shift that has focus (Tab to a shift first)" },
+  { keys: "D / W / M / L / Y", does: "Day, Week, Month, Timeline or Year view" },
+  { keys: "Arrows", does: "Move between shifts once one has focus (Tab to a shift first)" },
+  { keys: "Enter", does: "Open the shift that has focus" },
+  { keys: "A", does: "Assign the shift that has focus" },
+  { keys: "M", does: "Pick up the shift that has focus to move it: arrows choose the day, Enter drops, Esc cancels" },
   { keys: "O", does: "Show only open shifts, or all again" },
-  { keys: "S", does: "Start or stop selecting shifts" },
+  { keys: "S", does: "Start or stop selecting shifts (Shift-click selects a range)" },
   { keys: "Esc", does: "Stop selecting" },
   { keys: "?", does: "Show these shortcuts" },
 ];
