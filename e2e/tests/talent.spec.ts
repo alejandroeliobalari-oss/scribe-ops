@@ -49,7 +49,7 @@ test("managers plan hiring, log quality and coaching, and set up trainers", asyn
   await page.getByLabel("Score (optional) 0 to 100").fill("84");
   await page.getByLabel("Short note (optional)").fill("Review of systems missed twice; strong HPI");
   await shot(page, "qaa-eval-form");
-  await page.getByRole("button", { name: "Save eval" }).click();
+  await page.getByLabel("New QAA eval").getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("3 deficiencies").first()).toBeVisible();
   await expect(page.getByText("Below target")).toBeVisible();
   await page.getByLabel("New goal").fill("Close every chart before leaving the clinic");

@@ -21,7 +21,7 @@ test("Command bar offers to propose a change, and rules can be added", async ({ 
 
   // Automation rules in Settings.
   await page.goto("/settings?page=automation");
-  await page.getByLabel("When this happens").selectOption({ label: "A scribe goes On Probation" });
+  await page.getByLabel("When this happens").selectOption({ label: "A scribe goes on probation" });
   await page.getByLabel("Then do this").selectOption({ label: "Notify their Chief Scribe" });
   await page.getByRole("button", { name: "Add rule" }).click();
   const rules = page.getByRole("list", { name: "Rules" });

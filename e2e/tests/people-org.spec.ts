@@ -29,7 +29,7 @@ test("scribes: editor in sections with a pinned Save, quick add warns about dupl
   await dialog.getByLabel("Name").fill("Robin Ortiz");
   await dialog.getByLabel("Work email (sign-in)").fill("robin.ortiz@scribeamerica.com");
   await expectAccessible(page);
-  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  await dialog.getByRole("button", { name: "Add scribe", exact: true }).click();
   await expect(page.getByRole("region", { name: "Edit Robin Ortiz" })).toBeVisible();
 });
 
