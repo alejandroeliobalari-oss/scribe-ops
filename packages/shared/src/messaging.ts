@@ -129,6 +129,7 @@ export const NOTIFICATION_KIND_LABELS: Partial<Record<NotificationKind, string>>
   exit_survey: "Exit survey",
   portal_feedback: "Feedback from scribes",
   stale_requests: "Requests waiting over 2 days",
+  task_age: "Tasks open over 24 hours",
   unusual_pattern: "Unusual call-out or lateness patterns",
   mention: "Someone @mentioned me",
 };
@@ -169,6 +170,7 @@ export const MANAGER_KINDS: NotificationKind[] = [
   "chat_message",
   "portal_feedback",
   "stale_requests",
+  "task_age",
   "unusual_pattern",
   "mention",
 ];

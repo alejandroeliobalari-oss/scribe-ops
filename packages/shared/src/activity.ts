@@ -227,6 +227,8 @@ export const NOTIFICATION_KINDS = [
   // AI, automation and manager messaging (round two, workstream 7, docs/adr/0031)
   /** Requests waiting over 48 hours: to their owner, then senior roles (AI1). */
   "stale_requests",
+  /** An open Task passed 24 hours: to its owner, once (packages/shared/src/task-age.ts). */
+  "task_age",
   /** Call-out rate or lateness jumped at a Site or for a Scribe (AI4). */
   "unusual_pattern",
   /** Someone @mentioned this manager in a Shift Comment, Task or Chat (COM5). */

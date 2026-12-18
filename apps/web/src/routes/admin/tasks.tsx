@@ -2,18 +2,20 @@
  * Tasks (owned by workstream: AI assistant): the Admin's to-dos, by hand or from approved Suggestions.
  * Round 3 (W5): each row shows where it came from, a due chip (Today, Tomorrow, Overdue 2 days:
  * FLO8) and Done and Snooze without opening it (CVG17). Snooze moves the due date to tomorrow.
+ * Task age: each open Task shows how long it has been open, live, and warns at 24 and 48 hours
+ * (packages/shared/src/task-age.ts). Done Tasks show how long they took.
  */
 import { patientInfoMessage } from "@/lib/patient-info";
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { MENTION_HINT, useMentionPicker } from "@/features/manager-ai/mention-picker";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { AlarmClock, Check, CheckSquare, ExternalLink, Hand, Mail, MessageCircle, MessageSquarePlus, MessagesSquare, RotateCcw, Trash2, X } from "lucide-react";
+import { AlarmClock, ArrowUpNarrowWide, Check, CheckSquare, ExternalLink, Hand, Hourglass, Mail, MessageCircle, MessageSquarePlus, MessagesSquare, RotateCcw, Trash2, X } from "lucide-react";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { useConfirm } from "@/components/confirm";
 import { useToast } from "@/components/toast";
 import { Tabs, TabsCount, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Label } from "@/components/ui/label";
-import type { TaskView } from "@scribe-ops/shared";
+import { durationLabel, taskAge, TASK_LATE_HOURS, TASK_WARN_HOURS, type TaskView } from "@scribe-ops/shared";
 import { PageHeader } from "@/components/placeholder-page";
 import { NoPatientInfo } from "@/components/no-patient-info";
 import { Badge } from "@/components/ui/badge";
@@ -49,6 +51,31 @@ export function dueChip(due: string, today = todayIso()): { label: string; varia
   const date = new Date(`${due}T12:00:00Z`);
   const opts: Intl.DateTimeFormatOptions = d < 7 ? { weekday: "long", timeZone: "UTC" } : { month: "short", day: "numeric", timeZone: "UTC" };
   return { label: `Due ${date.toLocaleDateString("en-US", opts)}`, variant: "outline" };
+}
+
+/** The clock, ticking every 30 seconds, so open Tasks' ages run live. */
+function useNow(everyMs = 30_000) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), everyMs);
+    return () => clearInterval(t);
+  }, [everyMs]);
+  return now;
+}
+
+/** "Open 5 h", then amber "Open 1 day 3 h · over 24 hours" and red "Open 2 days · over 48 hours". */
+export function ageChip(t: Pick<TaskView, "createdAt" | "dueDate">, now: number, today = todayIso()) {
+  const age = taskAge(t.createdAt, new Date(now), t.dueDate, today);
+  const warn = age.level === 2 ? ` · over ${TASK_LATE_HOURS} hours` : age.level === 1 ? ` · over ${TASK_WARN_HOURS} hours` : "";
+  const variant = age.level === 2 ? ("callout" as const) : age.level === 1 ? ("attention" as const) : ("outline" as const);
+  return { level: age.level, label: `${age.label}${warn}`, variant };
+}
+
+/** "2 tasks open over 48 hours and 1 over 24 hours", "1 task open over 24 hours". */
+export function ageSummary(late: number, warn: number) {
+  const tasks = (n: number) => `${n} task${n === 1 ? "" : "s"} open`;
+  if (late && warn) return `${tasks(late)} over ${TASK_LATE_HOURS} hours and ${warn} over ${TASK_WARN_HOURS} hours`;
+  return late ? `${tasks(late)} over ${TASK_LATE_HOURS} hours` : `${tasks(warn)} over ${TASK_WARN_HOURS} hours`;
 }
 
 /** Where a Task came from (CVG17). */
@@ -135,7 +162,7 @@ function NewTaskForm() {
   );
 }
 
-function TaskRow({ t }: { t: TaskView }) {
+function TaskRow({ t, now }: { t: TaskView; now: number }) {
   const toast = useToast();
   const confirm = useConfirm();
   const update = useMutation({
@@ -148,6 +175,8 @@ function TaskRow({ t }: { t: TaskView }) {
   });
   const remove = useMutation({ mutationFn: () => del(`/api/tasks/${t.id}`), onSuccess: () => toast("Task deleted") });
   const due = t.status === "open" && t.dueDate ? dueChip(t.dueDate) : null;
+  const age = t.status === "open" ? ageChip(t, now) : null;
+  const took = t.status === "done" && t.completedAt ? durationLabel(Date.parse(t.completedAt) - Date.parse(t.createdAt)) : null;
   const links = [t.providerName, t.scribeName].filter(Boolean).join(" · ");
   const busy = update.isPending || snooze.isPending;
 
@@ -157,6 +186,12 @@ function TaskRow({ t }: { t: TaskView }) {
         <div className="flex flex-wrap items-center gap-stack">
           <span className={t.status === "open" ? "font-medium" : t.status === "done" ? "text-muted-foreground line-through" : "text-muted-foreground"}>{t.title}</span>
           {due && <Badge variant={due.variant}>{due.label}</Badge>}
+          {age && (
+            <Badge variant={age.variant} className={age.level ? undefined : "text-muted-foreground font-normal"} title={`Added ${new Date(t.createdAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}`}>
+              <Hourglass aria-hidden /> {age.label}
+            </Badge>
+          )}
+          {took && <span className="text-muted-foreground text-xs">Done in {took}</span>}
         </div>
         <div className="mt-1 flex flex-wrap items-center gap-inner">
           <SourceTag t={t} />
@@ -204,6 +239,15 @@ export function TasksPage() {
   const [whatsapp, setWhatsapp] = useState(false);
   const tasks = useQuery({ queryKey: liveKey("task", tab), queryFn: () => get<TaskView[]>(`/api/tasks?status=${tab}`) });
   const open = useQuery({ queryKey: liveKey("task", "open"), queryFn: () => get<TaskView[]>("/api/tasks?status=open") });
+  const now = useNow();
+  const [oldestFirst, setOldestFirst] = useState(false);
+  const rows = useMemo(
+    () => (tab === "open" && oldestFirst && tasks.data ? [...tasks.data].sort((a, b) => a.createdAt.localeCompare(b.createdAt)) : tasks.data),
+    [tab, oldestFirst, tasks.data],
+  );
+  const levels = (open.data ?? []).map((t) => ageChip(t, now).level);
+  const late = levels.filter((l) => l === 2).length;
+  const warn = levels.filter((l) => l === 1).length;
 
   return (
     <div className="space-y-4">
@@ -232,16 +276,29 @@ export function TasksPage() {
           ))}
         </TabsList>
       </Tabs>
+      {tab === "open" && !!open.data?.length && (
+        <div className="flex flex-wrap items-center gap-stack text-sm">
+          {late + warn > 0 && (
+            <p role="status" className="flex items-center gap-inner">
+              <Hourglass className={`size-4 ${late ? "text-status-callout-foreground" : "text-warning-foreground"}`} aria-hidden />
+              {ageSummary(late, warn)}
+            </p>
+          )}
+          <Button size="sm" variant={oldestFirst ? "secondary" : "ghost"} aria-pressed={oldestFirst} onClick={() => setOldestFirst((v) => !v)}>
+            <ArrowUpNarrowWide /> Oldest first
+          </Button>
+        </div>
+      )}
       <Card className="py-0" role="tabpanel" aria-label={TAB_LABEL[tab]}>
         <CardContent className="divide-y px-0">
           {tasks.isPending && <Skeleton className="m-4 h-6" />}
           {tasks.isError && <QueryError message="Couldn't load tasks." onRetry={() => tasks.refetch()} />}
-          {tasks.data?.length === 0 && (
+          {rows?.length === 0 && (
             <EmptyState icon={CheckSquare} title={tab === "open" ? "Nothing to do" : `No ${TAB_LABEL[tab].toLowerCase()} tasks`}>
               {tab === "open" ? "Add one above, or approve a task the assistant found in Review." : undefined}
             </EmptyState>
           )}
-          {tasks.data?.map((t) => <TaskRow key={t.id} t={t} />)}
+          {rows?.map((t) => <TaskRow key={t.id} t={t} now={now} />)}
         </CardContent>
       </Card>
     </div>
