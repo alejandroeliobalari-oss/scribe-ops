@@ -8,6 +8,7 @@ import { intlLocale, useLocale, useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { ShiftCard } from "./shift-card";
 import { useChatActions } from "./api";
+import { Avatar } from "./dialogs";
 
 /** Text with web links made tappable; everything else stays plain text. */
 export function MessageText({ text, className }: { text: string; className?: string }) {
@@ -53,6 +54,8 @@ export function Message({
   const canPin = !removed && channel.canModerate && !!m.body;
   const system = m.authorRole === "system";
   const mine = m.mine;
+  // CHT5: in group chats other people's runs start with their initials; yours sit on the right.
+  const gutter = !mine && channel.kind !== "direct";
 
   const remove = async () => {
     setMenu(false);
@@ -67,13 +70,14 @@ export function Message({
 
   return (
     <div className={cn("group flex flex-col", mine ? "items-end" : "items-start", showAuthor ? "mt-3" : "mt-0.5")}>
-      {showAuthor && !mine && channel.kind !== "direct" && (
-        <p className="text-muted-foreground mb-0.5 px-1 text-xs font-medium">
+      {showAuthor && gutter && (
+        <p className="text-muted-foreground mb-0.5 pl-10 text-xs font-medium">
           {system ? t("Roster") : m.authorName}
           {m.authorRole === "manager" && <span className="text-info-foreground ml-1.5">{t("Manager")}</span>}
         </p>
       )}
-      <div className={cn("flex max-w-[85%] items-end gap-inner", mine && "flex-row-reverse")}>
+      <div className={cn("flex max-w-[85%] items-end gap-inner md:max-w-[75%]", mine && "flex-row-reverse")}>
+        {gutter && (showAuthor ? <Avatar name={system ? "Roster" : m.authorName} className="mb-5 size-8" /> : <span aria-hidden className="w-8 shrink-0" />)}
         <div className="min-w-0">
           {removed ? (
             <p className="text-muted-foreground rounded-sheet border border-dashed px-3 py-1.5 text-sm italic">
