@@ -97,7 +97,7 @@ function ToastItem({ toast: t, onDismiss }: { toast: Toast; onDismiss: () => voi
             t.action!.onClick();
             onDismiss();
           }}
-          className="text-primary hover:bg-accent pointer-coarse:h-11 inline-flex h-8 shrink-0 items-center rounded-md px-2.5 text-sm font-semibold"
+          className="text-link hover:bg-accent pointer-coarse:h-11 inline-flex h-8 shrink-0 items-center rounded-md px-2.5 text-sm font-semibold"
         >
           {t.action.label}
         </button>

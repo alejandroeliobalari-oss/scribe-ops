@@ -29,7 +29,7 @@ export function Tooltip({
   side?: "top" | "bottom";
 }) {
   const id = React.useId();
-  const tip = React.useRef<HTMLDivElement>(null);
+  const tip = React.useRef<HTMLSpanElement>(null);
   const anchor = React.useRef<HTMLElement | null>(null);
   const timer = React.useRef(0);
   const open = React.useCallback(
@@ -92,9 +92,9 @@ export function Tooltip({
   return (
     <>
       {trigger}
-      <div ref={tip} id={id} role="tooltip" popover="manual" className={bubble}>
+      <span ref={tip} id={id} role="tooltip" popover="manual" className={bubble}>
         {content}
-      </div>
+      </span>
     </>
   );
 }

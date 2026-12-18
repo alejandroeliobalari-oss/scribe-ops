@@ -42,7 +42,7 @@ export function Fab({
       onClick={onClick}
       aria-label={label}
       className={cn(
-        "bg-brand shadow-modal z-sticky fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] inline-flex size-14 items-center justify-center rounded-2xl text-white transition-transform active:scale-95 md:hidden",
+        "bg-brand shadow-modal z-sticky fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] inline-flex size-14 items-center justify-center rounded-2xl text-brand-foreground transition-transform active:scale-95 md:hidden",
         className,
       )}
     >

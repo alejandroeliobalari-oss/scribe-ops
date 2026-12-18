@@ -101,9 +101,9 @@ function ChannelList({ variant, activeId }: { variant: Variant; activeId?: strin
   const manager = me.role !== "scribe";
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-stack">
+      <div className="flex flex-wrap items-center justify-between gap-stack">
         <h1 className="text-title-page font-semibold">{t("Chat")}</h1>
-        <div className="flex items-center gap-inner">
+        <div className="flex flex-wrap items-center gap-inner">
           <Button size="icon-sm" variant="ghost" aria-label={t("Snooze all chats")} title={t("Snooze all chats")} aria-haspopup="dialog" onClick={() => setSnoozeAll(true)} disabled={!channels.data?.length}>
             <BellOff />
           </Button>

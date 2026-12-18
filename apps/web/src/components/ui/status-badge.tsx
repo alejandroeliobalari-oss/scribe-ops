@@ -60,7 +60,7 @@ export function CountBadge({
         "rounded-pill inline-flex h-5 min-w-5 items-center justify-center px-1.5 text-xs font-semibold tabular-nums",
         tone === "neutral" && "bg-foreground/8 text-foreground",
         tone === "attention" && "bg-warning/20 text-warning-foreground",
-        tone === "brand" && "bg-brand text-white",
+        tone === "brand" && "bg-brand text-brand-foreground",
         className,
       )}
     >
