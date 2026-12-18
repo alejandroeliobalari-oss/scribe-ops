@@ -1,37 +1,108 @@
 /**
- * Today (MET1, docs/adr/0031): what needs a manager today, for the Divisions they look after:
- * call-outs, who hasn't clocked in, open shifts in the next 48 hours, approvals waiting, requests
- * waiting over 2 days, day notes, unusual patterns and @mentions. A manager can make it their start page.
+ * Today (MET1, docs/adr/0031): what needs a manager today, for the Divisions they look after.
+ * UI round 3 (W4): a sentence with the answer first (TDY2), cards that hold something at full size
+ * and the clear ones folded into one row (TDY1), acting from the card (TDY4), headings that open the
+ * full list (TDY6), cards each person can hide and reorder (TDY7), Division chips (TDY8), Tomorrow
+ * after 3 pm (TDY9), a wall display (TAB9) and a skeleton per card (PRF8). The date follows the
+ * organization's time zone, like the Calendar (TDY3).
  */
-import { Link } from "react-router";
-import { AtSign, CalendarX, Clock, Hourglass, Inbox, Megaphone, NotebookPen, TrendingUp, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router";
+import { ArrowRight, AtSign, CalendarX, CheckCircle2, Clock, Hourglass, Inbox, Megaphone, Monitor, NotebookPen, SlidersHorizontal, TrendingUp, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import type { TodayRow } from "@scribe-ops/shared";
+import { orgZoneNote, type TodayRow, type TodayView } from "@scribe-ops/shared";
 import { PageHeader } from "@/components/placeholder-page";
 import { QueryError } from "@/components/empty-state";
 import { timeAgo } from "@/components/assistant/api";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CountBadge } from "@/components/ui/status-badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Switch } from "@/components/ui/switch";
-import { useToast } from "@/components/toast";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { AskRoster } from "@/features/manager-ai/ask-roster";
-import { useDismissUnusual, useStartPage, useToday } from "@/features/manager-ai/api";
+import { useDismissUnusual, useToday } from "@/features/manager-ai/api";
+import { TODAY_CARD_TITLE, todaySentence, useTodayLayout, type TodayCardId } from "@/features/manager-ai/today-layout";
+import { CustomizeTodayDialog } from "@/features/manager-ai/today-customize";
+import { ApprovalsCard, OpenSoonRows } from "@/features/manager-ai/today-actions";
+import { TomorrowCard, useAfternoon } from "@/features/manager-ai/today-tomorrow";
+import { WallDisplay } from "@/features/manager-ai/today-wall";
+import { browserTimeZone } from "@/features/calendar/lib";
 
-function Section({ id, title, icon: Icon, count, empty, children }: { id: string; title: string; icon: LucideIcon; count: number; empty: string; children: React.ReactNode }) {
+const ICON: Record<TodayCardId, LucideIcon> = {
+  callouts: CalendarX,
+  clock: Clock,
+  open: Megaphone,
+  approvals: Inbox,
+  stale: Hourglass,
+  notes: NotebookPen,
+  unusual: TrendingUp,
+  mentions: AtSign,
+};
+
+/** Where each card's heading goes (TDY6): the full list, with the same Division when one is chosen. */
+function cardLink(id: TodayCardId, t: TodayView): string | null {
+  const day = `/?view=day&date=${t.date}`;
+  switch (id) {
+    case "callouts":
+      return "/coverage";
+    case "clock":
+      return `/attendance`;
+    case "open":
+      return "/?scribe=open";
+    case "approvals":
+      return "/approvals";
+    case "stale":
+      return "/approvals";
+    case "notes":
+      return day;
+    case "unusual":
+      return "/metrics";
+    case "mentions":
+      return null;
+  }
+}
+
+function countOf(id: TodayCardId, t: TodayView): number {
+  switch (id) {
+    case "callouts":
+      return t.callOuts.length;
+    case "clock":
+      return t.notClockedIn.length;
+    case "open":
+      return t.openSoon.length;
+    case "approvals":
+      return t.approvals.reduce((n, a) => n + a.count, 0);
+    case "stale":
+      return t.stale.length;
+    case "notes":
+      return t.dayNotes.length;
+    case "unusual":
+      return t.unusual.length;
+    case "mentions":
+      return t.mentions.length;
+  }
+}
+
+function Section({ id, title, icon: Icon, count, to, children }: { id: string; title: string; icon: LucideIcon; count: number; to: string | null; children: React.ReactNode }) {
   return (
     <Card aria-labelledby={id} role="region">
       <CardHeader className="pb-0">
         <CardTitle className="flex items-center gap-stack text-sm">
           <Icon className="text-muted-foreground size-4" aria-hidden />
           <h2 id={id} className="font-semibold">
-            {title}
+            {to ? (
+              <Link to={to} className="group inline-flex items-center gap-inner hover:underline">
+                {title}
+                <ArrowRight className="text-muted-foreground size-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden />
+              </Link>
+            ) : (
+              title
+            )}
           </h2>
-          {count > 0 && <Badge variant="secondary">{count}</Badge>}
+          <CountBadge count={count} tone="attention" className="ml-auto" />
         </CardTitle>
       </CardHeader>
-      <CardContent>{count ? children : <p className="text-sm">{empty}</p>}</CardContent>
+      <CardContent>{children}</CardContent>
     </Card>
   );
 }
@@ -55,115 +126,220 @@ function Rows({ rows, label }: { rows: TodayRow[]; label: string }) {
   );
 }
 
+function CardBody({ id, t, onDismiss }: { id: TodayCardId; t: TodayView; onDismiss: (id: string) => void }) {
+  const label = TODAY_CARD_TITLE[id];
+  switch (id) {
+    case "callouts":
+      return <Rows rows={t.callOuts} label={label} />;
+    case "clock":
+      return <Rows rows={t.notClockedIn} label={label} />;
+    case "open":
+      return <OpenSoonRows rows={t.openSoon} label={label} />;
+    case "approvals":
+      return <ApprovalsCard kinds={t.approvals} label={label} division={t.division} />;
+    case "stale":
+      return (
+        <ul className="divide-y text-sm" aria-label={label}>
+          {t.stale.map((s) => (
+            <li key={s.key} className="py-row first:pt-0 last:pb-0">
+              <Link to={s.link} className="font-medium hover:underline">
+                {s.title}
+              </Link>
+              <p className="text-muted-foreground text-xs">
+                Waiting {s.waited}
+                {s.stage === 2 ? " · senior managers told" : ""}
+              </p>
+            </li>
+          ))}
+        </ul>
+      );
+    case "notes":
+      return <Rows rows={t.dayNotes} label={label} />;
+    case "unusual":
+      return (
+        <ul className="divide-y text-sm" aria-label={label}>
+          {t.unusual.map((u) => (
+            <li key={u.id} className="flex items-start gap-stack py-row first:pt-0 last:pb-0">
+              <div className="min-w-0 flex-1">
+                <Link to={u.link} className="font-medium hover:underline">
+                  {u.subjectName}
+                </Link>
+                <p className="text-muted-foreground text-xs">{u.sentence}</p>
+              </div>
+              <Button type="button" variant="ghost" size="icon-sm" aria-label={`Dismiss: ${u.sentence}`} onClick={() => onDismiss(u.id)}>
+                <X />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      );
+    case "mentions":
+      return (
+        <ul className="divide-y text-sm" aria-label={label}>
+          {t.mentions.map((m) => (
+            <li key={m.id} className="py-row first:pt-0 last:pb-0">
+              <Link to={m.link} className="font-medium hover:underline">
+                {m.byName} · {m.where === "chat" ? "Chat" : m.where === "task" ? "Task" : "Shift comment"}
+              </Link>
+              <p className="text-muted-foreground text-xs break-words">
+                {m.excerpt} · {timeAgo(m.createdAt)}
+              </p>
+            </li>
+          ))}
+        </ul>
+      );
+  }
+}
+
 export function TodayPage() {
-  const today = useToday();
-  const startPage = useStartPage();
+  const [params, setParams] = useSearchParams();
+  const division = params.get("division");
+  const wall = params.get("wall") === "1";
+  const today = useToday(division, wall ? 30_000 : 60_000);
   const dismiss = useDismissUnusual();
-  const toast = useToast();
+  const [layout, setLayout] = useTodayLayout();
+  const [customizing, setCustomizing] = useState(false);
+  const afternoon = useAfternoon();
   const t = today.data;
+  const zoneNote = orgZoneNote(browserTimeZone());
+  const setParam = (k: string, v: string | null) => {
+    const p = new URLSearchParams(params);
+    if (v) p.set(k, v);
+    else p.delete(k);
+    setParams(p, { replace: true });
+  };
+
+  // A stale ?division= (no longer one of theirs) falls back to all quietly.
+  useEffect(() => {
+    if (t && division && t.division === null) setParam("division", null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [t, division]);
+
+  const visible = layout.order.filter((id) => !layout.hidden.includes(id));
+  const busy = t ? visible.filter((id) => countOf(id, t) > 0) : [];
+  const clear = t ? visible.filter((id) => countOf(id, t) === 0) : [];
+  const sentence = t
+    ? todaySentence({
+        callOuts: t.callOuts.length,
+        notClockedIn: t.notClockedIn.length,
+        openSoon: t.openSoon.length,
+        approvals: countOf("approvals", t),
+        stale: t.stale.length,
+      })
+    : null;
+
+  if (wall) return <WallDisplay today={today.data} sentence={sentence} zoneNote={zoneNote} onExit={() => setParam("wall", null)} />;
+
   return (
     <div className="space-y-5">
       <PageHeader
         title="Today"
-        description={t ? `${t.dateLabel}. What needs you today, for the divisions you look after.` : "What needs you today, for the divisions you look after."}
+        description={
+          <>
+            {t ? `${t.dateLabel}. ` : ""}What needs you, for the divisions you look after.
+            {zoneNote && <span className="text-muted-foreground block text-xs">{zoneNote}</span>}
+          </>
+        }
         actions={
-          t && (
-            <label className="flex items-center gap-stack text-sm">
-              <Switch
-                checked={t.startPage === "today"}
-                disabled={startPage.isPending}
-                onCheckedChange={(on) =>
-                  startPage.mutate(on ? "today" : "calendar", { onSuccess: () => toast(on ? "Roster now opens on Today." : "Roster now opens on the Calendar.") })
-                }
-              />
-              Open Roster on Today
-            </label>
-          )
+          <div className="flex items-center gap-inner">
+            <Button variant="outline" size="sm" onClick={() => setCustomizing(true)}>
+              <SlidersHorizontal /> Customize
+            </Button>
+            <Button variant="outline" size="sm" className="max-md:hidden" onClick={() => setParam("wall", "1")}>
+              <Monitor /> Wall display
+            </Button>
+          </div>
         }
       />
+
+      {t && t.divisions.length > 0 && (
+        <ToggleGroup variant="pills" aria-label="Division" className="-mt-2">
+          <ToggleGroupItem pressed={!division} onClick={() => setParam("division", null)}>
+            All divisions
+          </ToggleGroupItem>
+          {t.divisions.map((d) => (
+            <ToggleGroupItem key={d.id} pressed={division === d.id} onClick={() => setParam("division", d.id)}>
+              {d.name}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      )}
+
+      {sentence ? (
+        <p className="text-title-section font-semibold text-balance" aria-live="polite">
+          {sentence}
+        </p>
+      ) : (
+        !today.isError && <Skeleton className="h-7 w-2/3" />
+      )}
+
       <AskRoster />
+
       {today.isError ? (
         <QueryError onRetry={() => today.refetch()} />
       ) : !t ? (
-        <div className="grid gap-group md:grid-cols-2">
-          {Array.from({ length: 4 }, (_, i) => (
-            <Skeleton key={i} className="h-36" />
+        // PRF8: a skeleton in each card's place, so the page has its shape at once.
+        <div className="grid gap-group md:grid-cols-2" aria-busy>
+          {visible.slice(0, 4).map((id) => (
+            <Card key={id} aria-hidden>
+              <CardHeader className="pb-0">
+                <CardTitle className="text-sm">{TODAY_CARD_TITLE[id]}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <Skeleton className="h-4 w-3/4" />
+                <Skeleton className="h-4 w-1/2" />
+              </CardContent>
+            </Card>
           ))}
         </div>
       ) : (
-        <div className="grid items-start gap-group md:grid-cols-2">
-          <Section id="today-callouts" title="Call-outs today" icon={CalendarX} count={t.callOuts.length} empty="No call-outs today.">
-            <Rows rows={t.callOuts} label="Call-outs today" />
-          </Section>
-          <Section id="today-clock" title="Not clocked in" icon={Clock} count={t.notClockedIn.length} empty="Everyone whose shift started has clocked in.">
-            <Rows rows={t.notClockedIn} label="Not clocked in" />
-          </Section>
-          <Section id="today-open" title="Open in the next 48 hours" icon={Megaphone} count={t.openSoon.length} empty="No open shifts in the next 48 hours.">
-            <Rows rows={t.openSoon} label="Open in the next 48 hours" />
-          </Section>
-          <Section id="today-approvals" title="Waiting for approval" icon={Inbox} count={t.approvals.reduce((n, a) => n + a.count, 0)} empty="Nothing is waiting for you to approve.">
-            <ul className="divide-y text-sm" aria-label="Waiting for approval">
-              {t.approvals.map((a) => (
-                <li key={a.key} className="flex items-center justify-between py-row first:pt-0 last:pb-0">
-                  <Link to={a.link} className="font-medium hover:underline">
-                    {a.label}
-                  </Link>
-                  <Badge variant="secondary">{a.count}</Badge>
-                </li>
+        <>
+          {busy.length > 0 && (
+            <div className="grid items-start gap-group md:grid-cols-2">
+              {busy.map((id) => (
+                <Section key={id} id={`today-${id}`} title={TODAY_CARD_TITLE[id]} icon={ICON[id]} count={countOf(id, t)} to={cardLink(id, t)}>
+                  <CardBody id={id} t={t} onDismiss={(uid) => dismiss.mutate(uid)} />
+                </Section>
               ))}
-            </ul>
-          </Section>
-          <Section id="today-stale" title="Waiting over 2 days" icon={Hourglass} count={t.stale.length} empty="Nothing has waited over 2 days.">
-            <ul className="divide-y text-sm" aria-label="Waiting over 2 days">
-              {t.stale.map((s) => (
-                <li key={s.key} className="py-row first:pt-0 last:pb-0">
-                  <Link to={s.link} className="font-medium hover:underline">
-                    {s.title}
-                  </Link>
-                  <p className="text-muted-foreground text-xs">
-                    Waiting {s.waited}
-                    {s.stage === 2 ? " · senior managers told" : ""}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </Section>
-          <Section id="today-notes" title="Day notes and ops log" icon={NotebookPen} count={t.dayNotes.length} empty="No notes for today. Add one on the Calendar's day view.">
-            <Rows rows={t.dayNotes} label="Day notes and ops log" />
-          </Section>
-          <Section id="today-unusual" title="Unusual patterns" icon={TrendingUp} count={t.unusual.length} empty="No unusual call-out or lateness patterns in the last two weeks.">
-            <ul className="divide-y text-sm" aria-label="Unusual patterns">
-              {t.unusual.map((u) => (
-                <li key={u.id} className="flex items-start gap-stack py-row first:pt-0 last:pb-0">
-                  <div className="min-w-0 flex-1">
-                    <Link to={u.link} className="font-medium hover:underline">
-                      {u.subjectName}
-                    </Link>
-                    <p className="text-muted-foreground text-xs">{u.sentence}</p>
-                  </div>
-                  <Button type="button" variant="ghost" size="icon-sm" aria-label={`Dismiss: ${u.sentence}`} onClick={() => dismiss.mutate(u.id)}>
-                    <X />
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          </Section>
-          <Section id="today-mentions" title="Mentions" icon={AtSign} count={t.mentions.length} empty="Nobody has @mentioned you this week.">
-            <ul className="divide-y text-sm" aria-label="Mentions">
-              {t.mentions.map((m) => (
-                <li key={m.id} className="py-row first:pt-0 last:pb-0">
-                  <Link to={m.link} className="font-medium hover:underline">
-                    {m.byName} · {m.where === "chat" ? "Chat" : m.where === "task" ? "Task" : "Shift comment"}
-                  </Link>
-                  <p className="text-muted-foreground text-xs break-words">
-                    {m.excerpt} · {timeAgo(m.createdAt)}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </Section>
-        </div>
+            </div>
+          )}
+          {clear.length > 0 && (
+            <section aria-labelledby="today-clear" className="bg-card flex flex-wrap items-start gap-x-stack gap-y-inner rounded-card border px-4 py-3 text-sm">
+              <h2 id="today-clear" className="text-success inline-flex items-center gap-inner font-semibold">
+                <CheckCircle2 className="size-4" aria-hidden /> All clear
+              </h2>
+              <ul className="text-muted-foreground flex min-w-0 flex-1 flex-wrap gap-x-stack gap-y-inner" aria-label="Nothing waiting">
+                {clear.map((id) => {
+                  const to = cardLink(id, t);
+                  return (
+                    <li key={id}>
+                      {to ? (
+                        <Link to={to} className="hover:text-foreground hover:underline">
+                          {TODAY_CARD_TITLE[id]}
+                        </Link>
+                      ) : (
+                        TODAY_CARD_TITLE[id]
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
+        </>
       )}
+
+      {afternoon && t && <TomorrowCard today={t.date} />}
+
+      <p className="text-muted-foreground text-sm">
+        Leaving soon and last-day requests are on{" "}
+        <Link to="/people#leaving" className="text-link hover:underline">
+          People
+        </Link>
+        .
+      </p>
+
+      <CustomizeTodayDialog open={customizing} layout={layout} onSave={setLayout} onClose={() => setCustomizing(false)} />
     </div>
   );
 }
