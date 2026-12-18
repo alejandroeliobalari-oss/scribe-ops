@@ -87,7 +87,8 @@ export function PortalShell() {
     if (getLocale() !== "en") setLocale("en");
   }, []);
   const tab = TABS.find((x) => inTab(x, pathname));
-  const sub = tab ? SUB_NAV[tab.to] : undefined;
+  // An open conversation fills the window (chat's own layout), so it goes without the sub-tabs.
+  const sub = tab && !pathname.startsWith("/chat/") ? SUB_NAV[tab.to] : undefined;
   // The schedule gets two columns on a computer (PRT20); other pages stay one readable column.
   const wide = pathname === "/";
 
