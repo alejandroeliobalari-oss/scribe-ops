@@ -82,6 +82,8 @@ test("Explain this shift, and add a ready-made rule", async ({ page }) => {
   const rules = page.getByRole("list", { name: "Rules" });
   await expect(rules.getByText("When a scribe hasn't clocked in to a shift that started, notify their Chief Scribe.")).toBeVisible();
   await expect(templates.getByRole("button", { name: "Add ready-made rule: Chase missed clock-ins" })).toHaveCount(0);
+  // Let the "rule added" toast finish fading in, so the contrast check sees its final colours.
+  await page.locator("[data-tone]").evaluateAll((els) => Promise.all(els.flatMap((e) => e.getAnimations()).map((a) => a.finished)));
   await expectAccessible(page);
   await rules
     .getByRole("listitem")
