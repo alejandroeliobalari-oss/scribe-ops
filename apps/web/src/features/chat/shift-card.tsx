@@ -28,8 +28,8 @@ export function ShiftCard({ shift: s, scribe }: { shift: ChatShiftCard; scribe: 
   return (
     <div className={cn("bg-card text-card-foreground w-full max-w-sm rounded-card border p-3", !live && "opacity-75")}>
       <div className="flex items-center gap-inner text-xs font-medium">
-        <Megaphone className={cn("size-3.5", live ? "text-primary" : "text-muted-foreground")} aria-hidden />
-        <span className={live ? "text-primary" : "text-muted-foreground"}>{t(STATE_LABEL[s.state])}</span>
+        <Megaphone className={cn("size-3.5", live ? "text-link" : "text-muted-foreground")} aria-hidden />
+        <span className={live ? "text-link" : "text-muted-foreground"}>{t(STATE_LABEL[s.state])}</span>
         {s.postedByName && live && <span className="text-muted-foreground">· {t("by {name}", { name: s.postedByName })}</span>}
       </div>
       <p className="mt-1 text-sm font-semibold tabular-nums">{fmtShiftWhen(locale, s)}</p>
@@ -57,7 +57,7 @@ export function ShiftCard({ shift: s, scribe }: { shift: ChatShiftCard; scribe: 
           ) : scribe ? (
             <ScribeAction id={s.id} />
           ) : (
-            <Link to={`/open-shifts`} className="text-primary text-sm font-medium underline-offset-4 hover:underline">
+            <Link to={`/open-shifts`} className="text-link text-sm font-medium underline-offset-4 hover:underline">
               {t("See in Open Shifts")}
             </Link>
           )}

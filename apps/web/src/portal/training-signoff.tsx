@@ -31,7 +31,7 @@ function SignoffItem({ s }: { s: SignoffView }) {
   const save = useAct(() => api(`/api/portal/training/${s.shiftId}`, { method: "PUT", body: JSON.stringify({ checked, note: note.trim() || undefined }) }), ["shift"]);
   const day = new Date(s.startsAt).toLocaleDateString("en-CA", { timeZone: s.timezone });
   return (
-    <li className="space-y-2 py-3">
+    <li className="space-y-2 py-row">
       <div className="text-sm">
         <span className="font-medium">{s.traineeName}</span>
         <span className="text-muted-foreground">
@@ -100,7 +100,7 @@ export function TrainingSignoffSection() {
           {q.data.signed.length > 0 && (
             <ul className="divide-y border-t text-sm">
               {q.data.signed.map((s) => (
-                <li key={s.shiftId} className="flex items-center justify-between gap-stack py-2">
+                <li key={s.shiftId} className="flex items-center justify-between gap-stack py-row">
                   <span>
                     {s.traineeName} · {fmtDay(locale, new Date(s.startsAt).toLocaleDateString("en-CA", { timeZone: s.timezone }))}
                   </span>

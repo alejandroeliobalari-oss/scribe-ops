@@ -103,11 +103,11 @@ export function DataHealthSection() {
                             <span className="block truncate">{i.name}</span>
                             {i.detail && <span className="text-muted-foreground block truncate text-xs">{i.detail}</span>}
                           </span>
-                          <span className="text-primary shrink-0 text-xs font-medium">Fix</span>
+                          <span className="text-link shrink-0 text-xs font-medium">Fix</span>
                         </Link>
                       </li>
                     ))}
-                    {g.count > g.items.length && <li className="text-muted-foreground px-4 py-2 text-xs">And {n(g.count - g.items.length)} more. Fix these first.</li>}
+                    {g.count > g.items.length && <li className="text-muted-foreground px-4 py-row text-xs">And {n(g.count - g.items.length)} more. Fix these first.</li>}
                   </ul>
                 </details>
               </Card>
@@ -137,7 +137,7 @@ export function JobsSection() {
         <Card className="gap-0 py-0">
           <ul className="divide-y">
             {q.data!.map((j) => (
-              <li key={j.job} className="flex items-start gap-stack px-4 py-3">
+              <li key={j.job} className="flex items-start gap-stack px-4 py-row">
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium">{j.label}</span>
                   <span className="text-muted-foreground block text-xs">
@@ -176,7 +176,7 @@ export function LimitsSection() {
               {q.data!.metrics.map((m) => {
                 const pct = m.share === null ? null : Math.min(100, Math.round(m.share * 100));
                 return (
-                  <li key={m.metric} className="space-y-1.5 px-4 py-3">
+                  <li key={m.metric} className="space-y-1.5 px-4 py-row">
                     <div className="flex items-baseline justify-between gap-stack text-sm">
                       <span className="font-medium">{m.label}</span>
                       <span className={m.warn ? "text-destructive font-medium tabular-nums" : "text-muted-foreground tabular-nums"}>
@@ -220,7 +220,7 @@ function ChangeRow({ c }: { c: SettingsChangeView }) {
   const confirm = useConfirm();
   const toast = useToast();
   return (
-    <li className="space-y-1.5 px-4 py-3">
+    <li className="space-y-1.5 px-4 py-row">
       <div className="flex flex-wrap items-start justify-between gap-x-stack gap-y-inner">
         <span className="min-w-0">
           <span className="block text-sm font-medium">{c.revertOf ? `${c.areaLabel} put back` : c.areaLabel}</span>
@@ -309,7 +309,7 @@ export function AccessReviewSection() {
           <Card className="gap-0 py-0">
             <ul className="divide-y">
               {v!.people.map((p) => (
-                <li key={p.userId} className="flex flex-col gap-stack px-4 py-3 sm:flex-row sm:items-center">
+                <li key={p.userId} className="flex flex-col gap-stack px-4 py-row sm:flex-row sm:items-center">
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-medium">{p.name}</span>
                     <span className="text-muted-foreground block text-xs break-words">

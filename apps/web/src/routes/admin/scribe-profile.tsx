@@ -109,14 +109,14 @@ function Profile({ p }: { p: ScribeProfileView }) {
         <Section title="Contact">
           <dl className="divide-y">
             <Row label="Work email">
-              <a className="text-primary inline-flex max-w-full items-center gap-inner hover:underline" href={`mailto:${p.workEmail}`}>
+              <a className="text-link inline-flex max-w-full items-center gap-inner hover:underline" href={`mailto:${p.workEmail}`}>
                 <Mail className="size-3.5 shrink-0" aria-hidden /> <span className="min-w-0 break-all">{p.workEmail}</span>
               </a>
             </Row>
             <Row label="Personal email">{p.personalEmail ?? <span className="text-warning-foreground">Missing</span>}</Row>
             <Row label="Phone">
               {p.phone ? (
-                <a className="text-primary inline-flex items-center gap-inner hover:underline" href={`tel:${p.phone}`}>
+                <a className="text-link inline-flex items-center gap-inner hover:underline" href={`tel:${p.phone}`}>
                   <Phone className="size-3.5" aria-hidden /> {p.phone}
                 </a>
               ) : (

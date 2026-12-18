@@ -46,7 +46,7 @@ export function ClockCard() {
     <Card ref={card} id="clock" tabIndex={-1} className="border-brand/40 scroll-mt-20 py-0 outline-none">
       <CardContent className="space-y-3 px-4 py-3">
         <div className="flex items-center gap-stack text-sm font-semibold">
-          <Clock className="text-primary size-4" aria-hidden /> {t("Clock in and out")}
+          <Clock className="text-link size-4" aria-hidden /> {t("Clock in and out")}
         </div>
         {shifts.map((s) => (
           <ShiftClock key={s.shiftId} s={s} />

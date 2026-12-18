@@ -70,13 +70,13 @@ function HealthCard() {
         ) : (
           <ul className="divide-y">
             {q.data.map((i, n) => (
-              <li key={`${i.kind}:${i.patternId ?? i.providerId}:${n}`} className="grid gap-0.5 py-2 text-sm">
+              <li key={`${i.kind}:${i.patternId ?? i.providerId}:${n}`} className="grid gap-0.5 py-row text-sm">
                 <span className="flex flex-wrap items-center gap-inner">
                   <Badge variant={HEALTH_LABEL[i.kind].variant}>{HEALTH_LABEL[i.kind].label}</Badge>
                   <span className="min-w-0 font-medium">{i.subject}</span>
                 </span>
                 <span className="text-muted-foreground">{i.message}</span>
-                {i.kind === "leaving" && <a href="#departures" className="text-primary text-xs font-medium hover:underline">Plan a replacement</a>}
+                {i.kind === "leaving" && <a href="#departures" className="text-link text-xs font-medium hover:underline">Plan a replacement</a>}
               </li>
             ))}
           </ul>

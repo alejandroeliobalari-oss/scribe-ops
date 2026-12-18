@@ -48,7 +48,7 @@ export function DayNotesLine({ day, data, onOpen, className }: { day: string; da
         type="button"
         onClick={() => onOpen(day)}
         title="Add a day note"
-        className={cn("text-muted-foreground hover:text-foreground inline-flex items-center gap-inner rounded-control text-xs", className)}
+        className={cn("text-muted-foreground hover:text-foreground inline-flex min-h-6 items-center gap-inner rounded-control text-xs pointer-coarse:min-h-touch", className)}
       >
         {/* Visible text first in the name (WCAG 2.5.3): "Note for Monday, January 5". */}
         <StickyNote className="size-3.5" aria-hidden /> <span>Note</span>

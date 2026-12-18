@@ -276,7 +276,7 @@ export function CoachingRow({ g, showScribe = true }: { g: CoachingGoalView; sho
   const update = useAct((body: Record<string, unknown>) => patch(`/api/talent/coaching/${g.id}`, body), ["scribe"]);
   const due = g.due ? DUE_BADGE[g.due] : null;
   return (
-    <li className="flex flex-wrap items-start justify-between gap-stack py-2.5">
+    <li className="flex flex-wrap items-start justify-between gap-stack py-row">
       <div className="min-w-0 space-y-0.5">
         {showScribe && (
           <Link to={`/scribes/${g.scribeId}`} className="text-sm font-medium hover:underline">

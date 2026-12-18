@@ -47,7 +47,7 @@ export function PrePublishCheck({ through, onGo }: { through: string; onGo: () =
       )}
       {r.issues.length > 0 && (
         <details>
-          <summary className="text-primary cursor-pointer text-sm font-medium">Show each one</summary>
+          <summary className="text-link cursor-pointer text-sm font-medium">Show each one</summary>
           <ul className="mt-2 grid max-h-56 gap-inner overflow-y-auto pr-1">
             {r.issues
               .slice()

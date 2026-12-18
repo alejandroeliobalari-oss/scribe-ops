@@ -92,7 +92,7 @@ function CoverList() {
   return (
     <ul className="divide-y">
       {q.data.map((d) => (
-        <li key={d.id} className="flex items-center gap-stack py-2 text-sm">
+        <li key={d.id} className="flex items-center gap-stack py-row text-sm">
           <span className="flex-1">
             <strong>{d.to.name}</strong> covers for <strong>{d.from.name}</strong>, {formatDate(d.startsOn)} to {formatDate(d.endsOn)}
           </span>

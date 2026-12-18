@@ -68,7 +68,7 @@ function TipList({ notes }: { notes: HandoffNoteView[] }) {
   return (
     <ul className="space-y-1.5">
       {notes.map((n) => (
-        <li key={n.id} className="bg-muted/50 rounded-control px-3 py-2 text-sm">
+        <li key={n.id} className="bg-muted/50 rounded-control px-3 py-row text-sm">
           <p className="break-words whitespace-pre-line">{n.body}</p>
           <p className="text-muted-foreground mt-0.5 text-xs">
             {n.mine ? "You" : n.authorName}
@@ -117,7 +117,7 @@ export function MyTipsSection() {
   return (
     <ul className="divide-y text-sm">
       {q.data.map((p) => (
-        <li key={p.providerId} className="space-y-1.5 py-2">
+        <li key={p.providerId} className="space-y-1.5 py-row">
           <div className="flex items-center justify-between gap-stack">
             <div className="min-w-0">
               <div className="truncate font-medium">{p.providerName}</div>

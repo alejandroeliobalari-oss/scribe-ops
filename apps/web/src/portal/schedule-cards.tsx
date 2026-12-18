@@ -25,7 +25,7 @@ export function TrainingCard() {
     <Card className="py-0">
       <CardContent className="space-y-2 px-4 py-3">
         <div className="flex items-center gap-stack text-sm font-semibold">
-          <GraduationCap className="text-primary size-4" aria-hidden /> {t("Your training")}
+          <GraduationCap className="text-link size-4" aria-hidden /> {t("Your training")}
         </div>
         <p className="text-sm">{t("You start solo on {date}.", { date: fmtDay(locale, p.soloFrom, { weekday: "long", month: "long", day: "numeric" }) })}</p>
         {total > 0 && (
@@ -93,7 +93,7 @@ export function PrepCardView() {
     <Card className="selected border-brand/40 py-0">
       <CardContent className="space-y-3 px-4 py-3">
         <div>
-          <div className="text-primary text-xs font-semibold">{t("Next shift")}</div>
+          <div className="text-link text-xs font-semibold">{t("Next shift")}</div>
           <div className="font-medium tabular-nums">{fmtShiftWhen(locale, p)}</div>
           <div className="text-sm">
             {p.providerName}

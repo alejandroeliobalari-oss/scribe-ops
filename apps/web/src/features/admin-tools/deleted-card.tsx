@@ -35,7 +35,7 @@ function DeletedInner() {
         ) : (
           <ul className="divide-y">
             {rows.slice(0, 20).map((r) => (
-              <li key={r.id} className="flex flex-wrap items-center gap-stack py-2 text-sm">
+              <li key={r.id} className="flex flex-wrap items-center gap-stack py-row text-sm">
                 <Badge variant="secondary">{KIND[r.entityType]}</Badge>
                 <span className="min-w-0 flex-1 truncate">{r.label}</span>
                 <span className="text-muted-foreground text-xs">

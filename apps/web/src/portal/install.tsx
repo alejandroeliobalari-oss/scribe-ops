@@ -84,7 +84,7 @@ export function InstallPage() {
             <CardContent className="divide-y px-0">
               {steps.map((s, i) => (
                 <div key={i} className="flex gap-stack px-4 py-3">
-                  <span className="bg-primary/10 text-primary flex size-7 shrink-0 items-center justify-center rounded-pill text-sm font-semibold">{i + 1}</span>
+                  <span className="bg-primary/10 text-link flex size-7 shrink-0 items-center justify-center rounded-pill text-sm font-semibold">{i + 1}</span>
                   <p className="text-sm">
                     <s.icon className="text-muted-foreground mr-1.5 inline size-4 align-text-bottom" aria-hidden />
                     {s.text}

@@ -40,7 +40,7 @@ function Rows({ rows, label }: { rows: TodayRow[]; label: string }) {
   return (
     <ul className="divide-y text-sm" aria-label={label}>
       {rows.map((r) => (
-        <li key={r.id} className="py-2 first:pt-0 last:pb-0">
+        <li key={r.id} className="py-row first:pt-0 last:pb-0">
           {r.link ? (
             <Link to={r.link} className="font-medium hover:underline">
               {r.title}
@@ -104,7 +104,7 @@ export function TodayPage() {
           <Section id="today-approvals" title="Waiting for approval" icon={Inbox} count={t.approvals.reduce((n, a) => n + a.count, 0)} empty="Nothing is waiting for you to approve.">
             <ul className="divide-y text-sm" aria-label="Waiting for approval">
               {t.approvals.map((a) => (
-                <li key={a.key} className="flex items-center justify-between py-2 first:pt-0 last:pb-0">
+                <li key={a.key} className="flex items-center justify-between py-row first:pt-0 last:pb-0">
                   <Link to={a.link} className="font-medium hover:underline">
                     {a.label}
                   </Link>
@@ -116,7 +116,7 @@ export function TodayPage() {
           <Section id="today-stale" title="Waiting over 2 days" icon={Hourglass} count={t.stale.length} empty="Nothing has waited over 2 days.">
             <ul className="divide-y text-sm" aria-label="Waiting over 2 days">
               {t.stale.map((s) => (
-                <li key={s.key} className="py-2 first:pt-0 last:pb-0">
+                <li key={s.key} className="py-row first:pt-0 last:pb-0">
                   <Link to={s.link} className="font-medium hover:underline">
                     {s.title}
                   </Link>
@@ -134,7 +134,7 @@ export function TodayPage() {
           <Section id="today-unusual" title="Unusual patterns" icon={TrendingUp} count={t.unusual.length} empty="No unusual call-out or lateness patterns in the last two weeks.">
             <ul className="divide-y text-sm" aria-label="Unusual patterns">
               {t.unusual.map((u) => (
-                <li key={u.id} className="flex items-start gap-stack py-2 first:pt-0 last:pb-0">
+                <li key={u.id} className="flex items-start gap-stack py-row first:pt-0 last:pb-0">
                   <div className="min-w-0 flex-1">
                     <Link to={u.link} className="font-medium hover:underline">
                       {u.subjectName}
@@ -151,7 +151,7 @@ export function TodayPage() {
           <Section id="today-mentions" title="Mentions" icon={AtSign} count={t.mentions.length} empty="Nobody has @mentioned you this week.">
             <ul className="divide-y text-sm" aria-label="Mentions">
               {t.mentions.map((m) => (
-                <li key={m.id} className="py-2 first:pt-0 last:pb-0">
+                <li key={m.id} className="py-row first:pt-0 last:pb-0">
                   <Link to={m.link} className="font-medium hover:underline">
                     {m.byName} · {m.where === "chat" ? "Chat" : m.where === "task" ? "Task" : "Shift comment"}
                   </Link>

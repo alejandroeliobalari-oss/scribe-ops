@@ -68,7 +68,7 @@ export function PayPeriodCloseView() {
             <h3 className="mb-2 text-title-card font-semibold">Missing punches to fix</h3>
             <ul className="divide-y text-sm">
               {punches.map((p) => (
-                <li key={p.shiftId} className="flex flex-wrap items-center justify-between gap-stack py-2">
+                <li key={p.shiftId} className="flex flex-wrap items-center justify-between gap-stack py-row">
                   <div>
                     <div className="font-medium">{p.scribeName}</div>
                     <div className="text-muted-foreground text-xs tabular-nums">
@@ -119,7 +119,7 @@ function GroupCard({ g, periodEnd, mine }: { g: CloseChecklistGroup; periodEnd: 
           {items.map(([n, text, href]) =>
             n ? (
               <li key={text}>
-                <a href={href} className="text-primary underline-offset-2 hover:underline">
+                <a href={href} className="text-link underline-offset-2 hover:underline">
                   {text}
                 </a>
               </li>
@@ -181,7 +181,7 @@ export function PointsView() {
         <Card className="py-0">
           <ul className="divide-y">
             {scribes.map((s) => (
-              <li key={s.scribeId} className="px-4 py-2">
+              <li key={s.scribeId} className="px-4 py-row">
                 <button type="button" className="flex w-full items-center justify-between gap-stack text-left" aria-expanded={open === s.scribeId} onClick={() => setOpen(open === s.scribeId ? null : s.scribeId)}>
                   <span className="font-medium">{s.scribeName}</span>
                   <span className="flex items-center gap-stack">

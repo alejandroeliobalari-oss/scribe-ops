@@ -75,7 +75,7 @@ function ChannelIcon({ c }: { c: ChatChannelView }) {
       aria-hidden
       className={cn(
         "inline-flex size-9 shrink-0 items-center justify-center rounded-pill",
-        c.kind === "everyone" || c.kind === "announcements" || c.kind === "client" ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground",
+        c.kind === "everyone" || c.kind === "announcements" || c.kind === "client" ? "bg-primary/10 text-link" : "bg-muted text-muted-foreground",
       )}
     >
       <Icon className="size-4" />
@@ -217,7 +217,7 @@ function Conversation({ channelId, variant }: { channelId: string; variant: Vari
 
   if (channels.isSuccess && !channel) {
     return (
-      <EmptyState icon={MessagesSquare} title={t("This conversation isn't available")} action={<Link to="/chat" className="text-primary text-sm font-medium">{t("Back to chat")}</Link>}>
+      <EmptyState icon={MessagesSquare} title={t("This conversation isn't available")} action={<Link to="/chat" className="text-link text-sm font-medium">{t("Back to chat")}</Link>}>
         {t("It may have been archived, or it's for another division.")}
       </EmptyState>
     );

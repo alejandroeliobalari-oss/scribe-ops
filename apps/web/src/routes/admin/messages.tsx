@@ -513,7 +513,7 @@ function DeliveryTab({ q }: { q: ReturnType<typeof useQuery<DeliveryProblem[]>> 
                 </p>
               </div>
               {p.person && (
-                <a className="text-primary text-sm underline-offset-4 hover:underline" href={p.person.type === "scribe" ? "/scribes" : "/providers"}>
+                <a className="text-link text-sm underline-offset-4 hover:underline" href={p.person.type === "scribe" ? "/scribes" : "/providers"}>
                   Check {p.person.name}'s email
                 </a>
               )}

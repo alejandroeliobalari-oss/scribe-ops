@@ -39,7 +39,7 @@ export function WhatsNew() {
     >
       <div className="flex items-start justify-between gap-stack">
         <h2 id="whats-new-title" ref={heading} tabIndex={-1} className="flex items-center gap-stack text-title-card font-semibold outline-none">
-          <Sparkles className="text-primary size-4" aria-hidden /> What's new in Roster
+          <Sparkles className="text-link size-4" aria-hidden /> What's new in Roster
         </h2>
         <Button variant="ghost" size="icon-sm" aria-label="Close what's new" onClick={close}>
           <X />

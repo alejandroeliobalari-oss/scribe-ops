@@ -252,7 +252,7 @@ function Notes({ scribeId, notes }: { scribeId: string; notes: { id: string; bod
       </Button>
       <ul className="space-y-2">
         {notes.map((n) => (
-          <li key={n.id} className="bg-muted/40 rounded-control px-3 py-2 text-sm">
+          <li key={n.id} className="bg-muted/40 rounded-control px-3 py-row text-sm">
             <div className="whitespace-pre-wrap">{n.body}</div>
             <div className="text-muted-foreground mt-1 flex items-center justify-between text-xs">
               <span>

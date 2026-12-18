@@ -192,7 +192,7 @@ function StandbyCard() {
   const toggle = (d: string) => a.setStandby.mutate(dates.includes(d) ? dates.filter((x) => x !== d) : [...dates, d]);
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between gap-stack">
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-stack">
         <div>
           <CardTitle className="flex items-center gap-stack">
             <Hand className="size-4" aria-hidden /> Standby

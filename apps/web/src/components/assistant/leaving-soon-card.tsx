@@ -54,7 +54,7 @@ export function LeavingSoonCard({ className }: { className?: string }) {
         {q.data && list.length === 0 && <p className="text-sm">Nobody is leaving in the next {win}&nbsp;days.</p>}
         <ul className="divide-y">
           {list.map((s) => (
-            <li key={s.scribeId} className="py-2 text-sm">
+            <li key={s.scribeId} className="py-row text-sm">
               <div className="flex items-center justify-between gap-stack">
                 <span className="font-medium">{s.name}</span>
                 <Badge variant={s.daysLeft <= 14 ? "warning" : "secondary"}>

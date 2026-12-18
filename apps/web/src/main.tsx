@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { App } from "./App";
 // One typeface on every device (TYP1); page titles in the wordmark face (TYP2). The wordmark itself is a drawing (PRF5).
-import "@fontsource-variable/inter/wght.css";
+import "@fontsource-variable/inter";
 import "@fontsource/space-grotesk/latin-600.css";
 import "./index.css";
 import { registerServiceWorker } from "./lib/sw-register";

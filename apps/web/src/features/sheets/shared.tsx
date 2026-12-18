@@ -58,7 +58,7 @@ export function CellLink({ source, className, showSpreadsheet = true }: { source
       rel="noreferrer"
       title={`Open ${source.spreadsheetTitle} › ${source.sheetTitle}, cell ${source.cell}`}
       className={cn(
-        "text-muted-foreground hover:text-primary inline-flex items-center gap-inner rounded-control border px-1 py-px font-mono text-xs leading-4 whitespace-nowrap",
+        "text-muted-foreground hover:text-link inline-flex items-center gap-inner rounded-control border px-1 py-px font-mono text-xs leading-4 whitespace-nowrap",
         className,
       )}
       onClick={(e) => e.stopPropagation()}

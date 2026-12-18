@@ -226,7 +226,7 @@ export function QualitySection({ scribeId }: { scribeId: string }) {
             {audits.slice(0, 10).map((a) => {
               const found = Object.entries(a.counts).filter(([, v]) => v > 0);
               return (
-                <li key={a.id} className="flex items-start justify-between gap-stack py-2">
+                <li key={a.id} className="flex items-start justify-between gap-stack py-row">
                   <div className="min-w-0">
                     <div>
                       <span className={a.deficiencies > 0 ? "text-warning-foreground font-medium tabular-nums" : "font-medium tabular-nums"}>
@@ -351,7 +351,7 @@ export function TrainingSection({ scribeId, canEdit }: { scribeId: string; canEd
         {list.length > 0 && (
           <ul className="divide-y text-sm">
             {list.slice(0, 8).map((s) => (
-              <li key={s.shiftId} className="py-2">
+              <li key={s.shiftId} className="py-row">
                 <div className="flex flex-wrap items-center justify-between gap-stack">
                   <span>
                     {formatDay(s.startsAt.slice(0, 10))} · {s.providerName} · with {s.trainerName}

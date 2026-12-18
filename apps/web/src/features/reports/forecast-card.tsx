@@ -84,7 +84,7 @@ export function UnfilledRiskCard({ limit = 10 }: { limit?: number }) {
         ) : (
           <ul className="divide-y">
             {rows.slice(0, limit).map((r) => (
-              <li key={r.shiftId} className="grid gap-inner py-2 first:pt-0 last:pb-0">
+              <li key={r.shiftId} className="grid gap-inner py-row first:pt-0 last:pb-0">
                 <div className="flex flex-wrap items-center gap-stack text-sm">
                   <Badge variant={LEVEL[r.level].variant}>{LEVEL[r.level].label}</Badge>
                   <span className="font-medium">{formatDateTime(r.startsAt)}</span>

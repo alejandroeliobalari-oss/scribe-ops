@@ -441,7 +441,7 @@ function PresetPicker({ form, onPick }: { form: Form; onPick: (p: Partial<Form>)
       {list.map((p) => {
         const on = form.start === p.startTime && form.end === p.endTime;
         return (
-          <span key={p.id} className={on ? "border-primary bg-primary/10 text-primary inline-flex items-center rounded-pill border text-xs" : "bg-card inline-flex items-center rounded-pill border text-xs"}>
+          <span key={p.id} className={on ? "border-primary bg-primary/10 text-link inline-flex items-center rounded-pill border text-xs" : "bg-card inline-flex items-center rounded-pill border text-xs"}>
             <button
               type="button"
               className="py-1 pr-1 pl-2.5"

@@ -82,7 +82,7 @@ function Templates({ rules }: { rules: AutomationRuleView[] }) {
       </h3>
       <ul className="grid gap-stack sm:grid-cols-2" aria-label="Ready-made templates">
         {left.map((t) => (
-          <li key={t.id} className="flex items-start gap-stack rounded-control border px-3 py-2.5">
+          <li key={t.id} className="flex items-start gap-stack rounded-control border px-3 py-row">
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium">{t.title}</p>
               <p className="text-muted-foreground text-xs">{t.why}</p>
@@ -124,7 +124,7 @@ export function RulesCard() {
         {rules.data && rules.data.length > 0 && (
           <ul className="divide-y rounded-control border" aria-label="Rules">
             {rules.data.map((r) => (
-              <li key={r.id} className="flex flex-wrap items-center gap-stack px-3 py-2.5">
+              <li key={r.id} className="flex flex-wrap items-center gap-stack px-3 py-row">
                 <Switch checked={r.enabled} onCheckedChange={(enabled) => toggle.mutate({ id: r.id, enabled })} aria-label={`${r.enabled ? "Turn off" : "Turn on"}: ${r.sentence}`} />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium">{r.sentence}</p>

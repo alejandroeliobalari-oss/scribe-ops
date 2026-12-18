@@ -129,7 +129,7 @@ export function PayHolidaysCard() {
         {list.length ? (
           <ul className="divide-y rounded-card border">
             {list.map((h) => (
-              <li key={h.id} className="flex items-center justify-between gap-stack px-3 py-2 text-sm">
+              <li key={h.id} className="flex items-center justify-between gap-stack px-3 py-row text-sm">
                 <span>
                   <span className="tabular-nums">{formatDay(h.date)}</span> · {h.name}
                 </span>
