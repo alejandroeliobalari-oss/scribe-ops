@@ -122,9 +122,9 @@ export function AdminOpenShiftsPage() {
           <Card className="py-0">
             <CardContent className="divide-y px-0">
               {drops.data?.map((d) => (
-                <div key={d.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
+                <div key={d.id} className="flex flex-wrap items-center justify-between gap-stack px-4 py-2.5">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2 font-medium">
+                    <div className="flex items-center gap-stack font-medium">
                       {d.scribeName}
                       {d.isCallOut && (
                         <Badge variant="warning">
@@ -137,7 +137,7 @@ export function AdminOpenShiftsPage() {
                     </div>
                     {d.reason && <div className="mt-0.5 text-sm">“{d.reason}”</div>}
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex gap-stack">
                     <Button
                       size="sm"
                       variant="outline"
@@ -162,10 +162,10 @@ export function AdminOpenShiftsPage() {
       )}
 
       <section className="space-y-2">
-        <div className="flex flex-wrap items-end justify-between gap-2">
+        <div className="flex flex-wrap items-end justify-between gap-stack">
           <SectionHeader title="Shifts to fill" />
           {shifts.length > 1 && (
-            <label className="text-muted-foreground flex items-center gap-2 text-sm">
+            <label className="text-muted-foreground flex items-center gap-stack text-sm">
               <Checkbox
                 checked={allChosen}
                 onChange={() => setSelected(allChosen ? new Set() : new Set(shifts.map((s) => s.id)))}
@@ -220,8 +220,8 @@ function OpenShiftRow({
   toast: ReturnType<typeof useToast>;
 }) {
   return (
-    <div className={cn("px-4 py-3 transition-colors", selected && "bg-primary/5")}>
-      <div className="flex flex-wrap items-center gap-3">
+    <div className={cn("px-4 py-3 transition-colors", selected && "selected")}>
+      <div className="flex flex-wrap items-center gap-stack">
         <Checkbox checked={selected} onChange={onToggle} aria-label={`Include ${formatShiftWhen(s)} in announcement`} />
         <div className="min-w-0 flex-1">
           <div className="font-medium">{formatShiftWhen(s)}</div>
@@ -229,7 +229,7 @@ function OpenShiftRow({
             {s.providerName} · {s.siteName}
           </div>
           {(hasPerks(s) || s.coverageOwner || s.openReason || !!s.waitlist) && (
-            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+            <div className="mt-1 flex flex-wrap items-center gap-inner">
               <OpenReasonSelect shift={s} />
               <WaitlistBadge shift={s} />
               {s.coverageOwner && (
@@ -295,7 +295,7 @@ function OpenShiftRow({
       {requests.length > 0 && (
         <ul className="mt-2 space-y-1.5 sm:ml-7" aria-label="Shift Requests">
           {requests.map((r) => (
-            <li key={r.id} className="bg-muted/50 flex flex-wrap items-center justify-between gap-2 rounded-md px-3 py-1.5 text-sm">
+            <li key={r.id} className="bg-muted/50 flex flex-wrap items-center justify-between gap-stack rounded-control px-3 py-1.5 text-sm">
               <span>
                 <span className="font-medium">{r.scribeName}</span>
                 <span className="text-muted-foreground ml-2 text-xs" title={new Date(r.createdAt).toLocaleString()}>
@@ -304,7 +304,7 @@ function OpenShiftRow({
                 <PartBadge request={r} timezone={s.siteTimezone} />
                 <ShiftWarnings warnings={r.warnings} className="mt-1" />
               </span>
-              <span className="flex gap-1.5">
+              <span className="flex gap-inner">
                 <Button
                   size="sm"
                   variant="ghost"
@@ -394,7 +394,7 @@ function PerksButton({
               onChange={(e) => setNote(e.target.value)}
             />
           </div>
-          <label className="flex items-center gap-2 text-sm">
+          <label className="flex items-center gap-stack text-sm">
             <Checkbox checked={precharted} onChange={(e) => setPrecharted(e.target.checked)} /> Precharted
           </label>
           <DialogFooter>

@@ -179,7 +179,7 @@ export function ApprovalsPage() {
         description="Everything waiting for your yes or no. Swipe right to approve and left to decline, or tick several and approve them together."
       />
 
-      <div role="group" aria-label="Show" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0">
+      <div role="group" aria-label="Show" className="-mx-4 flex gap-inner overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0">
         <FilterChip active={kind === "all"} onClick={() => setKind("all")} label="All" count={items.length} />
         {APPROVAL_KINDS.filter((k) => counts.get(k)).map((k) => (
           <FilterChip key={k} active={kind === k} onClick={() => setKind(k)} label={APPROVAL_KIND_LABEL[k]} count={counts.get(k) ?? 0} />
@@ -200,7 +200,7 @@ export function ApprovalsPage() {
         </EmptyState>
       ) : (
         <Card className="gap-0 overflow-hidden py-0">
-          <div className="text-muted-foreground flex items-center gap-3 border-b px-4 py-2 text-xs">
+          <div className="text-muted-foreground flex items-center gap-stack border-b px-4 py-2 text-xs">
             <Checkbox checked={allTicked} onChange={tickAll} disabled={!selectable.length} aria-label="Tick every row without warnings" />
             <span>{allTicked ? "All ticked" : "Tick all"}{selectable.length < shown.length ? " (rows with warnings are left out)" : ""}</span>
           </div>
@@ -234,12 +234,12 @@ export function ApprovalsPage() {
       )}
 
       {chosen.length > 0 && (
-        <div className="bg-card/95 supports-[backdrop-filter]:bg-card/85 fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 border-t px-4 py-2.5 backdrop-blur md:sticky md:bottom-4 md:rounded-lg md:border md:shadow-sm">
-          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
+        <div className="bg-card/95 supports-[backdrop-filter]:bg-card/85 fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-tabbar border-t px-4 py-2.5 backdrop-blur md:sticky md:bottom-4 md:rounded-card md:border md:shadow-sm">
+          <div className="mx-auto flex max-w-page items-center justify-between gap-stack">
             <span className="text-sm">
               {chosen.length} ticked
             </span>
-            <div className="flex gap-2">
+            <div className="flex gap-stack">
               <Button variant="ghost" onClick={() => setSelected(new Set())} disabled={bulkRunning}>
                 Clear
               </Button>
@@ -266,12 +266,12 @@ function FilterChip({ active, onClick, label, count }: { active: boolean; onClic
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "focus-visible:ring-ring/50 inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm outline-none focus-visible:ring-[3px]",
-        active ? "border-primary bg-primary/10 text-primary font-medium" : "text-muted-foreground hover:bg-accent",
+        "inline-flex h-9 shrink-0 items-center gap-inner rounded-pill border px-3 text-sm",
+        active ? "border-primary bg-primary/10 text-link font-medium" : "text-muted-foreground hover:bg-accent",
       )}
     >
       {label}
-      <span className={cn("rounded-full px-1.5 text-xs tabular-nums", active ? "bg-primary/15" : "bg-muted")}>{count}</span>
+      <span className={cn("rounded-pill px-1.5 text-xs tabular-nums", active ? "bg-primary/15" : "bg-muted")}>{count}</span>
     </button>
   );
 }
@@ -292,15 +292,15 @@ function Row({
   onDecline: () => void;
 }) {
   return (
-    <div className={cn("flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4", ticked && "bg-primary/5")}>
-      <div className="flex min-w-0 flex-1 gap-3">
+    <div className={cn("flex flex-col gap-stack px-4 py-3 sm:flex-row sm:items-center sm:gap-group", ticked && "selected")}>
+      <div className="flex min-w-0 flex-1 gap-stack">
         <Checkbox className="mt-1" checked={ticked} onChange={onTick} aria-label={`Tick ${item.who}: ${item.what}`} />
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <div className="flex flex-wrap items-center gap-x-stack gap-y-inner">
             <span className="text-sm">
               <span className="font-medium">{item.who}</span> {item.what}
             </span>
-            <Badge variant="outline" className="text-[0.6875rem]">
+            <Badge variant="outline" className="text-xs">
               {APPROVAL_KIND_LABEL[item.kind]}
             </Badge>
             {item.flag && <Badge variant={item.kind === "call_out" ? "destructive" : "warning"}>{item.flag}</Badge>}
@@ -316,7 +316,7 @@ function Row({
           </div>
         </div>
       </div>
-      <div className="flex shrink-0 justify-end gap-2 pl-7 sm:pl-0">
+      <div className="flex shrink-0 justify-end gap-stack pl-7 sm:pl-0">
         <Button size="sm" variant="outline" disabled={busy} onClick={onDecline} aria-label={`${item.denyLabel}: ${item.who}`}>
           {item.denyLabel}
         </Button>
@@ -330,7 +330,7 @@ function Row({
 
 function PendingRow({ item, approve, onUndo }: { item: ApprovalItem; approve: boolean; onUndo: () => void }) {
   return (
-    <div className={cn("flex items-center justify-between gap-3 px-4 py-3 text-sm", approve ? "bg-success/10" : "bg-destructive/5")} role="status">
+    <div className={cn("flex items-center justify-between gap-stack px-4 py-3 text-sm", approve ? "bg-success/10" : "bg-destructive/5")} role="status">
       <span>
         {approve ? (item.approveLabel === "OK" ? "OK'ing" : "Approving") : "Declining"} <span className="font-medium">{item.who}</span>…
       </span>

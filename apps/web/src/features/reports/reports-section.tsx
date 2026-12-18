@@ -26,15 +26,15 @@ export function ReportsSection({ range }: { range: { from: string; to: string } 
   const r = q.data;
   return (
     <section className="space-y-4" aria-labelledby="more-reports">
-      <h2 id="more-reports" className="text-base font-semibold">
+      <h2 id="more-reports" className="text-title-card font-semibold">
         Reports
       </h2>
       <DivisionsCard r={r} />
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-group lg:grid-cols-2">
         <ProvidersCard r={r} />
         <CallOutsCard r={r} />
       </div>
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-group lg:grid-cols-2">
         <SpendCard r={r} />
         <HeadcountCard r={r} />
       </div>
@@ -56,7 +56,7 @@ function DivisionsCard({ r }: { r: ReportsSummary | undefined }) {
         {!r ? (
           <Skeleton className="mx-5 mb-5 h-24" />
         ) : r.divisions.length === 0 ? (
-          <p className="text-muted-foreground px-5 pb-5 text-sm">No Divisions yet. Add them in Settings &gt; Team.</p>
+          <p className="px-5 pb-5 text-sm">No Divisions yet. Add them in Settings &gt; Team.</p>
         ) : (
           <Table>
             <TableHeader>
@@ -84,7 +84,7 @@ function DivisionsCard({ r }: { r: ReportsSummary | undefined }) {
                   <TableCell className="text-right tabular-nums">{d.callOutRate ?? "—"}</TableCell>
                   {attendance && <TableCell className="text-right tabular-nums">{d.late}</TableCell>}
                   {attendance && <TableCell className="text-right tabular-nums">{d.noShows}</TableCell>}
-                  <TableCell className="text-right tabular-nums">{d.overtimeHours} h</TableCell>
+                  <TableCell className="text-right tabular-nums">{d.overtimeHours}&nbsp;h</TableCell>
                   <TableCell className="pr-5 text-right tabular-nums">{dollars(d.incentiveCents)}</TableCell>
                 </TableRow>
               ))}
@@ -98,8 +98,8 @@ function DivisionsCard({ r }: { r: ReportsSummary | undefined }) {
 
 function Meter({ value }: { value: number }) {
   return (
-    <div className="bg-muted h-2 rounded-full" aria-hidden>
-      <div className="bg-primary h-2 rounded-full" style={{ width: `${Math.max(0, Math.min(1, value)) * 100}%` }} />
+    <div className="bg-muted h-2 rounded-pill" aria-hidden>
+      <div className="bg-primary h-2 rounded-pill" style={{ width: `${Math.max(0, Math.min(1, value)) * 100}%` }} />
     </div>
   );
 }
@@ -112,15 +112,15 @@ function ProvidersCard({ r }: { r: ReportsSummary | undefined }) {
         <CardTitle>Coverage per provider</CardTitle>
         <CardDescription>Share of each provider's clinics that had a scribe, lowest first.</CardDescription>
       </CardHeader>
-      <CardContent className="grid gap-2">
+      <CardContent className="grid gap-stack">
         {!r ? (
           <Skeleton className="h-24" />
         ) : rows.length === 0 ? (
-          <p className="text-muted-foreground text-sm">No shifts in this range.</p>
+          <p className="text-sm">No shifts in this range.</p>
         ) : (
-          <ul className="grid gap-2">
+          <ul className="grid gap-stack">
             {rows.slice(0, 15).map((p) => (
-              <li key={p.id} className="grid grid-cols-[minmax(0,11rem)_1fr_auto] items-center gap-3 text-sm">
+              <li key={p.id} className="grid grid-cols-[minmax(0,11rem)_1fr_auto] items-center gap-stack text-sm">
                 <span className="truncate" title={p.division ? `${p.name} · ${p.division}` : p.name}>
                   {p.name}
                 </span>
@@ -140,14 +140,14 @@ function ProvidersCard({ r }: { r: ReportsSummary | undefined }) {
 
 function TopList({ title, rows, unit }: { title: string; rows: CountRow[]; unit: string }) {
   return (
-    <div className="grid gap-1">
+    <div className="grid gap-inner">
       <div className="text-sm font-medium">{title}</div>
       {rows.length === 0 ? (
-        <p className="text-muted-foreground text-sm">None.</p>
+        <p className="text-sm">None.</p>
       ) : (
         <ul className="text-sm">
           {rows.slice(0, 5).map((x) => (
-            <li key={x.id} className="flex justify-between gap-2">
+            <li key={x.id} className="flex justify-between gap-stack">
               <span className="truncate">{x.name}</span>
               <span className="text-muted-foreground tabular-nums">
                 {x.count} of {x.shifts} {unit} ({pct(x.rate)})
@@ -168,21 +168,21 @@ function CallOutsCard({ r }: { r: ReportsSummary | undefined }) {
         <CardTitle>Call-out patterns</CardTitle>
         <CardDescription>{r ? `${r.callOuts.total} call-outs in this range, by weekday, scribe and site.` : "By weekday, scribe and site."}</CardDescription>
       </CardHeader>
-      <CardContent className="grid gap-4">
+      <CardContent className="grid gap-group">
         {!r ? (
           <Skeleton className="h-24" />
         ) : (
           <>
-            <ul className="grid gap-1.5" aria-label="Call-outs by weekday">
+            <ul className="grid gap-inner" aria-label="Call-outs by weekday">
               {r.callOuts.byWeekday.map((n, i) => (
-                <li key={i} className="grid grid-cols-[6rem_1fr_2rem] items-center gap-3 text-sm">
+                <li key={i} className="grid grid-cols-[6rem_1fr_2rem] items-center gap-stack text-sm">
                   <span>{WEEKDAY_NAMES[i]}</span>
                   <Meter value={n / max} />
                   <span className="text-muted-foreground text-right tabular-nums">{n}</span>
                 </li>
               ))}
             </ul>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-group sm:grid-cols-2">
               <TopList title="Most call-outs: scribes" rows={r.callOuts.byScribe} unit="shifts" />
               <TopList title="Most call-outs: sites" rows={r.callOuts.bySite} unit="shifts" />
             </div>
@@ -198,7 +198,7 @@ function SpendCard({ r }: { r: ReportsSummary | undefined }) {
     <Card className="pb-0">
       <CardHeader>
         <CardTitle>Overtime and incentive spend</CardTitle>
-        <CardDescription>{r ? `Hours scheduled past the ${r.weeklyHoursLimit} h weekly limit, and Shift Incentives on covered shifts.` : "By month."}</CardDescription>
+        <CardDescription>{r ? `Hours scheduled past the ${r.weeklyHoursLimit}\u00a0h weekly limit, and Shift Incentives on covered shifts.` : "By month."}</CardDescription>
       </CardHeader>
       <CardContent className="px-0">
         {!r ? (
@@ -217,7 +217,7 @@ function SpendCard({ r }: { r: ReportsSummary | undefined }) {
               {r.spend.map((m) => (
                 <TableRow key={m.month}>
                   <TableCell className="pl-5">{monthLabel(m.month)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{m.overtimeHours} h</TableCell>
+                  <TableCell className="text-right tabular-nums">{m.overtimeHours}&nbsp;h</TableCell>
                   <TableCell className="text-right tabular-nums">{dollars(m.incentiveCents)}</TableCell>
                   <TableCell className="pr-5 text-right tabular-nums">{m.incentiveShifts}</TableCell>
                 </TableRow>
@@ -272,8 +272,8 @@ export function roiText(roi: RoiSummary): string {
   if (!roi.since) return "Roster hasn't automated anything yet.";
   const last = roi.months.at(-1);
   return [
-    `Since ${roi.since}, Roster's automation saved about ${roi.totalHours} hours of admin work (${roi.perWeek} h a week on average) that would otherwise be done by hand in Humanity, email and WhatsApp.`,
-    last ? `Last month counted: ${last.hours} h over ${last.actions} automated actions.` : "",
+    `Since ${roi.since}, Roster's automation saved about ${roi.totalHours} hours of admin work (${roi.perWeek}\u00a0h a week on average) that would otherwise be done by hand in Humanity, email and WhatsApp.`,
+    last ? `Last month counted: ${last.hours}\u00a0h over ${last.actions} automated actions.` : "",
     "Estimate: each automated email, reminder, announcement or approved suggestion counts the minutes it takes by hand.",
   ]
     .filter(Boolean)
@@ -287,8 +287,8 @@ function RoiCard() {
   const max = Math.max(1, ...(roi?.months ?? []).map((m) => m.hours));
   return (
     <Card>
-      <CardHeader className="grid-cols-[1fr_auto] gap-3">
-        <div className="grid gap-1.5">
+      <CardHeader className="grid-cols-[1fr_auto] gap-stack">
+        <div className="grid gap-inner">
           <CardTitle>Hours saved versus Humanity</CardTitle>
           <CardDescription>Admin time Roster's automation saved since the start. Estimates, from the minutes each task takes by hand.</CardDescription>
         </div>
@@ -302,7 +302,7 @@ function RoiCard() {
           </Button>
         )}
       </CardHeader>
-      <CardContent className="grid gap-4">
+      <CardContent className="grid gap-group">
         {!roi ? (
           <Skeleton className="h-20" />
         ) : (
@@ -310,25 +310,25 @@ function RoiCard() {
             <div className="flex flex-wrap gap-8">
               <div>
                 <div className="text-muted-foreground text-sm">Total saved</div>
-                <div className="text-[1.75rem] leading-tight font-semibold tabular-nums">{roi.totalHours} h</div>
+                <div className="text-3xl leading-tight font-semibold tabular-nums">{roi.totalHours}&nbsp;h</div>
               </div>
               <div>
                 <div className="text-muted-foreground text-sm">Per week</div>
-                <div className="text-[1.75rem] leading-tight font-semibold tabular-nums">{roi.perWeek} h</div>
+                <div className="text-3xl leading-tight font-semibold tabular-nums">{roi.perWeek}&nbsp;h</div>
               </div>
               <div>
                 <div className="text-muted-foreground text-sm">Counting since</div>
-                <div className="text-[1.75rem] leading-tight font-semibold tabular-nums">{roi.since ?? "—"}</div>
+                <div className="text-3xl leading-tight font-semibold tabular-nums">{roi.since ?? "—"}</div>
               </div>
             </div>
             {roi.months.length > 0 && (
-              <ul className="grid gap-1.5" aria-label="Hours saved by month">
+              <ul className="grid gap-inner" aria-label="Hours saved by month">
                 {roi.months.slice(-12).map((m) => (
-                  <li key={m.month} className="grid grid-cols-[6rem_1fr_auto] items-center gap-3 text-sm">
+                  <li key={m.month} className="grid grid-cols-[6rem_1fr_auto] items-center gap-stack text-sm">
                     <span>{monthLabel(m.month)}</span>
                     <Meter value={m.hours / max} />
                     <span className="text-muted-foreground w-28 text-right tabular-nums">
-                      {m.hours} h · {m.actions}
+                      {m.hours}&nbsp;h · {m.actions}
                     </span>
                   </li>
                 ))}

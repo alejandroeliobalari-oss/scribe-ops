@@ -77,7 +77,7 @@ function CallOutCard({ c }: { c: CallOutView }) {
   return (
     <Card className="border-warning/60">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
+        <CardTitle className="flex items-center gap-stack">
           <PhoneOff className="size-4" aria-hidden /> Call-out waiting for your chief scribe
         </CardTitle>
         <CardDescription>
@@ -94,10 +94,10 @@ function CallOutCard({ c }: { c: CallOutView }) {
             }}
           >
             <p className="text-sm font-medium">No answer yet. If you've already let them know, confirm below and your shift is posted as urgent.</p>
-            <label className="flex items-start gap-2 text-sm">
+            <label className="flex items-start gap-stack text-sm">
               <Checkbox checked={toldChief} onChange={(e) => setToldChief(e.target.checked)} /> I told my chief scribe I can't make this shift.
             </label>
-            <label className="flex items-start gap-2 text-sm">
+            <label className="flex items-start gap-stack text-sm">
               <Checkbox checked={toldProvider} onChange={(e) => setToldProvider(e.target.checked)} /> I told the provider ({c.providerName}).
             </label>
             <Button type="submit" disabled={!toldChief || !toldProvider} loading={a.attest.isPending}>
@@ -105,7 +105,7 @@ function CallOutCard({ c }: { c: CallOutView }) {
             </Button>
           </form>
         ) : (
-          <p className="text-muted-foreground text-sm">
+          <p className="text-sm">
             Please also tell the provider. If your chief doesn't answer by {new Date(c.attestFrom).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}, you can confirm you told them and the shift posts anyway.
           </p>
         )}
@@ -125,7 +125,7 @@ function MySwaps({ scribeId }: { scribeId: string }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
+        <CardTitle className="flex items-center gap-stack">
           <ArrowLeftRight className="size-4" aria-hidden /> Shift swaps
         </CardTitle>
       </CardHeader>
@@ -154,11 +154,11 @@ function SwapRow({ s, mine }: { s: SwapView; mine: boolean }) {
         </div>
         {s.note && <div className="text-muted-foreground mt-0.5 text-xs">“{s.note}”</div>}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-stack">
         {s.status === "awaiting_manager" ? (
-          <Badge variant="info">Waiting for a manager</Badge>
+          <Badge variant="requested">Waiting for a manager</Badge>
         ) : mine ? (
-          <Badge variant="secondary">Waiting for {other}</Badge>
+          <Badge variant="requested">Waiting for {other}</Badge>
         ) : (
           <>
             <Button size="sm" loading={a.acceptSwap.isPending} onClick={() => a.acceptSwap.mutate(s.id, { onSuccess: () => toast("Agreed. A manager approves next.") })}>
@@ -192,13 +192,13 @@ function StandbyCard() {
   const toggle = (d: string) => a.setStandby.mutate(dates.includes(d) ? dates.filter((x) => x !== d) : [...dates, d]);
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between gap-2">
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-stack">
         <div>
-          <CardTitle className="flex items-center gap-2">
+          <CardTitle className="flex items-center gap-stack">
             <Hand className="size-4" aria-hidden /> Standby
           </CardTitle>
           <CardDescription>
-            {dates.length ? `You're on standby ${dates.length === 1 ? `on ${fmt(dates[0]!)}` : `${dates.length} days`}. You'll be asked first when someone calls out.` : "Free on a day? Go on standby and you'll be asked first when someone calls out."}
+            {dates.length ? `You're on standby ${dates.length === 1 ? `on ${fmt(dates[0]!)}` : `${dates.length}\u00a0days`}. You'll be asked first when someone calls out.` : "Free on a day? Go on standby and you'll be asked first when someone calls out."}
           </CardDescription>
         </div>
         <Button size="sm" variant="outline" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
@@ -207,7 +207,7 @@ function StandbyCard() {
       </CardHeader>
       {open && (
         <CardContent>
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Standby days">
+          <div className="flex flex-wrap gap-inner" role="group" aria-label="Standby days">
             {days.map((d) => (
               <button
                 key={d}
@@ -216,7 +216,7 @@ function StandbyCard() {
                 disabled={a.setStandby.isPending}
                 onClick={() => toggle(d)}
                 className={cn(
-                  "rounded-md border px-2.5 py-1 text-xs tabular-nums transition-colors",
+                  "rounded-control border px-2.5 py-1 text-xs tabular-nums transition-colors",
                   dates.includes(d) ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted",
                 )}
               >

@@ -47,18 +47,18 @@ export function SwipeRow({
         )}
       >
         {dx > 0 ? (
-          <span className={cn("flex items-center gap-1.5 transition-transform", dx >= THRESHOLD && "scale-110")}>
+          <span className={cn("flex items-center gap-inner transition-transform", dx >= THRESHOLD && "scale-110")}>
             <Check className="size-4" /> {approveLabel}
           </span>
         ) : (
-          <span className={cn("flex items-center gap-1.5 transition-transform", -dx >= THRESHOLD && "scale-110")}>
+          <span className={cn("flex items-center gap-inner transition-transform", -dx >= THRESHOLD && "scale-110")}>
             {declineLabel} <X className="size-4" />
           </span>
         )}
       </div>
       <div
         data-swipe-row
-        className={cn("bg-card relative touch-pan-y select-none", dx === 0 && "transition-transform duration-200")}
+        className={cn("bg-card relative touch-pan-y select-none", dx === 0 && "transition-transform duration-base")}
         style={{ transform: dx ? `translateX(${dx}px)` : undefined }}
         onPointerDown={(e) => {
           if (disabled || (e.pointerType === "mouse" && e.button !== 0)) return;

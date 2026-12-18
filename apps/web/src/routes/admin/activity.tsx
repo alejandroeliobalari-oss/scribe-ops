@@ -64,7 +64,7 @@ export function ActivityPage() {
       <PageHeader title="Activity" description="Every change made in Roster, who made it and when, plus what Roster did on its own." />
       <DeletedCard />
       <form
-        className="flex flex-wrap items-end gap-3"
+        className="flex flex-wrap items-end gap-stack"
         onSubmit={(e) => {
           e.preventDefault();
           setSearch(text.trim());
@@ -90,7 +90,7 @@ export function ActivityPage() {
         </div>
         <div className="min-w-0 flex-1 basis-52 space-y-1">
           <Label htmlFor="act-q">Search</Label>
-          <div className="flex gap-2">
+          <div className="flex gap-stack">
             <Input id="act-q" value={text} onChange={(e) => setText(e.target.value)} placeholder="A name, provider or action" />
             <Button type="submit" variant="outline" size="icon" aria-label="Search">
               <Search />
@@ -111,10 +111,10 @@ export function ActivityPage() {
         <div className="space-y-5">
           {days.map(([day, list]) => (
             <section key={day} className="space-y-2">
-              <h2 className="text-muted-foreground text-sm font-medium">{day}</h2>
+              <h2 className="text-muted-foreground text-title-card font-semibold">{day}</h2>
               <Card className="gap-0 divide-y py-0">
                 {list.map((e) => (
-                  <div key={e.id} className="flex gap-3 px-4 py-3 text-sm">
+                  <div key={e.id} className="flex gap-stack px-4 py-3 text-sm">
                     <time dateTime={e.at} className="text-muted-foreground w-16 shrink-0 tabular-nums">{timeLabel(e.at)}</time>
                     <div className="min-w-0 flex-1 space-y-0.5">
                       <div>

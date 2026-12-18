@@ -85,7 +85,7 @@ function TemplatesEditor({
   const selected = templates?.find((t) => t.id === selectedId) ?? templates?.[0];
 
   return (
-    <div className="grid gap-4 md:grid-cols-[16rem_1fr]">
+    <div className="grid gap-group md:grid-cols-[16rem_1fr]">
       <div className="space-y-2">
         <Button variant="outline" className="w-full" onClick={() => create.mutate()} disabled={create.isPending}>
           <Plus /> New template
@@ -99,7 +99,7 @@ function TemplatesEditor({
                 type="button"
                 onClick={() => setSelectedId(t.id)}
                 className={cn(
-                  "hover:bg-accent flex w-full flex-col items-start gap-1 px-3 py-2.5 text-left",
+                  "hover:bg-accent flex w-full flex-col items-start gap-inner px-3 py-2.5 text-left",
                   selected?.id === t.id && "bg-sidebar-accent",
                 )}
               >
@@ -113,7 +113,7 @@ function TemplatesEditor({
       {selected ? (
         <TemplateForm key={`${selected.id}:${selected.updatedAt}`} template={selected} onUse={onUse} onDeleted={() => setSelectedId(null)} onDuplicated={setSelectedId} />
       ) : (
-        !loading && <p className="text-muted-foreground text-sm">No templates yet.</p>
+        !loading && <p className="text-sm">No templates yet.</p>
       )}
     </div>
   );
@@ -182,13 +182,13 @@ function TemplateForm({
     name === DEFAULT_SYSTEM_TEMPLATES[template.systemKey].name;
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid gap-group lg:grid-cols-2">
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
+          <CardTitle className="flex items-center gap-stack">
             Edit {template.systemKey && <Badge variant="secondary">Automatic</Badge>}
           </CardTitle>
-          {template.systemKey && <p className="text-muted-foreground text-sm">{DEFAULT_SYSTEM_TEMPLATES[template.systemKey].description}</p>}
+          {template.systemKey && <p className="text-sm">{DEFAULT_SYSTEM_TEMPLATES[template.systemKey].description}</p>}
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="space-y-1.5">
@@ -219,7 +219,7 @@ function TemplateForm({
           </div>
           <div className="space-y-1.5">
             <div className="text-muted-foreground text-xs">Insert a placeholder at the cursor</div>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-inner">
               {PLACEHOLDERS.filter((p) => !allowed || (allowed as string[]).includes(p.key)).map((p) => (
                 <Button key={p.key} type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => insert(p.key)} title={`{{${p.key}}}`}>
                   {p.label}
@@ -239,7 +239,7 @@ function TemplateForm({
               </AlertDescription>
             </Alert>
           )}
-          <div className="flex flex-wrap gap-2 pt-1">
+          <div className="flex flex-wrap gap-stack pt-1">
             <Button onClick={() => save.mutate()} disabled={!dirty || save.isPending || !name.trim() || !subject.trim() || !body.trim()}>
               {save.isPending ? "Saving…" : "Save"}
             </Button>
@@ -273,14 +273,14 @@ function TemplateForm({
       <Card>
         <CardHeader>
           <CardTitle>Preview</CardTitle>
-          <p className="text-muted-foreground text-sm">With sample data.</p>
+          <p className="text-sm">With sample data.</p>
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="text-sm">
             <span className="text-muted-foreground">Subject: </span>
             <span className="font-medium">{subjectPreview.text}</span>
           </div>
-          <div className="bg-muted/50 rounded-md border p-4 text-sm whitespace-pre-wrap">{bodyPreview.text}</div>
+          <div className="bg-muted/50 rounded-control border p-4 text-sm whitespace-pre-wrap">{bodyPreview.text}</div>
         </CardContent>
       </Card>
     </div>

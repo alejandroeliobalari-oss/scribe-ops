@@ -44,16 +44,16 @@ export function TimeOffStrip({ day, overlay, className }: { day: string; overlay
   const { timeOff, unavailable, blackouts } = overlayFor(day, overlay);
   if (!timeOff.length && !unavailable.length && !blackouts.length) return null;
   return (
-    <ul className={cn("space-y-0.5 text-[11px] leading-tight", className)} aria-label="Time off and availability">
+    <ul className={cn("space-y-0.5 text-xs leading-tight", className)} aria-label="Time off and availability">
       {blackouts.map((b) => (
-        <li key={b.id} className="text-destructive flex items-center gap-1 truncate" title={`Blackout: ${b.label}${b.divisionName ? ` (${b.divisionName})` : ""}`}>
+        <li key={b.id} className="text-warning-foreground flex items-center gap-inner truncate" title={`Blackout: ${b.label}${b.divisionName ? ` (${b.divisionName})` : ""}`}>
           <Ban className="size-3 shrink-0" aria-hidden /> {b.label}
         </li>
       ))}
       {timeOff.map((t) => (
         <li
           key={t.id}
-          className={cn("flex items-center gap-1 truncate", t.status === "approved" ? "text-muted-foreground" : "text-amber-700 dark:text-amber-400")}
+          className={cn("flex items-center gap-inner truncate", t.status === "approved" ? "text-muted-foreground" : "text-status-requested-foreground")}
           title={`${t.scribeName}: ${t.kind === "call_out" ? "call-out" : "time off"}${t.status === "approved" ? "" : " (finding coverage)"}`}
         >
           <CalendarX className="size-3 shrink-0" aria-hidden /> {t.scribeName}
@@ -61,7 +61,7 @@ export function TimeOffStrip({ day, overlay, className }: { day: string; overlay
         </li>
       ))}
       {unavailable.map((u) => (
-        <li key={u.id} className="text-muted-foreground/80 flex items-center gap-1 truncate" title={`${u.scribeName} is usually unavailable ${time(u)}${u.note ? `: ${u.note}` : ""}`}>
+        <li key={u.id} className="text-muted-foreground/80 flex items-center gap-inner truncate" title={`${u.scribeName} is usually unavailable ${time(u)}${u.note ? `: ${u.note}` : ""}`}>
           <Clock className="size-3 shrink-0" aria-hidden /> {u.scribeName} {time(u)}
         </li>
       ))}

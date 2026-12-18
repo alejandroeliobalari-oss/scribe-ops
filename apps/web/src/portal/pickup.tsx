@@ -63,9 +63,9 @@ function Row({ shift: s, actions, prefs }: { shift: PortalPickup; actions: Retur
   const locale = useLocale();
   const fit = prefs ? preferenceFit(prefs, s) : null;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+    <div className="flex flex-wrap items-center justify-between gap-stack px-4 py-3">
       <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-2 font-medium tabular-nums">
+        <div className="flex flex-wrap items-center gap-stack font-medium tabular-nums">
           {fmtShiftWhen(locale, s)}
           {s.postedBy ? (
             s.forTimeOff ? (
@@ -73,7 +73,7 @@ function Row({ shift: s, actions, prefs }: { shift: PortalPickup; actions: Retur
                 <Zap /> {t("Covering for {name}", { name: s.postedBy.name })}
               </Badge>
             ) : (
-              <Badge variant="info">{t("Posted by {name}", { name: s.postedBy.name })}</Badge>
+              <Badge variant="open">{t("Posted by {name}", { name: s.postedBy.name })}</Badge>
             )
           ) : (
             s.fillMode === "first_claim" && (
@@ -93,14 +93,14 @@ function Row({ shift: s, actions, prefs }: { shift: PortalPickup; actions: Retur
           {s.providerName} · {s.siteName}
         </div>
         {hasPerks(s) && (
-          <div className="mt-1.5 flex flex-wrap gap-1.5">
+          <div className="mt-1.5 flex flex-wrap gap-inner">
             <ShiftPerks s={s} personalFrom={s.postedBy?.name} />
           </div>
         )}
         <PostNote note={s.postNote} />
         <ShiftWarnings warnings={s.warnings} className="mt-1.5" />
       </div>
-      <div className="flex max-w-full shrink-0 flex-wrap items-center justify-end gap-1">
+      <div className="flex max-w-full shrink-0 flex-wrap items-center justify-end gap-inner">
         <FollowProviderButton shift={s} />
         {!s.myRequest && <PartialPickupButton shift={s} disabled={s.warnings.some((w) => w.kind === "conflict" || w.kind === "needs")} />}
         <PickupAction shift={s} actions={actions} />
@@ -126,8 +126,8 @@ export function PickupAction({ shift: s, actions }: { shift: PortalPickup; actio
         {s.forTimeOff ? t("Take shift") : t("Claim shift")}
       </Button>
     ) : req?.status === "pending" ? (
-      <div className="flex items-center gap-2">
-        <Badge variant="info">{t("Requested")}</Badge>
+      <div className="flex items-center gap-stack">
+        <Badge variant="requested">{t("Requested")}</Badge>
         <Button size="sm" variant="ghost" loading={actions.withdrawRequest.isPending && actions.withdrawRequest.variables === req.id} onClick={() => actions.withdrawRequest.mutate(req.id)}>
           {t("Withdraw")}
         </Button>

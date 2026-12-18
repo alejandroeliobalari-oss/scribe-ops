@@ -20,7 +20,7 @@ export function CoverageSettingsCard() {
   if (!s) return null;
   const num = (k: keyof CoverageSettings) => (e: React.ChangeEvent<HTMLInputElement>) => setS({ ...s, [k]: Number(e.target.value) });
   const toggle = (k: keyof CoverageSettings, label: string, hint?: string) => (
-    <label className="flex items-start justify-between gap-3 text-sm">
+    <label className="flex items-start justify-between gap-stack text-sm">
       <span>
         {label}
         {hint && <span className="text-muted-foreground block text-xs">{hint}</span>}
@@ -45,7 +45,7 @@ export function CoverageSettingsCard() {
           <fieldset className="space-y-3">
             <legend className="mb-1 text-sm font-medium">Escalation</legend>
             {toggle("escalationOn", "Chase open shifts automatically", "Re-announce to scribes, then alert the chief scribe with a suggested bonus and ask standby scribes.")}
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-stack sm:grid-cols-3">
               <div className="space-y-1">
                 <Label htmlFor="cv-re">Re-announce after (hours open)</Label>
                 <Input id="cv-re" type="number" min={1} max={336} value={s.reannounceAfterHours} onChange={num("reannounceAfterHours")} />
@@ -84,7 +84,7 @@ export function CoverageSettingsCard() {
 
           <fieldset className="space-y-3">
             <legend className="mb-1 text-sm font-medium">Fair First Claim</legend>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-stack sm:grid-cols-2">
               <div className="space-y-1">
                 <Label htmlFor="cv-cap">Most First Claim pickups per scribe per week</Label>
                 <Input
@@ -106,7 +106,7 @@ export function CoverageSettingsCard() {
             {toggle("standbyOn", "Standby list", "Scribes mark days they're free to be called.")}
             {toggle("swapsOn", "Shift swaps", "Two scribes trade shifts; a manager approves.")}
             {toggle("digestOn", "Morning open-shift email", "Each scribe gets the open shifts that fit their schedule. Needs Google connected.")}
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-stack sm:grid-cols-2">
               <div className="space-y-1">
                 <Label htmlFor="cv-dh">Send at (hour, Eastern)</Label>
                 <Input id="cv-dh" type="number" min={0} max={23} disabled={!s.digestOn} value={s.digestHour} onChange={num("digestHour")} />

@@ -52,7 +52,7 @@ export function SuggestionEditor({
               onChange={(e) => setP({ ...p, lastDayAvailable: e.target.value || null })}
             />
           </Field>
-          <label className="flex items-center gap-2 text-sm">
+          <label className="flex items-center gap-stack text-sm">
             <Checkbox
               checked={p.lastDayAvailable === null}
               onChange={(e) => setP({ ...p, lastDayAvailable: e.target.checked ? null : initial.kind === "lda_update" ? initial.lastDayAvailable ?? "" : "" })}
@@ -94,7 +94,7 @@ export function SuggestionEditor({
           <Field label="Reason" id={f("reason")}>
             <Input id={f("reason")} value={p.reason ?? ""} onChange={(e) => setP({ ...p, reason: e.target.value || undefined })} />
           </Field>
-          <label className="flex items-center gap-2 text-sm">
+          <label className="flex items-center gap-stack text-sm">
             <Checkbox checked={p.isCallOut} onChange={(e) => setP({ ...p, isCallOut: e.target.checked })} />
             Same-day call-out
           </label>
@@ -125,7 +125,7 @@ export function SuggestionEditor({
       break;
     case "new_scribe":
       fields = (
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid gap-stack sm:grid-cols-2">
           <Field label="Name" id={f("name")}>
             <Input id={f("name")} value={p.scribe.name} onChange={(e) => setP({ ...p, scribe: { ...p.scribe, name: e.target.value } })} />
           </Field>
@@ -155,14 +155,14 @@ export function SuggestionEditor({
 
   return (
     <form
-      className="bg-muted/40 space-y-2 rounded-md border p-3"
+      className="bg-muted/40 space-y-2 rounded-control border p-3"
       onSubmit={(e) => {
         e.preventDefault();
         onApprove(p);
       }}
     >
       {fields}
-      <div className="flex gap-2 pt-1">
+      <div className="flex gap-stack pt-1">
         <Button type="submit" size="sm" disabled={pending}>Approve with edits</Button>
         <Button type="button" size="sm" variant="ghost" onClick={onCancel}>Cancel</Button>
       </div>

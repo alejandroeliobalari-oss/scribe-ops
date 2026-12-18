@@ -39,10 +39,10 @@ export function Duplicates() {
         ) : (
           SECTIONS.filter((s) => q.data[s.key].length).map((s) => (
             <section key={s.key} className="space-y-2">
-              <h3 className="text-sm font-semibold">
+              <h3 className="text-title-card font-semibold">
                 {s.title} <span className="text-muted-foreground font-normal">({q.data[s.key].length})</span>
               </h3>
-              <ul className="divide-y rounded-md border">
+              <ul className="divide-y rounded-control border">
                 {q.data[s.key].map((p) => <PairRow key={`${p.a.id}-${p.b.id}`} pair={p} to={s.to} />)}
               </ul>
             </section>
@@ -55,13 +55,13 @@ export function Duplicates() {
 
 function PairRow({ pair, to }: { pair: DuplicatePair; to: string }) {
   return (
-    <li className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+    <li className="flex flex-wrap items-center justify-between gap-stack px-3 py-row text-sm">
       <span>
         <span className="font-medium">{pair.a.name}</span> <span className="text-muted-foreground">and</span> <span className="font-medium">{pair.b.name}</span>
       </span>
-      <span className="flex flex-wrap items-center gap-1.5">
+      <span className="flex flex-wrap items-center gap-inner">
         {pair.reasons.map((r) => <Badge key={r} variant={r === "similar_name" ? "secondary" : "warning"}>{DUPLICATE_REASON_LABELS[r]}</Badge>)}
-        <Link to={to} className="text-primary ml-1 underline-offset-4 hover:underline">Open</Link>
+        <Link to={to} className="text-link ml-1 underline-offset-4 hover:underline">Open</Link>
       </span>
     </li>
   );

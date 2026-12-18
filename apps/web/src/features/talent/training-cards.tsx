@@ -44,7 +44,7 @@ export function SignoffForm({ s, onDone, path }: { s: SignoffView; onDone?: () =
       <fieldset className="space-y-1.5">
         <legend className="sr-only">What {s.traineeName} did on their own</legend>
         {s.items.map((item, i) => (
-          <label key={item.label} className="flex items-start gap-2 text-sm">
+          <label key={item.label} className="flex items-start gap-stack text-sm">
             <input
               type="checkbox"
               className="accent-primary mt-0.5 size-4 shrink-0"
@@ -77,7 +77,7 @@ export function SignoffsCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
+        <CardTitle className="flex items-center gap-stack">
           <ClipboardCheck className="size-4" aria-hidden /> Sign-offs and solo dates
         </CardTitle>
         <CardDescription>Trainers tick a short checklist after each training shift in their portal. Once enough are fully ticked, a Solo From date is suggested here.</CardDescription>
@@ -88,11 +88,11 @@ export function SignoffsCard() {
         ) : trainees.isError ? (
           <QueryError message="Couldn't load sign-offs." onRetry={() => trainees.refetch()} />
         ) : !trainees.data.length ? (
-          <p className="text-muted-foreground text-sm">No trainees with training shifts right now.</p>
+          <p className="text-sm">No trainees with training shifts right now.</p>
         ) : (
           <ul className="divide-y">
             {trainees.data.map((t) => (
-              <li key={t.scribeId} className="flex flex-wrap items-center justify-between gap-2 py-2">
+              <li key={t.scribeId} className="flex flex-wrap items-center justify-between gap-stack py-row">
                 <div>
                   <Link to={`/scribes/${t.scribeId}`} className="text-sm font-medium hover:underline">
                     {t.name}
@@ -122,11 +122,11 @@ export function SignoffsCard() {
         )}
         {toSign.length > 0 && (
           <div className="space-y-1">
-            <h3 className="text-sm font-medium">Waiting for sign-off ({toSign.length})</h3>
-            <ul className="divide-y rounded-md border">
+            <h3 className="text-title-card font-semibold">Waiting for sign-off ({toSign.length})</h3>
+            <ul className="divide-y rounded-control border">
               {toSign.slice(0, 12).map((s) => (
-                <li key={s.shiftId} className="space-y-2 px-3 py-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                <li key={s.shiftId} className="space-y-2 px-3 py-row">
+                  <div className="flex flex-wrap items-center justify-between gap-stack text-sm">
                     <span>
                       <span className="font-medium">{s.traineeName}</span> with {s.trainerName}
                       <span className="text-muted-foreground">
@@ -181,7 +181,7 @@ export function TrainersCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
+        <CardTitle className="flex items-center gap-stack">
           <UserCog className="size-4" aria-hidden /> Trainers
         </CardTitle>
         <CardDescription>Who can train, how many trainees at once, and on which days. Plan training warns when a trainer is full or off that day.</CardDescription>
@@ -190,11 +190,11 @@ export function TrainersCard() {
         {trainers.isPending ? (
           <Skeleton className="h-16" />
         ) : !trainers.data?.length ? (
-          <p className="text-muted-foreground text-sm">No trainers set yet.</p>
+          <p className="text-sm">No trainers set yet.</p>
         ) : (
           <ul className="divide-y">
             {trainers.data.map((t) => (
-              <li key={t.scribeId} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+              <li key={t.scribeId} className="flex flex-wrap items-center justify-between gap-stack py-row text-sm">
                 <div>
                   <Link to={`/scribes/${t.scribeId}`} className="font-medium hover:underline">
                     {t.name}
@@ -211,13 +211,13 @@ export function TrainersCard() {
           </ul>
         )}
         <form
-          className="space-y-2 rounded-md border p-3"
+          className="space-y-2 rounded-control border p-3"
           onSubmit={(e) => {
             e.preventDefault();
             add.mutate(undefined, { onSuccess: () => (setScribeId(""), setDays([]), setMax(1), toast("Trainer saved")), onError: (err) => toast(errText(err)) });
           }}
         >
-          <div className="flex flex-wrap items-end gap-3">
+          <div className="flex flex-wrap items-end gap-stack">
             <div className="min-w-48 flex-1 space-y-1">
               <Label htmlFor="new-trainer">Add a trainer</Label>
               <NativeSelect id="new-trainer" value={scribeId} onChange={(e) => setScribeId(e.target.value)}>
@@ -236,7 +236,7 @@ export function TrainersCard() {
               <Input id="new-trainer-max" type="number" min={1} max={10} className="w-20" value={max} onChange={(e) => setMax(Number(e.target.value) || 1)} />
             </div>
           </div>
-          <div role="group" aria-label="Days they can train" className="flex flex-wrap gap-1">
+          <div role="group" aria-label="Days they can train" className="flex flex-wrap gap-inner">
             {WEEK_ORDER.map((d) => (
               <Button key={d} type="button" size="sm" variant={days.includes(d) ? "default" : "outline"} aria-pressed={days.includes(d)} onClick={() => setDays(days.includes(d) ? days.filter((x) => x !== d) : [...days, d])}>
                 {WEEKDAY_SHORT[d]}
@@ -285,13 +285,13 @@ export function SkillsMatrixCard() {
   return (
     <Card className="min-w-0">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
+        <CardTitle className="flex items-center gap-stack">
           <Grid3x3 className="size-4" aria-hidden /> Skills matrix
         </CardTitle>
         <CardDescription>Who has worked, trained or would like to work where. Find a second scribe before the only one calls out or leaves.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap gap-stack">
           <div className="space-y-1">
             <Label htmlFor="mx-kind">Against</Label>
             <NativeSelect id="mx-kind" value={kind} onChange={(e) => (setKind(e.target.value as typeof kind), setCol(""))} className="w-36">
@@ -311,9 +311,9 @@ export function SkillsMatrixCard() {
             </NativeSelect>
           </div>
         </div>
-        <ul className="flex flex-wrap gap-1.5 text-xs" aria-label="Key">
+        <ul className="flex flex-wrap gap-inner text-xs" aria-label="Key">
           {(["worked", "trained", "preferred", "avoid"] as MatrixState[]).map((s) => (
-            <li key={s} className={cn("rounded px-1.5 py-0.5", CELL[s])}>
+            <li key={s} className={cn("rounded-control px-1.5 py-0.5", CELL[s])}>
               {MATRIX_STATE_LABELS[s]}
             </li>
           ))}
@@ -338,25 +338,25 @@ export function SkillsMatrixCard() {
                   ))}
                 </NativeSelect>
               </div>
-              <ul className="divide-y rounded-md border">
+              <ul className="divide-y rounded-control border">
                 {q.data.rows
                   .map((r) => ({ r, st: matrixState(r.cells[picked!.id] ?? { recent: 0, upcoming: 0 }) }))
                   .sort((a, b) => ["worked", "trained", "preferred", "never", "avoid"].indexOf(a.st) - ["worked", "trained", "preferred", "never", "avoid"].indexOf(b.st))
                   .map(({ r, st }) => (
-                    <li key={r.scribeId} className="flex items-center justify-between gap-2 px-3 py-1.5 text-sm">
+                    <li key={r.scribeId} className="flex items-center justify-between gap-stack px-3 py-1.5 text-sm">
                       <span>{r.name}</span>
-                      <span className={cn("rounded px-1.5 py-0.5 text-xs", CELL[st])}>{MATRIX_STATE_LABELS[st]}</span>
+                      <span className={cn("rounded-control px-1.5 py-0.5 text-xs", CELL[st])}>{MATRIX_STATE_LABELS[st]}</span>
                     </li>
                   ))}
               </ul>
             </div>
             {/* Focusable so keyboard users can scroll it when the matrix outgrows the box (axe scrollable-region-focusable). */}
-            <div tabIndex={0} role="region" aria-label={`Scribes against ${kind}`} className="focus-visible:ring-ring/50 hidden max-h-[28rem] overflow-auto rounded-md border outline-none focus-visible:ring-[3px] md:block">
+            <div tabIndex={0} role="region" aria-label={`Scribes against ${kind}`} className="hidden max-h-[28rem] overflow-auto rounded-control border md:block">
               <table className="w-full border-collapse text-xs">
                 <caption className="sr-only">Scribes against {kind}</caption>
-                <thead className="bg-card sticky top-0 z-10">
+                <thead className="bg-card sticky top-0 z-sticky">
                   <tr>
-                    <th scope="col" className="bg-card sticky left-0 z-20 px-2 py-1.5 text-left font-medium">
+                    <th scope="col" className="bg-card sticky left-0 z-tabbar px-2 py-1.5 text-left font-medium">
                       Scribe
                     </th>
                     {columns.map((c) => (
@@ -378,7 +378,7 @@ export function SkillsMatrixCard() {
                           const st = matrixState(r.cells[c.id] ?? { recent: 0, upcoming: 0 });
                           return (
                             <td key={c.id} className="px-1 py-1" title={cellTitle(r.name, c.name, r.cells[c.id])}>
-                              <span className={cn("block rounded px-1.5 py-0.5 text-center whitespace-nowrap", CELL[st])}>
+                              <span className={cn("block rounded-control px-1.5 py-0.5 text-center whitespace-nowrap", CELL[st])}>
                                 {CELL_SHORT[st]}
                                 {st === "worked" && only(c.id) ? " (only)" : ""}
                               </span>

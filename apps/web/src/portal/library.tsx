@@ -19,15 +19,15 @@ function DocRow({ d }: { d: PortalDocumentView }) {
     <>
       {d.kind === "link" ? <ExternalLink className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden /> : <FileText className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden />}
       <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-1.5 font-medium">
+        <span className="flex items-center gap-inner font-medium">
           {d.title}
-          {d.pinned && <Pin className="text-primary size-3.5" aria-label="Pinned" />}
+          {d.pinned && <Pin className="text-link size-3.5" aria-label="Pinned" />}
         </span>
         {d.summary && <span className="text-muted-foreground block text-xs">{d.summary}</span>}
       </span>
     </>
   );
-  const cls = "hover:bg-accent flex items-start gap-2.5 px-4 py-2.5 text-sm";
+  const cls = "hover:bg-accent flex items-start gap-stack px-4 py-2.5 text-sm";
   return d.kind === "link" ? (
     <a href={d.url ?? "#"} target="_blank" rel="noreferrer noopener" className={cls}>
       {inner}
@@ -55,7 +55,7 @@ export function LibraryPage() {
       ) : (
         DOCUMENT_CATEGORIES.filter((c) => q.data.some((d) => d.category === c)).map((c) => (
           <section key={c} className="space-y-2">
-            <h2 className="text-sm font-semibold">{DOCUMENT_CATEGORY_LABELS[c]}</h2>
+            <h2 className="text-title-card font-semibold">{DOCUMENT_CATEGORY_LABELS[c]}</h2>
             <Card className="py-0">
               <CardContent className="divide-y p-0">
                 {q.data
@@ -91,7 +91,7 @@ export function LibraryDocPage() {
         <article className="space-y-3">
           <div>
             <Badge variant="secondary">{DOCUMENT_CATEGORY_LABELS[q.data.category]}</Badge>
-            <h1 className="mt-1.5 text-xl font-semibold">{q.data.title}</h1>
+            <h1 className="text-title-page mt-1.5 font-semibold">{q.data.title}</h1>
             <p className="text-muted-foreground text-xs">
               Updated {new Date(q.data.updatedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
               {q.data.updatedByName && ` by ${q.data.updatedByName}`}

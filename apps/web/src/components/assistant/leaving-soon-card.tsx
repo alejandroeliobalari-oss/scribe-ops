@@ -21,13 +21,13 @@ export function LeavingSoonCard({ className }: { className?: string }) {
   return (
     <Card className={className}>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
+        <CardTitle className="flex items-center gap-stack">
           <UserMinus className="size-4" aria-hidden /> Leaving soon
         </CardTitle>
         <CardDescription>Scribes with a last day available coming up.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-3 gap-stack">
           {WINDOWS.map((w) => {
             const b = q.data?.within[`d${w}`];
             return (
@@ -36,13 +36,13 @@ export function LeavingSoonCard({ className }: { className?: string }) {
                 type="button"
                 onClick={() => setWin(w)}
                 aria-pressed={win === w}
-                aria-label={`Next ${w} days`}
+                aria-label={`Next ${w}\u00a0days`}
                 className={cn(
-                  "focus-visible:ring-ring/50 rounded-md border px-2 py-1.5 text-left transition-colors outline-none focus-visible:ring-[3px]",
-                  win === w ? "border-primary bg-primary/5" : "hover:bg-accent",
+                  "rounded-control border px-2 py-1.5 text-left transition-colors",
+                  win === w ? "selected border-brand/40" : "hover:bg-accent",
                 )}
               >
-                <div className="text-muted-foreground text-xs whitespace-nowrap">{w} days</div>
+                <div className="text-muted-foreground text-xs whitespace-nowrap">{w}&nbsp;days</div>
                 <div className="text-base font-semibold tabular-nums">{b ? b.scribes : "–"}</div>
                 <div className="text-muted-foreground text-xs tabular-nums">{b ? `${b.weeklyHours} h/week` : ""}</div>
               </button>
@@ -51,11 +51,11 @@ export function LeavingSoonCard({ className }: { className?: string }) {
         </div>
         {q.isPending && <Skeleton className="h-10" />}
         {q.isError && <QueryError className="px-0" message="Couldn't load who's leaving." onRetry={() => q.refetch()} />}
-        {q.data && list.length === 0 && <p className="text-muted-foreground text-sm">Nobody is leaving in the next {win} days.</p>}
+        {q.data && list.length === 0 && <p className="text-sm">Nobody is leaving in the next {win}&nbsp;days.</p>}
         <ul className="divide-y">
           {list.map((s) => (
-            <li key={s.scribeId} className="py-2 text-sm">
-              <div className="flex items-center justify-between gap-2">
+            <li key={s.scribeId} className="py-row text-sm">
+              <div className="flex items-center justify-between gap-stack">
                 <span className="font-medium">{s.name}</span>
                 <Badge variant={s.daysLeft <= 14 ? "warning" : "secondary"}>
                   {formatDate(s.lastDayAvailable)} · {s.daysLeft}d

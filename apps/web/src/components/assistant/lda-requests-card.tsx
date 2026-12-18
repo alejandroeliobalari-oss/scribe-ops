@@ -31,7 +31,7 @@ export function LdaRequestsCard({ className }: { className?: string }) {
         {due.isSuccess && list.length === 0 && <p className="text-muted-foreground">Nobody is due an LDA Request today.</p>}
         <ul className="divide-y">
           {list.map((s) => (
-            <li key={s.scribeId} className="flex items-center justify-between gap-2 py-1.5">
+            <li key={s.scribeId} className="flex items-center justify-between gap-stack py-1.5">
               <div className="min-w-0">
                 <div className="truncate font-medium">{s.name}</div>
                 <div className="text-muted-foreground text-xs">

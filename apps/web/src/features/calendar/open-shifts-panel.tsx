@@ -95,12 +95,12 @@ export function OpenShiftsPanel({
   return (
     <aside
       aria-labelledby="open-shifts-panel-title"
-      className={cn("bg-card flex min-h-0 flex-col overflow-hidden rounded-lg border", className)}
+      className={cn("bg-card flex min-h-0 flex-col overflow-hidden rounded-card border", className)}
       onMouseLeave={() => onHighlight(null)}
     >
       <header className="space-y-2 border-b px-3 py-2.5">
-        <div className="flex items-center gap-2">
-          <h2 id="open-shifts-panel-title" className="text-sm font-semibold">
+        <div className="flex items-center gap-stack">
+          <h2 id="open-shifts-panel-title" className="text-title-card font-semibold">
             Open shifts
           </h2>
           {open.data && (
@@ -112,7 +112,7 @@ export function OpenShiftsPanel({
             <X />
           </Button>
         </div>
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-stack">
           <ToggleGroup aria-label="Which open shifts">
             <ToggleGroupItem className="px-2 text-xs" pressed={scope === "view"} onClick={() => onScope("view")}>
               On calendar{open.data ? ` (${inView.length})` : ""}
@@ -140,7 +140,7 @@ export function OpenShiftsPanel({
         )}
         {open.isError && <QueryError message="Couldn't load open shifts." onRetry={() => open.refetch()} />}
         {open.data && list.length === 0 && (
-          <div className="flex flex-col items-center gap-1.5 px-4 py-8 text-center">
+          <div className="flex flex-col items-center gap-inner px-4 py-8 text-center">
             <CheckCircle2 className="text-success size-6" aria-hidden />
             <p className="text-sm font-medium">{scope === "view" ? "Nothing open on these dates" : "Every shift has a scribe"}</p>
             {scope === "view" && matching.length > 0 && (
@@ -152,7 +152,7 @@ export function OpenShiftsPanel({
         )}
         {days.map(([day, shifts]) => (
           <section key={day} aria-label={formatDay(day, { weekday: "long", month: "long", day: "numeric" })}>
-            <h3 className="bg-muted/60 text-muted-foreground sticky top-0 z-10 border-b px-3 py-1 text-xs font-medium backdrop-blur">
+            <h3 className="bg-muted/60 text-muted-foreground sticky top-0 z-sticky border-b px-3 py-1 text-xs font-semibold backdrop-blur">
               {formatDay(day, { weekday: "short", month: "short", day: "numeric" })}
             </h3>
             <ul className="divide-y border-b last:border-b-0">
@@ -173,7 +173,7 @@ export function OpenShiftsPanel({
         ))}
       </div>
 
-      <footer className="flex items-center justify-between gap-2 border-t px-3 py-2">
+      <footer className="flex items-center justify-between gap-stack border-t px-3 py-2">
         <Button variant="ghost" size="sm" asChild>
           <Link to={list.length ? `/open-shifts?announce=${list.map((s) => s.id).join(",")}` : "/open-shifts"}>
             <Megaphone /> Announce
@@ -210,12 +210,12 @@ function PanelRow({
   const title = `${formatDay(shiftDate(s))} ${formatRange(s)} · ${s.providerName}`;
   return (
     <li
-      className="hover:bg-accent/40 focus-within:bg-accent/40 space-y-1.5 px-3 py-2 transition-colors"
+      className="hover:bg-accent/40 focus-within:bg-accent/40 space-y-1.5 px-3 py-row transition-colors"
       onMouseEnter={() => onHighlight(s.id)}
       onFocus={() => onHighlight(s.id)}
     >
-      <div className="flex items-start gap-2">
-        <span className={cn("mt-1 size-2 shrink-0 rounded-full", s.postedBy ? "bg-info" : "bg-warning")} aria-hidden />
+      <div className="flex items-start gap-stack">
+        <span className={cn("mt-1 size-2 shrink-0 rounded-pill", s.postedBy ? "bg-info" : "bg-warning")} aria-hidden />
         <div className="min-w-0 flex-1">
           <div className="text-sm font-medium tabular-nums">{formatRange(s)}</div>
           <div className="text-muted-foreground truncate text-xs">
@@ -226,7 +226,7 @@ function PanelRow({
           <Crosshair />
         </Button>
       </div>
-      <div className="flex flex-wrap gap-1 pl-4">
+      <div className="flex flex-wrap gap-inner pl-4">
         {s.postedBy ? (
           <Badge variant="info">{s.forTimeOff ? `Time off for ${s.postedBy.name}` : `Posted by ${s.postedBy.name}`}</Badge>
         ) : (
@@ -241,7 +241,7 @@ function PanelRow({
         )}
         <ShiftPerks s={s} personalFrom={s.postedBy?.name} />
       </div>
-      <div className="flex items-center gap-1.5 pl-4">
+      <div className="flex items-center gap-inner pl-4">
         <NativeSelect
           className="h-8 min-w-0 flex-1 text-xs"
           aria-label={`Assign a scribe to ${title}`}
@@ -262,7 +262,7 @@ function PanelRow({
         <div className="pl-4">
           <button
             type="button"
-            className="text-info-foreground focus-visible:ring-ring/50 -mx-1 inline-flex min-h-6 items-center gap-1 rounded px-1 text-xs font-medium outline-none focus-visible:ring-[3px]"
+            className="text-info-foreground -mx-1 inline-flex min-h-6 items-center gap-inner rounded-control px-1 text-xs font-medium"
             aria-expanded={expanded}
             onClick={() => setExpanded((v) => !v)}
           >
@@ -272,8 +272,8 @@ function PanelRow({
           {expanded && (
             <ul className="mt-1 space-y-1" aria-label="Shift Requests">
               {requests.map((r) => (
-                <li key={r.id} className="bg-muted/50 rounded-md px-2 py-1.5 text-xs">
-                  <div className="flex items-center gap-1.5">
+                <li key={r.id} className="bg-muted/50 rounded-control px-2 py-1.5 text-xs">
+                  <div className="flex items-center gap-inner">
                     <span className="min-w-0 flex-1 truncate font-medium">{r.scribeName}</span>
                     <Button
                       size="sm"

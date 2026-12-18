@@ -57,7 +57,7 @@ export function ProviderToolsPanel({ providerId }: { providerId: string }) {
           {PROVIDER_ONBOARDING_ITEMS.map((i) => {
             const done = p.onboarding[i.key];
             return (
-              <div key={i.key} className="flex items-center gap-2 text-sm">
+              <div key={i.key} className="flex items-center gap-stack text-sm">
                 <Checkbox
                   id={`pon-${providerId}-${i.key}`}
                   checked={!!done}
@@ -73,7 +73,7 @@ export function ProviderToolsPanel({ providerId }: { providerId: string }) {
 
         <section className="space-y-1.5">
           <div className="text-sm font-medium">Skills their scribe needs</div>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-inner">
             {p.neededSkills.length === 0 && <span className="text-muted-foreground text-sm">Any scribe.</span>}
             {p.neededSkills.map((t) => (
               <Badge key={t} variant="secondary">
@@ -88,7 +88,7 @@ export function ProviderToolsPanel({ providerId }: { providerId: string }) {
           </div>
           {canEdit && (
             <form
-              className="flex gap-2"
+              className="flex gap-stack"
               onSubmit={(e) => {
                 e.preventDefault();
                 const v = draft.trim();
@@ -113,7 +113,7 @@ export function ProviderToolsPanel({ providerId }: { providerId: string }) {
           <div className="text-sm font-medium">Read-only schedule link</div>
           <p className="text-muted-foreground text-xs">The provider opens it without signing in to see who scribes for them in the next 14 days (first names only).</p>
           {link ? (
-            <div className="flex gap-2">
+            <div className="flex gap-stack">
               <Input readOnly value={link} aria-label="Schedule link" onFocus={(e) => e.target.select()} />
               <Button size="sm" variant="outline" onClick={() => copy(link)}>
                 <Copy /> Copy
@@ -125,7 +125,7 @@ export function ProviderToolsPanel({ providerId }: { providerId: string }) {
             </p>
           ) : null}
           {canEdit && (
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-stack">
               <Button
                 size="sm"
                 variant="outline"
@@ -148,11 +148,11 @@ export function ProviderToolsPanel({ providerId }: { providerId: string }) {
         <section className="space-y-2">
           <div className="text-sm font-medium">Monthly pulse</div>
           {p.pulses.length === 0 ? (
-            <p className="text-muted-foreground text-sm">No ratings yet.</p>
+            <p className="text-sm">No ratings yet.</p>
           ) : (
             <ul className="space-y-1 text-sm">
               {p.pulses.map((x) => (
-                <li key={x.id} className="flex flex-wrap items-center gap-2">
+                <li key={x.id} className="flex flex-wrap items-center gap-stack">
                   <span className="text-muted-foreground w-16 tabular-nums">{x.period}</span>
                   {x.rating ? (
                     <span className="flex items-center gap-0.5" aria-label={`${x.rating} out of 5`}>

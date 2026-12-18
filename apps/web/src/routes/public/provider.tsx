@@ -21,9 +21,9 @@ function Frame({ children }: { children: React.ReactNode }) {
   return (
     <div className="bg-background min-h-svh">
       <header className="bg-card flex h-16 items-center justify-center border-b px-4">
-        <BrandMark className="text-[1.75rem]" />
+        <BrandMark className="text-3xl" />
       </header>
-      <main className="mx-auto w-full max-w-xl p-4 md:p-8">{children}</main>
+      <main className="mx-auto w-full max-w-form p-4 md:p-8">{children}</main>
     </div>
   );
 }
@@ -62,14 +62,14 @@ export function ProviderSchedulePage({ token }: { token: string }) {
           </CardHeader>
           <CardContent>
             {q.data.shifts.length === 0 ? (
-              <p className="text-muted-foreground text-sm">Nothing scheduled in the next two weeks.</p>
+              <p className="text-sm">Nothing scheduled in the next two weeks.</p>
             ) : (
               <ul className="divide-y">
                 {q.data.shifts.map((s) => {
                   const day = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: s.timezone }).format(new Date(s.startsAt));
                   const tf = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: s.timezone });
                   return (
-                    <li key={s.startsAt + s.siteName} className="flex items-start gap-3 py-2.5 text-sm">
+                    <li key={s.startsAt + s.siteName} className="flex items-start gap-stack py-row text-sm">
                       <CalendarDays className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden />
                       <div className="min-w-0 flex-1">
                         <div className="font-medium">
@@ -125,7 +125,7 @@ function RateScribes({ token }: { token: string }) {
               <legend className="text-sm font-medium">
                 {s.firstName} <span className="text-muted-foreground font-normal">· {s.shifts} shift{s.shifts === 1 ? "" : "s"}</span>
               </legend>
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-inner">
                 {[1, 2, 3, 4, 5].map((n) => (
                   <button
                     key={n}
@@ -136,7 +136,7 @@ function RateScribes({ token }: { token: string }) {
                       setGiven((g) => ({ ...g, [s.ref]: n }));
                       send.mutate({ ref: s.ref, rating: n, comment: comment[s.ref]?.trim() || undefined });
                     }}
-                    className="focus-visible:ring-ring rounded-md p-1.5 focus-visible:ring-2 focus-visible:outline-none"
+                    className="rounded-control p-1.5"
                   >
                     <Star className={cn("size-7", n <= rating ? "fill-warning text-warning" : "text-muted-foreground")} aria-hidden />
                   </button>
@@ -198,7 +198,7 @@ export function PulsePage({ token }: { token: string }) {
             <CardContent className="space-y-4">
               <fieldset>
                 <legend className="mb-2 text-sm font-medium">Rate it from 1 (poor) to 5 (excellent)</legend>
-                <div className="flex gap-1">
+                <div className="flex gap-inner">
                   {[1, 2, 3, 4, 5].map((n) => (
                     <button
                       key={n}
@@ -206,7 +206,7 @@ export function PulsePage({ token }: { token: string }) {
                       aria-label={`${n} of 5`}
                       aria-pressed={rating === n}
                       onClick={() => setRating(n)}
-                      className="focus-visible:ring-ring rounded-md p-1.5 focus-visible:ring-2 focus-visible:outline-none"
+                      className="rounded-control p-1.5"
                     >
                       <Star className={cn("size-8", n <= rating ? "fill-warning text-warning" : "text-muted-foreground")} aria-hidden />
                     </button>

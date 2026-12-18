@@ -9,6 +9,7 @@ import { CalendarPlus, Copy, Heart, Smartphone, Trash2 } from "lucide-react";
 import { WEEKDAY_SHORT, type RecurringUnavailability, type ScribePreferences } from "@scribe-ops/shared";
 import { NoPatientInfo } from "@/components/no-patient-info";
 import { PageHeader } from "@/components/placeholder-page";
+import { DensityToggle } from "@/components/density-toggle";
 import { useToast } from "@/components/toast";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -45,7 +46,7 @@ function Section({ title, description, children }: { title: string; description?
   return (
     <section className="space-y-2">
       <div>
-        <h2 className="text-sm font-semibold">{title}</h2>
+        <h2 className="text-title-card font-semibold">{title}</h2>
         {description && <p className="text-muted-foreground text-xs">{description}</p>}
       </div>
       <Card className="py-0">
@@ -80,6 +81,9 @@ export function MePage() {
         <WeeklyEmailSection />
       </Section>
       <LanguageSection />
+      <Section title="Display" description="Applies to Roster on this device.">
+        <DensityToggle />
+      </Section>
       <CalendarSection />
       <PreferencesSection />
       <Section title={t("Open shift alerts")} description={t("Follow the providers and sites you like working with.")}>
@@ -97,7 +101,7 @@ export function MePage() {
         <WorkHistorySection />
       </Section>
       <Section title={t("Help")}>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-stack">
           <Button size="sm" variant="outline" asChild>
             <Link to="/install">
               <Smartphone /> {t("Put Roster on your phone")}
@@ -139,7 +143,7 @@ function OnFileSection() {
     <Section title={t("On file")} description={t("What Roster has about you. If something is wrong, tell your chief scribe.")}>
       <dl className="divide-y text-sm">
         {rows.map(([label, value]) => (
-          <div key={label} className="grid grid-cols-[8rem_minmax(0,1fr)] gap-3 py-1.5">
+          <div key={label} className="grid grid-cols-[8rem_minmax(0,1fr)] gap-stack py-1.5">
             <dt className="text-muted-foreground">{label}</dt>
             <dd className="min-w-0 break-words">{value}</dd>
           </div>
@@ -172,7 +176,7 @@ function ContactSection() {
           );
         }}
       >
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-stack sm:grid-cols-2">
           <div className="space-y-1">
             <Label htmlFor="me-phone">{t("Phone")}</Label>
             <Input id="me-phone" type="tel" autoComplete="tel" maxLength={40} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
@@ -190,7 +194,7 @@ function ContactSection() {
           </div>
         </div>
         {directoryOn && (
-          <label className="flex items-start gap-2 text-sm">
+          <label className="flex items-start gap-stack text-sm">
             <Checkbox className="mt-0.5" checked={!form.phoneHidden} onChange={(e) => setForm({ ...form, phoneHidden: !e.target.checked })} />
             <span>
               {t("Show my phone to other scribes")}
@@ -216,7 +220,7 @@ function LanguageSection() {
   const locale = useLocale();
   return (
     <Section title={t("Language")}>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-stack">
         <NativeSelect aria-label={t("Language")} value={locale} onChange={(e) => setLocale(e.target.value as Locale)}>
           {LOCALES.map((l) => (
             <option key={l.value} value={l.value}>
@@ -254,13 +258,13 @@ function CalendarSection() {
         </Button>
       ) : (
         <div className="space-y-2">
-          <div className="flex gap-2">
+          <div className="flex gap-stack">
             <Input readOnly value={url} aria-label={t("Calendar link")} onFocus={(e) => e.currentTarget.select()} className="font-mono text-xs" />
             <Button size="icon" variant="outline" onClick={copy} aria-label={t("Copy link")}>
               <Copy />
             </Button>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-stack">
             <Button size="sm" variant="outline" asChild>
               <a href={`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(webcal ?? "")}`} target="_blank" rel="noreferrer">
                 {t("Add to Google Calendar")}
@@ -270,7 +274,7 @@ function CalendarSection() {
               <a href={webcal}>{t("Add to Apple Calendar")}</a>
             </Button>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-stack">
             <Button size="sm" variant="ghost" loading={feedOn.isPending} onClick={() => feedOn.mutate(undefined, { onSuccess: () => toast(t("New link made. The old one stopped working.")) })}>
               {t("Reset link")}
             </Button>
@@ -307,7 +311,7 @@ function PreferencesSection() {
       >
         <fieldset className="space-y-1.5">
           <legend className="text-xs font-medium">{t("Days")}</legend>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-inner">
             {WEEKDAY_ORDER.map((d) => (
               <Button
                 key={d}
@@ -325,9 +329,9 @@ function PreferencesSection() {
         {sites.data && sites.data.length > 0 && (
           <fieldset className="space-y-1.5">
             <legend className="text-xs font-medium">{t("Sites")}</legend>
-            <div className="grid gap-1.5 sm:grid-cols-2">
+            <div className="grid gap-inner sm:grid-cols-2">
               {sites.data.map((s) => (
-                <label key={s.id} className="flex items-center gap-2 text-sm">
+                <label key={s.id} className="flex items-center gap-stack text-sm">
                   <Checkbox checked={p.siteIds.includes(s.id)} onChange={() => setP({ ...p, siteIds: toggle(p.siteIds, s.id) })} />
                   {s.name}
                 </label>
@@ -335,7 +339,7 @@ function PreferencesSection() {
             </div>
           </fieldset>
         )}
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-3 gap-stack">
           <div className="space-y-1">
             <Label htmlFor="pref-start" className="text-xs">
               {t("Start after")}
@@ -407,9 +411,9 @@ function UnavailableSection() {
       description={t("For school or a second job, e.g. every Tuesday after 3 pm. Your chief scribe sees it when scheduling. It doesn't stop you picking up shifts.")}
     >
       {list.data && list.data.length > 0 && (
-        <ul className="divide-y rounded-md border text-sm">
+        <ul className="divide-y rounded-control border text-sm">
           {list.data.map((u) => (
-            <li key={u.id} className="flex items-center justify-between gap-2 px-3 py-1.5">
+            <li key={u.id} className="flex items-center justify-between gap-stack px-3 py-1.5">
               <span>
                 {describe(t, u)}
                 {u.note && <span className="text-muted-foreground ml-2 text-xs">{u.note}</span>}
@@ -443,7 +447,7 @@ function UnavailableSection() {
           );
         }}
       >
-        <div className="flex flex-wrap items-end gap-2">
+        <div className="flex flex-wrap items-end gap-stack">
           <NativeSelect aria-label={t("Day")} value={weekday} onChange={(e) => setWeekday(Number(e.target.value))}>
             {WEEKDAY_ORDER.map((d) => (
               <option key={d} value={d}>
@@ -496,7 +500,7 @@ function RecordSection() {
       {stats.isPending ? (
         <Skeleton className="h-16" />
       ) : (
-        <dl className="grid grid-cols-3 gap-3">
+        <dl className="grid grid-cols-3 gap-stack">
           {tiles.map(([label, value]) => (
             <div key={label}>
               <dt className="text-muted-foreground text-xs">{label}</dt>
@@ -507,8 +511,8 @@ function RecordSection() {
       )}
       {kudos.data && kudos.data.length > 0 && (
         <div className="space-y-2 border-t pt-3">
-          <div className="flex items-center gap-1.5 text-xs font-medium">
-            <Heart className="size-3.5 text-rose-500" aria-hidden /> {t("Thank-yous")}
+          <div className="flex items-center gap-inner text-xs font-medium">
+            <Heart className="size-3.5 text-status-callout-foreground" aria-hidden /> {t("Thank-yous")}
           </div>
           <ul className="space-y-2">
             {kudos.data.map((k) => (

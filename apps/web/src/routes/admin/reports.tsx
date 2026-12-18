@@ -79,9 +79,9 @@ export function ReportsPage() {
           <ReviewPicker />
         </TabsContent>
         <TabsContent value="clients" className="pt-4">
-          <p className="text-muted-foreground text-sm">
+          <p className="text-sm">
             Clients, with their sites, divisions and scribes, now have their own page.{" "}
-            <Link to="/clients" className="text-primary underline-offset-2 hover:underline">
+            <Link to="/clients" className="text-link underline-offset-2 hover:underline">
               Go to Clients
             </Link>
           </p>
@@ -135,18 +135,18 @@ function ReportBuilder() {
   const r = run.data;
 
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[16rem_1fr]">
+    <div className="grid items-start gap-group lg:grid-cols-[16rem_1fr]">
       <Card className="py-0">
         <CardContent className="px-0">
           <div className="flex items-center justify-between border-b px-4 py-2.5">
-            <h2 className="text-sm font-semibold">Saved reports</h2>
+            <h2 className="text-title-card font-semibold">Saved reports</h2>
             <Button size="sm" variant="ghost" onClick={() => open(null)}>
               <Plus /> New
             </Button>
           </div>
           {saved.isPending && <Skeleton className="m-4 h-6" />}
           {saved.isError && <QueryError message="Couldn't load saved reports." onRetry={() => saved.refetch()} />}
-          {saved.data?.length === 0 && <p className="text-muted-foreground px-4 py-3 text-sm">None yet. Build one and press Save.</p>}
+          {saved.data?.length === 0 && <p className="px-4 py-3 text-sm">None yet. Build one and press Save.</p>}
           <ul className="divide-y">
             {saved.data?.map((s) => (
               <li key={s.id}>
@@ -156,7 +156,7 @@ function ReportBuilder() {
                   aria-current={fresh?.id === s.id ? "true" : undefined}
                   className={cn("hover:bg-muted/60 w-full px-4 py-2 text-left text-sm", fresh?.id === s.id && "bg-muted")}
                 >
-                  <div className="flex items-center gap-1.5 font-medium">
+                  <div className="flex items-center gap-inner font-medium">
                     {s.name}
                     {s.liveSheet && <FileSpreadsheet className="text-success size-3.5" aria-label="Kept in a Google Sheet" />}
                   </div>
@@ -175,7 +175,7 @@ function ReportBuilder() {
             <CardDescription>Choose what to count, how to group it and which dates. Chief Scribes see their Divisions' shifts.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-stack sm:grid-cols-3">
               <Field label="Data" id="rb-dataset">
                 <NativeSelect
                   id="rb-dataset"
@@ -220,7 +220,7 @@ function ReportBuilder() {
               </Field>
             </div>
             {spec.range.preset === "custom" && (
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-inner">
                 <Input type="date" aria-label="From" className="w-38" value={spec.range.from ?? ""} onChange={(e) => set({ range: { ...spec.range, from: e.target.value || null } })} />
                 <span className="text-muted-foreground text-sm">to</span>
                 <Input type="date" aria-label="To" className="w-38" value={spec.range.to ?? ""} onChange={(e) => set({ range: { ...spec.range, to: e.target.value || null } })} />
@@ -229,9 +229,9 @@ function ReportBuilder() {
 
             <fieldset className="space-y-1.5">
               <legend className="text-sm font-medium">Numbers to show</legend>
-              <div className="flex flex-wrap gap-x-4 gap-y-2">
+              <div className="flex flex-wrap gap-x-group gap-y-stack">
                 {opts.measures.map((m) => (
-                  <label key={m} className="flex items-center gap-2 text-sm">
+                  <label key={m} className="flex items-center gap-stack text-sm">
                     <Checkbox
                       checked={spec.measures.includes(m)}
                       onChange={(e) => set({ measures: e.target.checked ? opts.measures.filter((x) => x === m || spec.measures.includes(x)) : spec.measures.filter((x) => x !== m) })}
@@ -242,7 +242,7 @@ function ReportBuilder() {
               </div>
             </fieldset>
 
-            <fieldset className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <fieldset className="grid gap-stack sm:grid-cols-2 lg:grid-cols-4">
               <legend className="mb-1.5 text-sm font-medium">Only include</legend>
               <OneOf label="Division" value={spec.filters.divisionIds[0]} items={L.divisions} onChange={(v) => setFilter({ divisionIds: v ? [v] : [] })} />
               <OneOf label="Client" value={spec.filters.clientIds[0]} items={L.clients} onChange={(v) => setFilter({ clientIds: v ? [v] : [] })} />
@@ -259,12 +259,12 @@ function ReportBuilder() {
               )}
             </fieldset>
 
-            <label className="flex items-center gap-2 text-sm">
+            <label className="flex items-center gap-stack text-sm">
               <Switch checked={spec.compareYearAgo} onCheckedChange={(v) => set({ compareYearAgo: v })} aria-label="Compare with the same dates last year" />
               Compare with the same dates last year
             </label>
 
-            <div className="flex flex-wrap items-end gap-2 border-t pt-4">
+            <div className="flex flex-wrap items-end gap-stack border-t pt-4">
               <Field label="Report name" id="rb-name" className="min-w-0 flex-1 basis-56">
                 <Input id="rb-name" placeholder="e.g. Coverage by client, last month" value={name} onChange={(e) => setName(e.target.value)} />
               </Field>
@@ -303,7 +303,7 @@ function ReportBuilder() {
               <CardTitle>Live Google Sheet</CardTitle>
               <CardDescription>Roster rewrites the sheet every night with the latest numbers for this report's dates, so leadership can keep it open in Sheets.</CardDescription>
             </CardHeader>
-            <CardContent className="flex flex-wrap items-center gap-2">
+            <CardContent className="flex flex-wrap items-center gap-stack">
               {fresh.liveSheet ? (
                 <>
                   <Button asChild variant="outline">
@@ -340,7 +340,7 @@ function ReportBuilder() {
         )}
 
         <Card className="pb-0">
-          <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2">
+          <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-stack">
             <div className="space-y-1">
               <CardTitle>{name.trim() || "Results"}</CardTitle>
               <CardDescription>
@@ -353,7 +353,7 @@ function ReportBuilder() {
           <CardContent className="px-0">
             {run.isError && <QueryError message={errText(run.error)} onRetry={() => run.refetch()} />}
             {!r && run.isPending && <Skeleton className="mx-5 mb-5 h-24" />}
-            {r && r.rows.length === 0 && <p className="text-muted-foreground px-5 pb-5 text-sm">Nothing matches these dates and filters.</p>}
+            {r && r.rows.length === 0 && <p className="px-5 pb-5 text-sm">Nothing matches these dates and filters.</p>}
             {r && r.rows.length > 0 && (
               <div>
                 <Table scrollLabel="Report results">
@@ -389,7 +389,7 @@ function ReportBuilder() {
 
 function Field({ label, id, className, children }: { label: string; id: string; className?: string; children: React.ReactNode }) {
   return (
-    <div className={cn("grid gap-1.5", className)}>
+    <div className={cn("grid gap-inner", className)}>
       <Label htmlFor={id}>{label}</Label>
       {children}
     </div>
@@ -445,7 +445,7 @@ function ReviewPicker() {
         <CardTitle>Quarterly business review</CardTitle>
         <CardDescription>A printable page for a client: coverage, fill rate, time to fill, provider pulse and new scribes for the quarter. Print it or save it as a PDF.</CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-wrap items-end gap-3">
+      <CardContent className="flex flex-wrap items-end gap-stack">
         <Field label="Client" id="qbr-client" className="min-w-0 flex-1 basis-56">
           <NativeSelect id="qbr-client" className="w-full" value={clientId} onChange={(e) => setClientId(e.target.value)}>
             {clients.data.map((c) => (

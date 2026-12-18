@@ -100,8 +100,8 @@ function ImportFlow({ kind }: { kind: ImportKind }) {
   if (done) {
     return (
       <Card>
-        <CardContent className="flex flex-col items-start gap-3 pt-6">
-          <p className="flex items-center gap-2 text-sm font-medium">
+        <CardContent className="flex flex-col items-start gap-stack pt-6">
+          <p className="flex items-center gap-stack text-sm font-medium">
             <CheckCircle2 className="text-success size-4" aria-hidden />
             {kind === "employees" ? `Added ${plural(done.counts.create, "scribe")} and updated ${done.counts.update}.` : `Added ${plural(done.counts.create, "shift")}.`}
             {done.counts.newSites ? ` ${plural(done.counts.newSites, "new site")}.` : ""}
@@ -133,7 +133,7 @@ function ImportFlow({ kind }: { kind: ImportKind }) {
             <CardDescription>
               {csv.table.name}
               {csv.table.tab && csv.table.tabs.length > 1 ? ` · ${csv.table.tab}` : ""} · {Math.max(0, csv.table.rows.length - 1)} rows.{" "}
-              <button type="button" className="text-primary underline-offset-4 hover:underline" onClick={() => (csv.reset(), setPlan(null))}>
+              <button type="button" className="text-link underline-offset-4 hover:underline" onClick={() => (csv.reset(), setPlan(null))}>
                 Choose another file
               </button>
             </CardDescription>
@@ -142,14 +142,14 @@ function ImportFlow({ kind }: { kind: ImportKind }) {
             <TabPicker t={csv} onChange={() => setPlan(null)} />
             {csv.error && <p role="alert" className="text-destructive text-sm">{csv.error}</p>}
             {csv.ready && <MappingEditor kind={kind} table={csv.table} mapping={csv.mapping} onChange={(k, c) => (csv.set(k, c), setPlan(null))} />}
-            <div className="flex flex-wrap items-end gap-4 border-t pt-4">
+            <div className="flex flex-wrap items-end gap-group border-t pt-4">
               {kind === "shifts" && (
-                <div className="grid gap-1.5">
+                <div className="grid gap-inner">
                   <Label htmlFor="import-from">Import shifts from</Label>
                   <Input id="import-from" type="date" value={from} onChange={(e) => (setFrom(e.target.value), setPlan(null))} className="w-44" />
                 </div>
               )}
-              <div className="grid gap-1.5">
+              <div className="grid gap-inner">
                 <Label htmlFor="import-tz">Time zone for new sites</Label>
                 <NativeSelect id="import-tz" value={timezone} onChange={(e) => (setTimezone(e.target.value), setPlan(null))}>
                   {tzOptions(timezone).map((tz) => <option key={tz} value={tz}>{tzLabel(tz)}</option>)}
@@ -195,7 +195,7 @@ function PlanView({ plan, children }: { plan: ImportPlan; children: React.ReactN
         <CardDescription>Nothing has changed yet.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="flex flex-wrap gap-2" aria-label="Summary">
+        <div className="flex flex-wrap gap-stack" aria-label="Summary">
           {(Object.keys(ACTION_LABELS) as ImportAction[]).filter((a) => plan.counts[a]).map((a) => (
             <Badge key={a} variant={ACTION_VARIANT[a]}>{ACTION_LABELS[a]}: {plan.counts[a]}</Badge>
           ))}
@@ -207,7 +207,7 @@ function PlanView({ plan, children }: { plan: ImportPlan; children: React.ReactN
             <p className="text-muted-foreground mt-1">If a name here is really someone Roster already has, rename them in Roster to match, then preview again.</p>
           </div>
         )}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-stack">
           <Label htmlFor="plan-filter" className="font-normal">Show</Label>
           <NativeSelect id="plan-filter" value={filter} onChange={(e) => setFilter(e.target.value as ImportAction | "all")}>
             <option value="all">All rows ({plan.rows.length})</option>
@@ -216,7 +216,7 @@ function PlanView({ plan, children }: { plan: ImportPlan; children: React.ReactN
             ))}
           </NativeSelect>
         </div>
-        <div className="max-h-[28rem] overflow-auto rounded-md border">
+        <div className="max-h-[28rem] overflow-auto rounded-control border">
           <Table>
             <TableHeader>
               <TableRow>

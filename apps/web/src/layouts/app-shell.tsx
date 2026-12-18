@@ -29,7 +29,7 @@ function Avatar({ name, className }: { name: string; className?: string }) {
   return (
     <span
       aria-hidden
-      className={cn("bg-primary/10 text-primary inline-flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold", className)}
+      className={cn("bg-avatar text-avatar-foreground inline-flex size-8 shrink-0 items-center justify-center rounded-pill text-xs font-semibold", className)}
     >
       {initials(name)}
     </span>
@@ -47,7 +47,7 @@ function SidebarLink({ item, isAdmin, onNavigate }: { item: NavItem; isAdmin: bo
       onClick={onNavigate}
       className={({ isActive }) =>
         cn(
-          "text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring/50 flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm outline-none focus-visible:ring-[3px] md:h-8",
+          "text-muted-foreground hover:bg-accent hover:text-foreground flex h-9 items-center gap-stack rounded-control px-2.5 text-sm md:h-8",
           isActive && "bg-sidebar-accent text-foreground font-medium hover:bg-sidebar-accent",
         )
       }
@@ -119,14 +119,14 @@ export function AppShell() {
     <div className="flex min-h-svh">
       <a
         href="#main"
-        className="bg-primary text-primary-foreground sr-only z-50 rounded-md px-3 py-2 text-sm font-medium focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+        className="bg-primary text-primary-foreground sr-only z-toast rounded-control px-3 py-2 text-sm font-medium focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
       >
         Skip to content
       </a>
 
       <aside className="bg-sidebar border-sidebar-border sticky top-[var(--view-as-h,0px)] hidden h-[calc(100svh-var(--view-as-h,0px))] w-56 shrink-0 flex-col border-r md:flex">
         <div className="flex h-16 shrink-0 items-center justify-between pr-3 pl-5">
-          <BrandMark className="text-[1.75rem]" />
+          <BrandMark className="text-3xl" />
           <NotificationBell />
         </div>
         <nav aria-label="Main" className="flex-1 overflow-y-auto px-2 pb-2">
@@ -138,7 +138,7 @@ export function AppShell() {
             <SidebarLink item={settings} isAdmin />
           </div>
         )}
-        <div className="border-sidebar-border flex items-center gap-2.5 border-t p-3">
+        <div className="border-sidebar-border flex items-center gap-stack border-t p-3">
           <Avatar name={me.name} />
           <div className="min-w-0 flex-1 text-sm">
             <div className="truncate font-medium">{me.name}</div>
@@ -151,9 +151,9 @@ export function AppShell() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="bg-card/95 supports-[backdrop-filter]:bg-card/80 sticky top-0 z-30 flex h-14 items-center justify-between border-b px-4 pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
+        <header className="bg-card/95 supports-[backdrop-filter]:bg-card/80 sticky top-0 z-panel flex h-14 items-center justify-between border-b px-4 pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
           <BrandMark className="text-2xl" />
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-stack">
           {paletteOn && (
             <Button variant="ghost" size="icon-sm" aria-label="Search" onClick={openPalette}>
               <Search />
@@ -163,7 +163,7 @@ export function AppShell() {
           <button
             type="button"
             onClick={() => setSheet(true)}
-            className="focus-visible:ring-ring/50 rounded-full outline-none focus-visible:ring-[3px]"
+            className="rounded-pill"
           >
             {/* Text, not aria-label: axe flags a label that doesn't contain the visible initials. */}
             <span className="sr-only">Account and sign out</span>
@@ -174,7 +174,7 @@ export function AppShell() {
         <main
           id="main"
           tabIndex={-1}
-          className="mx-auto w-full max-w-6xl flex-1 p-4 has-[[data-wide]]:xl:max-w-[96rem] pb-[calc(5rem+env(safe-area-inset-bottom))] outline-none md:p-8 md:pb-10"
+          className="mx-auto w-full max-w-page flex-1 p-4 has-[[data-wide]]:xl:max-w-none pb-[calc(5rem+env(safe-area-inset-bottom))] md:p-8 md:pb-10"
         >
           <Suspense
             fallback={
@@ -192,7 +192,7 @@ export function AppShell() {
         </main>
         <nav
           aria-label="Main"
-          className="bg-card/95 supports-[backdrop-filter]:bg-card/85 fixed inset-x-0 bottom-0 z-30 flex border-t pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+          className="bg-card/95 supports-[backdrop-filter]:bg-card/85 fixed inset-x-0 bottom-0 z-panel flex border-t pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
         >
           {primary.map((item) => (
             <NavLink
@@ -201,8 +201,8 @@ export function AppShell() {
               end={item.to === "/"}
               className={({ isActive }) =>
                 cn(
-                  "text-muted-foreground relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[0.6875rem] font-medium",
-                  isActive && "text-primary",
+                  "text-muted-foreground relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium",
+                  isActive && "text-link",
                 )
               }
             >
@@ -219,8 +219,8 @@ export function AppShell() {
               onClick={() => setSheet(true)}
               aria-haspopup="dialog"
               className={cn(
-                "text-muted-foreground flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[0.6875rem] font-medium",
-                inMore && "text-primary",
+                "text-muted-foreground flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium",
+                inMore && "text-link",
               )}
             >
               <Menu className="size-5" aria-hidden />
@@ -233,7 +233,7 @@ export function AppShell() {
       <Dialog open={sheet} onOpenChange={setSheet} aria-labelledby="more-title" className="md:hidden">
         <DialogHeader>
           <DialogTitle id="more-title" className="sr-only">Menu</DialogTitle>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-stack">
             <Avatar name={me.name} className="size-10 text-sm" />
             <div className="min-w-0">
               <div className="truncate font-medium">{me.name}</div>

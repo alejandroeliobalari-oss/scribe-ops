@@ -37,19 +37,19 @@ export function LeavingSoonCard() {
 
   return (
     <Card>
-      <CardHeader className="gap-3 sm:grid-cols-[1fr_auto]">
-        <div className="grid gap-1">
+      <CardHeader className="gap-stack sm:grid-cols-[1fr_auto]">
+        <div className="grid gap-inner">
           <CardTitle>Leaving soon</CardTitle>
           <CardDescription>
             {totals && totals.scribes > 0
-              ? `${totals.scribes} scribe${totals.scribes === 1 ? "" : "s"} leaving in the next ${days} days, about ${Math.round(totals.weeklyHours)} hours a week to cover.`
+              ? `${totals.scribes} scribe${totals.scribes === 1 ? "" : "s"} leaving in the next ${days}\u00a0days, about ${Math.round(totals.weeklyHours)} hours a week to cover.`
               : "Scribes with a Last Day Available coming up."}
           </CardDescription>
         </div>
         <ToggleGroup aria-label="Look ahead">
           {WINDOWS.map((w) => (
             <ToggleGroupItem key={w} pressed={w === days} onClick={() => setDays(w)}>
-              {w} days
+              {w}&nbsp;days
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
@@ -58,9 +58,9 @@ export function LeavingSoonCard() {
         {q.isPending ? (
           <Skeleton className="mx-5 h-6" />
         ) : q.isError ? (
-          <p className="text-muted-foreground px-5 text-sm">Couldn't load departures.</p>
+          <p className="px-5 text-sm">Couldn't load departures.</p>
         ) : scribes.length === 0 ? (
-          <p className="text-muted-foreground px-5 text-sm">Nobody is leaving in the next {days} days.</p>
+          <p className="px-5 text-sm">Nobody is leaving in the next {days}&nbsp;days.</p>
         ) : (
           <Table>
             <TableHeader>
@@ -76,9 +76,9 @@ export function LeavingSoonCard() {
                 <TableRow key={s.scribeId}>
                   <TableCell className="pl-5 font-medium">{s.name}</TableCell>
                   <TableCell>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-stack">
                       {formatDate(s.lastDayAvailable)}
-                      <Badge variant={s.daysLeft <= 14 ? "warning" : "outline"}>{s.daysLeft} days</Badge>
+                      <Badge variant={s.daysLeft <= 14 ? "warning" : "outline"}>{s.daysLeft}&nbsp;days</Badge>
                       {!s.ldaConfirmedAt && <span className="text-muted-foreground text-xs">unconfirmed</span>}
                     </div>
                   </TableCell>

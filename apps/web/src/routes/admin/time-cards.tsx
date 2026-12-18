@@ -113,23 +113,23 @@ function CorrectionRow({ c }: { c: TimeCardCorrectionView }) {
   return (
     <Card className="py-0">
       <CardContent className="space-y-2 px-4 py-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-stack">
           <div className="min-w-0">
             <span className="font-medium">{c.scribeName}</span>
             <span className="text-muted-foreground"> · {day(c.workDate)} · {c.providerName ?? "Provider"}{c.siteName ? `, ${c.siteName}` : ""}</span>
           </div>
-          <div className="flex gap-1.5">
+          <div className="flex gap-inner">
             {c.late && (
               <Badge variant="warning" title={LATE_CORRECTION_MESSAGE}>
                 <AlarmClock /> Late
               </Badge>
             )}
-            <Badge variant={c.status === "approved" ? "success" : c.status === "pending" ? "secondary" : c.status === "denied" ? "destructive" : "outline"}>
+            <Badge variant={c.status === "approved" ? "success" : c.status === "pending" ? "requested" : c.status === "denied" ? "cancelled" : "outline"}>
               {TIME_CARD_STATUS_LABEL[c.status]}
             </Badge>
           </div>
         </div>
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-x-group gap-y-inner text-sm sm:grid-cols-4">
           <div>
             <dt className="text-muted-foreground text-xs">Scheduled</dt>
             <dd className="tabular-nums">
@@ -146,7 +146,7 @@ function CorrectionRow({ c }: { c: TimeCardCorrectionView }) {
           <div>
             <dt className="text-muted-foreground text-xs">Paid hours</dt>
             <dd className="tabular-nums">
-              {fmtH(c.hours)} h{c.breakMinutes > 0 ? ` (${c.breakMinutes} min break)` : ""}
+              {fmtH(c.hours)} h{c.breakMinutes > 0 ? ` (${c.breakMinutes}\u00a0min break)` : ""}
             </dd>
           </div>
           <div>
@@ -154,7 +154,7 @@ function CorrectionRow({ c }: { c: TimeCardCorrectionView }) {
             <dd>{TIME_CARD_REASON_LABEL[c.reason]}</dd>
           </div>
         </dl>
-        {c.note && <p className="bg-muted/50 rounded-md px-2.5 py-1.5 text-sm">{c.note}</p>}
+        {c.note && <p className="bg-muted/50 rounded-control px-2.5 py-1.5 text-sm">{c.note}</p>}
         {c.late && <p className="text-muted-foreground text-xs">{LATE_CORRECTION_MESSAGE}</p>}
         {c.status !== "pending" && c.decidedByName && (
           <p className="text-muted-foreground text-xs">
@@ -171,7 +171,7 @@ function CorrectionRow({ c }: { c: TimeCardCorrectionView }) {
                 <Textarea id={`tc-note-${c.id}`} rows={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
               </div>
             )}
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-stack">
               <Button size="sm" loading={decide.isPending && decide.variables === "approve"} onClick={() => decide.mutate("approve")}>
                 <Check /> Approve
               </Button>
@@ -234,7 +234,7 @@ function ReminderSettingsCard() {
           <fieldset className="space-y-1.5">
             <legend className="mb-1 text-sm font-medium">Remind scribes</legend>
             {DAY_CHOICES.map(([d, l]) => (
-              <Label key={d} className="flex items-center gap-2 font-normal">
+              <Label key={d} className="flex items-center gap-stack font-normal">
                 <Checkbox disabled={!canEdit} checked={f.reminderDaysBefore.includes(d)} onChange={(e) => toggle(d, e.target.checked)} />
                 {l}
               </Label>

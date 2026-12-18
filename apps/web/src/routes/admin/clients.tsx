@@ -65,7 +65,7 @@ export function ClientsPage() {
           Until you add one, every scribe sees every site. Add a client, give it its sites and divisions, and its scribes get their own home chat.
         </EmptyState>
       )}
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid gap-stack lg:grid-cols-2">
         {data?.clients.map((c) => (
           <ClientCard key={c.id} client={c} canEdit={canEdit} onEdit={() => setEditing(c)} />
         ))}
@@ -79,7 +79,7 @@ export function ClientsPage() {
 function ClientCard({ client, canEdit, onEdit }: { client: ClientOverview; canEdit: boolean; onEdit: () => void }) {
   return (
     <Card>
-      <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
+      <CardHeader className="flex flex-row items-start justify-between gap-stack space-y-0">
         <div className="min-w-0">
           <CardTitle className="text-base">
             <h2>{client.name}</h2>
@@ -99,7 +99,7 @@ function ClientCard({ client, canEdit, onEdit }: { client: ClientOverview; canEd
         <div>
           <div className="text-muted-foreground mb-1 text-xs font-medium">Sites</div>
           {client.sites.length ? (
-            <div className="flex flex-wrap gap-1">
+            <div className="flex flex-wrap gap-inner">
               {client.sites.map((s) => (
                 <Badge key={s.id} variant="secondary">
                   {s.name}
@@ -198,11 +198,11 @@ function SeniorRow({ senior, clients, canEdit }: { senior: ClientsPageData["seni
   const save = useAct((ids: string[]) => put(`/api/clients/seniors/${senior.userId}`, { clientIds: ids }), KEYS);
   const set = new Set(senior.clientIds);
   return (
-    <div className="flex flex-col gap-2 px-6 py-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-stack px-6 py-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="font-medium">{senior.name}</div>
-      <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+      <div className="flex flex-wrap gap-x-group gap-y-inner">
         {clients.map((c) => (
-          <label key={c.id} className="flex items-center gap-2 text-sm">
+          <label key={c.id} className="flex items-center gap-stack text-sm">
             <Checkbox
               checked={set.has(c.id)}
               disabled={!canEdit || save.isPending}
@@ -256,19 +256,19 @@ function ClientEditor({
   return (
     <Card>
       <CardContent className="space-y-4 pt-4">
-        <div className="grid gap-1.5 sm:max-w-sm">
+        <div className="grid gap-inner sm:max-w-sm">
           <Label htmlFor="client-name">Client name</Label>
           <Input id="client-name" autoFocus placeholder="e.g. University of Miami" value={name} onChange={(e) => setName(e.target.value)} />
         </div>
         <fieldset className="space-y-1.5">
           <legend className="text-sm font-medium">Sites</legend>
-          {sites.length === 0 && <p className="text-muted-foreground text-sm">No sites yet. Add them on the Sites page.</p>}
-          <div className="grid gap-1.5 sm:grid-cols-2">
+          {sites.length === 0 && <p className="text-sm">No sites yet. Add them on the Sites page.</p>}
+          <div className="grid gap-inner sm:grid-cols-2">
             {sites.map((s) => {
               const other = siteOwner.get(s.id);
               const elsewhere = other && other !== client?.name;
               return (
-                <label key={s.id} className="flex items-center gap-2 text-sm">
+                <label key={s.id} className="flex items-center gap-stack text-sm">
                   <Checkbox checked={pickedSites.has(s.id)} onChange={(e) => setPickedSites(toggle(pickedSites, s.id, e.target.checked))} />
                   {s.name}
                   {elsewhere && !pickedSites.has(s.id) && <Badge variant="secondary">{other}</Badge>}
@@ -280,12 +280,12 @@ function ClientEditor({
         </fieldset>
         <fieldset className="space-y-1.5">
           <legend className="text-sm font-medium">Divisions</legend>
-          {divisions.length === 0 && <p className="text-muted-foreground text-sm">No divisions yet. Add them in Settings, Team.</p>}
-          <div className="grid gap-1.5 sm:grid-cols-2">
+          {divisions.length === 0 && <p className="text-sm">No divisions yet. Add them in Settings, Team.</p>}
+          <div className="grid gap-inner sm:grid-cols-2">
             {divisions.map((d) => {
               const elsewhere = d.client && d.client !== client?.name;
               return (
-                <label key={d.id} className="flex items-center gap-2 text-sm">
+                <label key={d.id} className="flex items-center gap-stack text-sm">
                   <Checkbox checked={pickedDivs.has(d.id)} onChange={(e) => setPickedDivs(toggle(pickedDivs, d.id, e.target.checked))} />
                   {d.name}
                   {elsewhere && !pickedDivs.has(d.id) && <Badge variant="secondary">{d.client}</Badge>}
@@ -295,7 +295,7 @@ function ClientEditor({
             })}
           </div>
         </fieldset>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-stack">
           <Button disabled={!name.trim()} loading={save.isPending} onClick={() => save.mutate(undefined, { onSuccess: () => (toast("Client saved"), onDone()), onError: (e) => toast(errText(e)) })}>
             Save
           </Button>

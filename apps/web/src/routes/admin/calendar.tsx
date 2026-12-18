@@ -287,8 +287,8 @@ function Calendar() {
       ) : (
         <>
           <PublishBar />
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center gap-stack">
+            <div className="flex items-center gap-inner">
               <Button variant="outline" size="icon" aria-label={`Previous ${weekly ? "week" : "day"}`} title="Previous (←)" onClick={() => update({ date: addDays(date, -step) })}>
                 <ChevronLeft />
               </Button>
@@ -297,7 +297,7 @@ function Calendar() {
                 <ChevronRight />
               </Button>
             </div>
-            <h2 className="min-w-0 text-base font-semibold tabular-nums sm:min-w-52" aria-live="polite">{title}</h2>
+            <h2 className="min-w-0 text-title-card font-semibold tabular-nums sm:min-w-52" aria-live="polite">{title}</h2>
             <ToggleGroup aria-label="View" className="sm:ml-auto">
               <ToggleGroupItem pressed={view === "week"} onClick={() => update({ view: undefined })}>Week</ToggleGroupItem>
               <ToggleGroupItem pressed={view === "day"} onClick={() => update({ view: "day" })}>Day</ToggleGroupItem>
@@ -308,7 +308,7 @@ function Calendar() {
             </Button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-inner">
             <Button variant={selecting ? "secondary" : "outline"} size="sm" aria-pressed={selecting} onClick={() => (selecting ? stopSelecting() : setSelecting(true))}>
               <MousePointerClick /> Select
             </Button>
@@ -330,7 +330,7 @@ function Calendar() {
             >
               <PanelRight /> Open shifts
               {openShifts.data && openShifts.data.length > 0 && (
-                <span className="bg-warning/15 text-warning-foreground rounded px-1 text-xs tabular-nums">{openShifts.data.length}</span>
+                <span className="bg-warning/15 text-warning-foreground rounded-control px-1 text-xs tabular-nums">{openShifts.data.length}</span>
               )}
             </Button>
             <Button variant="ghost" size="sm" className="hidden sm:pointer-fine:inline-flex" onClick={() => setShortcuts(true)} title="Keyboard shortcuts (?)">
@@ -344,7 +344,7 @@ function Calendar() {
             )}
           </div>
 
-          <div className="grid gap-2 sm:grid-cols-[repeat(3,minmax(0,1fr))_auto]">
+          <div className="grid gap-stack sm:grid-cols-[repeat(3,minmax(0,1fr))_auto]">
             <NativeSelect className="w-full" aria-label="Filter by site" value={filters.siteId ?? ""} onChange={(e) => update({ site: e.target.value || undefined })}>
               <NativeSelectOption value="">All sites</NativeSelectOption>
               {lookups.data.sites.map((s) => <NativeSelectOption key={s.id} value={s.id}>{s.name}</NativeSelectOption>)}
@@ -385,7 +385,7 @@ function Calendar() {
             />
           )}
 
-          <p className="text-muted-foreground text-sm tabular-nums" aria-live="polite">
+          <p className="text-sm tabular-nums" aria-live="polite">
             {shifts.isPending ? (
               "Loading shifts…"
             ) : (
@@ -402,10 +402,10 @@ function Calendar() {
             )}
           </p>
 
-          <div className={cn(panel && "grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]")}>
+          <div className={cn(panel && "grid items-start gap-group xl:grid-cols-[minmax(0,1fr)_min(20rem,40%)]")}>
           <div className="min-w-0">
           {shifts.isError ? (
-            <QueryError message="Couldn't load shifts." onRetry={() => shifts.refetch()} className="rounded-lg border" />
+            <QueryError message="Couldn't load shifts." onRetry={() => shifts.refetch()} className="rounded-card border" />
           ) : view === "week" ? (
             <WeekView
               weekStart={from}

@@ -118,12 +118,12 @@ function DayView() {
   }, [rows]);
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="flex flex-wrap items-end gap-stack">
         <div className="space-y-1">
           <Label htmlFor="att-day">Day</Label>
           <Input id="att-day" type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="w-40" />
         </div>
-        <div className="flex flex-wrap gap-1.5 pb-1.5">
+        <div className="flex flex-wrap gap-inner pb-1.5">
           {(["working", "present", "late", "missing", "no_show"] as const).map((s) =>
             counts[s] ? (
               <Badge key={s} variant={STATE_VARIANT[s]}>
@@ -189,10 +189,10 @@ function DayRow({ r }: { r: AttendanceRow }) {
         {r.clockInAt ? formatTime(r.clockInAt, r.timezone) : "–"}
         {r.clockOutAt ? ` to ${formatTime(r.clockOutAt, r.timezone)}` : ""}
         {!!r.earlyMinutes && (
-          <div className="text-warning-foreground text-xs">Early by {r.earlyMinutes} min (before the clock-in window)</div>
+          <div className="text-warning-foreground text-xs">Early by {r.earlyMinutes}&nbsp;min (before the clock-in window)</div>
         )}
         {r.farFromSite && (
-          <div className="text-warning-foreground flex items-center gap-1 text-xs">
+          <div className="text-warning-foreground flex items-center gap-inner text-xs">
             <MapPin className="size-3" aria-hidden /> {r.distanceMeters != null ? `${(r.distanceMeters / 1000).toFixed(1)} km from the site` : "No location"}
           </div>
         )}
@@ -200,13 +200,13 @@ function DayRow({ r }: { r: AttendanceRow }) {
       <TableCell>
         <Badge variant={STATE_VARIANT[r.state]}>
           {ATTENDANCE_STATUS_LABELS[r.state]}
-          {r.state === "late" && r.lateMinutes ? ` ${r.lateMinutes} min` : ""}
+          {r.state === "late" && r.lateMinutes ? ` ${r.lateMinutes}\u00a0min` : ""}
         </Badge>
         {r.note && <div className="text-muted-foreground mt-1 text-xs">{r.note}</div>}
       </TableCell>
       <TableCell className="text-right">
         {r.state !== "upcoming" && (
-          <div className="flex justify-end gap-1">
+          <div className="flex justify-end gap-inner">
             {r.state !== "no_show" && (
               <Button size="sm" variant="outline" disabled={mark.isPending} onClick={() => set("no_show")}>
                 No-show
@@ -234,7 +234,7 @@ function DayRow({ r }: { r: AttendanceRow }) {
 function PeriodPicker({ start, end, onChange }: { start: string; end: string; onChange: (s: string, e: string) => void }) {
   const len = Math.round((Date.parse(end) - Date.parse(start)) / 86_400_000) + 1;
   return (
-    <div className="flex flex-wrap items-end gap-2">
+    <div className="flex flex-wrap items-end gap-stack">
       <Button size="sm" variant="outline" onClick={() => onChange(addDaysIso(start, -len), addDaysIso(end, -len))}>
         Previous period
       </Button>
@@ -265,7 +265,7 @@ function TimesheetView() {
   const fmtH = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-stack">
         {start && <PeriodPicker start={start} end={end} onChange={set} />}
         {t && (
           <ExportButton
@@ -312,10 +312,10 @@ function TimesheetView() {
                   <TableCell className="text-right font-medium tabular-nums">{fmtH(x.hours)}</TableCell>
                   <TableCell className="text-right tabular-nums">{x.overtimeHours ? <span className="text-warning-foreground">{fmtH(x.overtimeHours)}</span> : "0"}</TableCell>
                   <TableCell>
-                    <div className="flex flex-wrap gap-1">
+                    <div className="flex flex-wrap gap-inner">
                       {x.unclocked > 0 && <Badge variant="warning">{x.unclocked} not clocked</Badge>}
-                      {!!x.holidayHours && <Badge variant="info">Holiday {fmtH(x.holidayHours)} h</Badge>}
-                      {!!x.weekendHours && <Badge variant="outline">Weekend {fmtH(x.weekendHours)} h</Badge>}
+                      {!!x.holidayHours && <Badge variant="info">Holiday {fmtH(x.holidayHours)}&nbsp;h</Badge>}
+                      {!!x.weekendHours && <Badge variant="outline">Weekend {fmtH(x.weekendHours)}&nbsp;h</Badge>}
                     </div>
                   </TableCell>
                 </TableRow>
@@ -344,10 +344,10 @@ function ReviewView() {
       ? "Clocked with no shift"
       : l.source === "scheduled"
         ? "Nobody clocked in; paid as scheduled"
-        : `${l.differenceMinutes > 0 ? "+" : ""}${l.differenceMinutes} min against the schedule`;
+        : `${l.differenceMinutes > 0 ? "+" : ""}${l.differenceMinutes}\u00a0min against the schedule`;
   return (
     <div className="space-y-3">
-      <p className="text-muted-foreground text-sm">
+      <p className="text-sm">
         Shifts nobody clocked, clock times more than {minutes} minutes off the schedule, and clock-ins with no shift (staff meetings, trainings). Clock-ins with no shift count
         right away; mark them reviewed or take them off.
       </p>
@@ -399,7 +399,7 @@ function ReviewView() {
                         (f?.approval === "approved" ? (
                           <Badge variant="success">Reviewed</Badge>
                         ) : (
-                          <div className="flex justify-end gap-1">
+                          <div className="flex justify-end gap-inner">
                             <Button size="sm" variant="outline" onClick={() => review.mutate({ id: freeId, approve: true }, { onError: (e) => toast(errText(e)) })}>
                               <Check /> Reviewed
                             </Button>
@@ -433,10 +433,10 @@ function ReliabilityView() {
   const q = useReliability(from, to);
   return (
     <div className="space-y-3">
-      <div className="flex gap-1">
+      <div className="flex gap-inner">
         {[30, 60, 90].map((n) => (
           <Button key={n} size="sm" variant={days === n ? "secondary" : "ghost"} aria-pressed={days === n} onClick={() => setDays(n)}>
-            Last {n} days
+            Last {n}&nbsp;days
           </Button>
         ))}
       </div>
@@ -507,18 +507,18 @@ function OvertimeView() {
     <div className="space-y-2">
       {q.data.map((o) => (
         <Card key={o.id} className="py-0">
-          <CardContent className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <CardContent className="flex flex-wrap items-center justify-between gap-stack px-4 py-3">
             <div className="min-w-0">
               <div className="font-medium">{o.scribeName}</div>
               <div className="text-sm">{o.shiftLabel}</div>
-              <div className="text-warning-foreground flex items-center gap-1 text-xs">
+              <div className="text-warning-foreground flex items-center gap-inner text-xs">
                 <AlertTriangle className="size-3" aria-hidden /> {o.reason}
               </div>
               {o.requestedByName && <div className="text-muted-foreground text-xs">Assigned by {o.requestedByName}</div>}
             </div>
             {o.status === "pending" ? (
               senior ? (
-                <div className="flex gap-1">
+                <div className="flex gap-inner">
                   <Button size="sm" onClick={() => decide.mutate({ id: o.id, approve: true }, { onSuccess: () => toast("Overtime approved"), onError: (e) => toast(errText(e)) })}>
                     Approve
                   </Button>
@@ -531,10 +531,10 @@ function OvertimeView() {
                   </Button>
                 </div>
               ) : (
-                <Badge variant="warning">Waiting for approval</Badge>
+                <Badge variant="requested">Waiting for approval</Badge>
               )
             ) : (
-              <Badge variant={o.status === "approved" ? "success" : "destructive"}>
+              <Badge variant={o.status === "approved" ? "success" : "cancelled"}>
                 {o.status === "approved" ? "Approved" : "Denied"}
                 {o.decidedByName ? ` by ${o.decidedByName}` : ""}
               </Badge>

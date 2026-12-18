@@ -142,9 +142,9 @@ function CallOutsWaiting() {
       <Card className="border-warning/50 py-0">
         <CardContent className="divide-y px-0">
           {waiting.map((c) => (
-            <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
+            <div key={c.id} className="flex flex-wrap items-center justify-between gap-stack px-4 py-2.5">
               <div className="min-w-0">
-                <div className="flex items-center gap-2 font-medium">
+                <div className="flex items-center gap-stack font-medium">
                   <PhoneOff className="text-warning-foreground size-4" aria-hidden /> {c.scribeName}
                   <span className="text-muted-foreground text-xs font-normal" title={new Date(c.createdAt).toLocaleString()}>
                     {timeAgo(c.createdAt)}
@@ -155,7 +155,7 @@ function CallOutsWaiting() {
                 </div>
                 {c.reason && <div className="mt-0.5 text-sm">“{c.reason}”</div>}
               </div>
-              <div className="flex gap-2">
+              <div className="flex gap-stack">
                 <Button size="sm" variant="outline" loading={a.denyCallOut.isPending && a.denyCallOut.variables === c.id} onClick={() => a.denyCallOut.mutate(c.id, { onSuccess: () => toast(`Denied. ${c.scribeName} keeps the shift.`) })}>
                   Deny
                 </Button>
@@ -190,8 +190,8 @@ function SwapsWaiting() {
       <Card className="py-0">
         <CardContent className="divide-y px-0">
           {q.data.map((s) => (
-            <div key={s.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
-              <div className="grid min-w-0 gap-1 text-sm sm:grid-cols-[1fr_auto_1fr] sm:items-center sm:gap-3">
+            <div key={s.id} className="flex flex-wrap items-center justify-between gap-stack px-4 py-2.5">
+              <div className="grid min-w-0 gap-inner text-sm sm:grid-cols-[1fr_auto_1fr] sm:items-center sm:gap-stack">
                 <div>
                   <div className="font-medium">{s.from.name}</div>
                   <div className="text-muted-foreground text-xs">
@@ -209,7 +209,7 @@ function SwapsWaiting() {
                 </div>
                 {s.note && <div className="text-muted-foreground text-xs sm:col-span-3">“{s.note}”</div>}
               </div>
-              <div className="flex gap-2">
+              <div className="flex gap-stack">
                 <Button size="sm" variant="outline" loading={a.denySwap.isPending && a.denySwap.variables === s.id} onClick={() => a.denySwap.mutate(s.id, { onSuccess: () => toast("Swap denied") })}>
                   Deny
                 </Button>
@@ -267,7 +267,7 @@ function RangePicker({ range, onChange }: { range: CoverageRangeQuery; onChange:
     onChange({ from: f, to: t });
   };
   return (
-    <div className="flex flex-wrap items-end gap-2">
+    <div className="flex flex-wrap items-end gap-stack">
       <div className="space-y-1">
         <Label htmlFor="coverage-range">Show coverage for</Label>
         <NativeSelect
@@ -333,15 +333,15 @@ function Gaps({ range, onRangeChange }: { range: CoverageRangeQuery; onRangeChan
   const custom = q.data.days == null;
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-stack">
         {picker}
-        <div className={cn("flex flex-wrap gap-2 text-sm transition-opacity", q.isPlaceholderData && "opacity-60")} aria-live="polite">
+        <div className={cn("flex flex-wrap gap-stack text-sm transition-opacity", q.isPlaceholderData && "opacity-60")} aria-live="polite">
           <Badge variant={gaps.length ? "warning" : "success"}>
             {gaps.length}
             {q.data.truncated ? "+" : ""} unfilled {custom ? words : `in ${words}`}
           </Badge>
           {missed > 0 && <Badge variant="secondary">{missed} went unfilled</Badge>}
-          {today > 0 && <Badge variant="destructive">{today} within 24 h</Badge>}
+          {today > 0 && <Badge variant="attention">{today} within 24 h</Badge>}
         </div>
       </div>
       {q.data.truncated && (
@@ -374,7 +374,7 @@ function Gaps({ range, onRangeChange }: { range: CoverageRangeQuery; onRangeChan
           <Card className="py-0">
             <CardContent className="divide-y px-0">
               {standbyDays.map(([date, people]) => (
-                <div key={date} className="flex flex-wrap items-center gap-2 px-4 py-2 text-sm">
+                <div key={date} className="flex flex-wrap items-center gap-stack px-4 py-2 text-sm">
                   <span className="w-28 font-medium tabular-nums">{new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" })}</span>
                   {people.map((p) => (
                     <Badge key={p.scribeId} variant="outline">
@@ -417,9 +417,9 @@ function GapRow({ g, standby }: { g: CoverageGap; standby: number }) {
   const error = coverageError(assign.error ?? bonus.error ?? a.askStandby.error);
   return (
     <div className="space-y-2 px-4 py-3">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-stack">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2 font-medium">
+          <div className="flex flex-wrap items-center gap-stack font-medium">
             {when}
             {g.past ? <Badge variant="secondary">Went unfilled</Badge> : <Badge variant={u.variant}>{u.label}</Badge>}
             {g.postedBy && <Badge variant="info">Time off for {g.postedBy}</Badge>}
@@ -440,7 +440,7 @@ function GapRow({ g, standby }: { g: CoverageGap; standby: number }) {
           </div>
         </div>
         {!g.past && (
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-inner">
             {g.best && !g.postedBy && (
               <Button
                 size="sm"
@@ -466,7 +466,7 @@ function GapRow({ g, standby }: { g: CoverageGap; standby: number }) {
         )}
       </div>
       {g.suggestion && (
-        <div className="bg-muted/50 flex flex-wrap items-center justify-between gap-2 rounded-md px-3 py-1.5 text-xs">
+        <div className="bg-muted/50 flex flex-wrap items-center justify-between gap-stack rounded-control px-3 py-1.5 text-xs">
           <span>
             <BadgeDollarSign className="mr-1 inline size-3.5" aria-hidden />
             {g.suggestion.cents ? `Suggested bonus ${formatIncentive(g.suggestion.cents)}: ` : "No bonus needed: "}
@@ -513,7 +513,7 @@ function DraftWeek() {
   return (
     <div className="space-y-4">
       <Card>
-        <CardContent className="flex flex-wrap items-end gap-3 py-4">
+        <CardContent className="flex flex-wrap items-end gap-stack py-4">
           <div className="space-y-1">
             <Label htmlFor="draft-week">Week starting</Label>
             <Input id="draft-week" type="date" value={week} onChange={(e) => setWeek(e.target.value)} className="w-44" />
@@ -549,9 +549,9 @@ function DraftWeek() {
         </Card>
       ) : (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-stack">
             <span className="text-muted-foreground text-sm">{chosen.length ? `${chosen.length} selected` : `${rows.length} proposed`}</span>
-            <div className="flex gap-2">
+            <div className="flex gap-stack">
               <Button variant="outline" loading={a.decideDrafts.isPending && a.decideDrafts.variables?.approve === false} onClick={() => a.decideDrafts.mutate({ ids, approve: false }, { onSuccess: () => { setPicked(new Set()); toast("Discarded"); } })}>
                 Discard {chosen.length ? "selected" : "all"}
               </Button>
@@ -570,11 +570,11 @@ function DraftWeek() {
           </div>
           {byDay.map(([day, list]) => (
             <section key={day} className="space-y-1.5">
-              <h3 className="text-sm font-semibold">{day}</h3>
+              <h3 className="text-title-card font-semibold">{day}</h3>
               <Card className="py-0">
                 <CardContent className="divide-y px-0">
                   {list.map((r) => (
-                    <label key={r.id} className={cn("flex cursor-pointer items-start gap-3 px-4 py-2.5", picked.has(r.id) && "bg-primary/5")}>
+                    <label key={r.id} className={cn("flex cursor-pointer items-start gap-stack px-4 py-2.5", picked.has(r.id) && "selected")}>
                       <Checkbox
                         checked={picked.has(r.id)}
                         onChange={() =>
@@ -648,7 +648,7 @@ function Pairings() {
               </EmptyState>
             )}
             {q.data?.map((r) => (
-              <div key={r.scribeId} className="flex flex-wrap items-center justify-between gap-3 px-4 py-2">
+              <div key={r.scribeId} className="flex flex-wrap items-center justify-between gap-stack px-4 py-2">
                 <div className="min-w-0">
                   <div className="font-medium">{r.name}</div>
                   <div className="text-muted-foreground text-xs">
@@ -671,7 +671,7 @@ function Pairings() {
               </div>
             ))}
             {q.data && (
-              <div className="flex flex-wrap items-center gap-2 px-4 py-2.5">
+              <div className="flex flex-wrap items-center gap-stack px-4 py-2.5">
                 <NativeSelect aria-label="Add a scribe" value={adding} onChange={(e) => setAdding(e.target.value)} className="max-w-xs">
                   <NativeSelectOption value="">Add a preference for another scribe…</NativeSelectOption>
                   {others.map((s) => (

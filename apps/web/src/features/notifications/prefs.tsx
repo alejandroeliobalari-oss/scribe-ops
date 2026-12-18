@@ -71,7 +71,7 @@ export function NotificationPrefsPanel() {
     onError: (e) => toast(e instanceof ApiError && e.status === 409 ? "Phone notifications aren't set up yet." : "Couldn't send a test.", "error"),
   });
 
-  if (!draft || !prefs.data) return <p className="text-muted-foreground text-sm">Loading…</p>;
+  if (!draft || !prefs.data) return <p className="text-sm">Loading…</p>;
   const view = prefs.data;
   const kinds = me.role === "scribe" ? SCRIBE_KINDS : MANAGER_KINDS;
   const set = (p: Partial<NotificationPrefs>) => setDraft({ ...draft, ...p });
@@ -87,18 +87,18 @@ export function NotificationPrefsPanel() {
       </DialogHeader>
 
       <section className="space-y-2" aria-labelledby="np-device">
-        <div className="flex items-start gap-3">
+        <div className="flex items-start gap-stack">
           <Smartphone className="text-muted-foreground mt-0.5 size-4 shrink-0" />
           <div className="min-w-0 flex-1">
-            <h3 id="np-device" className="text-sm font-medium">Notifications on this device</h3>
-            <p className="text-muted-foreground text-sm">{PUSH_HELP[state]}</p>
+            <h3 id="np-device" className="text-title-card font-semibold">Notifications on this device</h3>
+            <p className="text-sm">{PUSH_HELP[state]}</p>
           </div>
           {(state === "on" || state === "off") && (
             <Switch checked={state === "on"} onCheckedChange={(v) => toggleDevice.mutate(v)} disabled={toggleDevice.isPending} aria-labelledby="np-device" />
           )}
         </div>
         {state === "on" && (
-          <div className="flex flex-wrap items-center gap-3 pl-7">
+          <div className="flex flex-wrap items-center gap-stack pl-7">
             <Button variant="outline" size="sm" onClick={() => test.mutate()} disabled={test.isPending}>
               <BellRing /> Send a test
             </Button>
@@ -108,28 +108,28 @@ export function NotificationPrefsPanel() {
           </div>
         )}
         {view.pushDevices > 0 && (
-          <label className="flex items-center gap-2 pl-7 text-sm">
+          <label className="flex items-center gap-stack pl-7 text-sm">
             <Checkbox checked={draft.push} onChange={(e) => set({ push: e.target.checked })} />
             Send to my devices (turn off to pause notifications everywhere)
           </label>
         )}
       </section>
 
-      <section className="flex items-start gap-3" aria-labelledby="np-email">
+      <section className="flex items-start gap-stack" aria-labelledby="np-email">
         <Mail className="text-muted-foreground mt-0.5 size-4 shrink-0" />
         <div className="min-w-0 flex-1">
-          <h3 id="np-email" className="text-sm font-medium">Email me too</h3>
-          <p className="text-muted-foreground text-sm">{view.emailTo ? `To ${view.emailTo}.` : "No email on file."}</p>
+          <h3 id="np-email" className="text-title-card font-semibold">Email me too</h3>
+          <p className="text-sm">{view.emailTo ? `To ${view.emailTo}.` : "No email on file."}</p>
         </div>
         <Switch checked={draft.email} onCheckedChange={(v) => set({ email: v })} disabled={!view.emailTo} aria-labelledby="np-email" />
       </section>
 
       <section className="space-y-2" aria-labelledby="np-sms">
-        <div className="flex items-start gap-3">
+        <div className="flex items-start gap-stack">
           <MessageSquareText className="text-muted-foreground mt-0.5 size-4 shrink-0" />
           <div className="min-w-0 flex-1">
-            <h3 id="np-sms" className="text-sm font-medium">Text me urgent ones</h3>
-            <p className="text-muted-foreground text-sm">
+            <h3 id="np-sms" className="text-title-card font-semibold">Text me urgent ones</h3>
+            <p className="text-sm">
               {me.role === "scribe"
                 ? "Call-outs and same-day open shifts, which can come early in the morning or at any time. Off unless you turn it on."
                 : "Call-outs that need your approval, and other urgent alerts. Off unless you turn it on."}
@@ -161,10 +161,10 @@ export function NotificationPrefsPanel() {
       </section>
 
       <section className="space-y-2" aria-labelledby="np-kinds">
-        <h3 id="np-kinds" className="text-sm font-medium">What to send beyond the bell</h3>
-        <div className="grid gap-1.5 sm:grid-cols-2">
+        <h3 id="np-kinds" className="text-title-card font-semibold">What to send beyond the bell</h3>
+        <div className="grid gap-inner sm:grid-cols-2">
           {kinds.map((k) => (
-            <label key={k} className="flex items-center gap-2 text-sm">
+            <label key={k} className="flex items-center gap-stack text-sm">
               <Checkbox checked={!muted.has(k)} onChange={() => toggleKind(k)} />
               {NOTIFICATION_KIND_LABELS[k] ?? k}
             </label>

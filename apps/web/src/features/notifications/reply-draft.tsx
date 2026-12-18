@@ -31,7 +31,7 @@ export function ReplyDraftButton({ taskId }: { taskId: string }) {
   return (
     <div className="mt-2 w-full space-y-2">
       <Textarea aria-label="WhatsApp reply" value={text} onChange={(e) => setText(e.target.value)} className="min-h-20 text-sm" />
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-stack">
         <Button size="sm" onClick={() => shareAnnouncement(text)}>
           <MessageCircle /> Open WhatsApp
         </Button>

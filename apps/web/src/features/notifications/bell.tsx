@@ -45,7 +45,7 @@ export function NotificationBell({ className }: { className?: string }) {
       >
         <Bell />
         {unread > 0 && (
-          <span className="bg-destructive absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[0.625rem] leading-none font-semibold text-white">
+          <span className="bg-warning-foreground absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-pill px-1 text-xs leading-none font-semibold text-white">
             {unread > 9 ? "9+" : unread}
           </span>
         )}
@@ -85,7 +85,7 @@ function NotificationPanel({ items, unread, onClose, onSettings }: { items: Noti
         <DialogTitle>Notifications</DialogTitle>
         <DialogDescription>{unread ? `${unread} unread` : "You're all caught up."}</DialogDescription>
       </DialogHeader>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-stack">
         {unread > 0 && (
           <Button variant="outline" size="sm" onClick={() => readAll.mutate()} disabled={readAll.isPending}>
             <CheckCheck /> Mark all read
@@ -107,12 +107,12 @@ function NotificationPanel({ items, unread, onClose, onSettings }: { items: Noti
               <button
                 type="button"
                 onClick={() => open(n)}
-                className="hover:bg-muted/60 focus-visible:bg-muted/60 flex w-full gap-2.5 rounded-md px-2 py-2.5 text-left outline-none"
+                className="hover:bg-muted/60 focus-visible:bg-muted/60 flex w-full gap-stack rounded-control px-2 py-2.5 text-left"
               >
-                <span className={cn("mt-1.5 size-2 shrink-0 rounded-full", n.readAt ? "bg-transparent" : "bg-primary")} aria-hidden />
+                <span className={cn("mt-1.5 size-2 shrink-0 rounded-pill", n.readAt ? "bg-transparent" : "bg-primary")} aria-hidden />
                 <span className="min-w-0 flex-1">
                   <span className={cn("block text-sm", !n.readAt && "font-medium")}>
-                    {n.urgent && <span className="text-destructive mr-1 text-xs font-semibold uppercase">Urgent</span>}
+                    {n.urgent && <span className="text-warning-foreground mr-1 text-xs font-semibold">Urgent</span>}
                     {n.title}
                   </span>
                   {n.body && <span className="text-muted-foreground block text-sm">{n.body}</span>}
@@ -152,7 +152,7 @@ function ActionRow({ n }: { n: NotificationView }) {
     },
   });
   return (
-    <div className="float-right flex gap-1.5 py-2 pl-2">
+    <div className="float-right flex gap-inner py-2 pl-2">
       {n.actions!.map((a) => (
         <Button
           key={a.action}

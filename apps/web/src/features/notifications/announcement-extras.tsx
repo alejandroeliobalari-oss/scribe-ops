@@ -46,7 +46,7 @@ export function AnnouncementExtras({ text, shiftIds }: { text: string; shiftIds:
 
   return (
     <div className="space-y-3 border-t pt-3">
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-stack">
         <Button variant="outline" size="sm" onClick={() => translate.mutate()} disabled={translate.isPending || !text.trim()}>
           <Languages /> {translate.isPending ? "Translating…" : spanish ? "Translate again" : "Spanish version"}
         </Button>
@@ -55,7 +55,7 @@ export function AnnouncementExtras({ text, shiftIds }: { text: string; shiftIds:
         </Button>
       </div>
       {remindOpen && (
-        <div className="flex flex-wrap items-end gap-2">
+        <div className="flex flex-wrap items-end gap-stack">
           <label className="space-y-1 text-sm">
             <span className="block">Remind me at</span>
             <Input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} className="w-56" />
@@ -69,7 +69,7 @@ export function AnnouncementExtras({ text, shiftIds }: { text: string; shiftIds:
         <div className="space-y-2">
           <p className="text-muted-foreground text-xs">Spanish (AI translation; have a Spanish speaker check it before relying on it)</p>
           <Textarea aria-label="Spanish announcement" value={spanish} onChange={(e) => setSpanish(e.target.value)} className="min-h-32 text-sm" lang="es" />
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-stack">
             <Button size="sm" onClick={() => shareAnnouncement(spanish)}>
               <MessageCircle /> Open WhatsApp
             </Button>

@@ -24,9 +24,9 @@ export function PrintSchedule({ weekStart, siteId, lookups, onSite, onClose }: {
     return () => void (document.title = prev);
   }, [site, weekStart]);
   return (
-    <div className="roster-print bg-background fixed inset-0 z-50 overflow-auto p-6 print:static print:p-0">
+    <div className="roster-print bg-background fixed inset-0 z-command overflow-auto p-6 print:static print:p-0">
       <style>{`@media print { body * { visibility: hidden !important; } .roster-print, .roster-print * { visibility: visible !important; } .roster-print { position: absolute !important; inset: 0 !important; } @page { size: letter landscape; margin: 0.4in; } }`}</style>
-      <div className="mb-4 flex flex-wrap items-center gap-2 print:hidden">
+      <div className="mb-4 flex flex-wrap items-center gap-stack print:hidden">
         <NativeSelect aria-label="Site" value={siteId} onChange={(e) => onSite(e.target.value)} className="min-w-56">
           {lookups.sites.map((s) => <NativeSelectOption key={s.id} value={s.id}>{s.name}</NativeSelectOption>)}
         </NativeSelect>
@@ -37,9 +37,9 @@ export function PrintSchedule({ weekStart, siteId, lookups, onSite, onClose }: {
           <X /> Close
         </Button>
       </div>
-      <div className="mx-auto max-w-5xl text-black">
+      <div className="mx-auto max-w-page text-black">
         <div className="mb-3 flex items-baseline justify-between border-b-2 border-black pb-1">
-          <h1 className="text-xl font-bold">{site?.name ?? "Site"}: scribe schedule</h1>
+          <h1 className="text-xl font-semibold">{site?.name ?? "Site"}: scribe schedule</h1>
           <p className="text-sm">
             {formatDay(weekStart, { month: "long", day: "numeric" })} – {formatDay(weekEnd, { month: "long", day: "numeric", year: "numeric" })}
           </p>
@@ -60,13 +60,13 @@ export function PrintSchedule({ weekStart, siteId, lookups, onSite, onClose }: {
               const label = formatDay(d, { weekday: "short", month: "short", day: "numeric" });
               if (!day.length)
                 return (
-                  <tr key={d} className="border-b border-gray-300">
+                  <tr key={d} className="border-b border-black/30">
                     <td className="py-1 pr-2 font-medium">{label}</td>
-                    <td colSpan={3} className="py-1 text-gray-500">{closed.length ? `Closed: ${closed.map((c) => c.name).join(", ")}` : "No scribes scheduled"}</td>
+                    <td colSpan={3} className="py-1 text-black/60">{closed.length ? `Closed: ${closed.map((c) => c.name).join(", ")}` : "No scribes scheduled"}</td>
                   </tr>
                 );
               return day.map((s, i) => (
-                <tr key={s.id} className={i === day.length - 1 ? "border-b border-gray-300" : undefined}>
+                <tr key={s.id} className={i === day.length - 1 ? "border-b border-black/30" : undefined}>
                   <td className="py-1 pr-2 font-medium">{i === 0 ? label : ""}</td>
                   <td className="py-1 pr-2 tabular-nums">{formatRange(s)}</td>
                   <td className="py-1 pr-2">{s.providerName}</td>
@@ -76,7 +76,7 @@ export function PrintSchedule({ weekStart, siteId, lookups, onSite, onClose }: {
             })}
           </tbody>
         </table>
-        <p className="mt-3 text-xs text-gray-500">Printed from Roster. Times are local to the site. Changes after printing are in Roster.</p>
+        <p className="mt-3 text-xs text-black/60">Printed from Roster. Times are local to the site. Changes after printing are in Roster.</p>
       </div>
     </div>
   );

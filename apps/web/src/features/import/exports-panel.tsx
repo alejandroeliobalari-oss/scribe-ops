@@ -14,12 +14,12 @@ import { useCan } from "@/lib/auth";
 
 function Row({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-end sm:justify-between">
+    <div className="flex flex-col gap-stack py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-end sm:justify-between">
       <div className="space-y-1">
         <p className="text-sm font-medium">{title}</p>
-        <p className="text-muted-foreground text-sm">{description}</p>
+        <p className="text-sm">{description}</p>
       </div>
-      <div className="flex flex-wrap items-end gap-2">{children}</div>
+      <div className="flex flex-wrap items-end gap-stack">{children}</div>
     </div>
   );
 }
@@ -27,11 +27,11 @@ function Row({ title, description, children }: { title: string; description: str
 function DateRange({ id, from, to, setFrom, setTo }: { id: string; from: string; to: string; setFrom: (v: string) => void; setTo: (v: string) => void }) {
   return (
     <>
-      <div className="grid gap-1.5">
+      <div className="grid gap-inner">
         <Label htmlFor={`${id}-from`} className="text-xs">From</Label>
         <Input id={`${id}-from`} type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-8 w-40" />
       </div>
-      <div className="grid gap-1.5">
+      <div className="grid gap-inner">
         <Label htmlFor={`${id}-to`} className="text-xs">To</Label>
         <Input id={`${id}-to`} type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-8 w-40" />
       </div>
@@ -94,7 +94,7 @@ export function ExportsPanel() {
           </Row>
           {senior && (
             <Row title="Approved time off" description="One month of approved time off, ready to record in Workday.">
-              <div className="grid gap-1.5">
+              <div className="grid gap-inner">
                 <Label htmlFor="ex-month" className="text-xs">Month</Label>
                 <Input id="ex-month" type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="h-8 w-40" />
               </div>

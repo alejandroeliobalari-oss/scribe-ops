@@ -108,7 +108,7 @@ function timeCardItems(rows: TimeCardCorrectionView[]): ApprovalItem[] {
       id: r.id,
       who: r.scribeName,
       what: "corrected a time card",
-      when: `${r.workDate} · ${r.clockIn}–${r.clockOut}${r.breakMinutes ? `, ${r.breakMinutes} min break` : ""} (${r.hours} h)`,
+      when: `${r.workDate} · ${r.clockIn}–${r.clockOut}${r.breakMinutes ? `, ${r.breakMinutes}\u00a0min break` : ""} (${r.hours}\u00a0h)`,
       detail: `${[r.providerName, r.siteName].filter(Boolean).join(" · ")}${r.providerName || r.siteName ? " · " : ""}scheduled ${r.scheduledStart}–${r.scheduledEnd}`,
       warnings: [],
       createdAt: r.periodEnd,

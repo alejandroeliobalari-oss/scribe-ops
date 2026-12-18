@@ -141,7 +141,7 @@ export function PatternDialog({
         </DialogDescription>
       </DialogHeader>
       <form
-        className="grid gap-3"
+        className="grid gap-stack"
         onSubmit={(e) => {
           e.preventDefault();
           setError(null);
@@ -165,7 +165,7 @@ export function PatternDialog({
           else save.mutate(body);
         }}
       >
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-stack sm:grid-cols-2">
           <Field label="Site" id="pf-site">
             <NativeSelect className="w-full" id="pf-site" value={form.siteId} onChange={(e) => set({ siteId: e.target.value })}>
               {lookups.sites.map((s) => <NativeSelectOption key={s.id} value={s.id}>{s.name}</NativeSelectOption>)}
@@ -188,7 +188,7 @@ export function PatternDialog({
           </NativeSelect>
         </Field>
         {monthly && (
-          <div className="grid gap-1.5">
+          <div className="grid gap-inner">
             <span className="text-sm font-medium">Weeks of the month</span>
             <ToggleGroup aria-label="Weeks of the month" className="w-full sm:w-fit [&>button]:flex-1">
               {MONTH_WEEKS.map(([w, label]) => (
@@ -199,7 +199,7 @@ export function PatternDialog({
             </ToggleGroup>
           </div>
         )}
-        <div className="grid gap-1.5">
+        <div className="grid gap-inner">
           <span className="text-sm font-medium">Days</span>
           <ToggleGroup aria-label="Days" className="w-full sm:w-fit [&>button]:flex-1">
             {WEEK_ORDER.map((d) => (
@@ -216,7 +216,7 @@ export function PatternDialog({
             {form.repeat !== "1" && form.repeat !== "monthly" && " (weeks counted from the From date)"}
           </p>
         )}
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-stack">
           <Field label="Start" id="pf-start">
             <Input id="pf-start" type="time" required value={form.startTime} onChange={(e) => set({ startTime: e.target.value })} />
           </Field>
@@ -231,7 +231,7 @@ export function PatternDialog({
             <ScribeOptions scribes={lookups.scribes} siteId={form.siteId} currentId={editing?.scribeId ?? undefined} />
           </NativeSelect>
         </Field>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-stack">
           <Field label="From" id="pf-from">
             <Input id="pf-from" type="date" required value={form.validFrom} onChange={(e) => set({ validFrom: e.target.value })} />
           </Field>
@@ -239,7 +239,7 @@ export function PatternDialog({
             <Input id="pf-until" type="date" value={form.validUntil} min={form.validFrom} onChange={(e) => set({ validUntil: e.target.value })} />
           </Field>
         </div>
-        <label className="flex items-start gap-2 text-sm">
+        <label className="flex items-start gap-stack text-sm">
           <Checkbox className="mt-0.5" checked={form.remote} onChange={(e) => { set({ remote: e.target.checked }); setPreview(null); }} />
           <span>
             Virtual (remote) shifts
@@ -271,12 +271,12 @@ function PreviewList({ preview }: { preview: PatternPreview }) {
     x ? `${formatTime(x.startsAt, tz)}–${formatTime(x.endsAt, tz)}${x.scribeName ? `, ${x.scribeName}` : ", open"}` : "";
   const parts = (["add", "move", "reassign", "remove"] as const).filter((c) => count(c)).map((c) => `${count(c)} ${CHANGE_LABEL[c].toLowerCase()}`);
   return (
-    <div className="bg-muted/50 grid gap-2 rounded-md p-3 text-sm" aria-live="polite">
+    <div className="bg-muted/50 grid gap-stack rounded-control p-3 text-sm" aria-live="polite">
       <p className="font-medium">{parts.length ? `Saving will: ${parts.join(", ")}` : "Saving won't change any future shifts."}</p>
       {preview.items.length > 0 && (
-        <ul className="max-h-48 divide-y overflow-auto rounded border bg-background text-xs">
+        <ul className="max-h-48 divide-y overflow-auto rounded-control border bg-background text-xs">
           {preview.items.map((i, n) => (
-            <li key={n} className="grid grid-cols-[5.5rem_4.5rem_1fr] gap-2 px-2 py-1">
+            <li key={n} className="grid grid-cols-[5.5rem_4.5rem_1fr] gap-stack px-2 py-1">
               <span className="tabular-nums">{formatDay(i.date, { weekday: "short", month: "short", day: "numeric" })}</span>
               <span className={i.change === "remove" ? "text-destructive font-medium" : i.change === "add" ? "text-success font-medium" : "font-medium"}>{CHANGE_LABEL[i.change]}</span>
               <span className="text-muted-foreground">

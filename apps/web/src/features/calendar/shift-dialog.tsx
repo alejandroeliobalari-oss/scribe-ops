@@ -171,10 +171,10 @@ export function ShiftDialog({
   return (
     <Dialog open={!!state} onOpenChange={(o) => !o && onClose()} aria-labelledby="shift-dialog-title">
       <DialogHeader>
-        <DialogTitle id="shift-dialog-title" className="flex items-center gap-2">
+        <DialogTitle id="shift-dialog-title" className="flex items-center gap-stack">
           {shift ? "Edit shift" : "New shift"}
           {shift && <StatusBadge status={shift.status} />}
-          {shift?.draft && <Badge variant="info">Draft</Badge>}
+          {shift?.draft && <Badge variant="draft">Draft</Badge>}
         </DialogTitle>
         <DialogDescription>
           {shift ? `${shift.providerName} · ${formatDay(form.date, { weekday: "long", month: "long", day: "numeric" })}` : "A one-off shift, not from a regular schedule."}
@@ -182,7 +182,7 @@ export function ShiftDialog({
       </DialogHeader>
 
       {shift?.patternId && (
-        <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
+        <p className="text-muted-foreground flex items-center gap-inner text-xs">
           <Repeat className="size-3.5" />
           {shift.isException
             ? "Edited from its regular schedule. Schedule changes no longer touch it."
@@ -191,14 +191,14 @@ export function ShiftDialog({
       )}
 
       <form
-        className="grid gap-3"
+        className="grid gap-stack"
         onSubmit={(e) => {
           e.preventDefault();
           submit();
         }}
       >
         {!shift && <PresetPicker form={form} onPick={(p) => set(p)} />}
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-stack sm:grid-cols-2">
           <Field label="Site" id="sf-site">
             <NativeSelect className="w-full" id="sf-site" value={form.siteId} onChange={(e) => set({ siteId: e.target.value })}>
               {lookups.sites.map((s) => (
@@ -228,7 +228,7 @@ export function ShiftDialog({
           {cancelled && shift?.closureId && <p className="text-muted-foreground text-xs">Cancelled by a holiday or closure. Removing it there brings this shift back.</p>}
         </Field>
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-stack sm:grid-cols-3">
           <Field label="Date" id="sf-date" className="col-span-2 sm:col-span-1">
             <Input id="sf-date" type="date" required value={form.date} onChange={(e) => set({ date: e.target.value })} />
           </Field>
@@ -250,7 +250,7 @@ export function ShiftDialog({
           </Field>
         )}
 
-        <div className="grid gap-3 sm:grid-cols-[8rem_1fr]">
+        <div className="grid gap-stack sm:grid-cols-[8rem_1fr]">
           <Field label="Bonus ($)" id="sf-bonus">
             <Input id="sf-bonus" inputMode="decimal" placeholder="None" value={form.bonus} onChange={(e) => set({ bonus: e.target.value })} />
           </Field>
@@ -265,14 +265,14 @@ export function ShiftDialog({
             />
           </Field>
         </div>
-        <label className="flex items-start gap-2 text-sm">
+        <label className="flex items-start gap-stack text-sm">
           <Checkbox className="mt-0.5" checked={form.precharted} onChange={(e) => set({ precharted: e.target.checked })} />
           <span>
             Precharted
             <span className="text-muted-foreground block text-xs">Charts are prepared ahead. Scribes see this when picking up.</span>
           </span>
         </label>
-        <label className="flex items-start gap-2 text-sm">
+        <label className="flex items-start gap-stack text-sm">
           <Checkbox className="mt-0.5" checked={form.remote} onChange={(e) => set({ remote: e.target.checked })} />
           <span>
             Virtual (remote) shift
@@ -280,7 +280,7 @@ export function ShiftDialog({
           </span>
         </label>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-stack">
           <Field label="Language needed" id="sf-lang">
             <Input
               id="sf-lang"
@@ -306,10 +306,10 @@ export function ShiftDialog({
         </Field>
 
         {shift && !cancelled && splitAt !== null && (
-          <div className="bg-muted/50 grid gap-2 rounded-md p-3" role="group" aria-label="Split shift">
+          <div className="bg-muted/50 grid gap-stack rounded-control p-3" role="group" aria-label="Split shift">
             <p className="text-sm font-medium">Split into two shifts</p>
             <p className="text-muted-foreground text-xs">The first part keeps {shift.scribeName ?? "no scribe"}; the second is a new shift for the same provider.</p>
-            <div className="flex flex-wrap items-end gap-2">
+            <div className="flex flex-wrap items-end gap-stack">
               <Field label="Split at" id="sf-split-at">
                 <Input id="sf-split-at" type="time" className="w-32" value={splitAt} onChange={(e) => setSplitAt(e.target.value)} />
               </Field>
@@ -331,7 +331,7 @@ export function ShiftDialog({
         {error && <p className="text-destructive text-sm" role="alert">{error}</p>}
 
         <DialogFooter className="sm:items-center sm:justify-between">
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-stack">
             {shift && !cancelled && shift.scribeId && (
               <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => submit({ scribeId: null })}>
                 Clear scribe
@@ -381,7 +381,7 @@ export function ShiftDialog({
 
 export function Field({ label, id, children, className }: { label: string; id: string; children: React.ReactNode; className?: string }) {
   return (
-    <div className={className ? `grid gap-1.5 ${className}` : "grid gap-1.5"}>
+    <div className={className ? `grid gap-inner ${className}` : "grid gap-inner"}>
       <Label htmlFor={id}>{label}</Label>
       {children}
     </div>
@@ -437,11 +437,11 @@ function PresetPicker({ form, onPick }: { form: Form; onPick: (p: Partial<Form>)
   const remove = useMutation({ mutationFn: (id: string) => del(`/api/calendar/presets/${id}`) });
   const list = presets.data ?? [];
   return (
-    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Shift presets">
+    <div className="flex flex-wrap items-center gap-inner" role="group" aria-label="Shift presets">
       {list.map((p) => {
         const on = form.start === p.startTime && form.end === p.endTime;
         return (
-          <span key={p.id} className={on ? "border-primary bg-primary/10 text-primary inline-flex items-center rounded-full border text-xs" : "bg-card inline-flex items-center rounded-full border text-xs"}>
+          <span key={p.id} className={on ? "border-primary bg-primary/10 text-link inline-flex items-center rounded-pill border text-xs" : "bg-card inline-flex items-center rounded-pill border text-xs"}>
             <button
               type="button"
               className="py-1 pr-1 pl-2.5"
@@ -450,14 +450,14 @@ function PresetPicker({ form, onPick }: { form: Form; onPick: (p: Partial<Form>)
             >
               {p.name} <span className="text-muted-foreground tabular-nums">{p.startTime}–{p.endTime}</span>
             </button>
-            <button type="button" className="hover:bg-accent mr-0.5 inline-flex size-5 items-center justify-center rounded-full" aria-label={`Delete preset ${p.name}`} onClick={() => remove.mutate(p.id)}>
+            <button type="button" className="hover:bg-accent mr-0.5 inline-flex size-5 items-center justify-center rounded-pill" aria-label={`Delete preset ${p.name}`} onClick={() => remove.mutate(p.id)}>
               <X className="size-3" />
             </button>
           </span>
         );
       })}
       {naming ? (
-        <span className="inline-flex items-center gap-1">
+        <span className="inline-flex items-center gap-inner">
           <Input
             aria-label="Preset name"
             autoFocus

@@ -16,7 +16,7 @@ import { BlackoutPanel, ImpactPanel, ThanksButton } from "@/features/availabilit
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { PageHeader } from "@/components/placeholder-page";
 import { useToast } from "@/components/toast";
-import { Badge } from "@/components/ui/badge";
+import { Badge, timeOffStatusVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -107,7 +107,7 @@ function Request({ r }: { r: TimeOffView }) {
   return (
     <Card className="py-0">
       <CardContent className="space-y-2 px-4 py-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-stack">
           <div>
             <div className="font-medium">
               {r.scribeName} · {range(r.startDate, r.endDate)}
@@ -115,9 +115,9 @@ function Request({ r }: { r: TimeOffView }) {
             </div>
             {r.reason && <div className="text-muted-foreground text-sm">“{r.reason}”</div>}
           </div>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-inner">
             <Badge variant={r.notice === "call_out" ? "warning" : "secondary"}>{TIME_OFF_KIND_LABEL[r.notice]}</Badge>
-            <Badge variant={r.status === "approved" ? "success" : r.status === "finding_coverage" || r.status === "pending_leave" ? "warning" : "secondary"}>
+            <Badge variant={timeOffStatusVariant(r.status)}>
               {TIME_OFF_STATUS_LABEL[r.status]}
             </Badge>
             {r.shifts.length > 0 && (
@@ -128,9 +128,9 @@ function Request({ r }: { r: TimeOffView }) {
           </div>
         </div>
         {r.shifts.length > 0 && (
-          <ul className="divide-y rounded-md border text-sm">
+          <ul className="divide-y rounded-control border text-sm">
             {r.shifts.map((s) => (
-              <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+              <li key={s.id} className="flex flex-wrap items-center justify-between gap-stack px-3 py-row">
                 <span>
                   <span className="tabular-nums">{formatShiftWhen(s)}</span>
                   <span className="text-muted-foreground ml-2 text-xs">
@@ -138,12 +138,12 @@ function Request({ r }: { r: TimeOffView }) {
                   </span>
                 </span>
                 {s.coveredBy ? (
-                  <span className="flex items-center gap-1">
+                  <span className="flex items-center gap-inner">
                     <Badge variant="success">Covered by {s.coveredBy}</Badge>
                     {s.coveredById && <ThanksButton scribeId={s.coveredById} scribeName={s.coveredBy} shiftId={s.id} />}
                   </span>
                 ) : r.status === "pending_leave" ? (
-                  <Badge variant="secondary">Pending leave</Badge>
+                  <Badge variant="requested">Pending leave</Badge>
                 ) : r.notice === "advance" || r.notice === "leave" ? (
                   <Badge variant="warning">{s.coverageOwner} finding coverage</Badge>
                 ) : r.notice === "call_out" && s.coverageOwner ? (
@@ -158,12 +158,12 @@ function Request({ r }: { r: TimeOffView }) {
           </ul>
         )}
         {r.status === "pending_leave" && (
-          <p className="text-muted-foreground text-sm">
+          <p className="text-sm">
             A leave of absence is decided in Workday. The shifts stay {r.scribeName}'s, marked Pending leave, until you record the answer here. Approved opens them for coverage.
           </p>
         )}
         {showImpact && <ImpactPanel requestId={r.id} />}
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-stack">
           {done < r.shifts.length && (r.status === "finding_coverage" || r.status === "approved") && (
             <Button size="sm" variant="outline" aria-expanded={showImpact} onClick={() => setShowImpact((v) => !v)}>
               {showImpact ? "Hide who could cover" : "Who could cover?"}

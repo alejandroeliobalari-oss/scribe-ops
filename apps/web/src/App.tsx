@@ -82,10 +82,10 @@ export function App() {
 
   if (me.isError) {
     return (
-      <div className="flex min-h-svh flex-col items-center justify-center gap-3 p-6 text-center">
+      <div className="flex min-h-svh flex-col items-center justify-center gap-stack p-6 text-center">
         <BrandMark className="text-4xl" />
-        <p className="text-muted-foreground max-w-xs text-sm">Can't reach Roster right now. Check your connection, then try again.</p>
-        <button type="button" onClick={() => me.refetch()} className="text-primary text-sm font-medium underline-offset-4 hover:underline">
+        <p className="max-w-xs text-sm">Can't reach Roster right now. Check your connection, then try again.</p>
+        <button type="button" onClick={() => me.refetch()} className="text-link text-sm font-medium underline-offset-4 hover:underline">
           Try again
         </button>
       </div>

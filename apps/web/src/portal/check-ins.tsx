@@ -31,12 +31,12 @@ export function PulseCard() {
   return (
     <Card className="py-0">
       <CardContent className="space-y-2 px-4 py-3">
-        <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wide uppercase">
-          <Smile className="text-primary size-3.5" aria-hidden /> Monthly check-in
+        <div className="flex items-center gap-inner text-xs font-semibold">
+          <Smile className="text-link size-3.5" aria-hidden /> Monthly check-in
         </div>
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium">{q.data.question}</legend>
-          <div className="grid grid-cols-5 gap-1.5">
+          <div className="grid grid-cols-5 gap-inner">
             {PULSE_SCALE.map((s) => (
               <Button
                 key={s}
@@ -47,7 +47,7 @@ export function PulseCard() {
                 onClick={() => pulse.mutate(s, { onSuccess: () => setThanks(true) })}
               >
                 <span className="text-base font-semibold tabular-nums">{s}</span>
-                <span className="text-muted-foreground text-[0.6875rem] leading-tight">{PULSE_LABELS[s]}</span>
+                <span className="text-muted-foreground text-xs leading-tight">{PULSE_LABELS[s]}</span>
               </Button>
             ))}
           </div>
@@ -71,8 +71,8 @@ export function ExitSurveyCard() {
     <Card className="py-0">
       <CardContent className="space-y-3 px-4 py-3">
         <div>
-          <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wide uppercase">
-            <HeartHandshake className="text-primary size-3.5" aria-hidden /> Before you go
+          <div className="flex items-center gap-inner text-xs font-semibold">
+            <HeartHandshake className="text-link size-3.5" aria-hidden /> Before you go
           </div>
           <p className="text-sm">Three quick questions about your time here. Leadership reads the answers to make the job better.</p>
         </div>
@@ -97,7 +97,7 @@ export function ExitSurveyCard() {
           </div>
           <fieldset className="space-y-1">
             <legend className="text-sm font-medium">2. Would you recommend working here to a friend?</legend>
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-inner">
               <span className="text-muted-foreground text-xs">Not at all</span>
               {[1, 2, 3, 4, 5].map((n) => (
                 <Button key={n} type="button" size="sm" variant={recommend === n ? "default" : "outline"} aria-pressed={recommend === n} onClick={() => setRecommend(n)}>
@@ -117,7 +117,7 @@ export function ExitSurveyCard() {
               <AlertDescription>{hubError(exitSurvey.error)}</AlertDescription>
             </Alert>
           )}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-stack">
             <Button type="submit" size="sm" disabled={!reason || !recommend} loading={exitSurvey.isPending && !exitSurvey.variables?.declined}>
               Send answers
             </Button>

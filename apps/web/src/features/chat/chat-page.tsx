@@ -57,7 +57,7 @@ export function ChatPage({ variant }: { variant: Variant }) {
       ) : (
         twoPane && (
           <div className="hidden lg:block">
-            <EmptyState icon={MessagesSquare} title={t("Pick a conversation")} className="rounded-lg border py-16">
+            <EmptyState icon={MessagesSquare} title={t("Pick a conversation")} className="rounded-card border py-16">
               {t("Or start one with New message.")}
             </EmptyState>
           </div>
@@ -74,8 +74,8 @@ function ChannelIcon({ c }: { c: ChatChannelView }) {
     <span
       aria-hidden
       className={cn(
-        "inline-flex size-9 shrink-0 items-center justify-center rounded-full",
-        c.kind === "everyone" || c.kind === "announcements" || c.kind === "client" ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground",
+        "inline-flex size-9 shrink-0 items-center justify-center rounded-pill",
+        c.kind === "everyone" || c.kind === "announcements" || c.kind === "client" ? "bg-primary/10 text-link" : "bg-muted text-muted-foreground",
       )}
     >
       <Icon className="size-4" />
@@ -101,9 +101,9 @@ function ChannelList({ variant, activeId }: { variant: Variant; activeId?: strin
   const manager = me.role !== "scribe";
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="text-xl leading-tight font-semibold tracking-tight">{t("Chat")}</h1>
-        <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-stack">
+        <h1 className="text-title-page font-semibold">{t("Chat")}</h1>
+        <div className="flex flex-wrap items-center gap-inner">
           <Button size="icon-sm" variant="ghost" aria-label={t("Snooze all chats")} title={t("Snooze all chats")} aria-haspopup="dialog" onClick={() => setSnoozeAll(true)} disabled={!channels.data?.length}>
             <BellOff />
           </Button>
@@ -117,7 +117,7 @@ function ChannelList({ variant, activeId }: { variant: Variant; activeId?: strin
           </Button>
         </div>
       </div>
-      <nav aria-label={t("Conversations")} className="bg-card -mx-4 border-y sm:mx-0 sm:rounded-lg sm:border">
+      <nav aria-label={t("Conversations")} className="bg-card -mx-4 border-y sm:mx-0 sm:rounded-card sm:border">
         {channels.isPending && (
           <div className="space-y-2 p-3">
             <Skeleton className="h-10" />
@@ -135,16 +135,16 @@ function ChannelList({ variant, activeId }: { variant: Variant; activeId?: strin
                 {heading && <p className="bg-muted/40 text-muted-foreground px-4 py-1.5 text-xs font-medium">{heading}</p>}
                 <NavLink
                   to={`/chat/${c.id}`}
-                  className={cn("hover:bg-accent/60 flex items-center gap-3 px-4 py-2.5 outline-none focus-visible:bg-accent", c.id === activeId && "bg-accent")}
+                  className={cn("hover:bg-accent/60 flex items-center gap-stack px-4 py-2.5 focus-visible:bg-accent", c.id === activeId && "bg-accent")}
                   aria-current={c.id === activeId ? "page" : undefined}
                 >
                   <ChannelIcon c={c} />
                   <span className="min-w-0 flex-1">
-                    <span className="flex items-baseline justify-between gap-2">
+                    <span className="flex items-baseline justify-between gap-stack">
                       <span className={cn("truncate text-sm", c.unread ? "font-semibold" : "font-medium")}>{c.kind === "everyone" || c.kind === "announcements" ? t(c.name) : c.name}</span>
-                      {c.lastMessage && <span className="text-muted-foreground shrink-0 text-[0.6875rem] tabular-nums">{shortWhen(locale, c.lastMessage.at)}</span>}
+                      {c.lastMessage && <span className="text-muted-foreground shrink-0 text-xs tabular-nums">{shortWhen(locale, c.lastMessage.at)}</span>}
                     </span>
-                    <span className="flex items-center justify-between gap-2">
+                    <span className="flex items-center justify-between gap-stack">
                       <span className={cn("truncate text-xs", c.unread ? "text-foreground" : "text-muted-foreground")}>
                         {c.lastMessage
                           ? `${c.kind === "direct" ? "" : `${c.lastMessage.authorName}: `}${c.lastMessage.preview === "Open shift" ? t("Open shift") : c.lastMessage.preview}`
@@ -152,15 +152,15 @@ function ChannelList({ variant, activeId }: { variant: Variant; activeId?: strin
                             ? t(c.description)
                             : t("No messages yet")}
                       </span>
-                      <span className="flex shrink-0 items-center gap-1">
+                      <span className="flex shrink-0 items-center gap-inner">
                         {c.muted && (
-                          <span className="text-muted-foreground flex items-center gap-1 text-[0.6875rem]" title={t(snoozeLabel(c, intlLocale(locale)) ?? "Snoozed")}>
+                          <span className="text-muted-foreground flex items-center gap-inner text-xs" title={t(snoozeLabel(c, intlLocale(locale)) ?? "Snoozed")}>
                             <BellOff className="size-3.5" aria-label={t(snoozeLabel(c, intlLocale(locale)) ?? "Snoozed")} />
                             {c.snoozedUntil && <span className="tabular-nums">{snoozeUntilShort(c.snoozedUntil, intlLocale(locale))}</span>}
                           </span>
                         )}
                         {c.unread > 0 && (
-                          <Badge className={cn("h-5 min-w-5 justify-center rounded-full px-1.5 tabular-nums", c.muted && "bg-muted-foreground")} aria-label={t("{n} unread", { n: c.unread })}>
+                          <Badge className={cn("h-5 min-w-5 justify-center rounded-pill px-1.5 tabular-nums", c.muted && "bg-muted-foreground")} aria-label={t("{n} unread", { n: c.unread })}>
                             {c.unread >= 99 ? "99+" : c.unread}
                           </Badge>
                         )}
@@ -228,7 +228,7 @@ function Conversation({ channelId, variant }: { channelId: string; variant: Vari
 
   if (channels.isSuccess && !channel) {
     return (
-      <EmptyState icon={MessagesSquare} title={t("This conversation isn't available")} action={<Link to="/chat" className="text-primary text-sm font-medium">{t("Back to chat")}</Link>}>
+      <EmptyState icon={MessagesSquare} title={t("This conversation isn't available")} action={<Link to="/chat" className="text-link text-sm font-medium">{t("Back to chat")}</Link>}>
         {t("It may have been archived, or it's for another division.")}
       </EmptyState>
     );
@@ -237,13 +237,13 @@ function Conversation({ channelId, variant }: { channelId: string; variant: Vari
   const title = channel ? (channel.kind === "everyone" || channel.kind === "announcements" ? t(channel.name) : channel.name) : "";
   return (
     <section aria-label={title || t("Conversation")} className="flex min-h-[60svh] flex-col">
-      <header className="flex items-center gap-2 border-b pb-3">
+      <header className="flex items-center gap-stack border-b pb-3">
         <Button asChild variant="ghost" size="icon-sm" className={cn(variant === "admin" && "lg:hidden")} aria-label={t("Back to chat")}>
           <Link to="/chat">
             <ArrowLeft />
           </Link>
         </Button>
-        {channel ? <ChannelIcon c={channel} /> : <Skeleton className="size-9 rounded-full" />}
+        {channel ? <ChannelIcon c={channel} /> : <Skeleton className="size-9 rounded-pill" />}
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-base leading-tight font-semibold">{title}</h1>
           {channel?.description && <p className="text-muted-foreground truncate text-xs">{channel.kind === "everyone" || channel.kind === "announcements" ? t(channel.description) : channel.description}</p>}
@@ -272,7 +272,7 @@ function Conversation({ channelId, variant }: { channelId: string; variant: Vari
         <button
           type="button"
           onClick={() => setPinnedOpen(true)}
-          className="bg-warning/10 hover:bg-warning/15 mt-2 flex items-center gap-2 rounded-md px-3 py-2 text-left text-sm"
+          className="bg-warning/10 hover:bg-warning/15 mt-2 flex items-center gap-stack rounded-control px-3 py-2 text-left text-sm"
         >
           <Pin className="text-warning-foreground size-4" aria-hidden />
           <span className="font-medium">{channel.pinned === 1 ? t("1 pinned message") : t("{n} pinned messages", { n: channel.pinned })}</span>
@@ -309,7 +309,7 @@ function Conversation({ channelId, variant }: { channelId: string; variant: Vari
               <div key={m.id}>
                 {newDay && (
                   <p className="text-muted-foreground my-3 text-center text-xs font-medium">
-                    <span className="bg-background rounded-full border px-2.5 py-0.5">{dayLabel(t, locale, m.createdAt)}</span>
+                    <span className="bg-background rounded-pill border px-2.5 py-0.5">{dayLabel(t, locale, m.createdAt)}</span>
                   </p>
                 )}
                 <Message m={m} channel={channel} showAuthor={showAuthor} scribe={scribe} />
@@ -350,7 +350,7 @@ function Composer({ channel, variant }: { channel: ChatChannelView; variant: Var
 
   if (!channel.canPost) {
     return (
-      <p className={cn("bg-muted/60 text-muted-foreground sticky rounded-md px-3 py-2.5 text-center text-sm", bottom)}>
+      <p className={cn("bg-muted/60 text-muted-foreground sticky rounded-control px-3 py-2.5 text-center text-sm", bottom)}>
         {channel.kind === "announcements" || channel.managersOnly ? t("Only managers post here.") : t("You can't post here.")}
       </p>
     );
@@ -369,7 +369,7 @@ function Composer({ channel, variant }: { channel: ChatChannelView; variant: Var
         </Alert>
       )}
       <form
-        className="relative flex items-end gap-1.5"
+        className="relative flex items-end gap-inner"
         onSubmit={(e) => {
           e.preventDefault();
           submit();
@@ -396,9 +396,9 @@ function Composer({ channel, variant }: { channel: ChatChannelView; variant: Var
           aria-label={t("Message")}
           placeholder={t("Message (no patient info)")}
           aria-invalid={blocked || undefined}
-          className="border-input placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive field-sizing-content max-h-36 min-h-9 flex-1 resize-none rounded-2xl border bg-transparent px-3.5 py-2 text-sm outline-none focus-visible:ring-[3px]"
+          className="border-input placeholder:text-muted-foreground focus-visible:border-ring aria-invalid:border-destructive field-sizing-content max-h-36 min-h-9 flex-1 resize-none rounded-sheet border bg-transparent px-3.5 py-2 text-sm"
         />
-        <Button type="submit" size="icon" className="rounded-full" aria-label={t("Send")} disabled={!text.trim() || blocked} loading={send.isPending}>
+        <Button type="submit" size="icon" className="rounded-pill" aria-label={t("Send")} disabled={!text.trim() || blocked} loading={send.isPending}>
           <SendHorizontal />
         </Button>
       </form>

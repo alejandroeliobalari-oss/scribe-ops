@@ -24,7 +24,7 @@ import { CoachingSection, QualitySection, TrainingSection } from "@/features/tal
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[9rem_minmax(0,1fr)] gap-3 py-1.5 text-sm">
+    <div className="grid grid-cols-[9rem_minmax(0,1fr)] gap-stack py-1.5 text-sm">
       <dt className="text-muted-foreground">{label}</dt>
       <dd className="min-w-0 break-words">{children}</dd>
     </div>
@@ -76,7 +76,7 @@ function Profile({ p }: { p: ScribeProfileView }) {
       <PageHeader
         title={p.name}
         description={
-          <span className="flex flex-wrap items-center gap-1.5">
+          <span className="flex flex-wrap items-center gap-inner">
             {p.divisions.length ? (
               p.divisions.map((d) => (
                 <Badge key={d.id} variant="secondary">
@@ -100,23 +100,23 @@ function Profile({ p }: { p: ScribeProfileView }) {
         }
       />
       {!p.canEdit && (
-        <p className="text-muted-foreground text-sm">
+        <p className="text-sm">
           {p.name} is managed by {p.divisions.length ? `the ${p.divisions.map((d) => d.name).join(" and ")} ${p.divisions.length === 1 ? "division" : "divisions"}` : "the senior roles"}. Changes you ask for go to {approvers}.
         </p>
       )}
 
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-group lg:grid-cols-2">
         <Section title="Contact">
           <dl className="divide-y">
             <Row label="Work email">
-              <a className="text-primary inline-flex max-w-full items-center gap-1 hover:underline" href={`mailto:${p.workEmail}`}>
+              <a className="text-link inline-flex max-w-full items-center gap-inner hover:underline" href={`mailto:${p.workEmail}`}>
                 <Mail className="size-3.5 shrink-0" aria-hidden /> <span className="min-w-0 break-all">{p.workEmail}</span>
               </a>
             </Row>
             <Row label="Personal email">{p.personalEmail ?? <span className="text-warning-foreground">Missing</span>}</Row>
             <Row label="Phone">
               {p.phone ? (
-                <a className="text-primary inline-flex items-center gap-1 hover:underline" href={`tel:${p.phone}`}>
+                <a className="text-link inline-flex items-center gap-inner hover:underline" href={`tel:${p.phone}`}>
                   <Phone className="size-3.5" aria-hidden /> {p.phone}
                 </a>
               ) : (
@@ -148,7 +148,7 @@ function Profile({ p }: { p: ScribeProfileView }) {
             <Row label="Gender">{p.gender === "female" ? "Female" : p.gender === "male" ? "Male" : none}</Row>
             <Row label="Skills">
               {p.skills.length ? (
-                <span className="flex flex-wrap gap-1">
+                <span className="flex flex-wrap gap-inner">
                   {p.skills.map((s) => (
                     <Badge key={s} variant="outline">
                       {s}
@@ -166,14 +166,14 @@ function Profile({ p }: { p: ScribeProfileView }) {
           {p.sites.length ? (
             <ul className="divide-y text-sm">
               {p.sites.map((s) => (
-                <li key={s.id} className="flex justify-between gap-3 py-1.5">
+                <li key={s.id} className="flex justify-between gap-stack py-1.5">
                   <span>{s.name}</span>
                   <span className="text-muted-foreground">{s.trainedOn ? `since ${formatDate(s.trainedOn)}` : ""}</span>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="text-muted-foreground text-sm">Not trained at any site yet.</p>
+            <p className="text-sm">Not trained at any site yet.</p>
           )}
         </Section>
 
@@ -190,14 +190,14 @@ function Profile({ p }: { p: ScribeProfileView }) {
               ))}
             </ul>
           ) : (
-            <p className="text-muted-foreground text-sm">No shifts coming up.</p>
+            <p className="text-sm">No shifts coming up.</p>
           )}
         </Section>
 
         <Section title="Recent record">
           <dl className="divide-y">
             <Row label="Last 30 days">
-              {p.stats.shifts30d} {p.stats.shifts30d === 1 ? "shift" : "shifts"}, {p.stats.hours30d} h
+              {p.stats.shifts30d} {p.stats.shifts30d === 1 ? "shift" : "shifts"}, {p.stats.hours30d}&nbsp;h
             </Row>
             <Row label="Call-outs">{p.stats.callOuts90d} in the last 90 days</Row>
             <Row label="Time off">
@@ -211,7 +211,7 @@ function Profile({ p }: { p: ScribeProfileView }) {
 
       <ScribePeoplePanel scribeId={p.id} />
 
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-group lg:grid-cols-2">
         <QualitySection scribeId={p.id} />
         <div className="space-y-4">
           <CoachingSection scribeId={p.id} />
@@ -220,7 +220,7 @@ function Profile({ p }: { p: ScribeProfileView }) {
       </div>
 
       <section className="space-y-2">
-        <h2 className="text-sm font-semibold">Change requests</h2>
+        <h2 className="text-title-card font-semibold">Change requests</h2>
         {history.isPending ? (
           <Skeleton className="h-16" />
         ) : history.data?.length ? (

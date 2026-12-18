@@ -25,7 +25,7 @@ export function GoogleStatusBanner({ calendar = false }: { calendar?: boolean })
           {calendar
             ? "Booking Links can't show your free times until your work Google account is connected."
             : "Until then, emails open as prefilled Gmail drafts for you to send, and automatic emails wait in Settings."}{" "}
-          <Link to="/settings" className="text-primary underline-offset-4 hover:underline">
+          <Link to="/settings" className="text-link underline-offset-4 hover:underline">
             Connect in Settings
           </Link>
         </span>

@@ -72,7 +72,7 @@ function GoogleAccess() {
           {g
             ? "Your Google connection was made before the app could read Sheets. Reconnect it and allow “See your Google Sheets spreadsheets”."
             : "The app reads Sheets as your connected Google account."}{" "}
-          <Link to="/settings" className="text-primary underline-offset-4 hover:underline">
+          <Link to="/settings" className="text-link underline-offset-4 hover:underline">
             Open Settings
           </Link>
         </span>
@@ -97,7 +97,7 @@ function SourcesCard({ sources }: { sources: SheetSource[] }) {
           <SourceBlock key={s.id} source={s} />
         ))}
         <form
-          className="flex max-w-2xl gap-2"
+          className="flex max-w-form gap-stack"
           onSubmit={(e) => {
             e.preventDefault();
             if (link.trim()) connect.mutate(link.trim());
@@ -124,16 +124,16 @@ function SourceBlock({ source }: { source: SheetSource }) {
     setExcluded.mutate(on ? source.excludedSheetIds.filter((x) => x !== sheetId) : [...source.excludedSheetIds, sheetId]);
 
   return (
-    <div className="rounded-md border">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
-        <div className="flex min-w-0 items-center gap-2">
+    <div className="rounded-control border">
+      <div className="flex flex-wrap items-center justify-between gap-stack border-b px-3 py-2">
+        <div className="flex min-w-0 items-center gap-stack">
           <FileSpreadsheet className="text-success size-4 shrink-0" />
           <span className="truncate font-medium">{source.title}</span>
           <span className="text-muted-foreground text-xs">
             {source.lastCheckedAt ? `checked ${formatDateTime(source.lastCheckedAt)}` : "not checked yet"}
           </span>
         </div>
-        <div className="flex gap-1">
+        <div className="flex gap-inner">
           <Button variant="ghost" size="sm" asChild>
             <a href={source.url} target="_blank" rel="noreferrer">
               <ExternalLink /> Open
@@ -159,7 +159,7 @@ function SourceBlock({ source }: { source: SheetSource }) {
         </div>
       </div>
       {source.tabs.length === 0 ? (
-        <p className="text-muted-foreground px-3 py-2 text-sm">Tabs are read when you press Check.</p>
+        <p className="px-3 py-2 text-sm">Tabs are read when you press Check.</p>
       ) : (
         <ul className="divide-y">
           {source.tabs.map((t) => (
@@ -175,10 +175,10 @@ function TabRow({ tab, onToggle, busy }: { tab: TabReading; onToggle: (on: boole
   const used = tab.kind !== "other" && !tab.excluded;
   const defs = tab.kind === "other" ? [] : SHEET_FIELDS[tab.kind];
   return (
-    <li className="grid gap-1 px-3 py-2 sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-3">
+    <li className="grid gap-inner px-3 py-row sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-stack">
       <Switch checked={!tab.excluded} onCheckedChange={onToggle} disabled={busy} aria-label={`Read tab ${tab.title}`} className="mt-0.5" />
       <div className="min-w-0 space-y-1">
-        <div className="flex flex-wrap items-center gap-2 text-sm">
+        <div className="flex flex-wrap items-center gap-stack text-sm">
           <span className={tab.excluded ? "text-muted-foreground line-through" : "font-medium"}>{tab.title}</span>
           {tab.excluded ? (
             <Badge variant="outline">Switched off</Badge>
@@ -188,7 +188,7 @@ function TabRow({ tab, onToggle, busy }: { tab: TabReading; onToggle: (on: boole
             <Badge variant="secondary">{SHEET_KIND_LABEL[tab.kind]}</Badge>
           )}
           {!tab.excluded && (
-            <span className="text-muted-foreground inline-flex items-center gap-1 text-xs" title={tab.by === "ai" ? "Read by the AI" : "The AI wasn't available; read by header names"}>
+            <span className="text-muted-foreground inline-flex items-center gap-inner text-xs" title={tab.by === "ai" ? "Read by the AI" : "The AI wasn't available; read by header names"}>
               {tab.by === "ai" ? <Sparkles className="size-3" /> : null}
               {tab.by === "ai" ? "AI" : "Header names"}
               {tab.note && ` · ${tab.note}`}
@@ -196,7 +196,7 @@ function TabRow({ tab, onToggle, busy }: { tab: TabReading; onToggle: (on: boole
           )}
         </div>
         {used && (
-          <div className="text-muted-foreground flex flex-wrap gap-x-3 gap-y-0.5 text-xs">
+          <div className="text-muted-foreground flex flex-wrap gap-x-stack gap-y-0.5 text-xs">
             <span>Headers in row {tab.headerRow}</span>
             {tab.columns.map((c) => (
               <span key={c.field}>
@@ -253,7 +253,7 @@ function CheckCard() {
 
   return (
     <Card>
-      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2">
+      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-stack">
         <div className="space-y-1">
           <CardTitle>Check for changes</CardTitle>
           <CardDescription>Reads every switched-on tab now and lists what's new or different.</CardDescription>
@@ -283,7 +283,7 @@ function CheckCard() {
 
         {p && (
           <>
-            <p className="text-muted-foreground text-sm">
+            <p className="text-sm">
               Read {SHEET_KINDS.map((k) => `${p.recordsRead[k]} ${SHEET_KIND_LABEL[k].toLowerCase()}`).join(", ")} ·{" "}
               {SHEET_KINDS.reduce((n, k) => n + p.unchanged[k], 0)} already up to date · {applicable.length} to apply
               {blocked > 0 && ` · ${blocked} need fixing in the Sheet`}
@@ -302,7 +302,7 @@ function CheckCard() {
             )}
             {p.notInSheet.length > 0 && (
               <div className="space-y-1">
-                <h3 className="text-sm font-medium">No longer in the Sheets ({p.notInSheet.length})</h3>
+                <h3 className="text-title-card font-semibold">No longer in the Sheets ({p.notInSheet.length})</h3>
                 <p className="text-muted-foreground text-xs">They stay in the app. Applying flags them “Not in Sheet” on their page so you can decide what to do.</p>
                 <p className="text-sm">{p.notInSheet.map((m) => `${m.name} (${SHEET_KIND_LABEL[m.target].toLowerCase().replace(/s$/, "")})`).join(", ")}</p>
               </div>
@@ -312,7 +312,7 @@ function CheckCard() {
         )}
       </CardContent>
       {p && (p.changes.length > 0 || p.notInSheet.length > 0) && (
-        <CardFooter className="gap-3">
+        <CardFooter className="gap-stack">
           <Button disabled={apply.isPending} onClick={() => apply.mutate()}>
             {apply.isPending ? "Applying…" : selected.size > 0 ? `Apply ${selected.size} ${selected.size === 1 ? "change" : "changes"}` : "Mark as checked"}
           </Button>
@@ -339,10 +339,10 @@ function ChangeTable({
   const allOn = applicable.length > 0 && applicable.every((c) => selected.has(c.key));
   return (
     <section className="space-y-2">
-      <h3 className="text-sm font-medium">
+      <h3 className="text-title-card font-semibold">
         {SHEET_KIND_LABEL[kind]} <span className="text-muted-foreground font-normal">({changes.length})</span>
       </h3>
-      <div className="rounded-md border">
+      <div className="rounded-control border">
         <Table>
           <TableHeader>
             <TableRow>
@@ -370,13 +370,13 @@ function ChangeTable({
                   />
                 </TableCell>
                 <TableCell className="whitespace-normal">
-                  <div className="flex flex-wrap items-center gap-2 font-medium">
+                  <div className="flex flex-wrap items-center gap-stack font-medium">
                     {c.name}
                     {c.kind === "create" ? <Badge variant="success">New</Badge> : <Badge variant="secondary">Update</Badge>}
                   </div>
-                  <div className="mt-1 flex flex-wrap gap-1">
+                  <div className="mt-1 flex flex-wrap gap-inner">
                     {c.sources.map((s) => (
-                      <a key={s.url} href={s.url} target="_blank" rel="noreferrer" className="text-muted-foreground hover:text-primary text-[11px]">
+                      <a key={s.url} href={s.url} target="_blank" rel="noreferrer" className="text-muted-foreground hover:text-link text-xs">
                         {s.spreadsheetTitle} › {s.sheetTitle} row {s.cell.replace(/^[A-Z]+/, "")}
                       </a>
                     ))}
@@ -392,7 +392,7 @@ function ChangeTable({
                   )}
                   <ul className="space-y-1 text-xs">
                     {c.changes.map((f) => (
-                      <li key={f.field} className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                      <li key={f.field} className="flex flex-wrap items-center gap-x-inner gap-y-0.5">
                         <span className="text-muted-foreground">{f.label}:</span>
                         {c.kind === "update" && (
                           <>
