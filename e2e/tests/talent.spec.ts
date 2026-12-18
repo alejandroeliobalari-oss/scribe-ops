@@ -79,7 +79,6 @@ test("managers plan hiring, log quality and coaching, and set up trainers", asyn
 
   // Bulk edit: add a skill to two scribes.
   await page.goto("/scribes");
-  await page.getByRole("button", { name: "Select", exact: true }).click();
   await page.getByRole("checkbox", { name: "Select Sam Rivera" }).check();
   await page.getByRole("checkbox", { name: "Select Taylor Kim" }).check();
   await page.getByLabel("Skill").fill("Telehealth");

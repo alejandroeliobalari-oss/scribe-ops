@@ -4,7 +4,7 @@
  */
 import { useState } from "react";
 import { Link } from "react-router";
-import { AlertTriangle, BadgeCheck, LogOut, UserPlus } from "lucide-react";
+import { AlertTriangle, BadgeCheck, LogOut } from "lucide-react";
 import {
   ONBOARDING_STAGES,
   ONBOARDING_STAGE_LABELS,
@@ -106,11 +106,12 @@ function Board() {
     );
   if (!q.data?.length)
     return (
-      <Card>
-        <EmptyState icon={UserPlus} title="Nobody is onboarding">
-          Open a scribe on the Scribes page and set their onboarding stage to put them on this board.
-        </EmptyState>
-      </Card>
+      <div className="space-y-3">
+        <p className="text-sm">
+          Nobody is onboarding. Open a scribe and set their onboarding stage under People to put them on this board.
+        </p>
+        <BoardColumns cards={[]} />
+      </div>
     );
   return <BoardColumns cards={q.data} />;
 }
