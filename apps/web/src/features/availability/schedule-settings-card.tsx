@@ -3,8 +3,9 @@ import { useEffect, useState } from "react";
 import { useToast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Field, NumberField } from "@/components/ui/field";
+import { DEFAULT_SCHEDULE_SETTINGS } from "@scribe-ops/shared";
+import { DefaultNote } from "@/features/settings/kit";
 import { useSaveScheduleSettings, useScheduleSettings } from "./api";
 
 export function ScheduleSettingsCard() {
@@ -39,14 +40,13 @@ export function ScheduleSettingsCard() {
             );
           }}
         >
-          <div className="space-y-1">
-            <Label htmlFor="ot-week">Hours per week (Sunday to Saturday)</Label>
-            <Input id="ot-week" type="number" min={1} max={168} required value={weekly} onChange={(e) => setWeekly(e.target.value)} />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="ot-day">Hours per day <span className="text-muted-foreground font-normal">(blank = no limit)</span></Label>
-            <Input id="ot-day" type="number" min={1} max={24} value={daily} onChange={(e) => setDaily(e.target.value)} />
-          </div>
+          {/* STG2: boxes sized to a two-digit number; SET7: the default and a Reset. */}
+          <Field id="ot-week" label="Hours per week" hint={<>Sunday to Saturday. <DefaultNote value={weekly} def={String(DEFAULT_SCHEDULE_SETTINGS.weeklyHoursLimit)} onReset={() => setWeekly(String(DEFAULT_SCHEDULE_SETTINGS.weeklyHoursLimit))} /></>}>
+            <NumberField className="w-32" unit="h" min={1} max={168} required value={weekly === "" ? "" : Number(weekly)} onValueChange={(v) => setWeekly(String(v))} />
+          </Field>
+          <Field id="ot-day" label="Hours per day" optional hint="Empty means no daily limit.">
+            <NumberField className="w-32" unit="h" min={1} max={24} value={daily === "" ? "" : Number(daily)} onValueChange={(v) => setDaily(String(v))} />
+          </Field>
           <div className="sm:col-span-2">
             <Button type="submit" disabled={save.isPending}>Save</Button>
           </div>

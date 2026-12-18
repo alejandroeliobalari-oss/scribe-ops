@@ -21,7 +21,6 @@ import {
 import { useToast } from "@/components/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -31,6 +30,7 @@ import { del, get } from "@/lib/api";
 import { useCan, useMe } from "@/lib/auth";
 import { liveKey } from "@/lib/live";
 import { cn } from "@/lib/utils";
+import { ChartCard, Num } from "@/features/reports/chart-kit";
 import { BASE, errText, pct, put, useAct, useClients, useCommitments, useLeadTime, useUtilisation, useWorkload } from "./api";
 
 type Range = { from: string; to: string };
@@ -49,14 +49,15 @@ export function CommitmentsCard() {
   const remove = useAct((id: string) => del(`${BASE}/commitments/${id}`), [["shift", "commitments"]]);
   const month = q.data?.[0]?.month;
   return (
-    <Card id="commitments" className="scroll-mt-20 pb-0">
-      <CardHeader>
-        <CardTitle>Coverage commitments</CardTitle>
-        <CardDescription>
-          Target coverage for a provider, site or client{month ? ` in ${new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" })}` : " this month"}. Managers get an alert when the month as scheduled is below target.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3 px-0">
+    <ChartCard
+      id="commitments"
+      flush
+      title="Coverage commitments"
+      description={<>Target coverage for a provider, site or client{month ? ` in ${new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" })}` : " this month"}.</>}
+      info="So far counts shifts up to today; Whole month counts the month as it's scheduled now. Managers get an alert when the whole month is below target."
+      table={q.data && (() => ({ title: "Coverage commitments", columns: ["For", "Kind", "Target", "So far", "Whole month", "Status"], rows: q.data.map((c) => [c.name, COMMITMENT_KIND_LABELS[c.kind], `${c.targetPct}%`, pct(c.soFar), pct(c.projected), STATE_BADGE[c.state].label]) }))}
+    >
+      <div className="space-y-3">
         {q.isError && <QueryError message={errText(q.error)} onRetry={() => q.refetch()} />}
         {q.isPending && <Skeleton className="mx-5 mb-5 h-16" />}
         {q.data?.length === 0 && <p className="px-5 text-sm">No targets yet.{canEdit ? " Add one below." : ""}</p>}
@@ -101,8 +102,8 @@ export function CommitmentsCard() {
           </div>
         )}
         {canEdit && <AddCommitment />}
-      </CardContent>
-    </Card>
+      </div>
+    </ChartCard>
   );
 }
 
@@ -161,14 +162,13 @@ export function UtilisationCard({ range }: { range: Range }) {
   const shown = all ? rows : stated.slice(0, 15);
   const counts = { room: rows.filter((r) => r.band === "room").length, unknown: rows.length - stated.length };
   return (
-    <Card className="pb-0">
-      <CardHeader>
-        <CardTitle>Utilisation</CardTitle>
-        <CardDescription>
-          Scheduled hours a week against the hours each scribe asked for in the portal. {q.data && `${counts.room} want more work; ${counts.unknown} haven't said.`}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="px-0">
+    <ChartCard
+      flush
+      title="Utilisation"
+      description={<>Scheduled hours a week against the hours each scribe asked for. {q.data && `${counts.room} want more work; ${counts.unknown} haven't said.`}</>}
+      info="Scheduled a week is assigned hours in the range divided by its weeks. Would like is what the scribe set under My preferences in the portal."
+      table={q.data && (() => ({ title: "Utilisation", columns: ["Scribe", "Scheduled a week (h)", "Would like (h)", "Fit"], rows: rows.map((r) => [r.scribe.name, r.scheduledHoursPerWeek, r.preferredHours, UTILISATION_BAND_LABELS[r.band]]) }))}
+    >
         {q.isError && <QueryError message={errText(q.error)} onRetry={() => q.refetch()} />}
         {q.isPending && <Skeleton className="mx-5 mb-5 h-24" />}
         {q.data && shown.length === 0 && <p className="px-5 pb-5 text-sm">No scribe has said how many hours they'd like yet. They set it under My preferences in the portal.</p>}
@@ -186,8 +186,12 @@ export function UtilisationCard({ range }: { range: Range }) {
               {shown.map((r) => (
                 <TableRow key={r.scribe.id}>
                   <TableCell className="pl-5">{r.scribe.name}</TableCell>
-                  <TableCell className="text-right tabular-nums">{r.scheduledHoursPerWeek}&nbsp;h</TableCell>
-                  <TableCell className="text-right tabular-nums">{r.preferredHours ? `${r.preferredHours}\u00a0h` : "—"}</TableCell>
+                  <TableCell className="text-right">
+                    <Num value={r.scheduledHoursPerWeek} unit={r.scheduledHoursPerWeek ? "h" : undefined} />
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Num value={r.preferredHours || null} unit="h" />
+                  </TableCell>
                   <TableCell className="pr-5">
                     <Badge variant={BAND_VARIANT[r.band]}>{UTILISATION_BAND_LABELS[r.band]}</Badge>
                   </TableCell>
@@ -203,8 +207,7 @@ export function UtilisationCard({ range }: { range: Range }) {
             </Button>
           </div>
         )}
-      </CardContent>
-    </Card>
+    </ChartCard>
   );
 }
 
@@ -214,12 +217,13 @@ export function WorkloadCard({ range }: { range: Range }) {
   const q = useWorkload(range, senior);
   if (!senior) return null;
   return (
-    <Card className="pb-0">
-      <CardHeader>
-        <CardTitle>Chief workload</CardTitle>
-        <CardDescription>Approvals, Tasks and scheduling changes each manager made in this range (from the Activity Log), and open shifts in their Divisions over the next 14 days.</CardDescription>
-      </CardHeader>
-      <CardContent className="px-0">
+    <ChartCard
+      flush
+      title="Chief workload"
+      description="What each manager did in this range, and open shifts in their Divisions over the next 14 days."
+      info="Counted from the Activity Log: approvals, Tasks closed and scheduling changes each manager made."
+      table={q.data && (() => ({ title: "Chief workload", columns: ["Manager", "Role", "Approvals", "Tasks", "Scheduling", "Total", "Open shifts ahead"], rows: q.data.map((r) => [r.user.name, ROLE_LABELS[r.role as Role] ?? r.role, r.approvals, r.tasks, r.scheduling, r.total, r.openGaps]) }))}
+    >
         {q.isError && <QueryError message={errText(q.error)} onRetry={() => q.refetch()} />}
         {q.isPending && <Skeleton className="mx-5 mb-5 h-24" />}
         {q.data && (
@@ -244,31 +248,31 @@ export function WorkloadCard({ range }: { range: Range }) {
                         {ROLE_LABELS[r.role as Role] ?? r.role} · {r.divisions.join(", ") || "No divisions"}
                       </div>
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">{r.approvals}</TableCell>
-                    <TableCell className="text-right tabular-nums">{r.tasks}</TableCell>
-                    <TableCell className="text-right tabular-nums">{r.scheduling}</TableCell>
+                    <TableCell className="text-right"><Num value={r.approvals} /></TableCell>
+                    <TableCell className="text-right"><Num value={r.tasks} /></TableCell>
+                    <TableCell className="text-right"><Num value={r.scheduling} /></TableCell>
                     <TableCell className="text-right font-medium tabular-nums">{r.total}</TableCell>
-                    <TableCell className="pr-5 text-right tabular-nums">{r.openGaps}</TableCell>
+                    <TableCell className="pr-5 text-right"><Num value={r.openGaps} /></TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           </div>
         )}
-      </CardContent>
-    </Card>
+    </ChartCard>
   );
 }
 
 export function LeadTimeCard({ range }: { range: Range }) {
   const q = useLeadTime(range);
   return (
-    <Card className="pb-0">
-      <CardHeader>
-        <CardTitle>Publish lead time</CardTitle>
-        <CardDescription>How far ahead each Division's shifts were visible to scribes, and its call-out rate. Short notice is under {SHORT_NOTICE_DAYS}&nbsp;days.</CardDescription>
-      </CardHeader>
-      <CardContent className="px-0">
+    <ChartCard
+      flush
+      title="Publish lead time"
+      description={<>How far ahead each Division's shifts were visible to scribes, and its call-out rate.</>}
+      info={`Days between a shift being published and its start, middle value per Division. Short notice is under ${SHORT_NOTICE_DAYS} days. Call-outs per 100 covered shifts.`}
+      table={q.data && (() => ({ title: "Publish lead time", columns: ["Division", "Shifts", "Median days ahead", "Short notice", "Call-outs per 100"], rows: q.data.map((r) => [r.division.name, r.shifts, r.medianDays, pct(r.shortShare), r.callOutRate]) }))}
+    >
         {q.isError && <QueryError message={errText(q.error)} onRetry={() => q.refetch()} />}
         {q.isPending && <Skeleton className="mx-5 mb-5 h-24" />}
         {q.data?.length === 0 && <p className="px-5 pb-5 text-sm">No shifts in this range.</p>}
@@ -290,16 +294,15 @@ export function LeadTimeCard({ range }: { range: Range }) {
                       {r.division.name}
                       <div className="text-muted-foreground text-xs">{r.shifts} shifts</div>
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">{r.medianDays ?? "—"}</TableCell>
-                    <TableCell className="text-right tabular-nums">{pct(r.shortShare)}</TableCell>
-                    <TableCell className="pr-5 text-right tabular-nums">{r.callOutRate ?? "—"}</TableCell>
+                    <TableCell className="text-right"><Num value={r.medianDays} /></TableCell>
+                    <TableCell className="text-right"><Num value={pct(r.shortShare)} /></TableCell>
+                    <TableCell className="pr-5 text-right"><Num value={r.callOutRate} /></TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           </div>
         )}
-      </CardContent>
-    </Card>
+    </ChartCard>
   );
 }
