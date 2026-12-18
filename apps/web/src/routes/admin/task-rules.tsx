@@ -476,7 +476,7 @@ export function TaskRulesPage() {
                   <RuleRow key={r.id} r={r} onEdit={() => edit(r.id, r)} onMove={(by) => move(i, by)} first={i === 0} last={i === rules.data.length - 1} />
                 ))}
               </ul>
-              {rules.data.length > 1 && <p className="text-muted-foreground border-t px-4 py-row text-xs">Rules run top to bottom. When one email matches several, only the first adds a task.</p>}
+              {rules.data.length > 1 && <div className="text-muted-foreground border-t px-4 py-row text-xs">Rules run top to bottom. When one email matches several, only the first adds a task.</div>}
             </>
           )}
         </CardContent>
