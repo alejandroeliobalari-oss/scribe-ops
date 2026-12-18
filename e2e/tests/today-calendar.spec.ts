@@ -144,6 +144,8 @@ test("Long-press menu and Move to… on a phone @phone", async ({ page, isMobile
   await expect(menu).toBeVisible();
   await menu.getByRole("menuitem", { name: "Move to…" }).click();
   await expect(page.getByRole("dialog", { name: "Move shift to…" })).toBeVisible();
+  // Let the dialog finish fading in, so the contrast check sees its final colours.
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
   await expectAccessible(page);
   await shot(page, "w4-move-to");
 });
