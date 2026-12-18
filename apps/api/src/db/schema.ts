@@ -7,7 +7,7 @@ import { sql } from "drizzle-orm";
 import { integer, primaryKey, real, sqliteTable, text, index, uniqueIndex, type AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 
 /** Keep in step with ROLES in packages/shared/src/domain.ts. */
-const ROLES = ["account_manager", "senior_chief", "chief_scribe", "scribe"] as const;
+const ROLES = ["account_manager", "senior_chief", "chief_scribe", "scribe", "client"] as const;
 
 const id = () => text("id").primaryKey();
 const orgId = () => text("org_id").notNull().references(() => orgs.id);
@@ -32,9 +32,11 @@ export const users = sqliteTable(
     removedAt: text("removed_at"),
     /** Managers: the page Roster opens on, "calendar" or "today" (MET1, docs/adr/0031). Null = calendar. */
     startPage: text("start_page", { enum: ["calendar", "today"] }),
+    /** Client logins (role "client", docs/adr/0036): the Client whose metrics they see. Null for everyone else; a Client login whose Client was deleted can't sign in. */
+    clientId: text("client_id").references((): AnySQLiteColumn => clients.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("users_email_uq").on(t.email)],
+  (t) => [uniqueIndex("users_email_uq").on(t.email), index("users_client_idx").on(t.clientId)],
 );
 
 export const sessions = sqliteTable("sessions", {

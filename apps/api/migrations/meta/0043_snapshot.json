@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "f7d0630c-32e8-484e-ac34-eaf11baeff62",
+  "id": "229cf41e-a6f7-4bd0-9459-a43509cf8deb",
   "prevId": "c70a8544-b34c-4cf8-aafd-2eb9c96d0937",
   "tables": {
     "access_review_items": {
@@ -6316,6 +6316,14 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "share_phone": {
+          "name": "share_phone",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         },
         "updated_at": {
           "name": "updated_at",
@@ -14395,6 +14403,13 @@
           "notNull": true,
           "autoincrement": false,
           "default": "(strftime('%Y-%m-%dT%H:%M:%fZ','now'))"
+        },
+        "client_id": {
+          "name": "client_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {
@@ -14404,6 +14419,13 @@
             "email"
           ],
           "isUnique": true
+        },
+        "users_client_idx": {
+          "name": "users_client_idx",
+          "columns": [
+            "client_id"
+          ],
+          "isUnique": false
         }
       },
       "foreignKeys": {
@@ -14418,6 +14440,19 @@
             "id"
           ],
           "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "users_client_id_clients_id_fk": {
+          "name": "users_client_id_clients_id_fk",
+          "tableFrom": "users",
+          "tableTo": "clients",
+          "columnsFrom": [
+            "client_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
