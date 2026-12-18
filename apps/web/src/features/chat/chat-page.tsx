@@ -4,6 +4,7 @@
  * The page scrolls as a whole and the composer sticks to the bottom, like a messaging app.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useMentionPicker } from "@/features/manager-ai/mention-picker";
 import { Link, NavLink, useParams } from "react-router";
 import {
   ArrowLeft,
@@ -321,6 +322,9 @@ function Composer({ channel, variant }: { channel: ChatChannelView; variant: Var
   const actions = useChatActions(channel.id);
   const [text, setText] = useState("");
   const [share, setShare] = useState(false);
+  // Mention a manager (COM5, docs/adr/0031): "@" opens a list of managers above the box.
+  const field = useRef<HTMLTextAreaElement>(null);
+  const mention = useMentionPicker(text, setText, field, "textarea");
   const findings = useMemo(() => checkPatientInfo(text), [text]);
   const blocked = findings.some((f) => f.severity === "block");
   const send = actions.send;
@@ -351,19 +355,23 @@ function Composer({ channel, variant }: { channel: ChatChannelView; variant: Var
         </Alert>
       )}
       <form
-        className="flex items-end gap-1.5"
+        className="relative flex items-end gap-1.5"
         onSubmit={(e) => {
           e.preventDefault();
           submit();
         }}
       >
+        {mention.popup && <div className="absolute bottom-full left-10 mb-1 [&>ul]:mt-0">{mention.popup}</div>}
         <Button type="button" variant="ghost" size="icon" aria-label={t("Share a shift")} title={t("Share a shift")} onClick={() => setShare(true)}>
           <CalendarPlus />
         </Button>
         <textarea
+          ref={field}
+          {...mention.fieldProps}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
+            if (mention.onKeyDown(e)) return;
             if (e.key === "Enter" && !e.shiftKey && sendsOnEnter()) {
               e.preventDefault();
               submit();

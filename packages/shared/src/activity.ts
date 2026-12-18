@@ -224,6 +224,13 @@ export const NOTIFICATION_KINDS = [
   "exit_survey",
   /** A Scribe sent feedback from the portal; it became a Task (POR6). To senior roles. */
   "portal_feedback",
+  // AI, automation and manager messaging (round two, workstream 7, docs/adr/0031)
+  /** Requests waiting over 48 hours: to their owner, then senior roles (AI1). */
+  "stale_requests",
+  /** Call-out rate or lateness jumped at a Site or for a Scribe (AI4). */
+  "unusual_pattern",
+  /** Someone @mentioned this manager in a Shift Comment, Task or Chat (COM5). */
+  "mention",
 ] as const;
 export const NotificationKind = z.enum(NOTIFICATION_KINDS);
 export type NotificationKind = z.infer<typeof NotificationKind>;

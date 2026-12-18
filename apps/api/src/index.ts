@@ -77,6 +77,9 @@ import { portalTrainingRoutes, publicRatingRoutes, talentRoutes } from "./routes
 import { runTalentDaily, runTalentHourly } from "./talent/cron";
 import { photoRoutes, portalHubRoutes, scribePortalAdminRoutes } from "./routes/scribe-portal";
 import { runPortalNudges, runWeeklyScheduleEmails } from "./scribe-portal/cron";
+import { managerAiRoutes } from "./routes/manager-ai";
+import { runStaleNudges } from "./manager-ai/stale";
+import { runUnusualDaily } from "./manager-ai/unusual";
 
 export { LiveHub } from "./live/hub";
 
@@ -187,6 +190,8 @@ const api = new Hono<AppEnv>()
   .route("/clients", clientRoutes)
   // Round two, workstream 1: scheduling and calendar (docs/adr/0025)
   .route("/planning", planningRoutes)
+  // Round two, workstream 7: AI, automation and manager messaging (docs/adr/0031)
+  .route("/ai", managerAiRoutes)
   // Round two, workstream 3: scribe portal (docs/adr/0027)
   .route("/scribe-portal", scribePortalAdminRoutes)
   .route("/photos", photoRoutes);
@@ -244,5 +249,9 @@ export default {
     // Scribe portal (round two, docs/adr/0027): the Sunday schedule email, then pulse and exit survey nudges.
     run(EMAIL_CRON, "cron weekly schedule email", () => runWeeklyScheduleEmails(env, now));
     run(EMAIL_CRON, "cron portal nudges", () => runPortalNudges(env, now));
+    // AI, automation and manager messaging (round two, docs/adr/0031): stale request nudges hourly,
+    // unusual call-out and lateness patterns daily.
+    run(EMAIL_CRON, "cron stale nudges", () => runStaleNudges(env, now));
+    run(GENERATOR_CRON, "cron unusual patterns", () => runUnusualDaily(env, now));
   },
 } satisfies ExportedHandler<AppEnv["Bindings"]>;

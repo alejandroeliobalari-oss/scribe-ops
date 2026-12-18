@@ -14,6 +14,9 @@ type Action = [action: string, entity: ActivityEntity, summary: string];
 
 /** "METHOD /api/route-pattern" → what it means. Unknown routes are still logged, as "other". */
 export const ACTIONS: Record<string, Action> = {
+  // Round two, workstream 7: AI, automation and manager messaging (docs/adr/0031)
+  "PUT /api/ai/start-page": ["user.start_page", "settings", "Changed their start page"],
+  "POST /api/ai/unusual/:id/dismiss": ["unusual.dismiss", "other", "Dismissed an unusual-pattern alert"],
   // Round two, workstream 6: providers, clients and reports (docs/adr/0030)
   "POST /api/client-reports/clients": ["client.create", "site", "Added a client"],
   "PATCH /api/client-reports/clients/:id": ["client.update", "site", "Edited a client"],
@@ -217,6 +220,8 @@ export const ACTIONS: Record<string, Action> = {
 const SKIP = new Set([
   // The monthly pulse is anonymous (docs/adr/0027): never log who answered, or when.
   "POST /api/portal/hub/pulse",
+  // Ask Roster only reads (round two, workstream 7).
+  "POST /api/ai/ask",
   // Running a report only reads (round two, workstream 6).
   "POST /api/client-reports/reports/run",
   "POST /api/client-reports/reports/saved/:id/run",

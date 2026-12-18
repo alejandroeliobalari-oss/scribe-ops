@@ -126,6 +126,9 @@ export const NOTIFICATION_KIND_LABELS: Partial<Record<NotificationKind, string>>
   pulse: "Monthly pulse question",
   exit_survey: "Exit survey",
   portal_feedback: "Feedback from scribes",
+  stale_requests: "Requests waiting over 2 days",
+  unusual_pattern: "Unusual call-out or lateness patterns",
+  mention: "Someone @mentioned me",
 };
 
 export const MANAGER_KINDS: NotificationKind[] = [
@@ -163,6 +166,9 @@ export const MANAGER_KINDS: NotificationKind[] = [
   "access_review_due",
   "chat_message",
   "portal_feedback",
+  "stale_requests",
+  "unusual_pattern",
+  "mention",
 ];
 export const SCRIBE_KINDS: NotificationKind[] = [
   "shift_added",
