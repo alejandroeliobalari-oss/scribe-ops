@@ -21,7 +21,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { DataTable } from "@/components/ui/data-table";
+import { NameText } from "@/components/ui/text";
 import { get, patch, post, api } from "@/lib/api";
 import { liveKey } from "@/lib/live";
 import { LdaBadge, LdaConfirmation } from "@/features/directory/lda";
@@ -147,92 +148,87 @@ export function ScribesPage() {
       </div>
 
       {bulk && <BulkBar ids={[...bulk]} divisions={divisions.data ?? []} onClear={() => setBulk(null)} />}
-      <div className="grid items-start gap-group lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid items-start gap-group lg:grid-cols-[minmax(0,1fr)_var(--panel-width,360px)]">
         <Card className="py-0">
           <CardContent className="px-0">
-            {scribes.isPending ? (
-              <Skeleton className="m-4 h-6" />
-            ) : scribes.isError ? (
-              <QueryError message={errorMessage(scribes.error)} onRetry={() => scribes.refetch()} />
-            ) : rows.length === 0 ? (
-              q ? (
-                <EmptyState title={`No scribes match “${q.trim()}”`} action={<Button variant="outline" onClick={() => setQ("")}>Clear search</Button>} />
-              ) : (
-                <EmptyState icon={Users} title="No scribes yet">Add your first scribe, or connect a Google Sheet that lists them.</EmptyState>
-              )
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    {bulk && (
-                      <TableHead className="w-10">
-                        <Checkbox
-                          aria-label="Select all shown"
-                          checked={rows.length > 0 && rows.every((r) => bulk.has(r.id))}
-                          onChange={(e) => setBulk(e.target.checked ? new Set(rows.map((r) => r.id)) : new Set())}
-                        />
-                      </TableHead>
-                    )}
-                    <TableHead>Name</TableHead>
-                    {profilesOn && <TableHead>Division</TableHead>}
-                    <TableHead className="hidden md:table-cell">Personal email</TableHead>
-                    <TableHead className="hidden 2xl:table-cell">Phone</TableHead>
-                    <TableHead>Site Training</TableHead>
-                    <TableHead><abbr title="Last Day Available" className="no-underline">LDA</abbr></TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {rows.map((s) => (
-                    <TableRow
-                      key={s.id}
-                      data-state={(bulk ? bulk.has(s.id) : selected?.id === s.id) ? "selected" : undefined}
-                      {...(bulk
-                        ? rowProps(bulk.has(s.id), () => toggleBulk(s.id), `Select ${s.name}`)
-                        : rowProps(selected?.id === s.id, () => (setSelection({ mode: "edit", id: s.id }), revealEditor()), `Edit ${s.name}`))}
-                    >
-                      {bulk && (
-                        <TableCell>
-                          <Checkbox aria-label={`Select ${s.name}`} tabIndex={-1} checked={bulk.has(s.id)} onClick={(e) => e.stopPropagation()} onChange={() => toggleBulk(s.id)} />
-                        </TableCell>
-                      )}
-                      <TableCell>
-                        <div className="flex items-center gap-stack font-medium">
-                          {s.name}
-                          {!s.active && <Badge variant="secondary">Inactive</Badge>}
-                          {s.onProbation && <Badge variant="warning">Probation</Badge>}
-                          <FloatBadge isFloat={floats.has(s.id)} />
-                          {s.soloFrom && s.soloFrom > todayIso() && <Badge variant="info">In training</Badge>}
-                          {s.languages?.map((l) => (
-                            <Badge key={l} variant="secondary">
-                              {l}
-                            </Badge>
-                          ))}
-                          {notInSheet.data?.has(s.id) && <NotInSheetBadge />}
-                        </div>
-                        <div className="text-muted-foreground text-xs">{s.workEmail}</div>
-                      </TableCell>
-                      {profilesOn && (
-                        <TableCell className="whitespace-nowrap">
-                          {s.divisionIds.length ? (
-                            s.divisionIds.map((d) => divisionName.get(d) ?? "…").sort().join(", ")
-                          ) : (
-                            <span className="text-muted-foreground">None</span>
-                          )}
-                        </TableCell>
-                      )}
-                      <TableCell className="hidden max-w-48 truncate md:table-cell" title={s.personalEmail ?? undefined}>
-                        {s.personalEmail ?? <span className="text-warning-foreground">Missing</span>}
-                      </TableCell>
-                      <TableCell className="hidden 2xl:table-cell">{s.phone}</TableCell>
-                      <TableCell className="max-w-40 truncate" title={siteNames(sites.data, s.siteIds)}>{siteNames(sites.data, s.siteIds) || <span className="text-muted-foreground">None</span>}</TableCell>
-                      <TableCell>
-                        {s.lastDayAvailable ? <LdaBadge lastDayAvailable={s.lastDayAvailable} /> : <span className="text-muted-foreground">None set</span>}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
+            <DataTable
+              label="Scribes"
+              rows={rows}
+              getRowId={(s) => s.id}
+              loading={scribes.isPending}
+              error={scribes.isError ? { message: errorMessage(scribes.error), onRetry: () => scribes.refetch() } : null}
+              empty={
+                q ? (
+                  <EmptyState title={`No scribes match “${q.trim()}”`} action={<Button variant="outline" onClick={() => setQ("")}>Clear search</Button>} />
+                ) : (
+                  <EmptyState icon={Users} title="No scribes yet">Add your first scribe, or connect a Google Sheet that lists them.</EmptyState>
+                )
+              }
+              onRowClick={(s) => (setSelection({ mode: "edit", id: s.id }), revealEditor())}
+              rowLabel={(s) => `Edit ${s.name}`}
+              rowHref={profilesOn ? (s) => `/scribes/${s.id}` : undefined}
+              isRowSelected={(s) => selected?.id === s.id}
+              selection={bulk ? { selected: bulk, onChange: setBulk, label: (s) => `Select ${s.name}` } : undefined}
+              defaultSort={{ id: "name", dir: "asc" }}
+              columns={[
+                {
+                  id: "name",
+                  header: "Name",
+                  sortValue: (s) => s.name,
+                  cell: (s) => (
+                    <div className="grid gap-0.5">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
+                        <NameText>{s.name}</NameText>
+                        {!s.active && <Badge variant="secondary">Inactive</Badge>}
+                        {s.onProbation && <Badge variant="warning">Probation</Badge>}
+                        <FloatBadge isFloat={floats.has(s.id)} />
+                        {s.soloFrom && s.soloFrom > todayIso() && <Badge variant="info">In training</Badge>}
+                        {s.languages?.map((l) => (
+                          <Badge key={l} variant="secondary">
+                            {l}
+                          </Badge>
+                        ))}
+                        {notInSheet.data?.has(s.id) && <NotInSheetBadge />}
+                      </div>
+                      <div className="text-muted-foreground text-xs break-all">{s.workEmail}</div>
+                    </div>
+                  ),
+                },
+                ...(profilesOn
+                  ? [
+                      {
+                        id: "division",
+                        header: "Division",
+                        sortValue: (s: DirectoryScribe) => s.divisionIds.map((d) => divisionName.get(d) ?? "").sort().join(", "),
+                        cell: (s: DirectoryScribe) =>
+                          s.divisionIds.length ? s.divisionIds.map((d) => divisionName.get(d) ?? "…").sort().join(", ") : <span className="text-muted-foreground">None</span>,
+                      },
+                    ]
+                  : []),
+                {
+                  id: "personalEmail",
+                  header: "Personal email",
+                  priority: 3,
+                  sortValue: (s) => s.personalEmail,
+                  cell: (s) => (s.personalEmail ? <span className="break-all">{s.personalEmail}</span> : <span className="text-warning-foreground">Missing</span>),
+                },
+                { id: "phone", header: "Phone", priority: 4, cell: (s) => s.phone },
+                {
+                  id: "sites",
+                  header: "Site Training",
+                  priority: 2,
+                  sortValue: (s) => siteNames(sites.data, s.siteIds),
+                  cell: (s) => siteNames(sites.data, s.siteIds) || <span className="text-muted-foreground">None</span>,
+                },
+                {
+                  id: "lda",
+                  header: "LDA",
+                  cardLabel: "Last Day Available",
+                  sortValue: (s) => s.lastDayAvailable,
+                  cell: (s) => (s.lastDayAvailable ? <LdaBadge lastDayAvailable={s.lastDayAvailable} /> : <span className="text-muted-foreground">None set</span>),
+                },
+              ]}
+            />
           </CardContent>
         </Card>
 

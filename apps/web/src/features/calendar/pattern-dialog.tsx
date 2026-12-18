@@ -133,7 +133,7 @@ export function PatternDialog({
   const nextOnes = form.weekdays.length && (!monthly || form.monthWeeks.length) ? nextDates(form) : [];
 
   return (
-    <Dialog open={!!state} onOpenChange={(o) => !o && onClose()} aria-labelledby="pattern-dialog-title">
+    <Dialog open={!!state} onOpenChange={(o) => !o && onClose()} aria-labelledby="pattern-dialog-title" fullScreenOnPhone>
       <DialogHeader>
         <DialogTitle id="pattern-dialog-title">{editing ? "Edit regular schedule" : "New regular schedule"}</DialogTitle>
         <DialogDescription>

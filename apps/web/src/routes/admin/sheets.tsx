@@ -64,7 +64,7 @@ function GoogleAccess() {
   const g = status.data.google;
   if (g && g.scopes.includes(SHEETS_SCOPE)) return null;
   return (
-    <Alert variant="warning">
+    <Alert variant="setup">
       <TriangleAlert />
       <AlertTitle>{g ? "Reconnect Google to allow Sheets" : "Connect your Google account first"}</AlertTitle>
       <AlertDescription>

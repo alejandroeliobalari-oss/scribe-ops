@@ -30,7 +30,7 @@ test("an admin turns on attendance, people and provider tools and sees their pag
   await shot(page, "people-requirements");
 
   await page.goto("/training");
-  await expect(page.getByRole("heading", { name: "Training" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Training", exact: true })).toBeVisible();
   await page.waitForLoadState("networkidle");
   await expectAccessible(page);
   await shot(page, "training");

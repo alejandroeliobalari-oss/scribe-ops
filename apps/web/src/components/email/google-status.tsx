@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { MailWarning } from "lucide-react";
 import type { EmailStatus } from "@scribe-ops/shared";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { get } from "@/lib/api";
 import { liveKey } from "@/lib/live";
 
@@ -17,18 +18,21 @@ export function GoogleStatusBanner({ calendar = false }: { calendar?: boolean })
   const { google } = status.data;
   if (google && google.missingScopes.length === 0) return null;
   return (
-    <Alert variant="warning">
+    // CMP15: a setup prompt, not a warning.
+    <Alert
+      variant="setup"
+      action={
+        <Button size="sm" variant="outline" asChild>
+          <Link to="/settings">Connect in Settings</Link>
+        </Button>
+      }
+    >
       <MailWarning />
       <AlertTitle>{google ? "Google needs to be reconnected" : "Google isn't connected yet"}</AlertTitle>
       <AlertDescription>
-        <span>
-          {calendar
-            ? "Booking Links can't show your free times until your work Google account is connected."
-            : "Until then, emails open as prefilled Gmail drafts for you to send, and automatic emails wait in Settings."}{" "}
-          <Link to="/settings" className="text-link underline-offset-4 hover:underline">
-            Connect in Settings
-          </Link>
-        </span>
+        {calendar
+          ? "Booking Links can't show your free times until your work Google account is connected."
+          : "Until then, emails open as prefilled Gmail drafts for you to send, and automatic emails wait in Settings."}
       </AlertDescription>
     </Alert>
   );

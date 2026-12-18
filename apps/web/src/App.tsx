@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { BrandMark } from "@/components/brand";
 import { ConfirmProvider } from "@/components/confirm";
 import { ToastProvider } from "@/components/toast";
+import { TitleTooltips } from "@/components/ui/tooltip";
 import { MeProvider, useMeQuery } from "@/lib/auth";
 import { useLiveSync } from "@/lib/live";
 import { LoginPage } from "@/routes/login";
@@ -15,6 +16,7 @@ import { ViewAsBanner } from "@/features/admin-tools/view-as-banner";
 const AppShell = lazy(() => import("@/layouts/app-shell").then((m) => ({ default: m.AppShell })));
 const BookingPage = lazy(() => import("@/routes/public/book").then((m) => ({ default: m.BookingPage })));
 const WhatsNew = lazy(() => import("@/features/platform/whats-new").then((m) => ({ default: m.WhatsNew })));
+const ComponentsPage = lazy(() => import("@/routes/admin/components").then((m) => ({ default: m.ComponentsPage })));
 const SystemPage = lazy(() => import("@/routes/admin/system").then((m) => ({ default: m.SystemPage })));
 const CalendarPage = lazy(() => import("@/routes/admin/calendar").then((m) => ({ default: m.CalendarPage })));
 const TodayPage = lazy(() => import("@/routes/admin/today").then((m) => ({ default: m.TodayPage })));
@@ -94,6 +96,7 @@ export function App() {
 
   return (
     <ToastProvider>
+    <TitleTooltips />
     <ConfirmProvider>
     <BrowserRouter>
       {!me.data ? (
@@ -174,6 +177,7 @@ export function App() {
                 <Route path="people" element={<PeoplePage />} />
                 <Route path="training" element={<TrainingPage />} />
                 <Route path="system" element={<SystemPage />} />
+                <Route path="system/components" element={<ComponentsPage />} />
                 <Route path="scribe-portal" element={<ScribePortalAdminPage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Route>
