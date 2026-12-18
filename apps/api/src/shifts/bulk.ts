@@ -77,7 +77,8 @@ function editSet(before: Row, next: { scribeId: string | null; startsAt: string;
   if (status === "open" && before.status !== "open") set.openedAt = now;
   if (status === "assigned" && before.status !== "assigned") set.filledAt = now;
   if (next.scribeId !== before.scribeId || status !== "assigned") set.postedAt = null;
-  if (status !== "cancelled") set.closureId = null;
+  if (status !== "cancelled") Object.assign(set, { closureId: null, cancelReason: null, cancelNoticeAt: null, cancelledAt: null });
+  else if (before.status !== "cancelled") Object.assign(set, { cancelledAt: now, cancelReason: "other" });
   return set;
 }
 

@@ -42,6 +42,9 @@ export function shiftViewQuery(d: DB, where: SQL | undefined) {
       postedAt: t.postedAt,
       draft: t.draft,
       closureId: t.closureId,
+      cancelReason: t.cancelReason,
+      cancelNoticeAt: t.cancelNoticeAt,
+      cancelledAt: t.cancelledAt,
       remote: t.remote,
     })
     .from(t)
@@ -155,7 +158,20 @@ export async function updateShift(
     set.draft = startsAsDraft(localDate(startsAt, site?.tz ?? "America/New_York"), through);
   }
   // Restoring a Shift a Closure cancelled detaches it from the Closure.
-  if (status !== "cancelled") set.closureId = null;
+  if (status !== "cancelled") Object.assign(set, { closureId: null, cancelReason: null, cancelNoticeAt: null, cancelledAt: null });
+  // Cancelling records why and, for a Provider cancellation, when they told us (default now).
+  if (status === "cancelled" && before.status !== "cancelled") {
+    const reason = patch.cancelReason ?? "other";
+    set.cancelledAt = now;
+    set.cancelReason = reason;
+    set.cancelNoticeAt = reason === "provider_cancelled" ? (patch.cancelNoticeAt ? toUtcIso(patch.cancelNoticeAt) : now) : null;
+  } else if (status === "cancelled" && (patch.cancelReason !== undefined || patch.cancelNoticeAt !== undefined)) {
+    // Correcting the reason or notice time of an already cancelled Shift.
+    const reason = patch.cancelReason ?? before.cancelReason ?? "other";
+    set.cancelReason = reason;
+    const told = patch.cancelNoticeAt === undefined ? before.cancelNoticeAt : patch.cancelNoticeAt && toUtcIso(patch.cancelNoticeAt);
+    set.cancelNoticeAt = reason === "provider_cancelled" ? (told ?? before.cancelledAt ?? now) : null;
+  }
 
   const [row] = await d.update(t).set(set).where(and(eq(t.id, id), eq(t.orgId, orgId))).returning();
   const events: DomainEvent[] = [];

@@ -33,6 +33,7 @@ export async function listClosures(d: DB, orgId: string, range?: { from: string;
       siteName: site.name,
       providerId: c.providerId,
       providerName: provider.name,
+      noticeAt: c.noticeAt,
     })
     .from(c)
     .leftJoin(site, eq(site.id, c.siteId))
@@ -91,6 +92,7 @@ export async function createClosure(
     endDate: input.endDate,
     siteId: input.kind === "provider_out" ? null : input.siteId,
     providerId: input.kind === "provider_out" ? input.providerId : null,
+    noticeAt: input.kind === "provider_out" && input.noticeAt ? new Date(input.noticeAt).toISOString() : null,
   });
   const closure = (await getClosure(d, orgId, id))!;
   const affected = await coveredShifts(d, orgId, closure, scope);
@@ -100,8 +102,14 @@ export async function createClosure(
   // Cancelling a generated Shift makes it an exception, so the generator leaves it cancelled.
   const generated = affected.filter((r) => r.patternId);
   const oneOff = affected.filter((r) => !r.patternId);
-  await updateIds(d, orgId, generated.map((r) => r.id), { status: "cancelled", closureId: id, isException: true, postedAt: null });
-  await updateIds(d, orgId, oneOff.map((r) => r.id), { status: "cancelled", closureId: id, postedAt: null });
+  // Each cancelled Shift records why; a Provider who cancelled their clinic counts as a Provider cancellation.
+  const why = {
+    cancelledAt: nowIso(),
+    cancelReason: closure.kind === "provider_out" ? (closure.noticeAt ? "provider_cancelled" : "provider_out") : closure.kind === "site_closure" ? "site_closed" : "holiday",
+    cancelNoticeAt: closure.kind === "provider_out" ? closure.noticeAt : null,
+  } as const;
+  await updateIds(d, orgId, generated.map((r) => r.id), { status: "cancelled", closureId: id, isException: true, postedAt: null, ...why });
+  await updateIds(d, orgId, oneOff.map((r) => r.id), { status: "cancelled", closureId: id, postedAt: null, ...why });
   for (const r of generated.filter((r) => !r.patternStartsAt)) {
     await d.update(t).set({ patternStartsAt: r.startsAt }).where(and(eq(t.orgId, orgId), eq(t.id, r.id)));
   }
@@ -138,8 +146,9 @@ export async function deleteClosure(env: Bindings, orgId: string, id: string, ac
     .where(and(eq(t.orgId, orgId), eq(t.closureId, id), gt(t.startsAt, nowIso())));
   const assigned = rows.filter((r) => r.scribeId).map((r) => r.id);
   const open = rows.filter((r) => !r.scribeId).map((r) => r.id);
-  await updateIds(d, orgId, assigned, { status: "assigned", closureId: null });
-  await updateIds(d, orgId, open, { status: "open", closureId: null, openedAt: nowIso() });
+  const unCancel = { closureId: null, cancelReason: null, cancelNoticeAt: null, cancelledAt: null };
+  await updateIds(d, orgId, assigned, { status: "assigned", ...unCancel });
+  await updateIds(d, orgId, open, { status: "open", openedAt: nowIso(), ...unCancel });
   // Past ones stay cancelled but forget the Closure.
   await d.update(t).set({ closureId: null }).where(and(eq(t.orgId, orgId), eq(t.closureId, id)));
   await d.delete(c).where(and(eq(c.orgId, orgId), eq(c.id, id)));

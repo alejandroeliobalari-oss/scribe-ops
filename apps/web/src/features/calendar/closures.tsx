@@ -5,9 +5,10 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { CalendarOff, Trash2 } from "lucide-react";
-import { CLOSURE_KIND_LABELS, describeClosure, type CalendarLookups, type ClosureKind, type ClosureResult, type ClosureView } from "@scribe-ops/shared";
+import { CLOSURE_KIND_LABELS, ORG_TIMEZONE, describeClosure, localDate, localTime, zonedTimeToUtc, type CalendarLookups, type ClosureKind, type ClosureResult, type ClosureView } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { useToast } from "@/components/toast";
@@ -31,6 +32,10 @@ interface Form {
   siteId: string;
   providerId: string;
   affected: "cancel" | "keep";
+  /** Provider out: the Provider cancelled their clinic (a Provider cancellation), told us at toldDate toldTime. */
+  cancelledClinic: boolean;
+  toldDate: string;
+  toldTime: string;
 }
 
 export type ClosuresDialogState = { date?: string; providerId?: string; kind?: ClosureKind } | null;
@@ -50,6 +55,9 @@ export function ClosuresDialog({ state, lookups, onClose }: { state: ClosuresDia
     siteId: "",
     providerId: state?.providerId ?? "",
     affected: "cancel",
+    cancelledClinic: false,
+    toldDate: localDate(new Date(), ORG_TIMEZONE),
+    toldTime: localTime(new Date().toISOString(), ORG_TIMEZONE),
   });
   const [form, setForm] = useState<Form>(blank);
   const [error, setError] = useState<string | null>(null);
@@ -63,12 +71,13 @@ export function ClosuresDialog({ state, lookups, onClose }: { state: ClosuresDia
   const set = (p: Partial<Form>) => setForm((f) => ({ ...f, ...p }));
   const body = {
     kind: form.kind,
-    name: form.name.trim() || (form.kind === "provider_out" ? "Out of office" : form.kind === "site_closure" ? "Closed" : ""),
+    name: form.name.trim() || (form.kind === "provider_out" ? (form.cancelledClinic ? "Clinic cancelled" : "Out of office") : form.kind === "site_closure" ? "Closed" : ""),
     startDate: form.startDate,
     endDate: form.endDate < form.startDate ? form.startDate : form.endDate,
     siteId: form.kind === "provider_out" ? null : form.siteId || null,
     providerId: form.kind === "provider_out" ? form.providerId || null : null,
     affected: form.affected,
+    noticeAt: form.kind === "provider_out" && form.cancelledClinic && form.toldDate && form.toldTime ? zonedTimeToUtc(form.toldDate, form.toldTime, ORG_TIMEZONE) : null,
   };
   const ready = !!body.name && (form.kind !== "provider_out" || !!form.providerId) && (form.kind !== "site_closure" || !!form.siteId);
   const preview = useQuery({
@@ -170,6 +179,27 @@ export function ClosuresDialog({ state, lookups, onClose }: { state: ClosuresDia
             onChange={(e) => set({ name: e.target.value })}
           />
         </Field>
+        {form.kind === "provider_out" && (
+          <div className="grid gap-stack">
+            <label className="flex items-start gap-stack text-sm">
+              <Checkbox className="mt-0.5" checked={form.cancelledClinic} onChange={(e) => set({ cancelledClinic: e.target.checked })} />
+              <span>
+                The provider cancelled their clinic
+                <span className="text-muted-foreground block text-xs">Not a planned absence. Counts in Reports, Provider cancellations, with how much notice they gave.</span>
+              </span>
+            </label>
+            {form.cancelledClinic && (
+              <div className="grid grid-cols-2 gap-stack">
+                <Field label="Provider told us on" id="cl-told-date">
+                  <Input id="cl-told-date" type="date" required value={form.toldDate} onChange={(e) => set({ toldDate: e.target.value })} />
+                </Field>
+                <Field label="At" id="cl-told-time">
+                  <Input id="cl-told-time" type="time" required value={form.toldTime} onChange={(e) => set({ toldTime: e.target.value })} />
+                </Field>
+              </div>
+            )}
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-stack">
           <Field label="First day" id="cl-start">
             <Input id="cl-start" type="date" required value={form.startDate} onChange={(e) => set({ startDate: e.target.value, endDate: form.endDate < e.target.value ? e.target.value : form.endDate })} />
@@ -204,7 +234,7 @@ export function ClosuresDialog({ state, lookups, onClose }: { state: ClosuresDia
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>Done</Button>
           <Button type="submit" loading={add.isPending}>
-            Add {form.kind === "provider_out" ? "out of office" : form.kind === "site_closure" ? "closure" : "holiday"}
+            Add {form.kind === "provider_out" ? (form.cancelledClinic ? "cancellation" : "out of office") : form.kind === "site_closure" ? "closure" : "holiday"}
           </Button>
         </DialogFooter>
       </form>

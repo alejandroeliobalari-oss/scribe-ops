@@ -107,6 +107,10 @@ _Avoid_: Template, recurring shift, rotation
 A day or days when no Shifts are made: a holiday (the whole org or one Site), a Site closure, or a Provider out of office. Adding one can cancel the Shifts already on those days; removing it restores them (docs/adr/0013).
 _Avoid_: Blackout (that is a Blackout Date, when time off can't be planned), exception day
 
+**Provider Cancellation**:
+A Provider cancelling their clinic, so the Shifts are cancelled. Recorded with when the Provider told us; the Notice is Same day (told on the Shift's own Site-local day, or after it started), Prior day (the day before) or Advance (two or more days ahead). Reports, Provider cancellations counts them per Provider (docs/adr/0038).
+_Avoid_: No-show (that is a Scribe), call-out (that is a Scribe), Provider out of office (planned; a Closure without a notice time)
+
 **Draft Shift**:
 A Shift on a date after the schedule's "published through" date. Only managers see it until they Publish the schedule, which tells Scribes once (docs/adr/0013).
 _Avoid_: Tentative shift, hidden shift
