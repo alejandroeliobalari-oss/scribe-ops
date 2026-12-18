@@ -188,8 +188,8 @@ export const HELP: Record<string, HelpTopic> = {
     ],
   },
   "/messages": {
-    title: "Messages",
-    summary: "Notices scribes acknowledge, Segment Messages by email, Announcement reminders, Delivery Problems and Clinic Contacts.",
+    title: "Broadcasts",
+    summary: "Notices scribes acknowledge, emails to a group of scribes, Announcement reminders, emails that didn't arrive, and Clinic Contacts.",
     points: [{ q: "What is a Notice?", a: "A message every scribe must tap Got it on. You can see who hasn't read it yet." }],
   },
   "/scribe-portal": {
