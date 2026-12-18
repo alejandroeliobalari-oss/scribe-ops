@@ -476,12 +476,18 @@ function AiWatchCard() {
   const { aiWatch } = useTaskRuleMutations();
   const toast = useToast();
   const [leaders, setLeaders] = useState<string | null>(null);
+  const fail = (e: unknown) => toast(patientInfoMessage(e) ?? errorMessage(e), { tone: "error" });
+  // Set at once on a tap, so the box doesn't flick back while the save runs.
+  const [want, setWant] = useState<{ email?: boolean; chat?: boolean }>({});
   const v = aiWatch.isPending ? aiWatch.variables : undefined;
-  const email = v?.email ?? v?.enabled ?? !!watch.data?.email;
-  const chat = v?.chat ?? v?.enabled ?? !!watch.data?.chat;
+  const email = want.email ?? v?.email ?? v?.enabled ?? !!watch.data?.email;
+  const chat = want.chat ?? v?.chat ?? v?.enabled ?? !!watch.data?.chat;
+  const setBox = (box: { email: boolean } | { chat: boolean }) => {
+    setWant(box);
+    aiWatch.mutate(box, { onError: fail, onSettled: () => void watch.refetch().finally(() => setWant({})) });
+  };
   const on = email || chat;
   const shown = leaders ?? (watch.data?.leaders ?? []).join(", ");
-  const fail = (e: unknown) => toast(patientInfoMessage(e) ?? errorMessage(e), { tone: "error" });
   const perDay = watch.data?.perDay ?? 100;
   return (
     <Card>
@@ -511,11 +517,11 @@ function AiWatchCard() {
         {on && (
           <div className="flex flex-wrap gap-x-6 gap-y-2 pl-8" role="group" aria-label="What AI reads">
             <label className="flex items-center gap-2 text-sm">
-              <Checkbox checked={email} disabled={aiWatch.isPending} onChange={(e) => aiWatch.mutate({ email: e.target.checked }, { onError: fail })} />
+              <Checkbox checked={email} disabled={aiWatch.isPending} onChange={(e) => setBox({ email: e.target.checked })} />
               Email
             </label>
             <label className="flex items-center gap-2 text-sm">
-              <Checkbox checked={chat} disabled={aiWatch.isPending} onChange={(e) => aiWatch.mutate({ chat: e.target.checked }, { onError: fail })} />
+              <Checkbox checked={chat} disabled={aiWatch.isPending} onChange={(e) => setBox({ chat: e.target.checked })} />
               Chat: direct messages to me and @mentions of me
             </label>
           </div>
@@ -559,7 +565,7 @@ export function TaskRulesPage() {
     <div className="max-w-row space-y-4">
       <PageHeader
         title="Task rules"
-        description="Add tasks for yourself when an email or an event comes in."
+        description="Add tasks for yourself when an email, a chat message to you or an event comes in."
         actions={
           <Button onClick={() => edit(null)}>
             <Plus /> New rule

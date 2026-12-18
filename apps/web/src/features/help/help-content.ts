@@ -131,7 +131,7 @@ export const HELP: Record<string, HelpTopic> = {
   },
   "/tasks/rules": {
     title: "Task rules",
-    summary: "Add tasks for yourself when an email or an event comes in. Your rules are yours: nobody else sees them.",
+    summary: "Add tasks for yourself when an email, a chat message to you or an event comes in. Your rules are yours: nobody else sees them.",
     points: [
       { q: "Which emails does a rule read?", a: "New email in your own Gmail, connected when you first signed in or in Settings > You. Only email that arrives after you make the rule counts." },
       { q: "Does Roster keep my email?", a: "No. It reads the sender and subject, and the body only when a rule looks for words in it. It keeps the message id so it never adds the same task twice." },
