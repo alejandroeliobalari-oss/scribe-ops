@@ -167,7 +167,8 @@ export const taskRuleRoutes = new Hono<AppEnv>()
     const opts = { httpOnly: true, secure: c.env.API_URL.startsWith("https"), sameSite: "Lax" as const, path: "/", maxAge: 600 };
     setCookie(c, "so_gconnect_state", state, opts);
     setCookie(c, "so_gconnect_verifier", verifier, opts);
-    setCookie(c, INBOX_PURPOSE_COOKIE, c.req.query("from") === "signin" ? "task_rules_signin" : "task_rules", opts);
+    const from = c.req.query("from");
+    setCookie(c, INBOX_PURPOSE_COOKIE, from === "signin" ? "task_rules_signin" : from === "today" ? "task_rules_today" : "task_rules", opts);
     return c.redirect(url.toString());
   })
   .delete("/google", requireAdmin(), async (c) => {
@@ -348,5 +349,8 @@ export const taskRuleRoutes = new Hono<AppEnv>()
 
 /** Used by the shared Google callback: true when this Google consent connects one person's Gmail for Task rules. */
 export const isTaskRulesConnect = (c: Parameters<typeof getCookie>[0]) => getCookie(c, INBOX_PURPOSE_COOKIE)?.startsWith("task_rules") ?? false;
-/** Where Google sends people back: the app after sign-in, else Settings > You. */
-export const taskRulesReturnPath = (c: Parameters<typeof getCookie>[0]) => (getCookie(c, INBOX_PURPOSE_COOKIE) === "task_rules_signin" ? "/" : "/settings?page=you&");
+/** Where Google sends people back: the app after sign-in, Today when asked from its schedule, else Settings > You. */
+export const taskRulesReturnPath = (c: Parameters<typeof getCookie>[0]) => {
+  const purpose = getCookie(c, INBOX_PURPOSE_COOKIE);
+  return purpose === "task_rules_signin" ? "/" : purpose === "task_rules_today" ? "/today?" : "/settings?page=you&";
+};

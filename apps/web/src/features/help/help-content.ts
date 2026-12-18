@@ -32,10 +32,13 @@ export const HELP: Record<string, HelpTopic> = {
   },
   "/today": {
     title: "Today",
-    summary: "See what needs you today: call-outs, scribes who haven't clocked in, open shifts starting soon and approvals waiting. Everything that's fine stays out of the way.",
+    summary: "Your home page: today at a glance, what needs you, your tasks and meetings, what's coming up this week, open shifts over the next two weeks and how this pay period compares with the last. Everything that's fine stays out of the way.",
     points: [
+      { q: "Where do my meetings come from?", a: "Your own Google Calendar, read only, plus Roster's trainings and intro meetings. If it isn't connected yet, press Connect Google Calendar on the schedule card." },
+      { q: "What counts as my tasks?", a: "Open tasks given to you, and tasks you made that aren't given to anyone else. Overdue ones come first." },
+      { q: "Which pay period do the numbers cover?", a: "The current pay period, compared with the one before it. Pay periods are set in Settings, Time off." },
       { q: "Can Roster open on this page?", a: "Yes. Open your name at the bottom of the menu, then choose Start on: Today." },
-      { q: "Can I change which cards show?", a: "Press Customize to hide cards or change their order. It's saved on this device." },
+      { q: "Can I change which cards show?", a: "Press Customize to hide sections and cards, or change the order of the cards. It's saved on this device." },
       { q: "How do I ask a question about the schedule?", a: "Press Ctrl K (or the search icon) and type it, for example “who works tomorrow at Northside?”." },
     ],
   },
