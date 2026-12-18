@@ -20,7 +20,7 @@ test("Command bar offers to propose a change, and rules can be added", async ({ 
   await page.keyboard.press("Escape");
 
   // Automation rules in Settings.
-  await page.goto("/settings");
+  await page.goto("/settings?page=automation");
   await page.getByLabel("When this happens").selectOption({ label: "A scribe goes On Probation" });
   await page.getByLabel("Then do this").selectOption({ label: "Notify their Chief Scribe" });
   await page.getByRole("button", { name: "Add rule" }).click();

@@ -40,7 +40,7 @@ test("Search, view as a scribe, and restore a deleted task", async ({ page }) =>
     return ((await r.json()) as { id: string }).id;
   }, title);
   await page.evaluate(async (t) => fetch(`/api/tasks/${t}`, { method: "DELETE" }), id);
-  await page.goto("/activity");
+  await page.goto("/activity#deleted");
   const row = page.getByRole("listitem").filter({ hasText: title });
   await row.getByRole("button", { name: "Restore" }).click();
   await expect(row.getByText("Restored")).toBeVisible();

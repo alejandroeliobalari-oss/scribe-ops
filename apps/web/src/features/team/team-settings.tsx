@@ -5,7 +5,7 @@
  */
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Pencil, Plus, Trash2, UserPlus, X } from "lucide-react";
+import { Mail, Pencil, Plus, UserPlus, X } from "lucide-react";
 import {
   MANAGER_ROLES,
   ROLE_LABELS,
@@ -16,7 +16,6 @@ import {
   type TeamMemberInput,
   type TeamMemberView,
 } from "@scribe-ops/shared";
-import { useConfirm } from "@/components/confirm";
 import { QueryError } from "@/components/empty-state";
 import { useToast } from "@/components/toast";
 import { Badge } from "@/components/ui/badge";
@@ -26,11 +25,19 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ApiError, del, get, patch, post } from "@/lib/api";
+import { ApiError, get, patch, post } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { liveKey } from "@/lib/live";
 import type { DirectoryProvider } from "@scribe-ops/shared";
 import { errorMessage, Field } from "@/features/directory/shared";
+import { formatDate } from "@/lib/format";
+
+/** A ready-to-send invite email in the manager's own mail app (there is no invite email from Roster). */
+function inviteMailto(m: TeamMemberView) {
+  const subject = "Your Roster sign-in";
+  const body = `Hi ${m.name.split(" ")[0]},\n\nYou're set up as a manager in Roster. Sign in with your Google account (${m.email}) here:\n${window.location.origin}/login\n\nThanks!`;
+  return `mailto:${encodeURIComponent(m.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
 
 export function useDivisions() {
   return useQuery({ queryKey: liveKey("division"), queryFn: () => get<DivisionView[]>("/api/team/divisions") });
@@ -58,12 +65,10 @@ function DivisionsCard() {
   const divisions = useDivisions();
   const providers = useQuery({ queryKey: liveKey("provider"), queryFn: () => get<DirectoryProvider[]>("/api/directory/providers") });
   const toast = useToast();
-  const confirm = useConfirm();
   const [name, setName] = useState("");
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   const create = useMutation({ mutationFn: () => post("/api/team/divisions", { name: name.trim() }), onSuccess: () => (setName(""), toast("Division added")) });
   const rename = useMutation({ mutationFn: (v: { id: string; name: string }) => patch(`/api/team/divisions/${v.id}`, { name: v.name.trim() }), onSuccess: () => setEditing(null) });
-  const remove = useMutation({ mutationFn: (id: string) => del(`/api/team/divisions/${id}`), onSuccess: () => toast("Division deleted") });
   const unassigned = (providers.data ?? []).filter((p) => !p.divisionId).length;
 
   return (
@@ -89,7 +94,7 @@ function DivisionsCard() {
             <Plus /> Add division
           </Button>
         </form>
-        {(create.isError || rename.isError || remove.isError) && <p role="alert" className="text-destructive text-sm">{message(create.error ?? rename.error ?? remove.error)}</p>}
+        {(create.isError || rename.isError) && <p role="alert" className="text-destructive text-sm">{message(create.error ?? rename.error)}</p>}
         {divisions.isPending && <Skeleton className="h-6" />}
         {divisions.isError && <QueryError message="Couldn't load divisions." onRetry={() => divisions.refetch()} />}
         {divisions.data?.length === 0 && <p className="text-sm">No divisions yet.</p>}
@@ -119,21 +124,6 @@ function DivisionsCard() {
                   </div>
                   <Button variant="ghost" size="icon-sm" aria-label={`Rename ${d.name}`} onClick={() => setEditing({ id: d.id, name: d.name })}>
                     <Pencil />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={`Delete ${d.name}`}
-                    onClick={async () =>
-                      (await confirm({
-                        title: `Delete ${d.name}?`,
-                        description: "Its providers stay, but leave the division, so only senior roles see them until you move them. Its Chief Scribes lose access to them.",
-                        confirmLabel: "Delete division",
-                        destructive: true,
-                      })) && remove.mutate(d.id)
-                    }
-                  >
-                    <Trash2 />
                   </Button>
                 </>
               )}
@@ -182,7 +172,11 @@ function MembersCard() {
                     <span className="font-medium">{m.name}</span>
                     <Badge variant="secondary">{ROLE_LABELS[m.role]}</Badge>
                     {m.userId === me.userId && <span className="text-muted-foreground text-xs">You</span>}
-                    {!m.hasSignedIn && <span className="text-muted-foreground text-xs">Hasn't signed in yet</span>}
+                    {!m.hasSignedIn && (
+                      <span className="text-muted-foreground text-xs">
+                        Hasn't signed in yet{m.invitedAt ? ` · invited ${formatDate(m.invitedAt.slice(0, 10))}` : ""}
+                      </span>
+                    )}
                   </div>
                   <div className="text-muted-foreground truncate text-xs">
                     {m.email}
@@ -191,6 +185,14 @@ function MembersCard() {
                     {seesAllDivisions(m.role) && " · All divisions"}
                   </div>
                 </div>
+                {/* STG8: a nudge for people who haven't signed in, as an email from you with the sign-in link. */}
+                {!m.hasSignedIn && (
+                  <Button variant="outline" size="sm" asChild>
+                    <a href={inviteMailto(m)}>
+                      <Mail /> Resend invite
+                    </a>
+                  </Button>
+                )}
                 {m.userId === me.userId || m.role !== "account_manager" || me.role === "account_manager" ? (
                   <Button variant="ghost" size="icon-sm" aria-label={`Edit ${m.name}`} onClick={() => setEditing(m.userId)}>
                     <Pencil />
@@ -208,7 +210,6 @@ function MembersCard() {
 function MemberForm({ member, onDone }: { member?: TeamMemberView; onDone: () => void }) {
   const me = useMe();
   const toast = useToast();
-  const confirm = useConfirm();
   const divisions = useDivisions();
   const [form, setForm] = useState<TeamMemberInput>({
     name: member?.name ?? "",
@@ -224,13 +225,6 @@ function MemberForm({ member, onDone }: { member?: TeamMemberView; onDone: () =>
         : post("/api/team/members", form),
     onSuccess: () => {
       toast(member ? "Saved" : `${form.name} added. They can sign in with Google as ${form.email}.`);
-      onDone();
-    },
-  });
-  const remove = useMutation({
-    mutationFn: () => del(`/api/team/members/${member!.userId}`),
-    onSuccess: () => {
-      toast(`${member!.name} removed`);
       onDone();
     },
   });
@@ -293,28 +287,11 @@ function MemberForm({ member, onDone }: { member?: TeamMemberView; onDone: () =>
           </div>
         </fieldset>
       )}
-      {(save.isError || remove.isError) && <p role="alert" className="text-destructive text-sm">{message(save.error ?? remove.error)}</p>}
+      {save.isError && <p role="alert" className="text-destructive text-sm">{message(save.error)}</p>}
       <div className="flex flex-wrap items-center gap-stack">
         <Button type="submit" loading={save.isPending}>{member ? "Save" : "Add manager"}</Button>
         <Button type="button" variant="ghost" onClick={onDone}>Cancel</Button>
-        {member && member.userId !== me.userId && (
-          <Button
-            type="button"
-            variant="ghost"
-            className="text-destructive ml-auto"
-            loading={remove.isPending}
-            onClick={async () =>
-              (await confirm({
-                title: `Remove ${member.name}?`,
-                description: "They're signed out and can't sign in again unless you add them back.",
-                confirmLabel: "Remove",
-                destructive: true,
-              })) && remove.mutate()
-            }
-          >
-            Remove access
-          </Button>
-        )}
+        {member && member.userId !== me.userId && <span className="text-muted-foreground ml-auto text-xs">Remove access under Danger zone, at the bottom of Settings.</span>}
       </div>
     </form>
   );

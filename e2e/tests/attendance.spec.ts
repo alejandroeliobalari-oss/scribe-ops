@@ -35,7 +35,7 @@ test("an admin turns on attendance, people and provider tools and sees their pag
   await expectAccessible(page);
   await shot(page, "training");
 
-  await page.goto("/settings");
+  await page.goto("/settings?page=attendance");
   await expect(page.getByText("Clock-in types", { exact: false }).first()).toBeVisible();
   await expectAccessible(page);
   await shot(page, "settings-attendance");

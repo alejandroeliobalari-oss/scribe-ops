@@ -10,6 +10,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { CheckCircle2, ExternalLink, RefreshCw, TriangleAlert, Unplug } from "lucide-react";
 import type { EmailSettingsInput, OutboxEmail } from "@scribe-ops/shared";
 import { useEmailStatus } from "@/components/email/google-status";
+import { SendTestButton } from "@/features/settings/kit";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -164,6 +165,11 @@ function EmailPreferencesCard() {
             checked={form.pickupEmailsOn}
             onChange={(v) => set("pickupEmailsOn", v)}
           />
+          {/* STG9 (W8): see a sample before scribes and providers do. */}
+          <div className="flex flex-wrap items-center gap-stack text-sm">
+            <span className="text-muted-foreground">See a sample Shift Reminder</span>
+            <SendTestButton what="Shift Reminder" title="Your shift tomorrow" body="Tomorrow 8:00 AM to 5:00 PM at North Clinic with Dr. Patel. Reply if you can't make it." />
+          </div>
           {form.shiftRemindersOn && (
             <div className="flex flex-wrap items-center gap-stack pl-1 text-sm">
               <Label htmlFor="reminder-hour">Send reminders from</Label>

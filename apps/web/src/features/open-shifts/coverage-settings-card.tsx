@@ -1,33 +1,48 @@
-/** Owned by workstream 4. Settings > Coverage: escalation timings, call-out wait, Fair First Claim, the morning digest and on/off switches. */
+/**
+ * Owned by workstream 4. Settings > Filling shifts: escalation timings, call-out wait, Fair First Claim, the morning digest and on/off switches.
+ * UI round 3 (W8, Settings items): fields under a switch show only when it's on (STG4), sub-headings (STG5), an example line per
+ * number (SET4), an hour picker (SET5), why the email needs Google (SET6), and the default with Reset (SET7).
+ */
 import { useEffect, useState } from "react";
-import type { CoverageSettings } from "@scribe-ops/shared";
+import { DEFAULT_COVERAGE_SETTINGS, type CoverageSettings } from "@scribe-ops/shared";
 import { useToast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
+import { Field, NumberField } from "@/components/ui/field";
+import { useEmailStatus } from "@/components/email/google-status";
+import { DefaultNote, DependsOn, Effect, HourSelect, Needs, SettingSwitch, SubHeading, hourLabel } from "@/features/settings/kit";
 import { coverageError, useCoverageActions, useCoverageSettings } from "./coverage-api";
+
+/** "Tuesday at 9:00 AM" style: when a Monday 9:00 AM opening plus `h` hours lands. */
+function afterHours(h: number) {
+  const t = new Date(2026, 0, 5, 9 + h);
+  return `${t.toLocaleDateString("en-US", { weekday: "long" })} at ${t.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}${h >= 168 ? " a week or more later" : ""}`;
+}
 
 export function CoverageSettingsCard() {
   const q = useCoverageSettings();
   const { saveSettings } = useCoverageActions();
   const toast = useToast();
+  const google = useEmailStatus();
   const [s, setS] = useState<CoverageSettings | null>(null);
   useEffect(() => {
     if (q.data) setS(q.data);
   }, [q.data]);
   if (!s) return null;
-  const num = (k: keyof CoverageSettings) => (e: React.ChangeEvent<HTMLInputElement>) => setS({ ...s, [k]: Number(e.target.value) });
-  const toggle = (k: keyof CoverageSettings, label: string, hint?: string) => (
-    <label className="flex items-start justify-between gap-stack text-sm">
-      <span>
-        {label}
-        {hint && <span className="text-muted-foreground block text-xs">{hint}</span>}
-      </span>
-      <Switch checked={s[k] as boolean} onCheckedChange={(v: boolean) => setS({ ...s, [k]: v })} aria-label={label} />
-    </label>
+  const num = (k: keyof CoverageSettings) => (v: number | "") => setS({ ...s, [k]: v === "" ? 0 : v });
+  const flag = (k: keyof CoverageSettings, label: string, hint?: React.ReactNode) => (
+    <SettingSwitch label={label} hint={hint} checked={s[k] as boolean} onCheckedChange={(v) => setS({ ...s, [k]: v })} />
   );
+  // SET7: the default for each number, with a Reset.
+  const def = (k: keyof CoverageSettings, unit: string) => (
+    <DefaultNote value={s[k]} def={DEFAULT_COVERAGE_SETTINGS[k]} format={(v) => `${v} ${unit}`} onReset={() => setS({ ...s, [k]: DEFAULT_COVERAGE_SETTINGS[k] })} />
+  );
+  const hours = (id: string, k: keyof CoverageSettings, label: string, unit = "h", min = 1, max = 336) => (
+    <Field id={id} label={label} hint={def(k, unit === "h" ? "hours" : "minutes")}>
+      <NumberField className="w-32" unit={unit} min={min} max={max} value={s[k] as number} onValueChange={num(k)} />
+    </Field>
+  );
+  const googleOff = google.data && !google.data.google;
   return (
     <Card>
       <CardHeader>
@@ -43,79 +58,70 @@ export function CoverageSettingsCard() {
           }}
         >
           <fieldset className="space-y-3">
-            <legend className="mb-1 text-sm font-medium">Escalation</legend>
-            {toggle("escalationOn", "Chase open shifts automatically", "Re-announce to scribes, then alert the chief scribe with a suggested bonus and ask standby scribes.")}
-            <div className="grid gap-stack sm:grid-cols-3">
-              <div className="space-y-1">
-                <Label htmlFor="cv-re">Re-announce after (hours open)</Label>
-                <Input id="cv-re" type="number" min={1} max={336} value={s.reannounceAfterHours} onChange={num("reannounceAfterHours")} />
+            <SubHeading as="legend">Escalation</SubHeading>
+            {flag("escalationOn", "Chase open shifts automatically", "Re-announce to scribes, then alert the chief scribe with a suggested bonus and ask standby scribes.")}
+            <DependsOn on={s.escalationOn}>
+              <div className="flex flex-wrap gap-x-group gap-y-stack">
+                {hours("cv-re", "reannounceAfterHours", "Re-announce after")}
+                {hours("cv-chief", "alertChiefAfterHours", "Alert the chief after")}
+                {hours("cv-urgent", "urgentWithinHours", "Skip the wait when it starts within")}
               </div>
-              <div className="space-y-1">
-                <Label htmlFor="cv-chief">Alert the chief after (hours open)</Label>
-                <Input id="cv-chief" type="number" min={1} max={336} value={s.alertChiefAfterHours} onChange={num("alertChiefAfterHours")} />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="cv-urgent">Skip the wait when it starts within (hours)</Label>
-                <Input id="cv-urgent" type="number" min={1} max={336} value={s.urgentWithinHours} onChange={num("urgentWithinHours")} />
-              </div>
-            </div>
+              {/* SET4: what these numbers mean in practice. */}
+              <Effect>
+                For example, a shift opened Monday at 9:00 AM is re-announced {afterHours(s.reannounceAfterHours)} and the chief is alerted {afterHours(s.alertChiefAfterHours)}. A shift starting within {s.urgentWithinHours} hours does both at once.
+              </Effect>
+            </DependsOn>
           </fieldset>
 
           <fieldset className="space-y-3">
-            <legend className="mb-1 text-sm font-medium">Call-outs</legend>
-            {toggle("callOutsOn", "Scribes can call out in the portal", "For shifts today or tomorrow. Their chief scribe is told at once and approves.")}
-            <div className="space-y-1 sm:max-w-xs">
-              <Label htmlFor="cv-wait">Minutes the chief has to answer</Label>
-              <Input id="cv-wait" type="number" min={5} max={720} value={s.callOutPromptMinutes} onChange={num("callOutPromptMinutes")} />
-              <p className="text-muted-foreground text-xs">After this, the scribe confirms they told the chief and the provider, and the shift is posted as urgent.</p>
-            </div>
+            <SubHeading as="legend">Call-outs</SubHeading>
+            {flag("callOutsOn", "Scribes can call out in the portal", "For shifts today or tomorrow. Their chief scribe is told at once and approves.")}
+            <DependsOn on={s.callOutsOn}>
+              {hours("cv-wait", "callOutPromptMinutes", "Time the chief has to answer", "min", 5, 720)}
+              <Effect>After {s.callOutPromptMinutes} minutes without an answer, the scribe confirms they told the chief and the provider, and the shift is posted as urgent.</Effect>
+            </DependsOn>
           </fieldset>
 
           <fieldset className="space-y-3">
-            <legend className="mb-1 text-sm font-medium">Pickup waitlist</legend>
-            <div className="space-y-1 sm:max-w-xs">
-              <Label htmlFor="cv-waitlist">Minutes waitlisted scribes get first</Label>
-              <Input id="cv-waitlist" type="number" min={5} max={720} value={s.waitlistHoldMinutes} onChange={num("waitlistHoldMinutes")} />
-              <p className="text-muted-foreground text-xs">
-                Scribes whose request lost are waitlisted. If the shift opens again, only they can take it for this long; then everyone hears about it.
-              </p>
-            </div>
+            <SubHeading as="legend">Pickup waitlist</SubHeading>
+            {hours("cv-waitlist", "waitlistHoldMinutes", "Time waitlisted scribes get first", "min", 5, 720)}
+            <Effect>Scribes whose request lost are waitlisted. If the shift opens again, only they can take it for {s.waitlistHoldMinutes} minutes; then everyone hears about it.</Effect>
           </fieldset>
 
           <fieldset className="space-y-3">
-            <legend className="mb-1 text-sm font-medium">Fair First Claim</legend>
-            <div className="grid gap-stack sm:grid-cols-2">
-              <div className="space-y-1">
-                <Label htmlFor="cv-cap">Most First Claim pickups per scribe per week</Label>
-                <Input
-                  id="cv-cap"
-                  type="number"
-                  min={1}
-                  max={50}
-                  placeholder="No limit"
-                  value={s.fairClaimLimit ?? ""}
-                  onChange={(e) => setS({ ...s, fairClaimLimit: e.target.value ? Number(e.target.value) : null })}
-                />
-              </div>
-            </div>
-            {toggle("fairClaimBonusOnly", "Only count shifts with a bonus", "Scribes can still claim plain shifts past the limit, and can always ask for a shift.")}
+            <SubHeading as="legend">Fair First Claim</SubHeading>
+            <Field id="cv-cap" label="Most First Claim pickups per scribe per week" optional hint={s.fairClaimLimit === null ? "Empty means no limit." : def("fairClaimLimit", "a week")}>
+              <NumberField className="w-32" min={1} max={50} placeholder="No limit" value={s.fairClaimLimit ?? ""} onValueChange={(v) => setS({ ...s, fairClaimLimit: v === "" ? null : v })} />
+            </Field>
+            {flag("fairClaimBonusOnly", "Only count shifts with a bonus", "Scribes can still claim plain shifts past the limit, and can always ask for a shift.")}
           </fieldset>
 
           <fieldset className="space-y-3">
-            <legend className="mb-1 text-sm font-medium">Scribe tools and emails</legend>
-            {toggle("standbyOn", "Standby list", "Scribes mark days they're free to be called.")}
-            {toggle("swapsOn", "Shift swaps", "Two scribes trade shifts; a manager approves.")}
-            {toggle("digestOn", "Morning open-shift email", "Each scribe gets the open shifts that fit their schedule. Needs Google connected.")}
-            <div className="grid gap-stack sm:grid-cols-2">
-              <div className="space-y-1">
-                <Label htmlFor="cv-dh">Send at (hour, Eastern)</Label>
-                <Input id="cv-dh" type="number" min={0} max={23} disabled={!s.digestOn} value={s.digestHour} onChange={num("digestHour")} />
+            <SubHeading as="legend">Scribe tools and emails</SubHeading>
+            {flag("standbyOn", "Standby list", "Scribes mark days they're free to be called.")}
+            {flag("swapsOn", "Shift swaps", "Two scribes trade shifts; a manager approves.")}
+            {flag(
+              "digestOn",
+              "Morning open-shift email",
+              googleOff ? (
+                <Needs to="/settings?page=email" action="Connect Google">
+                  Needs Google connected, because it sends from your Gmail.
+                </Needs>
+              ) : (
+                "Each scribe gets the open shifts that fit their schedule."
+              ),
+            )}
+            <DependsOn on={s.digestOn}>
+              <div className="flex flex-wrap gap-x-group gap-y-stack">
+                <Field id="cv-dh" label="Send at (Eastern)" hint={def("digestHour", "o'clock")}>
+                  <HourSelect value={s.digestHour} onValueChange={(h) => setS({ ...s, digestHour: h })} />
+                </Field>
+                {hours("cv-dd", "digestDays", "Days ahead to list", "days", 1, 14)}
               </div>
-              <div className="space-y-1">
-                <Label htmlFor="cv-dd">Days ahead to list</Label>
-                <Input id="cv-dd" type="number" min={1} max={14} disabled={!s.digestOn} value={s.digestDays} onChange={num("digestDays")} />
-              </div>
-            </div>
+              <Effect>
+                Every morning at {hourLabel(s.digestHour)}, each scribe gets the open shifts in the next {s.digestDays} days that fit their schedule.
+              </Effect>
+            </DependsOn>
           </fieldset>
 
           {saveSettings.error && <p className="text-destructive text-sm">{coverageError(saveSettings.error)}</p>}
