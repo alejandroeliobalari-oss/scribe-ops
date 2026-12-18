@@ -10,6 +10,7 @@ import {
   canDecideScribeChange,
   canEditScribe,
   canSetScribeDivision,
+  photoUrl,
   scribeChangeLines,
   scribeChangesFrom,
   ScribeChangeSet,
@@ -346,6 +347,7 @@ export async function scribeProfile(c: C, id: string, now = new Date()): Promise
   return {
     id: row.id,
     name: row.name,
+    photoUrl: photoUrl(row.id, row.photoUpdatedAt),
     workEmail: row.workEmail,
     personalEmail: row.personalEmail,
     phone: row.phone,
@@ -377,7 +379,7 @@ export async function scribeProfile(c: C, id: string, now = new Date()): Promise
 export async function portalDirectory(env: Bindings, orgId: string, myScribeId: string | null): Promise<PortalDirectoryEntry[]> {
   const d = db(env.DB);
   const rows = await d
-    .select({ id: scribes.id, name: scribes.name, workEmail: scribes.workEmail, phone: scribes.phone, phoneHidden: scribes.phoneHidden, languages: scribes.languages })
+    .select({ id: scribes.id, name: scribes.name, workEmail: scribes.workEmail, phone: scribes.phone, phoneHidden: scribes.phoneHidden, languages: scribes.languages, photoUpdatedAt: scribes.photoUpdatedAt })
     .from(scribes)
     .where(and(eq(scribes.orgId, orgId), eq(scribes.active, true)))
     .orderBy(asc(scribes.name));
@@ -401,6 +403,7 @@ export async function portalDirectory(env: Bindings, orgId: string, myScribeId: 
     siteNames: trained.filter((t) => t.scribeId === r.id).map((t) => t.name),
     languages: r.languages ?? [],
     me: r.id === myScribeId,
+    photoUrl: photoUrl(r.id, r.photoUpdatedAt),
   }));
 }
 

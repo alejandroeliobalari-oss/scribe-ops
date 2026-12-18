@@ -233,8 +233,16 @@ Entrance, parking, clinic contact and EHR for a Site, written once and shown to 
 _Avoid_: Site notes
 
 **Prep Card**:
-The portal card for a Scribe's next Shift: Provider, Site Info, preferences and Preference Documents.
+The portal card for a Scribe's next Shift: Provider, Site Info, preferences, Preference Documents and Provider Tips.
 _Avoid_: Briefing
+
+**Provider Tip**:
+A short, patient-safe note a Scribe writes about a Provider they work with, for the next Scribe (docs/adr/0027). One per Scribe and Provider; shown on the Prep Card by first name; a Chief Scribe of the Provider's Division can hide it.
+_Avoid_: Handoff note, review
+
+**Pay Calendar**:
+The portal list of pay periods with their correction cutoff (11:59 pm on the last day) and payday (a set number of days after the period ends).
+_Avoid_: Payroll calendar
 
 **Calendar Link**:
 A Scribe's private iCalendar feed URL that Google or Apple Calendar subscribes to. Anyone with the link can read it; resetting it revokes the old one.
@@ -264,6 +272,22 @@ _Avoid_: Subscribe, favorite
 Answering an urgent Open Shift text with YES to claim or request it. Works only when texting is on.
 
 ## Communication
+
+**Document Centre**:
+Links and short text pages for Scribes (handbook, policies, Workday how-tos), under Me > Documents; a Notice can link one (docs/adr/0027). No file uploads.
+_Avoid_: Library, files, Preference Document (that is per Provider)
+
+**Sunday Schedule Email**:
+Each Scribe's Monday-to-Sunday Shifts, emailed to their personal email on Sunday evening. On for everyone; each Scribe can turn it off under Me.
+_Avoid_: Weekly digest
+
+**Pulse**:
+One anonymous 1-to-5 question a month in the portal. Roster keeps only counts per Division, never who answered what, and shows a Division once enough Scribes answered.
+_Avoid_: Survey, poll (a Provider pulse is the provider satisfaction email)
+
+**Exit Survey**:
+Three questions (main reason for leaving, would you recommend working here, one thing to change) a Scribe sees once their Last Day Available is confirmed. Senior roles read the answers.
+_Avoid_: Exit interview
 
 **Announcement**:
 A drafted WhatsApp message listing Open Shifts, which the Admin sends to the scribe group with one tap.

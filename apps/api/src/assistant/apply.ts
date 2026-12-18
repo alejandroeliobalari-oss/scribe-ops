@@ -36,7 +36,7 @@ export async function createTask(
   env: Bindings,
   orgId: string,
   input: z.input<typeof TaskInput>,
-  source: "manual" | "email" | "whatsapp" | "change_request",
+  source: "manual" | "email" | "whatsapp" | "change_request" | "feedback",
   gmailMessageId: string | null = null,
   createdBy: string | null = null,
 ): Promise<typeof schema.tasks.$inferSelect> {

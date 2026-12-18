@@ -1,6 +1,6 @@
 import {
   GraduationCap, HeartPulse, Timer, UserCheck, GitPullRequestArrow, FileChartColumn,
-  Sun, ArrowLeftRight, BadgeCheck, BarChart3, MessageCircle, Clock, Building2, MessagesSquare, LifeBuoy, CalendarX, History, CalendarDays, CalendarClock, Mail, Settings, Stethoscope, Users, Megaphone, Inbox, CheckSquare, FileSpreadsheet,
+  Sun, ArrowLeftRight, BadgeCheck, BarChart3, Smartphone, MessageCircle, Clock, Building2, MessagesSquare, LifeBuoy, CalendarX, History, CalendarDays, CalendarClock, Mail, Settings, Stethoscope, Users, Megaphone, Inbox, CheckSquare, FileSpreadsheet,
   Hospital, type LucideIcon,
 } from "lucide-react";
 import type { FeatureFlagKey, Permission } from "@scribe-ops/shared";
@@ -62,6 +62,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
       { to: "/templates", label: "Templates", icon: Mail, permission: "settings" },
       { to: "/chat", label: "Chat", icon: MessageCircle, flag: "chat" },
       { to: "/messages", label: "Messages", icon: MessagesSquare },
+      { to: "/scribe-portal", label: "Scribe portal", short: "Portal", icon: Smartphone },
     ],
   },
   {

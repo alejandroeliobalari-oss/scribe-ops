@@ -217,6 +217,13 @@ export const NOTIFICATION_KINDS = [
   "usage_warning",
   /** A new quarter's access review is due. */
   "access_review_due",
+  // Scribe portal, round two (workstream 3, docs/adr/0027)
+  /** To Scribes: this month's one-question pulse is open (POR7). */
+  "pulse",
+  /** To a leaving Scribe: three questions before their last day (POR8). */
+  "exit_survey",
+  /** A Scribe sent feedback from the portal; it became a Task (POR6). To senior roles. */
+  "portal_feedback",
   // AI, automation and manager messaging (round two, workstream 7, docs/adr/0031)
   /** Requests waiting over 48 hours: to their owner, then senior roles (AI1). */
   "stale_requests",

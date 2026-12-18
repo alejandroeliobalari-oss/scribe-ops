@@ -4,7 +4,7 @@
  * Settings > People, on desktop and phone.
  */
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { ADMIN, SCRIBE, expectAccessible, signIn } from "./helpers";
+import { ADMIN, SCRIBE, closeWhatsNew, expectAccessible, signIn } from "./helpers";
 
 const shot = async (page: Page, name: string) => {
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true });
@@ -98,6 +98,7 @@ test("a trainer signs off a training shift from the portal @phone", async ({ pag
   await turnOn(browser);
   await signIn(page, SCRIBE);
   await page.goto("/me#training");
+  await closeWhatsNew(page); // after the first-visit tour, the next page load shows What's new
   const section = page.locator("#training");
   await expect(section.getByText("Training sign-offs")).toBeVisible();
   const first = section.locator("li").filter({ has: page.getByRole("button", { name: "Sign off" }) }).first();

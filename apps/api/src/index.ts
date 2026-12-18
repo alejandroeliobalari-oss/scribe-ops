@@ -75,6 +75,8 @@ import { payrollRoutes } from "./routes/payroll";
 import { runClockOutNudges, runPayPeriodClose, runPayrollDaily } from "./payroll/cron";
 import { portalTrainingRoutes, publicRatingRoutes, talentRoutes } from "./routes/talent";
 import { runTalentDaily, runTalentHourly } from "./talent/cron";
+import { photoRoutes, portalHubRoutes, scribePortalAdminRoutes } from "./routes/scribe-portal";
+import { runPortalNudges, runWeeklyScheduleEmails } from "./scribe-portal/cron";
 import { managerAiRoutes } from "./routes/manager-ai";
 import { runStaleNudges } from "./manager-ai/stale";
 import { runUnusualDaily } from "./manager-ai/unusual";
@@ -150,6 +152,8 @@ const api = new Hono<AppEnv>()
   .route("/portal/clock", portalClockRoutes)
   .route("/portal/time-cards", portalTimeCardRoutes)
   .route("/portal/training", portalTrainingRoutes)
+  // Scribe portal round two (workstream 3, docs/adr/0027)
+  .route("/portal/hub", portalHubRoutes)
   .route("/portal", portalRoutes)
   .route("/team", teamRoutes)
   .route("/activity", activityRoutes)
@@ -187,7 +191,10 @@ const api = new Hono<AppEnv>()
   // Round two, workstream 1: scheduling and calendar (docs/adr/0025)
   .route("/planning", planningRoutes)
   // Round two, workstream 7: AI, automation and manager messaging (docs/adr/0031)
-  .route("/ai", managerAiRoutes);
+  .route("/ai", managerAiRoutes)
+  // Round two, workstream 3: scribe portal (docs/adr/0027)
+  .route("/scribe-portal", scribePortalAdminRoutes)
+  .route("/photos", photoRoutes);
 app.route("/api", api);
 
 export type Api = typeof api;
@@ -239,6 +246,9 @@ export default {
     run(EMAIL_CRON, "cron admin health", () => runAdminHealthHourly(env, now));
     // Providers, clients and reports (client-reports/service.ts): commitment alerts, new site checklists, scribe intros, live Google Sheets.
     run(GENERATOR_CRON, "cron client reports", () => runClientReportsDaily(env, now));
+    // Scribe portal (round two, docs/adr/0027): the Sunday schedule email, then pulse and exit survey nudges.
+    run(EMAIL_CRON, "cron weekly schedule email", () => runWeeklyScheduleEmails(env, now));
+    run(EMAIL_CRON, "cron portal nudges", () => runPortalNudges(env, now));
     // AI, automation and manager messaging (round two, docs/adr/0031): stale request nudges hourly,
     // unusual call-out and lateness patterns daily.
     run(EMAIL_CRON, "cron stale nudges", () => runStaleNudges(env, now));

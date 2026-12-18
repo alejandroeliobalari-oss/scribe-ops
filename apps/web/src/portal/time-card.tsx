@@ -5,6 +5,7 @@
  * 11:59 pm on the last day of the pay period; one sent later is still taken, marked Late, and
  * needs a historical time card correction in Workday (Ale, 2026-12-17).
  */
+import { PayCalendarSection } from "./me-extras";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { AlarmClock, CheckCircle2, Clock } from "lucide-react";
@@ -75,6 +76,7 @@ export function TimeCardPage() {
         <>
           <Deadline period={q.data.period} />
           <CorrectionForm shifts={q.data.shifts} />
+          <PayCalendarSection />
           <section className="space-y-2">
             <h2 className="text-sm font-semibold">{t("My corrections")}</h2>
             {!q.data.corrections.length ? (

@@ -17,7 +17,7 @@ import { dateIn } from "../assistant/util";
 let t: Awaited<ReturnType<typeof testD1>>;
 let env: Bindings;
 const H = 3_600_000;
-const at = (h: number) => new Date(Date.now() + h * H).toISOString();
+const at = (h: number, now = Date.now()) => new Date(now + h * H).toISOString();
 const pending: Promise<unknown>[] = [];
 const exec = { waitUntil: (p: Promise<unknown>) => void pending.push(p) };
 const settle = async () => {
@@ -27,15 +27,16 @@ const actor = (userId: string, name: string) => ({ orgId: "org_a", userId, name,
 const run = (sql: string, ...args: unknown[]) => t.DB.prepare(sql).bind(...args).run();
 const notes = async (userId: string) =>
   (await t.DB.prepare("SELECT kind, title, body FROM notifications WHERE user_id = ? ORDER BY created_at").bind(userId).all<{ kind: string; title: string; body: string }>()).results;
-const shift = (id: string, startH: number, opts: { scribe?: string | null; status?: string; mode?: string; site?: string; provider?: string; hours?: number } = {}) =>
+// One clock read per Shift: two reads can straddle a millisecond and make an 8-hour Shift 1 ms longer.
+const shift = (id: string, startH: number, opts: { scribe?: string | null; status?: string; mode?: string; site?: string; provider?: string; hours?: number } = {}, now = Date.now()) =>
   run(
     `INSERT INTO shifts (id, org_id, provider_id, site_id, scribe_id, starts_at, ends_at, status, fill_mode) VALUES (?, 'org_a', ?, ?, ?, ?, ?, ?, ?)`,
     id,
     opts.provider ?? "prv_1",
     opts.site ?? "site_1",
     opts.scribe ?? null,
-    at(startH),
-    at(startH + (opts.hours ?? 8)),
+    at(startH, now),
+    at(startH + (opts.hours ?? 8), now),
     opts.status ?? "open",
     opts.mode ?? "first_claim",
   );

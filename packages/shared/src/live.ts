@@ -56,6 +56,8 @@ export const LIVE_ENTITIES = [
   "scribe_change",
   /** Chat (docs/adr/0024): id is the channel that changed; clients refetch only channels they have. */
   "chat",
+  /** Scribe portal round two (docs/adr/0027): Document centre entries. */
+  "portal",
 ] as const;
 export const LiveEntity = z.enum(LIVE_ENTITIES);
 export type LiveEntity = z.infer<typeof LiveEntity>;

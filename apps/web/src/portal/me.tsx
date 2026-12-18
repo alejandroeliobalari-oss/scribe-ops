@@ -26,6 +26,8 @@ import { portalError, useOnFile, useKudos, usePortalSites, useProfile, useProfil
 import { showTour } from "./tour";
 import { FollowSection, HomeZipField } from "./shift-tools";
 import { TrainingSignoffSection } from "./training-signoff";
+import { MyTipsSection } from "./handoff";
+import { DocumentsLink, PhotoSection, WeeklyEmailSection, WorkHistorySection } from "./me-extras";
 
 const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
 const WEEKDAY_PLURAL = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
@@ -69,8 +71,14 @@ export function MePage() {
     <div className="space-y-5">
       <PageHeader title={me.name} description={me.email} />
       <TrainingSignoffSection />
+      <Section title="Profile photo">
+        <PhotoSection />
+      </Section>
       <OnFileSection />
       <ContactSection />
+      <Section title="Emails">
+        <WeeklyEmailSection />
+      </Section>
       <LanguageSection />
       <CalendarSection />
       <PreferencesSection />
@@ -81,7 +89,13 @@ export function MePage() {
         <HomeZipField />
       </Section>
       <UnavailableSection />
+      <Section title="Provider tips" description="Leave a tip for the next scribe who works with a provider. No patient information.">
+        <MyTipsSection />
+      </Section>
       <RecordSection />
+      <Section title="My work history" description="Your worked shifts and hours for any dates, as a spreadsheet.">
+        <WorkHistorySection />
+      </Section>
       <Section title={t("Help")}>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="outline" asChild>
@@ -89,6 +103,7 @@ export function MePage() {
               <Smartphone /> {t("Put Roster on your phone")}
             </Link>
           </Button>
+          <DocumentsLink />
           <Button size="sm" variant="ghost" onClick={showTour}>
             {t("Show the tour again")}
           </Button>
