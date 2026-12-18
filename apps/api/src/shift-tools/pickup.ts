@@ -188,7 +188,7 @@ export async function claimShift(env: Bindings, a: Actor, scribeId: string, shif
   }
   await d.update(reqs).set({ status: "denied" }).where(and(eq(reqs.shiftId, shiftId), eq(reqs.status, "pending")));
   const ev = { env, orgId };
-  publish(a.exec, ev, { type: "shift.scribe_changed", shiftId, fromScribeId, toScribeId: scribeId, actorUserId: a.userId });
+  publish(a.exec, ev, { type: "shift.scribe_changed", shiftId, fromScribeId, toScribeId: scribeId, actorUserId: a.userId, via: "pickup" });
   if (!fromScribeId) publish(a.exec, ev, { type: "shift.filled", shiftId, scribeId });
   if (!fromScribeId) a.exec.waitUntil(recordClaim(env, orgId, scribeId, shiftId));
   publish(a.exec, ev, { type: "shift.picked_up", shiftId, scribeId, fromScribeId });

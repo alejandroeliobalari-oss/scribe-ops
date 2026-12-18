@@ -1,11 +1,11 @@
-/** Settings › Email: Google connection, automatic emails, Booking Link availability, recent emails. */
+/** Settings › Email: Google connection, Booking Link availability, recent emails. Automatic email switches live on /templates. */
 import { NativeSelect } from "@/components/ui/native-select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { tzLabel, tzOptions } from "@/lib/timezones";
 import { useToast } from "@/components/toast";
 import { useConfirm } from "@/components/confirm";
-import { useEffect, useId, useState } from "react";
-import { useSearchParams } from "react-router";
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { CheckCircle2, ExternalLink, RefreshCw, TriangleAlert, Unplug } from "lucide-react";
 import type { EmailSettingsInput, OutboxEmail } from "@scribe-ops/shared";
@@ -18,7 +18,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Switch } from "@/components/ui/switch";
 import { API_URL, del, get, post, api } from "@/lib/api";
 import { liveKey } from "@/lib/live";
 import { cn } from "@/lib/utils";
@@ -124,7 +123,6 @@ function GoogleConnectionCard() {
 }
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const hourLabel = (h: number) => new Intl.DateTimeFormat(undefined, { hour: "numeric" }).format(new Date(2027, 0, 1, h));
 
 function EmailPreferencesCard() {
   const status = useEmailStatus();
@@ -143,46 +141,19 @@ function EmailPreferencesCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Automatic emails and booking links</CardTitle>
+        <CardTitle>Booking links</CardTitle>
       </CardHeader>
       <CardContent className="space-y-5">
-        <div className="space-y-3">
-          <ToggleRow
-            label="Provider notices"
-            hint="Email a provider when the scribe on their shift changes, or when a shift in the next 14 days has no scribe."
-            checked={form.providerNoticesOn}
-            onChange={(v) => set("providerNoticesOn", v)}
-          />
-          <ToggleRow
-            label="Shift reminders"
-            hint="Email each scribe's personal address the day before their shift."
-            checked={form.shiftRemindersOn}
-            onChange={(v) => set("shiftRemindersOn", v)}
-          />
-          <ToggleRow
-            label="Pickup emails"
-            hint="When a scribe gets a shift they picked up in the scribe portal, confirm it to them and tell the scribe who posted it."
-            checked={form.pickupEmailsOn}
-            onChange={(v) => set("pickupEmailsOn", v)}
-          />
-          {/* STG9 (W8): see a sample before scribes and providers do. */}
-          <div className="flex flex-wrap items-center gap-stack text-sm">
-            <span className="text-muted-foreground">See a sample shift reminder</span>
-            <SendTestButton what="Shift reminder" title="Your shift tomorrow" body="Tomorrow 8:00 AM to 5:00 PM at North Clinic with Dr. Patel. Reply if you can't make it." />
-          </div>
-          {form.shiftRemindersOn && (
-            <div className="flex flex-wrap items-center gap-stack pl-1 text-sm">
-              <Label htmlFor="reminder-hour">Send reminders from</Label>
-              <NativeSelect id="reminder-hour" value={form.reminderHour} onChange={(e) => set("reminderHour", Number(e.target.value))}>
-                {Array.from({ length: 24 }, (_, h) => (
-                  <option key={h} value={h}>
-                    {hourLabel(h)}
-                  </option>
-                ))}
-              </NativeSelect>
-              <span className="text-muted-foreground">the day before, site time</span>
-            </div>
-          )}
+        <p className="text-sm">
+          Which emails go out on their own when shifts change, and when, is on the{" "}
+          <Link className="text-link" to="/templates">
+            Automatic emails
+          </Link>{" "}
+          page.
+        </p>
+        <div className="flex flex-wrap items-center gap-stack text-sm">
+          <span className="text-muted-foreground">See a sample shift reminder</span>
+          <SendTestButton what="Shift reminder" title="Your shift tomorrow" body="Tomorrow 8:00 AM to 5:00 PM at North Clinic with Dr. Patel. Reply if you can't make it." />
         </div>
 
         <div className="space-y-3 border-t pt-4">
@@ -255,19 +226,6 @@ function EmailPreferencesCard() {
   );
 }
 
-function ToggleRow({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (v: boolean) => void }) {
-  const id = useId();
-  return (
-    <div className="flex items-start justify-between gap-group">
-      <div>
-        <div className="text-sm font-medium" id={`${id}-label`}>{label}</div>
-        <div className="text-muted-foreground text-sm" id={`${id}-hint`}>{hint}</div>
-      </div>
-      <Switch checked={checked} onCheckedChange={onChange} aria-labelledby={`${id}-label`} aria-describedby={`${id}-hint`} />
-    </div>
-  );
-}
-
 function Field({ label, id, children }: { label: string; id: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1.5">
@@ -283,6 +241,7 @@ const KIND_LABEL: Record<OutboxEmail["kind"], string> = {
   shift_reminder: "Shift reminder",
   booking_invite: "Booking link",
   pickup_email: "Pickup email",
+  scribe_shift_email: "Shift change email",
   segment_message: "Message to scribes",
   provider_pulse: "Provider pulse",
   scribe_intro: "Scribe intro to a provider",

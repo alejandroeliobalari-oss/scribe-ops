@@ -80,7 +80,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
       // CHT7: Messages is now Broadcasts (the address stays /messages).
       { id: "messages", to: "/messages", label: "Broadcasts", icon: Radio },
       { id: "meetings", to: "/meetings", label: "Meetings", icon: CalendarClock, permission: "edit_directory" },
-      { id: "templates", to: "/templates", label: "Email templates", short: "Templates", icon: Mail, permission: "settings" },
+      { id: "templates", to: "/templates", label: "Automatic emails", short: "Emails", icon: Mail, permission: "settings" },
       { id: "scribe-portal", to: "/scribe-portal", label: "Scribe portal", short: "Portal", icon: Smartphone },
     ],
   },

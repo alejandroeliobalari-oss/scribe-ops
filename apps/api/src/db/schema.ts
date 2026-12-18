@@ -96,6 +96,8 @@ export const providers = sqliteTable("providers", {
   /** The Division whose Chief Scribes run this Provider's Shifts at any Site. Null = senior roles only. */
   divisionId: text("division_id").references(() => divisions.id, { onDelete: "set null" }),
   email: text("email"),
+  /** The provider's team (office manager, MAs): they get a copy of every provider email (Automatic emails). */
+  teamEmails: text("team_emails", { mode: "json" }).$type<string[]>().notNull().default([]),
   phone: text("phone"),
   specialty: text("specialty"),
   /** Language the Provider needs the Scribe to speak, e.g. "Spanish". Limits portal pickups (docs/adr/0014). */
@@ -344,7 +346,7 @@ export const emailTemplates = sqliteTable(
     orgId: orgId(),
     /** Fixed key for templates the app sends automatically; null for custom ones. */
     systemKey: text("system_key", {
-      enum: ["provider_notice", "provider_unfilled", "shift_reminder", "booking_invite", "lda_request", "pickup_confirmation", "posted_shift_taken", "provider_weekly_preview"],
+      enum: ["provider_notice", "provider_unfilled", "shift_reminder", "booking_invite", "lda_request", "pickup_confirmation", "posted_shift_taken", "provider_weekly_preview", "provider_coverage_found", "provider_still_open", "assigned_confirmation", "scribe_released"],
     }),
     name: text("name").notNull(),
     subject: text("subject").notNull(),
@@ -489,6 +491,24 @@ export const emailSettings = sqliteTable("email_settings", {
   providerNoticesOn: integer("provider_notices_on", { mode: "boolean" }).notNull().default(true),
   shiftRemindersOn: integer("shift_reminders_on", { mode: "boolean" }).notNull().default(true),
   pickupEmailsOn: integer("pickup_emails_on", { mode: "boolean" }).notNull().default(true),
+  /** Automatic emails page: the provider hears when their shift loses its scribe. */
+  providerOpenNoticesOn: integer("provider_open_notices_on", { mode: "boolean" }).notNull().default(true),
+  /** right_away: as soon as the shift opens, however far ahead; days_before: once it is openNoticeDays away. */
+  openNoticeTiming: text("open_notice_timing", { enum: ["right_away", "days_before"] }).notNull().default("right_away"),
+  openNoticeDays: integer("open_notice_days").notNull().default(14),
+  /** A second note to the provider when a shift they were told about is still open this close. */
+  stillOpenReminderOn: integer("still_open_reminder_on", { mode: "boolean" }).notNull().default(false),
+  stillOpenReminderDays: integer("still_open_reminder_days").notNull().default(7),
+  /** "Coverage found" instead of the plain scribe update when the provider was told the shift was open. */
+  coverageFoundOn: integer("coverage_found_on", { mode: "boolean" }).notNull().default(true),
+  /** A manager puts a scribe on a shift: confirmation to that scribe. */
+  assignEmailsOn: integer("assign_emails_on", { mode: "boolean" }).notNull().default(true),
+  /** A scribe comes off a shift (time off, call-out, reassigned): they hear they're no longer needed. */
+  releasedEmailsOn: integer("released_emails_on", { mode: "boolean" }).notNull().default(true),
+  /** Scribe assign/released emails only for shifts this many days ahead (pattern changes can move many). */
+  scribeEmailDays: integer("scribe_email_days").notNull().default(90),
+  /** Provider emails also go to the addresses on the provider's Team emails. */
+  providerTeamCopiesOn: integer("provider_team_copies_on", { mode: "boolean" }).notNull().default(true),
   /** Local hour (site time zone) on the day before a Shift when its Shift Reminder goes out. */
   reminderHour: integer("reminder_hour").notNull().default(17),
   /** Booking Link availability, in bookingTimezone. JSON weekday numbers, 0 = Sunday. */
@@ -515,7 +535,7 @@ export const emailOutbox = sqliteTable(
     id: id(),
     orgId: orgId(),
     kind: text("kind", {
-      enum: ["manual", "provider_notice", "shift_reminder", "booking_invite", "pickup_email", "open_shift_digest", "segment_message", "provider_preview", "clinic_notice", "notification", "briefing", "leadership_report", "provider_pulse", "scribe_intro", "weekly_schedule"],
+      enum: ["manual", "provider_notice", "shift_reminder", "booking_invite", "pickup_email", "open_shift_digest", "segment_message", "provider_preview", "clinic_notice", "notification", "briefing", "leadership_report", "provider_pulse", "scribe_intro", "weekly_schedule", "scribe_shift_email"],
     }).notNull(),
     toEmail: text("to_email").notNull(),
     toName: text("to_name"),

@@ -17,6 +17,7 @@ export const PLACEHOLDERS = [
   { key: "booking.link", label: "Booking link", sample: "https://app.example.com/book/abc123" },
   { key: "scribe.lda", label: "Scribe LDA", sample: "Friday, Mar 12" },
   { key: "picked_up_by.name", label: "Scribe who picked up the shift", sample: "Jordan Lee" },
+  { key: "open.reason", label: "Why the shift is open", sample: "a scribe call-out" },
   { key: "admin.name", label: "Your name", sample: "Ale" },
   { key: "week.range", label: "Week (weekly preview)", sample: "Jan 4 – Jan 10" },
   { key: "week.schedule", label: "Week's shifts and scribes (weekly preview)", sample: "Mon, Jan 4 · 8:00 AM – 5:00 PM · North Clinic · Taylor Kim\nTue, Jan 5 · 8:00 AM – 5:00 PM · North Clinic · not yet assigned" },
@@ -89,7 +90,7 @@ export function formatShiftTimeRange(startIso: string, endIso: string, timeZone:
 export const DEFAULT_SYSTEM_TEMPLATES: Record<EmailTemplateSystemKey, { name: string; subject: string; body: string; description: string }> = {
   provider_notice: {
     name: "Provider notice: scribe changed",
-    description: "Sent automatically to a provider when the scribe on their shift changes.",
+    description: "Sent automatically to a provider (and their team) when the scribe on their shift changes and they weren't told it was open.",
     subject: "Scribe update for your shift on {{shift.date}}",
     body: `Hi {{provider.name}},
 
@@ -100,11 +101,11 @@ Thanks,
   },
   provider_unfilled: {
     name: "Provider notice: shift unfilled",
-    description: "Sent automatically to a provider when their shift has no scribe.",
+    description: "Sent automatically to a provider (and their team) when their shift loses its scribe, with the reason.",
     subject: "Your shift on {{shift.date}} doesn't have a scribe yet",
     body: `Hi {{provider.name}},
 
-Your shift on {{shift.date}}, {{shift.time}} at {{site.name}} doesn't have a scribe at the moment. We're working on covering it and will let you know as soon as a scribe is confirmed.
+Your shift on {{shift.date}}, {{shift.time}} at {{site.name}} doesn't have a scribe at the moment because of {{open.reason}}. We're working on covering it and will let you know as soon as a scribe is confirmed.
 
 Thanks,
 {{admin.name}}`,
@@ -185,18 +186,68 @@ If anything looks wrong, just reply to this email.
 Thanks,
 {{admin.name}}`,
   },
+  provider_coverage_found: {
+    name: "Provider notice: coverage found",
+    description: "Sent automatically to a provider (and their team) when a shift they were told was open gets a scribe.",
+    subject: "Coverage found for your shift on {{shift.date}}",
+    body: `Hi {{provider.name}},
+
+Good news: we found coverage for your shift on {{shift.date}}, {{shift.time}} at {{site.name}}. {{scribe.name}} will be your scribe.
+
+Thanks,
+{{admin.name}}`,
+  },
+  provider_still_open: {
+    name: "Provider notice: still looking",
+    description: "Sent automatically to a provider (and their team) when a shift they were told about is still open close to the day.",
+    subject: "Still looking for a scribe for {{shift.date}}",
+    body: `Hi {{provider.name}},
+
+A quick update: we're still looking for a scribe for your shift on {{shift.date}}, {{shift.time}} at {{site.name}} ({{open.reason}}). We'll let you know as soon as it's covered.
+
+Thanks,
+{{admin.name}}`,
+  },
+  assigned_confirmation: {
+    name: "Shift assigned",
+    description: "Sent automatically to a scribe's personal email when a manager puts them on a shift.",
+    subject: "You're scheduled for {{shift.date}} at {{site.name}}",
+    body: `Hi {{scribe.first_name}},
+
+You're now scheduled for {{shift.date}}, {{shift.time}} at {{site.name}} with {{provider.name}}. It's on your schedule in the scribe portal.
+
+If you can't make it, let me know as soon as you can.
+
+Thanks,
+{{admin.name}}`,
+  },
+  scribe_released: {
+    name: "No longer needed on a shift",
+    description: "Sent automatically to a scribe when they come off a shift (time off, call-out or reassigned).",
+    subject: "You're no longer on {{shift.date}} at {{site.name}}",
+    body: `Hi {{scribe.first_name}},
+
+You're no longer scheduled for {{shift.date}}, {{shift.time}} at {{site.name}} with {{provider.name}}, so you don't need to come in for it.
+
+Thanks,
+{{admin.name}}`,
+  },
 };
 
 /** Which placeholders each system template can fill when it is sent automatically. */
 export const SYSTEM_TEMPLATE_PLACEHOLDERS: Record<EmailTemplateSystemKey, PlaceholderKey[]> = {
   provider_notice: ["provider.name", "scribe.name", "shift.date", "shift.time", "site.name", "admin.name"],
-  provider_unfilled: ["provider.name", "shift.date", "shift.time", "site.name", "admin.name"],
+  provider_unfilled: ["provider.name", "shift.date", "shift.time", "site.name", "open.reason", "admin.name"],
   shift_reminder: ["scribe.name", "scribe.first_name", "provider.name", "shift.date", "shift.time", "site.name", "admin.name"],
   booking_invite: ["scribe.name", "scribe.first_name", "booking.link", "admin.name"],
   lda_request: ["scribe.name", "scribe.first_name", "scribe.lda", "admin.name"],
   pickup_confirmation: ["scribe.name", "scribe.first_name", "provider.name", "shift.date", "shift.time", "site.name", "admin.name"],
   posted_shift_taken: ["scribe.name", "scribe.first_name", "picked_up_by.name", "provider.name", "shift.date", "shift.time", "site.name", "admin.name"],
   provider_weekly_preview: ["provider.name", "week.range", "week.schedule", "admin.name"],
+  provider_coverage_found: ["provider.name", "scribe.name", "shift.date", "shift.time", "site.name", "open.reason", "admin.name"],
+  provider_still_open: ["provider.name", "shift.date", "shift.time", "site.name", "open.reason", "admin.name"],
+  assigned_confirmation: ["scribe.name", "scribe.first_name", "provider.name", "shift.date", "shift.time", "site.name", "admin.name"],
+  scribe_released: ["scribe.name", "scribe.first_name", "provider.name", "shift.date", "shift.time", "site.name", "admin.name"],
 };
 
 // ---- API contract -------------------------------------------------------
@@ -248,6 +299,17 @@ export const EmailSettingsInput = z.object({
   /** Emails when a Scribe gets a shift they picked up: to them, and to the Scribe who posted it. */
   pickupEmailsOn: z.boolean(),
   reminderHour: z.number().int().min(0).max(23),
+  /** Automatic emails page. Defaults let older callers send the settings without these. */
+  providerOpenNoticesOn: z.boolean().default(true),
+  openNoticeTiming: z.enum(["right_away", "days_before"]).default("right_away"),
+  openNoticeDays: z.number().int().min(1).max(120).default(14),
+  stillOpenReminderOn: z.boolean().default(false),
+  stillOpenReminderDays: z.number().int().min(1).max(60).default(7),
+  coverageFoundOn: z.boolean().default(true),
+  assignEmailsOn: z.boolean().default(true),
+  releasedEmailsOn: z.boolean().default(true),
+  scribeEmailDays: z.number().int().min(1).max(365).default(90),
+  providerTeamCopiesOn: z.boolean().default(true),
   bookingWeekdays: z.array(z.number().int().min(0).max(6)).min(1),
   bookingStartTime: hhmm,
   bookingEndTime: hhmm,
@@ -257,6 +319,10 @@ export const EmailSettingsInput = z.object({
   bookingMinNoticeHours: z.number().int().min(0).max(168),
 });
 export type EmailSettingsInput = z.infer<typeof EmailSettingsInput>;
+/** Settings > Email's on/off switches for automatic emails. */
+export type EmailSwitch = {
+  [K in keyof EmailSettingsInput]: EmailSettingsInput[K] extends boolean ? K : never;
+}[keyof EmailSettingsInput];
 
 /** CHT9: how much each template is used: last send and sends since the start of this month. */
 export const TemplateStats = z.object({
@@ -270,9 +336,13 @@ export type TemplateStats = z.infer<typeof TemplateStats>;
  * CHT9: the Settings > Email switch that turns each automatic email on or off. Automatic emails
  * not listed here have no switch of their own (they go out when you act, e.g. a Booking Link).
  */
-export const SYSTEM_TEMPLATE_SWITCH: Partial<Record<EmailTemplateSystemKey, "providerNoticesOn" | "shiftRemindersOn" | "pickupEmailsOn">> = {
+export const SYSTEM_TEMPLATE_SWITCH: Partial<Record<EmailTemplateSystemKey, EmailSwitch>> = {
   provider_notice: "providerNoticesOn",
-  provider_unfilled: "providerNoticesOn",
+  provider_unfilled: "providerOpenNoticesOn",
+  provider_coverage_found: "coverageFoundOn",
+  provider_still_open: "stillOpenReminderOn",
+  assigned_confirmation: "assignEmailsOn",
+  scribe_released: "releasedEmailsOn",
   shift_reminder: "shiftRemindersOn",
   pickup_confirmation: "pickupEmailsOn",
   posted_shift_taken: "pickupEmailsOn",
@@ -288,7 +358,7 @@ export type EmailStatus = z.infer<typeof EmailStatus>;
 
 export const OutboxEmail = z.object({
   id: z.string(),
-  kind: z.enum(["manual", "provider_notice", "shift_reminder", "booking_invite", "pickup_email", "open_shift_digest", "segment_message", "provider_preview", "clinic_notice", "notification", "briefing", "leadership_report", "provider_pulse", "scribe_intro", "weekly_schedule"]),
+  kind: z.enum(["manual", "provider_notice", "shift_reminder", "booking_invite", "pickup_email", "open_shift_digest", "segment_message", "provider_preview", "clinic_notice", "notification", "briefing", "leadership_report", "provider_pulse", "scribe_intro", "weekly_schedule", "scribe_shift_email"]),
   toEmail: z.string(),
   toName: z.string().nullable(),
   subject: z.string(),
