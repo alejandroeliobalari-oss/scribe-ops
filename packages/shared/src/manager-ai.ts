@@ -109,6 +109,10 @@ export interface TodayView {
   /** "Wednesday, December 17". */
   dateLabel: string;
   startPage: StartPage;
+  /** The Divisions this manager looks after, for the chip row (TDY8). Empty when they have one or none. */
+  divisions: { id: string; name: string }[];
+  /** The Division Today is narrowed to (?division=), or null for all of them. */
+  division: string | null;
   callOuts: TodayRow[];
   notClockedIn: TodayRow[];
   openSoon: TodayRow[];
