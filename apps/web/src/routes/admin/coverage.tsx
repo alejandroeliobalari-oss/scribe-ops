@@ -228,7 +228,7 @@ function SwapsWaiting() {
                 {s.note && <div className="text-muted-foreground text-xs sm:col-span-3">“{s.note}”</div>}
               </div>
               <div className="flex gap-stack">
-                <Button size="sm" variant="outline" loading={a.denySwap.isPending && a.denySwap.variables === s.id} onClick={() => a.denySwap.mutate(s.id, { onSuccess: () => toast("Swap denied") })}>
+                <Button size="sm" variant="outline" loading={a.denySwap.isPending && a.denySwap.variables === s.id} onClick={() => a.denySwap.mutate(s.id, { onSuccess: () => toast("Swap denied.") })}>
                   Deny
                 </Button>
                 <Button size="sm" loading={a.approveSwap.isPending && a.approveSwap.variables === s.id} onClick={() => a.approveSwap.mutate(s.id, { onSuccess: () => toast("Swap approved. Both schedules are updated.") })}>
@@ -395,7 +395,7 @@ function Gaps({ range, onRangeChange }: { range: CoverageRangeQuery; onRangeChan
         assigning={recent.assign.isPending && recent.assign.variables?.shiftId === g.id}
         onAssign={(scribeId, name) => void recent.run(g.id, scribeId, name)}
         askingStandby={a.askStandby.isPending && a.askStandby.variables === g.id}
-        onAskStandby={() => a.askStandby.mutate(g.id, { onSuccess: (res) => toast(res.asked ? `Asked ${res.asked} on standby` : "Nobody on standby could be asked") })}
+        onAskStandby={() => a.askStandby.mutate(g.id, { onSuccess: (res) => toast(res.asked ? `Asked ${res.asked} on standby.` : "Nobody on standby could be asked.") })}
       />
     );
   };
@@ -569,10 +569,10 @@ function GapRow({
             {last
               ? `${COVERAGE_LOG_LABEL[last.kind]} ${timeAgo(last.at)}`
               : g.past
-                ? "Never announced"
+                ? "Never announced."
                 : g.openedAt
-                  ? `Open since ${timeAgo(g.openedAt)}, not announced yet`
-                  : "Not announced yet"}
+                  ? `Opened ${timeAgo(g.openedAt)}. Not announced.`
+                  : "Not announced."}
           </div>
         </div>
         {!g.past && (
@@ -661,7 +661,7 @@ function clashes(rows: DraftRow[]) {
 }
 
 function Steps({ step }: { step: 1 | 2 | 3 }) {
-  const names = ["Pick the week", "Review proposals", "Approve all or some"];
+  const names = ["Choose the week", "Review proposals", "Approve all or some"];
   return (
     <ol className="flex flex-wrap gap-x-group gap-y-inner text-sm" aria-label="Steps">
       {names.map((n, i) => (
@@ -713,7 +713,7 @@ function DraftWeek() {
                 draftJob.current = new AbortController();
                 a.autoDraft.mutate({ weekStart: week, signal: draftJob.current.signal }, {
                   onSuccess: (r) =>
-                    toast(r.proposed ? `Drafted ${plural(r.proposed, "assignment")}${r.unmatched ? `. ${r.unmatched} had nobody free.` : ""}` : r.unmatched ? "Nobody is free for that week's open shifts." : "No open shifts that week."),
+                    toast(r.proposed ? `Drafted ${plural(r.proposed, "assignment")}${r.unmatched ? `. ${r.unmatched} had nobody free.` : ""}.` : r.unmatched ? "Nobody is free for that week's open shifts." : "No open shifts that week."),
                 });
               }}
             >
@@ -756,7 +756,7 @@ function DraftWeek() {
               {flagged.size > 0 && <span className="text-warning-foreground"> {plural(flagged.size, "needs", "need")} a second look.</span>}
             </span>
             <div className="flex gap-stack">
-              <Button variant="outline" loading={a.decideDrafts.isPending && a.decideDrafts.variables?.approve === false} onClick={() => a.decideDrafts.mutate({ ids, approve: false }, { onSuccess: () => { setPicked(new Set()); toast("Discarded"); } })}>
+              <Button variant="outline" loading={a.decideDrafts.isPending && a.decideDrafts.variables?.approve === false} onClick={() => a.decideDrafts.mutate({ ids, approve: false }, { onSuccess: () => { setPicked(new Set()); toast("Draft assignments discarded."); } })}>
                 Discard {chosen.length ? "ticked" : "all"}
               </Button>
               <Button
@@ -764,7 +764,7 @@ function DraftWeek() {
                 onClick={() =>
                   a.decideDrafts.mutate(
                     { ids, approve: true },
-                    { onSuccess: (r) => { setPicked(new Set()); toast(`Assigned ${r.assigned}${r.stale ? `. ${r.stale} were filled meanwhile.` : ""}`); } },
+                    { onSuccess: (r) => { setPicked(new Set()); toast(`Assigned ${r.assigned}${r.stale ? `. ${r.stale} were filled meanwhile.` : ""}.`); } },
                   )
                 }
               >
@@ -912,7 +912,7 @@ function PairingDetail({ providerId, providerName, onBack }: { providerId: strin
   const listed = new Set((q.data ?? []).map((r) => r.scribeId));
   const others = (lookups.data?.scribes ?? []).filter((s) => s.active && !listed.has(s.id));
   const set = (scribeId: string, kind: PairPref | null, name: string) =>
-    a.setPairing.mutate({ providerId, scribeId, kind }, { onSuccess: () => toast(kind ? `${name}: ${PREF_LABEL[kind].toLowerCase()}` : `Cleared ${name}`) });
+    a.setPairing.mutate({ providerId, scribeId, kind }, { onSuccess: () => toast(kind ? `${name}: ${PREF_LABEL[kind].toLowerCase()}.` : `Cleared ${name}.`) });
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-stack">
@@ -961,7 +961,7 @@ function PairingDetail({ providerId, providerName, onBack }: { providerId: strin
                   Add a preference for another scribe
                 </Label>
                 <NativeSelect id="pair-add" value={adding} onChange={(e) => setAdding(e.target.value)} className="max-w-xs">
-                  <NativeSelectOption value="">Pick a scribe…</NativeSelectOption>
+                  <NativeSelectOption value="">Choose a scribe</NativeSelectOption>
                   {others.map((s) => (
                     <NativeSelectOption key={s.id} value={s.id}>
                       {s.name}

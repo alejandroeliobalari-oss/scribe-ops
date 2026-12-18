@@ -208,7 +208,7 @@ export function ShiftActions({
           {onFillMode && !s.postedByScribeId && s.fillMode && (
             <div className="space-y-1">
               <Label htmlFor={`fill-${s.id}`} className="text-muted-foreground text-xs font-normal">
-                How it's filled
+                Fill mode
               </Label>
               <NativeSelect id={`fill-${s.id}`} className="w-full" value={s.fillMode} disabled={fillModePending} onChange={(e) => onFillMode(e.target.value as FillMode)}>
                 {FILL_MODES.map((m) => (
@@ -234,7 +234,7 @@ export function ShiftActions({
                   if (id) onAssign(id, pickable.find((x) => x.id === id)?.name ?? "the scribe");
                 }}
               >
-                <NativeSelectOption value="">Pick a scribe…</NativeSelectOption>
+                <NativeSelectOption value="">Choose a scribe</NativeSelectOption>
                 <ScribeOptions scribes={pickable} siteId={s.siteId} />
               </NativeSelect>
             </div>
@@ -282,7 +282,7 @@ function BonusDialog({ shift: s, suggested, onClose }: { shift: ActionShift; sug
       });
     },
     onSuccess: () => {
-      toast("Saved");
+      toast("Bonus saved.");
       onClose();
     },
     onSettled: refetch,

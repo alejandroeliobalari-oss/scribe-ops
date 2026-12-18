@@ -151,33 +151,33 @@ const MESSAGES: Record<string, string> = {
   shift_over: "This shift has already ended.",
   not_found: "Not found. It may have been removed.",
   conflict: "This overlaps another shift you're on.",
-  needs: "This provider needs a scribe with a language or gender that isn't on your record. Ask your chief scribe if that's wrong.",
-  in_the_past: "Pick today or a later day.",
+  needs: "This provider needs a scribe with a language or gender that isn't on your record. Ask your Chief Scribe if that's wrong.",
+  in_the_past: "Choose today or a later day.",
   end_before_start: "The last day is before the first day.",
   not_a_leave: "A leave of absence is 30 days or more, up to a year.",
   partial_needs_one_day: "Part of a day off is for one day only.",
-  bad_times: "Pick a start time before the end time.",
-  loa_required: "Time off of 30 days or more is a leave of absence. Please complete a LOA request in Workday.",
+  bad_times: "Choose a start time before the end time.",
+  loa_required: "Time off of 30 days or more is a leave of absence. Send a leave of absence (LOA) request in Workday.",
   overlaps_time_off: "You already asked for time off on some of these days.",
   unknown_shift: "Your shifts changed. Refresh and try again.",
   claim_instead: "This shift just changed. Refresh and try again.",
   not_withdrawable: "This request can't be withdrawn anymore.",
   // Coverage rules (workstream 4)
-  already_called_out: "You already called out for that day. Your chief scribe has it.",
-  do_not_pair: "This provider's shifts go to other scribes. Ask your chief scribe if you think that's a mistake.",
+  already_called_out: "You already called out for that day. Your Chief Scribe has it.",
+  do_not_pair: "This provider's shifts go to other scribes. Ask your Chief Scribe if you think that's a mistake.",
   fair_claim_limit: "You've claimed the most bonus shifts anyone can this week, so others get a turn. Shifts in other weeks are still open to you.",
   blackout: "Time off can't be requested on those days (blackout dates). For a sudden absence today or tomorrow, it still goes through.",
   too_many: "That's the most weekly times you can add.",
   // Time card corrections (docs/adr/0018)
   already_sent: "You already sent a correction for this shift.",
   not_started: "This shift hasn't started yet.",
-  too_old: "That shift is too long ago to correct here. Ask your chief scribe.",
+  too_old: "That shift is too long ago to correct here. Ask your Chief Scribe.",
   too_long: "That's more than 18 hours. Check the times; an out time earlier than the in time counts as the next day.",
   break_too_long: "The break is longer than the time worked.",
   // Open shift and coverage tools, round two (docs/adr/0026)
   waitlist_hold: "Scribes on the waitlist have this shift for a little while. Try again soon.",
-  part_too_short: "Pick at least 2 hours, and leave at least 30 minutes on either side.",
-  part_outside_shift: "Pick hours inside the shift.",
+  part_too_short: "Choose at least 2 hours, and leave at least 30 minutes on either side.",
+  part_outside_shift: "Choose hours inside the shift.",
   part_whole_shift: "That's the whole shift. Use Request shift instead.",
   not_now: "You can say you're running late from 3 hours before the shift until it ends.",
 };
@@ -188,7 +188,7 @@ export function portalError(e: unknown): string | null {
   const phi = patientInfoMessage(e);
   if (phi) return phi;
   const code = e instanceof ApiError ? (e.body as { error?: string } | null)?.error : undefined;
-  return (code && MESSAGES[code]) ?? "Something went wrong. Try again.";
+  return (code && MESSAGES[code]) ?? "That didn't work. Check your connection and try again.";
 }
 
 /** Every English error message, so the Spanish file can be checked for gaps. */

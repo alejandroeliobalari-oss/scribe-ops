@@ -177,10 +177,10 @@ function RequestForm({ schedule }: { schedule: PortalShift[] }) {
                 ? "Leave notice sent. Finish the request in Workday; your shifts are marked Pending leave until it's approved."
                 : r.status === "approved"
                 ? r.shiftIds.length
-                  ? "Approved. Your chief scribe will find coverage."
+                  ? "Approved. Your Chief Scribe will find coverage."
                   : "Approved. You had no shifts on those days."
                 : r.status === "awaiting_chief"
-                  ? "Sent to your chief scribe. Once they approve, your shifts are posted. If they don't answer soon, you'll be asked to confirm you told them and your provider."
+                  ? "Sent to your Chief Scribe. Once they approve, your shifts are posted. If they don't answer soon, you'll be asked to confirm you told them and your provider."
                   : "Sent. Your shifts are posted: share them in the group chat to find coverage.",
             ),
           );
@@ -250,7 +250,7 @@ function RequestForm({ schedule }: { schedule: PortalShift[] }) {
               <Briefcase />
               <AlertTitle>{t("That's a leave of absence")}</AlertTitle>
               <AlertDescription>
-                <p>{t("Leaves of 30 days or more are decided in Workday. Send this notice so your chief scribe can plan, then:")}</p>
+                <p>{t("Leaves of 30 days or more are decided in Workday. Send this notice so your Chief Scribe can plan, then:")}</p>
                 <ol className="mt-1 list-decimal space-y-0.5 pl-5">
                   {(rules.data?.leaveSteps ?? "")
                     .split("\n")
@@ -259,7 +259,7 @@ function RequestForm({ schedule }: { schedule: PortalShift[] }) {
                       <li key={i}>{x}</li>
                     ))}
                 </ol>
-                <p className="mt-1">{t("Your shifts stay yours, marked Pending leave, until the leave is approved in Workday. Then your chief scribe finds coverage.")}</p>
+                <p className="mt-1">{t("Your shifts stay yours, marked Pending leave, until the leave is approved in Workday. Then your Chief Scribe finds coverage.")}</p>
               </AlertDescription>
             </Alert>
           ) : loa ? (
@@ -272,7 +272,7 @@ function RequestForm({ schedule }: { schedule: PortalShift[] }) {
               <Ban />
               <AlertTitle>{t("Blackout dates: {label}", { label: preview.data.blackout.label })}</AlertTitle>
               <AlertDescription>
-                {t("Time off can't be requested from {from} to {to}. Talk to your chief scribe if it's an emergency.", {
+                {t("Time off can't be requested from {from} to {to}. Talk to your Chief Scribe if it's an emergency.", {
                   from: day(locale, preview.data.blackout.startDate),
                   to: day(locale, preview.data.blackout.endDate),
                 })}
@@ -283,7 +283,7 @@ function RequestForm({ schedule }: { schedule: PortalShift[] }) {
               <CheckCircle2 />
               <AlertTitle>{t("Advance notice: approved right away")}</AlertTitle>
               <AlertDescription>
-                {t("It starts at least {n} months from now, so your shifts go back to your chief scribe, who finds coverage.", { n: months })}
+                {t("It starts at least {n} months from now, so your shifts go back to your Chief Scribe, who finds coverage.", { n: months })}
               </AlertDescription>
             </Alert>
           ) : kind === "call_out" ? (
@@ -291,7 +291,7 @@ function RequestForm({ schedule }: { schedule: PortalShift[] }) {
               <Siren />
               <AlertTitle>{t("Call-out")}</AlertTitle>
               <AlertDescription>
-                {t("Your chief scribe is told right away and approves it. If they don't answer in time, you confirm you told them and your provider. Then your shifts are posted as urgent and your chief scribe helps find coverage.")}
+                {t("Your Chief Scribe is told right away and approves it. If they don't answer in time, you confirm you told them and your provider. Then your shifts are posted as urgent and your Chief Scribe helps find coverage.")}
               </AlertDescription>
             </Alert>
           ) : kind === "short" ? (
@@ -448,7 +448,7 @@ function RequestCard({ r, schedule }: { r: TimeOffView; schedule: PortalShift[] 
         ) : r.shifts.length > 0 && (
           <div className="text-muted-foreground text-xs">
             {r.notice === "advance" || r.notice === "leave"
-              ? t("{done} of {total} covered by your chief scribe", { done, total: r.shifts.length })
+              ? t("{done} of {total} covered by your Chief Scribe", { done, total: r.shifts.length })
               : t("{done} of {total} covered", { done, total: r.shifts.length })}
           </div>
         )}

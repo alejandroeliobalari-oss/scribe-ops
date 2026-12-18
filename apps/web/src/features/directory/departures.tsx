@@ -43,7 +43,7 @@ export function LeavingSoonCard() {
           <CardDescription>
             {totals && totals.scribes > 0
               ? `${totals.scribes} scribe${totals.scribes === 1 ? "" : "s"} leaving in the next ${days}\u00a0days, about ${Math.round(totals.weeklyHours)} hours a week to cover.`
-              : "Scribes with a Last Day Available coming up."}
+              : "Scribes with a last day available coming up."}
           </CardDescription>
         </div>
         <ToggleGroup aria-label="Look ahead">
@@ -66,7 +66,7 @@ export function LeavingSoonCard() {
             <TableHeader>
               <TableRow>
                 <TableHead className="pl-5">Scribe</TableHead>
-                <TableHead>Last Day Available</TableHead>
+                <TableHead>Last day available</TableHead>
                 <TableHead className="text-right">Hours / week</TableHead>
                 <TableHead>Providers affected</TableHead>
               </TableRow>

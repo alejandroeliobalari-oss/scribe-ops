@@ -80,7 +80,7 @@ test("Day notes and the ops log on the calendar", async ({ page }) => {
   await page.getByRole("menuitem", { name: "Add a note" }).click();
   const dialog = page.getByRole("dialog", { name: /^Notes for / });
   await dialog.getByLabel("Note for everyone").fill("Dr. Lee in surgery in the morning");
-  await dialog.getByRole("button", { name: "Save note" }).first().click();
+  await dialog.getByRole("button", { name: "Save", exact: true }).first().click();
   await expect(page.getByText("Note saved")).toBeVisible();
   const log = dialog.getByLabel("New ops log entry");
   if (await log.count()) {

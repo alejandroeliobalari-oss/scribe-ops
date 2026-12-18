@@ -104,11 +104,11 @@ export function mappingProblems(kind: ImportKind, m: ImportMapping): string[] {
   const has = (k: string) => m[k] !== undefined && m[k] !== null;
   const out: string[] = [];
   if (kind === "employees") {
-    if (!has("name") && !(has("firstName") && has("lastName"))) out.push("Pick a Full name column, or First and Last name.");
-    if (!has("email")) out.push("Pick the Work email column: Roster matches scribes by it.");
+    if (!has("name") && !(has("firstName") && has("lastName"))) out.push("Choose a Full name column, or First and Last name.");
+    if (!has("email")) out.push("Choose the Work email column: Roster matches scribes by it.");
   } else {
     if (!has("start") || !has("end")) out.push("Pick Start and End columns.");
-    if (!has("provider")) out.push("Pick the Provider column.");
+    if (!has("provider")) out.push("Choose the provider column.");
   }
   return out;
 }

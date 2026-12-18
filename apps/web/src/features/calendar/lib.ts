@@ -75,7 +75,7 @@ export function errorMessage(e: unknown): string {
   const phi = patientInfoMessage(e);
   if (phi) return phi;
   const body = (e as { body?: { message?: string; error?: string } } | null)?.body;
-  return body?.message ?? (body?.error === "invalid_input" ? "Some fields are not valid." : "Something went wrong. Try again.");
+  return body?.message ?? (body?.error === "invalid_input" ? "Some fields are not valid." : "That didn't work. Check your connection and try again.");
 }
 
 /** "8–5", "7:30–3:30", "11–7:30" (CAL1): short times for a chip, in the Site's zone. */

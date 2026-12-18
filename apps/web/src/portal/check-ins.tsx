@@ -111,13 +111,13 @@ export function ExitSurveyCard() {
           onSubmit={(e) => {
             e.preventDefault();
             if (!reason || !recommend) return;
-            exitSurvey.mutate({ declined: false, reason, recommend, change: change.trim() || null }, { onSuccess: () => toast("Thank you. Good luck with what's next!") });
+            exitSurvey.mutate({ declined: false, reason, recommend, change: change.trim() || null }, { onSuccess: () => toast("Thank you. Good luck with what's next.") });
           }}
         >
           <div className="space-y-1">
             <Label htmlFor="exit-reason">1. What's the main reason you're leaving?</Label>
             <NativeSelect id="exit-reason" className="w-full" value={reason} onChange={(e) => setReason(e.target.value as ExitReason)}>
-              <option value="">Choose one</option>
+              <option value="">Choose a reason</option>
               {EXIT_REASONS.map((r) => (
                 <option key={r} value={r}>
                   {EXIT_REASON_LABELS[r]}

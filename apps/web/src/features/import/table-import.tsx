@@ -91,7 +91,7 @@ function ImportFlow({ kind }: { kind: ImportKind }) {
     onSuccess: (p) => {
       setDone(p);
       setPlan(null);
-      toast(kind === "employees" ? `Imported ${plural(p.counts.create, "new scribe")} and updated ${p.counts.update}` : `Imported ${plural(p.counts.create, "shift")}`);
+      toast(kind === "employees" ? `Imported ${plural(p.counts.create, "new scribe")} and updated ${p.counts.update}.` : `Imported ${plural(p.counts.create, "shift")}.`);
     },
   });
   const changes = plan ? plan.counts.create + plan.counts.update : 0;

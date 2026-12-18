@@ -36,7 +36,7 @@ export function ScheduleSettingsCard() {
             e.preventDefault();
             save.mutate(
               { weeklyHoursLimit: Number(weekly) || 40, dailyHoursLimit: daily ? Number(daily) : null },
-              { onSuccess: () => toast("Overtime limits saved") },
+              { onSuccess: () => toast("Overtime limits saved.") },
             );
           }}
         >

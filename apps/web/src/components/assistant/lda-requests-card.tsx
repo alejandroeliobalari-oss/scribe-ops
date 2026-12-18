@@ -25,13 +25,13 @@ export function LdaRequestsCard({ className }: { className?: string }) {
   return (
     <Card className={className}>
       <CardHeader>
-        <CardTitle>LDA Requests due</CardTitle>
+        <CardTitle>Last day available (LDA) requests due</CardTitle>
         <CardDescription>
           {connected ? "Sent automatically on weekday mornings." : "Gmail isn't connected, so send these by hand."}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-2 text-sm">
-        {due.isSuccess && list.length === 0 && <p className="text-muted-foreground">Nobody is due an LDA Request today.</p>}
+        {due.isSuccess && list.length === 0 && <p className="text-muted-foreground">No LDA requests due today. Scribes show up here when it's time to confirm their last day.</p>}
         <ul className="divide-y">
           {list.map((s) => (
             <li key={s.scribeId} className="flex items-center justify-between gap-stack py-1.5">
@@ -64,7 +64,7 @@ export function LdaRequestsCard({ className }: { className?: string }) {
             variant="outline"
             onClick={async () => {
               await navigator.clipboard.writeText(emails.join(", "));
-              toast(`Copied ${emails.length} emails`);
+              toast(`Copied ${emails.length} emails.`);
             }}
           >
             <Copy /> Copy all {emails.length} emails

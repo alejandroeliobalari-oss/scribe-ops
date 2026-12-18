@@ -48,7 +48,7 @@ export function PortalSettingsCard() {
           className="space-y-5"
           onSubmit={(e) => {
             e.preventDefault();
-            saveSettings.mutate(s, { onSuccess: () => toast("Scribe portal settings saved"), onError: (err) => toast(adminError(err)) });
+            saveSettings.mutate(s, { onSuccess: () => toast("Scribe portal settings saved."), onError: (err) => toast(adminError(err)) });
           }}
         >
           <fieldset className="space-y-3">

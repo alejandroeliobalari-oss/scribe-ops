@@ -33,7 +33,7 @@ export function WhatsAppImport({ initialText = "", onDone }: { initialText?: str
     onSuccess: (r) => {
       setResult(r);
       if (r.created.length) {
-        toast(r.created.length === 1 ? "1 task added" : `${r.created.length} tasks added`);
+        toast(r.created.length === 1 ? "1 task added." : `${r.created.length} tasks added.`);
         setText("");
         setFrom("");
       }

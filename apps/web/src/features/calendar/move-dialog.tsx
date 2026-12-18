@@ -49,7 +49,7 @@ export function MoveDialog({ state, onClose, onDone }: { state: MoveDialogState;
   const copy = state.mode === "copy";
   const from = toLocalFields(s, s.siteTimezone).date;
   const submit = async () => {
-    if (!date) return setError("Pick a date.");
+    if (!date) return setError("Choose a date.");
     if (!copy && date === from) return onClose();
     setBusy(true);
     setError(null);

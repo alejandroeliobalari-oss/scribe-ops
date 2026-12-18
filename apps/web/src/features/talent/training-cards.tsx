@@ -43,7 +43,7 @@ export function SignoffForm({ s, onDone, path }: { s: SignoffView; onDone?: () =
       className="space-y-2"
       onSubmit={(e) => {
         e.preventDefault();
-        save.mutate(undefined, { onSuccess: () => (toast("Signed off"), onDone?.()), onError: (err) => toast(errText(err)) });
+        save.mutate(undefined, { onSuccess: () => (toast("Signed off."), onDone?.()), onError: (err) => toast(errText(err)) });
       }}
     >
       <fieldset className="space-y-1.5">
@@ -113,7 +113,7 @@ export function SignoffsCard() {
                     size="sm"
                     disabled={setSolo.isPending}
                     onClick={() =>
-                      setSolo.mutate({ id: t.scribeId, soloFrom: t.suggestedSoloFrom! }, { onSuccess: () => toast(`${t.name} goes solo ${formatDay(t.suggestedSoloFrom!)}`), onError: (e) => toast(errText(e)) })
+                      setSolo.mutate({ id: t.scribeId, soloFrom: t.suggestedSoloFrom! }, { onSuccess: () => toast(`${t.name} goes solo ${formatDay(t.suggestedSoloFrom!)}.`), onError: (e) => toast(errText(e)) })
                     }
                   >
                     Set solo {formatDay(t.suggestedSoloFrom)}
@@ -228,7 +228,7 @@ export function TrainersCard() {
           className="grid gap-group"
           onSubmit={(e) => {
             e.preventDefault();
-            add.mutate(undefined, { onSuccess: () => (setScribeId(""), setDays([]), setMax(1), setAdding(false), toast("Trainer saved")), onError: (err) => toast(errText(err)) });
+            add.mutate(undefined, { onSuccess: () => (setScribeId(""), setDays([]), setMax(1), setAdding(false), toast("Trainer saved.")), onError: (err) => toast(errText(err)) });
           }}
         >
           <DialogHeader>
@@ -239,7 +239,7 @@ export function TrainersCard() {
             <div className="min-w-48 flex-1 space-y-1">
               <Label htmlFor="new-trainer">Scribe</Label>
               <NativeSelect id="new-trainer" value={scribeId} onChange={(e) => setScribeId(e.target.value)}>
-                <option value="">Choose…</option>
+                <option value="">Choose a scribe</option>
                 {(lookups.data?.scribes ?? [])
                   .filter((s) => s.active && !ids.has(s.id))
                   .map((s) => (
@@ -384,7 +384,7 @@ export function SkillsMatrixCard() {
         ) : q.isError ? (
           <QueryError message="Couldn't load the matrix." onRetry={() => q.refetch()} />
         ) : !q.data.rows.length || !columns.length ? (
-          <EmptyState icon={Grid3x3} title="Nothing to show" />
+          <EmptyState icon={Grid3x3} title="No trainees or sites to show">Trainees and the sites they train at show up here.</EmptyState>
         ) : (
           <>
             {/* Phones: one site or provider at a time, as a list (UI audit round 2: no sideways tables). */}

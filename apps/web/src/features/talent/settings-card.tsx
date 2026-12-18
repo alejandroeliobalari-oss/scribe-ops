@@ -62,18 +62,18 @@ export function PeopleSettingsSection() {
       <Card>
         <CardHeader>
           <CardTitle>Quality, hiring and training</CardTitle>
-          <CardDescription>How QAA Eval scores work, the numbers behind the hiring planner, and what trainers tick after each training shift.</CardDescription>
+          <CardDescription>How quality assurance audit (QAA) eval scores work, the numbers behind the hiring planner, and what trainers tick after each training shift.</CardDescription>
         </CardHeader>
         <CardContent>
           <form
             className="space-y-5"
             onSubmit={(e) => {
               e.preventDefault();
-              save.mutate(undefined, { onSuccess: () => toast("People settings saved"), onError: (err) => toast(errText(err)) });
+              save.mutate(undefined, { onSuccess: () => toast("People settings saved."), onError: (err) => toast(errText(err)) });
             }}
           >
             <fieldset className="flex flex-wrap gap-group">
-              <legend className="mb-2 text-sm font-medium">QAA Eval scores (optional)</legend>
+              <legend className="mb-2 text-sm font-medium">QAA eval scores (optional)</legend>
               <div className="space-y-1">
                 <Label htmlFor="ps-scale">Score as</Label>
                 <NativeSelect
@@ -118,7 +118,7 @@ export function PeopleSettingsSection() {
                 min={1}
                 max={36}
                 onChange={(n) => set("cleanupMonths", n)}
-                hint="Counted from the Last Day Available. Shifts, hours and attendance are kept."
+                hint="Counted from the last day available. Shifts, hours and attendance are kept."
               />
             </fieldset>
             <Button type="submit" disabled={save.isPending}>
@@ -143,7 +143,7 @@ function CleanupCard() {
     <Card>
       <CardHeader>
         <CardTitle>Departed scribe data</CardTitle>
-        <CardDescription>Every night, Roster removes the phone and personal email of scribes whose Last Day Available was more than {months} months ago.</CardDescription>
+        <CardDescription>Every night, Roster removes the phone and personal email of scribes whose last day available was more than {months} months ago.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         {due.length > 0 ? (
@@ -152,13 +152,13 @@ function CleanupCard() {
               Due now: {due.map((d) => d.name).join(", ")}.
             </p>
             {canRun && (
-              <Button size="sm" variant="outline" disabled={run.isPending} onClick={() => run.mutate(undefined, { onSuccess: (r) => toast(`Removed personal details for ${r.removed}`), onError: (e) => toast(errText(e)) })}>
+              <Button size="sm" variant="outline" disabled={run.isPending} onClick={() => run.mutate(undefined, { onSuccess: (r) => toast(`Removed personal details for ${r.removed}.`), onError: (e) => toast(errText(e)) })}>
                 Remove now
               </Button>
             )}
           </div>
         ) : (
-          <p className="text-muted-foreground">Nothing due right now.</p>
+          <p className="text-muted-foreground">No requirements due right now.</p>
         )}
         {upcoming.length > 0 && (
           <p className="text-muted-foreground">

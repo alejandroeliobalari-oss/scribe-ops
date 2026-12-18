@@ -45,7 +45,7 @@ export function MessagingSettingsCard() {
   const save = useMutation({
     mutationFn: (s: MessagingSettings) => api("/api/messages/settings", { method: "PUT", body: JSON.stringify(s) }),
     onSuccess: () => {
-      toast("Messaging settings saved");
+      toast("Messaging settings saved.");
       qc.invalidateQueries({ queryKey: ["messaging"] });
     },
     onError: () => toast("Couldn't save. Try again.", "error"),
@@ -65,7 +65,7 @@ export function MessagingSettingsCard() {
       <CardContent className="space-y-5">
         <Row id="ms-push" title="Phone notifications" control={<Badge variant={info.pushConfigured ? "success" : "secondary"}>{info.pushConfigured ? "Ready" : "Not set up"}</Badge>}>
           {info.pushConfigured
-            ? "Managers and scribes can turn them on from the bell, on Android, desktop, and iPhone with Roster on the Home Screen."
+            ? "Managers and scribes can turn them on from the bell, on Android, desktop, and iPhone with Roster on the home screen."
             : "Needs the VAPID keys set as Worker secrets (see the deploy notes) before anyone can turn them on."}
           {/* STG9: see what a notification looks like where you get yours. */}
           <div className="mt-2">
@@ -129,7 +129,7 @@ export function MessagingSettingsCard() {
           title="WhatsApp Business number"
           control={<Switch checked={v.whatsappNumberOn} onCheckedChange={(x) => set({ whatsappNumberOn: x })} disabled={!info.whatsappConfigured && !v.whatsappNumberOn} aria-labelledby="ms-wa" />}
         >
-          Scribes message a dedicated number one to one and their shift requests become Tasks, without you sharing anything.
+          Scribes message a dedicated number one to one and their shift requests become tasks, without you sharing anything.
           {info.whatsappConfigured ? (
             <p className="mt-1 text-xs">
               Webhook URL for the Meta app: <code className="font-mono">{info.whatsappWebhookUrl}</code>

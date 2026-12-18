@@ -38,8 +38,8 @@ export const ClosureInput = z
     affected: z.enum(["cancel", "keep"]).default("cancel"),
   })
   .refine((c) => c.endDate >= c.startDate, { message: "The last day must be on or after the first day.", path: ["endDate"] })
-  .refine((c) => c.kind !== "site_closure" || !!c.siteId, { message: "Pick the site that is closed.", path: ["siteId"] })
-  .refine((c) => c.kind !== "provider_out" || !!c.providerId, { message: "Pick the provider who is out.", path: ["providerId"] })
+  .refine((c) => c.kind !== "site_closure" || !!c.siteId, { message: "Choose the site that is closed.", path: ["siteId"] })
+  .refine((c) => c.kind !== "provider_out" || !!c.providerId, { message: "Choose the provider who is out.", path: ["providerId"] })
   .refine((c) => addDays(c.startDate, 366) > c.endDate, { message: "A closure can be at most a year long.", path: ["endDate"] });
 export type ClosureInput = z.input<typeof ClosureInput>;
 

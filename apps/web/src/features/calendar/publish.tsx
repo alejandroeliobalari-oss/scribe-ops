@@ -197,7 +197,7 @@ function TravelSetting() {
   }, [q.data]);
   const save = useMutation({
     mutationFn: () => api("/api/calendar/travel", { method: "PUT", body: JSON.stringify({ travelMinutes: minutes ? Number(minutes) : null }) }),
-    onSuccess: () => toast(minutes ? `Travel warnings at under ${minutes} minutes` : "Travel warnings off"),
+    onSuccess: () => toast(minutes ? `Travel warnings at under ${minutes} minutes.` : "Travel warnings off."),
     onError: (e) => toast(errorMessage(e), "error"),
   });
   return (

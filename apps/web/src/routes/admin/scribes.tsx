@@ -132,7 +132,7 @@ export function ScribesPage() {
     try {
       await patch(`/api/directory/scribes/${s.id}`, body);
       await qc.invalidateQueries({ queryKey: liveKey("scribe") });
-      toast(`${s.name}: ${what} saved`);
+      toast(`${s.name}: ${what} saved.`);
     } catch (e) {
       toast(errorMessage(e));
       throw e;
@@ -197,16 +197,16 @@ export function ScribesPage() {
       id: "lda",
       header: "LDA",
       className: "whitespace-nowrap",
-      cardLabel: "Last Day Available",
+      cardLabel: "Last day available",
       sortValue: (s) => s.lastDayAvailable,
       cell: (s) => (
         <InlineEdit
-          label={`Last Day Available for ${s.name}`}
+          label={`Last day available for ${s.name}`}
           type="date"
           value={s.lastDayAvailable ?? ""}
           disabled={!canEditScribe(s.divisionIds)}
           display={s.lastDayAvailable ? <LdaBadge lastDayAvailable={s.lastDayAvailable} /> : <span className="text-muted-foreground">None set</span>}
-          onSave={(v) => quickSave(s, { lastDayAvailable: v || null }, "Last Day Available")}
+          onSave={(v) => quickSave(s, { lastDayAvailable: v || null }, "Last day available")}
         />
       ),
     },
@@ -231,7 +231,7 @@ export function ScribesPage() {
     },
     {
       id: "sites",
-      header: "Site Training",
+      header: "Site training",
       priority: 2,
       sortValue: (s) => sitesOf(s).join(", "),
       cell: (s) => <SiteChips names={sitesOf(s)} />,
@@ -275,8 +275,8 @@ export function ScribesPage() {
         title="Scribes"
         description={
           canAdd
-            ? "Contact details, Last Day Available and Site Training. Scribes see names and phone numbers only, in their portal."
-            : "Every scribe, in every division. You edit the scribes in your divisions; for anyone else, edit them and send the change to their chief scribe."
+            ? "Find and edit scribes: contact details, last day available (LDA) and site training."
+            : "Edit the scribes in your divisions. For anyone else, make the edit and Roster sends it to their Chief Scribe."
         }
         actions={
           <div className="flex flex-wrap gap-stack">
@@ -290,8 +290,8 @@ export function ScribesPage() {
                 { id: "personalEmail", label: "Personal email", value: (s) => s.personalEmail, defaultOn: false },
                 { id: "phone", label: "Phone", value: (s) => s.phone },
                 { id: "divisions", label: "Divisions", value: (s) => divisionsOf(s).join(", ") },
-                { id: "sites", label: "Site Training", value: (s) => sitesOf(s).join(", ") },
-                { id: "lda", label: "Last Day Available", value: (s) => s.lastDayAvailable },
+                { id: "sites", label: "Site training", value: (s) => sitesOf(s).join(", ") },
+                { id: "lda", label: "Last day available", value: (s) => s.lastDayAvailable },
                 { id: "start", label: "Start date", value: (s) => s.startDate, defaultOn: false },
                 { id: "solo", label: "Solo from", value: (s) => s.soloFrom, defaultOn: false },
                 { id: "languages", label: "Languages", value: (s) => s.languages.join(", "), defaultOn: false },
@@ -311,9 +311,9 @@ export function ScribesPage() {
       {!!inbox.data?.length && (
         <Alert>
           <AlertDescription className="flex flex-wrap items-center justify-between gap-stack">
-            <span>{inbox.data.length === 1 ? "1 change request is" : `${inbox.data.length} change requests are`} waiting for you.</span>
+            <span>{inbox.data.length === 1 ? "1 profile change is" : `${inbox.data.length} profile changes are`} waiting for you.</span>
             <Button size="sm" variant="outline" asChild>
-              <Link to="/change-requests">Review</Link>
+              <Link to="/change-requests">Open profile changes</Link>
             </Button>
           </AlertDescription>
         </Alert>
@@ -364,7 +364,7 @@ export function ScribesPage() {
           current={filters}
           canSave={anyFilter}
           onApply={(f) => setFilters(JSON.stringify(f) === JSON.stringify(filters) ? NO_FILTERS : f)}
-          onSave={(name) => (saved.save(name, filters), toast(`View “${name}” saved on this device`))}
+          onSave={(name) => (saved.save(name, filters), toast(`View “${name}” saved on this device.`))}
           onRemove={saved.remove}
         />
       </div>

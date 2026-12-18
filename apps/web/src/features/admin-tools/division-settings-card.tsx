@@ -41,14 +41,14 @@ function DivisionSettingsInner() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Settings by Division</CardTitle>
+        <CardTitle>Settings by division</CardTitle>
         <CardDescription>
-          Leave a box empty to use the org setting. Overtime warnings use the limits of the shift's provider's Division; the WhatsApp group is shown when you announce that Division's open shifts.
+          Leave a box empty to use the org setting. Overtime warnings use the limits of the shift's provider's division; the WhatsApp group is shown when you announce that division's open shifts.
         </CardDescription>
       </CardHeader>
       <CardContent className="px-0">
         {!q.data || !org.data ? null : rows.length === 0 ? (
-          <p className="px-5 text-sm">No Divisions yet.</p>
+          <p className="px-5 text-sm">No divisions yet.</p>
         ) : (
           <form
             onSubmit={async (e) => {
@@ -59,7 +59,7 @@ function DivisionSettingsInner() {
                   const v = drafts[d.divisionId]!;
                   await save.mutateAsync({ divisionId: d.divisionId, weeklyHoursLimit: v.weekly ? Number(v.weekly) : null, dailyHoursLimit: v.daily ? Number(v.daily) : null, announcementGroup: v.group.trim() || null });
                 }
-                toast(changed.length === 1 ? `${changed[0]!.name} saved` : `${changed.length} Divisions saved`);
+                toast(changed.length === 1 ? `${changed[0]!.name} saved.` : `${changed.length} divisions saved.`);
               } catch (err) {
                 setError(errorMessage(err));
               }
@@ -100,7 +100,7 @@ function DivisionSettingsInner() {
                 Save
               </Button>
               <span className="text-muted-foreground text-xs">
-                Org setting: {org.data.weeklyHoursLimit} h a week{org.data.dailyHoursLimit ? `, ${org.data.dailyHoursLimit} h a day` : ", no daily limit"}.
+                Organization setting: {org.data.weeklyHoursLimit}&nbsp;hours a week{org.data.dailyHoursLimit ? `, ${org.data.dailyHoursLimit}\u00a0hours a day` : ", no daily limit"}.
               </span>
               {error && (
                 <p role="alert" className="text-destructive w-full text-sm">

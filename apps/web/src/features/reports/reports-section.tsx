@@ -50,7 +50,7 @@ export function DivisionsCard({ r }: { r: ReportsSummary | undefined }) {
   return (
     <ChartCard
       title="Divisions side by side"
-      description={`Fill rate, call-outs${attendance ? ", lateness" : ""} and overtime for each Division in this range.`}
+      description={`Fill rate, call-outs${attendance ? ", lateness" : ""} and overtime for each division in this range.`}
       info="Fill rate is covered shifts out of all shifts that weren't cancelled. Call-outs per 100 counts call-outs for every 100 covered shifts. Overtime is hours scheduled past each scribe's weekly limit."
       flush
       table={
@@ -65,7 +65,7 @@ export function DivisionsCard({ r }: { r: ReportsSummary | undefined }) {
       {!r ? (
         <Skeleton className="mx-5 mb-5 h-24" />
       ) : r.divisions.length === 0 ? (
-        <p className="px-5 pb-5 text-sm">No Divisions yet. Add them in Settings, under Team.</p>
+        <p className="px-5 pb-5 text-sm">No divisions yet. Add them in Settings, under Team.</p>
       ) : (
         <Table scrollLabel="Divisions side by side table">
           <TableHeader>
@@ -240,7 +240,7 @@ export function SpendCard({ r }: { r: ReportsSummary | undefined }) {
   return (
     <ChartCard
       title="Overtime and incentive spend"
-      description={r ? `Hours scheduled past the ${r.weeklyHoursLimit}\u00a0h weekly limit, and Shift Incentives on covered shifts, by month.` : "By month."}
+      description={r ? `Hours scheduled past the ${r.weeklyHoursLimit}-hour weekly limit, and shift incentives on covered shifts, by month.` : "By month."}
       info="Overtime counts scheduled hours past each scribe's weekly limit. Incentives add up the bonus on every covered shift that had one."
       flush
       table={r && (() => ({ title: "Overtime and incentive spend", columns: ["Month", "Overtime hours", "Incentives ($)", "Incentive shifts"], rows: r.spend.map((m) => [monthLabel(m.month), m.overtimeHours, m.incentiveCents / 100, m.incentiveShifts]) }))}
@@ -284,7 +284,7 @@ export function HeadcountCard({ r }: { r: ReportsSummary | undefined }) {
     <ChartCard
       title="Headcount and turnover"
       description="Active scribes at each month's end, with hires and departures."
-      info="Active means not departed on the month's last day. Left counts scribes whose Last Day Available fell in the month."
+      info="Active means not departed on the month's last day. Left counts scribes whose last day available fell in the month."
       flush
       table={r && (() => ({ title: "Headcount and turnover", columns: ["Month", "Active", "Hired", "Left"], rows: r.headcount.map((m) => [monthLabel(m.month), m.active, m.hires, m.departures]) }))}
     >
@@ -327,8 +327,8 @@ export function roiText(roi: RoiSummary): string {
   if (!roi.since) return "Roster hasn't automated anything yet.";
   const last = roi.months.at(-1);
   return [
-    `Since ${roi.since}, Roster's automation saved about ${roi.totalHours} hours of admin work (${roi.perWeek}\u00a0h a week on average) that would otherwise be done by hand in Humanity, email and WhatsApp.`,
-    last ? `Last month counted: ${last.hours}\u00a0h over ${last.actions} automated actions.` : "",
+    `Since ${roi.since}, Roster's automation saved about ${roi.totalHours} hours of admin work (${roi.perWeek}\u00a0hours a week on average) that would otherwise be done by hand in Humanity, email and WhatsApp.`,
+    last ? `Last month: ${last.hours}\u00a0hours saved over ${last.actions} automated actions.` : "",
     "Estimate: each automated email, reminder, announcement or approved suggestion counts the minutes it takes by hand.",
   ]
     .filter(Boolean)
@@ -348,7 +348,7 @@ export function RoiCard() {
       table={roi && (() => ({ title: "Hours saved by month", columns: ["Month", "Hours saved", "Automated actions"], rows: roi.months.map((m) => [monthLabel(m.month), m.hours, m.actions]) }))}
       actions={
         roi && (
-          <Button variant="outline" size="sm" onClick={() => navigator.clipboard.writeText(roiText(roi)).then(() => toast("Summary copied"))}>
+          <Button variant="outline" size="sm" onClick={() => navigator.clipboard.writeText(roiText(roi)).then(() => toast("Summary copied."))}>
             <Copy /> Copy summary
           </Button>
         )

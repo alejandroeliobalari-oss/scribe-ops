@@ -266,7 +266,7 @@ function ProviderDatesCard({ lookups }: { lookups: CalendarLookups }) {
             <div className="grid gap-inner">
               <Label htmlFor="pd-provider">Provider</Label>
               <NativeSelect id="pd-provider" className="w-full" value={providerId} onChange={(e) => pickProvider(e.target.value)}>
-                <NativeSelectOption value="">Pick a provider</NativeSelectOption>
+                <NativeSelectOption value="">Choose a provider</NativeSelectOption>
                 {lookups.providers.map((p) => <NativeSelectOption key={p.id} value={p.id}>{p.name}</NativeSelectOption>)}
               </NativeSelect>
             </div>
@@ -281,7 +281,7 @@ function ProviderDatesCard({ lookups }: { lookups: CalendarLookups }) {
               </div>
             </div>
             <div className="flex justify-end">
-              <Button type="submit" variant="outline" size="sm" disabled={!providerId} loading={save.isPending}>Save dates</Button>
+              <Button type="submit" variant="outline" size="sm" disabled={!providerId} loading={save.isPending}>Save</Button>
             </div>
           </form>
         )}

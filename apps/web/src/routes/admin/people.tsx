@@ -48,7 +48,7 @@ export function PeoplePage() {
   const dueCount = req.data?.due.filter((d) => d.state !== "missing").length ?? 0;
   return (
     <div className="space-y-4">
-      <PageHeader title="Onboarding and people" description="New scribes from offer to solo, who is leaving, badges and trainings that expire, who to hire, chart quality and coaching." />
+      <PageHeader title="Onboarding and people" description="Move new scribes from offer to solo, and keep track of who is leaving, expiring badges and trainings, hiring, chart quality and coaching." />
       <PageTabs
         label="People sections"
         value={tab}
@@ -144,7 +144,7 @@ function BoardColumns({ cards }: { cards: OnboardingCard[] }) {
               const id = e.dataTransfer.getData("text/x-roster-scribe");
               const card = cards.find((c) => c.scribeId === id);
               if (!card || card.stage === stage) return;
-              move.mutate({ scribeId: id, stage }, { onSuccess: () => toast(`${card.name} moved to ${ONBOARDING_STAGE_LABELS[stage]}`), onError: (err) => toast(errText(err)) });
+              move.mutate({ scribeId: id, stage }, { onSuccess: () => toast(`${card.name} moved to ${ONBOARDING_STAGE_LABELS[stage]}.`), onError: (err) => toast(errText(err)) });
             }}
             className={cn("bg-muted/40 min-h-24 space-y-2 rounded-card p-2 transition-colors", over === stage && "selected")}
           >
@@ -227,7 +227,7 @@ function RequirementsDue() {
       </p>
       {!due.length ? (
         <Card>
-          <EmptyState icon={BadgeCheck} title="Everyone is up to date" />
+          <EmptyState icon={BadgeCheck} title="No requirements due">Badges, trainings and documents show up here before they expire.</EmptyState>
         </Card>
       ) : (
         <Card className="py-0">
@@ -264,8 +264,8 @@ function Offboarding() {
   if (!q.data?.length)
     return (
       <Card>
-        <EmptyState icon={LogOut} title="Nobody is leaving">
-          A checklist starts here when a scribe's Last Day Available is confirmed.
+        <EmptyState icon={LogOut} title="No departures">
+          A checklist starts here when a scribe's last day available is confirmed.
         </EmptyState>
       </Card>
     );
@@ -341,7 +341,7 @@ function Retention() {
       <p className="text-sm">Hours dropping and more dropped shifts, time off or call-outs often come before a resignation. A check-in now can help.</p>
       {!q.data?.length ? (
         <Card>
-          <EmptyState icon={BadgeCheck} title="Nobody stands out right now" />
+          <EmptyState icon={BadgeCheck} title="No scribes to check in with">Scribes whose hours drop or who drop more shifts show up here.</EmptyState>
         </Card>
       ) : (
         <div className="space-y-2">

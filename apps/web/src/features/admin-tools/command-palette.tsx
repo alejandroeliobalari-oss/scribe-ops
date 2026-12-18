@@ -205,7 +205,7 @@ export function CommandPalette({
   const addTask = (title: string) => {
     close();
     post("/api/tasks", { title })
-      .then(() => toast(`Task added: ${title}`, { action: { label: "View", onClick: () => navigate("/tasks") } }))
+      .then(() => toast(`Task added: ${title}.`, { action: { label: "View", onClick: () => navigate("/tasks") } }))
       .catch((e: unknown) => {
         const b = e instanceof ApiError ? (e.body as { message?: string } | null) : null;
         toast(b?.message ?? "Couldn't add the task. Try again.", "error");

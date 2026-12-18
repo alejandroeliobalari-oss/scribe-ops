@@ -75,7 +75,7 @@ export const NOTIFICATION_KIND_LABELS: Partial<Record<NotificationKind, string>>
   time_off_requested: "Time-off requests",
   coverage_needed: "Coverage needed",
   suggestions_ready: "Assistant suggestions",
-  change_requested: "Change Requests",
+  change_requested: "Change requests",
   scribe_change_requested: "Scribe change requests to approve",
   scribe_change_decided: "Scribe change request decisions",
   meeting_booked: "Intro meetings booked",

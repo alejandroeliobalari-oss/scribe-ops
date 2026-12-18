@@ -47,7 +47,7 @@ export function TemplatesPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Templates" description="Emails you reuse, and the wording of the ones Roster sends on its own. Edit any of them." />
+      <PageHeader title="Templates" description="Write emails you reuse, and change the wording of the ones Roster sends on its own." />
       <GoogleStatusBanner />
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList>
@@ -193,7 +193,7 @@ function TemplateForm({
     mutationFn: () => patch<EmailTemplate>(`/api/email/templates/${template.id}`, { name, subject, body }),
     onSuccess: () => {
       draft.clear();
-      toast("Template saved");
+      toast("Template saved.");
     },
   });
   const duplicate = useMutation({
@@ -338,7 +338,7 @@ function TemplateForm({
                 variant="ghost"
                 className="text-destructive"
                 onClick={async () =>
-                  (await confirm({ title: `Delete “${template.name}”?`, confirmLabel: "Delete template", destructive: true })) && remove.mutate()
+                  (await confirm({ title: `Delete “${template.name}”?`, description: "Nobody can send it again. Emails already sent aren't affected. This can't be undone.", confirmLabel: "Delete template", destructive: true })) && remove.mutate()
                 }
                 loading={remove.isPending}
               >

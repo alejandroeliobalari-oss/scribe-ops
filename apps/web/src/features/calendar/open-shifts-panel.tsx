@@ -2,14 +2,14 @@
  * Open shifts beside the Calendar, so a manager sees the schedule and what still needs a scribe
  * at once. Lists the same shifts as the Open Shifts board (no scribe, or posted for pickup),
  * narrowed to the calendar's dates and site/provider filters, with the quick fill actions:
- * assign a scribe, Suggest (Smart Assign), and approve or decline Shift Requests. Hovering or
+ * assign a scribe, Suggest (Smart assign), and approve or decline Shift Requests. Hovering or
  * focusing a row highlights its shift on the calendar; "Show" jumps the calendar to it.
  * Announcing, Fill Mode, bonuses and older drop requests stay on the full board.
  */
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { CheckCircle2, ChevronDown, ChevronRight, Crosshair, ExternalLink, Megaphone, UserCheck, X } from "lucide-react";
-import { FILL_MODE_LABEL, type CalendarLookups, type OpenShiftView, type ShiftRequestView } from "@scribe-ops/shared";
+import { FILL_MODE_HINT, FILL_MODE_LABEL, type CalendarLookups, type OpenShiftView, type ShiftRequestView } from "@scribe-ops/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -142,7 +142,7 @@ export function OpenShiftsPanel({
         {open.data && list.length === 0 && (
           <div className="flex flex-col items-center gap-inner px-4 py-8 text-center">
             <CheckCircle2 className="text-success size-6" aria-hidden />
-            <p className="text-sm font-medium">{scope === "view" ? "Nothing open on these dates" : "Every shift has a scribe"}</p>
+            <p className="text-sm font-medium">{scope === "view" ? "No open shifts on these dates" : "Every shift has a scribe"}</p>
             {scope === "view" && matching.length > 0 && (
               <Button variant="link" size="sm" className="h-auto p-0" onClick={() => onScope("all")}>
                 See {matching.length} later {matching.length === 1 ? "shift" : "shifts"}
@@ -230,8 +230,8 @@ function PanelRow({
         {s.postedBy ? (
           <Badge variant="info">{s.forTimeOff ? `Time off for ${s.postedBy.name}` : `Posted by ${s.postedBy.name}`}</Badge>
         ) : (
-          <Badge variant="outline" title="Fill Mode: change it on the full board">
-            {s.fillMode === "request" ? "Scribes request it" : FILL_MODE_LABEL[s.fillMode]}
+          <Badge variant="outline" title={`${FILL_MODE_HINT[s.fillMode]} Change the fill mode on Open shifts.`}>
+            {FILL_MODE_LABEL[s.fillMode]}
           </Badge>
         )}
         {s.coverageOwner && (
@@ -250,10 +250,10 @@ function PanelRow({
           onChange={(e) => {
             const scribeId = e.target.value;
             const name = scribes.find((x) => x.id === scribeId)?.name ?? "the scribe";
-            if (scribeId) actions.assign.mutate({ shiftId: s.id, scribeId }, { onSuccess: () => toast(`Assigned to ${name}`) });
+            if (scribeId) actions.assign.mutate({ shiftId: s.id, scribeId }, { onSuccess: () => toast(`Assigned to ${name}.`) });
           }}
         >
-          <NativeSelectOption value="">Assign scribe…</NativeSelectOption>
+          <NativeSelectOption value="">Choose a scribe</NativeSelectOption>
           <ScribeOptions scribes={scribes.filter((x) => x.id !== s.postedBy?.scribeId)} siteId={s.siteId} />
         </NativeSelect>
         <SmartAssignButton shiftId={s.id} title={title} />
@@ -270,7 +270,7 @@ function PanelRow({
             {requests.length} {requests.length === 1 ? "request" : "requests"}
           </button>
           {expanded && (
-            <ul className="mt-1 space-y-1" aria-label="Shift Requests">
+            <ul className="mt-1 space-y-1" aria-label="Shift requests">
               {requests.map((r) => (
                 <li key={r.id} className="bg-muted/50 rounded-control px-2 py-1.5 text-xs">
                   <div className="flex items-center gap-inner">
@@ -288,7 +288,7 @@ function PanelRow({
                       size="sm"
                       className="h-7 px-2 text-xs"
                       loading={actions.approveRequest.isPending && actions.approveRequest.variables === r.id}
-                      onClick={() => actions.approveRequest.mutate(r.id, { onSuccess: () => toast(`Assigned to ${r.scribeName}`) })}
+                      onClick={() => actions.approveRequest.mutate(r.id, { onSuccess: () => toast(`Assigned to ${r.scribeName}.`) })}
                     >
                       Assign
                     </Button>

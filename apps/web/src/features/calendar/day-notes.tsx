@@ -135,7 +135,7 @@ function NoteEditor({ day, divisionId, title, note, canWrite, readOnlyHint }: { 
   const id = `dn-${divisionId || "all"}`;
   const save = useMutation({
     mutationFn: () => api("/api/planning/day-notes", { method: "PUT", body: JSON.stringify({ date: day, divisionId, body: body.trim() }) }),
-    onSuccess: () => toast(body.trim() ? "Note saved" : "Note removed"),
+    onSuccess: () => toast(body.trim() ? "Note saved." : "Note removed."),
     onError: (e) => toast(errorMessage(e), "error"),
   });
   if (!canWrite) {
@@ -161,7 +161,7 @@ function NoteEditor({ day, divisionId, title, note, canWrite, readOnlyHint }: { 
       <Textarea id={id} rows={2} maxLength={DAY_NOTE_MAX} value={body} placeholder="e.g. Dr. Lee in surgery in the morning; clinic starts at 1 PM" onChange={(e) => setBody(e.target.value)} />
       <div className="flex items-center justify-between gap-stack">
         <span className="text-muted-foreground text-xs">{note ? `Last saved by ${note.authorName}` : ""}</span>
-        <Button type="submit" size="sm" variant="outline" disabled={!changed} loading={save.isPending}>{body.trim() || !note ? "Save note" : "Remove note"}</Button>
+        <Button type="submit" size="sm" variant="outline" disabled={!changed} loading={save.isPending}>{body.trim() || !note ? "Save" : "Remove note"}</Button>
       </div>
     </form>
   );
@@ -201,7 +201,7 @@ function OpsLog({ day, division, entries }: { day: string; division: { id: strin
           ))}
         </ol>
       ) : (
-        <p className="text-sm">Nothing logged for {division.name} yet.</p>
+        <p className="text-sm">No log entries for {division.name} yet.</p>
       )}
       {division.canWrite && (
         <form

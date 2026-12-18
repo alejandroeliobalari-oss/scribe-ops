@@ -63,7 +63,7 @@ export function PhotoSection() {
             setProblem(null);
             try {
               const dataUrl = await resizePhoto(file);
-              photo.mutate(dataUrl, { onSuccess: () => toast("Photo saved"), onError: (err) => setProblem(hubError(err)) });
+              photo.mutate(dataUrl, { onSuccess: () => toast("Photo saved."), onError: (err) => setProblem(hubError(err)) });
             } catch {
               setProblem("Couldn't read that picture. Try a JPEG or PNG photo.");
             }
@@ -74,7 +74,7 @@ export function PhotoSection() {
             <Camera /> {q.data?.photoUrl ? "Change photo" : "Add a photo"}
           </Button>
           {q.data?.photoUrl && (
-            <Button size="sm" variant="ghost" loading={removePhoto.isPending} onClick={() => removePhoto.mutate(undefined, { onSuccess: () => toast("Photo removed") })}>
+            <Button size="sm" variant="ghost" loading={removePhoto.isPending} onClick={() => removePhoto.mutate(undefined, { onSuccess: () => toast("Photo removed.") })}>
               <Trash2 /> Remove
             </Button>
           )}

@@ -93,7 +93,7 @@ export function RunningLate({ shift: s }: { shift: PortalShift }) {
     mutationFn: () => post(`${base}/late/${s.id}`, { minutes, tellClinic }),
     onSuccess: () => {
       setOpen(false);
-      toast(t("Your chief scribe knows. Drive safely."));
+      toast(t("Your Chief Scribe knows. Drive safely."));
     },
     onSettled: done,
   });
@@ -113,7 +113,7 @@ export function RunningLate({ shift: s }: { shift: PortalShift }) {
       <Dialog open={open} onOpenChange={setOpen} aria-labelledby={`late-${s.id}`}>
         <DialogHeader>
           <DialogTitle id={`late-${s.id}`}>{t("Running late")}</DialogTitle>
-          <DialogDescription>{t("How late will you be? Your chief scribe is told right away.")}</DialogDescription>
+          <DialogDescription>{t("How late will you be? Your Chief Scribe is told right away.")}</DialogDescription>
         </DialogHeader>
         <div className="grid grid-cols-4 gap-stack" role="radiogroup" aria-label={t("Minutes late")}>
           {LATE_MINUTES.map((m) => (
@@ -269,7 +269,7 @@ export function FollowSection() {
 }
 
 // ---- Partial pickup (OPE11) --------------------------------------------------------------
-/** "Take part": pick the hours you can do; your chief scribe approves and the rest stays open. */
+/** "Take part": pick the hours you can do; your Chief Scribe approves and the rest stays open. */
 export function PartialPickupButton({ shift: s, disabled }: { shift: PortalPickup; disabled?: boolean }) {
   const t = useT();
   const toast = useToast();
@@ -282,7 +282,7 @@ export function PartialPickupButton({ shift: s, disabled }: { shift: PortalPicku
     mutationFn: () => post(`${base}/pickups/${s.id}/partial`, fromLocalFields({ date: shiftDate(s), start, end }, s.siteTimezone)),
     onSuccess: () => {
       setOpen(false);
-      toast(t("Sent. If your chief scribe approves, that part is yours and the rest stays open."));
+      toast(t("Sent. If your Chief Scribe approves, that part is yours and the rest stays open."));
     },
     onSettled: done,
   });
@@ -298,7 +298,7 @@ export function PartialPickupButton({ shift: s, disabled }: { shift: PortalPicku
         <DialogHeader>
           <DialogTitle id={`part-${s.id}`}>{t("Take part of this shift")}</DialogTitle>
           <DialogDescription>
-            {t("{provider}, {from} – {to}. Pick the hours you can work (at least 2). Your chief scribe approves it.", {
+            {t("{provider}, {from} – {to}. Choose the hours you can work (at least 2). Your Chief Scribe approves it.", {
               provider: s.providerName,
               from: local.start,
               to: local.end,
@@ -365,7 +365,7 @@ export function HomeZipField() {
           {t("Save")}
         </Button>
       </div>
-      <p className="text-muted-foreground text-xs">{t("Only the ZIP, never your address. For shifts that open at short notice, your chief scribe sees who lives nearby.")}</p>
+      <p className="text-muted-foreground text-xs">{t("Only the ZIP, never your address. For shifts that open at short notice, your Chief Scribe sees who lives nearby.")}</p>
     </div>
   );
 }

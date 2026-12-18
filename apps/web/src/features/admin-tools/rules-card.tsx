@@ -54,7 +54,7 @@ function AddRule() {
         <div className="grid gap-inner sm:col-span-2">
           <Label htmlFor="rule-who">Who to notify</Label>
           <NativeSelect id="rule-who" className="w-full" required value={target} onChange={(e) => setTarget(e.target.value)}>
-            <NativeSelectOption value="">Pick a manager</NativeSelectOption>
+            <NativeSelectOption value="">Choose a manager</NativeSelectOption>
             {(managers.data ?? []).map((m) => (
               <NativeSelectOption key={m.userId} value={m.userId}>
                 {m.name} · {m.roleLabel}
@@ -91,11 +91,11 @@ function Templates({ rules }: { rules: AutomationRuleView[] }) {
               type="button"
               size="sm"
               variant="outline"
-              aria-label={`Add ready-made rule: ${t.title}`}
+              aria-label={`Add rule: ${t.title}`}
               disabled={add.isPending}
-              onClick={() => add.mutate({ trigger: t.trigger, action: t.action, targetUserId: null }, { onSuccess: () => toast(`Added: ${t.title}.`) })}
+              onClick={() => add.mutate({ trigger: t.trigger, action: t.action, targetUserId: null }, { onSuccess: () => toast(`Rule added: ${t.title}.`) })}
             >
-              <Plus /> Add
+              <Plus /> Add rule
             </Button>
           </li>
         ))}
@@ -114,8 +114,8 @@ export function RulesCard() {
       <CardHeader>
         <CardTitle>Automation rules</CardTitle>
         <CardDescription>
-          Simple rules that run on their own every few minutes. They only send a notification or add a Task; they never change the schedule. Chief Scribe means the
-          chiefs of the Divisions the scribe works in, or senior managers when there are none.
+          Simple rules that run on their own every few minutes. They only send a notification or add a task; they never change the schedule. Chief Scribe means the
+          chiefs of the divisions the scribe works in, or senior managers when there are none.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

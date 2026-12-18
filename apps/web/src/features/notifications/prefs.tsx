@@ -27,7 +27,7 @@ import { disablePush, enablePush, pushState, type PushState } from "./push";
 
 const PUSH_HELP: Record<PushState, string> = {
   unsupported: "This browser can't show notifications. Try Chrome, Edge, Firefox or Safari.",
-  needs_install: "On iPhone and iPad, add Roster to your Home Screen first (Share, then Add to Home Screen), then open it from there.",
+  needs_install: "On iPhone and iPad, add Roster to your home screen first (Share, then Add to Home Screen), then open it from there.",
   not_configured: "Phone notifications aren't set up for Roster yet. Your manager can turn them on.",
   denied: "Notifications are blocked for Roster in this browser's settings. Allow them there, then come back.",
   off: "Get a notification on this device even when Roster is closed.",
@@ -51,7 +51,7 @@ export function NotificationPrefsPanel() {
   const save = useMutation({
     mutationFn: (p: NotificationPrefs) => api("/api/notifications/prefs", { method: "PUT", body: JSON.stringify(p) }),
     onSuccess: () => {
-      toast("Notification settings saved");
+      toast("Notification settings saved.");
       qc.invalidateQueries({ queryKey: ["notification", "prefs"] });
     },
     onError: () => toast("Couldn't save. Try again.", "error"),
@@ -61,7 +61,7 @@ export function NotificationPrefsPanel() {
     onSuccess: (state) => {
       qc.setQueryData(["notification", "push-state"], state);
       qc.invalidateQueries({ queryKey: ["notification", "prefs"] });
-      if (state === "on") toast("Notifications are on for this device");
+      if (state === "on") toast("Notifications are on for this device.");
     },
     onError: () => toast("Couldn't change notifications on this device.", "error"),
   });

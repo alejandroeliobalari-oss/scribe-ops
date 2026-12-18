@@ -341,15 +341,15 @@ function Forms() {
       <Demo title="Pickers" description="Over 8 options: type to search. 8 or fewer: the phone's own picker.">
         <div className="grid w-full max-w-form gap-4">
           <Field label="Scribe">
-            <Combobox value={scribe} onValueChange={setScribe} options={SCRIBES} placeholder="Pick a scribe" allowClear />
+            <Combobox value={scribe} onValueChange={setScribe} options={SCRIBES} placeholder="Choose a scribe" allowClear />
           </Field>
           <Field label="Fill mode">
             <Combobox
               value={short}
               onValueChange={setShort}
               options={[
-                { value: "a", label: "Request: scribes ask, you pick" },
-                { value: "b", label: "First Claim: first scribe to claim gets it" },
+                { value: "a", label: "Scribes ask: You choose from the scribes who ask." },
+                { value: "b", label: "First to claim: The first eligible scribe to claim it gets it." },
               ]}
             />
           </Field>
@@ -475,7 +475,7 @@ function Lists() {
       </Demo>
       <Demo title="Empty states" description="Tall for a page, one line inside a card.">
         <div className="grid w-full gap-4">
-          <EmptyState icon={Inbox} title="Nothing waiting" action={<Button variant="outline">Open the calendar</Button>}>
+          <EmptyState icon={Inbox} title="No requests waiting" action={<Button variant="outline">Open the calendar</Button>}>
             New time off and corrections show up here.
           </EmptyState>
           <Card>

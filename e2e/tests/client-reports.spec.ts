@@ -35,7 +35,7 @@ test("clients, the business review pack and the report builder", async ({ page }
   await expect(page.getByRole("columnheader", { name: "Shifts last year" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Mercy Health" })).toBeVisible();
   await page.getByLabel("Report name").fill("Coverage by client");
-  await page.getByRole("button", { name: "Save report" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("button", { name: /Coverage by client/ })).toBeVisible();
   await expect(page.getByText("Live Google Sheet", { exact: true })).toBeVisible();
   await expectAccessible(page);

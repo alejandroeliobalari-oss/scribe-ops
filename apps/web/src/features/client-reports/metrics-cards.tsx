@@ -123,7 +123,7 @@ function AddCommitment() {
       className="flex flex-wrap items-center gap-stack border-t px-5 py-3"
       onSubmit={(e) => {
         e.preventDefault();
-        save.mutate(undefined, { onSuccess: () => (setTargetId(""), toast("Target saved")), onError: (err) => toast(errText(err)) });
+        save.mutate(undefined, { onSuccess: () => (setTargetId(""), toast("Target saved.")), onError: (err) => toast(errText(err)) });
       }}
     >
       <NativeSelect aria-label="Target for" value={kind} onChange={(e) => (setKind(e.target.value as CommitmentKind), setTargetId(""))}>
@@ -134,7 +134,7 @@ function AddCommitment() {
         ))}
       </NativeSelect>
       <NativeSelect aria-label={COMMITMENT_KIND_LABELS[kind]} className="min-w-0 flex-1 basis-40" value={targetId} onChange={(e) => setTargetId(e.target.value)}>
-        <option value="">Pick a {COMMITMENT_KIND_LABELS[kind].toLowerCase()}</option>
+        <option value="">Choose a {COMMITMENT_KIND_LABELS[kind].toLowerCase()}</option>
         {options.map((o) => (
           <option key={o.id} value={o.id}>
             {o.name}
@@ -220,8 +220,8 @@ export function WorkloadCard({ range }: { range: Range }) {
     <ChartCard
       flush
       title="Chief workload"
-      description="What each manager did in this range, and open shifts in their Divisions over the next 14 days."
-      info="Counted from the Activity Log: approvals, Tasks closed and scheduling changes each manager made."
+      description="What each manager did in this range, and open shifts in their divisions over the next 14 days."
+      info="Counted from the activity log: approvals, tasks closed and scheduling changes each manager made."
       table={q.data && (() => ({ title: "Chief workload", columns: ["Manager", "Role", "Approvals", "Tasks", "Scheduling", "Total", "Open shifts ahead"], rows: q.data.map((r) => [r.user.name, ROLE_LABELS[r.role as Role] ?? r.role, r.approvals, r.tasks, r.scheduling, r.total, r.openGaps]) }))}
     >
         {q.isError && <QueryError message={errText(q.error)} onRetry={() => q.refetch()} />}
@@ -269,8 +269,8 @@ export function LeadTimeCard({ range }: { range: Range }) {
     <ChartCard
       flush
       title="Publish lead time"
-      description={<>How far ahead each Division's shifts were visible to scribes, and its call-out rate.</>}
-      info={`Days between a shift being published and its start, middle value per Division. Short notice is under ${SHORT_NOTICE_DAYS} days. Call-outs per 100 covered shifts.`}
+      description={<>How far ahead each division's shifts were visible to scribes, and its call-out rate.</>}
+      info={`Days between a shift being published and its start, middle value per division. Short notice is under ${SHORT_NOTICE_DAYS} days. Call-outs per 100 covered shifts.`}
       table={q.data && (() => ({ title: "Publish lead time", columns: ["Division", "Shifts", "Median days ahead", "Short notice", "Call-outs per 100"], rows: q.data.map((r) => [r.division.name, r.shifts, r.medianDays, pct(r.shortShare), r.callOutRate]) }))}
     >
         {q.isError && <QueryError message={errText(q.error)} onRetry={() => q.refetch()} />}

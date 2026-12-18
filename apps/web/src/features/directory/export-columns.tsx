@@ -74,7 +74,7 @@ export function ExportColumnsButton<T>({ page, title, rows, columns }: { page: s
         <DialogHeader>
           <DialogTitle id={`${page}-export-title`}>Export {title.toLowerCase()}</DialogTitle>
           <DialogDescription>
-            {rows.length} {rows.length === 1 ? "row" : "rows"}, as the list shows them now. Pick the columns, then save a CSV or open a Google Sheet.
+            {rows.length} {rows.length === 1 ? "row" : "rows"}, as the list shows them now. Choose the columns, then save a CSV or open a Google Sheet.
           </DialogDescription>
         </DialogHeader>
         <DialogBody>

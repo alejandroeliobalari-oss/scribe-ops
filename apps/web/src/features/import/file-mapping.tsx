@@ -1,5 +1,5 @@
 /**
- * Pick the table to import (a CSV file, an Excel workbook or a Google Sheet link) and map its
+ * Choose the table to import (a CSV file, an Excel workbook or a Google Sheet link) and map its
  * columns, like the Sheets mapping screen. Files are read in the browser; a Google Sheet is
  * read by the API as the connected Google account. Columns that look like patient
  * information, notes or comments can't be picked (docs/adr/0004).

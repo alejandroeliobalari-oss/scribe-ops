@@ -121,7 +121,7 @@ function timeCardItems(rows: TimeCardCorrectionView[]): ApprovalItem[] {
       what: "corrected a time card",
       when: `${r.workDate} · ${r.clockIn}–${r.clockOut}${r.breakMinutes ? `, ${r.breakMinutes}\u00a0min break` : ""} (${r.hours}\u00a0h)`,
       detail: `${[r.providerName, r.siteName].filter(Boolean).join(" · ")}${r.providerName || r.siteName ? " · " : ""}scheduled ${r.scheduledStart}–${r.scheduledEnd}`,
-      outcome: `Approving changes pay for ${r.workDate} to ${r.hours}\u00a0h${r.late ? "; enter it in Workday as a historical correction" : ""}.`,
+      outcome: `Approving changes pay for ${r.workDate} to ${r.hours}\u00a0hours${r.late ? "; enter it in Workday as a historical correction" : ""}.`,
       warnings: [],
       createdAt: r.periodEnd,
       flag: r.late ? "Late: after the cutoff" : null,
@@ -254,7 +254,7 @@ function suggestionItems(rows: SuggestionView[]): ApprovalItem[] {
     }));
 }
 
-/** Review Queue suggestions still waiting (the Review page shares this cache entry). Senior roles only. */
+/** Review Queue suggestions still waiting (the Suggested changes page shares this cache entry). Senior roles only. */
 const useSuggestions = (enabled: boolean) =>
   useQuery({
     queryKey: liveKey("suggestion", "list", "pending"),

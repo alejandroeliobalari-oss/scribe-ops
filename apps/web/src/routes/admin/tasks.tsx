@@ -80,7 +80,7 @@ function NewTaskForm() {
   const create = useMutation({
     mutationFn: () => post("/api/tasks", { title: title.trim(), details: details.trim() || undefined, dueDate: due || null }),
     onSuccess: () => {
-      toast("Task added");
+      toast("Task added.");
       setTitle("");
       setDetails("");
       setDue("");
@@ -142,13 +142,13 @@ function TaskRow({ t }: { t: TaskView }) {
   const confirm = useConfirm();
   const update = useMutation({
     mutationFn: (status: Tab) => patch(`/api/tasks/${t.id}`, { status }),
-    onSuccess: (_r, status) => toast(status === "done" ? "Task done" : status === "dismissed" ? "Task dismissed" : "Task reopened"),
+    onSuccess: (_r, status) => toast(status === "done" ? "Task done." : status === "dismissed" ? "Task dismissed." : "Task reopened."),
   });
   const snooze = useMutation({
     mutationFn: () => patch(`/api/tasks/${t.id}`, { dueDate: todayIso(1) }),
-    onSuccess: () => toast("Snoozed until tomorrow"),
+    onSuccess: () => toast("Task snoozed until tomorrow."),
   });
-  const remove = useMutation({ mutationFn: () => del(`/api/tasks/${t.id}`), onSuccess: () => toast("Task deleted") });
+  const remove = useMutation({ mutationFn: () => del(`/api/tasks/${t.id}`), onSuccess: () => toast("Task deleted.") });
   const due = t.status === "open" && t.dueDate ? dueChip(t.dueDate) : null;
   const links = [t.providerName, t.scribeName].filter(Boolean).join(" · ");
   const busy = update.isPending || snooze.isPending;
@@ -190,7 +190,7 @@ function TaskRow({ t }: { t: TaskView }) {
             <Button size="sm" variant="ghost" onClick={() => update.mutate("open")} aria-label={`Reopen ${t.title}`}>
               <RotateCcw /> Reopen
             </Button>
-            <Button size="icon-sm" variant="ghost" aria-label={`Delete ${t.title}`} onClick={async () => (await confirm({ title: "Delete this task?", description: t.title, confirmLabel: "Delete task", destructive: true })) && remove.mutate()}>
+            <Button size="icon-sm" variant="ghost" aria-label={`Delete ${t.title}`} onClick={async () => (await confirm({ title: `Delete “${t.title}”?`, description: "It's gone for everyone. This can't be undone.", confirmLabel: "Delete task", destructive: true })) && remove.mutate()}>
               <Trash2 />
             </Button>
           </>
@@ -215,8 +215,8 @@ export function TasksPage() {
         title="Tasks"
         description={
           canReview
-            ? "Your to-dos. Tasks the assistant finds in email land here once you approve them in Review, shift requests you share from WhatsApp land here directly, and Chief Scribes' change requests land here too."
-            : "Your to-dos for your divisions, shift requests you share from WhatsApp, and the change requests you've sent."
+            ? "Work through your to-dos. Each task says what created it."
+            : "Work through your to-dos for your divisions, including the change requests you've sent."
         }
         actions={
           <Button variant={whatsapp ? "secondary" : "outline"} aria-expanded={whatsapp} onClick={() => setWhatsapp((v) => !v)}>
@@ -241,8 +241,8 @@ export function TasksPage() {
           {tasks.isPending && <Skeleton className="m-4 h-6" />}
           {tasks.isError && <QueryError message="Couldn't load tasks." onRetry={() => tasks.refetch()} />}
           {tasks.data?.length === 0 && (
-            <EmptyState icon={CheckSquare} title={tab === "open" ? "Nothing to do" : `No ${TAB_LABEL[tab].toLowerCase()} tasks`}>
-              {tab === "open" ? "Add one above, or approve a task the assistant found in Review." : undefined}
+            <EmptyState icon={CheckSquare} title={tab === "open" ? "No open tasks" : `No ${TAB_LABEL[tab].toLowerCase()} tasks`}>
+              {tab === "open" ? "Add one above, or approve a task the assistant found in Suggested changes." : undefined}
             </EmptyState>
           )}
           {rows.map(({ item: t, leaving }) => (
