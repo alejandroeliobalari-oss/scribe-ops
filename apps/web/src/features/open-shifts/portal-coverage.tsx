@@ -7,7 +7,7 @@
  * - SwapDialog: "Swap" on one of my Shifts, opened from the shift's More menu (POR7).
  */
 import { useEffect, useState } from "react";
-import { ArrowLeft, Hand, Phone, PhoneOff } from "lucide-react";
+import { ArrowLeft, Hand, MessageSquare, PhoneOff } from "lucide-react";
 import { addDays, formatShiftWhen, nextDates, type CallOutView, type PortalShift, type SwapView } from "@scribe-ops/shared";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -330,8 +330,8 @@ function CallOutDialog({ shift: s, onClose }: { shift: PortalShift; onClose: () 
                       <li key={c.name} className="flex flex-wrap items-center gap-x-stack">
                         {c.name}, your Chief Scribe
                         {c.phone && (
-                          <a href={`tel:${c.phone}`} className="text-link inline-flex items-center gap-1 tabular-nums">
-                            <Phone className="size-3.5" aria-hidden /> {c.phone}
+                          <a href={`sms:${c.phone}`} className="text-link inline-flex min-h-11 items-center gap-1 tabular-nums">
+                            <MessageSquare className="size-3.5" aria-hidden /> Text {c.phone}
                           </a>
                         )}
                       </li>

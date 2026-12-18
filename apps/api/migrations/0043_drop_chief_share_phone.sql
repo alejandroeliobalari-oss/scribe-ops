@@ -1,0 +1,1 @@
+ALTER TABLE `notification_prefs` DROP COLUMN `share_phone`;
