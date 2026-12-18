@@ -72,7 +72,13 @@ test("the portal works at the largest phone text size @phone", async ({ page }) 
     // Android's largest font size roughly doubles the root text size.
     await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
-    const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    expect(wide, `${path} scrolls sideways at large text`).toBeLessThanOrEqual(1);
+    const [wide, culprit] = await page.evaluate(() => {
+      const W = document.documentElement.clientWidth;
+      const over = [...document.querySelectorAll("body *")].filter((e) => e.getBoundingClientRect().right > W + 1 && !e.closest("nav"));
+      const leaf = over.find((e) => ![...e.children].some((c) => c.getBoundingClientRect().right > W + 1));
+      const name = leaf ? `${leaf.tagName}.${String(leaf.className).slice(0, 80)} "${(leaf.textContent ?? "").trim().slice(0, 40)}"` : "";
+      return [document.documentElement.scrollWidth - W, name] as const;
+    });
+    expect(wide, `${path} scrolls sideways at large text (${culprit})`).toBeLessThanOrEqual(1);
   }
 });
