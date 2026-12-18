@@ -61,8 +61,9 @@ export function PortalShell() {
       <header className="bg-card/95 supports-[backdrop-filter]:bg-card/80 sticky top-0 z-30 border-b pt-[env(safe-area-inset-top)] backdrop-blur">
         <div className="mx-auto flex h-14 max-w-xl items-center justify-between px-4">
           <BrandMark className="text-2xl" />
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="text-muted-foreground truncate text-sm">{me.name}</span>
+          {/* gap-1 so the bell, feedback and sign-out buttons still fit at the largest phone text size. */}
+          <div className="flex min-w-0 items-center gap-1">
+            <span className="text-muted-foreground mr-1 truncate text-sm">{me.name}</span>
             <NotificationBell />
             <FeedbackButton />
             <Button variant="ghost" size="icon-sm" onClick={signOut} aria-label={t("Sign out")} title={t("Sign out")}>
