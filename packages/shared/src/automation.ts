@@ -53,7 +53,7 @@ export const AutomationRuleInput = z
     targetUserId: z.string().min(1).nullable().optional(),
     enabled: z.boolean().optional(),
   })
-  .refine((r) => r.action !== "notify_user" || !!r.targetUserId, { message: "Pick who to notify.", path: ["targetUserId"] });
+  .refine((r) => r.action !== "notify_user" || !!r.targetUserId, { message: "Choose who to notify.", path: ["targetUserId"] });
 export type AutomationRuleInput = z.infer<typeof AutomationRuleInput>;
 
 export interface AutomationRuleView {
@@ -74,7 +74,7 @@ export interface AutomationRuleView {
 export function ruleSentence(trigger: RuleTrigger, action: RuleAction, targetName?: string | null): string {
   const when = RULE_TRIGGER_LABELS[trigger].replace(/^A /, "a ");
   const what =
-    action === "notify_user" ? `notify ${targetName ?? "a manager"}` : RULE_ACTION_LABELS[action].replace(/^N/, "n").replace(/^Add a Task/, "add a Task");
+    action === "notify_user" ? `notify ${targetName ?? "a manager"}` : RULE_ACTION_LABELS[action].replace(/^N/, "n").replace(/^Add a task/, "add a task");
   return `When ${when}, ${what}.`;
 }
 

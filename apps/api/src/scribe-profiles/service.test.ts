@@ -103,7 +103,7 @@ describe("scribe profiles and change requests", () => {
     expect(sent.json.changes).toEqual({ phone: "555-0123", siteIds: ["site_1", "site_2"] });
     expect(sent.json.lines).toEqual([
       { field: "phone", label: "Phone", from: "None", to: "555-0123" },
-      { field: "siteIds", label: "Site Training", from: "North Clinic", to: "Central ED, North Clinic" },
+      { field: "siteIds", label: "Site training", from: "North Clinic", to: "Central ED, North Clinic" },
     ]);
     expect(sent.json).toMatchObject({ status: "pending", canDecide: false, mine: true, divisionNames: ["South"] });
     expect((await notes("usr_south")).map((n) => n.kind)).toEqual(["scribe_change_requested"]);

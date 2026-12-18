@@ -21,8 +21,8 @@ describe("automation rules", () => {
   });
 
   it("reads as a sentence", () => {
-    expect(ruleSentence("scribe_on_probation", "notify_chiefs")).toBe("When a scribe goes On Probation, notify their Chief Scribe.");
+    expect(ruleSentence("scribe_on_probation", "notify_chiefs")).toBe("When a scribe goes on probation, notify their Chief Scribe.");
     expect(ruleSentence("call_out", "notify_user", "Ale")).toBe("When a scribe calls out, notify Ale.");
-    expect(ruleSentence("open_shift_soon", "create_task")).toBe("When a shift is still open 2 days before it starts, add a Task.");
+    expect(ruleSentence("open_shift_soon", "create_task")).toBe("When a shift is still open 2 days before it starts, add a task.");
   });
 });
