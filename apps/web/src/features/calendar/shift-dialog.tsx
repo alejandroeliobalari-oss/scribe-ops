@@ -13,6 +13,8 @@ import { ShiftComments } from "@/features/notifications/shift-comments";
 import { ExplainShift } from "@/features/manager-ai/explain-shift";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DateField } from "@/components/ui/date-field";
+import { Field as KitField } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -169,7 +171,7 @@ export function ShiftDialog({
   // The Provider's own preferences, shown as the default (known for the Shift being edited).
   const provider = shift && shift.providerId === form.providerId ? { language: shift.providerLanguage, genderPreference: shift.providerGenderPreference } : null;
   return (
-    <Dialog open={!!state} onOpenChange={(o) => !o && onClose()} aria-labelledby="shift-dialog-title">
+    <Dialog open={!!state} onOpenChange={(o) => !o && onClose()} aria-labelledby="shift-dialog-title" fullScreenOnPhone>
       <DialogHeader>
         <DialogTitle id="shift-dialog-title" className="flex items-center gap-2">
           {shift ? "Edit shift" : "New shift"}
@@ -229,9 +231,9 @@ export function ShiftDialog({
         </Field>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <Field label="Date" id="sf-date" className="col-span-2 sm:col-span-1">
-            <Input id="sf-date" type="date" required value={form.date} onChange={(e) => set({ date: e.target.value })} />
-          </Field>
+          <KitField label="Date" id="sf-date" className="col-span-2 sm:col-span-1">
+            <DateField required shortcuts={!shift} value={form.date} onValueChange={(date) => set({ date })} />
+          </KitField>
           <Field label="Start" id="sf-start">
             <Input id="sf-start" type="time" required value={form.start} onChange={(e) => set({ start: e.target.value })} />
           </Field>
@@ -254,16 +256,9 @@ export function ShiftDialog({
           <Field label="Bonus ($)" id="sf-bonus">
             <Input id="sf-bonus" inputMode="decimal" placeholder="None" value={form.bonus} onChange={(e) => set({ bonus: e.target.value })} />
           </Field>
-          <Field label="Bonus note (optional)" id="sf-bonus-note">
-            <Input
-              id="sf-bonus-note"
-              maxLength={120}
-              disabled={!dollarsToCents(form.bonus)}
-              placeholder="e.g. per hour, or if picked up by Friday"
-              value={form.bonusNote}
-              onChange={(e) => set({ bonusNote: e.target.value })}
-            />
-          </Field>
+          <KitField label="Bonus note" optional id="sf-bonus-note" hint="Example: per hour, or if picked up by Friday.">
+            <Input maxLength={120} disabled={!dollarsToCents(form.bonus)} value={form.bonusNote} onChange={(e) => set({ bonusNote: e.target.value })} />
+          </KitField>
         </div>
         <label className="flex items-start gap-2 text-sm">
           <Checkbox className="mt-0.5" checked={form.precharted} onChange={(e) => set({ precharted: e.target.checked })} />
@@ -300,10 +295,10 @@ export function ShiftDialog({
         </div>
         <p className="text-muted-foreground -mt-1 text-xs">Information for scribes only. Blank uses the provider's setting.</p>
 
-        <Field label="Notes" id="sf-notes">
-          <NoPatientInfo value={form.notes} />
-          <Textarea id="sf-notes" value={form.notes} onChange={(e) => set({ notes: e.target.value })} placeholder="Only admins see these notes." />
-        </Field>
+        <NoPatientInfo value={form.notes} />
+        <KitField label="Notes" optional id="sf-notes" hint="Only admins see these notes.">
+          <Textarea value={form.notes} onChange={(e) => set({ notes: e.target.value })} />
+        </KitField>
 
         {shift && !cancelled && splitAt !== null && (
           <div className="bg-muted/50 grid gap-2 rounded-md p-3" role="group" aria-label="Split shift">

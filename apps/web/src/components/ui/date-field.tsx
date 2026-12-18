@@ -1,5 +1,6 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import { markEdited } from "@/components/ui/dialog";
 
 /**
  * FRM13: one date field. The browser's own date picker (best on Android and iPhone), the weekday
@@ -83,7 +84,10 @@ export function DateField({
               type="button"
               disabled={props.disabled}
               aria-pressed={value === c.value}
-              onClick={() => onValueChange(c.value)}
+              onClick={(e) => {
+                markEdited(e.currentTarget);
+                onValueChange(c.value);
+              }}
               className="text-muted-foreground hover:bg-accent hover:text-foreground aria-pressed:selected rounded-pill h-7 border px-2.5 text-xs font-medium aria-pressed:border-transparent pointer-coarse:h-9 disabled:opacity-50"
             >
               {c.label}

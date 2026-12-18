@@ -258,7 +258,7 @@ function SendResults({ result, onAgain }: { result: SendEmailResult; onAgain: ()
           </AlertDescription>
         </Alert>
       ) : (
-        <Alert variant="warning">
+        <Alert variant="setup">
           <TriangleAlert />
           <AlertDescription>Google isn't connected, so each email opens as a Gmail draft. Open each one and press Send.</AlertDescription>
         </Alert>

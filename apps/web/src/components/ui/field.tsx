@@ -2,6 +2,7 @@ import * as React from "react";
 import { AlertCircle, Minus, Plus, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatPhone, tidyEmail, tidyName } from "@/lib/format-input";
+import { markEdited } from "@/components/ui/dialog";
 
 /**
  * One way to lay out a form field: label, the control, a hint, and an error under it.
@@ -124,7 +125,7 @@ export function NumberField({
   const stepper = "text-muted-foreground hover:text-foreground hidden size-11 shrink-0 items-center justify-center pointer-coarse:inline-flex disabled:opacity-40";
   return (
     <div className={cn(box, className)}>
-      <button type="button" tabIndex={-1} aria-hidden className={stepper} disabled={props.disabled || (min != null && typeof value === "number" && value <= min)} onClick={() => bump(-step)}>
+      <button type="button" tabIndex={-1} aria-hidden className={stepper} disabled={props.disabled || (min != null && typeof value === "number" && value <= min)} onClick={(e) => (markEdited(e.currentTarget), bump(-step))}>
         <Minus className="size-4" />
       </button>
       <input
@@ -144,7 +145,7 @@ export function NumberField({
           {unit}
         </span>
       )}
-      <button type="button" tabIndex={-1} aria-hidden className={stepper} disabled={props.disabled || (max != null && typeof value === "number" && value >= max)} onClick={() => bump(step)}>
+      <button type="button" tabIndex={-1} aria-hidden className={stepper} disabled={props.disabled || (max != null && typeof value === "number" && value >= max)} onClick={(e) => (markEdited(e.currentTarget), bump(step))}>
         <Plus className="size-4" />
       </button>
     </div>

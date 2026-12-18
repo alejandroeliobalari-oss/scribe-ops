@@ -33,6 +33,23 @@ export function isDialogOpen(except?: Element | null) {
 
 const EXIT_MS = 160;
 
+/**
+ * Kit controls that change a value without a native input event (picker choices, date shortcuts,
+ * steppers, weekday buttons) call this so a surrounding dialog knows something was edited.
+ */
+export function markEdited(from: EventTarget | null) {
+  if (from instanceof Element) from.dispatchEvent(new CustomEvent(EDIT_EVENT, { bubbles: true }));
+}
+const EDIT_EVENT = "roster:edit";
+
+/** Search boxes, pickers' filter text and anything marked data-no-dirty don't count as edits. */
+function countsAsEdit(t: EventTarget) {
+  if (!(t instanceof HTMLElement)) return false;
+  if (t.closest("[data-no-dirty]")) return false;
+  if (t instanceof HTMLInputElement && (t.type === "search" || t.getAttribute("role") === "combobox")) return false;
+  return true;
+}
+
 function Dialog({ open, onOpenChange, dirty, fullScreenOnPhone, className, children, onKeyDown, ...props }: DialogProps) {
   const ref = React.useRef<HTMLDialogElement>(null);
   // Give focus back to whatever opened the dialog once it closes.
@@ -43,6 +60,14 @@ function Dialog({ open, onOpenChange, dirty, fullScreenOnPhone, className, child
   const [askDiscard, setAskDiscard] = React.useState(false);
   const [drag, setDrag] = React.useState(0);
   const isDirty = dirty ?? changed;
+
+  React.useEffect(() => {
+    const el = ref.current;
+    if (!el || dirty !== undefined) return;
+    const on = () => setChanged(true);
+    el.addEventListener(EDIT_EVENT, on);
+    return () => el.removeEventListener(EDIT_EVENT, on);
+  }, [dirty]);
 
   React.useEffect(() => {
     const el = ref.current;
@@ -122,8 +147,8 @@ function Dialog({ open, onOpenChange, dirty, fullScreenOnPhone, className, child
         // Click on the backdrop (the dialog element itself, outside its content) closes it.
         if (e.target === e.currentTarget) requestClose();
       }}
-      onInput={() => dirty === undefined && setChanged(true)}
-      onChange={() => dirty === undefined && setChanged(true)}
+      onInput={(e) => dirty === undefined && countsAsEdit(e.target) && setChanged(true)}
+      onChange={(e) => dirty === undefined && countsAsEdit(e.target) && setChanged(true)}
       onKeyDown={(e) => {
         onKeyDown?.(e);
         if (e.defaultPrevented) return;

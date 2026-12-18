@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { ArrowRight, Building2, CalendarDays, CheckSquare, Eye, Search, Stethoscope, UserRoundCog, Users, type LucideIcon } from "lucide-react";
 import { matchRank, seesAllDivisions, type SearchHit, type SearchKind } from "@scribe-ops/shared";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, isDialogOpen } from "@/components/ui/dialog";
 import { useMe } from "@/lib/auth";
 import { useFlag } from "@/lib/flags";
 import { cn } from "@/lib/utils";
@@ -44,7 +44,8 @@ export function useCommandPaletteShortcut(open: () => void, enabled: boolean) {
   useEffect(() => {
     if (!enabled) return;
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+      // CMP4: one overlay at a time; Ctrl K does nothing while another dialog is open.
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k" && !isDialogOpen(document.querySelector("[data-command-palette]"))) {
         e.preventDefault();
         open();
       }
@@ -180,7 +181,7 @@ export function CommandPalette({ open, onOpenChange, extras = [] }: { open: bool
 
   return (
     <>
-      <Dialog open={open} onOpenChange={onOpenChange} aria-label="Search and commands" className="sm:mt-[12vh] sm:mb-auto sm:max-w-xl">
+      <Dialog open={open} onOpenChange={onOpenChange} dirty={false} data-command-palette aria-label="Search and commands" className="sm:mt-[12vh] sm:mb-auto sm:max-w-xl">
         <div className="-m-1 grid gap-2">
           <div className="flex items-center gap-2 border-b pr-8 pb-2">
             <Search className="text-muted-foreground size-4 shrink-0" aria-hidden />

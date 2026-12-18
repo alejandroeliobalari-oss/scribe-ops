@@ -206,7 +206,7 @@ export function ReviewPage() {
         }
       />
       {status.data && !status.data.googleConnected && (
-        <Alert variant="warning">
+        <Alert variant="setup">
           <AlertDescription>
             <span>
               Gmail isn't connected, so the assistant can't read email or send LDA Requests.{" "}

@@ -2,6 +2,7 @@ import * as React from "react";
 import { Check, ChevronsUpDown, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { hidePopover, placeFloating, showPopover } from "@/lib/floating";
+import { markEdited } from "@/components/ui/dialog";
 
 /**
  * CMP10: a type-to-search picker for long lists (scribes, providers, sites). With 8 options or
@@ -117,6 +118,7 @@ export function Combobox({
 
   const pick = (o: ComboOption | undefined) => {
     if (!o || o.disabled) return;
+    markEdited(input.current);
     onValueChange(o.value);
     closeList();
   };
@@ -179,6 +181,7 @@ export function Combobox({
           type="button"
           aria-label="Clear"
           onClick={() => {
+            markEdited(input.current);
             onValueChange("");
             input.current?.focus();
           }}

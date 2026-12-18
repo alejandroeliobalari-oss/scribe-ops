@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { markEdited } from "@/components/ui/dialog";
 
 /**
  * FRM16: the seven days in one row of equal columns, with one-letter labels on narrow screens
@@ -42,7 +43,10 @@ export function WeekdayPicker({
             aria-pressed={on}
             aria-label={DAYS[d]!.name}
             disabled={disabled}
-            onClick={() => toggle(d)}
+            onClick={(e) => {
+              markEdited(e.currentTarget);
+              toggle(d);
+            }}
             className={cn(
               "h-9 min-w-0 rounded-md border text-sm font-medium transition-colors pointer-coarse:h-11 disabled:opacity-50",
               on ? "selected border-transparent" : "text-muted-foreground hover:bg-accent hover:text-foreground",
