@@ -1,154 +1,373 @@
 /**
- * Scribe directory (admin only): contact details incl. personal email and phone, Last Day Available,
- * and the Site Training editor. Owned by workstream: Directories, documents and metrics.
- * With the scribe_profiles flag (docs/adr/0023): Divisions column and filter, a link to each
- * Scribe's profile, Chief Scribes edit their own division's Scribes, and for anyone else the
- * same form sends a Scribe Change Request to that division's Chief Scribe.
+ * Scribe directory for managers (docs/adr/0023). UI round 3, W6:
+ * - The table keeps name, Division and LDA at every width and drops personal email first (PPL2);
+ *   statuses get their own column (PPL3); every column sorts (DIR7); initials avatars (DIR6).
+ * - Checkboxes without a Select mode, with a bar of actions once any are ticked (PPL4).
+ * - Phone, Last Day Available and Division change in place (PPL5).
+ * - Add a scribe asks for two fields and warns about duplicates as you type (PPL6, PPL7).
+ * - Quick filters (DIR3) and saved views (PPL8), kept on this device.
+ * - On phones a row opens the profile page (DIR2) and has call and text buttons (DIR5); below
+ *   1024px the editor opens as a dialog instead of below the table.
  */
-import { ExportButton } from "@/features/export/export-button";
-import { useEffect, useMemo, useState } from "react";
-import { BulkBar } from "@/features/talent/bulk-bar";
-import { useUrlSelection } from "@/features/admin-tools/use-url-selection";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { IdCard, Plus, Send, Users, X } from "lucide-react";
-import { Link } from "react-router";
-import { canSetScribeDivision, scribeChangeLines, scribeChangesFrom, type DirectoryScribe, type DivisionView, type ScribeChangeSet, type ScribeUpdate } from "@scribe-ops/shared";
+import { useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Plus, Users } from "lucide-react";
+import { Link, useNavigate, useSearchParams } from "react-router";
+import { canSetScribeDivision, type DirectoryScribe } from "@scribe-ops/shared";
 import { PageHeader } from "@/components/placeholder-page";
+import { EmptyState } from "@/components/empty-state";
+import { ScribeAvatar } from "@/components/scribe-avatar";
+import { useToast } from "@/components/toast";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
-import { Skeleton } from "@/components/ui/skeleton";
-import { DataTable } from "@/components/ui/data-table";
-import { NameText } from "@/components/ui/text";
-import { get, patch, post, api } from "@/lib/api";
-import { liveKey } from "@/lib/live";
-import { LdaBadge, LdaConfirmation } from "@/features/directory/lda";
-import { Field, SearchInput, SiteChecklist, errorMessage, revealEditor, rowProps, siteNames, useSites } from "@/features/directory/shared";
-import { EmptyState, QueryError } from "@/components/empty-state";
-import { useConfirm } from "@/components/confirm";
-import { useToast } from "@/components/toast";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Card, CardContent } from "@/components/ui/card";
+import { DataTable, type DataColumn } from "@/components/ui/data-table";
+import { Dialog } from "@/components/ui/dialog";
+import { Field } from "@/components/ui/field";
 import { NativeSelect } from "@/components/ui/native-select";
-import { NotInSheetBadge, SheetButton, SheetProvenance, useSheetFlags } from "@/features/sheets/shared";
-import { ScribeSummaryButton } from "@/features/reports/scribe-summary";
-import { useCan, useMe } from "@/lib/auth";
-import { useFlag } from "@/lib/flags";
+import { Fab } from "@/components/ui/page-actions";
+import { FilterSheet } from "@/components/ui/sheet";
+import { SplitPane } from "@/components/ui/split-pane";
+import { Tag } from "@/components/ui/status-badge";
+import { NameText } from "@/components/ui/text";
+import { get, patch } from "@/lib/api";
+import { useMe, useCan } from "@/lib/auth";
+import { liveKey } from "@/lib/live";
+import { useUrlSelection } from "@/features/admin-tools/use-url-selection";
+import { LdaBadge } from "@/features/directory/lda";
+import { ContactButtons, FilterChip, InlineEdit, SavedViewsBar, SiteChips, useIsPhone, useIsWide, useSavedViews, type SavedView } from "@/features/directory/people-ui";
+import { ExportColumnsButton } from "@/features/directory/export-columns";
+import { AddScribeDialog, ScribeEditor } from "@/features/directory/scribe-editor";
+import { SearchInput, daysUntil, errorMessage, todayLocal, useSites } from "@/features/directory/shared";
+import { NotInSheetBadge, SheetButton, useSheetFlags } from "@/features/sheets/shared";
 import { useDivisions } from "@/features/team/team-settings";
-import { useCanEditScribe, useChangeRequests, useSendChangeRequest } from "@/features/scribe-profiles/api";
-import { SendChangeRequestDialog } from "@/features/scribe-profiles/change-requests";
-import { SuggestChangeButton } from "@/features/team/change-request";
-import { ScribePeoplePanel } from "@/features/people/scribe-panel";
-import { FloatBadge, ScribeCoverageFields, useScribeCoverage } from "@/features/open-shifts/shift-tools";
+import { useCanEditScribe, useChangeRequests } from "@/features/scribe-profiles/api";
+import { BulkBar } from "@/features/talent/bulk-bar";
+import { FloatBadge, useScribeCoverage } from "@/features/open-shifts/shift-tools";
 
-type Selection = { mode: "new" } | { mode: "edit"; id: string } | null;
+type Quick = "probation" | "training" | "noLda" | "noPhone" | "leaving60" | "inactive";
+interface Filters {
+  /** "all", "mine" (my divisions), "none" (no division) or a division id. */
+  division: string;
+  /** "" or a site id (Site Training). */
+  site: string;
+  quick: Quick[];
+}
+const QUICK: { key: Quick; label: string }[] = [
+  { key: "probation", label: "Probation" },
+  { key: "training", label: "In training" },
+  { key: "noLda", label: "No LDA set" },
+  { key: "noPhone", label: "Missing phone" },
+  { key: "inactive", label: "Show inactive" },
+];
+const NO_FILTERS: Filters = { division: "all", site: "", quick: [] };
 
 export function ScribesPage() {
-  // Trainings are part of each row; the API emits a "scribe" event when they change too.
   const scribes = useQuery({ queryKey: liveKey("scribe"), queryFn: () => get<DirectoryScribe[]>("/api/directory/scribes") });
   const sites = useSites();
   const notInSheet = useSheetFlags("scribes");
-  const [q, setQ] = useState("");
-  const [showInactive, setShowInactive] = useState(false);
-  const [selection, setSelection] = useState<Selection>(null);
-  useUrlSelection((id) => setSelection({ mode: "edit", id }));
-  const canEdit = useCan("edit_directory");
+  const divisions = useDivisions();
+  const inbox = useChangeRequests("inbox");
   const coverage = useScribeCoverage();
   const floats = useMemo(() => new Set((coverage.data ?? []).filter((x) => x.isFloat).map((x) => x.id)), [coverage.data]);
   const me = useMe();
-  const profilesOn = useFlag("scribe_profiles");
-  const divisions = useDivisions();
-  const inbox = useChangeRequests("inbox");
-  // "all", "mine" (a Chief Scribe's divisions), "none" (no division) or a division id.
-  const [division, setDivision] = useState("all");
-  // Bulk edit (ADM5, workstream 5): pick rows, then one change for all of them.
-  const [bulk, setBulk] = useState<Set<string> | null>(null);
-  const toggleBulk = (id: string) => setBulk((b) => (b ? (b.has(id) ? new Set([...b].filter((x) => x !== id)) : new Set([...b, id])) : b));
+  const canAdd = useCan("edit_directory");
+  const canEditScribe = useCanEditScribe();
+  const canSetDivision = canSetScribeDivision(me.role);
+  const isPhone = useIsPhone();
+  const isWide = useIsWide();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const qc = useQueryClient();
+
+  const [params] = useSearchParams();
+  const [q, setQ] = useState("");
+  const [filters, setFilters] = useState<Filters>(() => ({ ...NO_FILTERS, division: params.get("division") ?? "all", site: params.get("site") ?? "" }));
+  const [draft, setDraft] = useState<Filters>(filters);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [ticked, setTicked] = useState<Set<string>>(new Set());
+  useUrlSelection((id) => setEditing(id));
+
+  const mine = !!me.divisionIds?.length;
+  const saved = useSavedViews<Filters>("scribes", [
+    ...(mine ? [{ id: "mine", name: "My divisions", filters: { ...NO_FILTERS, division: "mine" } }] : []),
+    { id: "leaving", name: "Leaving in 60 days", filters: { ...NO_FILTERS, quick: ["leaving60"] } },
+    { id: "nophone", name: "No phone", filters: { ...NO_FILTERS, quick: ["noPhone"] } },
+  ] satisfies SavedView<Filters>[]);
+
   const divisionName = useMemo(() => new Map((divisions.data ?? []).map((d) => [d.id, d.name])), [divisions.data]);
+  const siteName = useMemo(() => new Map((sites.data ?? []).map((s) => [s.id, s.name])), [sites.data]);
+  const today = todayLocal();
+  const inTraining = (s: DirectoryScribe) => !!s.soloFrom && s.soloFrom > today;
+  const divisionsOf = (s: DirectoryScribe) => s.divisionIds.map((d) => divisionName.get(d) ?? "…").sort();
+  const sitesOf = (s: DirectoryScribe) => s.siteIds.map((id) => siteName.get(id)).filter((n): n is string => !!n);
 
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    const mine = new Set(me.divisionIds ?? []);
-    return (scribes.data ?? []).filter(
-      (s) =>
-        (showInactive || s.active) &&
-        (!profilesOn ||
-          division === "all" ||
-          (division === "mine" ? s.divisionIds.some((d) => mine.has(d)) : division === "none" ? !s.divisionIds.length : s.divisionIds.includes(division))) &&
-        (!needle || [s.name, s.workEmail, s.personalEmail ?? "", s.phone ?? ""].some((v) => v.toLowerCase().includes(needle))),
-    );
-  }, [scribes.data, q, showInactive, profilesOn, division, me.divisionIds]);
-  const selected = selection?.mode === "edit" ? scribes.data?.find((s) => s.id === selection.id) : undefined;
+    const myDivs = new Set(me.divisionIds ?? []);
+    const has = (k: Quick) => filters.quick.includes(k);
+    return (scribes.data ?? []).filter((s) => {
+      if (!has("inactive") && !s.active) return false;
+      const d = filters.division;
+      if (d !== "all" && !(d === "mine" ? s.divisionIds.some((x) => myDivs.has(x)) : d === "none" ? !s.divisionIds.length : s.divisionIds.includes(d))) return false;
+      if (filters.site && !s.siteIds.includes(filters.site)) return false;
+      if (has("probation") && !s.onProbation) return false;
+      if (has("training") && !inTraining(s)) return false;
+      if (has("noLda") && s.lastDayAvailable) return false;
+      if (has("noPhone") && s.phone) return false;
+      if (has("leaving60") && !(s.lastDayAvailable && daysUntil(s.lastDayAvailable) >= 0 && daysUntil(s.lastDayAvailable) <= 60)) return false;
+      return !needle || [s.name, s.workEmail, s.personalEmail ?? "", s.phone ?? ""].some((v) => v.toLowerCase().includes(needle));
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scribes.data, q, filters, me.divisionIds, today]);
+  const selected = editing ? scribes.data?.find((s) => s.id === editing) : undefined;
+
+  /** PPL5: change one field from the table. */
+  const quickSave = async (s: DirectoryScribe, body: Partial<DirectoryScribe>, what: string) => {
+    try {
+      await patch(`/api/directory/scribes/${s.id}`, body);
+      await qc.invalidateQueries({ queryKey: liveKey("scribe") });
+      toast(`${s.name}: ${what} saved`);
+    } catch (e) {
+      toast(errorMessage(e));
+      throw e;
+    }
+  };
+
+  const columns: DataColumn<DirectoryScribe>[] = [
+    {
+      id: "name",
+      header: "Name",
+      sortValue: (s) => s.name,
+      cell: (s) => (
+        <span className="flex min-w-0 items-center gap-stack">
+          <ScribeAvatar name={s.name} photoUrl={null} size="sm" />
+          <span className="grid min-w-0 gap-0.5">
+            <NameText className="font-medium">{s.name}</NameText>
+            <span className="text-muted-foreground truncate text-xs" title={s.workEmail}>
+              {s.workEmail}
+            </span>
+          </span>
+        </span>
+      ),
+    },
+    {
+      id: "status",
+      header: "Status",
+      className: "w-px",
+      sortValue: (s) => [!s.active && "inactive", s.onProbation && "probation", inTraining(s) && "training"].filter(Boolean).join(" ") || null,
+      cell: (s) => {
+        const tags = [
+          !s.active && <Badge key="i" variant="cancelled">Inactive</Badge>,
+          s.onProbation && <Badge key="p" variant="attention">Probation</Badge>,
+          inTraining(s) && <Badge key="t" variant="info">In training</Badge>,
+          floats.has(s.id) && <FloatBadge key="f" isFloat />,
+          notInSheet.data?.has(s.id) && <NotInSheetBadge key="n" />,
+        ].filter(Boolean);
+        return tags.length ? <span className="flex flex-wrap gap-1">{tags}</span> : null;
+      },
+    },
+    {
+      id: "division",
+      header: "Division",
+      sortValue: (s) => divisionsOf(s).join(", "),
+      cell: (s) => {
+        const names = divisionsOf(s);
+        const display = names.length ? names.join(", ") : <span className="text-muted-foreground">None</span>;
+        // One division at most can change in place; several need the editor.
+        return (
+          <InlineEdit
+            label={`Division for ${s.name}`}
+            type="select"
+            value={s.divisionIds[0] ?? ""}
+            disabled={!canSetDivision || s.divisionIds.length > 1}
+            options={[{ value: "", label: "No division" }, ...(divisions.data ?? []).map((d) => ({ value: d.id, label: d.name }))]}
+            display={display}
+            onSave={(v) => quickSave(s, { divisionIds: v ? [v] : [] }, "division")}
+          />
+        );
+      },
+    },
+    {
+      id: "lda",
+      header: "LDA",
+      className: "whitespace-nowrap",
+      cardLabel: "Last Day Available",
+      sortValue: (s) => s.lastDayAvailable,
+      cell: (s) => (
+        <InlineEdit
+          label={`Last Day Available for ${s.name}`}
+          type="date"
+          value={s.lastDayAvailable ?? ""}
+          disabled={!canEditScribe(s.divisionIds)}
+          display={s.lastDayAvailable ? <LdaBadge lastDayAvailable={s.lastDayAvailable} /> : <span className="text-muted-foreground">None set</span>}
+          onSave={(v) => quickSave(s, { lastDayAvailable: v || null }, "Last Day Available")}
+        />
+      ),
+    },
+    {
+      id: "phone",
+      header: "Phone",
+      priority: 3,
+      sortValue: (s) => s.phone,
+      cell: (s) => (
+        <span className="flex flex-wrap items-center gap-stack">
+          <InlineEdit
+            label={`Phone for ${s.name}`}
+            type="tel"
+            value={s.phone ?? ""}
+            disabled={!canEditScribe(s.divisionIds)}
+            display={s.phone ? <span className="whitespace-nowrap">{s.phone}</span> : <span className="text-warning-foreground">Missing</span>}
+            onSave={(v) => quickSave(s, { phone: v || null }, "phone")}
+          />
+          {isPhone && <ContactButtons phone={s.phone} name={s.name} />}
+        </span>
+      ),
+    },
+    {
+      id: "sites",
+      header: "Site Training",
+      priority: 2,
+      sortValue: (s) => sitesOf(s).join(", "),
+      cell: (s) => <SiteChips names={sitesOf(s)} />,
+    },
+    {
+      id: "languages",
+      header: "Languages",
+      priority: 4,
+      cardLabel: false,
+      sortValue: (s) => s.languages.join(", "),
+      cell: (s) => (s.languages.length ? <span className="flex flex-wrap gap-1">{s.languages.map((l) => <Tag key={l}>{l}</Tag>)}</span> : null),
+    },
+    {
+      id: "personalEmail",
+      header: "Personal email",
+      priority: 4,
+      cardLabel: false,
+      sortValue: (s) => s.personalEmail,
+      cell: (s) => (s.personalEmail ? <span className="break-all">{s.personalEmail}</span> : <span className="text-warning-foreground">Missing</span>),
+    },
+  ];
+
+  const chips = [
+    ...(filters.division !== "all"
+      ? [{ key: "division", label: filters.division === "mine" ? "My divisions" : filters.division === "none" ? "No division" : (divisionName.get(filters.division) ?? "Division"), onRemove: () => setFilters({ ...filters, division: "all" }) }]
+      : []),
+    ...(filters.site ? [{ key: "site", label: siteName.get(filters.site) ?? "Site", onRemove: () => setFilters({ ...filters, site: "" }) }] : []),
+  ];
+  const toggleQuick = (k: Quick) => setFilters((f) => ({ ...f, quick: f.quick.includes(k) ? f.quick.filter((x) => x !== k) : [...f.quick, k] }));
+  const anyFilter = JSON.stringify(filters) !== JSON.stringify(NO_FILTERS);
+
+  const open = (s: DirectoryScribe) => (isPhone ? navigate(`/scribes/${s.id}`) : setEditing(s.id));
+  const editor = selected && (
+    <ScribeEditor key={selected.id} scribe={selected} divisions={divisions.data} variant={isWide ? "panel" : "dialog"} onDone={() => setEditing(null)} />
+  );
 
   return (
     <div className="space-y-4">
       <PageHeader
         title="Scribes"
         description={
-          canEdit
-            ? "Contact details, Last Day Available and Site Training. Scribes never see this page."
-            : profilesOn
-              ? "Every scribe, in every division. You edit the scribes in your divisions; for anyone else, edit them and send the change to their chief scribe."
-              : "Contact details, Last Day Available and Site Training. Open a scribe to suggest a change to the Senior Chief Scribe."
+          canAdd
+            ? "Contact details, Last Day Available and Site Training. Scribes see names and phone numbers only, in their portal."
+            : "Every scribe, in every division. You edit the scribes in your divisions; for anyone else, edit them and send the change to their chief scribe."
         }
         actions={
-          canEdit ? (
-            <div className="flex gap-stack">
-              <ExportButton dataset="scribes" />
-              <SheetButton />
-              <Button onClick={() => (setSelection({ mode: "new" }), revealEditor())}>
+          <div className="flex flex-wrap gap-stack">
+            <ExportColumnsButton
+              page="scribes"
+              title="Scribes"
+              rows={rows}
+              columns={[
+                { id: "name", label: "Name", value: (s) => s.name },
+                { id: "workEmail", label: "Work email", value: (s) => s.workEmail },
+                { id: "personalEmail", label: "Personal email", value: (s) => s.personalEmail, defaultOn: false },
+                { id: "phone", label: "Phone", value: (s) => s.phone },
+                { id: "divisions", label: "Divisions", value: (s) => divisionsOf(s).join(", ") },
+                { id: "sites", label: "Site Training", value: (s) => sitesOf(s).join(", ") },
+                { id: "lda", label: "Last Day Available", value: (s) => s.lastDayAvailable },
+                { id: "start", label: "Start date", value: (s) => s.startDate, defaultOn: false },
+                { id: "solo", label: "Solo from", value: (s) => s.soloFrom, defaultOn: false },
+                { id: "languages", label: "Languages", value: (s) => s.languages.join(", "), defaultOn: false },
+                { id: "probation", label: "On probation", value: (s) => (s.onProbation ? "Yes" : "No"), defaultOn: false },
+                { id: "active", label: "Active", value: (s) => (s.active ? "Yes" : "No"), defaultOn: false },
+              ]}
+            />
+            {canAdd && <SheetButton />}
+            {canAdd && (
+              <Button className="max-md:hidden" onClick={() => setAdding(true)}>
                 <Plus /> Add scribe
               </Button>
-            </div>
-          ) : (
-            <ExportButton dataset="scribes" />
-          )
+            )}
+          </div>
         }
       />
-      {profilesOn && !!inbox.data?.length && (
+      {!!inbox.data?.length && (
         <Alert>
           <AlertDescription className="flex flex-wrap items-center justify-between gap-stack">
-            <span>
-              {inbox.data.length === 1 ? "1 change request is" : `${inbox.data.length} change requests are`} waiting for you.
-            </span>
+            <span>{inbox.data.length === 1 ? "1 change request is" : `${inbox.data.length} change requests are`} waiting for you.</span>
             <Button size="sm" variant="outline" asChild>
               <Link to="/change-requests">Review</Link>
             </Button>
           </AlertDescription>
         </Alert>
       )}
-      <div className="flex flex-wrap items-center gap-stack">
-        <SearchInput value={q} onChange={setQ} placeholder="Search name, email or phone" />
-        {profilesOn && (
-          <NativeSelect aria-label="Division" className="w-auto" value={division} onChange={(e) => setDivision(e.target.value)}>
-            <option value="all">All divisions</option>
-            {!!me.divisionIds?.length && <option value="mine">My divisions</option>}
-            {(divisions.data ?? []).map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-              </option>
-            ))}
-            <option value="none">No division</option>
-          </NativeSelect>
-        )}
-        <Button size="sm" variant={bulk ? "default" : "outline"} aria-pressed={!!bulk} onClick={() => (setBulk(bulk ? null : new Set()), setSelection(null))}>
-          {bulk ? "Selecting" : "Select"}
-        </Button>
-        <label className="text-muted-foreground flex items-center gap-stack text-sm">
-          <Checkbox checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />
-          Show inactive
-        </label>
-        {scribes.data && (
-          <span className="text-muted-foreground ml-auto text-xs tabular-nums" aria-live="polite">
-            {rows.length} of {scribes.data.length} scribes
-          </span>
-        )}
+
+      <div className="grid gap-stack">
+        <div className="flex flex-wrap items-center gap-stack">
+          <SearchInput value={q} onChange={setQ} placeholder="Search name, email or phone" />
+          <FilterSheet chips={chips} onOpen={() => setDraft(filters)} onApply={() => setFilters(draft)} onClear={() => setFilters({ ...filters, division: "all", site: "" })}>
+            <Field label="Division">
+              <NativeSelect value={draft.division} onChange={(e) => setDraft({ ...draft, division: e.target.value })}>
+                <option value="all">All divisions</option>
+                {mine && <option value="mine">My divisions</option>}
+                {(divisions.data ?? []).map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+                <option value="none">No division</option>
+              </NativeSelect>
+            </Field>
+            <Field label="Trained at">
+              <NativeSelect value={draft.site} onChange={(e) => setDraft({ ...draft, site: e.target.value })}>
+                <option value="">Any site</option>
+                {(sites.data ?? []).map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </NativeSelect>
+            </Field>
+          </FilterSheet>
+          {scribes.data && (
+            <span className="text-muted-foreground ml-auto text-xs tabular-nums" aria-live="polite">
+              {rows.length} of {scribes.data.length} scribes
+            </span>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Quick filters">
+          {QUICK.map((f) => (
+            <FilterChip key={f.key} on={filters.quick.includes(f.key)} onToggle={() => toggleQuick(f.key)}>
+              {f.label}
+            </FilterChip>
+          ))}
+        </div>
+        <SavedViewsBar
+          views={saved.views}
+          current={filters}
+          canSave={anyFilter}
+          onApply={(f) => setFilters(JSON.stringify(f) === JSON.stringify(filters) ? NO_FILTERS : f)}
+          onSave={(name) => (saved.save(name, filters), toast(`View “${name}” saved on this device`))}
+          onRemove={saved.remove}
+        />
       </div>
 
-      {bulk && <BulkBar ids={[...bulk]} divisions={divisions.data ?? []} onClear={() => setBulk(null)} />}
-      <div className="grid items-start gap-group lg:grid-cols-[minmax(0,1fr)_var(--panel-width,360px)]">
+      {ticked.size > 0 && <BulkBar ids={[...ticked]} divisions={divisions.data ?? []} onClear={() => setTicked(new Set())} />}
+
+      <SplitPane id="scribes" side={editor} sideLabel={selected ? `Edit ${selected.name}` : "Scribe editor"} showSide={isWide && !!selected} stackBelow={0}>
         <Card className="py-0">
           <CardContent className="px-0">
             <DataTable
@@ -158,456 +377,50 @@ export function ScribesPage() {
               loading={scribes.isPending}
               error={scribes.isError ? { message: errorMessage(scribes.error), onRetry: () => scribes.refetch() } : null}
               empty={
-                q ? (
-                  <EmptyState title={`No scribes match “${q.trim()}”`} action={<Button variant="outline" onClick={() => setQ("")}>Clear search</Button>} />
+                q || anyFilter ? (
+                  <EmptyState
+                    title={q ? `No scribes match “${q.trim()}”` : "No scribes match these filters"}
+                    action={
+                      <Button variant="outline" onClick={() => (setQ(""), setFilters(NO_FILTERS))}>
+                        Clear search and filters
+                      </Button>
+                    }
+                  />
                 ) : (
-                  <EmptyState icon={Users} title="No scribes yet">Add your first scribe, or connect a Google Sheet that lists them.</EmptyState>
+                  <EmptyState icon={Users} title="No scribes yet">
+                    Add your first scribe, or connect a Google Sheet that lists them.
+                  </EmptyState>
                 )
               }
-              onRowClick={(s) => (setSelection({ mode: "edit", id: s.id }), revealEditor())}
-              rowLabel={(s) => `Edit ${s.name}`}
-              rowHref={profilesOn ? (s) => `/scribes/${s.id}` : undefined}
+              onRowClick={open}
+              rowLabel={(s) => (isPhone ? `Open ${s.name}` : `Edit ${s.name}`)}
+              rowHref={(s) => `/scribes/${s.id}`}
               isRowSelected={(s) => selected?.id === s.id}
-              selection={bulk ? { selected: bulk, onChange: setBulk, label: (s) => `Select ${s.name}` } : undefined}
+              selection={{ selected: ticked, onChange: setTicked, label: (s) => `Select ${s.name}`, always: true }}
               defaultSort={{ id: "name", dir: "asc" }}
-              columns={[
-                {
-                  id: "name",
-                  header: "Name",
-                  sortValue: (s) => s.name,
-                  cell: (s) => (
-                    <div className="grid gap-0.5">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
-                        <NameText>{s.name}</NameText>
-                        {!s.active && <Badge variant="secondary">Inactive</Badge>}
-                        {s.onProbation && <Badge variant="warning">Probation</Badge>}
-                        <FloatBadge isFloat={floats.has(s.id)} />
-                        {s.soloFrom && s.soloFrom > todayIso() && <Badge variant="info">In training</Badge>}
-                        {s.languages?.map((l) => (
-                          <Badge key={l} variant="secondary">
-                            {l}
-                          </Badge>
-                        ))}
-                        {notInSheet.data?.has(s.id) && <NotInSheetBadge />}
-                      </div>
-                      <div className="text-muted-foreground text-xs break-all">{s.workEmail}</div>
-                    </div>
-                  ),
-                },
-                ...(profilesOn
-                  ? [
-                      {
-                        id: "division",
-                        header: "Division",
-                        sortValue: (s: DirectoryScribe) => s.divisionIds.map((d) => divisionName.get(d) ?? "").sort().join(", "),
-                        cell: (s: DirectoryScribe) =>
-                          s.divisionIds.length ? s.divisionIds.map((d) => divisionName.get(d) ?? "…").sort().join(", ") : <span className="text-muted-foreground">None</span>,
-                      },
-                    ]
-                  : []),
-                {
-                  id: "personalEmail",
-                  header: "Personal email",
-                  priority: 3,
-                  sortValue: (s) => s.personalEmail,
-                  cell: (s) => (s.personalEmail ? <span className="break-all">{s.personalEmail}</span> : <span className="text-warning-foreground">Missing</span>),
-                },
-                { id: "phone", header: "Phone", priority: 4, cell: (s) => s.phone },
-                {
-                  id: "sites",
-                  header: "Site Training",
-                  priority: 2,
-                  sortValue: (s) => siteNames(sites.data, s.siteIds),
-                  cell: (s) => siteNames(sites.data, s.siteIds) || <span className="text-muted-foreground">None</span>,
-                },
-                {
-                  id: "lda",
-                  header: "LDA",
-                  cardLabel: "Last Day Available",
-                  sortValue: (s) => s.lastDayAvailable,
-                  cell: (s) => (s.lastDayAvailable ? <LdaBadge lastDayAvailable={s.lastDayAvailable} /> : <span className="text-muted-foreground">None set</span>),
-                },
-              ]}
+              columns={columns}
             />
           </CardContent>
         </Card>
+      </SplitPane>
 
-        {selection?.mode === "new" && <ScribeForm key="new" divisions={divisions.data} onDone={(id) => setSelection(id ? { mode: "edit", id } : null)} />}
-        {selected && (
-          <div className="space-y-4">
-            <ScribeForm key={selected.id} scribe={selected} divisions={divisions.data} onDone={() => setSelection(null)} />
-            {/* Skills, requirements, probation, onboarding and notes (workstream 7, people_tools flag). */}
-            <ScribePeoplePanel key={`people-${selected.id}`} scribeId={selected.id} />
-          </div>
-        )}
-        {!selection && (
-          <Card className="hidden h-fit border-dashed shadow-none lg:flex">
-            <CardHeader>
-              <CardDescription>Pick a scribe to edit their details and Site Training.</CardDescription>
-            </CardHeader>
-          </Card>
-        )}
-      </div>
+      {!isWide && (
+        <Dialog open={!!selected} onOpenChange={(o) => !o && setEditing(null)} fullScreenOnPhone aria-label={selected ? `Edit ${selected.name}` : "Edit scribe"}>
+          {editor}
+        </Dialog>
+      )}
+      {canAdd && (
+        <>
+          <Fab label="Add scribe" onClick={() => setAdding(true)} />
+          <AddScribeDialog
+            open={adding}
+            onOpenChange={setAdding}
+            scribes={scribes.data ?? []}
+            onAdded={(s) => (isPhone ? navigate(`/scribes/${s.id}`) : setEditing(s.id))}
+            onOpenExisting={(id) => (isPhone ? navigate(`/scribes/${id}`) : setEditing(id))}
+          />
+        </>
+      )}
     </div>
   );
-}
-
-interface FormState {
-  name: string;
-  workEmail: string;
-  personalEmail: string;
-  phone: string;
-  startDate: string;
-  lastDayAvailable: string;
-  active: boolean;
-  soloFrom: string;
-  onProbation: boolean;
-  /** Comma-separated, e.g. "Spanish, Portuguese". */
-  languages: string;
-  gender: "" | "female" | "male";
-  divisionIds: string[];
-}
-
-const toForm = (s?: DirectoryScribe): FormState => ({
-  name: s?.name ?? "",
-  workEmail: s?.workEmail ?? "",
-  personalEmail: s?.personalEmail ?? "",
-  phone: s?.phone ?? "",
-  startDate: s?.startDate ?? "",
-  lastDayAvailable: s?.lastDayAvailable ?? "",
-  active: s?.active ?? true,
-  soloFrom: s?.soloFrom ?? "",
-  onProbation: s?.onProbation ?? false,
-  languages: (s?.languages ?? []).join(", "),
-  gender: s?.gender ?? "",
-  divisionIds: s?.divisionIds ?? [],
-});
-
-/** "spanish, Portuguese ," → ["Spanish", "Portuguese"] (deduplicated, first letter capitalized). */
-function parseLanguages(v: string): string[] {
-  const out: string[] = [];
-  for (const raw of v.split(",")) {
-    const l = raw.trim();
-    if (!l) continue;
-    const nice = l[0]!.toUpperCase() + l.slice(1);
-    if (!out.some((x) => x.toLowerCase() === nice.toLowerCase())) out.push(nice);
-  }
-  return out.slice(0, 10);
-}
-
-function ScribeForm({ scribe, divisions, onDone }: { scribe?: DirectoryScribe; divisions?: DivisionView[]; onDone: (createdId?: string) => void }) {
-  // Senior roles edit every Scribe. With scribe_profiles on, a Chief Scribe edits their own Home
-  // Division's Scribes and sends a Change Request for anyone else (docs/adr/0023); with it off,
-  // Chief Scribes see the record read-only and suggest changes (docs/adr/0011).
-  const me = useMe();
-  const profilesOn = useFlag("scribe_profiles");
-  const canEditScribe = useCanEditScribe();
-  const canEditDirectory = useCan("edit_directory");
-  const canEdit = scribe ? canEditScribe(scribe.divisionIds) : canEditDirectory;
-  const requestMode = profilesOn && !!scribe && !canEdit;
-  const canSetDivision = canSetScribeDivision(me.role);
-  const sendRequest = useSendChangeRequest();
-  const [confirming, setConfirming] = useState<ScribeChangeSet | null>(null);
-  const sites = useSites();
-  const [form, setForm] = useState<FormState>(() => toForm(scribe));
-  const [trainings, setTrainings] = useState<string[]>(scribe?.siteIds ?? []);
-  useEffect(() => setTrainings(scribe?.siteIds ?? []), [scribe?.siteIds]);
-  const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setForm((f) => ({ ...f, [k]: v }));
-  const toast = useToast();
-
-  const save = useMutation({
-    mutationFn: async () => {
-      const body: ScribeUpdate = {
-        name: form.name.trim(),
-        workEmail: form.workEmail.trim(),
-        personalEmail: form.personalEmail.trim() || null,
-        phone: form.phone.trim() || null,
-        startDate: form.startDate || null,
-        lastDayAvailable: form.lastDayAvailable || null,
-        active: form.active,
-        soloFrom: form.soloFrom || null,
-        onProbation: form.onProbation,
-        languages: parseLanguages(form.languages),
-        gender: form.gender || null,
-        ...(profilesOn && canSetDivision ? { divisionIds: form.divisionIds } : {}),
-      };
-      if (scribe) return patch<DirectoryScribe>(`/api/directory/scribes/${scribe.id}`, body);
-      const created = await post<DirectoryScribe>("/api/directory/scribes", {
-        ...body,
-        personalEmail: body.personalEmail ?? undefined,
-        phone: body.phone ?? undefined,
-        startDate: body.startDate ?? undefined,
-      });
-      if (trainings.length) await api(`/api/directory/scribes/${created.id}/trainings`, { method: "PUT", body: JSON.stringify({ siteIds: trainings }) });
-      return created;
-    },
-    onSuccess: (row) => {
-      toast(scribe ? `${row.name} saved` : `${row.name} added`);
-      if (!scribe) onDone(row.id);
-    },
-  });
-  const saveTrainings = useMutation({
-    mutationFn: (siteIds: string[]) =>
-      api<DirectoryScribe>(`/api/directory/scribes/${scribe!.id}/trainings`, { method: "PUT", body: JSON.stringify({ siteIds }) }),
-    onSuccess: () => toast("Site Training saved"),
-    // Put the checkboxes back the way the server has them.
-    onError: () => setTrainings(scribe?.siteIds ?? []),
-  });
-
-  /** The edits on the form as a Change Request: only what differs from the record. */
-  const proposedChanges = (): ScribeChangeSet =>
-    scribe
-      ? scribeChangesFrom(
-          { ...scribe, languages: scribe.languages ?? [] },
-          {
-            name: form.name.trim(),
-            workEmail: form.workEmail.trim().toLowerCase(),
-            personalEmail: form.personalEmail.trim() || null,
-            phone: form.phone.trim() || null,
-            startDate: form.startDate || null,
-            lastDayAvailable: form.lastDayAvailable || null,
-            active: form.active,
-            soloFrom: form.soloFrom || null,
-            onProbation: form.onProbation,
-            languages: parseLanguages(form.languages),
-            gender: form.gender || null,
-            siteIds: trainings,
-          },
-        )
-      : {};
-  const myDivisions = (divisions ?? []).filter((d) => scribe?.divisionIds.includes(d.id));
-  const chiefNames = [...new Set(myDivisions.flatMap((d) => d.chiefs.map((c) => c.name)))].sort();
-  const approvers = chiefNames.length ? chiefNames.join(" or ") : "The Senior Chief Scribe";
-  const divisionLabel = myDivisions.length ? myDivisions.map((d) => d.name).join(" and ") : "no division";
-  const siteName = (id: string) => sites.data?.find((x) => x.id === id)?.name ?? "Unknown site";
-
-  return (
-    <Card
-      id="directory-editor"
-      className="h-fit scroll-mt-20 lg:sticky lg:top-6 lg:max-h-[calc(100svh-3rem)] lg:overflow-y-auto"
-      onKeyDown={(e) => e.key === "Escape" && !(e.target as HTMLElement).closest("input, textarea, select") && onDone()}
-    >
-      <CardHeader className="grid-cols-[1fr_auto]">
-        <div className="grid gap-inner">
-          <CardTitle>{scribe ? scribe.name : "New scribe"}</CardTitle>
-          {scribe && profilesOn && (
-            <Link to={`/scribes/${scribe.id}`} className="text-link inline-flex w-fit items-center gap-inner text-xs font-medium hover:underline">
-              <IdCard className="size-3.5" aria-hidden /> Open profile
-            </Link>
-          )}
-          {scribe && (
-            <div className="flex items-center gap-stack">
-              <LdaBadge lastDayAvailable={scribe.lastDayAvailable} />
-              {!scribe.userId && <span className="text-muted-foreground text-xs">Hasn't signed in yet</span>}
-            </div>
-          )}
-        </div>
-        <Button variant="ghost" size="icon-sm" aria-label="Close editor" onClick={() => onDone()}>
-          <X />
-        </Button>
-      </CardHeader>
-      <CardContent>
-        <form
-          className="grid gap-stack"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!requestMode) return save.mutate();
-            const changes = proposedChanges();
-            if (Object.keys(changes).length === 0) toast("Change a field first, then send the request.");
-            else (sendRequest.reset(), setConfirming(changes));
-          }}
-        >
-          {requestMode && (
-            <Alert>
-              <AlertDescription>
-                {scribe!.name} is in {divisionLabel}. Make your changes, then send them to {approvers === "The Senior Chief Scribe" ? "the Senior Chief Scribe" : approvers} to approve.
-              </AlertDescription>
-            </Alert>
-          )}
-          <fieldset disabled={!canEdit && !requestMode} className="grid gap-stack">
-          <Field label="Name" htmlFor="s-name">
-            <Input id="s-name" required autoFocus={!scribe} autoComplete="off" value={form.name} onChange={(e) => set("name", e.target.value)} />
-          </Field>
-          {profilesOn && (
-            <fieldset className="grid gap-inner" aria-describedby="s-division-hint">
-              <legend className="mb-1.5 text-sm leading-none font-medium">Divisions</legend>
-              <div className="flex flex-wrap gap-x-group gap-y-stack">
-                {(divisions ?? []).map((d) => (
-                  <label key={d.id} className="flex items-center gap-stack text-sm">
-                    <Checkbox
-                      disabled={!canSetDivision}
-                      checked={form.divisionIds.includes(d.id)}
-                      onChange={(e) => set("divisionIds", e.target.checked ? [...form.divisionIds, d.id] : form.divisionIds.filter((x) => x !== d.id))}
-                    />
-                    {d.name}
-                  </label>
-                ))}
-                {!divisions?.length && <span className="text-muted-foreground text-sm">No divisions yet</span>}
-              </div>
-              <p id="s-division-hint" className="text-muted-foreground text-xs">
-                {canSetDivision
-                  ? "The chief scribes of these divisions manage this scribe. Scribes still pick up shifts in any division."
-                  : "Only the Senior Chief Scribe or Account Manager changes a scribe's divisions."}
-              </p>
-            </fieldset>
-          )}
-          <Field label="Work email (sign-in)" htmlFor="s-work">
-            <Input id="s-work" type="email" required placeholder="name@scribeamerica.com" value={form.workEmail} onChange={(e) => set("workEmail", e.target.value)} />
-          </Field>
-          <Field label="Personal email" htmlFor="s-personal">
-            <Input id="s-personal" type="email" aria-describedby="s-personal-hint" value={form.personalEmail} onChange={(e) => set("personalEmail", e.target.value)} />
-            <p id="s-personal-hint" className="text-muted-foreground text-xs">Shift Reminders and Booking Links go here.</p>
-          </Field>
-          <div className="grid grid-cols-2 gap-stack">
-            <Field label="Phone" htmlFor="s-phone">
-              <Input id="s-phone" type="tel" value={form.phone} onChange={(e) => set("phone", e.target.value)} />
-            </Field>
-            <Field label="Start date" htmlFor="s-start">
-              <Input id="s-start" type="date" value={form.startDate} onChange={(e) => set("startDate", e.target.value)} />
-            </Field>
-          </div>
-          <Field label="Last Day Available" htmlFor="s-lda">
-            <div className="flex items-center gap-stack">
-              <Input id="s-lda" type="date" value={form.lastDayAvailable} onChange={(e) => set("lastDayAvailable", e.target.value)} />
-              {form.lastDayAvailable && (
-                <Button type="button" variant="ghost" size="sm" onClick={() => set("lastDayAvailable", "")}>
-                  Clear
-                </Button>
-              )}
-            </div>
-            {scribe && <LdaConfirmation lastDayAvailable={scribe.lastDayAvailable} ldaConfirmedAt={scribe.ldaConfirmedAt} />}
-          </Field>
-          <Field label="Solo from" htmlFor="s-solo">
-            <Input id="s-solo" type="date" aria-describedby="s-solo-hint" value={form.soloFrom} onChange={(e) => set("soloFrom", e.target.value)} />
-            <p id="s-solo-hint" className="text-muted-foreground text-xs">First day working solo. Until then they're in training and can't pick up shifts. Leave empty if they're past training.</p>
-          </Field>
-          <div className="grid grid-cols-2 gap-stack">
-            <Field label="Other languages" htmlFor="s-langs">
-              <Input id="s-langs" placeholder="e.g. Spanish" aria-describedby="s-match-hint" value={form.languages} onChange={(e) => set("languages", e.target.value)} />
-            </Field>
-            <Field label="Gender" htmlFor="s-gender">
-              <NativeSelect id="s-gender" aria-describedby="s-match-hint" value={form.gender} onChange={(e) => set("gender", e.target.value as FormState["gender"])}>
-                <option value="">Not on file</option>
-                <option value="female">Female</option>
-                <option value="male">Male</option>
-              </NativeSelect>
-            </Field>
-            <p id="s-match-hint" className="text-muted-foreground col-span-2 -mt-1 text-xs">
-              Used only to match providers who need a language or prefer a scribe's gender. Scribes who don't match can't pick up those shifts in the portal; you can still assign them.
-            </p>
-          </div>
-          <label className="flex items-start gap-stack text-sm">
-            <Checkbox className="mt-0.5" checked={form.onProbation} onChange={(e) => set("onProbation", e.target.checked)} />
-            <span>
-              On probation
-              <span className="text-muted-foreground block text-xs">Can't pick up open or posted shifts in the portal.</span>
-            </span>
-          </label>
-          <label className="flex items-start gap-stack text-sm">
-            <Checkbox className="mt-0.5" checked={form.active} onChange={(e) => set("active", e.target.checked)} />
-            <span>
-              Active
-              <span className="text-muted-foreground block text-xs">Inactive scribes are hidden from scheduling lists.</span>
-            </span>
-          </label>
-          {scribe && <ScribeCoverageFields scribeId={scribe.id} />}
-          {!scribe && (
-            <Field label="Site Training">
-              <SiteChecklist sites={sites.data ?? []} value={trainings} onChange={setTrainings} />
-            </Field>
-          )}
-          </fieldset>
-          {save.isError && (
-            <Alert variant="destructive">
-              <AlertDescription>{errorMessage(save.error)}</AlertDescription>
-            </Alert>
-          )}
-          {canEdit ? (
-            <div className="flex items-center gap-stack">
-              <Button type="submit" loading={save.isPending}>
-                {scribe ? "Save changes" : "Add scribe"}
-              </Button>
-              <Button type="button" variant="ghost" onClick={() => onDone()}>Cancel</Button>
-            </div>
-          ) : requestMode ? (
-            <div className="flex flex-wrap items-center gap-stack">
-              <Button type="submit">
-                <Send /> Ask to change
-              </Button>
-              <Button type="button" variant="ghost" onClick={() => (setForm(toForm(scribe)), setTrainings(scribe?.siteIds ?? []))}>
-                Reset
-              </Button>
-              <ScribeSummaryButton scribeId={scribe!.id} name={scribe!.name} />
-            </div>
-          ) : (
-            scribe && (
-              <div className="flex flex-wrap gap-stack">
-                <SuggestChangeButton target={{ about: "scribe", scribeId: scribe.id, name: scribe.name }} />
-                <ScribeSummaryButton scribeId={scribe.id} name={scribe.name} />
-              </div>
-            )
-          )}
-        </form>
-
-        {scribe && confirming && (
-          <SendChangeRequestDialog
-            open
-            onOpenChange={(o) => !o && setConfirming(null)}
-            scribeName={scribe.name}
-            approvers={approvers}
-            lines={scribeChangeLines({ ...scribe, languages: scribe.languages ?? [] }, confirming, siteName)}
-            sending={sendRequest.isPending}
-            error={sendRequest.error}
-            onSend={(note) =>
-              sendRequest.mutate(
-                { scribeId: scribe.id, changes: confirming, note },
-                {
-                  onSuccess: () => {
-                    toast(`Sent to ${approvers === "The Senior Chief Scribe" ? "the Senior Chief Scribe" : approvers}`);
-                    setConfirming(null);
-                    setForm(toForm(scribe));
-                    setTrainings(scribe.siteIds);
-                  },
-                },
-              )
-            }
-          />
-        )}
-        {scribe && canEdit && (
-          <div className="mt-3">
-            <ScribeSummaryButton scribeId={scribe.id} name={scribe.name} />
-          </div>
-        )}
-        {scribe && <SheetProvenance kind="scribes" id={scribe.id} />}
-        {scribe && (
-          <>
-            <Separator className="my-4" />
-            <div className="grid gap-stack">
-              <div className="text-sm font-medium">Site Training</div>
-              <p className="text-muted-foreground text-xs">
-                Trained scribes are listed first when you assign a shift at that site.
-                {canEdit ? " Changes save as you tick." : requestMode ? " Ticks go into your change request." : ""}
-              </p>
-              <SiteChecklist
-                sites={sites.data ?? []}
-                value={trainings}
-                disabled={(!canEdit && !requestMode) || saveTrainings.isPending}
-                onChange={(next) => {
-                  setTrainings(next);
-                  if (!requestMode) saveTrainings.mutate(next);
-                }}
-              />
-              {saveTrainings.isError && <p className="text-destructive text-xs">{errorMessage(saveTrainings.error)}</p>}
-            </div>
-          </>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-/** Today's date (YYYY-MM-DD) on this device, for the "In training" badge. */
-function todayIso() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
