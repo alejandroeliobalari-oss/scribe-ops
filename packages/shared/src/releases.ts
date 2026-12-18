@@ -14,6 +14,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-18",
+    title: "Snooze chats",
+    items: [
+      { for: "everyone", text: "Tap the bell in a chat to snooze it for 1 hour, 8 hours, 24 hours or for good. @mentions still reach you unless you turn that off." },
+      { for: "everyone", text: "The bell next to New message snoozes every chat at once." },
+      { for: "everyone", text: "Type @ in a chat to mention anyone in it, scribes too." },
+    ],
+  },
+  {
     id: "2026-12-17.9.9.1",
     title: "Scribe portal: tips, documents and a Sunday email",
     items: [
