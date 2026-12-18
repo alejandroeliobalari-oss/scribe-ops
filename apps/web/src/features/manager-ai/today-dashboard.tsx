@@ -237,7 +237,7 @@ export function ScheduleCard({ schedule, isError }: { schedule: TodaySchedule | 
             <div className="bg-muted/40 flex flex-wrap items-center gap-stack rounded-control px-3 py-2 text-sm">
               <span className="min-w-0 flex-1">{note.text}</span>
               {note.button && (
-                <Button size="sm" variant="outline" asChild>
+                <Button size="sm" variant="outline" className="h-auto max-w-full py-1.5 whitespace-normal" asChild>
                   <a href={connect}>{note.button}</a>
                 </Button>
               )}
