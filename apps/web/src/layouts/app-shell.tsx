@@ -27,6 +27,7 @@ import { ErrorBoundary } from "@/features/platform/error-boundary";
 import { ConnectionStatus, UpdatePrompt } from "@/features/platform/status";
 import { ShortcutsSheet, useGlobalShortcuts } from "@/features/platform/shortcuts";
 import { AdminTour } from "@/features/platform/admin-tour";
+import { usePageViews } from "@/features/follow-up/usage";
 import { isNavActive, navFor, navItemFor, phoneTabs, type NavGroup, type NavItem } from "@/routes/nav";
 import { prefetchProps } from "@/routes/prefetch";
 import { RETURN_TO, useReturnTo } from "@/routes/login";
@@ -435,8 +436,12 @@ function PageLoading() {
 
 // ---- The shell ---------------------------------------------------------------------------------
 
+/** Page id for the feature usage report (TRU2): the nav item's id, else the first path segment. */
+export const adminPageId = (pathname: string, search: string) => navItemFor(pathname, search)?.id ?? (pathname.split("/")[1] || "calendar");
+
 export function AppShell() {
   const me = useMe();
+  usePageViews("admin", adminPageId);
   setNavPrefsUser(me.userId);
   const prefs = useNavPrefs();
   const qc = useQueryClient();

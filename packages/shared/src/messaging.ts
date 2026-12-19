@@ -22,19 +22,50 @@ export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];
  * default once the user allows it on a device. Email and SMS are opt-in: Ale asked
  * (2026-12-17) that texts be opt-in per Scribe, since urgent shifts can come at any hour.
  */
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+
+/**
+ * Per-kind, per-channel switches (EVE8, docs/adr/0044): the kinds a user turned off for push,
+ * email or texts. The bell always gets everything.
+ */
+export const ChannelOff = z.object({
+  push: z.array(NotificationKind).max(120).default([]),
+  email: z.array(NotificationKind).max(120).default([]),
+  sms: z.array(NotificationKind).max(120).default([]),
+});
+export type ChannelOff = z.infer<typeof ChannelOff>;
+export const NO_CHANNELS_OFF: ChannelOff = { push: [], email: [], sms: [] };
+
 export const NotificationPrefs = z.object({
   push: z.boolean(),
   email: z.boolean(),
   /** Texts for urgent notifications only (call-outs, same-day open shifts). */
   sms: z.boolean(),
-  /** Kinds the user doesn't want outside the bell (push, email, SMS). */
-  muted: z.array(NotificationKind).max(40),
+  /** Kinds the user doesn't want outside the bell (push, email, SMS). Older form of `off`; still honoured. */
+  muted: z.array(NotificationKind).max(120),
   /** Number for texts. Managers set it here; for Scribes it defaults to the phone in the directory. */
   smsPhone: z.string().trim().max(40).nullable().optional(),
+  /** Kinds turned off per channel (EVE8). */
+  off: ChannelOff.optional(),
+  /** Quiet hours, org time ("22:00" to "07:00"): phone notifications wait until they end. Urgent ones don't. */
+  quietStart: hhmm.nullable().optional(),
+  quietEnd: hhmm.nullable().optional(),
+  /** One email a day (7 AM) with everything instead of an email each time. Urgent ones still come at once. */
+  digest: z.boolean().optional(),
 });
 export type NotificationPrefs = z.infer<typeof NotificationPrefs>;
 
-export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = { push: true, email: false, sms: false, muted: [], smsPhone: null };
+export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
+  push: true,
+  email: false,
+  sms: false,
+  muted: [],
+  smsPhone: null,
+  off: NO_CHANNELS_OFF,
+  quietStart: null,
+  quietEnd: null,
+  digest: false,
+};
 
 export const NotificationPrefsView = NotificationPrefs.extend({
   /** Where email and texts would go, so the user can spot a typo. */
@@ -49,6 +80,14 @@ export const NotificationPrefsView = NotificationPrefs.extend({
 });
 export type NotificationPrefsView = z.infer<typeof NotificationPrefsView>;
 
+/**
+ * Kinds that can't be fully switched off (EVE8): someone may be standing at a closed clinic, or a
+ * shift may go uncovered. They always reach the user's devices that have notifications on, and
+ * skip quiet hours and the daily email.
+ */
+export const LOCKED_KINDS: readonly NotificationKind[] = ["call_out", "site_emergency", "standby_call", "shift_cancelled", "running_late"];
+export const isLockedKind = (k: NotificationKind) => LOCKED_KINDS.includes(k);
+
 /** Which channels a notification goes to for one user, besides the bell. Pure, so it is easy to test. */
 export function channelsFor(
   kind: NotificationKind,
@@ -57,13 +96,131 @@ export function channelsFor(
   available: { push: boolean; email: boolean; sms: boolean },
 ): NotificationChannel[] {
   const out: NotificationChannel[] = ["in_app"];
-  if (prefs.muted.includes(kind)) return out;
-  if (prefs.push && available.push) out.push("push");
-  if (prefs.email && available.email) out.push("email");
+  const locked = isLockedKind(kind);
+  const off = prefs.off ?? NO_CHANNELS_OFF;
+  if (locked) {
+    if (available.push) out.push("push");
+  } else {
+    if (prefs.muted.includes(kind)) return out;
+    if (prefs.push && available.push && !off.push.includes(kind)) out.push("push");
+  }
+  if (prefs.email && available.email && !off.email.includes(kind) && !(prefs.digest && !urgent && !locked)) out.push("email");
   // Texts cost money and can wake people up: urgent only, and only if the user opted in.
-  if (urgent && prefs.sms && available.sms) out.push("sms");
+  if (urgent && prefs.sms && available.sms && !off.sms.includes(kind)) out.push("sms");
   return out;
 }
+
+/** True when this notification waits for the daily email instead of its own email (EVE8). */
+export function goesInDigest(kind: NotificationKind, urgent: boolean, prefs: NotificationPrefs): boolean {
+  const off = prefs.off ?? NO_CHANNELS_OFF;
+  return !!prefs.digest && prefs.email && !urgent && !isLockedKind(kind) && !prefs.muted.includes(kind) && !off.email.includes(kind);
+}
+
+const minutesOf = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
+
+/** Minutes past midnight in a time zone. */
+export function minutesIn(now: Date, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(now);
+  const h = Number(parts.find((p) => p.type === "hour")?.value ?? 0);
+  const m = Number(parts.find((p) => p.type === "minute")?.value ?? 0);
+  return (h % 24) * 60 + m;
+}
+
+/**
+ * When quiet hours end, if `now` is inside them; else null. Quiet hours may cross midnight
+ * ("22:00" to "07:00"). Equal start and end means no quiet hours.
+ */
+export function quietUntil(prefs: Pick<NotificationPrefs, "quietStart" | "quietEnd">, now: Date, timeZone: string): Date | null {
+  if (!prefs.quietStart || !prefs.quietEnd || prefs.quietStart === prefs.quietEnd) return null;
+  const start = minutesOf(prefs.quietStart);
+  const end = minutesOf(prefs.quietEnd);
+  const cur = minutesIn(now, timeZone);
+  const inside = start < end ? cur >= start && cur < end : cur >= start || cur < end;
+  if (!inside) return null;
+  const wait = (end - cur + 1440) % 1440;
+  const at = new Date(now.getTime() + wait * 60_000);
+  at.setUTCSeconds(0, 0);
+  return at;
+}
+
+/**
+ * What the notifications table groups kinds under (EVE8), so the long list reads in chunks.
+ * Order here is the order on the page.
+ */
+export const NOTIFICATION_GROUPS = ["Shifts and coverage", "Requests and approvals", "Time and pay", "People and training", "Tasks, chat and mentions", "System"] as const;
+export type NotificationGroup = (typeof NOTIFICATION_GROUPS)[number];
+export const NOTIFICATION_KIND_GROUP: Record<NotificationKind, NotificationGroup> = {
+  pickup_requested: "Requests and approvals",
+  shift_claimed: "Shifts and coverage",
+  shift_posted: "Shifts and coverage",
+  time_off_requested: "Requests and approvals",
+  call_out: "Shifts and coverage",
+  coverage_needed: "Shifts and coverage",
+  suggestions_ready: "Requests and approvals",
+  change_requested: "Requests and approvals",
+  scribe_change_requested: "Requests and approvals",
+  scribe_change_decided: "Requests and approvals",
+  meeting_booked: "People and training",
+  overtime_warning: "Time and pay",
+  system_alert: "System",
+  pattern_ending: "Shifts and coverage",
+  coverage_alert: "Shifts and coverage",
+  swap_requested: "Requests and approvals",
+  call_out_prompt: "Shifts and coverage",
+  call_out_decided: "Requests and approvals",
+  time_card_correction: "Time and pay",
+  shift_added: "Shifts and coverage",
+  shift_removed: "Shifts and coverage",
+  request_denied: "Requests and approvals",
+  time_off_denied: "Requests and approvals",
+  time_off_approved: "Requests and approvals",
+  time_card_decided: "Time and pay",
+  time_card_reminder: "Time and pay",
+  open_shift: "Shifts and coverage",
+  kudos: "People and training",
+  schedule_published: "Shifts and coverage",
+  shift_cancelled: "Shifts and coverage",
+  shift_comment: "Tasks, chat and mentions",
+  notice: "Tasks, chat and mentions",
+  announcement_reminder: "Tasks, chat and mentions",
+  email_problem: "System",
+  swap: "Requests and approvals",
+  standby_call: "Shifts and coverage",
+  missing_clock_in: "Time and pay",
+  requirement_expiring: "People and training",
+  probation_review: "People and training",
+  people_followup: "People and training",
+  training_signoff: "People and training",
+  automation_rule: "Tasks, chat and mentions",
+  task_rule: "Tasks, chat and mentions",
+  running_late: "Shifts and coverage",
+  site_emergency: "Shifts and coverage",
+  waitlist_offer: "Shifts and coverage",
+  schedule_changed: "Shifts and coverage",
+  provider_ending: "Shifts and coverage",
+  coverage_commitment: "Shifts and coverage",
+  site_checklist: "People and training",
+  time_off_reminder: "Requests and approvals",
+  leave_requested: "Requests and approvals",
+  clock_out_missing: "Time and pay",
+  pay_period_close: "Time and pay",
+  attendance_points: "Time and pay",
+  chat_message: "Tasks, chat and mentions",
+  job_missed: "System",
+  usage_warning: "System",
+  access_review_due: "System",
+  pulse: "People and training",
+  exit_survey: "People and training",
+  portal_feedback: "Tasks, chat and mentions",
+  stale_requests: "Requests and approvals",
+  task_age: "Tasks, chat and mentions",
+  task_assigned: "Tasks, chat and mentions",
+  task_deadline: "Tasks, chat and mentions",
+  task_deadline_moved: "Tasks, chat and mentions",
+  unusual_pattern: "Shifts and coverage",
+  mention: "Tasks, chat and mentions",
+  snooze_ended: "Tasks, chat and mentions",
+};
 
 /** Labels for the kinds a user can mute, grouped for the settings screen. */
 export const NOTIFICATION_KIND_LABELS: Partial<Record<NotificationKind, string>> = {
@@ -133,6 +290,10 @@ export const NOTIFICATION_KIND_LABELS: Partial<Record<NotificationKind, string>>
   task_deadline_moved: "Someone moved the deadline on a task I gave them",
   unusual_pattern: "Unusual call-out or lateness patterns",
   mention: "Someone @mentioned me",
+  system_alert: "System alerts",
+  automation_rule: "My automation rules ran",
+  task_rule: "My task rules added a task",
+  snooze_ended: "Snoozed items coming back",
 };
 
 export const MANAGER_KINDS: NotificationKind[] = [
@@ -177,6 +338,10 @@ export const MANAGER_KINDS: NotificationKind[] = [
   "task_deadline_moved",
   "unusual_pattern",
   "mention",
+  "system_alert",
+  "automation_rule",
+  "task_rule",
+  "snooze_ended",
 ];
 export const SCRIBE_KINDS: NotificationKind[] = [
   "shift_added",

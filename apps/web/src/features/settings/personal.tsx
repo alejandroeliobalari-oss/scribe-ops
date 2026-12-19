@@ -25,13 +25,13 @@ export function PersonalSettingsPanel() {
         </CardContent>
       </Card>
       <YourGmailCard />
-      <Card>
+      <Card id="notifications" className="scroll-mt-24">
         <CardHeader>
-          <CardTitle>Your notifications</CardTitle>
-          <CardDescription>How Roster reaches you, and what it stays quiet about.</CardDescription>
+          <CardTitle>My notifications</CardTitle>
+          <CardDescription>How Roster reaches you, when it stays quiet, and a switch for every kind of notification.</CardDescription>
         </CardHeader>
         <CardContent>
-          <NotificationPrefsPanel />
+          <NotificationPrefsPanel embedded />
         </CardContent>
       </Card>
       {team && <CoverCard />}

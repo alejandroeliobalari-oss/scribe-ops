@@ -1,6 +1,7 @@
 /** Owned by workstream: AI assistant: LDA, inbox and Review Queue. Tasks CRUD. */
 import { Hono } from "hono";
 import { rememberDeleted } from "../admin/restore";
+import { setActivity } from "../activity/middleware";
 import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { ChangeRequestInput, TaskInput, TaskUpdate, clock12, seesAllDivisions, type TaskView } from "@scribe-ops/shared";
@@ -72,7 +73,7 @@ function tellAssignee(c: Context<AppEnv>, row: TaskRow) {
  * Which Tasks a manager sees (docs/adr/0011). Senior roles see all. A Chief Scribe sees the
  * Tasks they created, and Tasks linked to a Shift (or, with no Shift, a Provider) in their Divisions.
  */
-async function visibleTo(c: Context<AppEnv>, rows: TaskRow[]): Promise<TaskRow[]> {
+export async function visibleTo(c: Context<AppEnv>, rows: TaskRow[]): Promise<TaskRow[]> {
   const scope = await providerScope(c);
   if (scope === "all") return rows;
   const mine = new Set(scope);
@@ -187,6 +188,8 @@ export const taskRoutes = new Hono<AppEnv>()
       assignment = { assignedTo: input.assignedTo, assignedBy: c.var.user.userId };
     }
     const row = await createTask(c.env, orgId, input, "manual", null, c.var.user.userId, assignment);
+    // Name the new Task in the Activity Log, so "changed since you last looked" can mark it (docs/adr/0044).
+    setActivity(c, { entityId: row.id });
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "task", id: row.id, op: "create" }));
     c.executionCtx.waitUntil(tellAssignee(c, row));
     c.executionCtx.waitUntil(mentionInTask(c, row.id, `${row.title}\n${row.details ?? ""}`));

@@ -61,6 +61,8 @@ export const LIVE_ENTITIES = [
   "portal",
   /** Round-three onboarding (docs/adr/0042): New hire and New chief runs. */
   "onboarding",
+  /** Snoozed Tasks and approvals (docs/adr/0044): id is the user who snoozed; their lists refetch. */
+  "snooze",
 ] as const;
 export const LiveEntity = z.enum(LIVE_ENTITIES);
 export type LiveEntity = z.infer<typeof LiveEntity>;

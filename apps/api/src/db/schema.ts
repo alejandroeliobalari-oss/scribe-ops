@@ -903,6 +903,13 @@ export const notificationPrefs = sqliteTable("notification_prefs", {
   muted: text("muted", { mode: "json" }).$type<string[]>().notNull().default(sql`'[]'`),
   /** Number for texts (managers; Scribes default to their directory phone). */
   smsPhone: text("sms_phone"),
+  /** Kinds turned off per channel: { push: [], email: [], sms: [] } (EVE8, docs/adr/0044). */
+  channelOff: text("channel_off", { mode: "json" }).$type<{ push: string[]; email: string[]; sms: string[] }>(),
+  /** Quiet hours, "HH:MM" org time; phone notifications wait until quietEnd. */
+  quietStart: text("quiet_start"),
+  quietEnd: text("quiet_end"),
+  /** One email a day instead of one each time. */
+  digest: integer("digest", { mode: "boolean" }).notNull().default(false),
   updatedAt: text("updated_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
 });
 
@@ -919,6 +926,8 @@ export const notificationQueue = sqliteTable(
     channel: text("channel", { enum: ["push", "email", "sms"] }).notNull(),
     attempts: integer("attempts").notNull().default(0),
     lastError: text("last_error"),
+    /** Held until then (quiet hours, EVE8); null = send as soon as possible. */
+    notBefore: text("not_before"),
     createdAt: createdAt(),
   },
   (t) => [index("notification_queue_created_idx").on(t.createdAt)],
@@ -2568,4 +2577,58 @@ export const firstWeekChecklists = sqliteTable(
     completedAt: text("completed_at"),
   },
   (t) => [index("first_week_org_idx").on(t.orgId)],
+);
+
+// ---------------------------------------------------------------------------
+// Notifications and follow-up, ideas round three WS3 (docs/adr/0044)
+
+/** When each manager last looked at a page (EVE3): changes since then get marked. */
+export const pageSeen = sqliteTable(
+  "page_seen",
+  {
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    orgId: orgId(),
+    page: text("page").notNull(),
+    seenAt: text("seen_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.page] })],
+);
+
+/**
+ * A Task, approval or change request one manager snoozed (EVE9). Hidden from that manager's lists
+ * and counts until `until`; then a notification brings it back (endedAt set). Per person: snoozing
+ * hides nothing from anyone else.
+ */
+export const snoozes = sqliteTable(
+  "snoozes",
+  {
+    id: id(),
+    orgId: orgId(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    itemType: text("item_type").notNull(),
+    itemId: text("item_id").notNull(),
+    until: text("until").notNull(),
+    title: text("title").notNull(),
+    link: text("link").notNull(),
+    endedAt: text("ended_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("snoozes_user_item_uq").on(t.userId, t.itemType, t.itemId), index("snoozes_until_idx").on(t.endedAt, t.until)],
+);
+
+/**
+ * Feature usage (TRU2): one row per person per page per day, no more. Read for the System health
+ * report; rows older than 90 days are deleted nightly. No third-party analytics.
+ */
+export const pageViews = sqliteTable(
+  "page_views",
+  {
+    orgId: orgId(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    role: text("role").notNull(),
+    area: text("area").notNull(),
+    page: text("page").notNull(),
+    day: text("day").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.area, t.page, t.day] }), index("page_views_org_day_idx").on(t.orgId, t.day)],
 );
