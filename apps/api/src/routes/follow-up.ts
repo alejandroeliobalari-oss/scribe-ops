@@ -5,6 +5,7 @@
  *   PUT    /snoozes               SnoozeInput -> SnoozeView
  *   DELETE /snoozes/:type/:id     wake it now
  *   POST   /usage/view            { area, page }: one page view a day (TRU2, everyone signed in)
+ *   GET    /usage/mine            RoleUsageView: admin pages my role opened in 30 days (EVE1, managers)
  * The feature usage report itself is GET /api/admin-health/feature-usage.
  */
 import { Hono } from "hono";
@@ -14,7 +15,7 @@ import { emitLive } from "../live/hub";
 import type { AppEnv } from "../env";
 import { changesSince } from "../follow-up/seen";
 import { mySnoozes, snooze, unsnooze } from "../follow-up/snoozes";
-import { recordView } from "../follow-up/usage";
+import { recordView, roleUsage } from "../follow-up/usage";
 
 const SNOOZE_ERRORS = {
   not_found: [404, "That isn't there any more."],
@@ -49,4 +50,5 @@ export const followUpRoutes = new Hono<AppEnv>()
     const input = PageViewInput.parse(await c.req.json());
     await recordView(c.env, c.var.user, input);
     return c.body(null, 204);
-  });
+  })
+  .get("/usage/mine", requireManager(), async (c) => c.json(await roleUsage(c.env, c.var.user.orgId, c.var.user.role)));

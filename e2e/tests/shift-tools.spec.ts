@@ -116,7 +116,7 @@ test("a scribe follows a provider, asks for part of a shift, and says they're ru
 
 test("a manager sees why a shift is open and approves part of it", async ({ page }) => {
   await signIn(page, ADMIN);
-  await page.getByRole("link", { name: "Open Shifts" }).first().click();
+  await page.goto("/open-shifts");
   const card = page.locator("div").filter({ hasText: "Dr. Riley Okafor" }).filter({ has: page.getByRole("button", { name: "Approve part" }) }).last();
   await expect(card).toBeVisible();
   await expect(card.getByText(/Part: /)).toBeVisible();

@@ -22,7 +22,7 @@ import { canInstall, isInstalled, onInstallChange, promptInstall } from "@/lib/s
 import { useTheme, type ThemeChoice } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { navFor } from "@/routes/nav";
+import { navFor, navPages } from "@/routes/nav";
 import { RecentRecords } from "@/features/ease/records";
 import { openShell } from "./shell-events";
 import { updateNavPrefs, useNavPrefs, type StartPageChoice } from "./nav-prefs";
@@ -103,7 +103,7 @@ export function AccountMenu({ open, onOpenChange }: { open: boolean; onOpenChang
 
   // EVE10: any page in the menu can be the start page, saved to the account so every device follows.
   const { groups, settings } = navFor(me.permissions, me.flags ?? {});
-  const pages = [...groups.flatMap((g) => g.items), ...(settings ? [settings] : [])];
+  const pages = navPages(groups, settings);
   const pickStart = (v: StartPageChoice) => {
     updateNavPrefs(() => ({ start: v }));
     saveStart.mutate(v);
@@ -150,7 +150,7 @@ export function AccountMenu({ open, onOpenChange }: { open: boolean; onOpenChang
           <NativeSelect aria-labelledby="acct-start" data-no-dirty className="w-full sm:w-48" value={pages.some((p) => p.id === start) ? start : "calendar"} onChange={(e) => pickStart(e.target.value)}>
             {groups.map((g, i) => (
               <optgroup key={g.label ?? i} label={g.label ?? "Daily work"}>
-                {g.items.map((p) => (
+                {g.items.flatMap((i) => [i, ...(i.sections ?? [])]).map((p) => (
                   <NativeSelectOption key={p.id} value={p.id}>
                     {p.label}
                   </NativeSelectOption>

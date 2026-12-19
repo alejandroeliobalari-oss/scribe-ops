@@ -24,7 +24,7 @@ import { useMe } from "@/lib/auth";
 import { useFlag } from "@/lib/flags";
 import { isDark, setTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
-import { isNavActive, navFor } from "@/routes/nav";
+import { navFor, navItemFor, navPages } from "@/routes/nav";
 import { isRecordPinned, recordKey, togglePinned, togglePinnedRecord, useCurrentRecord, useNavPrefs } from "@/layouts/nav-prefs";
 import { openShell } from "@/layouts/shell-events";
 import { RECORD_ICON, RECORD_KIND_LABEL } from "@/features/ease/records";
@@ -191,8 +191,8 @@ export function CommandPalette({
   };
 
   const { groups, settings } = navFor(me.permissions, me.flags ?? {});
-  const pages = [...groups.flatMap((g) => g.items), ...(settings ? [settings] : [])];
-  const here = pages.find((p) => isNavActive(p, location.pathname, location.search));
+  const pages = navPages(groups, settings);
+  const here = navItemFor(location.pathname, location.search, pages);
   const current = useCurrentRecord();
 
   const runAsk = (question: string) => {
