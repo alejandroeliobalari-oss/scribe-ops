@@ -19,6 +19,7 @@ import { useMe } from "@/lib/auth";
 import { useSignOut } from "@/lib/sign-out";
 import { setTitleCount, usePageTitle } from "@/lib/use-document-title";
 import { cn } from "@/lib/utils";
+import { hoverFill, navGroupLabel, navItem, sidebarSurface, typeCaption } from "@/components/ui/pro";
 import { NotificationBell } from "@/features/notifications/bell";
 import { CommandPalette, SearchButton, useCommandPaletteShortcut } from "@/features/admin-tools/command-palette";
 import { usePaletteExtras } from "@/features/admin-tools/palette-extras";
@@ -86,12 +87,14 @@ function SidebarLink({ item, count, onNavigate, pinned, tip }: { item: NavItem; 
       title={tip ? label : undefined}
       {...prefetchProps(to)}
       className={cn(
-        "text-muted-foreground hover:bg-accent hover:text-foreground relative flex h-8 items-center gap-stack rounded-control px-2.5 text-sm lg:h-7 pointer-coarse:h-11",
+        // React Bits Pro App UI nav item (docs/adr/0054); the current page keeps Roster's teal selected mark.
+        navItem,
+        "relative gap-stack rounded-control px-2.5 lg:h-7 pointer-coarse:h-11",
         "md:max-lg:size-10 md:max-lg:justify-center md:max-lg:px-0",
-        active && "selected text-foreground font-medium",
+        active && "selected text-foreground dark:text-foreground font-medium",
       )}
     >
-      <item.icon className={cn("size-4 shrink-0", active && "text-brand")} aria-hidden />
+      <item.icon className={cn("size-4 shrink-0", active && "text-brand dark:text-brand")} aria-hidden />
       <span className="truncate md:max-lg:sr-only">{label}</span>
       {pinned && <Pin className="text-muted-foreground ml-auto size-3 md:max-lg:hidden" aria-label="Pinned" />}
       {count > 0 && (
@@ -125,13 +128,13 @@ function NavGroups({ groups, counts, onNavigate, collapsible = false }: { groups
                   aria-expanded={!shut}
                   aria-controls={id}
                   onClick={() => toggleCollapsed(g.label!)}
-                  className="text-muted-foreground hover:text-foreground flex h-6 w-full items-center justify-between rounded-control px-2.5 text-xs font-medium md:max-lg:hidden pointer-coarse:h-9"
+                  className={cn(navGroupLabel, "hover:text-neutral-900 dark:hover:text-neutral-100 flex h-6 w-full items-center justify-between rounded-control px-2.5 pt-0 pb-0 md:max-lg:hidden pointer-coarse:h-9")}
                 >
                   {g.label}
                   <ChevronDown className={cn("size-3.5 transition-transform duration-fast", shut && "-rotate-90")} aria-hidden />
                 </button>
               ) : (
-                <div id={`${id}-label`} className="text-muted-foreground mb-1 px-2.5 text-xs font-medium">
+                <div id={`${id}-label`} className={cn(navGroupLabel, "mb-1 px-2.5 pt-0 pb-0")}>
                   {g.label}
                 </div>
               ))}
@@ -180,7 +183,8 @@ function Sidebar({ groups, settings, pinned, counts, onSearch, onAccount }: { gr
       data-vt-static="nav"
       data-vt-scope
       className={cn(
-        "bg-sidebar border-sidebar-border sticky top-[var(--view-as-h,0px)] hidden h-[calc(100svh-var(--view-as-h,0px))] w-16 shrink-0 flex-col border-r md:flex lg:w-56",
+        sidebarSurface,
+        "sticky top-[var(--view-as-h,0px)] hidden h-[calc(100svh-var(--view-as-h,0px))] w-16 shrink-0 flex-col md:flex lg:w-56",
       )}
     >
       <div className="flex h-14 shrink-0 items-center justify-between pr-3 pl-5 md:max-lg:justify-center md:max-lg:px-0">
@@ -206,25 +210,25 @@ function Sidebar({ groups, settings, pinned, counts, onSearch, onAccount }: { gr
           )}
           <NavGroups groups={groups} counts={counts} collapsible />
         </nav>
-        <div aria-hidden className={cn("from-sidebar pointer-events-none absolute inset-x-0 top-0 h-4 bg-gradient-to-b to-transparent transition-opacity duration-fast", edges.top ? "opacity-100" : "opacity-0")} />
+        <div aria-hidden className={cn("from-white dark:from-neutral-900 pointer-events-none absolute inset-x-0 top-0 h-4 bg-gradient-to-b to-transparent transition-opacity duration-fast", edges.top ? "opacity-100" : "opacity-0")} />
         <div
           aria-hidden
           className={cn(
-            "from-sidebar pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t to-transparent transition-opacity duration-fast",
+            "from-white dark:from-neutral-900 pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t to-transparent transition-opacity duration-fast",
             edges.bottom ? "opacity-100" : "opacity-0",
           )}
         />
-        {edges.bottom && <div aria-hidden className="border-sidebar-border absolute inset-x-0 bottom-0 border-b shadow-[0_-6px_12px_-6px_oklch(0%_0_0/0.15)]" />}
+        {edges.bottom && <div aria-hidden className="border-neutral-900/8 dark:border-neutral-100/8 absolute inset-x-0 bottom-0 border-b shadow-[0_-6px_12px_-6px_oklch(0%_0_0/0.15)]" />}
       </div>
       {/* Settings and the account sit in their own bordered area, apart from the scrolling list (SHL18). */}
-      <div className="border-sidebar-border shrink-0 space-y-1 border-t p-2 md:max-lg:flex md:max-lg:flex-col md:max-lg:items-center">
+      <div className="border-neutral-900/8 dark:border-neutral-100/8 shrink-0 space-y-1 border-t p-2 md:max-lg:flex md:max-lg:flex-col md:max-lg:items-center">
         {settings && <SidebarLink item={settings} count={0} tip />}
         <button
           type="button"
           onClick={onAccount}
           aria-haspopup="dialog"
           title={`${me.name} · ${me.email}`}
-          className="hover:bg-accent flex w-full items-center gap-stack rounded-control p-1.5 text-left md:max-lg:w-auto md:max-lg:p-1"
+          className={cn(hoverFill, "flex w-full items-center gap-stack rounded-control p-1.5 text-left md:max-lg:w-auto md:max-lg:p-1")}
         >
           <Avatar name={me.name} />
           <span className="min-w-0 flex-1 md:max-lg:sr-only">
@@ -275,7 +279,7 @@ function PhoneHeader({ title, back, onSearch, onAccount }: { title: string; back
     <header
       data-vt-static="header"
       className={cn(
-        "bg-card/95 supports-[backdrop-filter]:bg-card/80 sticky top-[var(--view-as-h,0px)] z-panel flex h-14 items-center gap-stack border-b scroll-line px-2 pt-[env(safe-area-inset-top)] backdrop-blur transition-transform duration-base ease-standard md:hidden",
+        "bg-white/95 supports-[backdrop-filter]:bg-white/80 dark:bg-neutral-900/95 dark:supports-[backdrop-filter]:bg-neutral-900/80 border-neutral-900/8 dark:border-neutral-100/8 sticky top-[var(--view-as-h,0px)] z-panel flex h-14 items-center gap-stack border-b scroll-line px-2 pt-[env(safe-area-inset-top)] backdrop-blur transition-transform duration-base ease-standard md:hidden",
         `${LANDSCAPE}:hidden`,
         hidden && "-translate-y-full",
       )}
@@ -318,9 +322,10 @@ function TabLink({ item, count, others }: { item: NavItem; count: number; others
       aria-current={active ? "page" : undefined}
       {...prefetchProps(to)}
       className={cn(
-        "text-muted-foreground relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium",
+        typeCaption,
+        "text-neutral-900/66 dark:text-neutral-100/66 font-[450] relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5",
         `${LANDSCAPE}:min-h-12 ${LANDSCAPE}:flex-none ${LANDSCAPE}:py-1`,
-        active && "text-brand",
+        active && "text-brand dark:text-brand",
       )}
     >
       <span className={cn("relative flex h-7 w-12 items-center justify-center rounded-pill transition-colors duration-fast", active && "bg-selected")}>
@@ -344,7 +349,7 @@ function PhoneTabs({ tabs, counts, moreActive, moreCount, onMore }: { tabs: NavI
       data-vt-static="tabbar"
       data-vt-scope
       className={cn(
-        "bg-card/95 supports-[backdrop-filter]:bg-card/85 fixed inset-x-0 bottom-0 z-panel flex border-t pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden",
+        "bg-white/95 supports-[backdrop-filter]:bg-white/85 dark:bg-neutral-900/95 dark:supports-[backdrop-filter]:bg-neutral-900/85 border-neutral-900/8 dark:border-neutral-100/8 fixed inset-x-0 bottom-0 z-panel flex border-t pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden",
         // TAB2: sideways, the bar becomes a rail down the left edge.
         `${LANDSCAPE}:inset-x-auto ${LANDSCAPE}:top-0 ${LANDSCAPE}:left-0 ${LANDSCAPE}:w-18 ${LANDSCAPE}:flex-col ${LANDSCAPE}:justify-center ${LANDSCAPE}:border-t-0 ${LANDSCAPE}:border-r ${LANDSCAPE}:pb-0 ${LANDSCAPE}:pl-[env(safe-area-inset-left)]`,
       )}
@@ -358,9 +363,10 @@ function PhoneTabs({ tabs, counts, moreActive, moreCount, onMore }: { tabs: NavI
         aria-haspopup="dialog"
         aria-current={moreActive ? "page" : undefined}
         className={cn(
-          "text-muted-foreground relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium",
+          typeCaption,
+        "text-neutral-900/66 dark:text-neutral-100/66 font-[450] relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5",
           `${LANDSCAPE}:min-h-12 ${LANDSCAPE}:flex-none ${LANDSCAPE}:py-1`,
-          moreActive && "text-brand",
+          moreActive && "text-brand dark:text-brand",
         )}
       >
         <span className={cn("relative flex h-7 w-12 items-center justify-center rounded-pill", moreActive && "bg-selected")}>

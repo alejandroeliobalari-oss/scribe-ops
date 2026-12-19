@@ -3,6 +3,8 @@ import { ChevronDown } from "lucide-react";
 import { Menu, MenuItem } from "@/components/ui/menu";
 import { Tabs, TabsCount, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { withViewTransition } from "@/lib/view-transition";
+import { cn } from "@/lib/utils";
+import { chipCount } from "./pro";
 
 /**
  * Page sections as underlined tabs (CMP5), remembered in the address (#section) so a link or a
@@ -101,7 +103,7 @@ export function PageTabs<T extends string>({
               {extra.map((i) => (
                 <MenuItem key={i.value} onSelect={() => pick(i.value)}>
                   {i.label}
-                  {!!i.count && <span className="text-muted-foreground ml-auto pl-3 text-xs tabular-nums">{i.count}</span>}
+                  {!!i.count && <span className={cn(chipCount, "ml-auto pl-3")}>{i.count}</span>}
                 </MenuItem>
               ))}
             </Menu>

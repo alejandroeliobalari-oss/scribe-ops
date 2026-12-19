@@ -22,4 +22,4 @@ Rebuilding the kit on `@ui-sdk/react` would swap working, tested behaviour for a
 ## Consequences
 
 - Pro surfaces use their own neutral greys (`neutral-900/12` and so on), not Roster's `--border` and `--input` tokens, so the "more contrast" setting (ACC7) does not strengthen those edges. Cards keep Roster's border token.
-- Batch 1 (this ADR's PR): buttons, text fields, textarea, select, switch, menus, dialogs, tables, toasts, tooltips, segmented toggles, stats, alerts, skeletons, empty states. Later batches: shell and sidebar (`app-shell-*`, `app-sidebar-*`), command bar (`command-menu-*`), filters, settings forms, notifications.
+- Batch 1 (this ADR's PR): buttons, text fields, textarea, select, switch, menus, dialogs, tables, toasts, tooltips, segmented toggles, stats, alerts, skeletons, empty states. Batch 2: sidebar nav items and group labels, sidebar surface, phone top bar and tab bar, tabs (segmented and pills), page-tab counts, the search button and command bar. The current page keeps Roster's teal `selected` mark (design critique rule), so Pro's grey current-page fill is dropped. Later batches: filters, settings forms, notifications, dashboards.

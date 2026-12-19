@@ -24,6 +24,7 @@ import { useMe } from "@/lib/auth";
 import { useFlag } from "@/lib/flags";
 import { isDark, setTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
+import { commandInput, kbd, menuItem, menuLabel, secondaryButton, typeLabel } from "@/components/ui/pro";
 import { navFor, navItemFor, navPages } from "@/routes/nav";
 import { isRecordPinned, recordKey, togglePinned, togglePinnedRecord, useCurrentRecord, useNavPrefs } from "@/layouts/nav-prefs";
 import { openShell } from "@/layouts/shell-events";
@@ -340,7 +341,7 @@ export function CommandPalette({
     if (it.group !== lastGroup) {
       lastGroup = it.group;
       rows.push(
-        <li key={`g-${it.group}`} role="presentation" className="text-muted-foreground px-3 pt-3 pb-1 text-xs font-medium">
+        <li key={`g-${it.group}`} role="presentation" className={cn(menuLabel, "px-3 pt-3")}>
           {it.group}
         </li>,
       );
@@ -354,7 +355,7 @@ export function CommandPalette({
         aria-selected={i === active}
         onMouseMove={() => setActive(i)}
         onClick={() => it.run()}
-        className={cn("flex min-h-9 cursor-pointer items-center gap-stack rounded-control px-3 py-1.5 text-sm pointer-coarse:min-h-12", i === active && "bg-accent")}
+        className={cn(menuItem, "min-h-9 cursor-pointer gap-stack rounded-control px-3 pointer-coarse:min-h-12", i === active && "bg-neutral-900/5 dark:bg-neutral-100/5")}
       >
         <it.icon className="text-muted-foreground size-4 shrink-0" aria-hidden />
         <span className="min-w-0 flex-1 truncate">{it.mark && q.trim() ? <Marked text={it.label} q={q} /> : it.label}</span>
@@ -385,7 +386,7 @@ export function CommandPalette({
               }}
               onKeyDown={onKeyDown}
               enterKeyHint="go"
-              className="placeholder:text-muted-foreground h-9 min-w-0 flex-1 bg-transparent text-base outline-none sm:text-sm"
+              className={cn(commandInput, "h-9 text-base sm:text-[14px]/[16px]")}
             />
             {searching && (
               <span className="text-muted-foreground text-xs" role="status">
@@ -453,11 +454,11 @@ export function SearchButton({ onClick }: { onClick: () => void }) {
       type="button"
       onClick={onClick}
       title="Search or ask"
-      className="text-muted-foreground hover:bg-accent hover:text-foreground flex h-8 w-full items-center gap-stack rounded-control border px-2.5 text-sm md:max-lg:size-10 md:max-lg:justify-center md:max-lg:border-0 md:max-lg:px-0"
+      className={cn(secondaryButton, typeLabel, "text-neutral-900/66 dark:text-neutral-100/66 h-8 w-full justify-start gap-stack whitespace-nowrap rounded-control px-2.5 md:max-lg:size-10 md:max-lg:justify-center md:max-lg:border-0 md:max-lg:shadow-none md:max-lg:px-0")}
     >
       <Search className="size-4" aria-hidden />
       <span className="flex-1 text-left md:max-lg:sr-only">Search or ask…</span>
-      <kbd className="text-xs md:max-lg:hidden">{mac ? "⌘K" : "Ctrl K"}</kbd>
+      <kbd className={cn(kbd, "md:max-lg:hidden")}>{mac ? "⌘K" : "Ctrl K"}</kbd>
     </button>
   );
 }
