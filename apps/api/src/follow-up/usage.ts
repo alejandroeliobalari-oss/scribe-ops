@@ -6,6 +6,7 @@ import { and, countDistinct, eq, gte, lt, max, min } from "drizzle-orm";
 import { orgToday, USAGE_DAYS, USAGE_KEEP_DAYS, type FeatureUsageView, type PageViewInput, type RoleUsageView, type UsageArea } from "@scribe-ops/shared";
 import { db, schema } from "../db/client";
 import type { Bindings } from "../env";
+import { getTunables } from "../tunables/service";
 
 const pv = schema.pageViews;
 
@@ -47,8 +48,9 @@ export async function purgeOldViews(env: Bindings, now = new Date()): Promise<vo
  * group. `ready` is false until Roster has 30 days of views, so a new install never folds pages.
  */
 export async function roleUsage(env: Bindings, orgId: string, role: string, now = new Date()): Promise<RoleUsageView> {
-  const from = daysAgo(now, USAGE_DAYS - 1);
   const d = db(env.DB);
+  // How long a page can go unopened before it folds (Settings > Team, default USAGE_DAYS).
+  const from = daysAgo(now, (await getTunables(d, orgId))["menu.lessUsedDays"] - 1);
   const [first, rows] = await Promise.all([
     d.select({ day: min(pv.day) }).from(pv).where(eq(pv.orgId, orgId)),
     d

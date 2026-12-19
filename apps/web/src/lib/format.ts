@@ -7,12 +7,22 @@
  * - dayYear:  "Thu, Dec 17, 2026"   anything outside the current year, records, exports
  * - range:    "Dec 14 to 20, 2026"  week and date ranges
  * - relative: "2 min ago", "Yesterday", then the day format: activity and messages only
- * Times (issue #56 holds the open question; change TIME_STYLE here to switch the whole app)
- * - time:      "8:00 AM";  timeRange: "8:00 AM to 5:00 PM"   sentences, forms, details
- * - compact:   "8 AM–5 PM", "8:30 AM–5 PM"                    calendar chips and phone cards
+ * Times (issue #56: Ale chose full times everywhere, even on chips; Settings > Schedule, "Time
+ * format", can switch chips back to the short form, docs/adr/0052)
+ * - time:      "8:00 AM";  timeRange: "8:00 AM to 5:00 PM"   everywhere by default
+ * - compact:   "8 AM–5 PM", "8:30 AM–5 PM"                    chips and phone cards, only when the
+ *                                                              time style is "short_chips"
  * Times take an ISO instant and a time zone (the Site's); dates take YYYY-MM-DD.
  */
 const LOCALE = "en-US";
+
+export type TimeStyle = "full" | "short_chips";
+let timeStyle: TimeStyle = "full";
+/** Set from Settings > Schedule, "Time format" (useTimeStyleSync in the app shell). */
+export function setTimeStyle(s: TimeStyle) {
+  timeStyle = s;
+}
+export const getTimeStyle = () => timeStyle;
 
 function ymdToUtc(ymd: string) {
   return new Date(`${ymd}T00:00:00Z`);
@@ -37,7 +47,8 @@ export function formatDateRange(fromYmd: string, toYmd: string): string {
   return `${md(a)} to ${md(b)}, ${y(b)}`;
 }
 
-export function formatTime(iso: string, timeZone: string, { compact = false } = {}): string {
+export function formatTime(iso: string, timeZone: string, { compact: wantCompact = false } = {}): string {
+  const compact = wantCompact && timeStyle === "short_chips";
   const d = new Date(iso);
   const parts = new Intl.DateTimeFormat(LOCALE, { hour: "numeric", minute: "2-digit", timeZone }).formatToParts(d);
   const hour = parts.find((p) => p.type === "hour")?.value ?? "";
@@ -47,7 +58,8 @@ export function formatTime(iso: string, timeZone: string, { compact = false } = 
   return `${hour}:${minute}\u00a0${period}`;
 }
 
-export function formatTimeRange(startIso: string, endIso: string, timeZone: string, { compact = false } = {}): string {
+export function formatTimeRange(startIso: string, endIso: string, timeZone: string, { compact: wantCompact = false } = {}): string {
+  const compact = wantCompact && timeStyle === "short_chips";
   const a = formatTime(startIso, timeZone, { compact });
   const b = formatTime(endIso, timeZone, { compact });
   return compact ? `${a}–${b}` : `${a} to ${b}`;

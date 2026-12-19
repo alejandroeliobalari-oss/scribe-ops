@@ -21,3 +21,39 @@ test("Settings has no Features page, keeps its own switches, and pages are acces
     await expectAccessible(page);
   }
 });
+
+test("defaults that were fixed in code can be changed in Settings (docs/adr/0052) @phone", async ({ page }) => {
+  await signIn(page, ADMIN);
+  await page.goto("/settings?page=clients");
+  await expect(page.getByRole("heading", { name: "Client health score" })).toBeVisible();
+  const weight = page.getByLabel("Call-outs", { exact: true });
+  await expect(weight).not.toHaveValue("");
+  // The desktop and phone runs share one database, so pick a value that differs from what's there.
+  const target = (await weight.inputValue()) === "20" ? "25" : "20";
+  await expectAccessible(page);
+  // A value that clashes with another is caught before saving.
+  // Typed key by key: Playwright's fill() on these number boxes doesn't reach React's onChange.
+  const type = async (box: typeof weight, text: string) => {
+    await box.click();
+    await box.press("ControlOrMeta+a");
+    await box.pressSequentially(text);
+    await box.blur();
+  };
+  const amber = page.getByLabel("Needs a look from");
+  await type(amber, "95");
+  await expect(page.getByText('"Needs a look from" must be lower than "Healthy from".')).toBeVisible();
+  await type(amber, "60");
+  await type(weight, target);
+  const card = page.locator("#settings-client-health");
+  await card.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Client health score saved.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Call-outs", { exact: true })).toHaveValue(target);
+  await expect(page.getByText("Changed from 15 points.")).toBeVisible();
+  // The other pages show their own cards.
+  await page.goto("/settings?page=portal");
+  await expect(page.getByRole("heading", { name: "Pick up, check-out and shout-outs" })).toBeVisible();
+  await page.goto("/settings?page=schedule");
+  await expect(page.getByLabel("Write times as")).toHaveValue("full");
+  await expectAccessible(page);
+});

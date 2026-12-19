@@ -19,7 +19,6 @@ import { Hono, type Context } from "hono";
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import {
   CHECK_OUT_ISSUE_LABEL,
-  CHECK_OUT_WINDOW_HOURS,
   CheckOutInput,
   MoreHoursInput,
   ShoutOutInput,
@@ -47,6 +46,7 @@ import { shiftLabel } from "../activity/record";
 import { visibleScribeIds } from "../clients/wall";
 import { published } from "../shifts/published";
 import type { AppEnv } from "../env";
+import { getTunables } from "../tunables/service";
 
 const { shifts, providers, sites, scribes, shiftCheckOuts: co, kudos, attendanceRecords: att, timeOffRequests: tor } = schema;
 type C = Context<AppEnv>;
@@ -97,7 +97,7 @@ export const portalRound3Routes = new Hono<AppEnv>()
     if (!scribeId) return c.json([] satisfies PendingCheckOut[]);
     const d = db(c.env.DB);
     const orgId = c.var.user.orgId;
-    const since = new Date(Date.now() - CHECK_OUT_WINDOW_HOURS * HOUR).toISOString();
+    const since = new Date(Date.now() - (await getTunables(d, orgId))["portal.checkOutHours"] * HOUR).toISOString();
     // Ended in the window, or I clocked out of it in the window (left before the end).
     const clockedOut = d
       .select({ id: att.shiftId })
@@ -206,10 +206,11 @@ export const portalRound3Routes = new Hono<AppEnv>()
       const s = await d.select({ id: shifts.id }).from(shifts).where(and(eq(shifts.id, input.shiftId), eq(shifts.orgId, orgId), eq(shifts.scribeId, input.scribeId))).get();
       if (!s) return c.json({ error: "not_found" }, 404);
     }
-    // Light limit: five shout-outs a day from one Scribe.
+    // Light limit: shout-outs a day from one Scribe (Settings > Scribe portal, default five).
+    const perDay = (await getTunables(d, orgId))["portal.shoutOutsPerDay"];
     const today = new Date(Date.now() - 86_400_000).toISOString();
     const recent = await d.select({ n: sql<number>`count(*)` }).from(kudos).where(and(eq(kudos.orgId, orgId), eq(kudos.fromScribeId, me), gte(kudos.createdAt, today))).get();
-    if (Number(recent?.n ?? 0) >= 5) return c.json({ error: "too_many", message: "That's five thank-yous today. Try again tomorrow." }, 429);
+    if (Number(recent?.n ?? 0) >= perDay) return c.json({ error: "too_many", message: `That's ${perDay} thank-you${perDay === 1 ? "" : "s"} today. Try again tomorrow.` }, 429);
     const row = { id: newId("kud"), orgId, scribeId: input.scribeId, shiftId: input.shiftId ?? null, fromUserId: userId, fromScribeId: me, fromName: name, message: input.message };
     await d.insert(kudos).values(row);
     setActivity(c, { entityId: input.scribeId });

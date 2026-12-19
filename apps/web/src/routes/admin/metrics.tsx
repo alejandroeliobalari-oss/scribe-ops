@@ -398,7 +398,7 @@ function UnfilledCard({ m }: { m: MetricsSummary | undefined }) {
           </Table>
           <p className="text-muted-foreground border-t px-5 py-2 text-xs">
             {m.unfilled.length > 10 ? `And ${m.unfilled.length - 10} more. ` : ""}
-            <Link to="/open-shifts" className="text-link underline-offset-4 hover:underline">
+            <Link to="/coverage#open-shifts" className="text-link underline-offset-4 hover:underline">
               Fill them on Open shifts
             </Link>
           </p>

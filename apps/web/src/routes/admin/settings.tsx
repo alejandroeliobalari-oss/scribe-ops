@@ -41,6 +41,7 @@ import { useSettingsHistory } from "@/features/admin-health/api";
 import { formatDateTime } from "@/features/directory/shared";
 import { DangerZone } from "@/features/settings/danger-zone";
 import { PersonalSettingsPanel } from "@/features/settings/personal";
+import { TunableCards } from "@/features/tunables/settings-card";
 import { SETTINGS_INDEX, searchSettings, type SettingsIndexEntry } from "@/features/settings/settings-index";
 
 type SettingsPage = SettingsIndexEntry & { render: () => React.ReactNode };
@@ -52,12 +53,14 @@ const RENDER: Record<string, () => React.ReactNode> = {
     <>
       <TeamSettings />
       <DivisionSettingsCard />
+      <TunableCards page="team" />
     </>
   ),
   schedule: () => (
     <>
       <ScheduleSettingsCard />
       <CalendarSettingsCard />
+      <TunableCards page="schedule" />
     </>
   ),
   filling: () => (
@@ -74,10 +77,26 @@ const RENDER: Record<string, () => React.ReactNode> = {
     </>
   ),
   attendance: () => <AttendanceSettingsSection />,
-  people: () => <PeopleSettingsSection />,
+  people: () => (
+    <>
+      <PeopleSettingsSection />
+      <TunableCards page="people" />
+    </>
+  ),
+  clients: () => <TunableCards page="clients" />,
   email: () => <EmailSettingsSection />,
-  messaging: () => <MessagingSettingsCard />,
-  portal: () => <PortalSettingsCard />,
+  messaging: () => (
+    <>
+      <MessagingSettingsCard />
+      <TunableCards page="messaging" />
+    </>
+  ),
+  portal: () => (
+    <>
+      <PortalSettingsCard />
+      <TunableCards page="portal" />
+    </>
+  ),
   reports: () => <ReportSettingsCard />,
   automation: () => (
     <>

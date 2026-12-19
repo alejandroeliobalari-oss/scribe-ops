@@ -29,7 +29,7 @@ const ComponentsPage = lazy(() => import("@/routes/admin/components").then((m) =
 const SystemPage = lazy(() => import("@/routes/admin/system").then((m) => ({ default: m.SystemPage })));
 const CalendarPage = lazy(() => import("@/routes/admin/calendar").then((m) => ({ default: m.CalendarPage })));
 const TodayPage = lazy(() => import("@/routes/admin/today").then((m) => ({ default: m.TodayPage })));
-const AdminOpenShiftsPage = lazy(() => import("@/routes/admin/open-shifts").then((m) => ({ default: m.AdminOpenShiftsPage })));
+const OpenShiftsRedirect = lazy(() => import("@/routes/admin/open-shifts").then((m) => ({ default: m.OpenShiftsRedirect })));
 const ScribesPage = lazy(() => import("@/routes/admin/scribes").then((m) => ({ default: m.ScribesPage })));
 const ScribeProfilePage = lazy(() => import("@/routes/admin/scribe-profile").then((m) => ({ default: m.ScribeProfilePage })));
 const ChangeRequestsPage = lazy(() => import("@/routes/admin/change-requests").then((m) => ({ default: m.ChangeRequestsPage })));
@@ -219,7 +219,7 @@ function AppRoutes() {
               <Route element={<AppShell />}>
                 <Route index element={<CalendarPage />} />
                 <Route path="today" element={<TodayPage />} />
-                <Route path="open-shifts" element={<AdminOpenShiftsPage />} />
+                <Route path="open-shifts" element={<OpenShiftsRedirect />} />
                 <Route path="coverage" element={<CoveragePage />} />
                 <Route path="approvals" element={<ApprovalsPage />} />
                 <Route path="review" element={<ReviewPage />} />

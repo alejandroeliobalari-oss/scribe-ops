@@ -106,7 +106,7 @@ function pickupItems(requests: ShiftRequestView[], open: OpenShiftView[]): Appro
         approvePath: `/api/open-shifts/requests/${r.id}/approve`,
         denyPath: `/api/open-shifts/requests/${r.id}/deny`,
         group: r.shiftId,
-        link: "/open-shifts",
+        link: "/coverage#open-shifts",
       } satisfies ApprovalItem;
     });
 }

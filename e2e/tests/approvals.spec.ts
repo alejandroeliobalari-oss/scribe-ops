@@ -53,12 +53,12 @@ test("a chief scribe swipes, undoes, then bulk approves on the Approvals page", 
   await expectAccessible(chief);
 });
 
-test("the help drawer covers the Open Shifts page @phone", async ({ page }) => {
+test("the help drawer covers Coverage's Open shifts tab @phone", async ({ page }) => {
   await signIn(page, CHIEF);
   await page.goto("/open-shifts");
   await page.getByRole("button", { name: "How this works" }).click();
-  await expect(page.getByRole("heading", { name: "How Open Shifts works" })).toBeVisible();
-  await expect(page.getByText("Fill Mode").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "How Coverage works" })).toBeVisible();
+  await expect(page.getByText("Where did the Open shifts page go?")).toBeVisible();
 });
 
 test("the installed app offers Clock in, Pick up and Time off shortcuts", async ({ request }) => {

@@ -21,7 +21,7 @@ describe("nav", () => {
   it("shows four phone tabs: the default, or the person's own", () => {
     const { groups } = navFor(["schedule", "edit_directory", "settings", "team"]);
     const all = navPages(groups);
-    expect(phoneTabs(all, null).map((i) => i.id)).toEqual(["today", "calendar", "open-shifts", "approvals"]);
+    expect(phoneTabs(all, null).map((i) => i.id)).toEqual(["today", "calendar", "coverage", "approvals"]);
     expect(phoneTabs(all, ["coverage", "today", "gone"]).map((i) => i.id)).toEqual(["coverage", "today"]);
     expect(phoneTabs(all, ["gone"]).length).toBe(4);
   });
@@ -44,13 +44,14 @@ describe("simpler menu (EVE1)", () => {
     expect(entries(ADMIN_NAV_GROUPS)).toHaveLength(16);
     const ids = ADMIN_NAV.map((i) => i.id);
     expect(new Set(ids).size).toBe(ids.length);
-    for (const id of ["open-shifts", "review", "change-requests", "people", "training", "meetings", "organization", "templates", "reports", "activity", "import", "sheets", "time-cards", "attendance", "patterns", "leadership"]) expect(ids).toContain(id);
+    expect(ids).not.toContain("open-shifts"); // issue #60: a Coverage tab now
+    for (const id of ["review", "change-requests", "people", "training", "meetings", "organization", "templates", "reports", "activity", "import", "sheets", "time-cards", "attendance", "patterns", "leadership"]) expect(ids).toContain(id);
   });
 
   it("lights an entry on its section pages, and finds the closest page", () => {
-    const coverage = entries(full).find((i) => i.id === "coverage")!;
-    expect(isMenuActive(coverage, "/open-shifts", "")).toBe(true);
-    expect(isNavActive(coverage, "/open-shifts", "")).toBe(false);
+    const approvals = entries(full).find((i) => i.id === "approvals")!;
+    expect(isMenuActive(approvals, "/review", "")).toBe(true);
+    expect(isNavActive(approvals, "/review", "")).toBe(false);
     expect(navItemFor("/", "?tab=patterns")?.id).toBe("patterns");
     expect(navItemFor("/clients/abc/dashboard")?.id).toBe("clients");
   });
@@ -69,7 +70,7 @@ describe("simpler menu (EVE1)", () => {
 
   it("moves entries a role never opened to Less used, keeping daily work, pins and the current page", () => {
     expect(foldLessUsed(full, null)).toBe(full);
-    const folded = foldLessUsed(full, new Set(["open-shifts", "scribes"]), new Set(["sites"]));
+    const folded = foldLessUsed(full, new Set(["review", "scribes"]), new Set(["sites"]));
     const last = folded[folded.length - 1]!;
     expect(last.label).toBe(LESS_USED_LABEL);
     const moved = last.items.map((i) => i.id);

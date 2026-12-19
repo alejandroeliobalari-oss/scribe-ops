@@ -60,11 +60,17 @@ export function setNavPrefsUser(userId: string) {
   listeners.forEach((l) => l());
 }
 
+/** Issue #60: the Open shifts page became a Coverage tab, so saved phone tabs and pins point at Coverage. */
+function retireOpenShifts(p: NavPrefs): NavPrefs {
+  const swap = (ids: string[]) => [...new Set(ids.map((x) => (x === "open-shifts" ? "coverage" : x)))];
+  return { ...p, pinned: swap(p.pinned), tabs: p.tabs ? swap(p.tabs) : p.tabs };
+}
+
 export function getNavPrefs(): NavPrefs {
   if (cache) return cache;
   try {
     const raw = localStorage.getItem(userKey);
-    cache = raw ? { ...EMPTY, ...(JSON.parse(raw) as Partial<NavPrefs>) } : EMPTY;
+    cache = raw ? retireOpenShifts({ ...EMPTY, ...(JSON.parse(raw) as Partial<NavPrefs>) }) : EMPTY;
   } catch {
     cache = EMPTY;
   }

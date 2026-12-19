@@ -6,10 +6,11 @@
  */
 import { and, eq, gt, isNull, lte, sql, type SQL } from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
-import { SNOOZE_MAX_DAYS, type SnoozeInput, type SnoozeItemType, type SnoozeView } from "@scribe-ops/shared";
+import { type SnoozeInput, type SnoozeItemType, type SnoozeView } from "@scribe-ops/shared";
 import { db, newId, nowIso, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { notify } from "../notifications/notify";
+import { getTunables } from "../tunables/service";
 
 const s = schema.snoozes;
 
@@ -56,7 +57,7 @@ export type SnoozeResult = { ok: true; view: SnoozeView } | { ok: false; error: 
 export async function snooze(env: Bindings, user: { orgId: string; userId: string }, input: SnoozeInput, now = new Date()): Promise<SnoozeResult> {
   const until = new Date(input.until);
   if (until.getTime() <= now.getTime()) return { ok: false, error: "past" };
-  if (until.getTime() - now.getTime() > SNOOZE_MAX_DAYS * 86_400_000) return { ok: false, error: "too_far" };
+  if (until.getTime() - now.getTime() > (await getTunables(db(env.DB), user.orgId))["notify.snoozeMaxDays"] * 86_400_000) return { ok: false, error: "too_far" };
   if (!(await itemStatus(env, user.orgId, input.itemType, input.itemId))) return { ok: false, error: "not_found" };
   const set = { until: until.toISOString(), title: input.title, link: input.link, endedAt: null };
   await db(env.DB)

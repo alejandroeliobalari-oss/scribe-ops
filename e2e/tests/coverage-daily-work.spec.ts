@@ -76,7 +76,7 @@ test("assigning from Coverage shows Assigned with Undo, and batch assign reviews
 
 test("Open Shifts stacks actions under the shift and labels its dropdowns @phone", async ({ page }) => {
   await signIn(page, ADMIN);
-  await page.goto("/open-shifts");
+  await page.goto("/coverage#open-shifts");
   await expect(page.getByLabel("Assign to").first()).toBeVisible();
   await expect(page.getByLabel("Fill mode").first()).toBeVisible();
   await expect(page.getByText("Tick shifts to announce them")).toBeVisible();

@@ -2,14 +2,12 @@
  * All-clients overview (SAM2) with each client's health (SAM1), docs/adr/0045. Sorted by who
  * needs attention: the lowest health score first. Tapping a client opens its page.
  */
-import { useNavigate } from "react-router";
 import { AlertOctagon, AlertTriangle, Building2, CheckCircle2, type LucideIcon } from "lucide-react";
+import { Link, useNavigate } from "react-router";
 import {
-  HEALTH_BANDS,
   HEALTH_FACTOR_LABELS,
   HEALTH_LABELS,
-  HEALTH_LIMITS,
-  DEFAULT_COVERAGE_TARGET,
+  healthConfig,
   type ClientHealth,
   type ClientMonth,
   type ClientOverviewRow,
@@ -17,6 +15,8 @@ import {
   type HealthStatus,
 } from "@scribe-ops/shared";
 import { EmptyState, QueryError } from "@/components/empty-state";
+import { useTunables } from "@/features/tunables/api";
+import { useCan } from "@/lib/auth";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
@@ -69,26 +69,35 @@ export function CoverageTrend({ months, target, className }: { months: ClientMon
 }
 
 /** How the score is worked out: the weights straight from the shared file. */
-export function HealthWeights({ weights }: { weights: Record<string, number> }) {
+/** How the score is worked out, from Settings > Clients (docs/adr/0052). `weights` is kept for older callers; the saved settings win. */
+export function HealthWeights(_props: { weights?: Record<string, number> }) {
+  const { weights, limits: L, bands, defaultTarget } = healthConfig(useTunables());
+  const canEdit = useCan("settings");
   return (
     <div className="space-y-2 text-sm">
       <p>
-        Every client starts at 100. Each part below can take off up to its points. {HEALTH_BANDS.green} and up is healthy, {HEALTH_BANDS.amber} to {HEALTH_BANDS.green - 1} needs a look, under{" "}
-        {HEALTH_BANDS.amber} is at risk.
+        Every client starts at 100. Each part below can take off up to its points. {bands.green} and up is healthy, {bands.amber} to {bands.green - 1} needs a look, under {bands.amber} is at risk.
       </p>
       <ul className="space-y-0.5">
         {(Object.entries(weights) as [HealthFactor, number][]).map(([k, w]) => (
           <li key={k} className="flex justify-between gap-group">
             <span>{HEALTH_FACTOR_LABELS[k] ?? k}</span>
-            <span className="tabular-nums">{w === 0 ? "not counted yet" : `up to ${w}`}</span>
+            <span className="tabular-nums">{w === 0 ? "not counted" : `up to ${w}`}</span>
           </li>
         ))}
       </ul>
       <p className="text-muted-foreground text-xs">
-        Coverage uses the client's coverage commitment, or {DEFAULT_COVERAGE_TARGET}% without one, and costs its full points {HEALTH_LIMITS.coverageGapPoints} points under target. Call-outs count from{" "}
-        {HEALTH_LIMITS.callOutRate.ok} per 100 shifts, open shifts from {HEALTH_LIMITS.timeToFillHours.ok} hours to fill, each open concern {HEALTH_LIMITS.concernPoints.open} points and each overdue one{" "}
-        {HEALTH_LIMITS.concernPoints.overdue} more, each staffing risk {HEALTH_LIMITS.staffingPoints}. Client satisfaction counts once clients answer the quarterly check.
+        Coverage uses the client's coverage commitment, or {defaultTarget}% without one, and costs its full points {L.coverageGapPoints} points under target. Call-outs count from {L.callOutRate.ok} per 100 shifts, open shifts from{" "}
+        {L.timeToFillHours.ok} hours to fill, each open concern {L.concernPoints.open} points and each overdue one {L.concernPoints.overdue} more, each staffing risk {L.staffingPoints}. Client satisfaction counts once clients answer the
+        quarterly check.
       </p>
+      {canEdit && (
+        <p className="text-xs">
+          <Link className="text-link underline-offset-4 hover:underline" to="/settings?page=clients">
+            Change these in Settings
+          </Link>
+        </p>
+      )}
     </div>
   );
 }

@@ -8,7 +8,6 @@ import { Link, useParams } from "react-router";
 import { BarChart3, CalendarClock, FileText, MessageSquare, Plus, Trash2, UserPlus, Users } from "lucide-react";
 import {
   CONCERN_STATUSES,
-  HEALTH_WEIGHTS,
   CONCERN_STATUS_LABELS,
   MEETING_KINDS,
   MEETING_KIND_LABELS,
@@ -164,7 +163,7 @@ function HealthTab({ d }: { d: ClientSuccessDetail }) {
           <details className="rounded-card border p-3">
             <summary className="cursor-pointer font-medium">How health is worked out</summary>
             <div className="mt-2">
-              <HealthWeights weights={HEALTH_WEIGHTS} />
+              <HealthWeights />
             </div>
           </details>
         </CardContent>
