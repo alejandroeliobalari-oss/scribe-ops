@@ -14,6 +14,9 @@ type Action = [action: string, entity: ActivityEntity, summary: string];
 
 /** "METHOD /api/route-pattern" → what it means. Unknown routes are still logged, as "other". */
 export const ACTIONS: Record<string, Action> = {
+  // Ideas round three, WS2: everyday ease of use (docs/adr/0043)
+  "POST /api/problem-reports": ["problem.report", "other", "Reported a problem"],
+  "POST /api/help/ask": ["help.ask", "other", "Asked the help drawer a question"],
   // Round two, workstream 7: AI, automation and manager messaging (docs/adr/0031)
   "PUT /api/ai/start-page": ["user.start_page", "settings", "Changed their start page"],
   "POST /api/ai/unusual/:id/dismiss": ["unusual.dismiss", "other", "Dismissed an unusual-pattern alert"],

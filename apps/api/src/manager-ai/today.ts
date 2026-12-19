@@ -203,7 +203,7 @@ export async function buildToday(d: DB, viewer: Viewer, now: Date, divisionId?: 
   return {
     date: today,
     dateLabel,
-    startPage: (me?.startPage ?? "calendar") as StartPage,
+    startPage: me?.startPage ?? "calendar",
     divisions,
     division,
     callOuts: outs.map((r) => ({
