@@ -39,6 +39,8 @@ test("a client login sees only its own client's metrics", async ({ page }) => {
     // The client signs in: one page, their client's metrics, no scribe names, nothing else.
     await page.context().clearCookies();
     await signIn(page, CLIENT);
+    // First visit: the welcome (docs/adr/0046).
+    await page.getByRole("dialog", { name: "Welcome to Roster" }).getByRole("button", { name: "Show me the dashboard" }).click();
     await expect(page.getByRole("heading", { name: "Scribe support for University of Miami" })).toBeVisible();
     await expect(page.getByTestId("client-tiles").getByText("Scribe hours", { exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Providers who rely on scribes most" })).toBeVisible();

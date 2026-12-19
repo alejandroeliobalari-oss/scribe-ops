@@ -606,7 +606,7 @@ A "when this happens, do that" rule set up in Settings, e.g. "When a scribe goes
 A university or health system (e.g. University of Miami) with its Sites, its Divisions and their Providers. A Site and a Division each belong to one Client at most. Scribes of different Clients never see each other: the Client Wall (docs/adr/0035). Also used for the Business Review and Coverage Commitments.
 
 **Client Health**:
-A score out of 100 for each Client, worked out from coverage against its Coverage Commitment, time to fill, call-outs, short-notice Provider cancellations, open Client Concerns and Staffing Risk. Green (80 and up), amber (60 to 79) or red, with the reasons listed. The weights are in packages/shared/src/client-success.ts (docs/adr/0045).
+A score out of 100 for each Client, worked out from coverage against its Coverage Commitment, time to fill, call-outs, short-notice Provider cancellations, open Client Concerns, Staffing Risk and Client Satisfaction. Green (80 and up), amber (60 to 79) or red, with the reasons listed. The weights are in packages/shared/src/client-success.ts (docs/adr/0045).
 
 **Client Concern**:
 Something a Client is unhappy about, logged with an owner and a due date and tracked to resolved. A Client login can raise one too; they see only the resolution text the manager shares (docs/adr/0045). Never patient information.
@@ -619,6 +619,17 @@ The Providers a Client asked for, from Requested through Hiring and Training to 
 
 **Staffing Risk**:
 For a Client: a Provider with upcoming clinics whom one Scribe or none has worked with, a regular Scribe whose LDA is within 60 days, or a Scribe still In Training.
+
+**Coverage Request**:
+A Client login's ask for a Scribe for a new Provider (it joins the Provider Pipeline) or for an extra clinic day. It makes a Task for the account manager; the Client sees its status (docs/adr/0046).
+_Avoid_: Ticket
+
+**Monthly Client Email**:
+Last month's numbers and highlights for one Client, drafted on the 2nd, reviewed and sent by the account manager to the Client's logins (or sent by itself when the Client is set to send without review).
+
+**Client Satisfaction**:
+A Client login's 1 to 5 answer to "How happy are you with your scribe support?", asked once a quarter. The last six months' average counts towards Client Health.
+_Avoid_: NPS, CSAT
 
 **Client Wall**:
 The rule that a Scribe only sees Open Shifts, Scribes, chats and direct messages of their own Clients. A Scribe's Clients come from their Home Divisions, the Sites they're trained for and the Providers they're assigned to; a Site with no Client stays open to everyone (docs/adr/0035).

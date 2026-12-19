@@ -1,7 +1,7 @@
 /**
  * Client logins and the client metrics dashboard (docs/adr/0036). Mounted at /api/client-portal.
  *
- *   GET    /dashboard?preset&from&to             a Client login: their own Client's metrics
+ *   GET    /dashboard?preset&from&to&month       a Client login: their own Client's metrics
  *   GET    /dashboard?clientId&preset&from&to    managers: preview a Client they can see
  *   GET    /clients/:id/logins                   team: a Client's logins
  *   POST   /clients/:id/logins                   team: { name, email } add one (they sign in with Google)
@@ -52,6 +52,7 @@ export const clientPortalRoutes = new Hono<AppEnv>()
       preset: c.req.query("preset") || undefined,
       from: c.req.query("from") || undefined,
       to: c.req.query("to") || undefined,
+      month: c.req.query("month") || undefined,
     });
     if (!parsed.success) return c.json({ error: "invalid", message: parsed.error.issues[0]?.message ?? "Check the dates." }, 400);
     let clientId: string | null;

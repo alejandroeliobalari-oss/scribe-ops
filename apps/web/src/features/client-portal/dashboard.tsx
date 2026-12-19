@@ -10,7 +10,7 @@ import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useRememberRecord } from "@/features/ease/records";
 import { Download, Printer } from "lucide-react";
-import { CLIENT_RANGE_LABELS, CLIENT_RANGE_PRESETS, toCsv, type ClientDashboard, type ClientPoint, type ClientRangePreset, type ClientTotals, type ExportTable } from "@scribe-ops/shared";
+import { CLIENT_RANGE_LABELS, CLIENT_RANGE_PRESETS, monthLabel, toCsv, type ClientDashboard, type ClientMetric, type ClientPoint, type ClientRangePreset, type ClientTotals, type ExportTable } from "@scribe-ops/shared";
 import { PageHeader } from "@/components/placeholder-page";
 import { QueryError } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,8 @@ import { BarList, CHART_MAIN, ChartCard, InfoTip, Num, tooFewPoints } from "@/fe
 import { ApiError, get } from "@/lib/api";
 import { formatDate, formatDateRange } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { todayLocal } from "@/features/directory/shared";
+import { MetricHelp } from "./guide";
 
 type Grain = "day" | "week" | "month";
 const GRAIN_LABELS: Record<Grain, string> = { day: "Day", week: "Week", month: "Month" };
@@ -31,9 +33,16 @@ const GRAIN_LABELS: Record<Grain, string> = { day: "Day", week: "Week", month: "
 const pct = (v: number | null) => (v === null ? null : Math.round(v * 100));
 const hrs = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 1 });
 
-export function useClientDashboard(q: { clientId?: string; preset: ClientRangePreset; from?: string; to?: string }) {
+/** The last 24 months, newest first, for "Pick a month" (CLI5). */
+export function recentMonths(today: string, n = 24): string[] {
+  const [y, m] = today.split("-").map(Number) as [number, number];
+  return Array.from({ length: n }, (_, i) => new Date(Date.UTC(y, m - 1 - i, 1)).toISOString().slice(0, 7));
+}
+
+export function useClientDashboard(q: { clientId?: string; preset: ClientRangePreset; from?: string; to?: string; month?: string }) {
   const params = new URLSearchParams({ preset: q.preset });
   if (q.clientId) params.set("clientId", q.clientId);
+  if (q.preset === "month" && q.month) params.set("month", q.month);
   if (q.preset === "custom" && q.from && q.to) {
     params.set("from", q.from);
     params.set("to", q.to);
@@ -67,12 +76,16 @@ function pointsChange(now: number | null, before: number | null): Change {
   return { value: `${d > 0 ? "up" : "down"} ${Math.abs(d)} ${Math.abs(d) === 1 ? "point" : "points"} ${VS}`, direction: d > 0 ? "up" : "down", good: d > 0 };
 }
 
-function Tile({ info, value, ...props }: Omit<React.ComponentProps<typeof Stat>, "value"> & { info: string; value: string | number | null }) {
+function Tile({ info, value, metric, ...props }: Omit<React.ComponentProps<typeof Stat>, "value"> & { info: string; value: string | number | null; metric: ClientMetric }) {
   return (
     <div className="relative min-w-0">
-      <Stat {...props} value={value === null ? <span className="text-muted-foreground">–</span> : value} className="h-full pr-9" />
+      <Stat {...props} value={value === null ? <span className="text-muted-foreground">–</span> : value} className="h-full pr-9 pb-8 print:pb-3" />
       <span className="absolute top-3 right-3">
         <InfoTip label={`How ${String(props.label).toLowerCase()} is worked out`}>{info}</InfoTip>
+      </span>
+      {/* ONB6: the plain meaning of each number, any time. */}
+      <span className="absolute bottom-2.5 left-4">
+        <MetricHelp metric={metric} />
       </span>
     </div>
   );
@@ -81,11 +94,12 @@ function Tile({ info, value, ...props }: Omit<React.ComponentProps<typeof Stat>,
 function Tiles({ t, p }: { t: ClientTotals; p: ClientTotals }) {
   return (
     <div className="grid grid-cols-2 gap-stack lg:grid-cols-4" data-testid="client-tiles">
-      <Tile label="Scribe hours" value={hrs(t.hours)} unit="h" change={countChange(t.hours, p.hours)} info="Scheduled hours of every shift a scribe covered for your providers in this range. Each scribe hour is an hour your provider didn't spend on documentation." />
-      <Tile label="Hours per week" value={hrs(t.hoursPerWeek)} unit="h" change={countChange(t.hoursPerWeek, p.hoursPerWeek)} info="Scribe hours divided by the number of weeks in the range." />
-      <Tile label="Coverage" value={pct(t.coverage)} unit={t.coverage === null ? undefined : "%"} change={pointsChange(t.coverage, p.coverage)} hint={`${t.covered.toLocaleString()} of ${t.requested.toLocaleString()} shifts`} info="Shifts with a scribe out of every shift your providers needed one for. Cancelled shifts don't count." />
-      <Tile label="Providers supported" value={t.providers} change={countChange(t.providers, p.providers)} info="Providers who worked with a scribe at least once in this range." />
+      <Tile metric="hours" label="Scribe hours" value={hrs(t.hours)} unit="h" change={countChange(t.hours, p.hours)} info="Scheduled hours of every shift a scribe covered for your providers in this range. Each scribe hour is an hour your provider didn't spend on documentation." />
+      <Tile metric="hoursPerWeek" label="Hours per week" value={hrs(t.hoursPerWeek)} unit="h" change={countChange(t.hoursPerWeek, p.hoursPerWeek)} info="Scribe hours divided by the number of weeks in the range." />
+      <Tile metric="coverage" label="Coverage" value={pct(t.coverage)} unit={t.coverage === null ? undefined : "%"} change={pointsChange(t.coverage, p.coverage)} hint={`${t.covered.toLocaleString()} of ${t.requested.toLocaleString()} shifts`} info="Shifts with a scribe out of every shift your providers needed one for. Cancelled shifts don't count." />
+      <Tile metric="providers" label="Providers supported" value={t.providers} change={countChange(t.providers, p.providers)} info="Providers who worked with a scribe at least once in this range." />
       <Tile
+        metric="fillRate"
         label="Gaps filled"
         value={pct(t.fillRate)}
         unit={t.fillRate === null ? undefined : "%"}
@@ -93,9 +107,9 @@ function Tiles({ t, p }: { t: ClientTotals; p: ClientTotals }) {
         hint={t.openedShifts ? `${t.filledShifts} of ${t.openedShifts} reopened shifts` : "No shifts reopened"}
         info="When a scribe couldn't make a shift (time off, a call-out, a new provider), how often another scribe was found."
       />
-      <Tile label="On-time starts" value={pct(t.onTimeRate)} unit={t.onTimeRate === null ? undefined : "%"} change={pointsChange(t.onTimeRate, p.onTimeRate)} hint={t.onTimeBase ? `${t.onTimeBase} shifts with a clock-in` : "No clock-ins yet"} info="Shifts where the scribe clocked in on time, out of shifts with a clock-in. Excused shifts don't count." />
-      <Tile label="Clinic days" value={t.clinicDays} change={countChange(t.clinicDays, p.clinicDays)} info="Days with at least one scribe working for your providers." />
-      <Tile label="Scribes on your team" value={t.scribes} info="Different scribes who worked with your providers in this range." />
+      <Tile metric="onTime" label="On-time starts" value={pct(t.onTimeRate)} unit={t.onTimeRate === null ? undefined : "%"} change={pointsChange(t.onTimeRate, p.onTimeRate)} hint={t.onTimeBase ? `${t.onTimeBase} shifts with a clock-in` : "No clock-ins yet"} info="Shifts where the scribe clocked in on time, out of shifts with a clock-in. Excused shifts don't count." />
+      <Tile metric="clinicDays" label="Clinic days" value={t.clinicDays} change={countChange(t.clinicDays, p.clinicDays)} info="Days with at least one scribe working for your providers." />
+      <Tile metric="scribes" label="Scribes on your team" value={t.scribes} info="Different scribes who worked with your providers in this range." />
     </div>
   );
 }
@@ -119,13 +133,14 @@ function Columns({ points }: { points: ClientPoint[] }) {
               key={p.key}
               type="button"
               role="listitem"
+              data-print="keep"
               aria-label={`${p.label}: ${hrs(p.hours)} hours, ${p.covered} of ${p.requested} shifts covered`}
               onClick={() => setPicked(open ? null : p.key)}
               onBlur={() => setPicked(null)}
               className="group relative flex h-full max-w-20 min-w-0 flex-1 items-end"
             >
               <span className="w-full rounded-t-[3px] transition-opacity group-hover:opacity-80" style={{ height: `${p.hours ? Math.max((p.hours / top) * 100, 1.5) : 0}%`, background: CHART_MAIN }} />
-              <span className={cn("bg-popover pointer-events-none absolute bottom-full left-1/2 z-sticky mb-1 -translate-x-1/2 rounded-control border px-2 py-1 text-xs whitespace-nowrap shadow-raised", open ? "block" : "hidden group-hover:block group-focus-visible:block")}>
+              <span className={cn("bg-popover pointer-events-none absolute bottom-full left-1/2 z-sticky mb-1 -translate-x-1/2 rounded-control border px-2 py-1 text-xs whitespace-nowrap shadow-raised print:hidden", open ? "block" : "hidden group-hover:block group-focus-visible:block")}>
                 <span className="block font-medium">{hrs(p.hours)} h</span>
                 <span className="text-muted-foreground block">
                   {p.label} · {p.covered} of {p.requested} shifts
@@ -147,7 +162,8 @@ function Columns({ points }: { points: ClientPoint[] }) {
 }
 
 function HoursOverTime({ d }: { d: ClientDashboard }) {
-  const [grain, setGrain] = useState<Grain>(() => (d.series.week.length > 26 ? "month" : "week"));
+  // A single month reads best day by day (CLI5); long ranges by month.
+  const [grain, setGrain] = useState<Grain>(() => (d.series.day.length <= 31 ? "day" : d.series.week.length > 26 ? "month" : "week"));
   const points = d.series[grain];
   return (
     <ChartCard
@@ -303,7 +319,9 @@ function MonthlySummary({ d }: { d: ClientDashboard }) {
 export function ClientDashboardView({ clientId, preview }: { clientId?: string; preview?: boolean }) {
   const [preset, setPreset] = useState<ClientRangePreset>("last_3_months");
   const [custom, setCustom] = useState<{ from: string; to: string }>({ from: "", to: "" });
-  const q = useClientDashboard({ clientId, preset, ...custom });
+  const months = recentMonths(todayLocal());
+  const [month, setMonth] = useState(months[1]!);
+  const q = useClientDashboard({ clientId, preset, ...custom, month });
   // EVE4: managers previewing a Client's dashboard get it in Recent and can pin it.
   useRememberRecord(preview && q.data ? { kind: "client", id: q.data.client.id, title: q.data.client.name, to: `/clients/${q.data.client.id}/dashboard` } : null);
   const d = q.data;
@@ -323,8 +341,8 @@ export function ClientDashboardView({ clientId, preview }: { clientId?: string; 
             <Button variant="outline" disabled={!d} onClick={() => d && downloadSummary(d)}>
               <Download /> Download summary
             </Button>
-            <Button variant="outline" disabled={!d} onClick={() => window.print()}>
-              <Printer /> Print or save PDF
+            <Button variant="outline" disabled={!d} onClick={() => window.print()} title="Opens print: choose Save as PDF">
+              <Printer /> Download PDF
             </Button>
           </div>
         }
@@ -341,6 +359,18 @@ export function ClientDashboardView({ clientId, preview }: { clientId?: string; 
             ))}
           </NativeSelect>
         </label>
+        {preset === "month" && (
+          <label className="grid gap-1 text-sm font-medium">
+            Month
+            <NativeSelect value={month} onChange={(e) => setMonth(e.target.value)} aria-label="Month">
+              {months.map((m) => (
+                <NativeSelectOption key={m} value={m}>
+                  {monthLabel(m)}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </label>
+        )}
         {preset === "custom" && (
           <>
             <label className="grid gap-1 text-sm font-medium">
@@ -359,9 +389,17 @@ export function ClientDashboardView({ clientId, preview }: { clientId?: string; 
           </p>
         )}
       </div>
-      <p className="hidden text-sm print:block">
-        {d && `${formatDateRange(d.range.from, d.range.to)} · generated ${formatDate(d.generatedOn, "dayYear")}`}
-      </p>
+      {/* CLI5: the printed (PDF) report's own heading. */}
+      {d && (
+        <div className="hidden border-b pb-2 print:block" data-testid="print-heading">
+          <p className="text-lg font-semibold">
+            Scribe support report: {d.client.name}, {preset === "month" ? monthLabel(month) : formatDateRange(d.range.from, d.range.to)}
+          </p>
+          <p className="text-sm">
+            {formatDateRange(d.range.from, d.range.to)}, compared with {formatDateRange(d.previousRange.from, d.previousRange.to)} · generated {formatDate(d.generatedOn, "dayYear")} · prepared by ScribeAmerica
+          </p>
+        </div>
+      )}
 
       {q.isError && !notFound && <QueryError className="rounded-card border" message="Couldn't load the metrics." onRetry={() => q.refetch()} />}
       {notFound && <p className="rounded-card border p-5 text-sm">This dashboard isn't available. Ask your ScribeAmerica contact to check your access.</p>}

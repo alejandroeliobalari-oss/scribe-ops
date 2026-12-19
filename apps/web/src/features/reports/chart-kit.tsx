@@ -135,7 +135,7 @@ export function ChartCard({
         <div className="flex shrink-0 items-center gap-stack">
           {actions}
           {chart && table && (
-            <label htmlFor={switchId} className="text-muted-foreground flex items-center gap-inner text-xs font-medium">
+            <label htmlFor={switchId} data-print="hide" className="text-muted-foreground flex items-center gap-inner text-xs font-medium">
               <Switch id={switchId} checked={asTable} onCheckedChange={setAsTable} />
               View as table
             </label>

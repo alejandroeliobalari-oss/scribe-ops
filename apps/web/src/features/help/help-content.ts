@@ -178,16 +178,21 @@ export const HELP: Record<string, HelpTopic> = {
     title: "Clients",
     summary: "How each health system you staff is doing (Overview), and how they're set up (Setup). Open a client for its health, concerns, meetings, new providers and staffing risk.",
     points: [
-      { q: "How is health worked out?", a: "Every client starts at 100 and loses points for coverage under its commitment (95% without one), slow fills, call-outs, providers cancelling at short notice, open or overdue concerns and staffing risks. Green is 80 and up, amber 60 to 79, red under 60. The reasons are listed on the client's page." },
+      { q: "How is health worked out?", a: "Every client starts at 100 and loses points for coverage under its commitment (95% without one), slow fills, call-outs, providers cancelling at short notice, open or overdue concerns, staffing risks and low client satisfaction. Green is 80 and up, amber 60 to 79, red under 60. The reasons are listed on the client's page." },
       { q: "Who gets reminded about concerns and dates?", a: "A concern's owner hears about it the day it goes overdue, then weekly. The Senior Account Manager gets reminders 60 and 14 days before a contract renewal or business review." },
       { q: "What does a meeting's follow-up do?", a: "It adds a task for the Senior Account Manager, due on the follow-up date." },
       { q: "What counts as a staffing risk?", a: "A provider with upcoming clinics whom one scribe or none has worked with in the last six months, a regular scribe leaving within 60 days, or a scribe still in training." },
       { q: "Who sees a client?", a: "The Senior Account Manager sees all of them. A Senior Chief Scribe sees the clients assigned to them. A Chief Scribe sees their own divisions." },
+      { q: "What can a client login do?", a: "See their dashboard (any range or any single month, printable as a PDF), the next two weeks of clinics (covered, being filled or closed, never a scribe's name), ask for coverage and raise concerns. Requests show on the client's Requests tab, concerns on Concerns." },
+      { q: "How does the monthly client email work?", a: "On the 2nd, Roster drafts last month's summary for each client with a login. Numbers are computed; the assistant only words the highlights. Review it on the client's Monthly email tab and send it, or switch on Send without review. Each login can turn the email off." },
+      { q: "What is Client voice?", a: "Once a quarter, a week or more after their first visit, client logins are asked to rate their scribe support from 1 to 5. A rating of 3 or lower, or any comment, notifies the account manager. The last six months' average counts towards health." },
     ],
     terms: [
-      { term: "Client health", meaning: "A score out of 100 from coverage, fills, call-outs, cancellations, concerns and staffing risk." },
+      { term: "Client health", meaning: "A score out of 100 from coverage, fills, call-outs, cancellations, concerns, staffing risk and client satisfaction." },
       { term: "Concern", meaning: "Something the client is unhappy about, with an owner and a due date, until it's resolved." },
       { term: "New providers", meaning: "Providers the client asked for, from requested to live." },
+      { term: "Request", meaning: "A client's ask for coverage: a new provider or an extra clinic day." },
+      { term: "Client voice", meaning: "The client's quarterly 1 to 5 rating of their scribe support." },
     ],
   },
   "/business-review": {

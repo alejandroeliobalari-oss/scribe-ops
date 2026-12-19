@@ -365,6 +365,13 @@
       "when": 1797661544829,
       "tag": "0056_leadership",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "6",
+      "when": 1797664759682,
+      "tag": "0054_client_tools",
+      "breakpoints": true
     }
   ]
 }
