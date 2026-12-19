@@ -207,7 +207,7 @@ export function PortalShell() {
                 className={({ isActive }) =>
                   cn(
                     "text-muted-foreground flex min-h-9 flex-1 items-center justify-center rounded-sm px-3 text-sm font-medium pointer-coarse:min-h-11",
-                    isActive ? "selected text-foreground" : "hover:bg-accent",
+                    isActive ? "selected-pill text-foreground" : "hover:bg-accent",
                   )
                 }
               >

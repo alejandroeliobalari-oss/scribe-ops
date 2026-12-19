@@ -103,11 +103,6 @@ export function OpenShiftsPanel({
           <h2 id="open-shifts-panel-title" className="text-title-card font-semibold">
             Open shifts
           </h2>
-          {open.data && (
-            <Badge variant={list.length ? "warning" : "success"} className="tabular-nums">
-              {list.length}
-            </Badge>
-          )}
           <Button variant="ghost" size="icon-sm" className="ml-auto" aria-label="Hide open shifts" title="Hide open shifts" onClick={onClose}>
             <X />
           </Button>

@@ -88,7 +88,7 @@ export function DateField({
                 markEdited(e.currentTarget);
                 onValueChange(c.value);
               }}
-              className="text-muted-foreground hover:bg-accent hover:text-foreground aria-pressed:selected rounded-pill h-7 border px-2.5 text-xs font-medium aria-pressed:border-transparent pointer-coarse:h-9 disabled:opacity-50"
+              className="text-muted-foreground hover:bg-accent hover:text-foreground aria-pressed:selected-pill rounded-pill h-7 border px-2.5 text-xs font-medium aria-pressed:border-transparent pointer-coarse:h-9 disabled:opacity-50"
             >
               {c.label}
             </button>

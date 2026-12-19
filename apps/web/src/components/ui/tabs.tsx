@@ -155,7 +155,7 @@ function TabsTrigger({ value, className, ...props }: React.ComponentProps<"butto
         variant === "segmented" &&
           "text-foreground/70 hover:text-foreground h-full flex-1 rounded-md px-3 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-raised dark:data-[state=active]:bg-popover",
         variant === "pills" &&
-          "text-muted-foreground hover:bg-accent hover:text-foreground h-8 rounded-pill border px-3 pointer-coarse:h-11 data-[state=active]:selected data-[state=active]:border-transparent",
+          "text-muted-foreground hover:bg-accent hover:text-foreground h-8 rounded-pill border px-3 pointer-coarse:h-11 data-[state=active]:selected-pill data-[state=active]:border-transparent",
         className,
       )}
       {...props}
