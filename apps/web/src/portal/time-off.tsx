@@ -49,6 +49,8 @@ import { useDocumentTitle } from "@/lib/use-document-title";
 import { fmtDay, fmtShiftWhen, useLocale, useT, type Locale } from "@/lib/i18n";
 import { portalError, useMySchedule, useMyTimeOff, usePortalActions, useTimeOffPreview, useTimeOffRules } from "./api";
 import { RangeCalendar } from "./range-calendar";
+import { DraftRestore } from "@/components/ui/draft-restore";
+import { useFormDraft } from "@/lib/drafts";
 
 const day = (l: Locale, d: string) => fmtDay(l, d, { weekday: "short", month: "short", day: "numeric" });
 function useRange() {
@@ -121,6 +123,19 @@ function RequestForm({ schedule }: { schedule: PortalShift[] }) {
   const [fromTime, setFromTime] = useState("");
   const [toTime, setToTime] = useState("");
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  // EVE7: a half-filled request is kept on this phone and offered back next time.
+  const formDraft = useFormDraft("time-off-request", { start, end, reason, category, partial, fromTime, toTime, drafts });
+  const restoreDraft = () => {
+    const d = formDraft.restore();
+    setStart(d.start);
+    setEnd(d.end);
+    setReason(d.reason);
+    setCategory(d.category);
+    setPartial(d.partial);
+    setFromTime(d.fromTime);
+    setToTime(d.toTime);
+    setDrafts(d.drafts);
+  };
   const last = end || start;
   const days = start && last >= start ? daysInclusive(start, last) : 0;
   const loa = days >= TIME_OFF_MAX_DAYS;
@@ -165,6 +180,7 @@ function RequestForm({ schedule }: { schedule: PortalShift[] }) {
       },
       {
         onSuccess: (r) => {
+          formDraft.clear();
           setStart("");
           setEnd("");
           setReason("");
@@ -193,6 +209,7 @@ function RequestForm({ schedule }: { schedule: PortalShift[] }) {
     <Card>
       <CardContent>
         <form onSubmit={submit} className="space-y-4">
+          {formDraft.saved && <DraftRestore what="time off request" onRestore={restoreDraft} onDiscard={formDraft.discard} />}
           <RangeCalendar
             start={start}
             end={end}

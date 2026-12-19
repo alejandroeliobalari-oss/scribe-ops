@@ -14,6 +14,8 @@ import { ShiftComments } from "@/features/notifications/shift-comments";
 import { ExplainShift } from "@/features/manager-ai/explain-shift";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DraftRestore } from "@/components/ui/draft-restore";
+import { useFormDraft } from "@/lib/drafts";
 import { DateField } from "@/components/ui/date-field";
 import { Field as KitField } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -156,6 +158,9 @@ export function ShiftDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, lookups]);
 
+  // EVE7: a half-filled New shift is kept on this device and offered back next time.
+  const draft = useFormDraft<Form>("new-shift", form, { enabled: state?.mode === "create" });
+
   const tz = lookups.sites.find((s) => s.id === form?.siteId)?.timezone ?? "America/New_York";
   // FRM12: the pickers narrow each other. A provider limits Site to where they work; a site puts its
   // providers first (the rest stay reachable below, since a provider can start at a new site).
@@ -180,6 +185,7 @@ export function ShiftDialog({
       shift ? patch<{ id: string }>(`/api/shifts/${shift.id}`, body) : post<{ id: string }>("/api/shifts", body),
     onSuccess: (r, body) => {
       if (!shift && form) writeLast({ providerId: form.providerId, siteId: form.siteId, start: form.start, end: form.end });
+      if (!shift) draft.clear();
       onDone(
         !shift ? "Shift added" : body.state === "cancelled" ? "Shift cancelled" : body.state === "active" ? "Shift restored" : "Shift saved",
         shift ? { restore: [snapshotOf(shift)], removeIds: [] } : { restore: [], removeIds: [r.id] },
@@ -253,6 +259,19 @@ export function ShiftDialog({
             ? "Edited from its regular schedule. Schedule changes no longer touch it."
             : "From a regular schedule. Saving here makes this one shift an exception."}
         </p>
+      )}
+
+      {!shift && draft.saved && (
+        <DraftRestore
+          what="new shift"
+          onRestore={() => {
+            const d = draft.restore();
+            // Only ids still in the lists come back.
+            const ok = (id: string, list: { id: string }[]) => (id && list.some((x) => x.id === id) ? id : "");
+            setForm({ ...d, providerId: ok(d.providerId, lookups.providers), siteId: ok(d.siteId, lookups.sites), scribeId: ok(d.scribeId, lookups.scribes) });
+          }}
+          onDiscard={draft.discard}
+        />
       )}
 
       <form
