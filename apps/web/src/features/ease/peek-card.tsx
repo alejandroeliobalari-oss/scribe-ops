@@ -5,11 +5,12 @@
  * - On a phone, or with the keyboard: tap or press the small ⓘ button after the name.
  * The API applies the same walls as the full pages, so a name you can't open shows "Not available".
  */
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, Info, Phone } from "lucide-react";
 import type { PeekKind, PeekView } from "@scribe-ops/shared";
+import { InsideRowButton } from "@/components/ui/data-table";
 import { get } from "@/lib/api";
 import { hidePopover, placeFloating, showPopover } from "@/lib/floating";
 import { cn } from "@/lib/utils";
@@ -30,6 +31,8 @@ export function Peek({ kind, id, name, children, className }: { kind: PeekKind; 
   const [open, setOpen] = useState(false);
   const cardId = useId();
   const q = usePeek(kind, id ?? "", open && !!id);
+  // In a phone card the whole card is one button that opens the record, so no peek button there.
+  const insideButton = useContext(InsideRowButton);
 
   const show = useCallback(() => {
     window.clearTimeout(timer.current);
@@ -50,7 +53,7 @@ export function Peek({ kind, id, name, children, className }: { kind: PeekKind; 
     placeFloating(el, anchor.current, "bottom-start");
   }, [open, q.data, q.isError]);
 
-  if (!id) return <>{children ?? name}</>;
+  if (!id || insideButton) return <>{children ?? name}</>;
 
   return (
     <span
