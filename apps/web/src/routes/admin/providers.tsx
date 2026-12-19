@@ -3,6 +3,7 @@
  * Owned by workstream: Directories, documents and metrics.
  */
 import { useMemo, useState } from "react";
+import { Missing } from "@/components/ui/text";
 import { useSearchParams } from "react-router";
 import { useRememberRecord } from "@/features/ease/records";
 import { useUrlSelection } from "@/features/admin-tools/use-url-selection";
@@ -38,6 +39,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { NotInSheetBadge, SheetButton, SheetProvenance, useSheetFlags } from "@/features/sheets/shared";
 import { ProviderToolsPanel } from "@/features/people/provider-panel";
 import { ProviderIntrosPanel } from "@/features/client-reports/provider-intros";
+import { ProviderPortalPanel } from "@/features/provider-portal/provider-portal-panel";
 import { useCan } from "@/lib/auth";
 import { SuggestChangeButton } from "@/features/team/change-request";
 import { useDivisions } from "@/features/team/team-settings";
@@ -136,7 +138,7 @@ export function ProvidersPage() {
       sortValue: (p) => regulars.get(p.id)?.regular ?? null,
       cell: (p) => {
         const r = regulars.get(p.id);
-        if (!r?.regular) return <span className="text-warning-foreground">None</span>;
+        if (!r?.regular) return <Missing>None</Missing>;
         return (
           <span className="grid gap-0.5">
             <span>{r.regular}</span>
@@ -518,6 +520,8 @@ function ProviderForm({ provider, variant, onDone }: { provider?: DirectoryProvi
       <ProviderToolsPanel key={`tools-${provider.id}`} providerId={provider.id} />
       {/* Scribe intros (round two WS6, docs/adr/0030). */}
       <ProviderIntrosPanel key={`intros-${provider.id}`} providerId={provider.id} />
+      {/* Provider portal (docs/adr/0051): requests from the provider's team, and who can sign in. */}
+      <ProviderPortalPanel key={`portal-${provider.id}`} providerId={provider.id} providerName={provider.name} providerEmail={provider.email} teamEmails={provider.teamEmails} />
     </>
   );
 

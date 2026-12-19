@@ -48,7 +48,7 @@ export function WeekdayPicker({
             }}
             className={cn(
               "h-9 min-w-0 rounded-md border text-sm font-medium transition-colors pointer-coarse:h-11 disabled:opacity-50",
-              on ? "selected border-transparent" : "text-muted-foreground hover:bg-accent hover:text-foreground",
+              on ? "selected-pill border-transparent" : "text-muted-foreground hover:bg-accent hover:text-foreground",
             )}
           >
             <span aria-hidden className="@[22rem]:hidden">{DAYS[d]!.letter}</span>

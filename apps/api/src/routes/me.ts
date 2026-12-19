@@ -5,6 +5,7 @@ import { flagsFor } from "../ops/flags";
 import type { AppEnv } from "../env";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "../db/client";
+import { linkedProviders } from "../provider-portal/load";
 
 export const meRoutes = new Hono<AppEnv>().get("/", requireSignedIn(), async (c) => {
   const u = c.var.user;
@@ -31,6 +32,11 @@ export const meRoutes = new Hono<AppEnv>().get("/", requireSignedIn(), async (c)
   if (u.role === "client" && u.clientId) {
     const row = await db(c.env.DB).select({ id: schema.clients.id, name: schema.clients.name }).from(schema.clients).where(and(eq(schema.clients.id, u.clientId), eq(schema.clients.orgId, u.orgId))).get();
     if (row) me.client = row;
+  }
+  // Provider logins (docs/adr/0051): the Providers they see.
+  if (u.role === "provider") {
+    const ps = await linkedProviders(db(c.env.DB), u.orgId, u.userId);
+    me.providers = ps.map((p) => ({ id: p.id, name: p.name }));
   }
   return c.json(me);
 });

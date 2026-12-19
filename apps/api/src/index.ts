@@ -42,7 +42,7 @@ import { job, checkMissedJobs } from "./ops/heartbeat";
 import { runAdminHealthHourly } from "./admin/health-cron";
 import { adminHealthRoutes } from "./routes/admin-health";
 import { settingsHistoryMiddleware } from "./admin/settings-history";
-import { BOOKING_READ, BOOKING_WRITE, SIGN_IN, rateLimit } from "./ops/rate-limit";
+import { BOOKING_READ, BOOKING_WRITE, EMAIL_LINK, SIGN_IN, rateLimit } from "./ops/rate-limit";
 import { runNightlyOps } from "./ops/cron";
 import { kudosRoutes } from "./routes/kudos";
 import { feedRoutes } from "./portal/feed";
@@ -77,6 +77,7 @@ import { runAttendanceHourly, runPeopleDaily } from "./attendance/cron";
 import { clientReportRoutes } from "./routes/client-reports";
 import { clientRoutes } from "./routes/clients";
 import { clientPortalRoutes } from "./routes/client-portal";
+import { providerPortalRoutes } from "./routes/provider-portal";
 import { clientSuccessRoutes } from "./routes/client-success";
 import { clientToolsRoutes } from "./routes/client-tools";
 import { runClientMonthlyEmails } from "./client-tools/service";
@@ -95,6 +96,7 @@ import { runStaleNudges } from "./manager-ai/stale";
 import { runTaskAgeReminders, runTaskDeadlineReminders } from "./manager-ai/task-age";
 import { runUnusualDaily } from "./manager-ai/unusual";
 import { chiefOpsRoutes, portalChiefOpsRoutes } from "./routes/chief-ops";
+import { tunablesRoutes } from "./routes/tunables";
 import { leadershipRoutes } from "./routes/leadership";
 import { runDaySummaryDrafts } from "./leadership/day-summary";
 import { runCheckIns } from "./leadership/check-ins";
@@ -128,6 +130,9 @@ app.get("/health", (c) => c.json({ ok: true }));
 app.get("/api/booking/public/*", rateLimit(BOOKING_READ));
 app.post("/api/booking/public/*", rateLimit(BOOKING_WRITE));
 app.get("/auth/google/login", rateLimit(SIGN_IN));
+// Email sign-in links for Provider logins (docs/adr/0051): asking for one and using one.
+app.post("/auth/email-link", rateLimit(EMAIL_LINK));
+app.post("/auth/email-link/redeem", rateLimit(SIGN_IN));
 // Provider read-only links and pulse (workstream 7): public, token in the URL.
 app.get("/api/public/*", rateLimit(BOOKING_READ));
 app.post("/api/public/*", rateLimit(BOOKING_WRITE));
@@ -218,6 +223,7 @@ const api = new Hono<AppEnv>()
   .route("/client-reports", clientReportRoutes)
   .route("/clients", clientRoutes)
   .route("/client-portal", clientPortalRoutes)
+  .route("/provider-portal", providerPortalRoutes)
   .route("/client-success", clientSuccessRoutes)
   .route("/client-tools", clientToolsRoutes)
   // Round two, workstream 1: scheduling and calendar (docs/adr/0025)
@@ -229,6 +235,7 @@ const api = new Hono<AppEnv>()
   .route("/photos", photoRoutes)
   // Chief daily operations (round-three ideas WS6, docs/adr/0047)
   .route("/chief-ops", chiefOpsRoutes)
+  .route("/tunables", tunablesRoutes)
   // Senior Chief and leadership tools, round-three ideas WS7 (docs/adr/0048).
   .route("/leadership", leadershipRoutes)
   // Notifications and follow-up, ideas round three WS3 (docs/adr/0044).

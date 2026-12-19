@@ -13,7 +13,7 @@ export function NotFoundPage({ links }: { links?: { to: string; label: string }[
   const main = links ?? [
     { to: "/today", label: "Today" },
     { to: "/", label: "Calendar" },
-    { to: "/open-shifts", label: "Open shifts" },
+    { to: "/coverage#open-shifts", label: "Open shifts" },
     { to: "/approvals", label: "Approvals" },
   ];
   return (

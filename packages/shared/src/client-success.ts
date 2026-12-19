@@ -10,6 +10,7 @@
  * concern (source "client") and read back what the account manager chose to share.
  */
 import { z } from "zod";
+import type { Tunables } from "./tunables";
 import { patientSafe } from "./patient-info";
 
 const id = z.string().min(1);
@@ -107,12 +108,57 @@ const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
 const scale = (value: number, ok: number, bad: number) => clamp01((value - ok) / (bad - ok));
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-export function healthStatus(score: number): HealthStatus {
-  return score >= HEALTH_BANDS.green ? "green" : score >= HEALTH_BANDS.amber ? "amber" : "red";
+export type HealthLimits = {
+  coverageGapPoints: number;
+  timeToFillHours: { ok: number; bad: number };
+  callOutRate: { ok: number; bad: number };
+  cancellationRate: { ok: number; bad: number };
+  concernPoints: { open: number; overdue: number };
+  staffingPoints: number;
+  satisfaction: { ok: number; bad: number };
+};
+export type HealthBands = { green: number; amber: number };
+
+/** Client health's weights, limits, bands and default target, from Settings > Clients (docs/adr/0052). */
+export interface HealthConfig {
+  weights: Record<HealthFactor, number>;
+  limits: HealthLimits;
+  bands: HealthBands;
+  defaultTarget: number;
 }
 
-export function clientHealth(i: HealthInputs, weights: Record<HealthFactor, number> = HEALTH_WEIGHTS): ClientHealth {
-  const L = HEALTH_LIMITS;
+export const DEFAULT_HEALTH_CONFIG: HealthConfig = { weights: HEALTH_WEIGHTS, limits: HEALTH_LIMITS, bands: HEALTH_BANDS, defaultTarget: DEFAULT_COVERAGE_TARGET };
+
+export function healthConfig(t: Tunables): HealthConfig {
+  return {
+    weights: {
+      coverage: t["health.weight.coverage"],
+      concerns: t["health.weight.concerns"],
+      callOuts: t["health.weight.callOuts"],
+      staffing: t["health.weight.staffing"],
+      timeToFill: t["health.weight.timeToFill"],
+      cancellations: t["health.weight.cancellations"],
+      satisfaction: t["health.weight.satisfaction"],
+    },
+    limits: {
+      coverageGapPoints: t["health.coverageGap"],
+      timeToFillHours: { ok: t["health.fillOkHours"], bad: t["health.fillBadHours"] },
+      callOutRate: { ok: t["health.callOutOk"], bad: t["health.callOutBad"] },
+      cancellationRate: { ok: t["health.cancelOk"], bad: t["health.cancelBad"] },
+      concernPoints: { open: t["health.concernOpen"], overdue: t["health.concernOverdue"] },
+      staffingPoints: t["health.staffingEach"],
+      satisfaction: { ok: t["health.satisfactionOk"], bad: t["health.satisfactionBad"] },
+    },
+    bands: { green: t["health.green"], amber: t["health.amber"] },
+    defaultTarget: t["health.coverageTarget"],
+  };
+}
+
+export function healthStatus(score: number, bands: HealthBands = HEALTH_BANDS): HealthStatus {
+  return score >= bands.green ? "green" : score >= bands.amber ? "amber" : "red";
+}
+
+export function clientHealth(i: HealthInputs, weights: Record<HealthFactor, number> = HEALTH_WEIGHTS, L: HealthLimits = HEALTH_LIMITS, bands: HealthBands = HEALTH_BANDS): ClientHealth {
   const reasons: HealthReason[] = [];
   const add = (factor: HealthFactor, share: number, text: string) => {
     const points = Math.round(clamp01(share) * weights[factor] * 10) / 10;
@@ -143,7 +189,7 @@ export function clientHealth(i: HealthInputs, weights: Record<HealthFactor, numb
   if (i.satisfaction !== null) add("satisfaction", scale(L.satisfaction.ok - i.satisfaction, 0, L.satisfaction.ok - L.satisfaction.bad), `Client satisfaction averages ${i.satisfaction.toFixed(1)} out of 5.`);
   reasons.sort((a, b) => b.points - a.points);
   const score = Math.max(0, Math.round(100 - reasons.reduce((s, r) => s + r.points, 0)));
-  return { score, status: healthStatus(score), reasons };
+  return { score, status: healthStatus(score, bands), reasons };
 }
 
 // ---------------------------------------------------------------------------
@@ -153,7 +199,7 @@ export const STAFFING_RISK_KINDS = ["one_scribe", "leaving", "trainee"] as const
 export type StaffingRiskKind = (typeof STAFFING_RISK_KINDS)[number];
 export const STAFFING_RISK_LABELS: Record<StaffingRiskKind, string> = {
   one_scribe: "One scribe or none knows this provider",
-  leaving: "Regular scribe leaving within 60 days",
+  leaving: "Regular scribe leaving soon",
   trainee: "Trainee not solo yet",
 };
 /** How far ahead a regular Scribe's Last Day Available counts as a risk. */
@@ -354,12 +400,12 @@ export type ClientDatesInput = z.infer<typeof ClientDatesInput>;
 export const DATE_REMINDER_DAYS = [60, 14] as const;
 
 /** The reminder due today for a date, if any: the smallest step that has been reached and not passed. */
-export function dateReminderDue(date: string | null, today: string): (typeof DATE_REMINDER_DAYS)[number] | null {
+export function dateReminderDue(date: string | null, today: string, steps: readonly number[] = DATE_REMINDER_DAYS): number | null {
   if (!date) return null;
   const left = daysBetween(today, date);
   if (left < 0) return null;
   // Smallest step first so a date set 10 days out gets the 14-day reminder, not the 60-day one.
-  for (const step of [...DATE_REMINDER_DAYS].sort((a, b) => a - b)) if (left <= step) return step;
+  for (const step of steps.filter((n) => n > 0).sort((a, b) => a - b)) if (left <= step) return step;
   return null;
 }
 

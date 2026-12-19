@@ -55,3 +55,16 @@ export function ShiftSummary({
     </div>
   );
 }
+
+/**
+ * Design critique R6: a gap worth filling ("Nobody set", "None", "Not on file"). Plain text with a
+ * small amber dot, so red stays for errors and the page's real problems stand out.
+ */
+export function Missing({ className, children, ...props }: React.ComponentProps<"span">) {
+  return (
+    <span className={cn("text-muted-foreground inline-flex items-center gap-1.5", className)} {...props}>
+      <span className="bg-warning size-1.5 shrink-0 rounded-full" aria-hidden />
+      {children}
+    </span>
+  );
+}

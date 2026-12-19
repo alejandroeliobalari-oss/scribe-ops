@@ -7,4 +7,13 @@ export const ROLE_LABELS: Record<Role, string> = {
   chief_scribe: "Chief Scribe",
   scribe: "Scribe",
   client: "Client",
+  provider: "Provider team",
 };
+
+/**
+ * Logins for people outside the scribe team (Client and Provider logins). They never reach a route
+ * that doesn't name their role, never meet anyone in chat and get no live updates.
+ */
+export function isOutsideLogin(role: Role): role is "client" | "provider" {
+  return role === "client" || role === "provider";
+}

@@ -85,8 +85,9 @@ export function GlanceStrip({ overview, callOuts, notClockedIn, date }: { overvi
     { key: "time_off", label: "Time off today", value: g?.timeOff ?? null, to: "/time-off" },
   ];
   return (
-    <section aria-label="Today at a glance" className="-mx-1 overflow-x-auto px-1 pb-1">
-      <ul className="grid min-w-[40rem] grid-cols-6 gap-stack md:min-w-0">
+    // Critique R9: two rows of three on phones, all six showing, instead of a row that runs off the edge.
+    <section aria-label="Today at a glance">
+      <ul className="grid grid-cols-3 gap-stack md:grid-cols-6">
         {tiles.map((t) => (
           <li key={t.key} className="min-w-0">
             <Stat
@@ -319,34 +320,38 @@ export function OpenAheadCard({ overview }: { overview: TodayOverview | undefine
       {!days ? (
         <Skeleton className="h-24" />
       ) : (
-        <ol className="grid grid-cols-14 items-end gap-1" aria-label="Open shifts per day">
-          {days.map((d, i) => {
-            const level = openLevel(d);
-            const label = `${dayHeading(d.date, days[0]!.date)}${i > 1 ? ` ${new Date(`${d.date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}` : ""}: ${d.open} open of ${d.total}`;
-            return (
-              <li key={d.date} className="min-w-0">
-                <Link to={`/coverage?from=${d.date}&to=${d.date}`} className="group flex flex-col items-center gap-1 rounded-control py-1 hover:bg-accent/50" title={label}>
-                  <span className="sr-only">{label}</span>
-                  <span className="text-xs tabular-nums" aria-hidden>
-                    {d.open || ""}
-                  </span>
-                  <span className="bg-muted relative flex h-16 w-full max-w-6 items-end overflow-hidden rounded-sm" aria-hidden>
-                    <span
-                      className={cn("w-full rounded-sm", level === 2 ? "bg-status-callout-foreground/80" : level === 1 ? "bg-warning" : "bg-transparent")}
-                      style={{ height: `${d.open ? Math.max(12, (d.open / max) * 100) : 0}%` }}
-                    />
-                  </span>
-                  <span className={cn("text-muted-foreground text-[0.7rem] leading-none", i === 0 && "text-foreground font-semibold")} aria-hidden>
-                    {shortDay(d.date)}
-                  </span>
-                  <span className="text-muted-foreground text-[0.7rem] leading-none tabular-nums" aria-hidden>
-                    {dayNum(d.date)}
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ol>
+        <div className="@container">
+          <ol className="grid grid-cols-7 items-end gap-1 @[25rem]:grid-cols-14" aria-label="Open shifts per day">
+            {/* Each day keeps a 24px tap target (WCAG 2.5.8): when 14 don't fit (large text, narrow card), two rows of 7. */}
+            {days.map((d, i) => {
+              const level = openLevel(d);
+              // Weekday names get the date added; from a week out dayHeading already is the date ("Jan 1").
+              const label = `${dayHeading(d.date, days[0]!.date)}${i > 1 && i < 7 ? ` ${new Date(`${d.date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}` : ""}: ${d.open} open of ${d.total}`;
+              return (
+                <li key={d.date} className="min-w-0">
+                  <Link to={`/coverage?from=${d.date}&to=${d.date}`} className="group flex flex-col items-center gap-1 rounded-control py-1 hover:bg-accent/50" title={label}>
+                    <span className="sr-only">{label}</span>
+                    <span className="text-xs tabular-nums" aria-hidden>
+                      {d.open || ""}
+                    </span>
+                    <span className="bg-muted relative flex h-16 w-full max-w-6 items-end overflow-hidden rounded-sm" aria-hidden>
+                      <span
+                        className={cn("w-full rounded-sm", level === 2 ? "bg-status-callout-foreground/80" : level === 1 ? "bg-warning" : "bg-transparent")}
+                        style={{ height: `${d.open ? Math.max(12, (d.open / max) * 100) : 0}%` }}
+                      />
+                    </span>
+                    <span className={cn("text-muted-foreground text-[0.7rem] leading-none", i === 0 && "text-foreground font-semibold")} aria-hidden>
+                      {shortDay(d.date)}
+                    </span>
+                    <span className="text-muted-foreground text-[0.7rem] leading-none tabular-nums" aria-hidden>
+                      {dayNum(d.date)}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
       )}
       {days && <p className="text-muted-foreground mt-2 text-xs">Amber: some open. Red: a third or more of the day's shifts open. Tap a day to see it on Coverage.</p>}
     </DashCard>

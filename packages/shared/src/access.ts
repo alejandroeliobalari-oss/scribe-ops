@@ -10,6 +10,8 @@
  *   directories read-only. Sites (locations) and Scribes are shared by every Division.
  * - Scribe: scribe portal only.
  * - Client: a read-only login for someone at a Client; client portal metrics only (docs/adr/0036).
+ * - Provider: a Provider or someone on their clinic team; the provider portal for their own
+ *   Providers only (docs/adr/0051). Invited by senior roles.
  */
 import { z } from "zod";
 import type { Role } from "./domain";
@@ -35,6 +37,7 @@ const GRANTS: Record<Role, readonly Permission[]> = {
   chief_scribe: ["schedule"],
   scribe: [],
   client: [],
+  provider: [],
 };
 
 export function permissionsOf(role: Role): Permission[] {

@@ -39,7 +39,7 @@ over three months, 600 time off requests, 300 Tasks and 20,000 activity entries.
 
 - `pnpm --filter @scribe-ops/web check:size` (CI, after the build): start-up JavaScript and CSS
   against `apps/web/size-budget.json`.
-- `e2e/tests/speed.spec.ts` (CI): Today, the Calendar, Open Shifts and the portal Schedule on
+- `e2e/tests/speed.spec.ts` (CI): Today, the Calendar, the Open shifts tab on Coverage and the portal Schedule on
   the phone profile, against `e2e/speed-budget.json`. The budgets leave room for slower CI
   machines; lower them when a page gets faster.
 
@@ -82,7 +82,7 @@ At full size, desktop:
 
 | Page or call | Before | After |
 | --- | --- | --- |
-| Open Shifts page shown | 2.9 s, 139,000 elements | 0.6 s, 3,700 elements |
+| Open Shifts list shown (now the Open shifts tab on Coverage) | 2.9 s, 139,000 elements | 0.6 s, 3,700 elements |
 | Training page (skills matrix) | 2.1 s, 81,000 elements | 1.2 s, 12,000 elements |
 | Coverage board API | 1.8 s | 0.2 s |
 | Start-up JavaScript | 202 KB entry file, about 140 files | 160 KB in 12 files |

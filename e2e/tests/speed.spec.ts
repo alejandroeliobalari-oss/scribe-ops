@@ -4,7 +4,7 @@ import budget from "../speed-budget.json" with { type: "json" };
 
 /**
  * PRF7: a speed budget (UI round 3, W11; targets in docs/performance.md). Today, the Calendar and
- * Open Shifts (admin) and the portal Schedule are timed on a
+ * the Open shifts tab on Coverage (admin) and the portal Schedule are timed on a
  * mid-range Android profile: a phone screen, CPU slowed 4x and a fast 3G-like connection. The run
  * fails when a page takes longer than its budget in e2e/speed-budget.json, so a change that makes
  * them slower shows up in the checks instead of on Ale's phone.
@@ -54,7 +54,7 @@ test("Today stays inside its speed budget on a mid-range phone", async ({ page }
 
 for (const [name, path, key] of [
   ["Calendar", "/", "calendar"],
-  ["Open Shifts", "/open-shifts", "openShifts"],
+  ["Coverage open shifts", "/coverage#open-shifts", "openShifts"],
 ] as const) {
   test(`${name} stays inside its speed budget on a mid-range phone`, async ({ page }) => {
     await signIn(page, ADMIN);

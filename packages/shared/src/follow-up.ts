@@ -149,18 +149,18 @@ const addDays = (ymd: string, n: number) => {
  * When a quick snooze choice ends. Later today: in 3 hours (or 8 AM tomorrow if that would be after
  * 9 PM). Tomorrow: 8 AM tomorrow. Next week: 8 AM next Monday.
  */
-export function snoozeUntil(choice: SnoozeChoice, now: Date, timeZone: string): Date {
+export function snoozeUntil(choice: SnoozeChoice, now: Date, timeZone: string, morningHour: number = SNOOZE_MORNING_HOUR): Date {
   const today = dateInZone(now, timeZone);
   if (choice === "later_today") {
     const later = new Date(now.getTime() + 3 * 3_600_000);
     const hour = Number(dateFormat("en-US", { timeZone, hour: "2-digit", hourCycle: "h23" }).format(later)) % 24;
     if (dateInZone(later, timeZone) === today && hour < 21) return later;
-    return zonedInstant(addDays(today, 1), SNOOZE_MORNING_HOUR, timeZone);
+    return zonedInstant(addDays(today, 1), morningHour, timeZone);
   }
-  if (choice === "tomorrow") return zonedInstant(addDays(today, 1), SNOOZE_MORNING_HOUR, timeZone);
+  if (choice === "tomorrow") return zonedInstant(addDays(today, 1), morningHour, timeZone);
   const weekday = new Date(`${today}T12:00:00Z`).getUTCDay();
   const toMonday = ((8 - weekday) % 7) || 7;
-  return zonedInstant(addDays(today, toMonday), SNOOZE_MORNING_HOUR, timeZone);
+  return zonedInstant(addDays(today, toMonday), morningHour, timeZone);
 }
 
 /** Is this snooze still running? */

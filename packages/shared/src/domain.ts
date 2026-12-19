@@ -10,8 +10,10 @@ import { z } from "zod";
  * manager roles use the admin app, with what they may do and see set in access.ts (docs/adr/0011).
  * A Client login (docs/adr/0036) is a read-only person at a Client (e.g. a practice manager at
  * University of Miami) who sees only metrics for their own Client, in the client portal.
+ * A Provider login (docs/adr/0051) is a Provider or someone on their clinic team who sees only the
+ * Providers they are linked to, in the provider portal at /provider.
  */
-export const ROLES = ["account_manager", "senior_chief", "chief_scribe", "scribe", "client"] as const;
+export const ROLES = ["account_manager", "senior_chief", "chief_scribe", "scribe", "client", "provider"] as const;
 export const Role = z.enum(ROLES);
 export type Role = z.infer<typeof Role>;
 
@@ -235,6 +237,8 @@ export const Me = z.object({
   startPage: z.string().optional(),
   /** Client logins (docs/adr/0036): the Client whose metrics they see. */
   client: z.object({ id, name: z.string() }).optional(),
+  /** Provider logins (docs/adr/0051): the Providers they are linked to. */
+  providers: z.array(z.object({ id, name: z.string() })).optional(),
 });
 export type Me = z.infer<typeof Me>;
 
@@ -277,7 +281,7 @@ export const Task = TaskInput.extend({
   id,
   orgId: id,
   status: z.enum(["open", "done", "dismissed"]),
-  source: z.enum(["manual", "email", "whatsapp", "change_request", "feedback", "rule", "chat"]),
+  source: z.enum(["manual", "email", "whatsapp", "change_request", "feedback", "rule", "chat", "provider_portal"]),
   createdBy: id.nullable(),
   /** Who assigned it (a senior role). */
   assignedBy: id.nullable(),

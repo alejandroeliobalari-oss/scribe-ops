@@ -4,14 +4,13 @@
  * the sign-in check, and once the first page is up the main tabs load in idle time, so the next
  * tap renders at once (lib/lazy-page.ts). A page not listed here still works; it loads on tap.
  */
-import type { Role } from "@scribe-ops/shared";
+import { isOutsideLogin, type Role } from "@scribe-ops/shared";
 import * as P from "@/routes/pages";
 
 type Page = { preload: () => Promise<unknown> };
 const ADMIN: Record<string, Page> = {
   "/": P.CalendarPage,
   "/today": P.TodayPage,
-  "/open-shifts": P.AdminOpenShiftsPage,
   "/coverage": P.CoveragePage,
   "/approvals": P.ApprovalsPage,
   "/tasks": P.TasksPage,
@@ -63,7 +62,7 @@ const PORTAL: Record<string, Page> = {
   "/library": P.PortalLibraryPage,
 };
 /** The phone tabs and the most used pages: loaded in idle time after the first page is up. */
-const ADMIN_LIKELY = ["/today", "/", "/open-shifts", "/approvals", "/coverage", "/tasks", "/scribes", "/time-off"];
+const ADMIN_LIKELY = ["/today", "/", "/approvals", "/coverage", "/tasks", "/scribes", "/time-off"];
 const PORTAL_LIKELY = ["/", "/open-shifts", "/chat", "/time-off", "/me"];
 
 let role: Role | null = null;
@@ -77,7 +76,7 @@ function pageFor(path: string): Page | undefined {
 
 /** Starts loading the page for a nav address ("/coverage", "/?tab=patterns"). Safe to call often. */
 export function prefetchPage(to: string): void {
-  if (!role || role === "client") return;
+  if (!role || isOutsideLogin(role)) return;
   // A failed prefetch is retried by the real navigation.
   pageFor(to)?.preload().catch(() => undefined);
 }
@@ -97,6 +96,7 @@ export const prefetchProps = (to: string) => ({
 export function preloadForStart(who: Role | undefined, path: string): void {
   if (!who) return;
   role = who;
+  if (who === "provider") return void P.ProviderShell.preload().catch(() => undefined);
   const shell = who === "client" ? P.ClientShell : who === "scribe" ? P.PortalShell : P.AppShell;
   shell.preload().catch(() => undefined);
   if (path.startsWith("/business-review/")) P.BusinessReviewPage.preload().catch(() => undefined);
@@ -106,7 +106,7 @@ export function preloadForStart(who: Role | undefined, path: string): void {
 let idleStarted = false;
 /** After the first page is up: load the main tabs in idle time (not on Data Saver). */
 export function preloadLikelyPages(): void {
-  if (idleStarted || !role || role === "client") return;
+  if (idleStarted || !role || isOutsideLogin(role)) return;
   idleStarted = true;
   const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
   if (conn?.saveData) return;

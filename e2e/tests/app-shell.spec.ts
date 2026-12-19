@@ -13,9 +13,15 @@ test("sidebar, account menu, theme, command bar and Not found", async ({ page })
   await expect(nav.getByRole("link", { name: "Regular schedules" })).toHaveCount(0);
   await page.getByRole("navigation", { name: "Calendar pages" }).getByRole("link", { name: "Regular schedules" }).click();
   await expect(nav.getByRole("link", { name: "Calendar" })).toHaveAttribute("aria-current", "page");
+  await page.goto("/approvals");
+  await page.getByRole("navigation", { name: "Approvals pages" }).getByRole("link", { name: "Suggested changes" }).click();
+  await expect(nav.getByRole("link", { name: /^Approvals/ })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "Approvals pages" }).getByRole("link", { name: "Suggested changes" })).toHaveAttribute("aria-current", "page");
+  // Issue #60: the old Open shifts address opens Coverage's Open shifts tab.
   await page.goto("/open-shifts");
+  await expect(page).toHaveURL(/\/coverage#open-shifts$/);
   await expect(nav.getByRole("link", { name: /^Coverage/ })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("navigation", { name: "Coverage pages" }).getByRole("link", { name: "Open shifts" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("tab", { name: /^Open shifts/ })).toHaveAttribute("aria-selected", "true");
   await expectAccessible(page);
   // NAV5: a group folds away and stays folded.
   await nav.getByRole("button", { name: "Reports" }).click();
@@ -100,15 +106,15 @@ test("phone: four tabs plus More, the page name in the header, and your own tabs
   await expect(page.locator("header").getByText("Scribes", { exact: true })).toBeVisible();
   await expectAccessible(page);
 
-  // NAV2: swap Open shifts for Coverage.
+  // NAV2: swap Coverage (a default tab since issue #60) for Tasks.
   await bar.getByRole("button", { name: /More/ }).click();
   await more.getByRole("button", { name: "Choose your tabs" }).click();
   const custom = page.getByRole("dialog", { name: "Phone tabs and pinned pages" });
-  await custom.getByRole("checkbox", { name: "Open shifts on the phone tab bar" }).uncheck();
-  await custom.getByRole("checkbox", { name: "Coverage on the phone tab bar" }).check();
+  await custom.getByRole("checkbox", { name: "Coverage on the phone tab bar" }).uncheck();
+  await custom.getByRole("checkbox", { name: "Tasks on the phone tab bar" }).check();
   await page.waitForTimeout(400);
   await expectAccessible(page);
   await custom.getByRole("button", { name: "Save" }).click();
-  await expect(bar.getByRole("link", { name: /Coverage/ })).toBeVisible();
-  await expect(bar.getByRole("link", { name: /^Open/ })).toHaveCount(0);
+  await expect(bar.getByRole("link", { name: /Tasks/ })).toBeVisible();
+  await expect(bar.getByRole("link", { name: /^Coverage/ })).toHaveCount(0);
 });

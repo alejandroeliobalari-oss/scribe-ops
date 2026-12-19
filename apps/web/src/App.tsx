@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import type { Me } from "@scribe-ops/shared";
+import { isOutsideLogin, type Me } from "@scribe-ops/shared";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { BrandMark } from "@/components/brand";
 import { ConfirmProvider } from "@/components/confirm";
@@ -24,7 +24,9 @@ import {
   SystemPage,
   CalendarPage,
   TodayPage,
-  AdminOpenShiftsPage,
+  OpenShiftsRedirect,
+  ProviderShell,
+  SignInLinkPage,
   ScribesPage,
   ScribeProfilePage,
   ChangeRequestsPage,
@@ -127,6 +129,8 @@ function AppRoutes() {
   // Site Emergency (docs/adr/0026): a Provider confirms they got the "closed today" notice.
   const emergencyLink = window.location.pathname.match(/^\/emergency\/([^/]+)\/?$/);
   if (emergencyLink) return <Suspense fallback={null}><EmergencyPage token={decodeURIComponent(emergencyLink[1]!)} /></Suspense>;
+  // Email sign-in link (docs/adr/0051): the person presses Sign in, then lands on /provider.
+  if (window.location.pathname === "/sign-in/link") return <Suspense fallback={null}><SignInLinkPage /></Suspense>;
   const providerLink = window.location.pathname.match(/^\/(p|pulse)\/([^/]+)\/?$/);
   if (providerLink) {
     const token = decodeURIComponent(providerLink[2]!);
@@ -165,12 +169,20 @@ function AppRoutes() {
           <SignInAgain expired={expired} />
           <IdleSignOut />
           <ViewAsBanner />
-          {!user.viewAsBy && user.role !== "client" && (
+          {!user.viewAsBy && !isOutsideLogin(user.role) && (
             <Suspense fallback={null}>
               <WhatsNew />
             </Suspense>
           )}
-          {user.role === "client" ? (
+          {user.role === "provider" ? (
+            // Provider logins see only their own Providers (docs/adr/0051), at /provider; the API refuses everything else.
+            <Suspense fallback={<Loading />}>
+              <Routes>
+                <Route path="provider" element={<ProviderShell />} />
+                <Route path="*" element={<Navigate to={`/provider${window.location.hash}`} replace />} />
+              </Routes>
+            </Suspense>
+          ) : user.role === "client" ? (
             // Client logins see only their own Client's metrics (docs/adr/0036); the API refuses everything else.
             <Suspense fallback={<Loading />}>
               <Routes>
@@ -213,7 +225,7 @@ function AppRoutes() {
               <Route element={<AppShell />}>
                 <Route index element={<CalendarPage />} />
                 <Route path="today" element={<TodayPage />} />
-                <Route path="open-shifts" element={<AdminOpenShiftsPage />} />
+                <Route path="open-shifts" element={<OpenShiftsRedirect />} />
                 <Route path="coverage" element={<CoveragePage />} />
                 <Route path="approvals" element={<ApprovalsPage />} />
                 <Route path="review" element={<ReviewPage />} />

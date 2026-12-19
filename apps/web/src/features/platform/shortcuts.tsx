@@ -15,7 +15,7 @@ import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle, isD
 export const GO_TO: { key: string; to: string; label: string }[] = [
   { key: "t", to: "/today", label: "Today" },
   { key: "c", to: "/", label: "Calendar" },
-  { key: "o", to: "/open-shifts", label: "Open shifts" },
+  { key: "o", to: "/coverage#open-shifts", label: "Open shifts" },
   { key: "v", to: "/coverage", label: "Coverage" },
   { key: "a", to: "/approvals", label: "Approvals" },
   { key: "k", to: "/tasks", label: "Tasks" },

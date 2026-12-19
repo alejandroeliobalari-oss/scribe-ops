@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { addDays, CANCEL_REASON_LABELS, describeNotice, localDate, noticeOf, localTime, orgToday, zonedTimeToUtc, type CalendarLookups, type ShiftView, dateFormat } from "@scribe-ops/shared";
 import { get } from "@/lib/api";
 import { liveKey } from "@/lib/live";
+import { formatTimeRange, getTimeStyle } from "@/lib/format";
 
 export const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 /** Today in the organization's time zone: the same date Today and the portal use (TDY3). */
@@ -78,8 +79,12 @@ export function errorMessage(e: unknown): string {
   return body?.message ?? (body?.error === "invalid_input" ? "Some fields are not valid." : "That didn't work. Check your connection and try again.");
 }
 
-/** "8–5", "7:30–3:30", "11–7:30" (CAL1): short times for a chip, in the Site's zone. */
+/**
+ * The time on a chip, in the Site's zone. Full ("8:00 AM to 5:00 PM", issue #56) unless Settings >
+ * Schedule, "Time format", picks short chips: "8–5", "7:30–3:30", "11–7:30" (CAL1).
+ */
 export function shortRange(s: Pick<ShiftView, "startsAt" | "endsAt" | "siteTimezone">): string {
+  if (getTimeStyle() === "full") return formatTimeRange(s.startsAt, s.endsAt, s.siteTimezone);
   const t = (iso: string) => {
     const [h, m] = localTime(iso, s.siteTimezone).split(":").map(Number) as [number, number];
     const h12 = h % 12 === 0 ? 12 : h % 12;

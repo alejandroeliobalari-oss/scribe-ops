@@ -381,8 +381,8 @@ export const SatisfactionInput = z.object({
 export type SatisfactionInput = z.infer<typeof SatisfactionInput>;
 
 /** Ask this quarter's question when they've had a week with Roster and haven't answered or skipped it. */
-export function satisfactionDue(a: { welcomedOn: string | null; answeredQuarters: readonly string[]; today: string }): string | null {
-  if (!a.welcomedOn || a.welcomedOn > addDays(a.today, -SATISFACTION_FIRST_ASK_DAYS)) return null;
+export function satisfactionDue(a: { welcomedOn: string | null; answeredQuarters: readonly string[]; today: string; firstAskDays?: number }): string | null {
+  if (!a.welcomedOn || a.welcomedOn > addDays(a.today, -(a.firstAskDays ?? SATISFACTION_FIRST_ASK_DAYS))) return null;
   const q = quarterOf(a.today);
   return a.answeredQuarters.includes(q) ? null : q;
 }

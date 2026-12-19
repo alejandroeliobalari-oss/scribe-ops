@@ -315,6 +315,31 @@
   }
 }
 
+/* Pills and segments (filters, chip tabs, the portal's Time off / Time card switch): the same teal
+   tint, outlined all round. A leading edge only reads as a row marker; on a rounded pill it looked
+   like a stray sliver of paint. */
+@utility selected-pill {
+  background-color: var(--selected);
+  color: var(--selected-foreground);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--brand) 45%, transparent);
+}
+
+/* Critique R1: on phones the admin top bar shows the page name, so the page's own h1 stays for
+   screen readers only. Not on short landscape phones, where that top bar is hidden. */
+@media (width < 48rem) and (not ((orientation: landscape) and (max-height: 32rem))) {
+  [data-title-in-header] h1[data-page-title] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border-width: 0;
+  }
+}
+
 /* Rows in lists and tables follow the person's density (TYP10). */
 @utility py-row { padding-block: var(--row-y); }
 
@@ -495,6 +520,7 @@
   }
   [data-slot="badge"], [data-slot="status-badge"] { border: 1px solid currentColor; }
   .selected, .selectable:is([aria-selected="true"], [aria-current="page"], [data-selected="true"]) { box-shadow: inset 4px 0 0 var(--brand); }
+  .selected-pill { box-shadow: inset 0 0 0 2px var(--brand); }
 }
 
 /* ACC7: Windows high contrast (forced colors). Tints vanish there, so chips and badges keep a
@@ -508,7 +534,7 @@
   }
   [data-shift-id][data-status="open"], [data-shift-id][data-status="callout"] { border-style: dashed; border-width: 2px; }
   [role="tab"][aria-selected="true"] { border-block-end: 3px solid Highlight; }
-  .selected, .selectable:is([aria-selected="true"], [aria-current="page"], [data-selected="true"]) {
+  .selected, .selected-pill, .selectable:is([aria-selected="true"], [aria-current="page"], [data-selected="true"]) {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }

@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/toast";
 import { ApiError, del, get, api } from "@/lib/api";
 import { liveKey } from "@/lib/live";
+import { useTunables } from "@/features/tunables/api";
 
 export type SnoozeTarget = Omit<SnoozeInput, "until">;
 
@@ -111,7 +112,9 @@ export function SnoozedNote({ snooze }: { snooze: SnoozeView }) {
 export function SnoozeDialog({ target, open, onOpenChange }: { target: SnoozeTarget; open: boolean; onOpenChange: (o: boolean) => void }) {
   const titleId = useId();
   const { snooze } = useSnoozeActions();
-  const [pick, setPick] = useState(() => localInput(snoozeUntil("tomorrow", new Date(), ORG_TIMEZONE)));
+  // Settings > Notifications and texts, "Snoozed items come back at" (docs/adr/0052).
+  const morning = useTunables()["notify.snoozeMorningHour"];
+  const [pick, setPick] = useState(() => localInput(snoozeUntil("tomorrow", new Date(), ORG_TIMEZONE, morning)));
   const go = (until: Date) => snooze.mutate({ ...target, until: until.toISOString() }, { onSuccess: () => onOpenChange(false) });
   const picked = pick ? new Date(pick) : null;
   const pickError = picked && picked.getTime() <= Date.now() ? "Pick a time later than now." : null;
@@ -125,7 +128,7 @@ export function SnoozeDialog({ target, open, onOpenChange }: { target: SnoozeTar
       </DialogHeader>
       <div className="grid gap-stack" role="group" aria-label="Snooze until">
         {SNOOZE_CHOICES.map((c) => {
-          const until = snoozeUntil(c, new Date(), ORG_TIMEZONE);
+          const until = snoozeUntil(c, new Date(), ORG_TIMEZONE, morning);
           return (
             <Button key={c} variant="outline" className="h-11 justify-between" onClick={() => go(until)} disabled={snooze.isPending}>
               <span>{SNOOZE_CHOICE_LABEL[c]}</span>

@@ -53,9 +53,8 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
         sections: [{ id: "patterns", to: "/?tab=patterns", label: "Regular schedules", short: "Regular", icon: Repeat }],
       },
       {
+        // Issue #60: Open shifts is a tab on Coverage now (/coverage#open-shifts); /open-shifts redirects.
         id: "coverage", to: "/coverage", label: "Coverage", icon: LifeBuoy, count: "coverage",
-        // Open shifts and Coverage both fill shifts that need a scribe.
-        sections: [{ id: "open-shifts", to: "/open-shifts", label: "Open shifts", short: "Open", icon: Megaphone }],
       },
       {
         id: "approvals", to: "/approvals", label: "Approvals", short: "Approve", icon: BadgeCheck, count: "approvals",
@@ -132,8 +131,8 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
 
 export const ADMIN_SETTINGS: NavItem = { id: "settings", to: "/settings", label: "Settings", icon: Settings, permission: "settings" };
 
-/** The phone tab bar's four pages until a person picks their own (SHL2, NAV2; Ale's default). */
-export const DEFAULT_PHONE_TABS = ["today", "calendar", "open-shifts", "approvals"] as const;
+/** The phone tab bar's four pages until a person picks their own (SHL2, NAV2; Ale's default; issue #60 swapped Open shifts for Coverage). */
+export const DEFAULT_PHONE_TABS = ["today", "calendar", "coverage", "approvals"] as const;
 export const PHONE_TAB_COUNT = 4;
 
 /** Menu entries that never move to "Less used" (EVE1): the daily work and Settings. */

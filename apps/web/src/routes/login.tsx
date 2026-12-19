@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { API_URL, ApiError, post } from "@/lib/api";
 import { useDocumentTitle } from "@/lib/use-document-title";
+import { EmailLinkForm } from "@/features/provider-portal/sign-in-link";
 
 const ERRORS: Record<string, string> = {
   not_invited: "This Google account hasn't been invited to Roster.",
@@ -121,6 +122,10 @@ export function LoginPage() {
               <li>Still stuck? Your Chief Scribe can check your invite in Roster.</li>
             </ul>
           </details>
+
+          <div className="border-t pt-4">
+            <EmailLinkForm />
+          </div>
 
           {import.meta.env.DEV && (
             <form onSubmit={devLogin} className="space-y-2 border-t border-dashed pt-4">

@@ -7,7 +7,6 @@
 import { and, asc, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import {
   COVERAGE_ASK_KIND_LABELS,
-  MONTHLY_EMAIL_DAY,
   PIPELINE_STAGE_LABELS,
   SATISFACTION_WINDOW_DAYS,
   askStatusFromStage,
@@ -39,6 +38,7 @@ import { deliver } from "../email/outbox";
 import { InputError, accountManagersOf, addPipeline } from "../client-success/service";
 import { loadClientDashboard } from "../client-portal/load";
 import { clientPickLists, clientReach } from "./load";
+import { getTunables } from "../tunables/service";
 
 const { clients, users, clientLoginPrefs, clientCoverageAsks, clientSatisfaction, clientMonthlyEmails, clientPipeline, clientConcerns, providers, sites, tasks } = schema;
 
@@ -46,14 +46,15 @@ const { clients, users, clientLoginPrefs, clientCoverageAsks, clientSatisfaction
 // ONB6 Welcome and CLI6 "is it time to ask?"
 
 export async function clientHome(d: DB, orgId: string, user: { userId: string; clientId: string }, today: string): Promise<ClientHome> {
-  const [prefs, answered] = await Promise.all([
+  const [prefs, answered, t] = await Promise.all([
     d.select().from(clientLoginPrefs).where(eq(clientLoginPrefs.userId, user.userId)).get(),
     d.select({ quarter: clientSatisfaction.quarter }).from(clientSatisfaction).where(and(eq(clientSatisfaction.orgId, orgId), eq(clientSatisfaction.userId, user.userId))),
+    getTunables(d, orgId),
   ]);
   return {
     welcomed: !!prefs?.welcomedAt,
     monthlyEmail: prefs?.monthlyEmail ?? true,
-    satisfactionDue: satisfactionDue({ welcomedOn: prefs?.welcomedAt?.slice(0, 10) ?? null, answeredQuarters: answered.map((a) => a.quarter), today }),
+    satisfactionDue: satisfactionDue({ welcomedOn: prefs?.welcomedAt?.slice(0, 10) ?? null, answeredQuarters: answered.map((a) => a.quarter), today, firstAskDays: t["client.satisfactionFirstAskDays"] }),
   };
 }
 
@@ -74,8 +75,9 @@ export async function answerSatisfaction(env: Bindings, orgId: string, user: { u
   const done = await d.select({ id: clientSatisfaction.id }).from(clientSatisfaction).where(and(eq(clientSatisfaction.userId, user.userId), eq(clientSatisfaction.quarter, quarter))).get();
   if (done) return;
   await d.insert(clientSatisfaction).values({ id: newId("csa"), orgId, clientId: user.clientId, userId: user.userId, quarter, score: input.score, comment: input.score === null ? null : (input.comment ?? null) });
-  // A low score, or any comment, is worth a look the same day.
-  if (input.score !== null && (input.score <= 3 || input.comment)) {
+  // A low score (Settings > Clients, default 3 or lower), or any comment, is worth a look the same day.
+  const alertAt = (await getTunables(d, orgId))["client.satisfactionAlertAt"];
+  if (input.score !== null && (input.score <= alertAt || input.comment)) {
     const client = await d.select({ name: clients.name }).from(clients).where(eq(clients.id, user.clientId)).get();
     await notify(env, {
       orgId,
@@ -140,7 +142,7 @@ export async function addCoverageAsk(env: Bindings, orgId: string, clientId: str
     details: [`${COVERAGE_ASK_KIND_LABELS[input.kind]}, from ${when}${site ? ` at ${site}` : ""}.`, input.notes ? `Their notes: ${input.notes}` : null, `Answer them on the client page: /clients/${clientId}#asks`]
       .filter(Boolean)
       .join("\n"),
-    dueDate: addDays(today, 2),
+    dueDate: addDays(today, (await getTunables(d, orgId))["client.requestDueDays"]),
     assignedTo: owners[0] ?? null,
     providerId: provider?.id ?? null,
     source: "manual",
@@ -386,11 +388,12 @@ export async function clientToolsDetail(d: DB, orgId: string, clientId: string):
  */
 export async function runClientMonthlyEmails(env: Bindings, now = new Date()): Promise<number> {
   const today = dateIn(now);
-  if (Number(today.slice(8, 10)) !== MONTHLY_EMAIL_DAY) return 0;
   const month = previousMonth(today);
   const d = db(env.DB);
   let made = 0;
   for (const { id: orgId } of await d.select({ id: schema.orgs.id }).from(schema.orgs)) {
+    // The day comes from Settings > Clients (default the 2nd).
+    if (Number(today.slice(8, 10)) !== (await getTunables(d, orgId))["client.monthlyEmailDay"]) continue;
     const withLogins = await d
       .selectDistinct({ id: clients.id, name: clients.name, auto: clients.monthlyEmailAuto })
       .from(clients)

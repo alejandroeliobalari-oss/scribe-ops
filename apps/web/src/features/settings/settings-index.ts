@@ -4,6 +4,8 @@
  * straight to a field. Kept apart from the cards themselves so the command bar doesn't load them.
  * settings-index.test.ts checks each card title and field label on a page is listed here.
  */
+import { tunableTerms } from "@scribe-ops/shared";
+
 export type SettingsPerm = "settings" | "team" | null;
 
 export interface SettingsIndexEntry {
@@ -30,16 +32,16 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
     label: "Team",
     description: "Divisions, managers, and the limits and WhatsApp group each division uses.",
     perm: "team",
-    areas: ["division"],
-    terms: ["Divisions", "Add division", "Managers", "Add manager", "Resend invite", "Settings by division", "WhatsApp group", "Divisions they manage", "New division name", "Division name", "Google sign-in email", "Make Chief Scribe"],
+    areas: ["division", "tunables"],
+    terms: ["Divisions", "Add division", "Managers", "Add manager", "Resend invite", "Settings by division", "WhatsApp group", "Divisions they manage", "New division name", "Division name", "Google sign-in email", "Make Chief Scribe", ...tunableTerms("team")],
   },
   {
     id: "schedule",
     label: "Schedule",
     description: "Overtime limits, how far ahead scribes see shifts, and travel time between sites.",
     perm: "settings",
-    areas: ["schedule"],
-    terms: ["Overtime warnings", "Hours per week", "Hours per day", "Publish through", "Travel time between sites", "Calendar", "Scribes already see shifts through", "Draft schedule"],
+    areas: ["schedule", "tunables"],
+    terms: ["Overtime warnings", "Hours per week", "Hours per day", "Publish through", "Travel time between sites", "Calendar", "Scribes already see shifts through", "Draft schedule", ...tunableTerms("schedule")],
   },
   {
     id: "filling",
@@ -70,8 +72,16 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
     label: "People",
     description: "Chart quality scores, the hiring planner, trainer sign-off and departed scribes' data.",
     perm: "settings",
-    areas: ["people"],
-    terms: ["QAA eval scores", "Quality assurance audit", "Hiring planner", "Weeks of training", "Trainer sign-off", "Departed scribes", "Departed scribe data", "Quality, hiring and training", "QAA eval scores (optional)", "Checklist, one item per line", "Hours a week per scribe", "Weeks to recruit", "Full sign-offs before Solo From is suggested", "Remove phone and personal email after (months)"],
+    areas: ["people", "tunables"],
+    terms: ["QAA eval scores", "Quality assurance audit", "Hiring planner", "Weeks of training", "Trainer sign-off", "Departed scribes", "Departed scribe data", "Quality, hiring and training", "QAA eval scores (optional)", "Checklist, one item per line", "Hours a week per scribe", "Weeks to recruit", "Full sign-offs before Solo From is suggested", "Remove phone and personal email after (months)", ...tunableTerms("people")],
+  },
+  {
+    id: "clients",
+    label: "Clients",
+    description: "How client health is scored, what counts as a staffing risk, client reminders, and the client logins' monthly email and satisfaction question.",
+    perm: "settings",
+    areas: ["tunables"],
+    terms: ["Client health", "Health score", "Weights", ...tunableTerms("clients")],
   },
   {
     id: "email",
@@ -86,16 +96,16 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
     label: "Notifications and texts",
     description: "Phone notifications, the provider weekly preview, clinic emails, texts and WhatsApp.",
     perm: "settings",
-    areas: ["messaging"],
-    terms: ["Phone notifications", "Provider weekly preview", "Clinic coverage emails", "Text messages", "WhatsApp Business number", "Notifications and messaging"],
+    areas: ["messaging", "tunables"],
+    terms: ["Phone notifications", "Provider weekly preview", "Clinic coverage emails", "Text messages", "WhatsApp Business number", "Notifications and messaging", ...tunableTerms("messaging")],
   },
   {
     id: "portal",
     label: "Scribe portal",
     description: "The Sunday schedule email, the monthly pulse, the exit survey and payday.",
     perm: "settings",
-    areas: ["portal"],
-    terms: ["Sunday schedule email", "Monthly pulse", "Exit survey", "Payday", "Scribe portal", "Send from", "Show a division's results from", "Days after a pay period ends", "Email each scribe their week", "Ask scribes one anonymous question a month", "Ask leaving scribes three questions"],
+    areas: ["portal", "tunables"],
+    terms: ["Sunday schedule email", "Monthly pulse", "Exit survey", "Payday", "Scribe portal", "Send from", "Show a division's results from", "Days after a pay period ends", "Email each scribe their week", "Ask scribes one anonymous question a month", "Ask leaving scribes three questions", ...tunableTerms("portal")],
   },
   {
     id: "reports",

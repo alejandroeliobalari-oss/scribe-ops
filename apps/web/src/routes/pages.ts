@@ -11,7 +11,9 @@ export const ComponentsPage = lazyPage(() => import("@/routes/admin/components")
 export const SystemPage = lazyPage(() => import("@/routes/admin/system").then((m) => m.SystemPage));
 export const CalendarPage = lazyPage(() => import("@/routes/admin/calendar").then((m) => m.CalendarPage));
 export const TodayPage = lazyPage(() => import("@/routes/admin/today").then((m) => m.TodayPage));
-export const AdminOpenShiftsPage = lazyPage(() => import("@/routes/admin/open-shifts").then((m) => m.AdminOpenShiftsPage));
+export const OpenShiftsRedirect = lazyPage(() => import("@/routes/admin/open-shifts").then((m) => m.OpenShiftsRedirect));
+export const ProviderShell = lazyPage(() => import("@/features/provider-portal/provider-shell").then((m) => m.ProviderShell));
+export const SignInLinkPage = lazyPage(() => import("@/features/provider-portal/sign-in-link").then((m) => m.SignInLinkPage));
 export const ScribesPage = lazyPage(() => import("@/routes/admin/scribes").then((m) => m.ScribesPage));
 export const ScribeProfilePage = lazyPage(() => import("@/routes/admin/scribe-profile").then((m) => m.ScribeProfilePage));
 export const ChangeRequestsPage = lazyPage(() => import("@/routes/admin/change-requests").then((m) => m.ChangeRequestsPage));

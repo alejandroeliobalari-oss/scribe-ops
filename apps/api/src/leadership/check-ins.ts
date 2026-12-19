@@ -10,6 +10,7 @@ import { addDays, CHECK_IN_LABEL, checkInsDue, localDate, orgToday, ORG_TIMEZONE
 import { db, newId, schema, type DB } from "../db/client";
 import type { Bindings } from "../env";
 import { notify } from "../notifications/notify";
+import { getTunables } from "../tunables/service";
 
 const { shifts, trainingShifts, scribes, scribeDivisions, managerDivisions, users, scribeCheckIns, tasks, scribeNotes } = schema;
 /** Only Scribes whose first solo Shift is this recent can still have a check-in due (day 90 plus the grace week). */
@@ -65,11 +66,12 @@ export async function runCheckIns(env: Bindings, now = new Date()): Promise<numb
   for (const { id: orgId } of await d.select({ id: schema.orgs.id }).from(schema.orgs)) {
     const firsts = await firstSoloDates(d, orgId, now);
     if (!firsts.size) continue;
+    const grace = (await getTunables(d, orgId))["lead.checkInGraceDays"];
     const existing = await d.select({ scribeId: scribeCheckIns.scribeId, milestone: scribeCheckIns.milestone }).from(scribeCheckIns).where(and(eq(scribeCheckIns.orgId, orgId), inArray(scribeCheckIns.scribeId, [...firsts.keys()])));
     const have = new Set(existing.map((e) => `${e.scribeId}:${e.milestone}`));
     const names = new Map((await d.select({ id: scribes.id, name: scribes.name }).from(scribes).where(inArray(scribes.id, [...firsts.keys()]))).map((s) => [s.id, s.name]));
     for (const [scribeId, first] of firsts) {
-      for (const due of checkInsDue(first, today)) {
+      for (const due of checkInsDue(first, today, grace)) {
         if (have.has(`${scribeId}:${due.milestone}`)) continue;
         const owner = await ownerOf(d, orgId, scribeId);
         const name = names.get(scribeId) ?? "the new scribe";

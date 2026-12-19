@@ -5,7 +5,6 @@
  */
 import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import {
-  CONCERN_DEFAULT_DUE_DAYS,
   MANAGER_ROLES,
   concernDays,
   concernOverdue,
@@ -29,6 +28,7 @@ import type { Bindings } from "../env";
 import { addDays, daysBetween, dateIn } from "../assistant/util";
 import { notify } from "../notifications/notify";
 import { managerClientScopes, loadWall } from "../clients/wall";
+import { getTunables } from "../tunables/service";
 
 const { clients, clientConcerns, clientMeetings, clientPipeline, providers, sites, divisions, users, tasks } = schema;
 
@@ -120,7 +120,7 @@ export async function addConcern(d: DB, orgId: string, clientId: string, input: 
     raisedOn: input.raisedOn,
     providerId: input.providerId ?? null,
     ownerId,
-    dueOn: input.dueOn ?? addDays(today, CONCERN_DEFAULT_DUE_DAYS),
+    dueOn: input.dueOn ?? addDays(today, (await getTunables(d, orgId))["client.concernDueDays"]),
     source: "manager",
     createdBy: byUserId,
   });
@@ -145,7 +145,7 @@ export async function raiseClientConcern(env: Bindings, orgId: string, clientId:
     raisedOn: input.raisedOn,
     providerId: input.providerId ?? null,
     ownerId: owners[0] ?? null,
-    dueOn: addDays(today, CONCERN_DEFAULT_DUE_DAYS),
+    dueOn: addDays(today, (await getTunables(d, orgId))["client.concernDueDays"]),
     source: "client",
     createdBy: byUserId,
   });
@@ -381,6 +381,7 @@ export async function runClientSuccessDaily(env: Bindings, now = new Date()): Pr
   const d = db(env.DB);
   const today = dateIn(now);
   for (const { id: orgId } of await d.select({ id: schema.orgs.id }).from(schema.orgs)) {
+    const t = await getTunables(d, orgId);
     // Overdue concerns: tell the owner the day it goes overdue, then once a week.
     const overdue = await d
       .select({ id: clientConcerns.id, clientId: clientConcerns.clientId, title: clientConcerns.title, ownerId: clientConcerns.ownerId, dueOn: clientConcerns.dueOn, clientName: clients.name })
@@ -402,7 +403,7 @@ export async function runClientSuccessDaily(env: Bindings, now = new Date()): Pr
       });
     }
 
-    // Contract renewal and business review dates: 60 and 14 days ahead.
+    // Contract renewal and business review dates: 60 and 14 days ahead by default (Settings > Clients).
     const dated = await d
       .select({ id: clients.id, name: clients.name, renewalOn: clients.renewalOn, nextReviewOn: clients.nextReviewOn })
       .from(clients)
@@ -412,7 +413,7 @@ export async function runClientSuccessDaily(env: Bindings, now = new Date()): Pr
         ["renewal", c.renewalOn, "contract renewal"],
         ["review", c.nextReviewOn, "business review"],
       ] as const) {
-        const step = dateReminderDue(date, today);
+        const step = dateReminderDue(date, today, [t["client.dateReminderFirst"], t["client.dateReminderSecond"]]);
         if (!step || !date) continue;
         await notify(env, {
           orgId,

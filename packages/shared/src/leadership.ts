@@ -57,14 +57,14 @@ export type GoalStatus = "met" | "close" | "behind" | "no_data";
  * Whether a goal is met. "Close" leaves a little room: within 5 points of a fill rate target, or
  * up to a quarter over a lower-is-better target (at least 1 for counts).
  */
-export function goalStatus(metric: GoalMetric, target: number, actual: number | null): GoalStatus {
+export function goalStatus(metric: GoalMetric, target: number, actual: number | null, close: { points: number; percent: number } = { points: 5, percent: 25 }): GoalStatus {
   if (actual === null) return "no_data";
   if (HIGHER_IS_BETTER[metric]) {
     if (actual >= target) return "met";
-    return actual >= target - 0.05 ? "close" : "behind";
+    return actual >= target - close.points / 100 ? "close" : "behind";
   }
   if (actual <= target) return "met";
-  const slack = Math.max(target * 0.25, GOAL_METRIC_UNIT[metric] === "count" ? 1 : 0);
+  const slack = Math.max(target * (close.percent / 100), GOAL_METRIC_UNIT[metric] === "count" ? 1 : 0);
   return actual <= target + slack ? "close" : "behind";
 }
 
@@ -290,8 +290,8 @@ export const CHECK_IN_LABEL: Record<CheckInMilestone, string> = { day1: "Day 1",
 export const CHECK_IN_GRACE_DAYS = 7;
 
 /** The milestones due by today, from the first solo shift's date, within the grace window. */
-export function checkInsDue(firstSolo: string, today: string): { milestone: CheckInMilestone; dueDate: string }[] {
-  return CHECK_IN_MILESTONES.map((m) => ({ milestone: m, dueDate: addDays(firstSolo, CHECK_IN_DAYS[m]) })).filter((x) => x.dueDate <= today && x.dueDate >= addDays(today, -CHECK_IN_GRACE_DAYS));
+export function checkInsDue(firstSolo: string, today: string, graceDays: number = CHECK_IN_GRACE_DAYS): { milestone: CheckInMilestone; dueDate: string }[] {
+  return CHECK_IN_MILESTONES.map((m) => ({ milestone: m, dueDate: addDays(firstSolo, CHECK_IN_DAYS[m]) })).filter((x) => x.dueDate <= today && x.dueDate >= addDays(today, -graceDays));
 }
 
 export const CheckInView = z.object({
@@ -318,7 +318,7 @@ export const PreferenceSummaryInput = z.object({
   documentId: id.optional(),
 });
 export const PreferencePointsInput = z.object({
-  points: z.array(patientSafe(z.string().trim().min(1).max(PREFERENCE_POINT_MAX))).min(1).max(PREFERENCE_POINTS),
+  points: z.array(patientSafe(z.string().trim().min(1).max(PREFERENCE_POINT_MAX))).min(1).max(10), // the org limit (Settings > People, at most 10) is checked by the API
   approve: z.boolean().default(false),
 });
 

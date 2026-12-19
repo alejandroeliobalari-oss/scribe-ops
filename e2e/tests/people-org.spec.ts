@@ -22,6 +22,7 @@ test("scribes: editor in sections with a pinned Save, quick add warns about dupl
   await editor.getByRole("button", { name: "Close editor" }).click();
 
   await page.getByRole("button", { name: "Add scribe" }).first().click();
+  await page.getByRole("menuitem", { name: /Someone already working/ }).click();
   const dialog = page.getByRole("dialog", { name: "Add a scribe" });
   await dialog.getByLabel("Name").fill("Jamie Brooks");
   await expect(dialog.getByText("Jamie Brooks is already on file")).toBeVisible();

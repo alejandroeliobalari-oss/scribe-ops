@@ -7,7 +7,7 @@ import { sql } from "drizzle-orm";
 import { integer, primaryKey, real, sqliteTable, text, index, uniqueIndex, type AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 
 /** Keep in step with ROLES in packages/shared/src/domain.ts. */
-const ROLES = ["account_manager", "senior_chief", "chief_scribe", "scribe", "client"] as const;
+const ROLES = ["account_manager", "senior_chief", "chief_scribe", "scribe", "client", "provider"] as const;
 
 const id = () => text("id").primaryKey();
 const orgId = () => text("org_id").notNull().references(() => orgs.id);
@@ -403,7 +403,7 @@ export const tasks = sqliteTable(
     deadlineMovedBy: text("deadline_moved_by").references(() => users.id, { onDelete: "set null" }),
     deadlineMovedAt: text("deadline_moved_at"),
     /** change_request: a Chief Scribe asked a senior role to update Sites, Providers or Scribes (docs/adr/0011). */
-    source: text("source", { enum: ["manual", "email", "whatsapp", "change_request", "feedback", "rule", "chat"] }).notNull().default("manual"),
+    source: text("source", { enum: ["manual", "email", "whatsapp", "change_request", "feedback", "rule", "chat", "provider_portal"] }).notNull().default("manual"),
     /** The Task rule that added it (source "rule", docs/adr/0037). */
     ruleId: text("rule_id"),
     /** The manager who created it by hand or as a Change Request; null for automatic Tasks. */
@@ -547,7 +547,7 @@ export const emailOutbox = sqliteTable(
     id: id(),
     orgId: orgId(),
     kind: text("kind", {
-      enum: ["manual", "provider_notice", "shift_reminder", "booking_invite", "pickup_email", "open_shift_digest", "segment_message", "provider_preview", "clinic_notice", "notification", "briefing", "leadership_report", "provider_pulse", "scribe_intro", "weekly_schedule", "scribe_shift_email", "rule_email", "portal_invite", "welcome", "client_monthly"],
+      enum: ["manual", "provider_notice", "shift_reminder", "booking_invite", "pickup_email", "open_shift_digest", "segment_message", "provider_preview", "clinic_notice", "notification", "briefing", "leadership_report", "provider_pulse", "scribe_intro", "weekly_schedule", "scribe_shift_email", "rule_email", "portal_invite", "welcome", "client_monthly", "sign_in_link", "provider_portal"],
     }).notNull(),
     toEmail: text("to_email").notNull(),
     toName: text("to_name"),
@@ -3037,3 +3037,73 @@ export const preferenceSummaries = sqliteTable("preference_summaries", {
   approvedAt: text("approved_at"),
   updatedAt: text("updated_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
 });
+
+// ---------------------------------------------------------------------------
+// Settings for numbers that used to be fixed in code (docs/adr/0052, packages/shared/src/tunables.ts).
+
+/** One row per changed value; keys without a row use the default from TUNABLE_FIELDS. */
+export const orgTunables = sqliteTable(
+  "org_tunables",
+  {
+    orgId: text("org_id")
+      .notNull()
+      .references(() => orgs.id),
+    key: text("key").notNull(),
+    value: text("value", { mode: "json" }).$type<number | string>().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.key] })],
+);
+
+// ---- Provider portal (docs/adr/0051) ----
+
+/** Which Providers a Provider login (role "provider") may see. A clinic team member can support several. */
+export const providerLogins = sqliteTable(
+  "provider_logins",
+  {
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    providerId: text("provider_id").notNull().references(() => providers.id, { onDelete: "cascade" }),
+    orgId: orgId(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.providerId] }), index("provider_logins_provider_idx").on(t.providerId)],
+);
+
+/** One-time email sign-in links (docs/adr/0051). id = SHA-256 of the token; the raw token is only in the email. */
+export const signInLinks = sqliteTable(
+  "sign_in_links",
+  {
+    id: id(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    expiresAt: integer("expires_at").notNull(),
+    usedAt: text("used_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("sign_in_links_user_idx").on(t.userId)],
+);
+
+/** A request, concern or compliment sent from the provider portal. Never patient information. */
+export const providerRequests = sqliteTable(
+  "provider_requests",
+  {
+    id: id(),
+    orgId: orgId(),
+    providerId: text("provider_id").notNull().references(() => providers.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: ["extra_coverage", "off", "schedule_change", "scribe_change", "training", "other", "concern", "compliment"] }).notNull(),
+    fromDate: text("from_date"),
+    toDate: text("to_date"),
+    details: text("details"),
+    scribeId: text("scribe_id").references(() => scribes.id, { onDelete: "set null" }),
+    status: text("status", { enum: ["received", "in_progress", "done", "declined"] }).notNull().default("received"),
+    /** What the sender sees from us. */
+    reply: text("reply"),
+    taskId: text("task_id").references(() => tasks.id, { onDelete: "set null" }),
+    concernId: text("concern_id").references(() => clientConcerns.id, { onDelete: "set null" }),
+    kudosId: text("kudos_id").references(() => kudos.id, { onDelete: "set null" }),
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdByName: text("created_by_name").notNull(),
+    updatedAt: text("updated_at"),
+    updatedBy: text("updated_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("provider_requests_provider_idx").on(t.orgId, t.providerId, t.createdAt)],
+);

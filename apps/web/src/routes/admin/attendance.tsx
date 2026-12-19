@@ -6,11 +6,14 @@ import { useMemo, useState } from "react";
 import { AlertTriangle, Check, Clock, MapPin, X } from "lucide-react";
 import {
   ATTENDANCE_STATUS_LABELS,
+  ORG_TIMEZONE,
   HOURS_SOURCE_LABELS,
   TIMESHEET_COLUMNS,
   addDaysIso,
+  orgToday,
   reconcile,
   timesheetRows,
+  zonedInstant,
   type AttendanceRow,
   type AttendanceStatus,
   type TimesheetLine,
@@ -53,8 +56,11 @@ const STATE_VARIANT: Record<AttendanceRow["state"], "success" | "secondary" | "i
 /** Attendance states that have a status color (TOK11). */
 const STATUS_OF: Partial<Record<AttendanceRow["state"], Status>> = { late: "late", no_show: "callout", missing: "open", present: "done", excused: "cancelled" };
 
-const todayIso = () => new Date().toLocaleDateString("en-CA");
-const dayStart = (date: string) => new Date(`${date}T00:00:00`).toISOString();
+// Critique R8 / TDY3: the day is Eastern (the org's day), like Today and the Calendar, not this
+// device's. On a device in another zone, the device's midnight pulled in yesterday's late shifts
+// as "Not in" while Today, using Eastern, said nobody was missing.
+const todayIso = () => orgToday();
+const dayStart = (date: string) => zonedInstant(date, 0, ORG_TIMEZONE).toISOString();
 const errText = (e: unknown) => ((e instanceof ApiError ? (e.body as { message?: string } | null)?.message : null) ?? "That didn't work. Check your connection and try again.");
 
 const TABS = ["today", "timesheet", "review", "reliability", "close", "points", "overtime"] as const;

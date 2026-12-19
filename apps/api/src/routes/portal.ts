@@ -60,6 +60,7 @@ import { clientScopeOf, loadWall } from "../clients/wall";
 import { published } from "../shifts/published";
 import { commuteMiles } from "../shift-tools/commute";
 import { forYouFacts } from "../portal/for-you";
+import { getTunables } from "../tunables/service";
 
 const { shifts, shiftRequests: reqs, sites, providers, scribes, users, timeOffRequests: tor } = schema;
 type C = Context<AppEnv>;
@@ -225,6 +226,8 @@ export const portalRoutes = new Hono<AppEnv>()
       const h = holds.get(r.id);
       return !h || h.scribeIds.includes(scribeId);
     });
+    const tun = await getTunables(db(c.env.DB), c.var.user.orgId);
+    const miles = { near: tun["portal.nearMiles"], fairlyNear: tun["portal.fairlyNearMiles"] };
     const out: PortalPickup[] = visible.map(({ status, postedById, postedByName, ...r }) => ({
       ...shiftDetails(r),
       // A Posted Shift is asked for and a manager approves the handoff, except one Posted for
@@ -245,7 +248,7 @@ export const portalRoutes = new Hono<AppEnv>()
         commuteMiles: r.remote ? null : milesTo(scribeId, r.siteId),
         heldForMe: !!holds.get(r.id),
         conflict: (warnings.get(r.id) ?? []).some((w) => BLOCKING_WARNINGS.includes(w.kind)),
-      }),
+      }, miles),
     }));
     return c.json({ blocked: null, soloFrom, shifts: out } satisfies PortalPickups);
   })

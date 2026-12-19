@@ -103,11 +103,6 @@ export function OpenShiftsPanel({
           <h2 id="open-shifts-panel-title" className="text-title-card font-semibold">
             Open shifts
           </h2>
-          {open.data && (
-            <Badge variant={list.length ? "warning" : "success"} className="tabular-nums">
-              {list.length}
-            </Badge>
-          )}
           <Button variant="ghost" size="icon-sm" className="ml-auto" aria-label="Hide open shifts" title="Hide open shifts" onClick={onClose}>
             <X />
           </Button>
@@ -175,12 +170,12 @@ export function OpenShiftsPanel({
 
       <footer className="flex items-center justify-between gap-stack border-t px-3 py-2">
         <Button variant="ghost" size="sm" asChild>
-          <Link to={list.length ? `/open-shifts?announce=${list.map((s) => s.id).join(",")}` : "/open-shifts"}>
+          <Link to={list.length ? `/coverage?announce=${list.map((s) => s.id).join(",")}#open-shifts` : "/coverage#open-shifts"}>
             <Megaphone /> Announce
           </Link>
         </Button>
         <Button variant="ghost" size="sm" asChild>
-          <Link to="/open-shifts">
+          <Link to="/coverage#open-shifts">
             Full board <ExternalLink />
           </Link>
         </Button>

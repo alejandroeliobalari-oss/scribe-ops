@@ -91,7 +91,7 @@ export function FilterChips({ chips }: { chips: FilterChip[] }) {
   return (
     <ul className="contents" aria-label="Filters on">
       {chips.map((c) => (
-        <li key={c.key} className="selected rounded-pill inline-flex h-8 items-center gap-0.5 pr-0.5 pl-3 text-sm pointer-coarse:h-9">
+        <li key={c.key} className="selected-pill rounded-pill inline-flex h-8 items-center gap-0.5 pr-0.5 pl-3 text-sm pointer-coarse:h-9">
           <span>{c.label}</span>
           <button
             type="button"
