@@ -242,9 +242,14 @@ export function TodayPage() {
   const left = [show("tasks") && <MyTasksCard key="tasks" overview={overview.data} />, show("ahead") && <OpenAheadCard key="ahead" overview={overview.data} />].filter(Boolean);
   const right = [show("schedule") && <ScheduleCard key="schedule" schedule={schedule.data} isError={schedule.isError} />, show("coming") && <ComingUpCard key="coming" overview={overview.data} />].filter(Boolean);
   const plan = (left.length > 0 || right.length > 0) && (
-    <div className="grid items-start gap-group lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-      {left.length > 0 && <div className="grid gap-group">{left}</div>}
-      {right.length > 0 && <div className="grid gap-group">{right}</div>}
+    // Two columns only when the page itself is wide enough, measured in rem so that at large text sizes
+    // the cards stack instead of squeezing (a viewport breakpoint ignores the text size). Each column's
+    // cards shrink to it rather than pushing the page sideways.
+    <div className="@container">
+      <div className="grid items-start gap-group @3xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        {left.length > 0 && <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-group">{left}</div>}
+        {right.length > 0 && <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-group">{right}</div>}
+      </div>
     </div>
   );
 
