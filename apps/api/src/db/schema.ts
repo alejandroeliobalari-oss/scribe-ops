@@ -2635,13 +2635,21 @@ export const problemReports = sqliteTable(
     device: text("device").notNull(),
     /** A JPEG data URL, at most ~900 KB; null = none attached. */
     screenshot: text("screenshot"),
+    /** Older reports only: the GitHub issue or Task they became before the feedback board (docs/adr/0055). */
     issueNumber: integer("issue_number"),
     issueUrl: text("issue_url"),
-    /** Set when GitHub couldn't be reached and a Task was made instead. */
     taskId: text("task_id").references(() => tasks.id, { onDelete: "set null" }),
+    /** Feedback board delivery (docs/adr/0055): pending until the intake has it, retried hourly; failed = the intake refused it for good. */
+    boardStatus: text("board_status", { enum: ["pending", "sent", "failed"] }).notNull().default("pending"),
+    /** The AI scoped version (JSON of ProblemScoped), written once on the first try; null = not written. */
+    scoped: text("scoped"),
+    boardAttempts: integer("board_attempts").notNull().default(0),
+    boardSentAt: text("board_sent_at"),
+    /** Last reason it didn't go, e.g. "503" or "not set up"; never shown to reporters. */
+    boardError: text("board_error"),
     createdAt: createdAt(),
   },
-  (t) => [index("problem_reports_org_idx").on(t.orgId, t.createdAt)],
+  (t) => [index("problem_reports_org_idx").on(t.orgId, t.createdAt), index("problem_reports_board_idx").on(t.boardStatus, t.createdAt)],
 );
 
 // ---------------------------------------------------------------------------

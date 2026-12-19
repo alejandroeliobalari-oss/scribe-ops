@@ -105,7 +105,7 @@ test("half-filled New shift, Report a problem and Ask the help", async ({ page }
   await expect(help.getByRole("status")).toContainText("I don't know");
   await page.keyboard.press("Escape");
 
-  // EVE5: report a problem; without GitHub set up it becomes a task.
+  // EVE5: report a problem; it goes to the feedback board (here not set up, so it waits in Roster).
   const menu = await openAccount(page);
   await menu.getByRole("button", { name: "Report a problem or idea" }).click();
   const report = page.getByRole("dialog", { name: "Report a problem or idea" });
@@ -114,9 +114,7 @@ test("half-filled New shift, Report a problem and Ask the help", async ({ page }
   await expectAccessible(page);
   await shot(page, "report-problem");
   await report.getByRole("button", { name: "Send" }).click();
-  await expect(page.getByText("saved as a task", { exact: false })).toBeVisible();
-  await page.goto("/tasks");
-  await expect(page.getByText("Problem: The coverage dates are hard to find on my phone.").first()).toBeVisible();
+  await expect(page.getByText("appear on the feedback board once it's reviewed", { exact: false })).toBeVisible();
 });
 
 test("peek and recent on a phone @phone", async ({ page }) => {
