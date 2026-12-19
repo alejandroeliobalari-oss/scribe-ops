@@ -14,7 +14,7 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
-    id: "2026-12-19.2",
+    id: "2026-12-19.4",
     title: "Easier every day",
     items: [
       { for: "managers", text: "Rest on a scribe, provider or site name, or tap the small i after it, for their phone, division and next shift." },
@@ -25,6 +25,16 @@ export const RELEASES: Release[] = [
       { for: "managers", text: "Report a problem or idea from your account menu, with a screenshot if you like. It goes straight to the change inbox." },
       { for: "managers", text: "How this works has a question box: ask in your own words and it answers from Roster's help." },
       { for: "scribes", text: "A half-filled time off request is kept on your phone until you send it." },
+    ],
+  },
+  {
+    id: "2026-12-19.3",
+    title: "Notifications your way, snooze and what changed",
+    items: [
+      { for: "everyone", text: "My notifications: a phone, email and text switch for every kind of notification, quiet hours, and one email a day if you prefer. Managers: Settings > You. Scribes: Me > My notifications." },
+      { for: "managers", text: "Snooze a task, an approval or a profile change until later today, tomorrow, next week or a time you pick. It leaves your list and counts, then comes back with a notification." },
+      { for: "managers", text: "Calendar, Coverage, Open shifts, Tasks and Approvals mark what other people changed since you last looked, with a list to jump to each change." },
+      { for: "managers", text: "System health > Feature usage shows which pages each role opens." },
     ],
   },
   {

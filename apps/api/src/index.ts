@@ -64,6 +64,10 @@ import { runReportEmails } from "./assistant/briefing";
 import { insightRoutes } from "./routes/insights";
 import { adminToolRoutes } from "./routes/admin-tools";
 import { purgeDeleted } from "./admin/restore";
+import { followUpRoutes } from "./routes/follow-up";
+import { runSnoozeReturns } from "./follow-up/snoozes";
+import { runNotificationDigest } from "./follow-up/digest";
+import { purgeOldViews } from "./follow-up/usage";
 import { attendanceRoutes, portalClockRoutes } from "./routes/attendance";
 import { peopleRoutes } from "./routes/people";
 import { providerToolRoutes, publicProviderRoutes } from "./routes/provider-tools";
@@ -203,7 +207,9 @@ const api = new Hono<AppEnv>()
   .route("/ai", managerAiRoutes)
   // Round two, workstream 3: scribe portal (docs/adr/0027)
   .route("/scribe-portal", scribePortalAdminRoutes)
-  .route("/photos", photoRoutes);
+  .route("/photos", photoRoutes)
+  // Notifications and follow-up, ideas round three WS3 (docs/adr/0044).
+  .route("/follow-up", followUpRoutes);
 app.route("/api", api);
 
 export type Api = typeof api;
@@ -253,6 +259,11 @@ export default {
     // Admin and reliability (round two, docs/adr/0032): missed-job check every 5 minutes; hourly the
     // limits watch and the quarterly access review reminder.
     run(ASSISTANT_CRON, "cron job heartbeat", () => checkMissedJobs(env, now));
+    // Notifications and follow-up (docs/adr/0044): snoozes coming back every 5 minutes, the daily
+    // notification email at 7 AM org time (hourly), and old page views deleted nightly.
+    run(ASSISTANT_CRON, "cron snoozes", () => runSnoozeReturns(env, now));
+    run(EMAIL_CRON, "cron notification digest", () => runNotificationDigest(env, now));
+    run(GENERATOR_CRON, "cron usage purge", () => purgeOldViews(env, now));
     run(EMAIL_CRON, "cron admin health", () => runAdminHealthHourly(env, now));
     // Providers, clients and reports (client-reports/service.ts): commitment alerts, new site checklists, scribe intros, live Google Sheets.
     run(GENERATOR_CRON, "cron client reports", () => runClientReportsDaily(env, now));

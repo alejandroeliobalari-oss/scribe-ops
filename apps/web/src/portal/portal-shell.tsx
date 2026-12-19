@@ -11,6 +11,7 @@
  */
 import { Suspense, useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import { usePageViews } from "@/features/follow-up/usage";
 import { CalendarDays, ChevronDown, CircleUser, Inbox, LogOut, Megaphone, MessageCircle, MessageSquarePlus, UserRound, WifiOff } from "lucide-react";
 import { useChatUnread } from "@/features/chat/api";
 import { NotificationBell } from "@/features/notifications/bell";
@@ -41,7 +42,7 @@ const TABS: Tab[] = [
   { to: "/open-shifts", label: "Pick up", icon: Megaphone },
   { to: "/chat", label: "Chat", icon: MessageCircle, also: ["/scribes"] },
   { to: "/time-off", label: "Requests", icon: Inbox, also: ["/time-card"] },
-  { to: "/me", label: "Me", icon: CircleUser, also: ["/install", "/library"] },
+  { to: "/me", label: "Me", icon: CircleUser, also: ["/install", "/library", "/notifications"] },
 ];
 
 /** Sub-pages shown as a row of links under the page's tab (PRT1). */
@@ -74,8 +75,12 @@ function useOnline(): boolean {
 const inTab = (tab: Tab, path: string) =>
   tab.to === "/" ? path === "/" : [tab.to, ...(tab.also ?? [])].some((p) => path === p || path.startsWith(`${p}/`));
 
+/** Page id for the feature usage report (TRU2): "schedule" for home, else the first path segment. */
+export const portalPageId = (pathname: string) => pathname.split("/")[1] || "schedule";
+
 export function PortalShell() {
   const me = useMe();
+  usePageViews("portal", portalPageId);
   const signOut = useSignOut();
   const online = useOnline();
   const unread = useChatUnread(true);

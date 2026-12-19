@@ -11,6 +11,7 @@
  * that warn before you let go (CLV14); compact rows (CLV12) and hidden empty weekends (CLV11).
  * Owned by workstream 3: Calendar and scheduling.
  */
+import { ChangedProvider, ChangesSince } from "@/features/follow-up/changes";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useSearchParams } from "react-router";
 import { ArrowLeft, Ban, CalendarOff, ChevronLeft, ChevronRight, Copy, CopyPlus, Keyboard, MousePointerClick, MoveRight, PanelRight, Plus, Printer, Repeat, Rows3, StickyNote, UserRound, UserRoundX, X } from "lucide-react";
@@ -136,7 +137,9 @@ export function CalendarPage() {
   if (tab === "patterns") return <RegularSchedulesPage />;
   return (
     <UndoProvider>
-      <Calendar />
+      <ChangedProvider page="calendar">
+        <Calendar />
+      </ChangedProvider>
     </UndoProvider>
   );
 }
@@ -653,6 +656,7 @@ function Calendar() {
           </Button>
         }
       />
+      <ChangesSince />
       {/* Above the sticky day headers, which share z-sticky. */}
       <Fab label="Add shift" className="z-tabbar" onClick={() => setDialog({ mode: "create", date })} />
 

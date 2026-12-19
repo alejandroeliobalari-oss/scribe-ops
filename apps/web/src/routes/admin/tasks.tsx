@@ -12,7 +12,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { MENTION_HINT, useMentionPicker } from "@/features/manager-ai/mention-picker";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { AlarmClock, ArrowUpNarrowWide, CalendarClock, Check, CheckSquare, ExternalLink, Hand, Hourglass, Mail, Pencil, UserRoundCheck, MessageCircle, MessageSquarePlus, MessagesSquare, MessageSquareText, RotateCcw, Sparkles, ThumbsUp, Trash2, X, Zap } from "lucide-react";
+import { ArrowUpNarrowWide, CalendarClock, Check, CheckSquare, ExternalLink, Hand, Hourglass, Mail, Pencil, UserRoundCheck, MessageCircle, MessageSquarePlus, MessagesSquare, MessageSquareText, RotateCcw, Sparkles, ThumbsUp, Trash2, X, Zap } from "lucide-react";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { useConfirm } from "@/components/confirm";
 import { useToast } from "@/components/toast";
@@ -36,10 +36,14 @@ import { ReplyDraftButton } from "@/features/notifications/reply-draft";
 import { useCan, useMe } from "@/lib/auth";
 import { useMentionable } from "@/features/manager-ai/api";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { ChangedMark, ChangedProvider, ChangesSince } from "@/features/follow-up/changes";
+import { SnoozeButton, SnoozedNote, useSnoozedKeys } from "@/features/follow-up/snooze";
 
-const TABS = ["open", "done", "dismissed"] as const;
+const TABS = ["open", "snoozed", "done", "dismissed"] as const;
 type Tab = (typeof TABS)[number];
-const TAB_LABEL: Record<Tab, string> = { open: "Open", done: "Done", dismissed: "Dismissed" };
+const TAB_LABEL: Record<Tab, string> = { open: "Open", snoozed: "Snoozed", done: "Done", dismissed: "Dismissed" };
+/** The API status a tab lists: Snoozed tasks are open ones I snoozed (EVE9). */
+const statusOf = (tab: Tab) => (tab === "snoozed" ? "open" : tab);
 
 function todayIso(offset = 0) {
   const d = new Date();
@@ -273,11 +277,6 @@ function TaskRow({ t, now }: { t: TaskView; now: number }) {
     mutationFn: (status: Tab) => patch(`/api/tasks/${t.id}`, { status }),
     onSuccess: (_r, status) => toast(status === "done" ? "Task done." : status === "dismissed" ? "Task dismissed." : "Task reopened."),
   });
-  const snooze = useMutation({
-    // Keeps the time of day, if it had one.
-    mutationFn: () => patch(`/api/tasks/${t.id}`, { dueDate: todayIso(1), dueTime: t.dueTime ?? null }),
-    onSuccess: () => toast("Task snoozed until tomorrow."),
-  });
   const remove = useMutation({ mutationFn: () => del(`/api/tasks/${t.id}`), onSuccess: () => toast("Task deleted.") });
   // A task AI wrote waits for a person to keep it or dismiss it.
   const keep = useMutation({ mutationFn: () => patch(`/api/tasks/${t.id}`, { aiReview: false }), onSuccess: () => toast("Task kept.") });
@@ -292,8 +291,8 @@ function TaskRow({ t, now }: { t: TaskView; now: number }) {
   const age = t.status === "open" ? ageChip(t, now) : null;
   const took = t.status === "done" && t.completedAt ? durationLabel(Date.parse(t.completedAt) - Date.parse(t.createdAt)) : null;
   const links = [t.providerName, t.scribeName].filter(Boolean).join(" · ");
-  const busy = update.isPending || snooze.isPending || keep.isPending;
-  const givenToMe = !!t.assignedBy && t.assignedTo === me.userId && t.assignedBy !== me.userId;
+  const busy = update.isPending || keep.isPending;
+  const snoozed = useSnoozedKeys().get(`task:${t.id}`);
 
   return (
     <div className="flex flex-col gap-stack px-4 py-3 sm:flex-row sm:items-start">
@@ -311,6 +310,7 @@ function TaskRow({ t, now }: { t: TaskView; now: number }) {
             </Badge>
           )}
           {took && <span className="text-muted-foreground text-xs">Done in {took}</span>}
+          <ChangedMark id={t.id} />
         </div>
         <div className="mt-1 flex flex-wrap items-center gap-inner">
           <SourceTag t={t} />
@@ -361,12 +361,8 @@ function TaskRow({ t, now }: { t: TaskView; now: number }) {
             <Button size="sm" variant="outline" disabled={busy} loading={update.isPending && update.variables === "done"} onClick={() => update.mutate("done")} aria-label={`Done: ${t.title}`}>
               <Check /> Done
             </Button>
-            {/* A Task someone gave you moves only with a reason, from the pencil. */}
-            {!givenToMe && (
-              <Button size="sm" variant="ghost" disabled={busy} loading={snooze.isPending} onClick={() => snooze.mutate()} aria-label={`Snooze until tomorrow: ${t.title}`}>
-                <AlarmClock /> Snooze
-              </Button>
-            )}
+            {/* Snoozing hides it from my list only (EVE9); the deadline stays, so tasks given to me can be snoozed too. */}
+            {snoozed ? <SnoozedNote snooze={snoozed} /> : <SnoozeButton target={{ itemType: "task", itemId: t.id, title: t.title.slice(0, 160), link: `/tasks?task=${t.id}` }} />}
             <Button size="icon-sm" variant="ghost" disabled={busy} aria-expanded={editing} aria-label={`Change deadline: ${t.title}`} title="Change deadline or who it's for" onClick={() => setEditing((v) => !v)}>
               <Pencil />
             </Button>
@@ -392,12 +388,23 @@ function TaskRow({ t, now }: { t: TaskView; now: number }) {
 }
 
 export function TasksPage() {
+  return (
+    <ChangedProvider page="tasks">
+      <Tasks />
+    </ChangedProvider>
+  );
+}
+
+function Tasks() {
   const canReview = useCan("edit_directory");
   const [tab, setTab] = useState<Tab>("open");
   const [whatsapp, setWhatsapp] = useState(false);
-  const tasks = useQuery({ queryKey: liveKey("task", tab), queryFn: () => get<TaskView[]>(`/api/tasks?status=${tab}`) });
+  const tasks = useQuery({ queryKey: liveKey("task", statusOf(tab)), queryFn: () => get<TaskView[]>(`/api/tasks?status=${statusOf(tab)}`) });
+  const snoozed = useSnoozedKeys();
   // MOT4: a task marked done or dismissed folds away instead of the list jumping.
-  const open = useQuery({ queryKey: liveKey("task", "open"), queryFn: () => get<TaskView[]>("/api/tasks?status=open") });
+  const openAll = useQuery({ queryKey: liveKey("task", "open"), queryFn: () => get<TaskView[]>("/api/tasks?status=open") });
+  const open = { ...openAll, data: openAll.data?.filter((t) => !snoozed.has(`task:${t.id}`)) };
+  const snoozedCount = (openAll.data ?? []).length - (open.data ?? []).length;
   const now = useNow();
   const [oldestFirst, setOldestFirst] = useState(false);
   const me = useMe();
@@ -405,12 +412,14 @@ export function TasksPage() {
   const [show, setShow] = useState<"all" | "mine" | "assigned" | "ai">("all");
   const sorted = useMemo(() => {
     let list = tasks.data;
+    if (list && tab === "open") list = list.filter((t) => !snoozed.has(`task:${t.id}`));
+    if (list && tab === "snoozed") list = list.filter((t) => snoozed.has(`task:${t.id}`));
     // "For me": given to me, or mine and not given to anyone. "I assigned": given to someone by me.
     if (list && show === "mine") list = list.filter((t) => t.assignedTo === me.userId || (!t.assignedTo && t.createdBy === me.userId));
     if (list && show === "assigned") list = list.filter((t) => t.assignedBy === me.userId && t.assignedTo !== me.userId);
     if (list && show === "ai") list = list.filter((t) => t.aiReview);
     return tab === "open" && oldestFirst && list ? [...list].sort((a, b) => a.createdAt.localeCompare(b.createdAt)) : list;
-  }, [tab, oldestFirst, tasks.data, show, me.userId]);
+  }, [tab, oldestFirst, tasks.data, show, me.userId, snoozed]);
   const rows = useLeaving(sorted, (t) => t.id, { resetKey: tab });
   const levels = (open.data ?? []).map((t) => ageChip(t, now).level);
   const late = levels.filter((l) => l === 2).length;
@@ -440,6 +449,7 @@ export function TasksPage() {
           </>
         }
       />
+      <ChangesSince />
       {whatsapp && <WhatsAppImport />}
       <NewTaskForm />
       <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
@@ -448,6 +458,7 @@ export function TasksPage() {
             <TabsTrigger key={t} value={t}>
               {TAB_LABEL[t]}
               {t === "open" && !!open.data?.length && <TabsCount>{open.data.length}</TabsCount>}
+              {t === "snoozed" && snoozedCount > 0 && <TabsCount>{snoozedCount}</TabsCount>}
             </TabsTrigger>
           ))}
         </TabsList>
@@ -491,7 +502,7 @@ export function TasksPage() {
           {tasks.isError && <QueryError message="Couldn't load tasks." onRetry={() => tasks.refetch()} />}
           {sorted?.length === 0 && (
             <EmptyState icon={CheckSquare} title={tab === "open" ? "No open tasks" : `No ${TAB_LABEL[tab].toLowerCase()} tasks`}>
-              {tab === "open" ? "Add one above, or approve a task the assistant found in Suggested changes." : undefined}
+              {tab === "open" ? "Add one above, or approve a task the assistant found in Suggested changes." : tab === "snoozed" ? "Snooze a task to hide it from your list until later. It comes back with a notification." : undefined}
             </EmptyState>
           )}
           {rows.map(({ item: t, leaving }) => (

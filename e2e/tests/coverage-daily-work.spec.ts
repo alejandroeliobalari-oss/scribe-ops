@@ -161,8 +161,6 @@ test("Review holds only suggestions and Tasks rows act in place", async ({ page 
   await page.getByRole("button", { name: "Add task" }).click();
   const row = page.locator("div").filter({ hasText: /^Call the clinic about parking/ }).first();
   await expect(page.getByText("Added by", { exact: false }).first()).toBeVisible();
-  await page.getByRole("button", { name: "Snooze until tomorrow: Call the clinic about parking" }).click();
-  await expect(page.getByText("Due tomorrow").first()).toBeVisible();
   await expectAccessible(page);
   await shot(page, "tasks");
   await page.getByRole("button", { name: "Done: Call the clinic about parking" }).click();

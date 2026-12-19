@@ -15,6 +15,7 @@ import { useFlag } from "@/lib/flags";
 import { ChangeRequestCard } from "@/features/scribe-profiles/change-requests";
 import { useChangeRequests, type Box } from "@/features/scribe-profiles/api";
 import { errorMessage } from "@/features/directory/shared";
+import { SnoozeButton, SnoozedNote, useSnoozedKeys } from "@/features/follow-up/snooze";
 
 const EMPTY: Record<Box, string> = {
   inbox: "No profile changes waiting. When a Chief Scribe in another division asks to change one of your scribes, it shows up here.",
@@ -29,6 +30,12 @@ export function ChangeRequestsPage() {
   const box = (["inbox", "sent", "all"].includes(params.get("box") ?? "") ? params.get("box") : "inbox") as Box;
   const inbox = useChangeRequests("inbox");
   const list = useChangeRequests(box);
+  // Snoozed ones (EVE9) leave "Waiting for me" until they come back.
+  const snoozed = useSnoozedKeys();
+  const isSnoozed = (id: string) => snoozed.has(`scribe_change:${id}`);
+  const waiting = (inbox.data ?? []).filter((r) => !isSnoozed(r.id));
+  const rows = box === "inbox" ? (list.data ?? []).filter((r) => !isSnoozed(r.id)) : (list.data ?? []);
+  const snoozedRows = box === "inbox" ? (list.data ?? []).filter((r) => isSnoozed(r.id)) : [];
 
   if (!on) return <PageHeader title="Profile changes" description="Scribe profiles are turned off for your organization." />;
   return (
@@ -40,7 +47,7 @@ export function ChangeRequestsPage() {
       <Tabs value={box} onValueChange={(v) => setParams(v === "inbox" ? {} : { box: v }, { replace: true })}>
         <TabsList aria-label="Profile changes">
           <TabsTrigger value="inbox">
-            Waiting for me {inbox.data && inbox.data.length > 0 && <TabsCount>{inbox.data.length}</TabsCount>}
+            Waiting for me {waiting.length > 0 && <TabsCount>{waiting.length}</TabsCount>}
           </TabsTrigger>
           <TabsTrigger value="sent">Sent by me</TabsTrigger>
           {senior && <TabsTrigger value="all">All</TabsTrigger>}
@@ -52,14 +59,40 @@ export function ChangeRequestsPage() {
             <Card className="max-w-row py-0">
               <QueryError message={errorMessage(list.error)} onRetry={() => list.refetch()} />
             </Card>
-          ) : list.data.length === 0 ? (
+          ) : rows.length === 0 && !snoozedRows.length ? (
             <Card className="max-w-row py-0">
               <EmptyState icon={GitPullRequestArrow} title={box === "inbox" ? "No profile changes waiting" : "No profile changes"}>
                 {EMPTY[box]}
               </EmptyState>
             </Card>
           ) : (
-            list.data.map((r) => <ChangeRequestCard key={r.id} request={r} />)
+            <>
+              {rows.map((r) => (
+                <div key={r.id} className="space-y-1">
+                  <ChangeRequestCard request={r} />
+                  {box === "inbox" && r.status === "pending" && (
+                    <div className="flex max-w-row justify-end">
+                      <SnoozeButton target={{ itemType: "scribe_change", itemId: r.id, title: `Profile change for ${r.scribeName}`, link: "/change-requests" }} />
+                    </div>
+                  )}
+                </div>
+              ))}
+              {snoozedRows.length > 0 && (
+                <details className="max-w-row">
+                  <summary className="text-muted-foreground cursor-pointer text-sm">Snoozed ({snoozedRows.length})</summary>
+                  <ul className="mt-2 divide-y rounded-card border" aria-label="Snoozed profile changes">
+                    {snoozedRows.map((r) => (
+                      <li key={r.id} className="flex flex-col gap-inner px-4 py-2 sm:flex-row sm:items-center sm:justify-between">
+                        <span className="text-sm">
+                          Profile change for <span className="font-medium">{r.scribeName}</span> from {r.requestedBy.name}
+                        </span>
+                        <SnoozedNote snooze={snoozed.get(`scribe_change:${r.id}`)!} />
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </>
           )}
         </TabsContent>
       </Tabs>

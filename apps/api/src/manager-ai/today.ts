@@ -12,6 +12,7 @@ import { missingClockIns } from "../attendance/service";
 import { chiefDirectory, ownersOf, staleCandidates } from "./stale";
 import { unusualLink } from "./unusual";
 import { inScope, seesProvider, type Viewer } from "./scope";
+import { notSnoozed } from "../follow-up/snoozes";
 
 const { shifts, scribes, providers, sites, users } = schema;
 
@@ -35,14 +36,14 @@ export async function approvalCounts(d: DB, v: Viewer, now: Date): Promise<Today
       ? sql`${cr.scribeId} in (select scribe_id from scribe_divisions where division_id in (${sql.join(v.divisionIds!.map((id) => sql`${id}`), sql`, `)}))`
       : sql`0`;
   const [pickups, drops, swaps, outs, cards, overtime, changes, review] = await Promise.all([
-    d.select({ n: count }).from(sr).innerJoin(shifts, eq(shifts.id, sr.shiftId)).where(and(eq(sr.orgId, v.orgId), eq(sr.status, "pending"), future, inScope(v, shifts.providerId))),
-    d.select({ n: count }).from(dr).innerJoin(shifts, eq(shifts.id, dr.shiftId)).where(and(eq(dr.orgId, v.orgId), eq(dr.status, "pending"), future, inScope(v, shifts.providerId))),
-    d.select({ n: count }).from(sw).innerJoin(shifts, eq(shifts.id, sw.fromShiftId)).where(and(eq(sw.orgId, v.orgId), eq(sw.status, "awaiting_manager"), inScope(v, shifts.providerId))),
-    d.select({ n: count }).from(co).innerJoin(shifts, eq(shifts.id, co.shiftId)).where(and(eq(co.orgId, v.orgId), eq(co.status, "awaiting_chief"), inScope(v, shifts.providerId))),
-    d.select({ n: count }).from(tc).where(and(eq(tc.orgId, v.orgId), eq(tc.status, "pending"), inScope(v, tc.providerId))),
-    senior ? d.select({ n: count }).from(ot).where(and(eq(ot.orgId, v.orgId), eq(ot.status, "pending"))) : Promise.resolve([{ n: 0 }]),
-    d.select({ n: count }).from(cr).where(and(eq(cr.orgId, v.orgId), eq(cr.status, "pending"), scribeInMyDivisions)),
-    senior ? d.select({ n: count }).from(schema.suggestions).where(and(eq(schema.suggestions.orgId, v.orgId), eq(schema.suggestions.status, "pending"))) : Promise.resolve([{ n: 0 }]),
+    d.select({ n: count }).from(sr).innerJoin(shifts, eq(shifts.id, sr.shiftId)).where(and(eq(sr.orgId, v.orgId), eq(sr.status, "pending"), future, notSnoozed(v.userId, "pickup", sr.id, now), inScope(v, shifts.providerId))),
+    d.select({ n: count }).from(dr).innerJoin(shifts, eq(shifts.id, dr.shiftId)).where(and(eq(dr.orgId, v.orgId), eq(dr.status, "pending"), future, notSnoozed(v.userId, "drop", dr.id, now), inScope(v, shifts.providerId))),
+    d.select({ n: count }).from(sw).innerJoin(shifts, eq(shifts.id, sw.fromShiftId)).where(and(eq(sw.orgId, v.orgId), eq(sw.status, "awaiting_manager"), notSnoozed(v.userId, "swap", sw.id, now), inScope(v, shifts.providerId))),
+    d.select({ n: count }).from(co).innerJoin(shifts, eq(shifts.id, co.shiftId)).where(and(eq(co.orgId, v.orgId), eq(co.status, "awaiting_chief"), notSnoozed(v.userId, "call_out", co.id, now), inScope(v, shifts.providerId))),
+    d.select({ n: count }).from(tc).where(and(eq(tc.orgId, v.orgId), eq(tc.status, "pending"), notSnoozed(v.userId, "time_card", tc.id, now), inScope(v, tc.providerId))),
+    senior ? d.select({ n: count }).from(ot).where(and(eq(ot.orgId, v.orgId), eq(ot.status, "pending"), notSnoozed(v.userId, "overtime", ot.id, now))) : Promise.resolve([{ n: 0 }]),
+    d.select({ n: count }).from(cr).where(and(eq(cr.orgId, v.orgId), eq(cr.status, "pending"), scribeInMyDivisions, notSnoozed(v.userId, "scribe_change", cr.id, now))),
+    senior ? d.select({ n: count }).from(schema.suggestions).where(and(eq(schema.suggestions.orgId, v.orgId), eq(schema.suggestions.status, "pending"), notSnoozed(v.userId, "suggestion", schema.suggestions.id, now))) : Promise.resolve([{ n: 0 }]),
   ]);
   const all: TodayApproval[] = [
     { key: "call_outs", label: "Call-outs to approve", count: n(outs), link: "/coverage" },
