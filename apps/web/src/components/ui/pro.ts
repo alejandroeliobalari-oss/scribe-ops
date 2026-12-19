@@ -101,3 +101,9 @@ export const statLabel = pro.statLabel;
 export const statValue = pro.statValue;
 export const progressTrack = pro.progressTrack;
 export const progressFill = pro.progressFill;
+
+// Trees (org structure, docs/adr/0055): from list-12, a file tree with keyboard navigation.
+export const itemRow = pro.itemRow;
+export const itemRowSelected = pro.itemRowSelected;
+export const itemMeta = pro.itemMeta;
+export const disclosureCaret = pro.disclosureCaret;

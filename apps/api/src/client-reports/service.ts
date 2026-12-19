@@ -5,6 +5,7 @@
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import {
   INTRO_DAYS_AHEAD,
+  anchorLevel,
   ReportSpec,
   introEmail,
   providersInScope,
@@ -16,6 +17,7 @@ import {
   type SiteChecklistView,
 } from "@scribe-ops/shared";
 import { db, newId, nowIso, schema, type DB } from "../db/client";
+import { addNode, deleteNode, ensureStructure, patchNode, setSiteNodes } from "../structure/service";
 import type { Bindings } from "../env";
 import { ORG_TIMEZONE, addDays, dateIn } from "../assistant/util";
 import { localDay, orgOffsetMinutes } from "../metrics/reports";
@@ -41,34 +43,40 @@ export async function listClients(d: DB, orgId: string) {
   return rows.map((c) => ({ ...c, sites: links.filter((l) => l.clientId === c.id).map(({ id, name }) => ({ id, name })) }));
 }
 
-/** Creates or updates a Client; its Sites move here from any other Client. Returns null for unknown ids. */
+/**
+ * Creates or updates a Client; its Sites move here from any other Client, and Sites left out
+ * leave it. Clients are Nodes of the org structure (docs/adr/0055), which keeps client_sites in
+ * step. Returns null for unknown ids.
+ */
 export async function saveClient(d: DB, orgId: string, input: ClientInput, clientId?: string): Promise<string | null> {
   const siteIds = [...new Set(input.siteIds)];
   if (siteIds.length) {
     const known = await d.select({ id: sites.id }).from(sites).where(and(eq(sites.orgId, orgId), inArray(sites.id, siteIds)));
     if (known.length !== siteIds.length) return null;
   }
+  const st = await ensureStructure(d, orgId);
+  const level = anchorLevel(st.levels, "client");
+  if (!level) return null;
   let cid = clientId;
   if (cid) {
-    const res = await d.update(clients).set({ name: input.name }).where(and(eq(clients.id, cid), eq(clients.orgId, orgId))).returning({ id: clients.id });
-    if (!res.length) return null;
+    if (st.tree.levelOf.get(cid)?.id !== level.id) return null;
+    await patchNode(d, orgId, cid, { name: input.name });
   } else {
-    cid = newId("cli");
-    await d.insert(clients).values({ id: cid, orgId, name: input.name });
+    cid = await addNode(d, orgId, { levelId: level.id, name: input.name });
   }
-  await d.delete(clientSites).where(and(eq(clientSites.clientId, cid), eq(clientSites.orgId, orgId)));
-  for (let i = 0; i < siteIds.length; i += 30) {
-    const part = siteIds.slice(i, i + 30);
-    await d.delete(clientSites).where(and(eq(clientSites.orgId, orgId), inArray(clientSites.siteId, part)));
-    await d.insert(clientSites).values(part.map((siteId) => ({ siteId, clientId: cid!, orgId })));
-  }
+  const now = await d.select({ siteId: clientSites.siteId, clientId: clientSites.clientId }).from(clientSites).where(eq(clientSites.orgId, orgId));
+  const leaving = now.filter((x) => x.clientId === cid && !siteIds.includes(x.siteId)).map((x) => x.siteId);
+  const joining = siteIds.filter((id) => !now.some((x) => x.siteId === id && x.clientId === cid));
+  if (leaving.length) await setSiteNodes(d, orgId, leaving, null);
+  if (joining.length) await setSiteNodes(d, orgId, joining, cid);
   return cid;
 }
 
 export async function deleteClient(d: DB, orgId: string, clientId: string): Promise<boolean> {
-  const res = await d.delete(clients).where(and(eq(clients.id, clientId), eq(clients.orgId, orgId))).returning({ id: clients.id });
-  if (res.length) await d.delete(schema.coverageCommitments).where(and(eq(schema.coverageCommitments.orgId, orgId), eq(schema.coverageCommitments.kind, "client"), eq(schema.coverageCommitments.targetId, clientId)));
-  return res.length > 0;
+  const st = await ensureStructure(d, orgId);
+  if (st.tree.levelOf.get(clientId)?.anchor !== "client") return false;
+  await deleteNode(d, orgId, clientId);
+  return true;
 }
 
 // ---------------------------------------------------------------------------

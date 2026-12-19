@@ -1962,6 +1962,8 @@ export const chatChannels = sqliteTable(
     divisionId: text("division_id").references(() => divisions.id, { onDelete: "cascade" }),
     /** A Client's home chat, or a topic channel kept to one Client (docs/adr/0035). */
     clientId: text("client_id").references((): AnySQLiteColumn => clients.id, { onDelete: "cascade" }),
+    /** A home chat for a group at the wall Level when the wall isn't at Clients (docs/adr/0055). */
+    nodeId: text("node_id").references((): AnySQLiteColumn => orgNodes.id, { onDelete: "cascade" }),
     /** Topic channels: only managers post. */
     managersOnly: integer("managers_only", { mode: "boolean" }).notNull().default(false),
     /** Makes Main, Announcements, each Division channel and each pair's direct channel unique. */
@@ -2260,6 +2262,65 @@ export const clients = sqliteTable("clients", {
   monthlyEmailAuto: integer("monthly_email_auto", { mode: "boolean" }).notNull().default(false),
   createdAt: createdAt(),
 });
+
+/**
+ * Org structure (docs/adr/0055): the company's own Levels (top first) and a tree of Nodes. The
+ * Client and Division Levels are anchored: their Nodes are the rows of `clients` and `divisions`
+ * (same id). divisions.client_id, client_sites, manager_divisions and manager_clients are kept in
+ * step from this tree by structure/service.ts, so code that reads them is unchanged.
+ */
+export const orgLevels = sqliteTable(
+  "org_levels",
+  {
+    id: id(),
+    orgId: orgId(),
+    name: text("name").notNull(),
+    plural: text("plural").notNull(),
+    /** 0 = top. */
+    position: integer("position").notNull(),
+    anchor: text("anchor", { enum: ["client", "division"] }),
+    /** The Level that walls workers apart (at most one per org). */
+    walls: integer("walls", { mode: "boolean" }).notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [index("org_levels_org_idx").on(t.orgId)],
+);
+
+export const orgNodes = sqliteTable(
+  "org_nodes",
+  {
+    id: id(),
+    orgId: orgId(),
+    levelId: text("level_id").notNull().references(() => orgLevels.id, { onDelete: "cascade" }),
+    /** A Node at a higher Level; null = not placed. */
+    parentId: text("parent_id").references((): AnySQLiteColumn => orgNodes.id, { onDelete: "set null" }),
+    name: text("name").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("org_nodes_org_idx").on(t.orgId), index("org_nodes_parent_idx").on(t.parentId)],
+);
+
+/** The Node a Site belongs to (any Level); none = open to everyone. */
+export const siteNodes = sqliteTable(
+  "site_nodes",
+  {
+    siteId: text("site_id").primaryKey().references(() => sites.id, { onDelete: "cascade" }),
+    nodeId: text("node_id").notNull().references(() => orgNodes.id, { onDelete: "cascade" }),
+    orgId: orgId(),
+  },
+  (t) => [index("site_nodes_node_idx").on(t.nodeId)],
+);
+
+/** The Nodes a manager is assigned to; they reach everything under each. */
+export const managerNodes = sqliteTable(
+  "manager_nodes",
+  {
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    nodeId: text("node_id").notNull().references(() => orgNodes.id, { onDelete: "cascade" }),
+    orgId: orgId(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.nodeId] }), index("manager_nodes_org_idx").on(t.orgId)],
+);
 
 /** Which Client a Site belongs to: at most one. */
 export const clientSites = sqliteTable(

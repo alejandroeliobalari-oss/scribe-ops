@@ -18,6 +18,7 @@ import { emitLive } from "../live/hub";
 import { setActivity } from "../activity/middleware";
 import type { AppEnv } from "../env";
 import { clientScopeOf, clientsOfScribes, loadWall } from "../clients/wall";
+import { moveNodes, setManagerNodes } from "../structure/service";
 
 const { clients, divisions, managerDivisions, managerClients, users, scribes } = schema;
 
@@ -44,7 +45,7 @@ export const clientRoutes = new Hono<AppEnv>()
       d.select({ userId: users.id, name: users.name }).from(users).where(and(eq(users.orgId, u.orgId), eq(users.role, "senior_chief"), isNull(users.removedAt))).orderBy(asc(users.name)),
       d.select({ userId: managerClients.userId, clientId: managerClients.clientId }).from(managerClients).innerJoin(users, eq(users.id, managerClients.userId)).where(eq(users.orgId, u.orgId)),
     ]);
-    const ofScribe = await clientsOfScribes(d, u.orgId, wall, scribeRows.map((s) => s.id));
+    const ofScribe = await clientsOfScribes(d, u.orgId, wall, scribeRows.map((s) => s.id), "client");
     const sees = (clientId: string) => scope === "all" || scope.includes(clientId);
     const page: ClientsPage = {
       clients: clientRows.filter((x) => sees(x.id)).map((x) => ({
@@ -80,8 +81,13 @@ export const clientRoutes = new Hono<AppEnv>()
       const known = await d.select({ id: divisions.id }).from(divisions).where(and(eq(divisions.orgId, u.orgId), inArray(divisions.id, ids)));
       if (known.length !== ids.length) return c.json({ error: "not_found" }, 404);
     }
-    await d.update(divisions).set({ clientId: null }).where(and(eq(divisions.orgId, u.orgId), eq(divisions.clientId, client.id)));
-    if (ids.length) await d.update(divisions).set({ clientId: client.id }).where(and(eq(divisions.orgId, u.orgId), inArray(divisions.id, ids)));
+    // Divisions are Nodes of the org structure (docs/adr/0055): ones left out leave this Client,
+    // ones added move in (keeping any group they already sit in inside it).
+    const now = await d.select({ id: divisions.id, clientId: divisions.clientId }).from(divisions).where(eq(divisions.orgId, u.orgId));
+    const leaving = now.filter((v) => v.clientId === client.id && !ids.includes(v.id)).map((v) => v.id);
+    const joining = ids.filter((id) => now.find((v) => v.id === id)?.clientId !== client.id);
+    if (leaving.length) await moveNodes(d, u.orgId, leaving, null);
+    if (joining.length) await moveNodes(d, u.orgId, joining, client.id);
     setActivity(c, { entityType: "site", entityId: client.id, summary: `Set the divisions of ${client.name}` });
     c.executionCtx.waitUntil(emitLive(c.env, u.orgId, { entity: "site", id: client.id, op: "update" }));
     return c.json({ ok: true });
@@ -103,8 +109,7 @@ export const clientRoutes = new Hono<AppEnv>()
       const known = await d.select({ id: clients.id }).from(clients).where(and(eq(clients.orgId, u.orgId), inArray(clients.id, ids)));
       if (known.length !== ids.length) return c.json({ error: "not_found" }, 404);
     }
-    await d.delete(managerClients).where(eq(managerClients.userId, who.id));
-    if (ids.length) await d.insert(managerClients).values(ids.map((clientId) => ({ userId: who.id, clientId })));
+    await setManagerNodes(d, u.orgId, who.id, ids, "client");
     setActivity(c, { entityType: "settings", entityId: who.id, summary: ids.length ? `Gave ${who.name} ${ids.length} client${ids.length === 1 ? "" : "s"}` : `Gave ${who.name} every client` });
     c.executionCtx.waitUntil(emitLive(c.env, u.orgId, { entity: "team", id: who.id, op: "update" }));
     return c.json({ ok: true });

@@ -23,6 +23,14 @@ _Avoid_: Division lead, supervisor
 **Division**:
 A group of a Client's Providers run by one or more Chief Scribes. A Provider's Shifts belong to their Division at whatever Site they happen; a Client's Sites are shared by its Divisions. A Division belongs to one Client at most.
 
+**Level**:
+One layer of a company's org structure, e.g. Client, Region, Division (docs/adr/0055). The Division level is always the lowest; a company can add its own Levels above it. One Level may be the **wall**: workers in different Groups there never meet.
+_Avoid_: tier, layer
+
+**Group** (structure):
+A named place in the org structure at one Level, inside a Group at a higher Level, e.g. the East Region inside University of Miami. Clients and Divisions are Groups at their Levels. Sites and managers are assigned to Groups.
+_Avoid_: node (in the UI), unit
+
 **Scribe's Divisions**:
 The Divisions whose Chief Scribes manage a Scribe's record; a Scribe can be in several. They don't limit where the Scribe works: they pick up Shifts in any Division (docs/adr/0023).
 

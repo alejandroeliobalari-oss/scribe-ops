@@ -36,6 +36,13 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
     terms: ["Divisions", "Add division", "Managers", "Add manager", "Resend invite", "Settings by division", "WhatsApp group", "Divisions they manage", "New division name", "Division name", "Google sign-in email", "Make Chief Scribe", ...tunableTerms("team")],
   },
   {
+    id: "structure",
+    label: "Structure",
+    description: "How your company is organized: your own levels, the groups at each, which level walls workers apart, where sites belong and who is assigned where.",
+    perm: "team",
+    terms: ["Levels", "Add level", "New level name", "Put it above", "Wall between workers", "Wall workers apart by", "Move the wall", "No wall", "Groups", "Add group", "Regions", "Sites in the structure", "Who's assigned where", "Org structure", "Org chart"],
+  },
+  {
     id: "schedule",
     label: "Schedule",
     description: "Overtime limits, how far ahead scribes see shifts, and travel time between sites.",

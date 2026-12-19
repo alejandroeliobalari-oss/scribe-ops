@@ -15,6 +15,7 @@ import { Hono, type Context } from "hono";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import {
   DivisionInput,
+  anchorLevel,
   MANAGER_ROLES,
   TeamMemberInput,
   TeamMemberPatch,
@@ -27,6 +28,7 @@ import {
   type TeamMemberView,
 } from "@scribe-ops/shared";
 import { requireAdmin, requireManager } from "../auth/session";
+import { addNode, clearManagerNodes, deleteNode, ensureStructure, patchNode, setManagerNodes, syncDerived } from "../structure/service";
 import { db, newId, schema, type DB } from "../db/client";
 import { emitLive } from "../live/hub";
 import type { AppEnv } from "../env";
@@ -45,10 +47,13 @@ async function ownDivisionIds(d: DB, orgId: string, ids: string[]): Promise<stri
   return [...new Set(ids)].filter((id) => ok.has(id));
 }
 
-/** Senior roles see every Division, so only Chief Scribes keep Division links. */
-async function setDivisions(d: DB, userId: string, role: ManagerRole, divisionIds: string[]) {
-  await d.delete(md).where(eq(md.userId, userId));
-  if (!seesAllDivisions(role) && divisionIds.length) await d.insert(md).values(divisionIds.map((divisionId) => ({ userId, divisionId })));
+/**
+ * Senior roles see every Division, so only Chief Scribes keep Division links. The links live in
+ * the org structure (docs/adr/0055): this replaces the manager's Division Nodes and keeps any
+ * other Nodes they're assigned to (a Region...); manager_divisions follows.
+ */
+async function setDivisions(d: DB, orgId: string, userId: string, role: ManagerRole, divisionIds: string[]) {
+  await setManagerNodes(d, orgId, userId, seesAllDivisions(role) ? [] : divisionIds, "division");
 }
 
 async function memberViews(d: DB, orgId: string): Promise<TeamMemberView[]> {
@@ -87,7 +92,7 @@ export async function addManager(
   const userId = taken?.id ?? newId("usr");
   if (taken) await d.update(users).set({ name: input.name, role: input.role, removedAt: null }).where(eq(users.id, userId));
   else await d.insert(users).values({ id: userId, orgId: me.orgId, email: input.email, name: input.name, role: input.role, googleSub: null });
-  await setDivisions(d, userId, input.role, await ownDivisionIds(d, me.orgId, input.divisionIds));
+  await setDivisions(d, me.orgId, userId, input.role, await ownDivisionIds(d, me.orgId, input.divisionIds));
   return { userId };
 }
 
@@ -117,22 +122,23 @@ export const teamRoutes = new Hono<AppEnv>()
   })
   .post("/divisions", requireManager("team"), async (c) => {
     const { name } = DivisionInput.parse(await c.req.json());
-    const row = { id: newId("div"), orgId: c.var.user.orgId, name };
-    await db(c.env.DB).insert(divisions).values(row);
-    live(c, "division", row.id, "create");
-    return c.json(row, 201);
+    const d = db(c.env.DB);
+    const orgId = c.var.user.orgId;
+    const level = anchorLevel((await ensureStructure(d, orgId)).levels, "division")!;
+    const id = await addNode(d, orgId, { levelId: level.id, name });
+    live(c, "division", id, "create");
+    return c.json({ id, orgId, name }, 201);
   })
   .patch("/divisions/:id", requireManager("team"), async (c) => {
     const { name } = DivisionInput.parse(await c.req.json());
     const id = c.req.param("id");
-    const res = await db(c.env.DB)
-      .update(divisions)
-      .set({ name })
-      .where(and(eq(divisions.id, id), eq(divisions.orgId, c.var.user.orgId)))
-      .returning();
-    if (!res[0]) return c.json({ error: "not_found" }, 404);
+    const d = db(c.env.DB);
+    const orgId = c.var.user.orgId;
+    const row = await d.select({ id: divisions.id }).from(divisions).where(and(eq(divisions.id, id), eq(divisions.orgId, orgId))).get();
+    if (!row) return c.json({ error: "not_found" }, 404);
+    await patchNode(d, orgId, id, { name });
     live(c, "division", id);
-    return c.json(res[0]);
+    return c.json(await d.select().from(divisions).where(eq(divisions.id, id)).get());
   })
   .delete("/divisions/:id", requireManager("team"), async (c) => {
     const id = c.req.param("id");
@@ -140,12 +146,8 @@ export const teamRoutes = new Hono<AppEnv>()
     const orgId = c.var.user.orgId;
     const row = await d.select({ id: divisions.id }).from(divisions).where(and(eq(divisions.id, id), eq(divisions.orgId, orgId))).get();
     if (!row) return c.json({ error: "not_found" }, 404);
-    // D1 doesn't enforce ON DELETE actions unless foreign keys are on, so clear links explicitly.
-    await d.batch([
-      d.update(providers).set({ divisionId: null }).where(and(eq(providers.divisionId, id), eq(providers.orgId, orgId))),
-      d.delete(md).where(eq(md.divisionId, id)),
-      d.delete(divisions).where(eq(divisions.id, id)),
-    ]);
+    // Groups inside it move up; its Providers and chiefs lose it (structure/service.ts).
+    await deleteNode(d, orgId, id);
     live(c, "division", id, "delete");
     live(c, "provider", id);
     return c.body(null, 204);
@@ -176,9 +178,11 @@ export const teamRoutes = new Hono<AppEnv>()
     }
     if (from === "account_manager" && me.role !== "account_manager") return forbidden(c, "Only a Senior Account Manager can edit a Senior Account Manager.");
     if (input.name || input.role) await d.update(users).set({ ...(input.name ? { name: input.name } : {}), role: to }).where(eq(users.id, id));
-    if (input.divisionIds || input.role) {
-      const current = input.divisionIds ?? (await d.select({ id: md.divisionId }).from(md).where(eq(md.userId, id))).map((r) => r.id);
-      await setDivisions(d, id, to, await ownDivisionIds(d, me.orgId, current));
+    // A Senior role keeps no Division links; other Nodes they're assigned to stay (docs/adr/0055).
+    if (input.divisionIds) await setDivisions(d, me.orgId, id, to, await ownDivisionIds(d, me.orgId, input.divisionIds));
+    else if (input.role && input.role !== from) {
+      if (seesAllDivisions(to)) await setManagerNodes(d, me.orgId, id, [], "division");
+      else await ensureStructure(d, me.orgId).then(() => syncDerived(d, me.orgId));
     }
     live(c, "team", id);
     return c.json((await memberViews(d, me.orgId)).find((m) => m.userId === id));
@@ -198,6 +202,7 @@ export const teamRoutes = new Hono<AppEnv>()
       d.delete(md).where(eq(md.userId, id)),
       d.update(users).set({ removedAt: new Date().toISOString() }).where(eq(users.id, id)),
     ]);
+    await clearManagerNodes(d, me.orgId, id);
     live(c, "team", id, "delete");
     return c.body(null, 204);
   });

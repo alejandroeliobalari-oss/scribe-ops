@@ -77,6 +77,7 @@ import { providerToolRoutes, publicProviderRoutes } from "./routes/provider-tool
 import { runAttendanceHourly, runPeopleDaily } from "./attendance/cron";
 import { clientReportRoutes } from "./routes/client-reports";
 import { clientRoutes } from "./routes/clients";
+import { structureRoutes } from "./routes/structure";
 import { clientPortalRoutes } from "./routes/client-portal";
 import { providerPortalRoutes } from "./routes/provider-portal";
 import { clientSuccessRoutes } from "./routes/client-success";
@@ -230,6 +231,7 @@ const api = new Hono<AppEnv>()
   // Round two, workstream 6: providers, clients and reports (docs/adr/0030)
   .route("/client-reports", clientReportRoutes)
   .route("/clients", clientRoutes)
+  .route("/structure", structureRoutes)
   .route("/client-portal", clientPortalRoutes)
   .route("/provider-portal", providerPortalRoutes)
   .route("/client-success", clientSuccessRoutes)

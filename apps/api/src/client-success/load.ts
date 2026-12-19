@@ -426,6 +426,7 @@ async function staffingRisks(
     orgId,
     wall,
     people.map((p) => p.id),
+    "client",
   );
 
   for (const clientId of clientIds) {

@@ -1,52 +1,107 @@
 /**
- * The client wall, server side (docs/adr/0035). Rules live in @scribe-ops/shared/client-wall;
- * this file loads the facts (which Client each Site, Division and Scribe belongs to) and answers
- * "may this person see that Site / Scribe" for routes, chat and notifications.
+ * The wall, server side (docs/adr/0035, generalized in docs/adr/0055). Rules live in
+ * @scribe-ops/shared/client-wall; this file loads the facts (which wall group each Site, Division
+ * and Scribe belongs to) and answers "may this person see that Site / Scribe" for routes, chat and
+ * notifications.
+ *
+ * The wall sits at one Level of the org's structure, or none. ScribeAmerica's sits at Clients, so
+ * a "group" is a Client there and every answer is the same as before. Two kinds of question:
+ * - by "wall": who may see whom (Sites, Shifts, Scribes, chat). Groups are Nodes at the wall Level.
+ * - by "client": which real Clients someone handles (client pages, reports, client logins). Groups
+ *   are Clients, whatever Level the wall is at.
  */
 import { and, eq, gte, inArray, isNull, or } from "drizzle-orm";
 import {
+  buildTree,
   clientScopeFor,
   isManager,
   isOutsideLogin,
+  reachAt,
+  ancestorAt,
   scribeClientIds,
   scribeInClientScope,
   siteInClientScope,
   type ClientScope,
+  type LevelAnchor,
   type Role,
+  type Tree,
 } from "@scribe-ops/shared";
 import { schema, type DB } from "../db/client";
 import type { SessionUser } from "../env";
 
+export type WallBy = "wall" | "client";
+
 export interface Wall {
-  /** False while the org has no Clients: nothing is walled. */
+  /** False while there is no wall Level, or it has no groups yet: nothing is walled. */
   on: boolean;
+  /** The wall Level's anchor: "client" for ScribeAmerica (the default), null for a company's own Level. */
+  anchor: LevelAnchor | null;
+  levelId: string | null;
+  /** The wall group each Site and Division is in. */
+  siteGroup: Map<string, string>;
+  divisionGroup: Map<string, string>;
+  /** Whether the org has any Client. */
+  clientsOn: boolean;
+  /** The real Client each Site and Division is in. */
   siteClient: Map<string, string>;
   divisionClient: Map<string, string>;
+  /** The structure, when the wall isn't at Clients. */
+  tree: Tree | null;
 }
 
-/** Which Client each Site and Division is in. Three small reads. */
+/** The group maps for one kind of question. */
+export function groupsBy(w: Wall, by: WallBy) {
+  return by === "wall"
+    ? { on: w.on, site: w.siteGroup, division: w.divisionGroup }
+    : { on: w.clientsOn, site: w.siteClient, division: w.divisionClient };
+}
+
+/** Which wall group and Client each Site and Division is in. Four small reads (six with a wall off the Client Level). */
 export async function loadWall(d: DB, orgId: string): Promise<Wall> {
-  const [clients, sites, divisions] = await Promise.all([
+  const [levels, clients, sites, divisions] = await Promise.all([
+    d.select().from(schema.orgLevels).where(eq(schema.orgLevels.orgId, orgId)),
     d.select({ id: schema.clients.id }).from(schema.clients).where(eq(schema.clients.orgId, orgId)).limit(1),
     d.select({ siteId: schema.clientSites.siteId, clientId: schema.clientSites.clientId }).from(schema.clientSites).where(eq(schema.clientSites.orgId, orgId)),
     d.select({ id: schema.divisions.id, clientId: schema.divisions.clientId }).from(schema.divisions).where(eq(schema.divisions.orgId, orgId)),
   ]);
-  return {
-    on: clients.length > 0,
-    siteClient: new Map(sites.map((s) => [s.siteId, s.clientId])),
-    divisionClient: new Map(divisions.flatMap((v) => (v.clientId ? [[v.id, v.clientId] as const] : []))),
-  };
+  const siteClient = new Map(sites.map((s) => [s.siteId, s.clientId]));
+  const divisionClient = new Map(divisions.flatMap((v) => (v.clientId ? [[v.id, v.clientId] as const] : [])));
+  const clientsOn = clients.length > 0;
+  // No Levels yet = the default shape: walled by Client.
+  const level = levels.length ? (levels.find((l) => l.walls) ?? null) : { id: null, anchor: "client" as const };
+  if (!level) return { on: false, anchor: null, levelId: null, siteGroup: new Map(), divisionGroup: new Map(), clientsOn, siteClient, divisionClient, tree: null };
+  if (level.anchor === "client") {
+    return { on: clientsOn, anchor: "client", levelId: level.id, siteGroup: siteClient, divisionGroup: divisionClient, clientsOn, siteClient, divisionClient, tree: null };
+  }
+  const [nodes, siteNodes] = await Promise.all([
+    d.select({ id: schema.orgNodes.id, levelId: schema.orgNodes.levelId, parentId: schema.orgNodes.parentId, name: schema.orgNodes.name }).from(schema.orgNodes).where(eq(schema.orgNodes.orgId, orgId)),
+    d.select({ siteId: schema.siteNodes.siteId, nodeId: schema.siteNodes.nodeId }).from(schema.siteNodes).where(eq(schema.siteNodes.orgId, orgId)),
+  ]);
+  const tree = buildTree(levels.map((l) => ({ ...l, anchor: l.anchor ?? null })), nodes);
+  const siteGroup = new Map<string, string>();
+  for (const s of siteNodes) {
+    const g = ancestorAt(tree, s.nodeId, level.id);
+    if (g) siteGroup.set(s.siteId, g);
+  }
+  const divisionGroup = new Map<string, string>();
+  for (const v of divisions) {
+    const g = tree.nodes.has(v.id) ? ancestorAt(tree, v.id, level.id) : null;
+    if (g) divisionGroup.set(v.id, g);
+  }
+  const on = nodes.some((n) => n.levelId === level.id);
+  return { on, anchor: level.anchor ?? null, levelId: level.id, siteGroup, divisionGroup, clientsOn, siteClient, divisionClient, tree };
 }
 
 /**
- * Each Scribe's Clients: from their Home Divisions, the Sites they are trained for, and the
- * Providers they are assigned to (current Weekly Patterns: the Provider's Division's Client and
- * the pattern's Site's Client). Ale, 2026-12-17: scribes are assigned to one or more Providers
+ * Each Scribe's groups: from their Home Divisions, the Sites they are trained for, and the
+ * Providers they are assigned to (current Weekly Patterns: the Provider's Division's group and
+ * the pattern's Site's group). Ale, 2026-12-17: scribes are assigned to one or more Providers
  * across Divisions. `ids` null = every Scribe in the org.
  */
-export async function clientsOfScribes(d: DB, orgId: string, wall: Wall, ids: string[] | null): Promise<Map<string, string[]>> {
+export async function clientsOfScribes(d: DB, orgId: string, wall: Wall, ids: string[] | null, by: WallBy = "wall"): Promise<Map<string, string[]>> {
   const out = new Map<string, string[]>();
   if (ids && !ids.length) return out;
+  const g = groupsBy(wall, by);
   const scribeIds =
     ids ?? (await d.select({ id: schema.scribes.id }).from(schema.scribes).where(eq(schema.scribes.orgId, orgId))).map((r) => r.id);
   if (!scribeIds.length) return out;
@@ -77,12 +132,12 @@ export async function clientsOfScribes(d: DB, orgId: string, wall: Wall, ids: st
   }
   const byScribe = new Map<string, { div: (string | null)[]; site: (string | null)[] }>();
   const at = (id: string) => byScribe.get(id) ?? byScribe.set(id, { div: [], site: [] }).get(id)!;
-  for (const h of homes) at(h.scribeId).div.push(wall.divisionClient.get(h.id) ?? null);
-  for (const t of trained) at(t.scribeId).site.push(wall.siteClient.get(t.id) ?? null);
+  for (const h of homes) at(h.scribeId).div.push(g.division.get(h.id) ?? null);
+  for (const t of trained) at(t.scribeId).site.push(g.site.get(t.id) ?? null);
   for (const a of assigned) {
     if (!a.scribeId) continue;
-    at(a.scribeId).div.push(a.divisionId ? (wall.divisionClient.get(a.divisionId) ?? null) : null);
-    at(a.scribeId).site.push(wall.siteClient.get(a.siteId) ?? null);
+    at(a.scribeId).div.push(a.divisionId ? (g.division.get(a.divisionId) ?? null) : null);
+    at(a.scribeId).site.push(g.site.get(a.siteId) ?? null);
   }
   for (const id of scribeIds) {
     const b = byScribe.get(id);
@@ -91,32 +146,62 @@ export async function clientsOfScribes(d: DB, orgId: string, wall: Wall, ids: st
   return out;
 }
 
-/** The Clients this person sees. */
-export async function clientScopeOf(d: DB, u: Pick<SessionUser, "orgId" | "role" | "divisionIds" | "scribeId" | "clientIds">, wall?: Wall): Promise<ClientScope> {
+/** A Senior Chief Scribe's wall groups when the wall isn't at Clients: what their assigned Nodes reach. Null = not limited. */
+async function seniorGroups(d: DB, w: Wall, userIds: string[]): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  if (!w.tree || !w.levelId || !userIds.length) return out;
+  const rows: { userId: string; nodeId: string }[] = [];
+  for (let i = 0; i < userIds.length; i += 90) {
+    rows.push(...(await d.select({ userId: schema.managerNodes.userId, nodeId: schema.managerNodes.nodeId }).from(schema.managerNodes).where(inArray(schema.managerNodes.userId, userIds.slice(i, i + 90)))));
+  }
+  for (const r of rows) {
+    const mine = out.get(r.userId) ?? out.set(r.userId, []).get(r.userId)!;
+    for (const g of reachAt(w.tree, r.nodeId, w.levelId)) if (!mine.includes(g)) mine.push(g);
+  }
+  return out;
+}
+
+/** The groups this person sees: by "wall" (who meets whom, the default) or by "client" (which Clients they handle). */
+export async function clientScopeOf(
+  d: DB,
+  u: Pick<SessionUser, "orgId" | "role" | "divisionIds" | "scribeId" | "clientIds"> & { userId?: string },
+  wall?: Wall,
+  by: WallBy = "client",
+): Promise<ClientScope> {
   const w = wall ?? (await loadWall(d, u.orgId));
-  if (u.role === "senior_chief" && u.clientIds?.length) return w.on ? [...u.clientIds] : "all";
-  const mine = u.scribeId && !isManager(u.role) ? ((await clientsOfScribes(d, u.orgId, w, [u.scribeId])).get(u.scribeId) ?? []) : [];
+  const g = groupsBy(w, by);
+  if (u.role === "senior_chief") {
+    const viaNodes = by === "wall" && w.anchor !== "client";
+    const assigned = viaNodes ? (u.userId ? ((await seniorGroups(d, w, [u.userId])).get(u.userId) ?? []) : []) : (u.clientIds ?? []);
+    if (assigned.length) return g.on ? [...assigned].sort() : "all";
+  }
+  const mine = u.scribeId && !isManager(u.role) ? ((await clientsOfScribes(d, u.orgId, w, [u.scribeId], by)).get(u.scribeId) ?? []) : [];
   return clientScopeFor({
-    wallOn: w.on,
+    wallOn: g.on,
     role: u.role,
-    managedDivisionClientIds: (u.divisionIds ?? []).map((id) => w.divisionClient.get(id) ?? null),
+    managedDivisionClientIds: (u.divisionIds ?? []).map((id) => g.division.get(id) ?? null),
     scribeClientIds: mine,
   });
+}
+
+/** The wall groups this person sees (who they meet). */
+export function wallScopeOf(d: DB, u: Pick<SessionUser, "orgId" | "role" | "divisionIds" | "scribeId" | "clientIds"> & { userId?: string }, wall?: Wall): Promise<ClientScope> {
+  return clientScopeOf(d, u, wall, "wall");
 }
 
 /** Whether this person sees the Site (and its Shifts). */
 export async function siteVisible(d: DB, u: SessionUser, siteId: string, wall?: Wall): Promise<boolean> {
   const w = wall ?? (await loadWall(d, u.orgId));
-  return siteInClientScope(w.siteClient.get(siteId), await clientScopeOf(d, u, w));
+  return siteInClientScope(w.siteGroup.get(siteId), await wallScopeOf(d, u, w));
 }
 
 /** The Site ids this person sees: "all", or a set. */
 export async function visibleSiteIds(d: DB, u: SessionUser): Promise<"all" | Set<string>> {
   const w = await loadWall(d, u.orgId);
-  const scope = await clientScopeOf(d, u, w);
+  const scope = await wallScopeOf(d, u, w);
   if (scope === "all") return "all";
   const sites = await d.select({ id: schema.sites.id }).from(schema.sites).where(eq(schema.sites.orgId, u.orgId));
-  return new Set(sites.filter((s) => siteInClientScope(w.siteClient.get(s.id), scope)).map((s) => s.id));
+  return new Set(sites.filter((s) => siteInClientScope(w.siteGroup.get(s.id), scope)).map((s) => s.id));
 }
 
 /**
@@ -154,7 +239,7 @@ export async function visibleScribeIds(d: DB, u: SessionUser): Promise<"all" | S
     return new Set([...homes, ...assigned].flatMap((r) => (r.id ? [r.id] : [])));
   }
   const w = await loadWall(d, u.orgId);
-  const scope = await clientScopeOf(d, u, w);
+  const scope = await wallScopeOf(d, u, w);
   if (scope === "all") return "all";
   const all = await clientsOfScribes(d, u.orgId, w, null);
   const manager = isManager(u.role);
@@ -166,21 +251,23 @@ export async function visibleScribeIds(d: DB, u: SessionUser): Promise<"all" | S
 /** Which active Scribes (with a sign-in) an Open Shift at this Site may go to: "all" or a set of Scribe ids. */
 export async function scribesForSite(d: DB, orgId: string, siteId: string): Promise<"all" | Set<string>> {
   const w = await loadWall(d, orgId);
-  const client = w.siteClient.get(siteId);
+  const client = w.siteGroup.get(siteId);
   if (!w.on || !client) return "all";
   const all = await clientsOfScribes(d, orgId, w, null);
   return new Set([...all].filter(([, c]) => c.includes(client)).map(([id]) => id));
 }
 
 
-/** Each manager's Clients: "all" (Senior Account Manager, unlimited Senior Chief) or a list. */
+/** Each manager's groups (by "wall" or by "client"): "all" (Senior Account Manager, unlimited Senior Chief) or a list. */
 export async function managerClientScopes(
   d: DB,
   wall: Wall,
   managers: { id: string; role: string }[],
+  by: WallBy = "wall",
 ): Promise<Map<string, ClientScope>> {
   const out = new Map<string, ClientScope>();
   if (!managers.length) return out;
+  const g = groupsBy(wall, by);
   const ids = managers.map((m) => m.id);
   const divs: { userId: string; divisionId: string }[] = [];
   const assigned: { userId: string; clientId: string }[] = [];
@@ -193,13 +280,15 @@ export async function managerClientScopes(
     divs.push(...a);
     assigned.push(...b);
   }
+  const viaNodes = by === "wall" && wall.anchor !== "client";
+  const seniors = viaNodes ? await seniorGroups(d, wall, managers.filter((m) => m.role === "senior_chief").map((m) => m.id)) : new Map<string, string[]>();
   for (const m of managers) {
-    if (!wall.on || m.role === "account_manager") out.set(m.id, "all");
+    if (!g.on || m.role === "account_manager") out.set(m.id, "all");
     else if (m.role === "senior_chief") {
-      const mine = assigned.filter((r) => r.userId === m.id).map((r) => r.clientId);
+      const mine = viaNodes ? (seniors.get(m.id) ?? []) : assigned.filter((r) => r.userId === m.id).map((r) => r.clientId);
       out.set(m.id, mine.length ? mine : "all");
     } else {
-      const mine = divs.filter((r) => r.userId === m.id).flatMap((r) => wall.divisionClient.get(r.divisionId) ?? []);
+      const mine = divs.filter((r) => r.userId === m.id).flatMap((r) => g.division.get(r.divisionId) ?? []);
       out.set(m.id, [...new Set(mine)]);
     }
   }
@@ -223,7 +312,7 @@ export async function meetable<P extends { userId: string; role: string; scribeI
   }
   const wall = await loadWall(d, u.orgId);
   if (!wall.on) return list;
-  const mine = await clientScopeOf(d, u, wall);
+  const mine = await wallScopeOf(d, u, wall);
   if (mine === "all") return list;
   const scribeIds = list.flatMap((p) => (p.role === "scribe" && p.scribeId ? [p.scribeId] : []));
   const [ofScribes, ofManagers] = await Promise.all([
