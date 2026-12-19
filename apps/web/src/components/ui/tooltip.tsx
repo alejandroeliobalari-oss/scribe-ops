@@ -1,5 +1,6 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import { tooltip as proTooltip } from "./pro";
 import { hidePopover, placeFloating, showPopover } from "@/lib/floating";
 
 /**
@@ -17,7 +18,8 @@ const SHOW_DELAY = 350;
 const HOLD_MS = 450;
 
 const bubble =
-  "bg-foreground text-background pointer-events-none max-w-72 rounded-md px-2.5 py-1.5 text-xs leading-snug font-medium text-pretty shadow-raised m-0 border-0 inset-auto";
+  // React Bits Pro App UI tooltip (docs/adr/0054).
+  cn(proTooltip, "max-w-72 px-2.5 py-1.5 text-pretty m-0 border-0 inset-auto");
 
 export function Tooltip({
   content,

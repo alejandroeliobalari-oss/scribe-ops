@@ -1,5 +1,6 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import { switchThumb, switchTrack } from "./pro";
 
 /**
  * shadcn-style Switch without Radix: a button with role="switch".
@@ -22,19 +23,16 @@ function Switch({
       disabled={disabled}
       onClick={() => onCheckedChange(!checked)}
       className={cn(
-        "peer relative inline-flex h-5 w-9 shrink-0 items-center rounded-pill border border-transparent transition-colors duration-fast disabled:cursor-not-allowed disabled:opacity-50",
-        "pointer-coarse:h-6 pointer-coarse:w-11 after:absolute after:-inset-y-2.5 after:-inset-x-1 after:content-['']",
-        checked ? "bg-primary" : "bg-input",
+        // React Bits Pro App UI switch (docs/adr/0054); larger on touch with a 44px tap area (ACC3).
+        switchTrack,
+        "peer pointer-coarse:h-6 pointer-coarse:w-11 after:absolute after:-inset-y-2.5 after:-inset-x-1 after:content-['']",
         className,
       )}
       {...props}
     >
       <span
         data-slot="switch-thumb"
-        className={cn(
-          "bg-background pointer-events-none block size-4 rounded-pill shadow-raised ring-0 transition-transform duration-fast pointer-coarse:size-5",
-          checked ? "translate-x-4 pointer-coarse:translate-x-5" : "translate-x-0.5",
-        )}
+        className={cn(switchThumb, "pointer-coarse:size-5 pointer-coarse:group-aria-checked:translate-x-5")}
       />
     </button>
   );

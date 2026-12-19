@@ -2,6 +2,7 @@ import * as React from "react";
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 import { Link } from "react-router";
 import { cn } from "@/lib/utils";
+import { statLabel, typeHeadingSm } from "./pro";
 
 /**
  * CMP16: one stat tile (Metrics, portal hours, Leaving soon, Today). A label, a big number with
@@ -32,9 +33,9 @@ export function Stat({
   const Arrow = change?.direction === "up" ? ArrowUpRight : change?.direction === "down" ? ArrowDownRight : Minus;
   const body = (
     <>
-      <span className="text-muted-foreground text-sm">{label}</span>
+      <span className={statLabel}>{label}</span>
       <span className="flex items-baseline gap-1">
-        <span className="text-2xl leading-none font-semibold tabular-nums">{value}</span>
+        <span className={cn(typeHeadingSm, "tabular-nums")}>{value}</span>
         {unit && <span className="text-muted-foreground text-sm">{unit}</span>}
       </span>
       {change && (
@@ -51,7 +52,7 @@ export function Stat({
       {hint && <span className="text-muted-foreground text-xs leading-normal">{hint}</span>}
     </>
   );
-  const cls = cn("bg-card rounded-card flex min-w-0 flex-col gap-1.5 border p-4 text-left", className);
+  const cls = cn("bg-card rounded-[var(--rb-r-lg,10px)] flex min-w-0 flex-col gap-1.5 border p-4 text-left", className);
   const interactive = "hover:bg-accent/50 active:bg-accent transition-colors";
   if (to) return <Link to={to} data-slot="stat" className={cn(cls, interactive)}>{body}</Link>;
   if (onClick) return <button type="button" data-slot="stat" onClick={onClick} className={cn(cls, interactive)}>{body}</button>;

@@ -1,6 +1,7 @@
 import * as React from "react";
 import { XIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { dangerButton, dialogDescription, dialogShell, dialogTitle, ghostButton, secondaryButton, typeLabel } from "./pro";
 
 /**
  * Dialog with the shadcn/ui look, built on the native <dialog> element
@@ -178,11 +179,14 @@ function Dialog({ open, onOpenChange, dirty, fullScreenOnPhone, className, child
       }}
       style={drag ? { translate: `0 ${drag}px`, transition: "none" } : undefined}
       className={cn(
-        "group/dialog bg-popover text-popover-foreground shadow-modal z-dialog w-full max-w-full overscroll-contain border p-0",
+        // React Bits Pro App UI dialog (docs/adr/0054): white body, grey footer band, hairline edge.
+        dialogShell,
+        "group/dialog overflow-y-auto z-dialog w-full max-w-full overscroll-contain p-0",
+        "bg-white dark:bg-neutral-900",
         fullScreenOnPhone
           ? "m-0 h-dvh max-h-dvh rounded-none sm:m-auto sm:h-auto sm:max-h-[85svh] sm:max-w-lg sm:rounded-lg"
           : "rounded-sheet mx-auto mt-auto mb-0 max-h-[92svh] rounded-b-none sm:m-auto sm:max-h-[85svh] sm:max-w-lg sm:rounded-lg",
-        "backdrop:bg-black/50 open:animate-in open:fade-in-0 open:slide-in-from-bottom-4 sm:open:slide-in-from-bottom-0 sm:open:zoom-in-95",
+        "backdrop:bg-neutral-900/25 dark:backdrop:bg-neutral-950/60 open:animate-in open:fade-in-0 open:slide-in-from-bottom-4 sm:open:slide-in-from-bottom-0 sm:open:zoom-in-95",
         "data-[state=closed]:pointer-events-none data-[state=closed]:fixed data-[state=closed]:inset-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-bottom-4 sm:data-[state=closed]:slide-out-to-bottom-0 sm:data-[state=closed]:zoom-out-95 data-[state=closed]:backdrop:opacity-0",
         "transition-[translate] duration-base",
         className,
@@ -193,7 +197,7 @@ function Dialog({ open, onOpenChange, dirty, fullScreenOnPhone, className, child
         <div className="relative grid gap-4 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6 sm:pb-6">
           {/* Pinned strip: drag handle on phones and the close button. */}
           <div
-            className="bg-popover sticky top-0 z-10 -mx-5 flex h-5 touch-none items-start justify-center sm:-mx-6 sm:h-4"
+            className="bg-white dark:bg-neutral-900 sticky top-0 z-10 -mx-5 flex h-5 touch-none items-start justify-center sm:-mx-6 sm:h-4"
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
@@ -203,7 +207,7 @@ function Dialog({ open, onOpenChange, dirty, fullScreenOnPhone, className, child
             <button
               type="button"
               onClick={requestClose}
-              className="text-muted-foreground hover:bg-accent hover:text-foreground pointer-coarse:size-11 absolute top-2 right-2 inline-flex size-8 items-center justify-center rounded-md transition-colors sm:top-3 sm:right-3"
+              className={cn(ghostButton, "text-muted-foreground pointer-coarse:size-11 absolute top-2 right-2 size-8 rounded-control sm:top-3 sm:right-3")}
             >
               <XIcon className="size-4" />
               <span className="sr-only">Close</span>
@@ -214,9 +218,9 @@ function Dialog({ open, onOpenChange, dirty, fullScreenOnPhone, className, child
             <div
               role="alertdialog"
               aria-labelledby="discard-title"
-              className="bg-popover sticky bottom-0 z-20 -mx-5 -mb-5 flex flex-wrap items-center gap-3 border-t px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:-mx-6 sm:-mb-6 sm:px-6"
+              className="bg-neutral-50 dark:bg-neutral-950/40 sticky bottom-0 z-20 -mx-5 -mb-5 flex flex-wrap items-center gap-3 border-t border-neutral-900/8 dark:border-neutral-100/8 px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:-mx-6 sm:-mb-6 sm:px-6"
             >
-              <p id="discard-title" className="flex-1 text-sm font-medium">
+              <p id="discard-title" className={cn(typeLabel, "flex-1")}>
                 Discard changes? What you typed here will be lost.
               </p>
               <div className="flex gap-2">
@@ -224,14 +228,14 @@ function Dialog({ open, onOpenChange, dirty, fullScreenOnPhone, className, child
                   type="button"
                   autoFocus
                   onClick={() => setAskDiscard(false)}
-                  className="bg-background hover:bg-accent pointer-coarse:h-11 inline-flex h-9 items-center rounded-md border px-3 text-sm font-medium"
+                  className={cn(secondaryButton, typeLabel, "pointer-coarse:h-11 h-9 rounded-control px-3")}
                 >
                   Keep editing
                 </button>
                 <button
                   type="button"
                   onClick={() => onOpenChange(false)}
-                  className="bg-destructive hover:bg-destructive/90 pointer-coarse:h-11 inline-flex h-9 items-center rounded-md px-3 text-sm font-medium text-white"
+                  className={cn(dangerButton, typeLabel, "pointer-coarse:h-11 h-9 rounded-control px-3")}
                 >
                   Discard
                 </button>
@@ -245,7 +249,7 @@ function Dialog({ open, onOpenChange, dirty, fullScreenOnPhone, className, child
 }
 
 function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="dialog-header" className={cn("bg-popover sticky top-5 z-[9] -mx-5 -mt-3 -mb-2 flex flex-col gap-1.5 px-5 pr-12 pb-2 text-left sm:top-4 sm:-mx-6 sm:-mt-2 sm:px-6 sm:pr-12", className)} {...props} />;
+  return <div data-slot="dialog-header" className={cn("bg-white dark:bg-neutral-900 sticky top-5 z-[9] -mx-5 -mt-3 -mb-2 flex flex-col gap-1.5 px-5 pr-12 pb-2 text-left sm:top-4 sm:-mx-6 sm:-mt-2 sm:px-6 sm:pr-12", className)} {...props} />;
 }
 
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
@@ -256,7 +260,7 @@ function DialogFooter({ className, children, ...props }: React.ComponentProps<"d
     <div
       data-slot="dialog-footer"
       className={cn(
-        "bg-popover sticky bottom-0 z-10 -mx-5 -mb-5 flex flex-col-reverse gap-2 border-t px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]",
+        "bg-neutral-50 dark:bg-neutral-950/40 sticky bottom-0 z-10 -mx-5 -mb-5 flex flex-col-reverse gap-2 border-t border-neutral-900/8 dark:border-neutral-100/8 px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]",
         "sm:-mx-6 sm:-mb-6 sm:flex-row sm:items-center sm:justify-end sm:px-6 sm:py-4",
         className,
       )}
@@ -271,10 +275,10 @@ function DialogFooter({ className, children, ...props }: React.ComponentProps<"d
   );
 }
 function DialogTitle({ className, ...props }: React.ComponentProps<"h2">) {
-  return <h2 data-slot="dialog-title" className={cn("text-title-section leading-tight font-semibold tracking-tight", className)} {...props} />;
+  return <h2 data-slot="dialog-title" className={cn(dialogTitle, className)} {...props} />;
 }
 function DialogDescription({ className, ...props }: React.ComponentProps<"p">) {
-  return <p data-slot="dialog-description" className={cn("text-muted-foreground text-sm leading-normal", className)} {...props} />;
+  return <p data-slot="dialog-description" className={cn(dialogDescription, className)} {...props} />;
 }
 
 /** The fields between header and footer. Optional: plain children work too. */

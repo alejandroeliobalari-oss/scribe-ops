@@ -1,4 +1,28 @@
 {
-  "$comment": "React Bits Pro items Roster uses. Downloaded into src/pro/ at build time, never committed (docs/adr/0053). Names as in the registry, e.g. \"data-table-1\" (Pro) or \"@reactbits-starter/animated-list-tw\".",
-  "items": []
+  "$comment": "React Bits Pro items Roster uses. Downloaded into src/pro/ at build time, never committed (docs/adr/0053). Names as in the registry, e.g. \"data-table-1\" (Pro) or \"@reactbits-starter/animated-list-tw\". \"styles\" lists App UI blocks mined only for their shared class strings, written to src/pro/app-ui.ts (docs/adr/0054).",
+  "items": [],
+  "styles": [
+    "app-dialog-1",
+    "app-dialog-3",
+    "app-dialog-5",
+    "app-dialog-7",
+    "alert-dialog-2",
+    "data-table-1",
+    "data-table-2",
+    "data-table-7",
+    "settings-form-1",
+    "settings-form-3",
+    "forms-1",
+    "forms-2",
+    "empty-state-2",
+    "empty-state-3",
+    "notifications-2",
+    "notifications-5",
+    "command-menu-1",
+    "app-sidebar-1",
+    "app-shell-1",
+    "filtering-10",
+    "stats-14",
+    "card-1"
+  ]
 }

@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import { AlertCircle, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { emptyDescription, emptyTitle } from "@/components/ui/pro";
 
 /**
  * What to show when a list has nothing in it: say why, and offer the next step.
@@ -36,12 +37,13 @@ export function EmptyState({
   return (
     <div data-slot="empty-state" className={cn("flex flex-col items-center gap-2 px-4 py-8 text-center", className)}>
       {Icon && (
-        <span className="bg-muted text-muted-foreground mb-1 inline-flex size-9 items-center justify-center rounded-full">
+        <span className="bg-neutral-900/5 dark:bg-neutral-100/5 text-muted-foreground mb-1 inline-flex size-9 items-center justify-center rounded-[var(--rb-r-lg,10px)]">
           <Icon className="size-5" aria-hidden />
         </span>
       )}
-      <p className="text-sm font-medium">{title}</p>
-      {children && <p className="max-w-sm text-sm leading-normal">{children}</p>}
+      {/* React Bits Pro App UI empty state type (docs/adr/0054). */}
+      <p className={emptyTitle}>{title}</p>
+      {children && <p className={cn(emptyDescription, "max-w-sm")}>{children}</p>}
       {action && <div className="mt-2">{action}</div>}
     </div>
   );
