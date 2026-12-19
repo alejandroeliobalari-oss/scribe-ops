@@ -6,7 +6,7 @@
  * AI still gets it masked, and only what AI writes is kept on the task.
  */
 import { and, asc, eq, gt, gte, inArray, isNotNull, isNull, like, ne } from "drizzle-orm";
-import { TASK_RULE_AI_PER_DAY, fillTaskTitle, type EmailFacts } from "@scribe-ops/shared";
+import { TASK_RULE_AI_PER_DAY, isOutsideLogin, fillTaskTitle, type EmailFacts } from "@scribe-ops/shared";
 import { db, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { notify } from "../notifications/notify";
@@ -102,7 +102,7 @@ export async function senders(env: Bindings, orgId: string, userIds: string[]): 
   for (const u of users)
     out.set(u.id, {
       email: u.email,
-      sender: u.scribeId ? { type: "scribe", id: u.scribeId, name: u.scribeName ?? u.name } : u.role === "client" ? null : { type: "leader", id: u.id, name: u.name },
+      sender: u.scribeId ? { type: "scribe", id: u.scribeId, name: u.scribeName ?? u.name } : isOutsideLogin(u.role) ? null : { type: "leader", id: u.id, name: u.name },
     });
   return out;
 }

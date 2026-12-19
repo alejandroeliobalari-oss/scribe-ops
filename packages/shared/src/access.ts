@@ -10,6 +10,8 @@
  *   directories read-only. Sites (locations) and Scribes are shared by every Division.
  * - Scribe: scribe portal only.
  * - Client: a read-only login for someone at a Client; client portal metrics only (docs/adr/0036).
+ * - Provider: a Provider or someone on their clinic team; the provider portal for their own
+ *   Providers only (docs/adr/0051). Invited by senior roles.
  */
 import { z } from "zod";
 import type { Role } from "./domain";
@@ -34,6 +36,7 @@ export const ROLE_LABELS: Record<Role, string> = {
   chief_scribe: "Chief Scribe",
   scribe: "Scribe",
   client: "Client",
+  provider: "Provider team",
 };
 
 const GRANTS: Record<Role, readonly Permission[]> = {
@@ -42,6 +45,7 @@ const GRANTS: Record<Role, readonly Permission[]> = {
   chief_scribe: ["schedule"],
   scribe: [],
   client: [],
+  provider: [],
 };
 
 export function permissionsOf(role: Role): Permission[] {
@@ -54,6 +58,14 @@ export function can(role: Role, permission: Permission): boolean {
 
 export function isManager(role: Role): role is ManagerRole {
   return (MANAGER_ROLES as readonly Role[]).includes(role);
+}
+
+/**
+ * Logins for people outside the scribe team (Client and Provider logins). They never reach a route
+ * that doesn't name their role, never meet anyone in chat and get no live updates.
+ */
+export function isOutsideLogin(role: Role): role is "client" | "provider" {
+  return role === "client" || role === "provider";
 }
 
 /** Senior roles see every Division; a Chief Scribe only the ones they manage. */

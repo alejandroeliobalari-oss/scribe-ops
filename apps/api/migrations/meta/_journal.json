@@ -372,6 +372,13 @@
       "when": 1797664759682,
       "tag": "0054_client_tools",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "6",
+      "when": 1797669634970,
+      "tag": "0058_provider_portal",
+      "breakpoints": true
     }
   ]
 }
