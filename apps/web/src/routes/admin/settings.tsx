@@ -24,6 +24,7 @@ import { EmailSettingsSection } from "@/components/email/email-settings";
 import { AssistantSettingsCard } from "@/components/assistant/assistant-settings-card";
 import { ScheduleSettingsCard } from "@/features/availability/schedule-settings-card";
 import { CoverageSettingsCard } from "@/features/open-shifts/coverage-settings-card";
+import { ChiefOpsSettingsCard } from "@/features/chief-ops/settings-card";
 import { TimeOffRulesCard } from "@/features/availability/time-off-admin";
 import { TimeCardRemindersCard, TimeOffPlanningCard } from "@/features/payroll/settings";
 import { CalendarSettingsCard } from "@/features/calendar/publish";
@@ -94,11 +95,16 @@ const PAGES: SettingsPage[] = [
   {
     id: "filling",
     label: "Filling shifts",
-    description: "How Roster chases open shifts, handles call-outs, and keeps bonus shifts fair.",
+    description: "How Roster chases open shifts, handles call-outs, keeps bonus shifts fair, and when the on-call chief, risk check and shift confirmations kick in.",
     perm: "settings",
-    areas: ["coverage"],
-    terms: ["Escalation", "Re-announce", "Alert the chief", "Call-outs", "Pickup waitlist", "Fair share of first to claim", "Standby list", "Shift swaps", "Morning open-shift email"],
-    render: () => <CoverageSettingsCard />,
+    areas: ["coverage", "chief_ops"],
+    terms: ["Escalation", "Re-announce", "Alert the chief", "Call-outs", "Pickup waitlist", "Fair share of first to claim", "Standby list", "Shift swaps", "Morning open-shift email", "Office hours", "On call", "On-call chief", "Tomorrow's risk check", "Shift confirmations", "Confirm shifts"],
+    render: () => (
+      <>
+        <CoverageSettingsCard />
+        <ChiefOpsSettingsCard />
+      </>
+    ),
   },
   {
     id: "time-off",

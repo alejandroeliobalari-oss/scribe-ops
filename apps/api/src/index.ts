@@ -83,6 +83,8 @@ import { taskRuleRoutes } from "./routes/task-rules";
 import { runStaleNudges } from "./manager-ai/stale";
 import { runTaskAgeReminders, runTaskDeadlineReminders } from "./manager-ai/task-age";
 import { runUnusualDaily } from "./manager-ai/unusual";
+import { chiefOpsRoutes, portalChiefOpsRoutes } from "./routes/chief-ops";
+import { runConfirmationReminders, runOnCallEscalation, runTomorrowRiskCheck } from "./chief-ops/cron";
 
 export { LiveHub } from "./live/hub";
 
@@ -149,6 +151,8 @@ const api = new Hono<AppEnv>()
   .route("/whatsapp", whatsappRoutes)
   // Before /portal so the portal's own routes don't shadow it (workstream 4).
   .route("/portal/coverage", coveragePortalRoutes)
+  // Chief daily operations (round-three ideas WS6, docs/adr/0047): shift confirmations, on-call chief.
+  .route("/portal/chief-ops", portalChiefOpsRoutes)
   .route("/portal/shift-tools", portalShiftToolRoutes)
   // Chat (docs/adr/0024): the same routes for the portal and the admin app.
   .route("/portal/chat", chatRoutes)
@@ -199,7 +203,9 @@ const api = new Hono<AppEnv>()
   .route("/ai", managerAiRoutes)
   // Round two, workstream 3: scribe portal (docs/adr/0027)
   .route("/scribe-portal", scribePortalAdminRoutes)
-  .route("/photos", photoRoutes);
+  .route("/photos", photoRoutes)
+  // Chief daily operations (round-three ideas WS6, docs/adr/0047)
+  .route("/chief-ops", chiefOpsRoutes);
 app.route("/api", api);
 
 export type Api = typeof api;
@@ -263,5 +269,10 @@ export default {
     // Task deadlines: "due soon" and "overdue" reminders, every 5 minutes so timed deadlines land on time.
     run(ASSISTANT_CRON, "cron task deadlines", () => runTaskDeadlineReminders(env, now));
     run(GENERATOR_CRON, "cron unusual patterns", () => runUnusualDaily(env, now));
+    // Chief daily operations (docs/adr/0047): off-hours call-outs the on-call chief hasn't answered
+    // reach the Division's chiefs; the 3 pm tomorrow risk check and 10 am shift confirmation reminders.
+    run(COVERAGE_CRON, "cron on-call escalation", () => runOnCallEscalation(env, now));
+    run(EMAIL_CRON, "cron tomorrow risk check", () => runTomorrowRiskCheck(env, now));
+    run(EMAIL_CRON, "cron shift confirmations", () => runConfirmationReminders(env, now));
   },
 } satisfies ExportedHandler<AppEnv["Bindings"]>;

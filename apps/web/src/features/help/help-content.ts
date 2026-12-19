@@ -40,6 +40,8 @@ export const HELP: Record<string, HelpTopic> = {
       { q: "Can Roster open on this page?", a: "Yes. Open your name at the bottom of the menu, then choose Start on: Today." },
       { q: "Can I change which cards show?", a: "Press Customize to hide sections and cards, or change the order of the cards. It's saved on this device." },
       { q: "How do I ask a question about the schedule?", a: "Press Ctrl K (or the search icon) and type it, for example “who works tomorrow at Northside?”." },
+      { q: "What is Tomorrow's risk check?", a: "Tomorrow's shifts that could go wrong: still open, not confirmed, a new scribe, a provider's first day, a training shift or overtime. Each Chief Scribe also gets it as a notification at 3 PM when anything is on it." },
+      { q: "Who is on call tonight?", a: "The On call card shows each division's on-call chief, with Text. Change the rota on Coverage, On call." },
     ],
   },
   "/open-shifts": {
@@ -78,8 +80,16 @@ export const HELP: Record<string, HelpTopic> = {
       { q: "What is standby?", a: "Days a scribe said they can be called in at short notice. They're ranked first for same-day gaps." },
       { q: "Can I fill several at once?", a: "Tick the gaps that have a suggested scribe and press Review. You see every assignment before anything is saved, and each row has Undo for a few seconds." },
       { q: "Where did Planning go?", a: "Planning moved here from the Calendar: schedule health, departures and suggested regular schedules." },
+      { q: "How does the call list work?", a: "Press Call list on a call-out or an open shift. Scribes are in Smart assign order with Call and Text buttons. After each call, tap what happened (no answer, left message, declined, said yes). It's saved on the shift's history, so the next chief sees who was already called." },
+      { q: "Who is on call tonight?", a: "Open the On call tab. Pick a chief for each division and day, then Repeat this week to copy it forward. Outside office hours, call-outs and urgent notices go to the on-call chief first; the division's other chiefs get a quiet copy, and an urgent one if a call-out is still waiting after 15 minutes (Settings, Filling shifts)." },
+      { q: "What happens on my day off?", a: "On the On call tab, name your backup and mark your days off. Approved time off on your own scribe record counts too. On those days your backup gets your call-outs, requests and notifications and sees your divisions, without you setting anything up that morning." },
+      { q: "What is Not confirmed yet?", a: "Shifts in the next 2 days the scribe hasn't confirmed in the portal. Scribes are asked to confirm the next 7 days of shifts. Call or text them from the row." },
     ],
-    terms: [{ term: "Do-not-pair", meaning: "A scribe and provider who shouldn't work together. Assigning them shows a warning." }],
+    terms: [
+      { term: "Do-not-pair", meaning: "A scribe and provider who shouldn't work together. Assigning them shows a warning." },
+      { term: "On-call chief", meaning: "The chief who answers a division's call-outs and urgent notices outside office hours." },
+      { term: "Shift confirmation", meaning: "A scribe saying in Roster that they'll be at an upcoming shift." },
+    ],
   },
   "/time-off": {
     title: "Time off",

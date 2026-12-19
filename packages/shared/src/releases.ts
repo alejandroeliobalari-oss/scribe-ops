@@ -14,6 +14,18 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-19.6",
+    title: "On call, tomorrow's risks and shift confirmations",
+    items: [
+      { for: "managers", text: "Coverage > On call: set who is on call for each division in the evenings and at weekends, then Repeat it. Outside office hours, call-outs and urgent notices go to them first." },
+      { for: "managers", text: "Name a backup for your days off. On a day off, your backup gets your call-outs and requests automatically." },
+      { for: "managers", text: "Tomorrow's risk check on Today, and as a 3 PM notification: open and unconfirmed shifts, new scribes, a provider's first day, training and overtime." },
+      { for: "managers", text: "Call list on call-outs and open shifts: best match first, tap to call or text, one tap for what happened." },
+      { for: "scribes", text: "Confirm your shifts for the coming week on My schedule, or with Confirm all on the reminder." },
+      { for: "scribes", text: "Calling out after hours? You'll see the chief on call, with a button to text them." },
+    ],
+  },
+  {
     id: "2026-12-18.2",
     title: "Task rules",
     items: [

@@ -241,6 +241,11 @@ export const NOTIFICATION_KINDS = [
   "unusual_pattern",
   /** Someone @mentioned this manager in a Shift Comment, Task or Chat (COM5). */
   "mention",
+  // Chief daily operations (round-three ideas WS6, docs/adr/0047)
+  /** 3 pm: tomorrow's shifts with risks (open, not confirmed, new scribe...). To each Chief Scribe (CHF2). */
+  "tomorrow_risks",
+  /** Confirm your shifts for the coming days (SEC3). To the Scribe. */
+  "confirm_shifts",
 ] as const;
 export const NotificationKind = z.enum(NOTIFICATION_KINDS);
 export type NotificationKind = z.infer<typeof NotificationKind>;

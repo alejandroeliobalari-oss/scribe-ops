@@ -5,7 +5,7 @@
  * with the most urgent first and the rest by Division, what was done about each and a suggested
  * bonus (SCH7, OPE8, OPE9), the standby list (OPE5), drafting a week in three steps (SCH9, CVG5),
  * provider pairings (PRO1, PRO2, CVG6) and Planning, moved here from the Calendar (CLV2).
- * Tabs live in the address (#gaps, #draft, #pairings, #planning).
+ * Tabs live in the address (#gaps, #on-call, #draft, #pairings, #planning). On call: the on-call chief rota and backups on days off (docs/adr/0047).
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
@@ -63,9 +63,12 @@ import {
   usePairings,
   type CoverageRangeQuery,
 } from "@/features/open-shifts/coverage-api";
+import { CallListButton } from "@/features/chief-ops/call-list";
+import { OnCallTab } from "@/features/chief-ops/on-call-tab";
+import { UnconfirmedShifts } from "@/features/chief-ops/unconfirmed-card";
 import { AssignedRow, gapSteps, keepRecent, ShiftActions, ShiftTimeline, useRecentAssignments, whyLine } from "@/features/open-shifts/shift-actions";
 
-const TABS = ["gaps", "draft", "pairings", "planning"] as const;
+const TABS = ["gaps", "on-call", "draft", "pairings", "planning"] as const;
 
 /**
  * The range the Gaps view covers, kept in the URL so a link opens the same view: ?days= ahead of
@@ -114,6 +117,7 @@ export function CoveragePage() {
         onValueChange={setTab}
         items={[
           { value: "gaps", label: "Gaps", count: (board.data?.gaps.filter((g) => !g.past).length ?? 0) + waiting },
+          { value: "on-call", label: "On call" },
           { value: "draft", label: "Draft a week", count: drafts.data?.length },
           { value: "pairings", label: "Pairings" },
           { value: "planning", label: "Planning" },
@@ -122,9 +126,13 @@ export function CoveragePage() {
         <TabsContent value="gaps" className="space-y-4 pt-3">
           <RiskOnCoverage />
           <CallOutsWaiting />
+          <UnconfirmedShifts />
           <SwapsWaiting />
           <Gaps range={range} onRangeChange={setRange} />
           <OpenReasonsCard />
+        </TabsContent>
+        <TabsContent value="on-call" className="pt-3">
+          <OnCallTab />
         </TabsContent>
         <TabsContent value="draft" className="pt-3">
           <DraftWeek />
@@ -173,7 +181,8 @@ function CallOutsWaiting() {
                 </div>
                 {c.reason && <div className="mt-0.5 text-sm">“{c.reason}”</div>}
               </div>
-              <div className="flex gap-stack">
+              <div className="flex flex-wrap gap-stack">
+                <CallListButton shiftId={c.shiftId} title={`${formatShiftWhen(c)} · ${c.providerName}`} variant="ghost" />
                 <Button size="sm" variant="outline" loading={a.denyCallOut.isPending && a.denyCallOut.variables === c.id} onClick={() => a.denyCallOut.mutate(c.id, { onSuccess: () => toast(`Denied. ${c.scribeName} keeps the shift.`) })}>
                   Deny
                 </Button>
