@@ -163,7 +163,7 @@ export const peopleRoutes = new Hono<AppEnv>()
   .delete("/requirement-types/:id", requireManager("settings"), async (c) => {
     const rt = schema.requirementTypes;
     const d = db(c.env.DB);
-    // Rows go by cascade; their documents are removed from storage here (docs/adr/0057).
+    // Rows go by cascade; their documents are removed from storage here (docs/adr/0058).
     const files = await filesOfType(d, c.var.user.orgId, c.req.param("id"));
     await d.delete(rt).where(and(eq(rt.id, c.req.param("id")), eq(rt.orgId, c.var.user.orgId)));
     if (files.length && c.env.DOCS) c.executionCtx.waitUntil(c.env.DOCS.delete(files));

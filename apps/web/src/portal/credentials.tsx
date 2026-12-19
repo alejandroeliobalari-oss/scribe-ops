@@ -1,5 +1,5 @@
 /**
- * Scribe portal: Me > Credentials (readiness WS3, docs/adr/0057). Every badge, training and
+ * Scribe portal: Me > Credentials (readiness WS3, docs/adr/0058). Every badge, training and
  * screening the managers track, with its expiry. Where they allow it, the scribe adds the date
  * (and a photo or PDF) themselves; it counts once a manager approves it.
  */

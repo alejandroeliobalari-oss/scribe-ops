@@ -171,7 +171,7 @@ export const NOTIFICATION_KINDS = [
   "missing_clock_in",
   /** A badge, training or screening expires soon or has expired. To the Scribe and senior roles. */
   "requirement_expiring",
-  /** A worker added a credential in the portal; it waits for approval (docs/adr/0057). To senior roles and their chiefs. */
+  /** A worker added a credential in the portal; it waits for approval (docs/adr/0058). To senior roles and their chiefs. */
   "credential_submitted",
   /** To the worker: their credential was approved or declined. */
   "credential_decided",

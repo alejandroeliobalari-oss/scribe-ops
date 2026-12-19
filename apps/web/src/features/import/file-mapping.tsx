@@ -53,7 +53,7 @@ export const header = (t: LoadedTable) => (t.rows[0] ?? []).map((h) => h.trim())
 /** First data row, to show what each column holds. */
 const sample = (t: LoadedTable) => t.rows[1] ?? [];
 
-/** Credential Types whose dates can come in with a staff list (docs/adr/0057). */
+/** Credential Types whose dates can come in with a staff list (docs/adr/0058). */
 export function useCredentialTypes(kind: ImportKind) {
   const q = useRequirements();
   return kind === "employees" ? (q.data?.types ?? []).map((t) => ({ id: t.id, name: t.name })) : [];
@@ -209,7 +209,7 @@ export function MappingEditor({
   table: LoadedTable;
   mapping: ImportMapping;
   onChange: (key: string, col: number | null) => void;
-  /** Employees: two optional columns per Credential Type (docs/adr/0057). */
+  /** Employees: two optional columns per Credential Type (docs/adr/0058). */
   credentialTypes?: { id: string; name: string }[];
 }) {
   const creds = credentialImportFields(credentialTypes);

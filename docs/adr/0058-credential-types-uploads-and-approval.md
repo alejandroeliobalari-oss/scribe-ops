@@ -1,6 +1,6 @@
 # Credential types with expiry, worker uploads and manager approval
 
-Readiness WS3, 2026-12-19 (plan: "Readiness, set up in Settings"). Ale chose: readiness lists are editable in Settings (Q16), a worker's upload counts only after a manager approves it and issuer checks are a later paid add-on (Q8), new customers bring credential dates in from a spreadsheet on top of the Humanity import (Q7), and ScribeAmerica runs on the same code path with today's behaviour unchanged (Q3). Migration 0062 (0060 and 0061 are left for the readiness org-structure and training-steps workstreams running at the same time; whoever merges second renumbers).
+Readiness WS3, 2026-12-19 (plan: "Readiness, set up in Settings"). Ale chose: readiness lists are editable in Settings (Q16), a worker's upload counts only after a manager approves it and issuer checks are a later paid add-on (Q8), new customers bring credential dates in from a spreadsheet on top of the Humanity import (Q7), and ScribeAmerica runs on the same code path with today's behaviour unchanged (Q3). Migration 0063 (0060 feedback intake, 0061 org structure and 0062 training steps are taken by PRs open at the same time; renumber if needed).
 
 ## Credential Types grow from Requirement Types
 

@@ -1,4 +1,4 @@
--- Credential types with expiry, worker uploads and manager approval (readiness WS3, docs/adr/0057). Additive:
+-- Credential types with expiry, worker uploads and manager approval (readiness WS3, docs/adr/0058). Additive:
 -- existing Requirement Types stay managers-only with no document needed, so nothing changes for current scribes.
 ALTER TABLE `requirement_types` ADD `upload_required` integer DEFAULT false NOT NULL;--> statement-breakpoint
 ALTER TABLE `requirement_types` ADD `worker_may_add` integer DEFAULT false NOT NULL;--> statement-breakpoint

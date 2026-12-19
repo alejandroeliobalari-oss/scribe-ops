@@ -78,7 +78,7 @@ const requirementTypeFields = {
   remindDaysBefore: z.number().int().min(1).max(180),
   /** Must be done before a Scribe starts (shows on the onboarding board). */
   requiredForStart: z.boolean(),
-  /** A worker's own entry needs a document (photo or PDF) attached (docs/adr/0057). */
+  /** A worker's own entry needs a document (photo or PDF) attached (docs/adr/0058). */
   uploadRequired: z.boolean(),
   /** Who may enter it: false = managers only; true = the worker too, in the portal, counted once a manager approves. */
   workerMayAdd: z.boolean(),
@@ -136,7 +136,7 @@ export interface ScribeRequirementView {
   completedOn: string | null;
   expiresOn: string | null;
   state: RequirementState;
-  /** A document is on file with the approved entry (docs/adr/0057). */
+  /** A document is on file with the approved entry (docs/adr/0058). */
   hasDocument?: boolean;
   /** The worker sent a newer entry that waits for a manager (it doesn't count yet). */
   pendingSubmissionId?: string | null;

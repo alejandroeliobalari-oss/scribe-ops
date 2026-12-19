@@ -54,7 +54,7 @@ async function peopleReminders(env: Bindings, orgId: string, today: string): Pro
   for (const r of due) {
     const when = r.state === "expired" ? `expired on ${r.expiresOn}` : `expires on ${r.expiresOn}`;
     const key = `req:${r.scribeId}:${r.typeId}:${r.expiresOn}:${r.state}`;
-    // A renewal already sent and waiting for approval: only the managers need the nudge (docs/adr/0057).
+    // A renewal already sent and waiting for approval: only the managers need the nudge (docs/adr/0058).
     if (!r.pendingSubmissionId) {
       const body = selfServe.has(r.typeId) ? "Renew it, then add the new one under Me > Credentials." : "Renew it and let your chief scribe know.";
       await notify(env, { orgId, to: { scribeIds: [r.scribeId] }, kind: "requirement_expiring", title: `Your ${r.name} ${when}`, body, link: "/me#credentials", dedupeKey: key });

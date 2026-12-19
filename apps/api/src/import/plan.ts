@@ -40,7 +40,7 @@ interface Writes {
   scribeUpdates: { id: string; set: Partial<typeof scribes.$inferInsert> }[];
   trainings: { scribeId: string; siteId: string }[];
   shifts: (typeof shifts.$inferInsert)[];
-  /** Credential dates from the staff list (docs/adr/0057): counted as on file, like a manager's entry. */
+  /** Credential dates from the staff list (docs/adr/0058): counted as on file, like a manager's entry. */
   credentials: (typeof scribeRequirements.$inferInsert)[];
 }
 
@@ -104,7 +104,7 @@ export async function planImport(d: DB, orgId: string, raw: RawInput, today: str
       const found = await d.select({ e: scribes.workEmail }).from(scribes).where(inArray(scribes.workEmail, fileEmails.slice(i, i + 90)));
       for (const f of found) takenEmails.add(f.e.toLowerCase());
     }
-    // Credential columns (docs/adr/0057): a later date than Roster's replaces it; an earlier one is left alone.
+    // Credential columns (docs/adr/0058): a later date than Roster's replaces it; an earlier one is left alone.
     const types = new Map((await d.select().from(requirementTypes).where(eq(requirementTypes.orgId, orgId))).map((t) => [t.id, t]));
     const haveCreds = new Map<string, { completedOn: string | null; expiresOn: string | null }>();
     if (read.rows.some((r) => r.credentials.length) && scribeRows.length) {

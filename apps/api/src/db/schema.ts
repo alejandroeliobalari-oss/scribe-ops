@@ -1657,7 +1657,7 @@ export const requirementTypes = sqliteTable("requirement_types", {
   renewalMonths: integer("renewal_months"),
   remindDaysBefore: integer("remind_days_before").notNull().default(30),
   requiredForStart: integer("required_for_start", { mode: "boolean" }).notNull().default(false),
-  /** Credential Types (docs/adr/0057): a worker's own entry must attach a document. */
+  /** Credential Types (docs/adr/0058): a worker's own entry must attach a document. */
   uploadRequired: integer("upload_required", { mode: "boolean" }).notNull().default(false),
   /** Workers may add it in the portal; it counts once a manager approves. Off = managers only. */
   workerMayAdd: integer("worker_may_add", { mode: "boolean" }).notNull().default(false),
@@ -1687,7 +1687,7 @@ export const scribeRequirements = sqliteTable(
 );
 
 /**
- * Credential Submission (docs/adr/0057): a worker's own entry for a Credential Type, with an
+ * Credential Submission (docs/adr/0058): a worker's own entry for a Credential Type, with an
  * optional document. It counts only once a manager approves it; then it is copied into
  * scribe_requirements. Dates and a document only, never results (docs/adr/0004).
  */

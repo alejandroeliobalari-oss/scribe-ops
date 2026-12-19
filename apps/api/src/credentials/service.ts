@@ -1,5 +1,5 @@
 /**
- * Credentials (readiness WS3, docs/adr/0057): workers add their own badges, trainings and
+ * Credentials (readiness WS3, docs/adr/0058): workers add their own badges, trainings and
  * screenings in the portal, with a photo or PDF when the Credential Type needs one; a manager who
  * may edit that worker approves or declines it. Only approved entries live in scribe_requirements,
  * so only approved, unexpired credentials count anywhere in Roster. Documents sit in the DOCS R2
@@ -236,7 +236,7 @@ export async function decideSubmission(env: Bindings, u: SessionUser, id: string
     await d.insert(sr).values({ id: newId("srq"), orgId: u.orgId, scribeId: s.scribeId, typeId: s.typeId, ...values }).onConflictDoUpdate({ target: [sr.scribeId, sr.typeId], set: values });
     if (old?.r2Key && old.r2Key !== s.r2Key && env.DOCS) await env.DOCS.delete(old.r2Key);
   } else if (s.r2Key && env.DOCS) {
-    // A declined document isn't kept (docs/adr/0057): the worker sends a better one.
+    // A declined document isn't kept (docs/adr/0058): the worker sends a better one.
     await env.DOCS.delete(s.r2Key);
     await d.update(cs).set({ r2Key: null }).where(eq(cs.id, id));
   }

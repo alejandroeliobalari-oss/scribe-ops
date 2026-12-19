@@ -1,5 +1,5 @@
 /**
- * Credentials (readiness WS3, docs/adr/0057). Mounted at /api/credentials (managers):
+ * Credentials (readiness WS3, docs/adr/0058). Mounted at /api/credentials (managers):
  *   GET    /submissions?status=pending|approved|declined   entries workers sent, for the managers who decide them
  *   POST   /submissions/:id/approve                         it becomes the credential on file
  *   POST   /submissions/:id/deny                            { reason? } the worker is told why

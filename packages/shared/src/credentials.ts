@@ -1,5 +1,5 @@
 /**
- * Credentials (readiness WS3, docs/adr/0057): the Credential Types in Settings (badges,
+ * Credentials (readiness WS3, docs/adr/0058): the Credential Types in Settings (badges,
  * trainings, screenings, licences) grow three choices: when it expires, how many warning days,
  * whether a document is needed, and whether workers may add it themselves. A worker's own entry is
  * a Credential Submission: it counts only after a manager approves it, and only while unexpired.
@@ -85,7 +85,7 @@ export function credentialOutcome(s: Pick<CredentialSubmissionView, "scribeName"
 }
 
 // ---------------------------------------------------------------------------
-// Spreadsheet import: credential dates next to the staff list (docs/adr/0057).
+// Spreadsheet import: credential dates next to the staff list (docs/adr/0058).
 
 /** Mapping keys for a Credential Type's columns in the employees import. */
 export const credentialDoneKey = (typeId: string) => `cred:${typeId}`;

@@ -287,7 +287,7 @@ function credentialItems(rows: CredentialSubmissionView[]): ApprovalItem[] {
     }));
 }
 
-/** Credentials workers added, waiting for this manager (docs/adr/0057). The API keeps only Scribes this manager may edit. */
+/** Credentials workers added, waiting for this manager (docs/adr/0058). The API keeps only Scribes this manager may edit. */
 const useCredentialSubmissions = () =>
   useQuery({ queryKey: liveKey("credential", "submissions", "pending"), queryFn: () => get<CredentialSubmissionView[]>("/api/credentials/submissions?status=pending") });
 

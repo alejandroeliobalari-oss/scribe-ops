@@ -12,7 +12,7 @@ export interface EmployeeRow {
   phone: string | null;
   sites: string[];
   startDate: string | null;
-  /** Credential dates by Credential Type id (docs/adr/0057); a cell that isn't a date is left out. */
+  /** Credential dates by Credential Type id (docs/adr/0058); a cell that isn't a date is left out. */
   credentials: { typeId: string; completedOn: string | null; expiresOn: string | null; unreadable: string | null }[];
 }
 
