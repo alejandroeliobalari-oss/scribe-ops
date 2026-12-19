@@ -18,13 +18,27 @@ export const TODAY_CARD_TITLE: Record<TodayCardId, string> = {
   mentions: "Mentions",
 };
 
+/** The dashboard sections around the cards (docs/adr/0038): each person can hide them; their place is fixed. */
+export const TODAY_SECTIONS = ["glance", "tasks", "schedule", "coming", "ahead", "metrics"] as const;
+export type TodaySectionId = (typeof TODAY_SECTIONS)[number];
+
+export const TODAY_SECTION_TITLE: Record<TodaySectionId, string> = {
+  glance: "Today at a glance",
+  tasks: "My tasks",
+  schedule: "Today's schedule",
+  coming: "Coming up, next 7 days",
+  ahead: "Open shifts, next 14 days",
+  metrics: "This pay period",
+};
+
 export interface TodayLayout {
   order: TodayCardId[];
   hidden: TodayCardId[];
+  hiddenSections: TodaySectionId[];
 }
 
 const KEY = "roster.today.layout";
-const DEFAULT: TodayLayout = { order: [...TODAY_CARDS], hidden: [] };
+const DEFAULT: TodayLayout = { order: [...TODAY_CARDS], hidden: [], hiddenSections: [] };
 
 /** Reads a saved layout, dropping unknown ids and adding cards that are new since it was saved. */
 export function parseLayout(raw: string | null): TodayLayout {
@@ -34,7 +48,8 @@ export function parseLayout(raw: string | null): TodayLayout {
     const known = (ids: unknown[]) => ids.filter((x): x is TodayCardId => TODAY_CARDS.includes(x as TodayCardId));
     const order = [...new Set(known(v.order))];
     for (const id of TODAY_CARDS) if (!order.includes(id)) order.push(id);
-    return { order, hidden: [...new Set(known(Array.isArray(v.hidden) ? v.hidden : []))] };
+    const sections = (Array.isArray(v.hiddenSections) ? v.hiddenSections : []).filter((x): x is TodaySectionId => TODAY_SECTIONS.includes(x as TodaySectionId));
+    return { order, hidden: [...new Set(known(Array.isArray(v.hidden) ? v.hidden : []))], hiddenSections: [...new Set(sections)] };
   } catch {
     return DEFAULT;
   }

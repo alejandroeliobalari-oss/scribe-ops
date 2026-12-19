@@ -168,7 +168,7 @@ export const emailRoutes = new Hono<AppEnv>()
     const forRules = isTaskRulesConnect(c);
     const rulesBack = taskRulesReturnPath(c);
     deleteCookie(c, INBOX_PURPOSE_COOKIE, { path: "/" });
-    const back = (q: string) => c.redirect(forRules ? `${c.env.APP_URL}${rulesBack}${rulesBack.endsWith("&") ? "" : "?"}gmail=${q}` : `${c.env.APP_URL}/settings?google=${q}`);
+    const back = (q: string) => c.redirect(forRules ? `${c.env.APP_URL}${rulesBack}${/[?&]$/.test(rulesBack) ? "" : "?"}gmail=${q}` : `${c.env.APP_URL}/settings?google=${q}`);
     if (!forRules && !can(c.var.user.role, "settings")) return c.json({ error: "forbidden" }, 403);
     const { code, state, error } = c.req.query();
     const expected = getCookie(c, STATE_COOKIE);
