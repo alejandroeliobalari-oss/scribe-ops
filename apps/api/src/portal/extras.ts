@@ -26,7 +26,7 @@ import { flagOn } from "../ops/flags";
 import { preferenceUpdated } from "@scribe-ops/shared";
 import { lastShiftEndWith } from "../attendance/providers";
 import { Hono, type Context } from "hono";
-import { and, asc, desc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import {
   addDays,
   parsePreferences,
@@ -213,6 +213,7 @@ export const portalExtraRoutes = new Hono<AppEnv>()
         address: sites.address,
         entrance: sites.entrance,
         parking: sites.parking,
+        badge: sites.badge,
         clinicContact: sites.clinicContact,
         ehr: sites.ehr,
       })
@@ -246,7 +247,7 @@ export const portalExtraRoutes = new Hono<AppEnv>()
       postNote: next.postNote,
       siteName: next.siteName,
       siteTimezone: next.siteTimezone,
-      site: { address: next.address, entrance: next.entrance, parking: next.parking, clinicContact: next.clinicContact, ehr: next.ehr },
+      site: { address: next.address, entrance: next.entrance, parking: next.parking, badge: next.badge, clinicContact: next.clinicContact, ehr: next.ehr },
       documents,
     };
     return c.json(out);
@@ -400,15 +401,16 @@ export const portalExtraRoutes = new Hono<AppEnv>()
     if (!scribeId) return c.json([]);
     const d = db(c.env.DB);
     const rows = await d
-      .select({ id: kudos.id, fromName: kudos.fromName, message: kudos.message, shiftId: kudos.shiftId, createdAt: kudos.createdAt })
+      .select({ id: kudos.id, fromName: kudos.fromName, fromScribeId: kudos.fromScribeId, message: kudos.message, shiftId: kudos.shiftId, createdAt: kudos.createdAt })
       .from(kudos)
-      .where(and(eq(kudos.orgId, c.var.user.orgId), eq(kudos.scribeId, scribeId)))
+      // A shout-out a manager hid (SCR5) no longer shows.
+      .where(and(eq(kudos.orgId, c.var.user.orgId), eq(kudos.scribeId, scribeId), isNull(kudos.hiddenAt)))
       .orderBy(desc(kudos.createdAt))
       .limit(30);
     const out: KudosView[] = [];
     for (const r of rows) {
       const label = r.shiftId ? ((await shiftLabel(d, c.var.user.orgId, r.shiftId)) ?? "").replace(/ · [^·]+$/, "") || null : null;
-      out.push({ id: r.id, fromName: r.fromName, message: r.message, shiftLabel: label, createdAt: r.createdAt });
+      out.push({ id: r.id, fromName: r.fromName, message: r.message, shiftLabel: label, createdAt: r.createdAt, peer: !!r.fromScribeId });
     }
     return c.json(out);
   })

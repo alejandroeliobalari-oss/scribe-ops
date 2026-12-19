@@ -25,6 +25,7 @@ import {
   type PairingRow,
   type PairPref,
 } from "@scribe-ops/shared";
+import { MoreHoursCard } from "@/features/portal-round3/manager";
 import { PageHeader, SectionHeader } from "@/components/placeholder-page";
 import { OpenReasonsCard, SiteEmergencies, SiteEmergencyButton } from "@/features/open-shifts/shift-tools";
 import { EmptyState, QueryError } from "@/components/empty-state";
@@ -123,6 +124,7 @@ export function CoveragePage() {
           <RiskOnCoverage />
           <CallOutsWaiting />
           <SwapsWaiting />
+          <MoreHoursCard />
           <Gaps range={range} onRangeChange={setRange} />
           <OpenReasonsCard />
         </TabsContent>

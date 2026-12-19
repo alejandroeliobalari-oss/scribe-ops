@@ -135,6 +135,7 @@ function CandidateRow({ c, top, loading, onAssign }: { c: Candidate; top: boolea
             </Badge>
           )}
           {c.onStandby && <Badge variant="outline">On standby</Badge>}
+          {c.wantsMoreHours && <Badge variant="info">Wants more hours</Badge>}
         </div>
         {c.why ? (
           <div className="text-warning-foreground text-xs">Not suggested: {c.why}</div>

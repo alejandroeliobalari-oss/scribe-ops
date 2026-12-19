@@ -25,6 +25,7 @@ import { useSignOut } from "@/lib/sign-out";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { useMe } from "@/lib/auth";
 import { useFlag } from "@/lib/flags";
+import { MoreHoursSection } from "./round3";
 import { portalError, useOnFile, useKudos, usePortalSites, useProfile, useProfileActions, useStats, useUnavailability } from "./api";
 import { showTour } from "./tour";
 import { FollowSection, HomeZipField } from "./shift-tools";
@@ -138,6 +139,9 @@ export function MePage() {
       </Group>
       <Group id="work">
         <PreferencesSection />
+        <Section title="I want more hours" description="Dates and a weekly limit are optional. Picking up works the same either way.">
+          <MoreHoursSection />
+        </Section>
         <UnavailableSection />
         <Section title={t("Open shift alerts")} description={t("Follow the providers and sites you like working with.")}>
           <FollowSection />
@@ -558,7 +562,8 @@ function RecordSection() {
               <li key={k.id} className="text-sm">
                 <p>“{k.message}”</p>
                 <p className="text-muted-foreground text-xs">
-                  {k.fromName} · {fmtDay(locale, k.createdAt.slice(0, 10))}
+                  {k.fromName}
+                  {k.peer && " (shout-out)"} · {fmtDay(locale, k.createdAt.slice(0, 10))}
                   {k.shiftLabel && ` · ${k.shiftLabel}`}
                 </p>
               </li>

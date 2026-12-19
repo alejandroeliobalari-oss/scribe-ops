@@ -23,6 +23,8 @@ const sites = [
   ["site_east", "East Urgent Care"],
 ] as const;
 for (const [id, name] of sites) out.push(insert("sites", { id, org_id: org, name, timezone: "America/New_York" }));
+// Directions on shift cards (SCR4, docs/adr/0049): one Site with an address, parking and badge notes.
+out.push(`UPDATE sites SET address = '100 N Main St, Miami, FL 33128', parking = 'Garage B, levels 3 and 4', badge = 'Pick up a visitor badge at security' WHERE id = 'site_north';`);
 /** Divisions group Providers; Sites are shared (docs/adr/0011). */
 const providerDivision: Record<string, string> = { prv_1: "div_north", prv_2: "div_south", prv_3: "div_south", prv_4: "div_north", prv_5: "div_north" };
 
@@ -100,5 +102,12 @@ const day = (offset: number, hh: string) => {
     fill_mode: "request", opened_at: status === "open" ? new Date().toISOString() : null,
   })),
 );
+
+// End-of-shift check-out (SCR3, docs/adr/0049): two shifts Drew finished in the last day, one for
+// the desktop e2e run and one for the phone run.
+const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+for (const [id, from, to] of [["shf_9", 14, 9], ["shf_10", 6, 1]] as const) {
+  out.push(insert("shifts", { id, org_id: org, provider_id: "prv_2", site_id: "site_central", scribe_id: "scr_5", starts_at: hoursAgo(from), ends_at: hoursAgo(to), status: "assigned", fill_mode: "request" }));
+}
 
 console.log(out.join("\n"));

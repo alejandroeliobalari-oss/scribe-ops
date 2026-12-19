@@ -14,6 +14,18 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-19.8",
+    title: "Scribe portal: shifts for you, more hours, check-out and shout-outs",
+    items: [
+      { for: "scribes", text: "Pick up opens on For you: shifts with providers and sites you follow, prefer, know or live near come first, each with a short reason. Switch to Soonest any time." },
+      { for: "scribes", text: "Under Me, turn on I want more hours (dates and a weekly limit are optional). Your chiefs see you first when they fill shifts." },
+      { for: "scribes", text: "After a shift, tap All good or tell your chief what went wrong. Every shift card has Directions, with parking and badge notes." },
+      { for: "scribes", text: "Say thanks to a colleague from the Scribes page. It shows on their profile." },
+      { for: "managers", text: "Coverage lists scribes who want more hours, and Smart assign puts them first. Reports > Check-out issues counts what scribes flag after shifts." },
+      { for: "managers", text: "Scribe profiles show thank-yous from managers and colleagues; hide one that shouldn't be there. Sites have a new Badge note." },
+    ],
+  },
+  {
     id: "2026-12-18.2",
     title: "Task rules",
     items: [

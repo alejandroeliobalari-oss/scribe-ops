@@ -6,6 +6,7 @@ import { z } from "zod";
 import { describeIncentive, FillMode, formatIncentive, RequestStatus } from "./domain";
 import { ShiftWarning } from "./activity";
 import { OpenReason } from "./shift-tools";
+import { ForYou } from "./portal-round3";
 
 const id = z.string().min(1);
 
@@ -107,6 +108,10 @@ export const PortalShift = z.object({
   timeOff: z.object({ id, status: z.enum(["finding_coverage", "pending_leave", "approved", "withdrawn", "denied"]) }).nullable(),
   /** POR16: other Scribes working at the same Site that day (names only). */
   coworkers: z.array(z.string()).optional(),
+  /** Directions (SCR4, docs/adr/0049): the Site's address, parking and badge notes. */
+  siteAddress: z.string().nullable().optional(),
+  siteParking: z.string().nullable().optional(),
+  siteBadge: z.string().nullable().optional(),
 }).merge(ShiftDetails);
 export type PortalShift = z.infer<typeof PortalShift>;
 
@@ -121,6 +126,8 @@ export const PortalPickup = OpenShiftView.extend({
   followed: z.boolean().optional(),
   /** Miles from my home ZIP to the Site (PRT7); null without a saved ZIP or for remote Shifts. */
   commuteMiles: z.number().nullable().optional(),
+  /** Shifts for you (SCR1, docs/adr/0049): score and short reasons for the For you order. */
+  forYou: ForYou.optional(),
 });
 export type PortalPickup = z.infer<typeof PortalPickup>;
 

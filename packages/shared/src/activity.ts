@@ -147,6 +147,8 @@ export const NOTIFICATION_KINDS = [
   "open_shift",
   /** A thank-you from a manager (POR11). */
   "kudos",
+  /** A colleague's thank-you (SCR5, docs/adr/0049). */
+  "shout_out",
   /** Draft Shifts were published (docs/adr/0013). */
   "schedule_published",
   /** A Shift was cancelled for a holiday, Site closure or Provider out of office. */
@@ -226,6 +228,8 @@ export const NOTIFICATION_KINDS = [
   "exit_survey",
   /** A Scribe sent feedback from the portal; it became a Task (POR6). To senior roles. */
   "portal_feedback",
+  /** A Scribe flagged a problem at check-out (SCR3, docs/adr/0049). To the Shift's managers. */
+  "check_out_issue",
   // AI, automation and manager messaging (round two, workstream 7, docs/adr/0031)
   /** Requests waiting over 48 hours: to their owner, then senior roles (AI1). */
   "stale_requests",
