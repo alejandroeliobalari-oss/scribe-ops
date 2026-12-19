@@ -133,6 +133,7 @@ export const NOTIFICATION_KIND_LABELS: Partial<Record<NotificationKind, string>>
   task_deadline_moved: "Someone moved the deadline on a task I gave them",
   unusual_pattern: "Unusual call-out or lateness patterns",
   mention: "Someone @mentioned me",
+  client_followup: "Client concerns overdue, renewals and business reviews coming up",
 };
 
 export const MANAGER_KINDS: NotificationKind[] = [
@@ -177,6 +178,7 @@ export const MANAGER_KINDS: NotificationKind[] = [
   "task_deadline_moved",
   "unusual_pattern",
   "mention",
+  "client_followup",
 ];
 export const SCRIBE_KINDS: NotificationKind[] = [
   "shift_added",

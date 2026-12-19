@@ -241,6 +241,9 @@ export const NOTIFICATION_KINDS = [
   "unusual_pattern",
   /** Someone @mentioned this manager in a Shift Comment, Task or Chat (COM5). */
   "mention",
+  // Senior Account Manager tools (ideas round three, workstream 4, docs/adr/0045)
+  /** A client concern is overdue, or a contract renewal or business review date is coming. To its owner or the account manager. */
+  "client_followup",
 ] as const;
 export const NotificationKind = z.enum(NOTIFICATION_KINDS);
 export type NotificationKind = z.infer<typeof NotificationKind>;
