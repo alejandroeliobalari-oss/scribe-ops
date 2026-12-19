@@ -158,9 +158,18 @@ export const HELP: Record<string, HelpTopic> = {
   },
   "/clients": {
     title: "Clients",
-    summary: "Add and edit the health systems you staff. Each client has its own divisions, and scribes of one client can't see another client's shifts, people or chats.",
+    summary: "How each health system you staff is doing (Overview), and how they're set up (Setup). Open a client for its health, concerns, meetings, new providers and staffing risk.",
     points: [
+      { q: "How is health worked out?", a: "Every client starts at 100 and loses points for coverage under its commitment (95% without one), slow fills, call-outs, providers cancelling at short notice, open or overdue concerns and staffing risks. Green is 80 and up, amber 60 to 79, red under 60. The reasons are listed on the client's page." },
+      { q: "Who gets reminded about concerns and dates?", a: "A concern's owner hears about it the day it goes overdue, then weekly. The Senior Account Manager gets reminders 60 and 14 days before a contract renewal or business review." },
+      { q: "What does a meeting's follow-up do?", a: "It adds a task for the Senior Account Manager, due on the follow-up date." },
+      { q: "What counts as a staffing risk?", a: "A provider with upcoming clinics whom one scribe or none has worked with in the last six months, a regular scribe leaving within 60 days, or a scribe still in training." },
       { q: "Who sees a client?", a: "The Senior Account Manager sees all of them. A Senior Chief Scribe sees the clients assigned to them. A Chief Scribe sees their own divisions." },
+    ],
+    terms: [
+      { term: "Client health", meaning: "A score out of 100 from coverage, fills, call-outs, cancellations, concerns and staffing risk." },
+      { term: "Concern", meaning: "Something the client is unhappy about, with an owner and a due date, until it's resolved." },
+      { term: "New providers", meaning: "Providers the client asked for, from requested to live." },
     ],
   },
   "/business-review": {

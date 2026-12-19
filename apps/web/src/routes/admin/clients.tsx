@@ -9,6 +9,9 @@ import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { BarChart3, Building2, KeyRound, MessageCircle, Network, Plus, Trash2 } from "lucide-react";
 import { ClientWallDiagram } from "@/features/directory/client-wall";
+import { ClientsOverview } from "@/features/client-success/overview";
+import { PageTabs, usePageTab } from "@/components/ui/page-tabs";
+import { TabsContent } from "@/components/ui/tabs";
 import type { ClientLoginView, ClientOverview, ClientsPage as ClientsPageData, Site } from "@scribe-ops/shared";
 import { PageHeader } from "@/components/placeholder-page";
 import { EmptyState, QueryError } from "@/components/empty-state";
@@ -30,17 +33,12 @@ const OVERVIEW = liveKey("site", "clients-overview");
 const KEYS: unknown[][] = [[...OVERVIEW], [...liveKey("site", "clients")], [...liveKey("site")], ["chat"]];
 
 export function ClientsPage() {
-  const page = useQuery({ queryKey: OVERVIEW, queryFn: () => get<ClientsPageData>("/api/clients/overview") });
-  const sites = useQuery({ queryKey: liveKey("site"), queryFn: () => get<Site[]>("/api/sites") });
-  const canEdit = useCan("edit_directory");
-  const [editing, setEditing] = useState<ClientOverview | "new" | null>(null);
-  const data = page.data;
-  const allDivisions = data ? [...data.clients.flatMap((c) => c.divisions.map((d) => ({ id: d.id, name: d.name, client: c.name }))), ...data.unplacedDivisions.map((d) => ({ ...d, client: null }))] : [];
+  const [tab, setTab] = usePageTab(["overview", "setup"] as const, "overview");
   return (
     <div className="space-y-4">
       <PageHeader
         title="Clients"
-        description="Add and edit the health systems you staff. Scribes of one client never see another client's shifts, people or chats."
+        description="How each health system you staff is doing, and how they're set up. Scribes of one client never see another client's shifts, people or chats."
         actions={
           <Button variant="outline" asChild>
             <Link to="/organization">
@@ -49,6 +47,35 @@ export function ClientsPage() {
           </Button>
         }
       />
+      <PageTabs
+        label="Clients sections"
+        value={tab}
+        onValueChange={setTab}
+        items={[
+          { value: "overview", label: "Overview" },
+          { value: "setup", label: "Setup" },
+        ]}
+      >
+        <TabsContent value="overview" className="space-y-4">
+          <ClientsOverview />
+        </TabsContent>
+        <TabsContent value="setup" className="space-y-4">
+          <ClientsSetup />
+        </TabsContent>
+      </PageTabs>
+    </div>
+  );
+}
+
+function ClientsSetup() {
+  const page = useQuery({ queryKey: OVERVIEW, queryFn: () => get<ClientsPageData>("/api/clients/overview") });
+  const sites = useQuery({ queryKey: liveKey("site"), queryFn: () => get<Site[]>("/api/sites") });
+  const canEdit = useCan("edit_directory");
+  const [editing, setEditing] = useState<ClientOverview | "new" | null>(null);
+  const data = page.data;
+  const allDivisions = data ? [...data.clients.flatMap((c) => c.divisions.map((d) => ({ id: d.id, name: d.name, client: c.name }))), ...data.unplacedDivisions.map((d) => ({ ...d, client: null }))] : [];
+  return (
+    <div className="space-y-4">
       {canEdit && !editing && (
         <Button onClick={() => setEditing("new")}>
           <Plus /> Add client
@@ -104,7 +131,11 @@ function ClientCard({ client, canEdit, onEdit }: { client: ClientOverview; canEd
       <CardHeader className="flex flex-row items-start justify-between gap-stack space-y-0">
         <div className="min-w-0">
           <CardTitle className="text-base">
-            <h2>{client.name}</h2>
+            <h2>
+              <Link to={`/clients/${client.id}`} className="hover:underline">
+                {client.name}
+              </Link>
+            </h2>
           </CardTitle>
           <CardDescription>
             {client.sites.length} {client.sites.length === 1 ? "site" : "sites"} · {client.divisions.length} {client.divisions.length === 1 ? "division" : "divisions"} · {client.scribeCount}{" "}

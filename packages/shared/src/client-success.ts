@@ -152,7 +152,7 @@ export function clientHealth(i: HealthInputs, weights: Record<HealthFactor, numb
 export const STAFFING_RISK_KINDS = ["one_scribe", "leaving", "trainee"] as const;
 export type StaffingRiskKind = (typeof STAFFING_RISK_KINDS)[number];
 export const STAFFING_RISK_LABELS: Record<StaffingRiskKind, string> = {
-  one_scribe: "Only one scribe knows this provider",
+  one_scribe: "One scribe or none knows this provider",
   leaving: "Regular scribe leaving within 60 days",
   trainee: "Trainee not solo yet",
 };
