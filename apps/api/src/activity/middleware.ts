@@ -14,6 +14,15 @@ type Action = [action: string, entity: ActivityEntity, summary: string];
 
 /** "METHOD /api/route-pattern" → what it means. Unknown routes are still logged, as "other". */
 export const ACTIONS: Record<string, Action> = {
+  // Chief daily operations (round-three ideas WS6, docs/adr/0047)
+  "PUT /api/chief-ops/settings": ["chief_ops.settings", "settings", "Changed office hours, the risk check or shift confirmations"],
+  "PUT /api/chief-ops/on-call": ["chief_ops.on_call", "settings", "Changed the on-call rota"],
+  "POST /api/chief-ops/on-call/repeat": ["chief_ops.on_call_repeat", "settings", "Repeated the on-call rota"],
+  "PUT /api/chief-ops/backups": ["chief_ops.backup", "settings", "Changed a backup for days off"],
+  "PUT /api/chief-ops/days-off": ["chief_ops.days_off", "settings", "Changed days off"],
+  "POST /api/chief-ops/shifts/:id/call-list": ["chief_ops.call", "shift", "Noted a call about an open shift"],
+  "POST /api/portal/chief-ops/confirmations": ["portal.confirm_shifts", "shift", "Confirmed their shifts"],
+  "POST /api/portal/chief-ops/confirmations/all": ["portal.confirm_shifts", "shift", "Confirmed their shifts"],
   // Round two, workstream 7: AI, automation and manager messaging (docs/adr/0031)
   "PUT /api/ai/start-page": ["user.start_page", "settings", "Changed their start page"],
   "POST /api/ai/unusual/:id/dismiss": ["unusual.dismiss", "other", "Dismissed an unusual-pattern alert"],

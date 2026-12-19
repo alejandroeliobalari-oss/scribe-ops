@@ -19,7 +19,7 @@ export const TODAY_CARD_TITLE: Record<TodayCardId, string> = {
 };
 
 /** The dashboard sections around the cards (docs/adr/0038): each person can hide them; their place is fixed. */
-export const TODAY_SECTIONS = ["glance", "tasks", "schedule", "coming", "ahead", "metrics"] as const;
+export const TODAY_SECTIONS = ["glance", "tasks", "schedule", "coming", "ahead", "metrics", "oncall", "risks"] as const;
 export type TodaySectionId = (typeof TODAY_SECTIONS)[number];
 
 export const TODAY_SECTION_TITLE: Record<TodaySectionId, string> = {
@@ -29,6 +29,8 @@ export const TODAY_SECTION_TITLE: Record<TodaySectionId, string> = {
   coming: "Coming up, next 7 days",
   ahead: "Open shifts, next 14 days",
   metrics: "This pay period",
+  oncall: "On call tonight",
+  risks: "Tomorrow's risk check",
 };
 
 export interface TodayLayout {

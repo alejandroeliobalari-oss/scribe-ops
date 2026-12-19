@@ -2585,3 +2585,92 @@ export const pageViews = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.area, t.page, t.day] }), index("page_views_org_day_idx").on(t.orgId, t.day)],
 );
+
+// ---------------------------------------------------------------------------
+// Chief daily operations (round-three ideas WS6, docs/adr/0047).
+
+/** Settings > Filling shifts, "Chief daily operations": office hours, risk check and confirmations. One row per org. */
+export const chiefOpsSettings = sqliteTable("chief_ops_settings", {
+  orgId: text("org_id").primaryKey().references(() => orgs.id),
+  officeStart: text("office_start").notNull().default("08:00"),
+  officeEnd: text("office_end").notNull().default("17:00"),
+  officeDays: text("office_days", { mode: "json" }).$type<number[]>().notNull().default([1, 2, 3, 4, 5]),
+  onCallFirstMinutes: integer("on_call_first_minutes").notNull().default(15),
+  riskCheckOn: integer("risk_check_on", { mode: "boolean" }).notNull().default(true),
+  riskCheckHour: integer("risk_check_hour").notNull().default(15),
+  newScribeShifts: integer("new_scribe_shifts").notNull().default(5),
+  confirmationsOn: integer("confirmations_on", { mode: "boolean" }).notNull().default(true),
+  confirmDaysAhead: integer("confirm_days_ahead").notNull().default(7),
+  unconfirmedWarnDays: integer("unconfirmed_warn_days").notNull().default(2),
+});
+
+/** On-call chief rota (CHF1): who is on call for a Division from that date's office close until the next opening. */
+export const onCallShifts = sqliteTable(
+  "on_call_shifts",
+  {
+    id: id(),
+    orgId: orgId(),
+    date: text("date").notNull(),
+    divisionId: text("division_id").notNull().references(() => divisions.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("on_call_one_per_division").on(t.orgId, t.date, t.divisionId), index("on_call_user_idx").on(t.userId, t.date)],
+);
+
+/** Chief backup on days off (SEN5): while user_id is off, backup_user_id covers them automatically. */
+export const chiefBackups = sqliteTable(
+  "chief_backups",
+  {
+    userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+    orgId: orgId(),
+    backupUserId: text("backup_user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    updatedAt: text("updated_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+  },
+  // Read on every manager request (auth/session.ts): who am I the backup for.
+  (t) => [index("chief_backups_backup_idx").on(t.backupUserId)],
+);
+
+/** A manager's marked day off (SEN5), for managers without a scribe record or time off request. */
+export const managerDaysOff = sqliteTable(
+  "manager_days_off",
+  {
+    id: id(),
+    orgId: orgId(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    date: text("date").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("manager_day_off_uq").on(t.userId, t.date), index("manager_days_off_org_date_idx").on(t.orgId, t.date)],
+);
+
+/** Call-out call list (CHF3): one tap per call, saved on the Shift's history. */
+export const callListOutcomes = sqliteTable(
+  "call_list_outcomes",
+  {
+    id: id(),
+    orgId: orgId(),
+    shiftId: text("shift_id").notNull().references(() => shifts.id, { onDelete: "cascade" }),
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    outcome: text("outcome", { enum: ["no_answer", "left_message", "declined", "said_yes"] }).notNull(),
+    /** Optional short note. Never health details (docs/adr/0004). */
+    note: text("note"),
+    byUserId: text("by_user_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("call_list_shift_idx").on(t.shiftId, t.createdAt)],
+);
+
+/** Shift confirmations (SEC3): the Scribe said they'll be there. Only counts while scribe_id is still on the Shift. */
+export const shiftConfirmations = sqliteTable(
+  "shift_confirmations",
+  {
+    shiftId: text("shift_id").primaryKey().references(() => shifts.id, { onDelete: "cascade" }),
+    orgId: orgId(),
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    via: text("via", { enum: ["portal", "notification"] }).notNull().default("portal"),
+    confirmedAt: text("confirmed_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+  },
+  (t) => [index("shift_confirmations_scribe_idx").on(t.scribeId)],
+);

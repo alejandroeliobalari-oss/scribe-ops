@@ -6,6 +6,7 @@
  * - CallOutButton: "I can't make it" (today or tomorrow), with a confirm step (PRT12).
  * - SwapDialog: "Swap" on one of my Shifts, opened from the shift's More menu (POR7).
  */
+import { usePortalOnCall } from "@/features/chief-ops/api";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Hand, MessageSquare, PhoneOff } from "lucide-react";
 import { addDays, formatShiftWhen, nextDates, type CallOutView, type PortalShift, type SwapView } from "@scribe-ops/shared";
@@ -290,6 +291,8 @@ function CallOutDialog({ shift: s, onClose }: { shift: PortalShift; onClose: () 
   const [reason, setReason] = useState("");
   const [step, setStep] = useState<"reason" | "confirm">("reason");
   const chiefs = onFile.data?.chiefContacts ?? (onFile.data?.chiefs ?? []).map((name) => ({ name, phone: null }));
+  // Outside office hours the on-call chief hears first (CHF1, docs/adr/0047; issue #67: always show their number, tap to message).
+  const onCall = usePortalOnCall(s.id).data;
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()} className="sm:max-w-md">
       <form
@@ -324,6 +327,16 @@ function CallOutDialog({ shift: s, onClose }: { shift: PortalShift; onClose: () 
             <div>
               <dt className="font-medium">Who Roster tells right away</dt>
               <dd className="text-muted-foreground">
+                {onCall?.offHours && onCall.name && (
+                  <p className="text-foreground mb-1 flex flex-wrap items-center gap-x-stack">
+                    {onCall.name}, the chief on call now
+                    {onCall.phone && (
+                      <a href={`sms:${onCall.phone}`} className="text-link inline-flex min-h-11 items-center gap-1 tabular-nums">
+                        <MessageSquare className="size-3.5" aria-hidden /> Text {onCall.phone}
+                      </a>
+                    )}
+                  </p>
+                )}
                 {chiefs.length ? (
                   <ul className="space-y-1">
                     {chiefs.map((c) => (
