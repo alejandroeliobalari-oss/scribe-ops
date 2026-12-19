@@ -1,5 +1,5 @@
 /**
- * File drop (docs/adr/0057): a dashed area to drop a photo or PDF on, with a "Choose a file"
+ * File drop (docs/adr/0058): a dashed area to drop a photo or PDF on, with a "Choose a file"
  * button for keyboards, phones and screen readers. Styles come from React Bits Pro's forms-7
  * dropzone (src/components/ui/pro.ts); checked first per the React Bits rule in CONTRIBUTING.
  * One file at a time; the parent keeps it.
