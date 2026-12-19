@@ -4,7 +4,7 @@ import { CHANNELS_SHOWN, sidebarChats } from "./sidebar-chats";
 
 const chat = (id: string, kind: ChatChannelView["kind"], unread = 0, muted = false): ChatChannelView => ({
   id, kind, name: id, description: null, divisionId: null, clientId: null, managersOnly: false, pinned: 0, other: null,
-  canPost: true, canModerate: false, unread, muted, snoozedUntil: null, mentionsThrough: false,
+  canPost: true, canModerate: false, unread, muted, snoozedUntil: null, mentionsThrough: false, lastSeq: unread, lastReadSeq: 0,
   lastMessage: { preview: "hi", authorName: "A", at: `2026-12-19T0${id.length % 9}:00:00Z` },
 });
 
