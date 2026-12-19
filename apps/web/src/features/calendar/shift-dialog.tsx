@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { BookmarkPlus, CalendarOff, ChevronRight, Repeat, Scissors, X } from "lucide-react";
+import { CANCEL_REASON_LABELS, describeNotice, localDate, localTime, noticeOf, zonedTimeToUtc, type CancelReason } from "@scribe-ops/shared";
 import { FILL_MODE_HINT, FILL_MODE_LABEL, GENDER_PREFERENCE_LABEL, snapshotOf, type CalendarLookups, type ShiftPatch, type ShiftPresetView, type ShiftView, type ShiftWarning, type UndoInput } from "@scribe-ops/shared";
 import { Badge } from "@/components/ui/badge";
 import { usePresets } from "./api";
@@ -24,7 +25,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { centsToDollars, dollarsToCents } from "@/features/shifts/perks";
 import { useToast } from "@/components/toast";
 import { del, patch, post } from "@/lib/api";
-import { errorMessage, formatDay, fromLocalFields, lengthLabel, shortHm, toLocalFields, usualTimes } from "./lib";
+import { cancelledText, errorMessage, formatDay, fromLocalFields, lengthLabel, shortHm, toLocalFields, usualTimes } from "./lib";
 import { ScribeOptions, StatusBadge } from "./parts";
 
 export type ShiftDialogState =
@@ -96,10 +97,13 @@ export function ShiftDialog({
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  /** The "Cancel shift" step: why, and when the Provider told us (Provider cancellations). */
+  const [cancelStep, setCancelStep] = useState<{ reason: CancelReason; date: string; time: string } | null>(null);
 
   useEffect(() => {
     setError(null);
     setConfirmDelete(false);
+    setCancelStep(null);
     setSplitAt(null);
     setSplitScribe("");
     if (!state) return setForm(null);
@@ -443,6 +447,24 @@ export function ShiftDialog({
         {shift && <ShiftComments shiftId={shift.id} />}
         {shift && <ExplainShift shiftId={shift.id} />}
 
+        {shift && cancelled && shift.cancelReason && shift.cancelReason !== "other" && !cancelStep && (
+          <p className="text-muted-foreground text-sm">{cancelledText(shift)}</p>
+        )}
+        {shift && cancelStep && (
+          <CancelStep
+            shift={shift}
+            step={cancelStep}
+            onChange={setCancelStep}
+            busy={busy}
+            alreadyCancelled={cancelled}
+            onCancel={() => setCancelStep(null)}
+            onConfirm={() => {
+              const noticeAt = cancelStep.reason === "provider_cancelled" ? zonedTimeToUtc(cancelStep.date, cancelStep.time, shift.siteTimezone) : null;
+              submit(cancelled ? { cancelReason: cancelStep.reason, cancelNoticeAt: noticeAt } : { state: "cancelled", cancelReason: cancelStep.reason, cancelNoticeAt: noticeAt });
+            }}
+          />
+        )}
+
         {error && <p className="text-destructive text-sm" role="alert">{error}</p>}
 
         <DialogFooter className="sm:items-center sm:justify-between">
@@ -452,9 +474,9 @@ export function ShiftDialog({
                 Clear scribe
               </Button>
             )}
-            {shift && !cancelled && (
-              <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => submit({ state: "cancelled" })}>
-                Cancel shift
+            {shift && !cancelStep && (
+              <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => setCancelStep(startCancelStep(shift))}>
+                {cancelled ? "Change why…" : "Cancel shift…"}
               </Button>
             )}
             {shift && !cancelled && splitAt === null && (
@@ -491,6 +513,75 @@ export function ShiftDialog({
         </DialogFooter>
       </form>
     </Dialog>
+  );
+}
+
+/** Opens the cancel step: a Provider cancellation, told now, unless the Shift already records otherwise. */
+function startCancelStep(shift: ShiftView): { reason: CancelReason; date: string; time: string } {
+  const told = shift.cancelNoticeAt ?? new Date().toISOString();
+  const reason: CancelReason = shift.cancelReason && shift.cancelReason !== "other" ? shift.cancelReason : shift.status === "cancelled" ? "other" : "provider_cancelled";
+  return { reason, date: localDate(told, shift.siteTimezone), time: localTime(told, shift.siteTimezone) };
+}
+
+/** Why the Shift is cancelled and, when the Provider cancelled their clinic, when they told us. */
+function CancelStep({
+  shift,
+  step,
+  onChange,
+  onConfirm,
+  onCancel,
+  busy,
+  alreadyCancelled,
+}: {
+  shift: ShiftView;
+  step: { reason: CancelReason; date: string; time: string };
+  onChange: (s: { reason: CancelReason; date: string; time: string }) => void;
+  onConfirm: () => void;
+  onCancel: () => void;
+  busy: boolean;
+  alreadyCancelled: boolean;
+}) {
+  const provider = step.reason === "provider_cancelled";
+  const notice = provider && step.date && step.time ? noticeOf(shift.startsAt, zonedTimeToUtc(step.date, step.time, shift.siteTimezone), shift.siteTimezone) : null;
+  const reasons: CancelReason[] = ["provider_cancelled", "provider_out", "site_closed", "holiday", "other"];
+  return (
+    <div className="bg-muted/50 grid gap-stack rounded-control p-3" role="group" aria-label={alreadyCancelled ? "Why it was cancelled" : "Cancel shift"}>
+      <p className="text-sm font-medium">{alreadyCancelled ? "Why was it cancelled?" : "Why is it cancelled?"}</p>
+      <Field label="Reason" id="sf-cancel-reason">
+        <NativeSelect id="sf-cancel-reason" className="w-full" value={step.reason} onChange={(e) => onChange({ ...step, reason: e.target.value as CancelReason })}>
+          {reasons.map((r) => (
+            <NativeSelectOption key={r} value={r}>{CANCEL_REASON_LABELS[r]}</NativeSelectOption>
+          ))}
+        </NativeSelect>
+      </Field>
+      {provider && (
+        <>
+          <div className="flex flex-wrap items-end gap-stack">
+            <Field label="Provider told us on" id="sf-notice-date">
+              <Input id="sf-notice-date" type="date" className="w-40" value={step.date} onChange={(e) => onChange({ ...step, date: e.target.value })} />
+            </Field>
+            <Field label="At" id="sf-notice-time">
+              <Input id="sf-notice-time" type="time" className="w-32" value={step.time} onChange={(e) => onChange({ ...step, time: e.target.value })} />
+            </Field>
+          </div>
+          {notice && (
+            <p className="text-sm" aria-live="polite">
+              <Badge variant={notice.kind === "same_day" ? "late" : notice.kind === "prior_day" ? "attention" : "secondary"}>{describeNotice(notice)}</Badge>
+            </p>
+          )}
+          <p className="text-muted-foreground text-xs">Counts in Reports, Provider cancellations. Times are the site's time zone.</p>
+        </>
+      )}
+      {!alreadyCancelled && shift.scribeName && <p className="text-muted-foreground text-xs">{shift.scribeName} is told the shift is cancelled.</p>}
+      <div className="flex flex-wrap gap-stack">
+        <Button type="button" size="sm" variant={alreadyCancelled ? "default" : "destructive"} disabled={busy || (provider && !notice)} onClick={onConfirm}>
+          {alreadyCancelled ? "Save reason" : "Cancel shift"}
+        </Button>
+        <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={onCancel}>
+          {alreadyCancelled ? "Close" : "Keep shift"}
+        </Button>
+      </div>
+    </div>
   );
 }
 

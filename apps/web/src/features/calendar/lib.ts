@@ -1,7 +1,7 @@
 /** Calendar helpers. Owned by workstream: Shift calendar and weekly patterns. */
 import { patientInfoMessage } from "@/lib/patient-info";
 import { useQuery } from "@tanstack/react-query";
-import { addDays, localDate, localTime, orgToday, zonedTimeToUtc, type CalendarLookups, type ShiftView } from "@scribe-ops/shared";
+import { addDays, CANCEL_REASON_LABELS, describeNotice, localDate, noticeOf, localTime, orgToday, zonedTimeToUtc, type CalendarLookups, type ShiftView } from "@scribe-ops/shared";
 import { get } from "@/lib/api";
 import { liveKey } from "@/lib/live";
 
@@ -148,4 +148,14 @@ export function shortHm(start: string, end: string): string {
     return m ? `${h12}:${String(m).padStart(2, "0")}` : String(h12);
   };
   return `${t(start)}–${t(end)}`;
+}
+
+/**
+ * What a cancelled Shift says about why (Provider cancellations): "Provider cancelled, same day, 2 h notice".
+ * Short form for chips: "Prov. cancelled" or "Cancelled".
+ */
+export function cancelledText(s: Pick<ShiftView, "startsAt" | "siteTimezone" | "cancelReason" | "cancelNoticeAt">, short = false): string {
+  if (s.cancelReason !== "provider_cancelled") return short || !s.cancelReason || s.cancelReason === "other" ? "Cancelled" : `Cancelled: ${CANCEL_REASON_LABELS[s.cancelReason]}`;
+  if (short) return "Prov. cancelled";
+  return s.cancelNoticeAt ? `Provider cancelled clinic (${describeNotice(noticeOf(s.startsAt, s.cancelNoticeAt, s.siteTimezone))})` : "Provider cancelled clinic";
 }

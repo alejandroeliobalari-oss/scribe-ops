@@ -46,6 +46,10 @@ export const ShiftPatch = z
     genderPreference: z.enum(["female", "male"]).nullable(),
     /** "cancelled" cancels the Shift; "active" restores it (status follows scribeId). */
     state: z.enum(["active", "cancelled"]),
+    /** With state "cancelled": why (Provider cancellations, packages/shared/src/cancellations.ts). */
+    cancelReason: z.enum(["provider_cancelled", "provider_out", "site_closed", "holiday", "other"]),
+    /** With state "cancelled": when the Provider or clinic told us. Defaults to now for a Provider cancellation. */
+    cancelNoticeAt: z.string().datetime({ offset: true }).nullable(),
   })
   .partial();
 export type ShiftPatch = z.infer<typeof ShiftPatch>;
@@ -83,6 +87,11 @@ export interface ShiftView {
   draft: boolean;
   /** The Closure that cancelled this Shift, if one did. */
   closureId: string | null;
+  /** Why a cancelled Shift was cancelled; null for active Shifts and older cancellations. */
+  cancelReason: "provider_cancelled" | "provider_out" | "site_closed" | "holiday" | "other" | null;
+  /** When the Provider told us (Provider cancellations); null when not recorded. */
+  cancelNoticeAt: string | null;
+  cancelledAt: string | null;
   /** Virtual (remote) Shift (SCH6, docs/adr/0025). */
   remote: boolean;
 }

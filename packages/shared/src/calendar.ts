@@ -36,6 +36,11 @@ export const ClosureInput = z
     providerId: z.string().min(1).nullable().default(null),
     /** What to do with Shifts already on those days: cancel them (default) or leave them for the Admin. */
     affected: z.enum(["cancel", "keep"]).default("cancel"),
+    /**
+     * Provider out only: set when the Provider cancelled their clinic (rather than a planned
+     * absence), to when they told us. The Shifts it cancels count as Provider cancellations.
+     */
+    noticeAt: z.string().datetime({ offset: true }).nullable().default(null),
   })
   .refine((c) => c.endDate >= c.startDate, { message: "The last day must be on or after the first day.", path: ["endDate"] })
   .refine((c) => c.kind !== "site_closure" || !!c.siteId, { message: "Choose the site that is closed.", path: ["siteId"] })
@@ -53,6 +58,8 @@ export interface ClosureView {
   siteName: string | null;
   providerId: string | null;
   providerName: string | null;
+  /** When the Provider told us they cancelled their clinic; null = a planned closure. */
+  noticeAt: string | null;
 }
 
 export interface ClosureLike {
@@ -73,8 +80,8 @@ export function closureCovers(c: ClosureLike, s: { date: string; siteId: string;
 }
 
 /** "Thanksgiving · Thu Nov 26" / "Dr. Lee out · Dec 21 – Jan 2" style label for lists. */
-export function describeClosure(c: Pick<ClosureView, "kind" | "name" | "siteName" | "providerName">): string {
-  if (c.kind === "provider_out") return `${c.providerName ?? "Provider"} out: ${c.name}`;
+export function describeClosure(c: Pick<ClosureView, "kind" | "name" | "siteName" | "providerName"> & { noticeAt?: string | null }): string {
+  if (c.kind === "provider_out") return `${c.providerName ?? "Provider"} ${c.noticeAt ? "cancelled clinic" : "out"}: ${c.name}`;
   if (c.kind === "site_closure") return `${c.siteName ?? "Site"} closed: ${c.name}`;
   return c.siteName ? `${c.name} (${c.siteName})` : c.name;
 }

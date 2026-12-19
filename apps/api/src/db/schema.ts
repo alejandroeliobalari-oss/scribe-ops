@@ -267,6 +267,11 @@ export const shifts = sqliteTable(
     draft: integer("draft", { mode: "boolean" }).notNull().default(false),
     /** The Closure that cancelled this Shift; deleting the Closure restores it. */
     closureId: text("closure_id"),
+    /** Why it was cancelled (Provider cancellations, packages/shared/src/cancellations.ts); cleared on restore. */
+    cancelReason: text("cancel_reason", { enum: ["provider_cancelled", "provider_out", "site_closed", "holiday", "other"] }),
+    /** When the Provider or clinic told us they cancelled; drives the Same day / Prior day notice. */
+    cancelNoticeAt: text("cancel_notice_at"),
+    cancelledAt: text("cancelled_at"),
     /** Why it's open (OPE7, docs/adr/0026): stamped when it opens, or set by a manager. Null = work it out. */
     openReason: text("open_reason", { enum: ["time_off", "call_out", "departure", "new_provider", "other"] }),
     openReasonSource: text("open_reason_source", { enum: ["auto", "manager"] }),
@@ -823,6 +828,8 @@ export const closures = sqliteTable(
     endDate: text("end_date").notNull(),
     siteId: text("site_id").references(() => sites.id, { onDelete: "cascade" }),
     providerId: text("provider_id").references(() => providers.id, { onDelete: "cascade" }),
+    /** Provider out only: when the Provider told us they cancelled their clinic; null = a planned absence. */
+    noticeAt: text("notice_at"),
     createdAt: createdAt(),
   },
   (t) => [index("closures_org_dates_idx").on(t.orgId, t.startDate)],

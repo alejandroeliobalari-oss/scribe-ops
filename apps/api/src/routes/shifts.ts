@@ -6,7 +6,8 @@ import { Hono } from "hono";
 import { rememberDeleted } from "../admin/restore";
 import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { ShiftInput, ShiftPatch, ShiftQuery, localDate, type CalendarLookups } from "@scribe-ops/shared";
+import { CANCEL_REASON_LABELS, ShiftInput, ShiftPatch, ShiftQuery, localDate, type CalendarLookups } from "@scribe-ops/shared";
+import { notify } from "../notifications/notify";
 import { publishedThroughOf } from "../shifts/generate";
 import { startsAsDraft } from "../shifts/published";
 import { setActivity } from "../activity/middleware";
@@ -140,9 +141,31 @@ export const shiftRoutes = new Hono<AppEnv>()
     const orgId = c.var.user.orgId;
     await assertShift(c, c.req.param("id"));
     if (patch.providerId) await assertProvider(c, patch.providerId);
+    const before = patch.state === "cancelled" ? await db(c.env.DB).select({ status: t.status }).from(t).where(and(eq(t.id, c.req.param("id")), eq(t.orgId, orgId))).get() : undefined;
     const res = await updateShift(db(c.env.DB), orgId, c.req.param("id"), patch);
     if (!res) return c.json({ error: "not_found" }, 404);
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "shift", id: res.row.id, op: "update" }));
+    // Cancelled with a reason (the Cancel shift step): tell the Scribe who had it, urgently when it's today.
+    const r = res.row;
+    if (before && before.status !== "cancelled" && patch.cancelReason && r.scribeId && !r.draft && r.startsAt > nowIso()) {
+      const site = await db(c.env.DB).select({ tz: schema.sites.timezone }).from(schema.sites).where(eq(schema.sites.id, r.siteId)).get();
+      const tz = site?.tz ?? ORG_TIMEZONE;
+      const today = localDate(new Date(), tz) === localDate(r.startsAt, tz);
+      const when = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz }).format(new Date(r.startsAt));
+      c.executionCtx.waitUntil(
+        notify(c.env, {
+          orgId,
+          to: { scribeIds: [r.scribeId] },
+          kind: "shift_cancelled",
+          urgent: today,
+          title: today ? "Today's shift was cancelled" : "A shift was cancelled",
+          body: `${when}: ${patch.cancelReason === "provider_cancelled" ? "the provider cancelled their clinic" : CANCEL_REASON_LABELS[patch.cancelReason].toLowerCase()}.`,
+          link: "/",
+          dedupeKey: `shift-cancelled:${r.id}:${r.cancelledAt}`,
+          exceptUserId: c.var.user.userId,
+        }).catch(() => undefined),
+      );
+    }
     // Who made the change, so overtime approval knows a senior role's own assignment (docs/adr/0019).
     for (const e of res.events) publish(c.executionCtx, { env: c.env, orgId }, e.type === "shift.scribe_changed" ? { ...e, actorUserId: c.var.user.userId } : e);
     return c.json(res.row);

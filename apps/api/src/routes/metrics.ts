@@ -7,6 +7,7 @@
  *   GET /roi                   hours saved by automation since the start ("reports")
  *   GET /forecast?weeks=8      expected gaps per week ("coverage_forecast")
  *   GET /unfilled-risk?days=21 Open Shifts likely to go unfilled ("coverage_forecast")
+ *   GET /provider-cancellations?from&to  clinics Providers cancelled, with notice (Same day / Prior day / Advance)
  *   GET/PUT /report-settings   Monday briefing and monthly report (senior "settings" permission)
  */
 import { Hono } from "hono";
@@ -17,6 +18,7 @@ import { providerFilter, providerScope } from "../auth/scope";
 import { requireFlag } from "../ops/flags";
 import { loadForecast, loadReports, loadRoi, loadUnfilledRisk } from "../metrics/load";
 import { getReportSettings, saveReportSettings } from "../metrics/settings";
+import { loadProviderCancellations } from "../metrics/cancellations";
 import { db, schema } from "../db/client";
 import { computeMetrics } from "../metrics/compute";
 import type { AppEnv } from "../env";
@@ -87,6 +89,13 @@ export const metricsRoutes = new Hono<AppEnv>().get("/", requireAdmin(), async (
   .get("/unfilled-risk", requireAdmin(), requireFlag("coverage_forecast"), async (c) => {
     const days = Math.min(60, Math.max(1, Number(c.req.query("days") ?? 21) || 21));
     return c.json(await loadUnfilledRisk(c.env, c.var.user.orgId, days, await providerScope(c)));
+  })
+  .get("/provider-cancellations", requireAdmin(), async (c) => {
+    const today = new Date().toISOString().slice(0, 10);
+    const defaultFrom = new Date(Date.now() - 29 * 86_400_000).toISOString().slice(0, 10);
+    const range = MetricsQuery.parse({ from: c.req.query("from") ?? defaultFrom, to: c.req.query("to") ?? today });
+    if (range.from > range.to || Date.parse(range.to) - Date.parse(range.from) > 732 * 86_400_000) return c.json({ error: "invalid_range" }, 400);
+    return c.json(await loadProviderCancellations(db(c.env.DB), c.var.user.orgId, range, await providerFilter(c, shifts.providerId)));
   })
   .get("/report-settings", requireManager("settings"), async (c) => c.json(await getReportSettings(db(c.env.DB), c.var.user.orgId)))
   .put("/report-settings", requireManager("settings"), async (c) => {
