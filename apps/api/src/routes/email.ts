@@ -25,8 +25,7 @@ import {
   type PlaceholderValues,
   type RenderedEmail,
   type SendEmailResult,
-  type TemplateStats,
-} from "@scribe-ops/shared";
+  type TemplateStats, dateFormat } from "@scribe-ops/shared";
 import { requireAdmin, requireManager } from "../auth/session";
 import { providerFilter } from "../auth/scope";
 import { db, newId, nowIso, schema } from "../db/client";
@@ -139,7 +138,7 @@ export const emailRoutes = new Hono<AppEnv>()
     const input = EmailSettingsInput.parse(await c.req.json());
     if (input.bookingStartTime >= input.bookingEndTime) return c.json({ error: "booking_hours_invalid" }, 400);
     try {
-      new Intl.DateTimeFormat("en-US", { timeZone: input.bookingTimezone });
+      dateFormat("en-US", { timeZone: input.bookingTimezone });
     } catch {
       return c.json({ error: "timezone_invalid" }, 400);
     }

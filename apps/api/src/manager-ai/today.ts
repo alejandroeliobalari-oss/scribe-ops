@@ -4,7 +4,7 @@
  * and mentions, for the Divisions the manager looks after. Computed on each visit, no new tables.
  */
 import { and, desc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
-import { unusualSentence, type StaleItem, type TodayApproval, type TodayRow, type TodayView, type UnusualAlertView, type MentionView, type StartPage } from "@scribe-ops/shared";
+import { unusualSentence, type StaleItem, type TodayApproval, type TodayRow, type TodayView, type UnusualAlertView, type MentionView, type StartPage, dateFormat } from "@scribe-ops/shared";
 import { schema, type DB } from "../db/client";
 import { dateIn, ORG_TIMEZONE } from "../assistant/util";
 import { shiftWhen } from "../activity/record";
@@ -16,7 +16,7 @@ import { notSnoozed } from "../follow-up/snoozes";
 
 const { shifts, scribes, providers, sites, users } = schema;
 
-const time = (iso: string, tz = ORG_TIMEZONE) => new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }).format(new Date(iso));
+const time = (iso: string, tz = ORG_TIMEZONE) => dateFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 
 export async function approvalCounts(d: DB, v: Viewer, now: Date): Promise<TodayApproval[]> {
   const senior = v.divisionIds === null;
@@ -200,7 +200,7 @@ export async function buildToday(d: DB, viewer: Viewer, now: Date, divisionId?: 
         return { id: m.shiftId, title: m.scribeName, detail: `${i.provider} · started ${time(m.startsAt, i.tz ?? ORG_TIMEZONE)}`, link: `/?shift=${m.shiftId}` };
       });
   }
-  const dateLabel = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" }).format(new Date(`${today}T12:00:00Z`));
+  const dateLabel = dateFormat("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" }).format(new Date(`${today}T12:00:00Z`));
   return {
     date: today,
     dateLabel,

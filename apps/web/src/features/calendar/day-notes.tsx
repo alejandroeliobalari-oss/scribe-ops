@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { NotebookPen, StickyNote, Trash2 } from "lucide-react";
-import { checkPatientInfo, DAY_NOTE_MAX, OPS_LOG_MAX, type DayNoteView, type DayNotesResult } from "@scribe-ops/shared";
+import { checkPatientInfo, DAY_NOTE_MAX, OPS_LOG_MAX, type DayNoteView, type DayNotesResult, dateFormat } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
@@ -167,7 +167,7 @@ function NoteEditor({ day, divisionId, title, note, canWrite, readOnlyHint }: { 
   );
 }
 
-const timeOf = (iso: string) => new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" }).format(new Date(iso));
+const timeOf = (iso: string) => dateFormat("en-US", { hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 
 function OpsLog({ day, division, entries }: { day: string; division: { id: string; name: string; canWrite: boolean }; entries: DayNoteView[] }) {
   const [body, setBody] = useState("");

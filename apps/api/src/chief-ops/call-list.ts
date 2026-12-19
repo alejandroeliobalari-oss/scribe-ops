@@ -4,6 +4,7 @@
  * person to note what happened. Outcomes land on the Shift's history (Activity Log, so Explain
  * this shift tells them) and in call_list_outcomes for the list itself.
  */
+import { dateFormat } from "@scribe-ops/shared";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import type { CallList, CallListEntry, CallOutcomeInput } from "@scribe-ops/shared";
 import { db, newId, schema, type DB } from "../db/client";
@@ -16,8 +17,8 @@ const { shifts, providers, sites, scribes, users, callListOutcomes } = schema;
 /** "Thu, Dec 18, 8:00 AM to 4:00 PM, Dr. Okafor at Central Clinic": friendly enough to text. */
 export function textLabel(s: { startsAt: string; endsAt: string; timezone: string | null; providerName: string; siteName: string }): string {
   const tz = s.timezone || ORG_TIMEZONE;
-  const day = new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric" }).format(new Date(s.startsAt));
-  const t = (iso: string) => new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }).format(new Date(iso));
+  const day = dateFormat("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric" }).format(new Date(s.startsAt));
+  const t = (iso: string) => dateFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }).format(new Date(iso));
   return `${day}, ${t(s.startsAt)} to ${t(s.endsAt)}, ${s.providerName} at ${s.siteName}`;
 }
 

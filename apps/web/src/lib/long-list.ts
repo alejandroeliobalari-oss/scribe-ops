@@ -66,3 +66,31 @@ export function useWindowedRows(ref: RefObject<HTMLElement | null>, count: numbe
   const start = Math.min(range.start, end);
   return { on, start, end, padTop: start * height.current, padBottom: Math.max(0, count - end) * height.current };
 }
+
+/** Rows of a long block list (cards, not a table) drawn at first; more follow as you scroll. */
+export const REVEAL_STEP = 40;
+
+/**
+ * For long lists of heavy rows (Open Shifts, Tasks): draw the first `step` rows, then the next
+ * batch each time the end of the list comes within a screen of view, so the page shows at once
+ * instead of drawing hundreds of rows first (docs/performance.md). Everything is drawn before
+ * printing. Put `sentinel` right after the list; it also offers "Show all".
+ */
+export function useRevealMore(count: number, step = REVEAL_STEP) {
+  const [shown, setShown] = useState(step);
+  const ref = useRef<HTMLDivElement | null>(null);
+  const more = shown < count;
+  useLayoutEffect(() => {
+    const all = () => setShown(Number.MAX_SAFE_INTEGER);
+    window.addEventListener("beforeprint", all);
+    return () => window.removeEventListener("beforeprint", all);
+  }, []);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!more || !el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && setShown((n) => n + step), { rootMargin: "100% 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [more, step, shown]);
+  return { shown: Math.min(shown, count), more, ref, showAll: () => setShown(Number.MAX_SAFE_INTEGER) };
+}

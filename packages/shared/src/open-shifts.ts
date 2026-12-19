@@ -7,6 +7,7 @@ import { describeIncentive, FillMode, formatIncentive, RequestStatus } from "./d
 import { ShiftWarning } from "./activity";
 import { OpenReason } from "./shift-tools";
 import { ForYou } from "./portal-round3";
+import { dateFormat } from "./intl";
 
 const id = z.string().min(1);
 
@@ -168,7 +169,7 @@ export const FILL_MODE_HINT: Record<FillMode, string> = {
 export function localDate(iso: string | Date, timeZone: string): string {
   const d = typeof iso === "string" ? new Date(iso) : iso;
   // en-CA formats as YYYY-MM-DD.
-  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+  return dateFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 }
 
 /** A Drop Request is a same-day call-out when it is made on the Shift's own day (site time) or later. */
@@ -178,13 +179,13 @@ export function isSameDayCallOut(shiftStartsAt: string, now: Date, timeZone: str
 
 /** "Mon, Jan 4" */
 export function formatShiftDay(iso: string, timeZone: string): string {
-  return new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short", month: "short", day: "numeric" }).format(new Date(iso));
+  return dateFormat("en-US", { timeZone, weekday: "short", month: "short", day: "numeric" }).format(new Date(iso));
 }
 
 /** "8:00 AM" */
 export function formatShiftTime(iso: string, timeZone: string): string {
   // Some ICU versions put a narrow no-break space before AM/PM; keep plain spaces for chat apps.
-  return new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\s/g, " ");
+  return dateFormat("en-US", { timeZone, hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\s/g, " ");
 }
 
 /** "Mon, Jan 4 · 8:00 AM – 5:00 PM" */

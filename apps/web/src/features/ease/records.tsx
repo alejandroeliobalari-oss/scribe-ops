@@ -11,6 +11,7 @@ import { useToast } from "@/components/toast";
 import { cn } from "@/lib/utils";
 import { formatDate, formatTime } from "@/lib/format";
 import { addRecord, isRecordPinned, recordKey, setCurrentRecord, togglePinnedRecord, useNavPrefs, type RecordKind, type RecordRef } from "@/layouts/nav-prefs";
+import { dateFormat } from "@scribe-ops/shared";
 
 export const RECORD_ICON: Record<RecordKind, LucideIcon> = { scribe: Users, provider: Stethoscope, shift: CalendarDays, client: Hospital };
 export const RECORD_KIND_LABEL: Record<RecordKind, string> = { scribe: "Scribe", provider: "Provider", shift: "Shift", client: "Client" };
@@ -125,5 +126,5 @@ export function shiftRecord(s: { id: string; startsAt: string; providerName: str
 
 /** The YYYY-MM-DD a moment falls on in a time zone. */
 function dateIn(iso: string, timeZone: string): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
+  return dateFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
 }

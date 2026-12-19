@@ -342,8 +342,30 @@ const fmtHours = (h: number) => (Number.isInteger(h) ? String(h) : h.toFixed(1))
 
 /** The Sunday on or before the date (overtime weeks run Sunday to Saturday). */
 export function sundayOf(date: string): string {
-  return addDays(date, -weekdayOf(date));
+  // Remembered: warnings and ranking ask for the same few dates thousands of times (docs/performance.md).
+  let sunday = sundays.get(date);
+  if (sunday === undefined) {
+    sunday = addDays(date, -weekdayOf(date));
+    if (sundays.size > 5000) sundays.clear();
+    sundays.set(date, sunday);
+  }
+  return sunday;
 }
+const sundays = new Map<string, string>();
+
+/**
+ * A Shift's local start date, remembered per Shift object: ranking checks every Scribe's other
+ * Shifts against every gap, so the same objects come back thousands of times (docs/performance.md).
+ */
+export function shiftDay(s: { startsAt: string; timezone: string }): string {
+  let day = shiftDays.get(s);
+  if (day === undefined) {
+    day = zonedParts(s.startsAt, s.timezone).date;
+    shiftDays.set(s, day);
+  }
+  return day;
+}
+const shiftDays = new WeakMap<object, string>();
 
 /** Warnings for giving `candidate` to a Scribe. Pure: callers load the rows. */
 export function shiftWarnings(input: WarningInput): ShiftWarning[] {
@@ -368,7 +390,7 @@ export function shiftWarnings(input: WarningInput): ShiftWarning[] {
   if (input.lastDayAvailable && day > input.lastDayAvailable)
     out.push({ kind: "after_last_day", message: `After their last day available (${input.lastDayAvailable})` });
 
-  const dayOf = (s: WarningShift) => zonedParts(s.startsAt, s.timezone).date;
+  const dayOf = shiftDay;
   const week = sundayOf(day);
   const weekHours = others.filter((s) => sundayOf(dayOf(s)) === week).reduce((a, s) => a + hours(s), 0) + hours(candidate);
   if (weekHours > limits.weeklyHoursLimit)

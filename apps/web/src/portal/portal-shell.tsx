@@ -11,6 +11,7 @@
  */
 import { Suspense, useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import { prefetchProps } from "@/routes/prefetch";
 import { usePageViews } from "@/features/follow-up/usage";
 import { CalendarDays, ChevronDown, CircleUser, Inbox, LogOut, Megaphone, MessageCircle, MessageSquarePlus, UserRound, WifiOff } from "lucide-react";
 import { useChatUnread } from "@/features/chat/api";
@@ -111,6 +112,7 @@ export function PortalShell() {
           key={x.to}
           to={x.to}
           aria-current={active ? "page" : undefined}
+          {...prefetchProps(x.to)}
           className={cn(
             "text-muted-foreground relative flex min-w-0 flex-1 flex-col items-center justify-center font-medium whitespace-nowrap",
             place === "bottom"
@@ -204,6 +206,7 @@ export function PortalShell() {
                 key={s.to}
                 to={s.to}
                 end
+                {...prefetchProps(s.to)}
                 className={({ isActive }) =>
                   cn(
                     "text-muted-foreground flex min-h-9 flex-1 items-center justify-center rounded-sm px-3 text-sm font-medium pointer-coarse:min-h-11",

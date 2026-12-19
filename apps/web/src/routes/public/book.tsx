@@ -4,6 +4,7 @@
  * their work Google account yet. Shows the Admin's free slots and books one. Once booked it says
  * who they'll meet, the time in the visitor's own time zone too, and offers Add to calendar (PUB8).
  */
+import { dateFormat } from "@scribe-ops/shared";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { CalendarCheck, CalendarPlus, Download, Video } from "lucide-react";
@@ -33,15 +34,15 @@ export function BookingPage({ token }: { token: string }) {
   const days = useMemo(() => {
     const out = new Map<string, string[]>();
     if (!booking.data || !tz) return out;
-    const dayFmt = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: tz });
+    const dayFmt = dateFormat("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: tz });
     for (const s of booking.data.slots) {
       const k = dayFmt.format(new Date(s));
       out.set(k, [...(out.get(k) ?? []), s]);
     }
     return out;
   }, [booking.data, tz]);
-  const timeFmt = tz ? new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: tz }) : null;
-  const fullFmt = tz ? new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz, timeZoneName: "short" }) : null;
+  const timeFmt = tz ? dateFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: tz }) : null;
+  const fullFmt = tz ? dateFormat("en-US", { weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz, timeZoneName: "short" }) : null;
 
   const bookError =
     book.error instanceof ApiError
@@ -162,7 +163,7 @@ function icsUrl(startsAt: string, minutes: number, title: string, link: string |
 function Booked({ startsAt, minutes, timezone, host, meetLink }: { startsAt: string; minutes: number; timezone: string; host: string | null; meetLink: string | null }) {
   const at = new Date(startsAt);
   const fmt = (tz: string) =>
-    new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz, timeZoneName: "short" }).format(at);
+    dateFormat("en-US", { weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz, timeZoneName: "short" }).format(at);
   const mine = visitorZone();
   const differs = !!mine && fmt(mine) !== fmt(timezone);
   const title = host ? `Intro meeting with ${host}` : "Intro meeting";

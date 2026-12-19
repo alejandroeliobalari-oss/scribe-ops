@@ -1,4 +1,5 @@
 /** Booking Link slot maths. Pure functions, no I/O. */
+import { dateFormat } from "@scribe-ops/shared";
 import type { EmailSettingsInput } from "@scribe-ops/shared";
 
 type Availability = Pick<
@@ -14,7 +15,7 @@ export interface Interval {
 /** Offset (ms) of a time zone from UTC at an instant: local wall time minus UTC. */
 export function tzOffsetMs(ms: number, timeZone: string): number {
   const p = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", {
+    dateFormat("en-US", {
       timeZone,
       hourCycle: "h23",
       year: "numeric",
@@ -43,7 +44,7 @@ export function zonedTimeToUtc(date: string, time: string, timeZone: string): nu
 }
 
 function localDate(ms: number, timeZone: string): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
+  return dateFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
 }
 
 function addDays(date: string, n: number): string {

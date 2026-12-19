@@ -21,7 +21,7 @@ import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } fr
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { ScribeOptions } from "@/features/calendar/parts";
+import { ScribeOptions, useArmedPicker } from "@/features/calendar/parts";
 import { centsToDollars, dollarsToCents } from "@/features/shifts/perks";
 import { patch } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -170,6 +170,8 @@ export function ShiftActions({
   assigning?: boolean;
 }) {
   const [bonusOpen, setBonusOpen] = useState(false);
+  // The "Assign to" list fills in when someone reaches for it (useArmedPicker).
+  const picker = useArmedPicker();
   const why = best ? whyLine(best.name, best.reasons) : null;
   const pickable = (scribes ?? []).filter((x) => x.id !== s.postedByScribeId);
   return (
@@ -231,13 +233,14 @@ export function ShiftActions({
                 className="w-full"
                 value=""
                 disabled={assigning || pickable.length === 0}
+                {...picker.arm}
                 onChange={(e) => {
                   const id = e.target.value;
                   if (id) onAssign(id, pickable.find((x) => x.id === id)?.name ?? "the scribe");
                 }}
               >
                 <NativeSelectOption value="">Choose a scribe</NativeSelectOption>
-                <ScribeOptions scribes={pickable} siteId={s.siteId} />
+                {picker.armed && <ScribeOptions scribes={pickable} siteId={s.siteId} />}
               </NativeSelect>
             </div>
           )}

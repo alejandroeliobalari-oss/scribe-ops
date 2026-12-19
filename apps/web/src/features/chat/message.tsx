@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { ShiftCard } from "./shift-card";
 import { useChatActions } from "./api";
 import { Avatar } from "./dialogs";
+import { dateFormat } from "@scribe-ops/shared";
 
 /** Text with web links made tappable; everything else stays plain text. */
 export function MessageText({ text, className }: { text: string; className?: string }) {
@@ -29,7 +30,7 @@ export function MessageText({ text, className }: { text: string; className?: str
 }
 
 export function timeOf(locale: string, iso: string): string {
-  return new Intl.DateTimeFormat(intlLocale(locale as "en" | "es"), { hour: "numeric", minute: "2-digit" }).format(new Date(iso));
+  return dateFormat(intlLocale(locale as "en" | "es"), { hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 }
 
 export function Message({

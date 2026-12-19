@@ -6,6 +6,7 @@
 import { z } from "zod";
 import { patientSafe } from "./patient-info";
 import { sundayOf } from "./activity";
+import { dateFormat } from "./intl";
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD");
 
@@ -410,7 +411,7 @@ export const TIMESHEET_COLUMNS = [
 /** "HH:MM" in the Site's timezone. */
 export function clockTime(iso: string | null, tz: string): string {
   if (!iso) return "";
-  return new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
+  return dateFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
 }
 
 export function timesheetRows(lines: readonly TimesheetLine[]): (string | number)[][] {

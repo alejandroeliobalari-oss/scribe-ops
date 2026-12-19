@@ -3,6 +3,7 @@
  * Scribe to confirm or update their Last Day Available. Replies come back through the inbox
  * reader as lda_update Suggestions.
  */
+import { dateFormat } from "@scribe-ops/shared";
 import { and, desc, eq } from "drizzle-orm";
 import type { LdaRequestDue } from "@scribe-ops/shared";
 import { getGoogleAccessToken, GoogleNotConnectedError } from "../google/token";
@@ -67,7 +68,7 @@ async function template(env: Bindings, orgId: string) {
 
 function formatLda(lda: string | null): string {
   if (!lda) return "no last day on file";
-  return new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }).format(
+  return dateFormat("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }).format(
     new Date(`${lda}T00:00:00Z`),
   );
 }

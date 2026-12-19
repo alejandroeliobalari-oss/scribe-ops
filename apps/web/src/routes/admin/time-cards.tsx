@@ -16,8 +16,7 @@ import {
   TIME_CARD_STATUS_LABEL,
   type PayPeriodCutoff,
   type TimeCardCorrectionView,
-  type TimeCardSettings,
-} from "@scribe-ops/shared";
+  type TimeCardSettings, dateFormat } from "@scribe-ops/shared";
 import { addDays } from "@scribe-ops/shared";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { NoPatientInfo } from "@/components/no-patient-info";
@@ -38,7 +37,7 @@ import { patientInfoMessage } from "@/lib/patient-info";
 
 type Filter = "pending" | "decided" | "all";
 const day = (d: string) => formatDay(d, { weekday: "short", month: "short", day: "numeric" });
-const hm = (t: string) => new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).format(new Date(`2000-01-01T${t}:00Z`));
+const hm = (t: string) => dateFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).format(new Date(`2000-01-01T${t}:00Z`));
 const fmtH = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0$/, ""));
 
 export function TimeCardsPage() {

@@ -27,7 +27,7 @@ import {
   ShieldAlert,
   SquarePen,
 } from "lucide-react";
-import { checkPatientInfo, type ChatChannelView, type ChatMessageView } from "@scribe-ops/shared";
+import { checkPatientInfo, type ChatChannelView, type ChatMessageView, dateFormat } from "@scribe-ops/shared";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { NoPatientInfo } from "@/components/no-patient-info";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -124,7 +124,7 @@ function shortWhen(locale: "en" | "es", iso: string): string {
   const d = new Date(iso);
   const today = new Date();
   if (d.toDateString() === today.toDateString()) return timeOf(locale, iso);
-  return new Intl.DateTimeFormat(intlLocale(locale), { month: "short", day: "numeric" }).format(d);
+  return dateFormat(intlLocale(locale), { month: "short", day: "numeric" }).format(d);
 }
 
 function channelName(t: ReturnType<typeof useT>, c: ChatChannelView): string {

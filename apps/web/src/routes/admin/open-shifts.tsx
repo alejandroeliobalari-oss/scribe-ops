@@ -8,6 +8,8 @@
  * Issue #60 (Ale, 2026-12-19): no longer its own page. It is the "Open shifts" tab on Coverage
  * (/coverage#open-shifts); /open-shifts redirects there, keeping ?announce= links working.
  */
+import { useRevealMore } from "@/lib/long-list";
+import { RevealMore } from "@/components/reveal-more";
 import { ChangedMark, ChangedProvider, ChangesSince } from "@/features/follow-up/changes";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useLocation, useSearchParams } from "react-router";
@@ -81,6 +83,7 @@ function OpenShifts() {
   const shifts = useMemo(() => keepRecent(live, seen.current, recent.recent), [live, recent.recent]);
   // A send-later reminder links here with ?announce=ids (workstream 6).
   const openIds = useMemo(() => live.map((s) => s.id), [live]);
+  const reveal = useRevealMore(shifts.length);
   useAnnounceFromLink(openIds, setSelected, () => setComposing(true));
   const byShift = useMemo(() => {
     const m = new Map<string, ShiftRequestView[]>();
@@ -203,7 +206,7 @@ function OpenShifts() {
                 Shifts show up here when they have no scribe, or when a scribe posts one for pickup.
               </EmptyState>
             )}
-            {shifts.map((s) => {
+            {shifts.slice(0, reveal.shown).map((s) => {
               const r = recent.recent.get(s.id);
               if (r) return <AssignedRow key={s.id} a={r} label={formatShiftWhen(s)} onUndo={() => recent.undo(r)} />;
               return (
@@ -226,6 +229,7 @@ function OpenShifts() {
                 />
               );
             })}
+            <RevealMore reveal={reveal} total={shifts.length} noun="open shifts" />
           </CardContent>
         </Card>
       </section>
