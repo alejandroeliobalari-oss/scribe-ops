@@ -3,7 +3,7 @@
  * the command bar (optionally in "View as" mode), notification settings, the shortcuts sheet,
  * the manager tour and the "Customize menu" dialog.
  */
-export type ShellOverlay = "palette" | "view-as" | "notification-settings" | "shortcuts" | "tour" | "customize-nav" | "account";
+export type ShellOverlay = "palette" | "view-as" | "notification-settings" | "shortcuts" | "tour" | "customize-nav" | "account" | "report-problem";
 
 const EVENT = "roster:shell-open";
 

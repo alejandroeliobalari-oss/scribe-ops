@@ -46,5 +46,8 @@ export * from "./task-rules";
 export * from "./client-portal";
 export * from "./cancellations";
 export * from "./email-rules";
+export * from "./ease";
+export * from "./client-success";
+export * from "./chief-ops";
 export * from "./follow-up";
 export * from "./portal-round3";

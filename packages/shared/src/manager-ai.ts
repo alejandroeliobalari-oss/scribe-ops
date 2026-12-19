@@ -67,7 +67,11 @@ export interface StaleItem {
 // Today page (MET1)
 
 export const START_PAGES = ["calendar", "today"] as const;
-export const StartPage = z.enum(START_PAGES);
+/**
+ * The page Roster opens on: any admin nav item id (EVE10, docs/adr/0043), e.g. "today",
+ * "calendar", "coverage" or "tasks". The web app ignores ids the person can't open.
+ */
+export const StartPage = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/, "Pick a page from the menu.");
 export type StartPage = z.infer<typeof StartPage>;
 
 export interface TodayRow {

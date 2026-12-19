@@ -22,7 +22,7 @@ async function addClient(page: Page, name: string, sites: string[], divisions: s
 test("clients wall scribes off from each other and give each client a home chat", async ({ page }) => {
   await signIn(page, ADMIN);
   try {
-    await page.goto("/clients");
+    await page.goto("/clients#setup");
     await expect(page.getByText("No clients yet")).toBeVisible();
     await addClient(page, "University of Miami", ["North Clinic", "Central Hospital ED"], ["North"]);
     await addClient(page, "Jackson Health", ["East Urgent Care"], ["South"]);

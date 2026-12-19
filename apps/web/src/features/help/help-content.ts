@@ -41,6 +41,8 @@ export const HELP: Record<string, HelpTopic> = {
       { q: "Can Roster open on this page?", a: "Yes. Open your name at the bottom of the menu, then choose Start on: Today." },
       { q: "Can I change which cards show?", a: "Press Customize to hide sections and cards, or change the order of the cards. It's saved on this device." },
       { q: "How do I ask a question about the schedule?", a: "Press Ctrl K (or the search icon) and type it, for example “who works tomorrow at Northside?”." },
+      { q: "What is Tomorrow's risk check?", a: "Tomorrow's shifts that could go wrong: still open, not confirmed, a new scribe, a provider's first day, a training shift or overtime. Each Chief Scribe also gets it as a notification at 3 PM when anything is on it." },
+      { q: "Who is on call tonight?", a: "The On call card shows each division's on-call chief, with Text. Change the rota on Coverage, On call." },
     ],
   },
   "/open-shifts": {
@@ -77,15 +79,23 @@ export const HELP: Record<string, HelpTopic> = {
     title: "Coverage",
     summary: "Fill every shift that still needs a scribe in the dates you choose, and decide call-outs and shift swaps.",
     points: [
-      { q: "Who are the scribes who want more hours?", a: "Scribes who turned on I want more hours in the portal. They are listed on Gaps with this week's hours, and Smart assign puts them first unless it would mean overtime." },
+      { q: "Who are the scribes who want more hours?", a: "Scribes who turned on I want more hours in the portal. They are listed on Gaps with this week's hours, and Smart assign puts them first unless that would put them into overtime." },
       { q: "What does the Changed mark mean?", a: "Someone else changed it since you last opened this page. The line under the title counts the changes; press Show for the list and tap one to jump to it. Your own changes are never marked." },
       { q: "How do I find someone?", a: "Use Smart assign: it ranks eligible scribes by training, hours, standby and distance. You still choose." },
       { q: "What happens when I approve a call-out?", a: "That day's shifts are posted for cover and the right scribes are told." },
       { q: "What is standby?", a: "Days a scribe said they can be called in at short notice. They're ranked first for same-day gaps." },
       { q: "Can I fill several at once?", a: "Tick the gaps that have a suggested scribe and press Review. You see every assignment before anything is saved, and each row has Undo for a few seconds." },
       { q: "Where did Planning go?", a: "Planning moved here from the Calendar: schedule health, departures and suggested regular schedules." },
+      { q: "How does the call list work?", a: "Press Call list on a call-out or an open shift. Scribes are in Smart assign order with Call and Text buttons. After each call, tap what happened (no answer, left message, declined, said yes). It's saved on the shift's history, so the next chief sees who was already called." },
+      { q: "Who is on call tonight?", a: "Open the On call tab. Pick a chief for each division and day, then Repeat this week to copy it forward. Outside office hours, call-outs and urgent notices go to the on-call chief first; the division's other chiefs get a quiet copy, and an urgent one if a call-out is still waiting after 15 minutes (Settings, Filling shifts)." },
+      { q: "What happens on my day off?", a: "On the On call tab, name your backup and mark your days off. Approved time off on your own scribe record counts too. On those days your backup gets your call-outs, requests and notifications and sees your divisions, without you setting anything up that morning." },
+      { q: "What is Not confirmed yet?", a: "Shifts in the next 2 days the scribe hasn't confirmed in the portal. Scribes are asked to confirm the next 7 days of shifts. Call or text them from the row." },
     ],
-    terms: [{ term: "Do-not-pair", meaning: "A scribe and provider who shouldn't work together. Assigning them shows a warning." }],
+    terms: [
+      { term: "Do-not-pair", meaning: "A scribe and provider who shouldn't work together. Assigning them shows a warning." },
+      { term: "On-call chief", meaning: "The chief who answers a division's call-outs and urgent notices outside office hours." },
+      { term: "Shift confirmation", meaning: "A scribe saying in Roster that they'll be at an upcoming shift." },
+    ],
   },
   "/time-off": {
     title: "Time off",
@@ -166,9 +176,18 @@ export const HELP: Record<string, HelpTopic> = {
   },
   "/clients": {
     title: "Clients",
-    summary: "Add and edit the health systems you staff. Each client has its own divisions, and scribes of one client can't see another client's shifts, people or chats.",
+    summary: "How each health system you staff is doing (Overview), and how they're set up (Setup). Open a client for its health, concerns, meetings, new providers and staffing risk.",
     points: [
+      { q: "How is health worked out?", a: "Every client starts at 100 and loses points for coverage under its commitment (95% without one), slow fills, call-outs, providers cancelling at short notice, open or overdue concerns and staffing risks. Green is 80 and up, amber 60 to 79, red under 60. The reasons are listed on the client's page." },
+      { q: "Who gets reminded about concerns and dates?", a: "A concern's owner hears about it the day it goes overdue, then weekly. The Senior Account Manager gets reminders 60 and 14 days before a contract renewal or business review." },
+      { q: "What does a meeting's follow-up do?", a: "It adds a task for the Senior Account Manager, due on the follow-up date." },
+      { q: "What counts as a staffing risk?", a: "A provider with upcoming clinics whom one scribe or none has worked with in the last six months, a regular scribe leaving within 60 days, or a scribe still in training." },
       { q: "Who sees a client?", a: "The Senior Account Manager sees all of them. A Senior Chief Scribe sees the clients assigned to them. A Chief Scribe sees their own divisions." },
+    ],
+    terms: [
+      { term: "Client health", meaning: "A score out of 100 from coverage, fills, call-outs, cancellations, concerns and staffing risk." },
+      { term: "Concern", meaning: "Something the client is unhappy about, with an owner and a due date, until it's resolved." },
+      { term: "New providers", meaning: "Providers the client asked for, from requested to live." },
     ],
   },
   "/business-review": {
@@ -306,6 +325,8 @@ export const HELP: Record<string, HelpTopic> = {
       { q: "Where do I choose my notifications?", a: "Settings, You, My notifications: a phone, email and text switch for every kind, quiet hours and one email a day. Urgent ones like call-outs can't be switched off on your phone." },
       { q: "Who can change settings?", a: "Senior Chief Scribes and the Senior Account Manager. If you're a Chief Scribe, you see the parts for your own divisions." },
       { q: "Why is a switch off?", a: "Anything that emails people or needs a paid service (texts, backups) starts off until you turn it on." },
+      { q: "How do I find a setting?", a: "Type part of its name in Search settings, or press Ctrl K on any page and type it there. Roster opens the right page and marks the setting." },
+      { q: "Where do I report a problem or ask for a change?", a: "Open your name at the bottom of the menu and choose Report a problem or idea. It goes to the change inbox with the page you were on." },
     ],
   },
 };

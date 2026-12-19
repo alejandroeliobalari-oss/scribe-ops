@@ -14,7 +14,7 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
-    id: "2026-12-19.8",
+    id: "2026-12-19.9",
     title: "Scribe portal: shifts for you, more hours, check-out and shout-outs",
     items: [
       { for: "scribes", text: "Pick up opens on For you: shifts with providers and sites you follow, prefer, know or live near come first, each with a short reason. Switch to Soonest any time." },
@@ -23,6 +23,41 @@ export const RELEASES: Release[] = [
       { for: "scribes", text: "Say thanks to a colleague from the Scribes page. It shows on their profile." },
       { for: "managers", text: "Coverage lists scribes who want more hours, and Smart assign puts them first. Reports > Check-out issues counts what scribes flag after shifts." },
       { for: "managers", text: "Scribe profiles show thank-yous from managers and colleagues; hide one that shouldn't be there. Sites have a new Badge note." },
+    ],
+  },
+  {
+    id: "2026-12-19.8",
+    title: "Easier every day",
+    items: [
+      { for: "managers", text: "Rest on a scribe, provider or site name, or tap the small i after it, for their phone, division and next shift." },
+      { for: "managers", text: "Your last 10 scribes, providers, shifts and clients are under Recent in your account menu and the search box. Pin any of them to the top of the menu." },
+      { for: "managers", text: "Search finds settings too: type “idle” or “payday” and jump straight to it." },
+      { for: "managers", text: "Roster can open on any page you like: choose it under Start on in your account menu." },
+      { for: "managers", text: "A half-filled new shift, rule or email rule is kept on this device and offered back next time." },
+      { for: "managers", text: "Report a problem or idea from your account menu, with a screenshot if you like. It goes straight to the change inbox." },
+      { for: "managers", text: "How this works has a question box: ask in your own words and it answers from Roster's help." },
+      { for: "scribes", text: "A half-filled time off request is kept on your phone until you send it." },
+    ],
+  },
+  {
+    id: "2026-12-19.7",
+    title: "Client health and account tools",
+    items: [
+      { for: "managers", text: "Clients > Overview: every client's hours, coverage against its commitment, last six months and open concerns, with a green, amber or red health score. The ones that need you come first." },
+      { for: "managers", text: "Open a client to log concerns with an owner and due date, keep meeting notes (a follow-up date adds a task), track requested providers to live, and see staffing risks." },
+      { for: "managers", text: "Set a client's contract renewal and next business review dates to get reminders 60 and 14 days ahead. Open concerns now show in the business review pack." },
+    ],
+  },
+  {
+    id: "2026-12-19.6",
+    title: "On call, tomorrow's risks and shift confirmations",
+    items: [
+      { for: "managers", text: "Coverage > On call: set who is on call for each division in the evenings and at weekends, then Repeat it. Outside office hours, call-outs and urgent notices go to them first." },
+      { for: "managers", text: "Name a backup for your days off. On a day off, your backup gets your call-outs and requests automatically." },
+      { for: "managers", text: "Tomorrow's risk check on Today, and as a 3 PM notification: open and unconfirmed shifts, new scribes, a provider's first day, training and overtime." },
+      { for: "managers", text: "Call list on call-outs and open shifts: best match first, tap to call or text, one tap for what happened." },
+      { for: "scribes", text: "Confirm your shifts for the coming week on My schedule, or with Confirm all on the reminder." },
+      { for: "scribes", text: "Calling out after hours? You'll see the chief on call, with a button to text them." },
     ],
   },
   {

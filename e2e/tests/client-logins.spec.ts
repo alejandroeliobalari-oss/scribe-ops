@@ -12,7 +12,7 @@ const CLIENT = "practice.manager@um-health.test";
 test("a client login sees only its own client's metrics", async ({ page }) => {
   await signIn(page, ADMIN);
   try {
-    await page.goto("/clients");
+    await page.goto("/clients#setup");
     await page.getByRole("button", { name: "Add client" }).click();
     await page.getByLabel("Client name").fill("University of Miami");
     await page.getByRole("checkbox", { name: "North Clinic", exact: true }).check();

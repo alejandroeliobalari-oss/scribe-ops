@@ -589,6 +589,21 @@ A "when this happens, do that" rule set up in Settings, e.g. "When a scribe goes
 **Client**:
 A university or health system (e.g. University of Miami) with its Sites, its Divisions and their Providers. A Site and a Division each belong to one Client at most. Scribes of different Clients never see each other: the Client Wall (docs/adr/0035). Also used for the Business Review and Coverage Commitments.
 
+**Client Health**:
+A score out of 100 for each Client, worked out from coverage against its Coverage Commitment, time to fill, call-outs, short-notice Provider cancellations, open Client Concerns and Staffing Risk. Green (80 and up), amber (60 to 79) or red, with the reasons listed. The weights are in packages/shared/src/client-success.ts (docs/adr/0045).
+
+**Client Concern**:
+Something a Client is unhappy about, logged with an owner and a due date and tracked to resolved. A Client login can raise one too; they see only the resolution text the manager shares (docs/adr/0045). Never patient information.
+
+**Client Meeting**:
+Notes from a call, meeting or visit with a Client. A follow-up date adds a Task for the Senior Account Manager.
+
+**Provider Pipeline**:
+The Providers a Client asked for, from Requested through Hiring and Training to Live (linked to the real Provider) or Cancelled, with the days spent in each stage.
+
+**Staffing Risk**:
+For a Client: a Provider with upcoming clinics whom one Scribe or none has worked with, a regular Scribe whose LDA is within 60 days, or a Scribe still In Training.
+
 **Client Wall**:
 The rule that a Scribe only sees Open Shifts, Scribes, chats and direct messages of their own Clients. A Scribe's Clients come from their Home Divisions, the Sites they're trained for and the Providers they're assigned to; a Site with no Client stays open to everyone (docs/adr/0035).
 _Avoid_: Tenant, site isolation
@@ -636,6 +651,28 @@ The record of when each background job last ran. A job that misses its run alert
 **Free-Plan Limits**:
 Cloudflare's and Gmail's daily caps (database reads and writes, Worker requests, emails sent). Roster warns at 80%.
 
+**Office Hours**:
+The hours, in the organization's time zone, when every Chief Scribe hears urgent notices at once (Mon to Fri, 8 AM to 5 PM unless changed in Settings). Outside them the On-call Chief hears first (docs/adr/0047).
+
+**On-call Chief**:
+The manager who answers a Division's Call-outs and urgent notices outside Office Hours on a given evening, night or weekend day. Set on the On-call Rota. Not Standby, which is Scribes free to be called in (docs/adr/0047).
+_Avoid_: Duty manager, standby chief
+
+**On-call Rota**:
+Who is the On-call Chief for each Division on each date; a date covers that evening and the night after. Coverage, On call.
+
+**Backup**:
+The manager who covers a Chief Scribe automatically on their days off (a marked day off, or approved time off on their own scribe record): notifications, Call-outs, requests and the chief's Divisions. Cover When Away for set dates still works alongside it (docs/adr/0047).
+
+**Risk Check**:
+Tomorrow's Shifts that could go wrong (still open, not confirmed, a new Scribe, a Provider's first day, a Training Shift, overtime), on Today and as a 3 PM notification to each Chief Scribe.
+
+**Call List**:
+For an open or called-out Shift, the Smart Assign order with each Scribe's phone, and one tap per call for what happened (no answer, left message, declined, said yes), saved on the Shift's history.
+
+**Shift Confirmation**:
+A Scribe saying in Roster that they'll be at an upcoming Shift. It lapses if the Shift goes to someone else. Unconfirmed Shifts close at hand show on Coverage and in the Risk Check (docs/adr/0047).
+
 ## Relationships
 
 - A **Site** has many **Providers**; a **Provider** may work at several **Sites**
@@ -647,3 +684,4 @@ Cloudflare's and Gmail's daily caps (database reads and writes, Worker requests,
 - A **Client** groups **Sites** and **Divisions**; a **Division** groups the **Client**'s **Providers**; a **Scribe** is assigned to one or more **Providers**, possibly across **Divisions**
 - A **Scribe** belongs to the **Clients** of their **Home Divisions**, trained **Sites** and assigned **Providers**, and only meets **Scribes** of those **Clients**
 - A **Business Review** and a **Coverage Commitment** can cover a **Client**
+- A **Client** has **Client Concerns**, **Client Meetings**, a **Provider Pipeline** and **Staffing Risks**, which together with its coverage make its **Client Health**

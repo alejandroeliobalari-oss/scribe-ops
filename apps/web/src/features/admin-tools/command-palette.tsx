@@ -13,7 +13,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import {
-  ArrowRight, Building2, CalendarDays, CalendarPlus, CheckSquare, Clock, Eye, MessageCircle, MessageCircleQuestion, Moon, Pin, PinOff, Plus, Search, Stethoscope, Sun, UserRoundCog, Users, type LucideIcon,
+  ArrowRight, Building2, CalendarDays, CalendarPlus, CheckSquare, Clock, Eye, MessageCircle, MessageCircleQuestion, MessageSquareWarning, Moon, Pin, PinOff, Plus, Search, Settings, Stethoscope, Sun, UserRoundCog, Users, type LucideIcon,
 } from "lucide-react";
 import { matchRank, normalizeSearch, seesAllDivisions, type AskAnswer, type SearchHit, type SearchKind } from "@scribe-ops/shared";
 import { Dialog, isDialogOpen } from "@/components/ui/dialog";
@@ -25,7 +25,10 @@ import { useFlag } from "@/lib/flags";
 import { isDark, setTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { isNavActive, navFor } from "@/routes/nav";
-import { togglePinned, useNavPrefs } from "@/layouts/nav-prefs";
+import { isRecordPinned, recordKey, togglePinned, togglePinnedRecord, useCurrentRecord, useNavPrefs } from "@/layouts/nav-prefs";
+import { openShell } from "@/layouts/shell-events";
+import { RECORD_ICON, RECORD_KIND_LABEL } from "@/features/ease/records";
+import { SETTINGS_INDEX, searchSettings, settingsHref } from "@/features/settings/settings-index";
 import { searchRoster, startViewAs, useViewAsTargets } from "./api";
 import { CoverDialog } from "./cover-when-away";
 
@@ -190,6 +193,7 @@ export function CommandPalette({
   const { groups, settings } = navFor(me.permissions, me.flags ?? {});
   const pages = [...groups.flatMap((g) => g.items), ...(settings ? [settings] : [])];
   const here = pages.find((p) => isNavActive(p, location.pathname, location.search));
+  const current = useCurrentRecord();
 
   const runAsk = (question: string) => {
     setAnswer(null);
@@ -223,13 +227,31 @@ export function CommandPalette({
       .filter((p) => !query || matchRank(p.label, query) !== null)
       .map((p) => ({ id: `page-${p.id}`, group: "Go to", label: p.label, mark: true, icon: p.icon, run: () => go(p.to + (p.to.includes("?") ? "" : (prefs.filters[p.to] ?? ""))) }));
 
-    // NAV7: the last places visited, when nothing is typed.
+    // EVE4: the last 10 scribes, providers, shifts and clients opened; then NAV7's last pages.
+    const recordItems: Item[] = query
+      ? []
+      : prefs.records
+          .filter((r) => !current || recordKey(r) !== recordKey(current))
+          .map((r) => ({ id: `rec-${recordKey(r)}`, group: "Recent", label: r.title, detail: RECORD_KIND_LABEL[r.kind], icon: RECORD_ICON[r.kind], run: () => go(r.to) }));
     const recent: Item[] = query
       ? []
-      : prefs.recents
-          .filter((r) => r.to !== location.pathname)
-          .slice(0, 5)
-          .map((r) => ({ id: `recent-${r.to}`, group: "Recent", label: r.title, detail: pages.find((p) => r.to !== p.to && r.to.startsWith(`${p.to}/`))?.label ?? null, icon: Clock, run: () => go(r.to) }));
+      : [
+          ...recordItems,
+          ...prefs.recents
+            .filter((r) => r.to !== location.pathname && !/^\/scribes\/./.test(r.to))
+            .slice(0, recordItems.length ? 3 : 5)
+            .map((r) => ({ id: `recent-${r.to}`, group: "Recent pages", label: r.title, detail: pages.find((p) => r.to !== p.to && r.to.startsWith(`${p.to}/`))?.label ?? null, icon: Clock, run: () => go(r.to) })),
+        ];
+
+    // EVE6: settings by name, from any page; opens the page and marks the setting.
+    const settingItems: Item[] =
+      query.length >= 2
+        ? searchSettings(
+            SETTINGS_INDEX.filter((p) => !p.perm || me.permissions.includes(p.perm)),
+            query,
+            4,
+          ).map((h) => ({ id: `set-${h.page.id}-${h.term ?? ""}`, group: "Settings", label: h.term ?? `${h.page.label} settings`, mark: true, detail: h.term ? `Settings, ${h.page.label}` : null, icon: Settings, run: () => go(settingsHref(h.page.id, h.term)) }))
+        : [];
 
     // SHL9: actions on what was found.
     const found: Item[] = [];
@@ -268,6 +290,18 @@ export function CommandPalette({
             },
           ]
         : []),
+      ...(current
+        ? [
+            {
+              id: "pin-record",
+              group: "Actions",
+              label: isRecordPinned(prefs, current) ? `Unpin ${current.title} from the menu` : `Pin ${current.title} to the top of the menu`,
+              icon: isRecordPinned(prefs, current) ? PinOff : Pin,
+              run: () => (close(), togglePinnedRecord(current)),
+            },
+          ]
+        : []),
+      { id: "report", group: "Actions", label: "Report a problem or idea", icon: MessageSquareWarning, run: () => (close(), setTimeout(() => openShell("report-problem"), 0)) },
       { id: "theme", group: "Actions", label: isDark() ? "Switch to the light theme" : "Switch to the dark theme", icon: isDark() ? Sun : Moon, run: () => (close(), setTheme(isDark() ? "light" : "dark")) },
       ...(viewAsOn ? [{ id: "view-as", group: "Actions", label: "View Roster as someone else…", icon: Eye, run: () => (setMode("view-as"), setQ(""), setActive(0)) }] : []),
       ...(coverOn ? [{ id: "cover", group: "Actions", label: "Cover while I'm away…", icon: UserRoundCog, run: () => (close(), setCover(true)) }] : []),
@@ -275,10 +309,10 @@ export function CommandPalette({
 
     // A question first; then what was found and what to do with it; then pages; then everything else.
     return query
-      ? [...typed, ...extraItems.filter((a) => a.id.startsWith("ai")), ...found, ...hitActions, ...pageItems.slice(0, 5), ...general, ...extraItems.filter((a) => !a.id.startsWith("ai"))]
+      ? [...typed, ...extraItems.filter((a) => a.id.startsWith("ai")), ...found, ...hitActions, ...pageItems.slice(0, 5), ...settingItems, ...general, ...extraItems.filter((a) => !a.id.startsWith("ai"))]
       : [...recent, ...pageItems, ...general, ...extraItems];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, targets.data, q, hits, me.permissions, extras, viewAsOn, coverOn, prefs, people.data, location.pathname, here]);
+  }, [mode, targets.data, q, hits, me.permissions, extras, viewAsOn, coverOn, prefs, people.data, location.pathname, here, current]);
 
   useEffect(() => setActive(0), [items.length, mode]);
   useEffect(() => {

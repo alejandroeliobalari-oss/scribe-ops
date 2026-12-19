@@ -231,8 +231,8 @@ export const Me = z.object({
   viewAsBy: z.object({ userId: id, name: z.string() }).optional(),
   /** Cover when away (ADM6): managers this user is covering for today. */
   coveringFor: z.array(z.object({ userId: id, name: z.string() })).optional(),
-  /** Managers: the page Roster opens on (MET1, docs/adr/0031). */
-  startPage: z.enum(["calendar", "today"]).optional(),
+  /** Managers: the page Roster opens on, a nav item id (MET1, docs/adr/0031; any page since docs/adr/0043). */
+  startPage: z.string().optional(),
   /** Client logins (docs/adr/0036): the Client whose metrics they see. */
   client: z.object({ id, name: z.string() }).optional(),
 });

@@ -16,6 +16,7 @@ import { startViewAs, useViewAsTargets } from "@/features/admin-tools/api";
 import { ContactButtons } from "@/features/directory/people-ui";
 import type { ScribeProfileView } from "@scribe-ops/shared";
 import { PageHeader } from "@/components/placeholder-page";
+import { PinRecordButton, useRememberRecord } from "@/features/ease/records";
 import { ScribePhotoRow } from "@/features/scribe-portal/scribe-photo-row";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { Badge } from "@/components/ui/badge";
@@ -73,6 +74,8 @@ export function ScribeProfilePage() {
 function Profile({ p }: { p: ScribeProfileView }) {
   const history = useChangeRequests("all", { scribeId: p.id });
   const inTraining = !!p.soloFrom && p.soloFrom > todayLocal();
+  const record = { kind: "scribe" as const, id: p.id, title: p.name, to: `/scribes/${p.id}` };
+  useRememberRecord(record);
   const approvers = p.divisionChiefs.length ? p.divisionChiefs.map((c) => c.name).join(" or ") : "the Senior Chief Scribe";
   return (
     <div className="space-y-4">
@@ -109,6 +112,7 @@ function Profile({ p }: { p: ScribeProfileView }) {
         actions={
           <div className="flex flex-wrap items-center gap-stack">
             <ContactButtons phone={p.phone} name={p.name} />
+            <PinRecordButton record={record} />
             <SeeWhatTheySee scribeId={p.id} name={p.name} />
             <Button asChild variant={p.canEdit ? "default" : "outline"}>
               <Link to={`/scribes?id=${p.id}`}>{p.canEdit ? <><Pencil /> Edit</> : <><Send /> Ask to change</>}</Link>

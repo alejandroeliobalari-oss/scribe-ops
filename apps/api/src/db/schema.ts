@@ -31,7 +31,8 @@ export const users = sqliteTable(
     /** Set when a manager is removed from the team: they can no longer sign in. Rows stay for history. */
     removedAt: text("removed_at"),
     /** Managers: the page Roster opens on, "calendar" or "today" (MET1, docs/adr/0031). Null = calendar. */
-    startPage: text("start_page", { enum: ["calendar", "today"] }),
+    /** The page Roster opens on (EVE10, docs/adr/0043): a nav item id such as "today" or "coverage"; null = Calendar. */
+    startPage: text("start_page"),
     /** Client logins (role "client", docs/adr/0036): the Client whose metrics they see. Null for everyone else; a Client login whose Client was deleted can't sign in. */
     clientId: text("client_id").references((): AnySQLiteColumn => clients.id, { onDelete: "set null" }),
     createdAt: createdAt(),
@@ -2241,6 +2242,9 @@ export const clients = sqliteTable("clients", {
   id: id(),
   orgId: orgId(),
   name: text("name").notNull(),
+  /** Contract renewal and next business review dates (SAM6, docs/adr/0045). No pricing or billing. */
+  renewalOn: text("renewal_on"),
+  nextReviewOn: text("next_review_on"),
   createdAt: createdAt(),
 });
 
@@ -2563,6 +2567,107 @@ export const emailRuleQueue = sqliteTable(
   (t) => [index("email_rule_queue_due_idx").on(t.dueAt), uniqueIndex("email_rule_queue_once").on(t.ruleId, t.shiftId, t.trigger, t.dueAt)],
 );
 
+/**
+ * "Report a problem" (EVE5, docs/adr/0043): a manager's bug report or idea from any page. It is
+ * filed as a GitHub issue in the change inbox when GitHub is reachable, else as a Task. The
+ * optional screenshot stays here (the repository is public), linked from the issue for managers.
+ */
+export const problemReports = sqliteTable(
+  "problem_reports",
+  {
+    id: id(),
+    orgId: orgId(),
+    userId: text("user_id").references(() => users.id, { onDelete: "set null" }),
+    kind: text("kind", { enum: ["bug", "idea"] }).notNull(),
+    text: text("text").notNull(),
+    /** Path and search of the page it was sent from, e.g. "/coverage?from=2026-12-01". */
+    page: text("page").notNull(),
+    /** "Android phone, 390×844, Chrome 131". */
+    device: text("device").notNull(),
+    /** A JPEG data URL, at most ~900 KB; null = none attached. */
+    screenshot: text("screenshot"),
+    issueNumber: integer("issue_number"),
+    issueUrl: text("issue_url"),
+    /** Set when GitHub couldn't be reached and a Task was made instead. */
+    taskId: text("task_id").references(() => tasks.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("problem_reports_org_idx").on(t.orgId, t.createdAt)],
+);
+
+// ---------------------------------------------------------------------------
+// Senior Account Manager tools (ideas round three, workstream 4, docs/adr/0045).
+
+/** A client concern (SAM3): raised by a manager, or by a client login (CLI4, source "client"). No patient information. */
+export const clientConcerns = sqliteTable(
+  "client_concerns",
+  {
+    id: id(),
+    orgId: orgId(),
+    clientId: text("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    details: text("details"),
+    raisedOn: text("raised_on").notNull(),
+    providerId: text("provider_id").references(() => providers.id, { onDelete: "set null" }),
+    ownerId: text("owner_id").references(() => users.id, { onDelete: "set null" }),
+    dueOn: text("due_on"),
+    status: text("status", { enum: ["open", "in_progress", "resolved"] }).notNull().default("open"),
+    resolution: text("resolution"),
+    /** What the client login sees about how it was resolved; null = nothing shared. */
+    sharedResolution: text("shared_resolution"),
+    resolvedOn: text("resolved_on"),
+    source: text("source", { enum: ["manager", "client"] }).notNull().default("manager"),
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("client_concerns_client_idx").on(t.orgId, t.clientId, t.status)],
+);
+
+/** Notes from a call or meeting with a client (SAM4); a follow-up date adds a Task. */
+export const clientMeetings = sqliteTable(
+  "client_meetings",
+  {
+    id: id(),
+    orgId: orgId(),
+    clientId: text("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+    metOn: text("met_on").notNull(),
+    kind: text("kind", { enum: ["meeting", "call", "visit", "email"] }).notNull().default("meeting"),
+    attendees: text("attendees"),
+    notes: text("notes").notNull(),
+    followUpOn: text("follow_up_on"),
+    followUp: text("follow_up"),
+    taskId: text("task_id").references(() => tasks.id, { onDelete: "set null" }),
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("client_meetings_client_idx").on(t.orgId, t.clientId, t.metOn)],
+);
+
+/** A provider a client asked for (SAM5), from request to live; "live" links the real Provider. */
+export const clientPipeline = sqliteTable(
+  "client_pipeline",
+  {
+    id: id(),
+    orgId: orgId(),
+    clientId: text("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+    providerName: text("provider_name").notNull(),
+    specialty: text("specialty"),
+    siteId: text("site_id").references(() => sites.id, { onDelete: "set null" }),
+    divisionId: text("division_id").references(() => divisions.id, { onDelete: "set null" }),
+    wantedFrom: text("wanted_from"),
+    notes: text("notes"),
+    stage: text("stage", { enum: ["requested", "hiring", "training", "live", "cancelled"] }).notNull().default("requested"),
+    /** Stage to the date it was reached. */
+    stageDates: text("stage_dates", { mode: "json" }).$type<Record<string, string>>().notNull().default({}),
+    stageOn: text("stage_on").notNull(),
+    providerId: text("provider_id").references(() => providers.id, { onDelete: "set null" }),
+    source: text("source", { enum: ["manager", "client"] }).notNull().default("manager"),
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("client_pipeline_client_idx").on(t.orgId, t.clientId, t.stage)],
+);
+
 // ---------------------------------------------------------------------------
 // Notifications and follow-up, ideas round three WS3 (docs/adr/0044)
 
@@ -2615,4 +2720,93 @@ export const pageViews = sqliteTable(
     day: text("day").notNull(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.area, t.page, t.day] }), index("page_views_org_day_idx").on(t.orgId, t.day)],
+);
+
+// ---------------------------------------------------------------------------
+// Chief daily operations (round-three ideas WS6, docs/adr/0047).
+
+/** Settings > Filling shifts, "Chief daily operations": office hours, risk check and confirmations. One row per org. */
+export const chiefOpsSettings = sqliteTable("chief_ops_settings", {
+  orgId: text("org_id").primaryKey().references(() => orgs.id),
+  officeStart: text("office_start").notNull().default("08:00"),
+  officeEnd: text("office_end").notNull().default("17:00"),
+  officeDays: text("office_days", { mode: "json" }).$type<number[]>().notNull().default([1, 2, 3, 4, 5]),
+  onCallFirstMinutes: integer("on_call_first_minutes").notNull().default(15),
+  riskCheckOn: integer("risk_check_on", { mode: "boolean" }).notNull().default(true),
+  riskCheckHour: integer("risk_check_hour").notNull().default(15),
+  newScribeShifts: integer("new_scribe_shifts").notNull().default(5),
+  confirmationsOn: integer("confirmations_on", { mode: "boolean" }).notNull().default(true),
+  confirmDaysAhead: integer("confirm_days_ahead").notNull().default(7),
+  unconfirmedWarnDays: integer("unconfirmed_warn_days").notNull().default(2),
+});
+
+/** On-call chief rota (CHF1): who is on call for a Division from that date's office close until the next opening. */
+export const onCallShifts = sqliteTable(
+  "on_call_shifts",
+  {
+    id: id(),
+    orgId: orgId(),
+    date: text("date").notNull(),
+    divisionId: text("division_id").notNull().references(() => divisions.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("on_call_one_per_division").on(t.orgId, t.date, t.divisionId), index("on_call_user_idx").on(t.userId, t.date)],
+);
+
+/** Chief backup on days off (SEN5): while user_id is off, backup_user_id covers them automatically. */
+export const chiefBackups = sqliteTable(
+  "chief_backups",
+  {
+    userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+    orgId: orgId(),
+    backupUserId: text("backup_user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    updatedAt: text("updated_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+  },
+  // Read on every manager request (auth/session.ts): who am I the backup for.
+  (t) => [index("chief_backups_backup_idx").on(t.backupUserId)],
+);
+
+/** A manager's marked day off (SEN5), for managers without a scribe record or time off request. */
+export const managerDaysOff = sqliteTable(
+  "manager_days_off",
+  {
+    id: id(),
+    orgId: orgId(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    date: text("date").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("manager_day_off_uq").on(t.userId, t.date), index("manager_days_off_org_date_idx").on(t.orgId, t.date)],
+);
+
+/** Call-out call list (CHF3): one tap per call, saved on the Shift's history. */
+export const callListOutcomes = sqliteTable(
+  "call_list_outcomes",
+  {
+    id: id(),
+    orgId: orgId(),
+    shiftId: text("shift_id").notNull().references(() => shifts.id, { onDelete: "cascade" }),
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    outcome: text("outcome", { enum: ["no_answer", "left_message", "declined", "said_yes"] }).notNull(),
+    /** Optional short note. Never health details (docs/adr/0004). */
+    note: text("note"),
+    byUserId: text("by_user_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("call_list_shift_idx").on(t.shiftId, t.createdAt)],
+);
+
+/** Shift confirmations (SEC3): the Scribe said they'll be there. Only counts while scribe_id is still on the Shift. */
+export const shiftConfirmations = sqliteTable(
+  "shift_confirmations",
+  {
+    shiftId: text("shift_id").primaryKey().references(() => shifts.id, { onDelete: "cascade" }),
+    orgId: orgId(),
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    via: text("via", { enum: ["portal", "notification"] }).notNull().default("portal"),
+    confirmedAt: text("confirmed_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+  },
+  (t) => [index("shift_confirmations_scribe_idx").on(t.scribeId)],
 );
