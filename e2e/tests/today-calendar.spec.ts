@@ -26,7 +26,10 @@ test.describe("one today (TDY3)", () => {
 test("Today: one sentence, act from a card, customize the cards", async ({ page }) => {
   await signIn(page, ADMIN);
   await page.goto("/today");
-  await expect(page.getByText(/needs you|Nothing needs you right now\./).first()).toBeVisible();
+  // The sentence takes one of three forms: "Nothing needs you right now.", "1 shift is open in the next
+  // 48 hours. Nothing else needs you.", or, with two or more things, "2 call-outs today and 3 requests are
+  // waiting for approval." The last has no "needs you", so match the shape, not the words.
+  await expect(page.locator("p[aria-live=polite]").filter({ hasText: /^(Nothing needs you right now\.|\d+ .+\.)$/ }).first()).toBeVisible();
   // Customize: hide Mentions, then reset.
   await page.getByRole("button", { name: "Customize" }).click();
   const dialog = page.getByRole("dialog", { name: "Customize Today" });
