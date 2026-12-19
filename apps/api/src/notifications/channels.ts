@@ -6,8 +6,8 @@
  * Workers cap outgoing requests and D1 queries per invocation, so notify() sends the first
  * few jobs right away and queues the rest in notification_queue; the 5-minute cron drains it.
  */
-import { and, asc, count, eq, inArray, isNull, lt, sql } from "drizzle-orm";
-import { channelsFor, shiftIdFromOpenKey, SMS_YES_LINE, type NotificationKind, type PushPayload } from "@scribe-ops/shared";
+import { and, asc, count, eq, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { channelsFor, isLockedKind, ORG_TIMEZONE, quietUntil, shiftIdFromOpenKey, SMS_YES_LINE, type NotificationKind, type PushPayload } from "@scribe-ops/shared";
 import { recordOffer } from "../shift-tools/sms-reply";
 import { db, newId, nowIso, schema } from "../db/client";
 import type { Bindings } from "../env";
@@ -20,6 +20,8 @@ export type Channel = "push" | "email" | "sms";
 export interface Job {
   notificationId: string;
   channel: Channel;
+  /** Held until then: quiet hours (EVE8). */
+  notBefore?: string | null;
 }
 
 /** Jobs sent inside the request that raised them; the rest wait for the cron (at most 5 minutes). */
@@ -42,11 +44,22 @@ export async function fanOut(env: Bindings, orgId: string, rows: NotificationRow
       sms: settings.smsOn && smsConfigured(env, settings.smsProvider),
     };
     const jobs: Job[] = [];
+    const held: Job[] = [];
+    const at = new Date();
     for (const r of rows) {
       const p = prefs.get(r.userId)!;
+      // Quiet hours (EVE8): phone notifications wait until they end, unless urgent.
+      const quiet = r.urgent || isLockedKind(r.kind as NotificationKind) ? null : quietUntil(p, at, ORG_TIMEZONE);
       for (const ch of channelsFor(r.kind as NotificationKind, r.urgent, p, available)) {
-        if (ch !== "in_app") jobs.push({ notificationId: r.id, channel: ch });
+        if (ch === "in_app") continue;
+        if (ch === "push" && quiet) held.push({ notificationId: r.id, channel: ch, notBefore: quiet.toISOString() });
+        else jobs.push({ notificationId: r.id, channel: ch });
       }
+    }
+    for (let i = 0; i < held.length; i += 10) {
+      await db(env.DB)
+        .insert(schema.notificationQueue)
+        .values(held.slice(i, i + 10).map((j) => ({ id: newId("nq"), orgId, notificationId: j.notificationId, channel: j.channel, notBefore: j.notBefore ?? null })));
     }
     if (!jobs.length) return;
     // Urgent texts and pushes go first so they never wait for the cron behind routine email.
@@ -69,7 +82,8 @@ export async function fanOut(env: Bindings, orgId: string, rows: NotificationRow
 export async function drainQueue(env: Bindings): Promise<{ sent: number; failed: number }> {
   const d = db(env.DB);
   const q = schema.notificationQueue;
-  const rows = await d.select().from(q).where(lt(q.attempts, MAX_ATTEMPTS)).orderBy(asc(q.createdAt)).limit(CRON_JOBS);
+  const due = or(isNull(q.notBefore), lte(q.notBefore, new Date().toISOString()));
+  const rows = await d.select().from(q).where(and(lt(q.attempts, MAX_ATTEMPTS), due)).orderBy(asc(q.createdAt)).limit(CRON_JOBS);
   if (!rows.length) return { sent: 0, failed: 0 };
   const results = await runJobs(env, rows.map((r) => ({ notificationId: r.notificationId, channel: r.channel })));
   let sent = 0;
@@ -84,7 +98,7 @@ export async function drainQueue(env: Bindings): Promise<{ sent: number; failed:
       await d.update(q).set({ attempts: r.attempts + 1, lastError: res.error.slice(0, 300) }).where(eq(q.id, r.id));
     }
   }
-  // Give up on jobs that failed three times, and on anything older than a day.
+  // Give up on jobs that failed three times, and on anything older than a day (quiet hours never hold one that long).
   await d.delete(q).where(sql`${q.attempts} >= ${MAX_ATTEMPTS} OR ${q.createdAt} < ${new Date(Date.now() - 86_400_000).toISOString()}`);
   return { sent, failed };
 }

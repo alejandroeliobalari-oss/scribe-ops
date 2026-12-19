@@ -46,3 +46,4 @@ export * from "./task-rules";
 export * from "./client-portal";
 export * from "./cancellations";
 export * from "./email-rules";
+export * from "./follow-up";

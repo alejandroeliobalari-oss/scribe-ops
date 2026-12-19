@@ -23,6 +23,9 @@ import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useLeaving } from "@/lib/leaving";
 import { SwipeRow } from "@/features/approvals/swipe-row";
+import { ChangedMark, ChangedProvider, ChangesSince } from "@/features/follow-up/changes";
+import { SnoozeButton, SnoozedNote } from "@/features/follow-up/snooze";
+import type { SnoozeView } from "@scribe-ops/shared";
 import {
   APPROVAL_KIND_LABEL,
   APPROVAL_KINDS,
@@ -43,7 +46,15 @@ function outcome(e: unknown): "handled" | "failed" {
 }
 
 export function ApprovalsPage() {
-  const { items, isPending, failed, refetch } = useApprovals();
+  return (
+    <ChangedProvider page="approvals">
+      <Approvals />
+    </ChangedProvider>
+  );
+}
+
+function Approvals() {
+  const { items, snoozedItems, isPending, failed, refetch } = useApprovals();
   const invalidate = useInvalidateApprovals();
   const toast = useToast();
   const [kind, setKind] = useState<ApprovalKind | "all">("all");
@@ -222,6 +233,7 @@ export function ApprovalsPage() {
         title="Approvals"
         description="Say yes or no to scribes' requests. Swipe right to approve and left to decline, or tick several and approve them together."
       />
+      <ChangesSince />
 
       {items.length > 0 && counts.size > 1 && (
         <div role="group" aria-label="Show" className="-mx-4 flex gap-inner overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0">
@@ -289,6 +301,8 @@ export function ApprovalsPage() {
           </ul>
         </Card>
       )}
+
+      {snoozedItems.length > 0 && <SnoozedList rows={snoozedItems} />}
 
       {chosen.length > 0 && (
         <div className="bg-card/95 supports-[backdrop-filter]:bg-card/85 fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-tabbar border-t px-4 py-2.5 backdrop-blur md:sticky md:bottom-4 md:max-w-row md:rounded-card md:border md:shadow-sm">
@@ -361,6 +375,7 @@ function Row({
               {APPROVAL_KIND_LABEL[item.kind]}
             </Badge>
             {item.flag && <Badge variant={item.kind === "call_out" ? "destructive" : "warning"}>{item.flag}</Badge>}
+            <ChangedMark id={item.id} />
           </div>
           <div className="text-sm">{item.when}</div>
           {item.detail && <div className="text-muted-foreground text-xs">{item.detail}</div>}
@@ -374,7 +389,8 @@ function Row({
           </div>
         </div>
       </div>
-      <div className="flex shrink-0 justify-end gap-stack pl-7 sm:pl-0">
+      <div className="flex shrink-0 flex-wrap justify-end gap-stack pl-7 sm:pl-0">
+        <SnoozeButton target={{ itemType: item.kind, itemId: item.id, title: `${item.who} ${item.what}`.slice(0, 160), link: "/approvals" }} />
         <Button size="sm" variant="outline" disabled={busy} onClick={onDecline} aria-label={`${item.denyLabel}: ${item.who}`}>
           {item.denyLabel}
         </Button>
@@ -396,5 +412,24 @@ function PendingRow({ item, approve, onUndo }: { item: ApprovalItem; approve: bo
         <Undo2 /> Undo
       </Button>
     </div>
+  );
+}
+
+/** Snoozed requests (EVE9): out of the list until they come back; Wake now returns one at once. */
+function SnoozedList({ rows }: { rows: { item: ApprovalItem; snooze: SnoozeView }[] }) {
+  return (
+    <details className="max-w-row">
+      <summary className="text-muted-foreground cursor-pointer text-sm">Snoozed ({rows.length})</summary>
+      <ul className="mt-2 divide-y rounded-card border" aria-label="Snoozed requests">
+        {rows.map(({ item, snooze }) => (
+          <li key={item.key} className="flex flex-col gap-inner px-4 py-2 sm:flex-row sm:items-center sm:justify-between">
+            <span className="text-sm">
+              <span className="font-medium">{item.who}</span> {item.what} · <span className="text-muted-foreground">{item.when}</span>
+            </span>
+            <SnoozedNote snooze={snooze} />
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }

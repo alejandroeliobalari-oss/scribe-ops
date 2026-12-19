@@ -26,6 +26,7 @@ import { useManagerCallOuts, useManagerSwaps } from "@/features/open-shifts/cove
 import { useOvertime } from "@/features/attendance/api";
 import { useCan } from "@/lib/auth";
 import { describeSuggestion, KIND_LABEL } from "./suggestions";
+import { useSnoozedKeys } from "@/features/follow-up/snooze";
 
 export const APPROVAL_KINDS = ["call_out", "pickup", "swap", "time_card", "time_off", "overtime", "suggestion"] as const;
 export type ApprovalKind = (typeof APPROVAL_KINDS)[number];
@@ -276,7 +277,9 @@ export function useApprovals() {
   const reviewer = useCan("edit_directory");
   const suggestions = useSuggestions(reviewer);
   const parts = [open, requests, timeCards, swaps, timeOff, callOuts];
-  const items: ApprovalItem[] = [
+  // Snoozed (EVE9, docs/adr/0044): hidden from my list and counts until they come back.
+  const snoozed = useSnoozedKeys();
+  const all: ApprovalItem[] = [
     ...callOutItems(callOuts.data ?? []),
     ...pickupItems(requests.data ?? [], open.data ?? []),
     ...swapItems(swaps.data ?? []),
@@ -285,8 +288,10 @@ export function useApprovals() {
     ...overtimeItems(overtime.data ?? []),
     ...suggestionItems(suggestions.data ?? []),
   ];
+  const items = all.filter((i) => !snoozed.has(i.key));
   return {
     items,
+    snoozedItems: all.filter((i) => snoozed.has(i.key)).map((item) => ({ item, snooze: snoozed.get(item.key)! })),
     // Show the list as soon as anything loaded; a failed source shows as a note, not a blank page.
     isPending: parts.every((q) => q.isPending),
     failed: [...parts, overtime, suggestions].filter((q) => q.isError).length,
