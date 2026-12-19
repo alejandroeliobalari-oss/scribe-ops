@@ -2,7 +2,7 @@
  * One row of actions for an Open Shift, used by Coverage and Open Shifts alike (round 2 FIL1, FIL2,
  * round 3 CVG7 to CVG9):
  * - The best match as one button with the reason under it ("Why Drew: trained here · 27 h that week").
- * - Suggest (ranked list), Ask standby, Announce.
+ * - Suggest (ranked list), Call list (CHF3: tap to call or text, one tap per outcome), Ask standby, Announce.
  * - The bonus as a chip on the same row; tap it to add or change it (FIL6).
  * - Optional labelled selects "How it's filled" and "Assign to" (CVG8).
  * After an assign the row collapses to "Assigned to Drew · Undo" for a few seconds (CVG9), via
@@ -26,6 +26,7 @@ import { centsToDollars, dollarsToCents } from "@/features/shifts/perks";
 import { patch } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { SmartAssignButton } from "./smart-assign";
+import { CallListButton } from "@/features/chief-ops/call-list";
 
 /** How long the "Assigned to Drew · Undo" row stays before it goes. */
 export const UNDO_ASSIGN_MS = 6000;
@@ -180,6 +181,7 @@ export function ShiftActions({
           </Button>
         )}
         <SmartAssignButton shiftId={s.id} title={s.label} />
+        <CallListButton shiftId={s.id} title={s.label} variant="ghost" />
         {standby > 0 && onAskStandby && (
           <Button size="sm" variant="outline" loading={askingStandby} onClick={onAskStandby}>
             <Hand /> Ask standby ({standby})
