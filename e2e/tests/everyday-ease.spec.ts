@@ -81,7 +81,7 @@ test("half-filled New shift, Report a problem and Ask the help", async ({ page }
   await page.goto("/?new=1");
   const dialog = page.getByRole("dialog", { name: "New shift" });
   await expect(dialog).toBeVisible();
-  await dialog.getByLabel("Provider").selectOption({ label: "Dr. Riley Okafor" });
+  await dialog.getByLabel("Provider", { exact: true }).selectOption({ label: "Dr. Riley Okafor" });
   await page.waitForTimeout(800);
   await page.goto("/coverage");
   await page.goto("/?new=1");
@@ -89,7 +89,7 @@ test("half-filled New shift, Report a problem and Ask the help", async ({ page }
   await expectAccessible(page);
   await shot(page, "new-shift-draft");
   await dialog.getByRole("button", { name: "Restore draft" }).click();
-  await expect(dialog.getByLabel("Provider")).toHaveValue("prv_4");
+  await expect(dialog.getByLabel("Provider", { exact: true })).toHaveValue("prv_4");
   await page.goto("/coverage");
 
   // ONB7: ask the help drawer.
@@ -100,7 +100,7 @@ test("half-filled New shift, Report a problem and Ask the help", async ({ page }
   await expect(help.getByRole("status")).toBeVisible({ timeout: 15_000 });
   await expectAccessible(page);
   await shot(page, "help-ask");
-  await help.getByLabel("Your question about Roster").fill("What is the weather tomorrow?");
+  await help.getByLabel("Your question about Roster").fill("Qwertyuiop zxcvbnm asdfgh?");
   await help.getByRole("button", { name: "Ask" }).click();
   await expect(help.getByRole("status")).toContainText("I don't know");
   await page.keyboard.press("Escape");

@@ -124,7 +124,7 @@ export interface HelpAnswer {
 
 export const HELP_UNKNOWN = "I don't know. The help in Roster doesn't cover that yet. Try Report a problem in your account menu to ask for it.";
 
-const STOP = new Set("a an and are as at be but by can do does for from how i if in is it its me my of on or so that the this to was what when where which who why will with you your".split(" "));
+const STOP = new Set("a an and are as at be but by can do does for from how i if in is it its me my of on or so that the this to was what when where which who why will with you your tomorrow yesterday".split(" "));
 
 /** Lowercase words worth matching, without common little words. */
 export function helpWords(text: string): string[] {

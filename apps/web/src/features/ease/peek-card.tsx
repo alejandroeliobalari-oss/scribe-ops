@@ -77,7 +77,7 @@ export function Peek({ kind, id, name, children, className }: { kind: PeekKind; 
           if (open) setOpen(false);
           else show();
         }}
-        className="text-muted-foreground hover:text-foreground inline-flex size-6 shrink-0 items-center justify-center rounded-pill mouse-only:opacity-0 mouse-only:group-hover/peek:opacity-100 mouse-only:focus-visible:opacity-100 print:hidden"
+        className="text-muted-foreground hover:text-foreground relative z-[1] inline-flex size-6 shrink-0 items-center justify-center rounded-pill mouse-only:opacity-0 mouse-only:group-hover/peek:opacity-100 mouse-only:focus-visible:opacity-100 print:hidden"
       >
         <Info className="size-3.5" aria-hidden />
       </button>
