@@ -2041,7 +2041,35 @@ export const chatMessages = sqliteTable(
     uniqueIndex("chat_messages_dedupe_uq").on(t.orgId, t.dedupeKey),
     uniqueIndex("chat_messages_seq_uq").on(t.channelId, t.seq),
     uniqueIndex("chat_messages_send_key_uq").on(t.channelId, t.authorUserId, t.sendKey),
+    /** "Drafts and sent": my own messages, newest first (docs/adr/0063). */
+    index("chat_messages_author_idx").on(t.authorUserId, t.createdAt),
   ],
+);
+
+/** A half-written chat message, per person per chat, synced between their devices (docs/adr/0063). Only text that passed the patient information check. */
+export const chatDrafts = sqliteTable(
+  "chat_drafts",
+  {
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    channelId: text("channel_id").notNull().references(() => chatChannels.id, { onDelete: "cascade" }),
+    orgId: orgId(),
+    body: text("body").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.channelId] })],
+);
+
+/** A message someone saved for later (docs/adr/0063). Private to them. */
+export const chatSaved = sqliteTable(
+  "chat_saved",
+  {
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    messageId: text("message_id").notNull().references(() => chatMessages.id, { onDelete: "cascade" }),
+    orgId: orgId(),
+    channelId: text("channel_id").notNull().references(() => chatChannels.id, { onDelete: "cascade" }),
+    savedAt: text("saved_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.messageId] }), index("chat_saved_user_idx").on(t.userId, t.savedAt)],
 );
 
 // ---- Admin and reliability (round two, workstream 8, docs/adr/0032) ----------

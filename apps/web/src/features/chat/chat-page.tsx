@@ -27,8 +27,10 @@ import {
   Settings2,
   ShieldAlert,
   SquarePen,
+  Type,
 } from "lucide-react";
-import { checkPatientInfo, type ChatChannelView, type ChatMessageView, dateFormat } from "@scribe-ops/shared";
+import { continueList, insertLink, toggleList, toggleMark, type Edit } from "@scribe-ops/shared";
+import { chatPreview, checkPatientInfo, type ChatChannelView, type ChatMessageView, dateFormat } from "@scribe-ops/shared";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { NoPatientInfo } from "@/components/no-patient-info";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -37,14 +39,16 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMe } from "@/lib/auth";
 import { fmtDay, fmtShiftWhen, intlLocale, useLocale, useT } from "@/lib/i18n";
-import { useDraft } from "@/lib/drafts";
+import { useChatDrafts, useComposerDraft } from "./drafts";
+import { PersonalLinks, PersonalView } from "./personal-views";
+import { FormatBar, formatShortcut, LinkDialog } from "./format-bar";
 import { patientInfoMessage } from "@/lib/patient-info";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { cn } from "@/lib/utils";
 import { ApiError } from "@/lib/api";
 import { flatMessages, useChannels, useChatActions, useChatBase, useChatMentionable, useMessages } from "./api";
 import { deliver, removeFromOutbox, useOutbox, useOutboxFlusher } from "./outbox";
-import { setOpenChannel, useTyping } from "@/lib/chat-live";
+import { setOpenChannel, useOnline, useTyping } from "@/lib/chat-live";
 import { liveSend } from "@/lib/live";
 import { TYPING_EVERY_MS } from "@scribe-ops/shared";
 import { useQueryClient } from "@tanstack/react-query";
@@ -81,7 +85,9 @@ export function ChatPage({ variant }: { variant: Variant }) {
       >
         <ChannelList variant={variant} activeId={channelId} />
       </aside>
-      {channelId ? (
+      {channelId === "saved" || channelId === "drafts" ? (
+        <PersonalView key={channelId} view={channelId} wide={wide} />
+      ) : channelId ? (
         <Conversation key={channelId} channelId={channelId} variant={variant} wide={wide} />
       ) : (
         twoPane && (
@@ -114,7 +120,7 @@ function useOpenDirect() {
 }
 
 function ChannelIcon({ c }: { c: ChatChannelView }) {
-  if (c.kind === "direct") return <Avatar name={c.name} />;
+  if (c.kind === "direct") return <Avatar name={c.name} userId={c.other?.userId} />;
   const Icon = c.kind === "announcements" ? Megaphone : c.kind === "everyone" ? MessageCircle : c.kind === "client" ? Hospital : c.kind === "topic" && c.managersOnly ? Lock : Hash;
   return (
     <span
@@ -183,6 +189,7 @@ function ChannelList({ variant, activeId }: { variant: Variant; activeId?: strin
           </div>
         )}
         {channels.isError && <QueryError message={t("Couldn't load chat.")} onRetry={() => channels.refetch()} />}
+        <PersonalLinks activeId={activeId} />
         {unread.length > 0 && (
           <>
             <SectionLabel>{t("Unread")}</SectionLabel>
@@ -228,6 +235,8 @@ function ChannelRow({ c, active }: { c: ChatChannelView; active: boolean }) {
 function ChannelLink({ c, active }: { c: ChatChannelView; active: boolean }) {
   const t = useT();
   const locale = useLocale();
+  // A chat I've started writing in shows the draft, like the chat apps do (docs/adr/0063).
+  const draft = useChatDrafts().get(c.id);
   const preview = c.lastMessage
     ? `${c.kind === "direct" || c.lastMessage.authorName === "" ? "" : `${c.lastMessage.authorName}: `}${c.lastMessage.preview === "Open shift" ? t("Open shift") : c.lastMessage.preview}`
     : c.description
@@ -252,7 +261,13 @@ function ChannelLink({ c, active }: { c: ChatChannelView; active: boolean }) {
           )}
         </span>
         <span className="flex items-center justify-between gap-stack">
-          <span className={cn("truncate text-xs", c.unread ? "text-foreground font-medium" : "text-muted-foreground")}>{preview}</span>
+          {draft && !active ? (
+            <span className="text-muted-foreground truncate text-xs">
+              <span className="text-link font-medium">{t("Draft:")}</span> {chatPreview(draft.body, false)}
+            </span>
+          ) : (
+            <span className={cn("truncate text-xs", c.unread ? "text-foreground font-medium" : "text-muted-foreground")}>{preview}</span>
+          )}
           <span className="flex shrink-0 items-center gap-inner">
             {snoozed && (
               <span className="text-muted-foreground flex items-center gap-inner text-xs" title={snoozed}>
@@ -406,6 +421,7 @@ function Conversation({ channelId, variant, wide }: { channelId: string; variant
           {channel ? <ChannelIcon c={channel} /> : <Skeleton className="size-9 rounded-pill" />}
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-base leading-tight font-semibold">{title}</h1>
+            {channel?.kind === "direct" && <OnlineLine userId={channel.other?.userId} />}
             {channel?.description && <p className="text-muted-foreground truncate text-xs">{channel.kind === "everyone" || channel.kind === "announcements" ? t(channel.description) : channel.description}</p>}
           </div>
           {channel && (
@@ -652,6 +668,19 @@ const SHIFT_STATE: Record<NonNullable<ChatMessageView["shift"]>["state"], string
   started: "Already started",
 };
 
+/** "Online" under a direct message's name while they have Roster open (docs/adr/0063). */
+function OnlineLine({ userId }: { userId?: string }) {
+  const t = useT();
+  const online = useOnline(userId);
+  if (!online) return null;
+  return (
+    <p className="text-muted-foreground flex items-center gap-inner text-xs">
+      <span aria-hidden className="bg-success size-2 rounded-pill" />
+      {t("Online")}
+    </p>
+  );
+}
+
 /** "Jordan is typing…" under the messages (docs/adr/0060). */
 function Typing({ channelId }: { channelId: string }) {
   const t = useT();
@@ -672,17 +701,26 @@ function Composer({ channel }: { channel: ChatChannelView }) {
   const t = useT();
   const me = useMe();
   const actions = useChatActions(channel.id);
-  const [text, setText] = useState("");
+  // The formatting bar: always shown on computers; on phones it opens with the Aa button.
+  const [formatOpen, setFormatOpen] = useState(false);
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [text, setTextState] = useState("");
   const [share, setShare] = useState(false);
-  // FRM15: a half-written message survives a reload or a call, per chat.
-  const draft = useDraft(`chat:${channel.id}`, text);
-  const restored = useRef(false);
+  // FRM15 + docs/adr/0063: a half-written message survives a reload or a call, and follows me to
+  // my other devices. The server's copy can arrive a moment after the chat opens.
+  const draft = useComposerDraft(channel.id);
+  const touched = useRef(false);
   useEffect(() => {
-    if (restored.current || !draft.saved) return;
-    restored.current = true;
-    setText(draft.saved);
-    draft.dismiss();
-  }, [draft]);
+    if (touched.current || !draft.start) return;
+    touched.current = true;
+    setTextState(draft.start);
+  }, [draft.start]);
+  /** Every change to the words goes through here, so the draft keeps up. */
+  const setText = (next: string) => {
+    touched.current = true;
+    setTextState(next);
+    draft.typed(next, checkPatientInfo(next).some((f) => f.severity === "block"));
+  };
   // Mentions (COM5, docs/adr/0031): "@" opens a list of everyone in this chat, Scribes included
   // (inbox #53). A mention alerts them even while they've snoozed the chat.
   const field = useRef<HTMLTextAreaElement>(null);
@@ -712,8 +750,22 @@ function Composer({ channel }: { channel: ChatChannelView }) {
     );
   }
   const sent = () => {
-    setText("");
-    draft.clear();
+    touched.current = true;
+    setTextState("");
+    draft.sent();
+  };
+  // Formatting (docs/adr/0063): the bar and the shortcuts change the selected words in place.
+  const apply = (edit: (e: Edit) => Edit | null) => {
+    const el = field.current;
+    if (!el) return false;
+    const next = edit({ text, start: el.selectionStart, end: el.selectionEnd });
+    if (!next) return false;
+    setText(next.text);
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(next.start, next.end);
+    });
+    return true;
   };
   // Instant send (docs/adr/0060): the box clears and the message shows at once as "Sending".
   const submit = () => {
@@ -747,6 +799,7 @@ function Composer({ channel }: { channel: ChatChannelView }) {
         }}
       >
         {mention.popup && <div className="absolute bottom-full left-2 mb-1 [&>ul]:mt-0">{mention.popup}</div>}
+        <FormatBar open={formatOpen} onMark={(m) => apply((e) => toggleMark(e, m))} onList={(k) => apply((e) => toggleList(e, k))} onLink={() => setLinkOpen(true)} />
         <textarea
           ref={field}
           {...mention.fieldProps}
@@ -757,6 +810,20 @@ function Composer({ channel }: { channel: ChatChannelView }) {
           }}
           onKeyDown={(e) => {
             if (mention.onKeyDown(e)) return;
+            const shortcut = formatShortcut(e);
+            if (shortcut) {
+              e.preventDefault();
+              if (shortcut === "link") setLinkOpen(true);
+              else if (shortcut === "ul" || shortcut === "ol") apply((x) => toggleList(x, shortcut));
+              else apply((x) => toggleMark(x, shortcut));
+              return;
+            }
+            const newLine = e.key === "Enter" && (e.shiftKey || !sendsOnEnter());
+            // In a list, a new line carries the list on (an empty item ends it).
+            if (newLine && !e.nativeEvent.isComposing && apply(continueList)) {
+              e.preventDefault();
+              return;
+            }
             if (e.key === "Enter" && !e.shiftKey && sendsOnEnter()) {
               e.preventDefault();
               submit();
@@ -773,6 +840,18 @@ function Composer({ channel }: { channel: ChatChannelView }) {
           className="placeholder:text-muted-foreground field-sizing-content block max-h-[calc(5lh+1rem)] min-h-11 w-full resize-none bg-transparent px-3.5 py-2.5 text-base outline-none md:text-sm"
         />
         <div className="flex items-center gap-inner px-1.5 pb-1.5">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className={cn("md:hidden", formatOpen && "bg-accent")}
+            aria-label={t("Formatting")}
+            title={t("Formatting")}
+            aria-pressed={formatOpen}
+            onClick={() => setFormatOpen((v) => !v)}
+          >
+            <Type />
+          </Button>
           <Button type="button" variant="ghost" size="sm" className="whitespace-nowrap" onClick={() => setShare(true)} aria-haspopup="dialog">
             <CalendarPlus /> {t("Share a shift")}
           </Button>
@@ -782,6 +861,14 @@ function Composer({ channel }: { channel: ChatChannelView }) {
           </Button>
         </div>
       </form>
+      {linkOpen && (
+        <LinkDialog
+          open={linkOpen}
+          onOpenChange={setLinkOpen}
+          words={field.current ? text.slice(field.current.selectionStart, field.current.selectionEnd) : ""}
+          onAdd={(words, url) => apply((e) => insertLink(e, words, url))}
+        />
+      )}
       {share && (
         <ShareShiftDialog
           channelId={channel.id}

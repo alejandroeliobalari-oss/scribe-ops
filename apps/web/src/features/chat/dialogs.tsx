@@ -1,4 +1,5 @@
 /** Chat dialogs (docs/adr/0024): new direct message, share a shift, make or edit a channel, pinned messages. */
+import { useOnline } from "@/lib/chat-live";
 import { useId, useState } from "react";
 import { useNavigate } from "react-router";
 import { CalendarPlus, Pin, Search } from "lucide-react";
@@ -72,16 +73,18 @@ export function NewMessageDialog({ open, onOpenChange }: { open: boolean; onOpen
   );
 }
 
-export function Avatar({ name, className }: { name: string; className?: string }) {
+export function Avatar({ name, className, userId }: { name: string; className?: string; /** Shows a green dot while they have Roster open (docs/adr/0063). */ userId?: string | null }) {
   const initials = name
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)
     .map((w) => w[0]!.toUpperCase())
     .join("");
+  const online = useOnline(userId);
   return (
-    <span aria-hidden className={`bg-secondary text-secondary-foreground inline-flex size-9 shrink-0 items-center justify-center rounded-pill text-xs font-semibold ${className ?? ""}`}>
+    <span aria-hidden className={`bg-secondary text-secondary-foreground relative inline-flex size-9 shrink-0 items-center justify-center rounded-pill text-xs font-semibold ${className ?? ""}`}>
       {initials || "?"}
+      {online && <span data-online className="bg-success ring-background absolute -right-px -bottom-px size-2.5 rounded-pill ring-2" />}
     </span>
   );
 }

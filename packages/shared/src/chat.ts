@@ -7,6 +7,7 @@
  * goes through the portal's normal pickup rules. No patient information (docs/adr/0004).
  * Pure types and rules shared by web, api and the future phone apps.
  */
+import { plainChat } from "./chat-format";
 import { z } from "zod";
 import { isManager, seesAllDivisions } from "./access";
 import type { Role } from "./domain";
@@ -98,6 +99,8 @@ export const ChatMessageView = z.object({
   seq: z.number(),
   /** The sender's own key for this send, so their screen can swap its "Sending" copy for this one. */
   sendKey: z.string().nullable(),
+  /** I saved it for later (docs/adr/0063). Always false in a live push: each reader works it out. */
+  saved: z.boolean().optional(),
 });
 export type ChatMessageView = z.infer<typeof ChatMessageView>;
 
@@ -138,6 +141,38 @@ export const ChatReadInput = z.object({ seq: z.number().int().min(0).optional() 
 export const ChatUnreadInput = z.object({ seq: z.number().int().min(1) });
 
 export const ChatDirectInput = z.object({ userId: id });
+
+// ---- Drafts, saved messages, sent (docs/adr/0063) --------------------------------------------
+
+/** Save a half-written message for my other devices; an empty body removes it. Checked for patient information like a message. */
+export const ChatDraftInput = z.object({ body: patientSafe(z.string().max(CHAT_MESSAGE_MAX)) });
+export type ChatDraftInput = z.infer<typeof ChatDraftInput>;
+export const ChatSaveInput = z.object({ saved: z.boolean() });
+
+export interface ChatDraftView {
+  channelId: string;
+  body: string;
+  updatedAt: string;
+}
+
+/** Enough of a channel to name it beside a saved or sent message. */
+export interface ChatPlace {
+  id: string;
+  name: string;
+  kind: ChatChannelKind;
+}
+
+export interface ChatSavedItem {
+  message: ChatMessageView;
+  channel: ChatPlace;
+  savedAt: string;
+}
+
+export interface ChatSentPage {
+  items: { message: ChatMessageView; channel: ChatPlace }[];
+  /** Pass as ?before= for older ones; null at the end. */
+  before: string | null;
+}
 /** How long to snooze a chat's alerts (inbox #53). "off" turns alerts back on. */
 export const CHAT_SNOOZES = ["1h", "8h", "24h", "always", "off"] as const;
 export const ChatSnooze = z.enum(CHAT_SNOOZES);
@@ -233,7 +268,8 @@ export function directKey(a: string, b: string): string {
 
 /** The one-line preview of a message in the channel list. */
 export function chatPreview(body: string | null, hasShift: boolean): string {
-  if (body) return body.replace(/\s+/g, " ").slice(0, 120);
+  // Formatting marks (docs/adr/0063) are left out: the list shows the words.
+  if (body) return plainChat(body).replace(/\s+/g, " ").trim().slice(0, 120);
   return hasShift ? "Open shift" : "";
 }
 
