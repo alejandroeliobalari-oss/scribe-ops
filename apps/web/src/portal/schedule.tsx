@@ -23,6 +23,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Menu, MenuItem } from "@/components/ui/menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { shiftDate, todayLocal } from "@/features/calendar/lib";
+import { ConfirmChip, ConfirmShiftsCard } from "@/features/chief-ops/portal-confirmations";
 import { CallOutButton, PortalCoverageCards, StandbyCard, SwapDialog, useShiftCoverage } from "@/features/open-shifts/portal-coverage";
 import { useMe } from "@/lib/auth";
 import { fmtDay, fmtTime, useLocale, useT } from "@/lib/i18n";
@@ -91,6 +92,7 @@ export function SchedulePage() {
         <>
           <PrepCardView hero={hero ? <ClockHero s={hero} /> : null} heroShiftId={hero?.shiftId ?? null} shifts={list} />
           <ClockCard heroId={hero?.shiftId} />
+          <ConfirmShiftsCard />
           <PortalCoverageCards />
           <ExitSurveyCard />
           <PulseCard />
@@ -241,6 +243,7 @@ function ShiftRow({ shift: s }: { shift: PortalShift }) {
             s.postedAt && <Badge variant="open">{t("Posted for pickup")}</Badge>
           )}
           <ShiftPerks s={s} personalFrom="you" />
+          {!cancelled && !s.timeOff && !s.postedAt && <ConfirmChip shiftId={s.id} />}
         </div>
       </div>
 

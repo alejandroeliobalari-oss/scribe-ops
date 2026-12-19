@@ -219,6 +219,8 @@ export const NOTIFICATION_KIND_GROUP: Record<NotificationKind, NotificationGroup
   task_deadline_moved: "Tasks, chat and mentions",
   unusual_pattern: "Shifts and coverage",
   mention: "Tasks, chat and mentions",
+  tomorrow_risks: "Shifts and coverage",
+  confirm_shifts: "Shifts and coverage",
   snooze_ended: "Tasks, chat and mentions",
 };
 
@@ -290,6 +292,8 @@ export const NOTIFICATION_KIND_LABELS: Partial<Record<NotificationKind, string>>
   task_deadline_moved: "Someone moved the deadline on a task I gave them",
   unusual_pattern: "Unusual call-out or lateness patterns",
   mention: "Someone @mentioned me",
+  tomorrow_risks: "Tomorrow's risk check (3 pm)",
+  confirm_shifts: "Confirm my upcoming shifts",
   system_alert: "System alerts",
   automation_rule: "My automation rules ran",
   task_rule: "My task rules added a task",
@@ -338,6 +342,7 @@ export const MANAGER_KINDS: NotificationKind[] = [
   "task_deadline_moved",
   "unusual_pattern",
   "mention",
+  "tomorrow_risks",
   "system_alert",
   "automation_rule",
   "task_rule",
@@ -372,6 +377,7 @@ export const SCRIBE_KINDS: NotificationKind[] = [
   "training_signoff",
   "pulse",
   "exit_survey",
+  "confirm_shifts",
 ];
 
 // ---------------------------------------------------------------------------

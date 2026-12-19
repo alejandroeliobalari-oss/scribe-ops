@@ -14,7 +14,7 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
-    id: "2026-12-19.4",
+    id: "2026-12-19.7",
     title: "Easier every day",
     items: [
       { for: "managers", text: "Rest on a scribe, provider or site name, or tap the small i after it, for their phone, division and next shift." },
@@ -25,6 +25,18 @@ export const RELEASES: Release[] = [
       { for: "managers", text: "Report a problem or idea from your account menu, with a screenshot if you like. It goes straight to the change inbox." },
       { for: "managers", text: "How this works has a question box: ask in your own words and it answers from Roster's help." },
       { for: "scribes", text: "A half-filled time off request is kept on your phone until you send it." },
+    ],
+  },
+  {
+    id: "2026-12-19.6",
+    title: "On call, tomorrow's risks and shift confirmations",
+    items: [
+      { for: "managers", text: "Coverage > On call: set who is on call for each division in the evenings and at weekends, then Repeat it. Outside office hours, call-outs and urgent notices go to them first." },
+      { for: "managers", text: "Name a backup for your days off. On a day off, your backup gets your call-outs and requests automatically." },
+      { for: "managers", text: "Tomorrow's risk check on Today, and as a 3 PM notification: open and unconfirmed shifts, new scribes, a provider's first day, training and overtime." },
+      { for: "managers", text: "Call list on call-outs and open shifts: best match first, tap to call or text, one tap for what happened." },
+      { for: "scribes", text: "Confirm your shifts for the coming week on My schedule, or with Confirm all on the reminder." },
+      { for: "scribes", text: "Calling out after hours? You'll see the chief on call, with a button to text them." },
     ],
   },
   {

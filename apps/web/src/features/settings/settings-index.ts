@@ -44,10 +44,10 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   {
     id: "filling",
     label: "Filling shifts",
-    description: "How Roster chases open shifts, handles call-outs, and keeps bonus shifts fair.",
+    description: "How Roster chases open shifts, handles call-outs, keeps bonus shifts fair, and when the on-call chief, risk check and shift confirmations kick in.",
     perm: "settings",
-    areas: ["coverage"],
-    terms: ["Escalation", "Re-announce", "Alert the chief", "Call-outs", "Pickup waitlist", "Fair share of first to claim", "Standby list", "Shift swaps", "Morning open-shift email", "Filling open shifts", "Most first-to-claim pickups per scribe a week", "Send at (Eastern)"],
+    areas: ["coverage", "chief_ops"],
+    terms: ["Escalation", "Re-announce", "Alert the chief", "Call-outs", "Pickup waitlist", "Fair share of first to claim", "Standby list", "Shift swaps", "Morning open-shift email", "Filling open shifts", "Most first-to-claim pickups per scribe a week", "Send at (Eastern)", "Office hours", "On call", "On-call chief", "Tomorrow's risk check", "Shift confirmations", "Confirm shifts", "Chief daily operations"],
   },
   {
     id: "time-off",

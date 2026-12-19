@@ -636,6 +636,28 @@ The record of when each background job last ran. A job that misses its run alert
 **Free-Plan Limits**:
 Cloudflare's and Gmail's daily caps (database reads and writes, Worker requests, emails sent). Roster warns at 80%.
 
+**Office Hours**:
+The hours, in the organization's time zone, when every Chief Scribe hears urgent notices at once (Mon to Fri, 8 AM to 5 PM unless changed in Settings). Outside them the On-call Chief hears first (docs/adr/0047).
+
+**On-call Chief**:
+The manager who answers a Division's Call-outs and urgent notices outside Office Hours on a given evening, night or weekend day. Set on the On-call Rota. Not Standby, which is Scribes free to be called in (docs/adr/0047).
+_Avoid_: Duty manager, standby chief
+
+**On-call Rota**:
+Who is the On-call Chief for each Division on each date; a date covers that evening and the night after. Coverage, On call.
+
+**Backup**:
+The manager who covers a Chief Scribe automatically on their days off (a marked day off, or approved time off on their own scribe record): notifications, Call-outs, requests and the chief's Divisions. Cover When Away for set dates still works alongside it (docs/adr/0047).
+
+**Risk Check**:
+Tomorrow's Shifts that could go wrong (still open, not confirmed, a new Scribe, a Provider's first day, a Training Shift, overtime), on Today and as a 3 PM notification to each Chief Scribe.
+
+**Call List**:
+For an open or called-out Shift, the Smart Assign order with each Scribe's phone, and one tap per call for what happened (no answer, left message, declined, said yes), saved on the Shift's history.
+
+**Shift Confirmation**:
+A Scribe saying in Roster that they'll be at an upcoming Shift. It lapses if the Shift goes to someone else. Unconfirmed Shifts close at hand show on Coverage and in the Risk Check (docs/adr/0047).
+
 ## Relationships
 
 - A **Site** has many **Providers**; a **Provider** may work at several **Sites**

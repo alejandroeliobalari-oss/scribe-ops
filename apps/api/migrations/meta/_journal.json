@@ -330,6 +330,13 @@
       "when": 1797641305894,
       "tag": "0052_notifications_follow_up",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "6",
+      "when": 1797646710798,
+      "tag": "0055_chief_daily_ops",
+      "breakpoints": true
     }
   ]
 }

@@ -24,6 +24,7 @@ import { EmailSettingsSection } from "@/components/email/email-settings";
 import { AssistantSettingsCard } from "@/components/assistant/assistant-settings-card";
 import { ScheduleSettingsCard } from "@/features/availability/schedule-settings-card";
 import { CoverageSettingsCard } from "@/features/open-shifts/coverage-settings-card";
+import { ChiefOpsSettingsCard } from "@/features/chief-ops/settings-card";
 import { TimeOffRulesCard } from "@/features/availability/time-off-admin";
 import { TimeCardRemindersCard, TimeOffPlanningCard } from "@/features/payroll/settings";
 import { CalendarSettingsCard } from "@/features/calendar/publish";
@@ -59,7 +60,12 @@ const RENDER: Record<string, () => React.ReactNode> = {
       <CalendarSettingsCard />
     </>
   ),
-  filling: () => <CoverageSettingsCard />,
+  filling: () => (
+    <>
+      <CoverageSettingsCard />
+      <ChiefOpsSettingsCard />
+    </>
+  ),
   "time-off": () => (
     <>
       <TimeOffRulesCard />
