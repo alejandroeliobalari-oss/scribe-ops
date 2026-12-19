@@ -102,6 +102,9 @@ test("account manager: overview, health, concerns, meetings, pipeline and dates"
     await expectAccessible(page);
     await shot(page, "client-health-phone");
     await page.getByRole("tab", { name: "Concerns" }).click();
+    await expect(page.getByRole("heading", { name: "Resolved (1)" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Concerns" })).toHaveAttribute("aria-selected", "true");
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
     await shot(page, "client-concerns-phone");
   } finally {
     const ids = await page.evaluate(async () => ((await (await fetch("/api/client-reports/clients")).json()) as { id: string }[]).map((c) => c.id));
