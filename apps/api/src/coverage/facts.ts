@@ -13,13 +13,14 @@ import {
   sundayOf,
   wantsMoreHoursOn,
   zonedParts,
+  shiftDay,
   type Candidate,
   type CandidateFacts,
   type WarningShift,
 } from "@scribe-ops/shared";
 import { db, schema } from "../db/client";
 import type { Bindings } from "../env";
-import { ORG_TIMEZONE, dateIn } from "../assistant/util";
+import { ORG_TIMEZONE, addDays, dateIn } from "../assistant/util";
 import { shiftWhen } from "../activity/record";
 import { getScheduleSettings } from "../shifts/warnings";
 import { commuteMiles } from "../shift-tools/commute";
@@ -129,6 +130,26 @@ export async function loadRanker(env: Bindings, orgId: string, targets: TargetSh
     list.push({ id: s.id, startsAt: s.startsAt, endsAt: s.endsAt, timezone, label: `${s.provider}, ${shiftWhen(s.startsAt, timezone)}` });
     mineBy.set(s.scribeId!, list);
   }
+  // Each Scribe's Shifts by week (Sunday): a gap only needs the Scribe's Shifts that week and the
+  // weeks either side (clashes, rest, hours), not their whole range. With hundreds of Scribes and
+  // gaps, checking every Shift against every gap was the board's slowest part (docs/performance.md).
+  const mineByWeek = new Map<string, Map<string, WarningShift[]>>();
+  for (const [scribeId, list] of mineBy) {
+    const weeks = new Map<string, WarningShift[]>();
+    for (const s of list) {
+      const w = sundayOf(shiftDay(s));
+      const l = weeks.get(w);
+      if (l) l.push(s);
+      else weeks.set(w, [s]);
+    }
+    mineByWeek.set(scribeId, weeks);
+  }
+  const none: WarningShift[] = [];
+  const near = (scribeId: string, week: string, around: [string, string]) => {
+    const weeks = mineByWeek.get(scribeId);
+    if (!weeks) return none;
+    return [...(weeks.get(around[0]) ?? none), ...(weeks.get(week) ?? none), ...(weeks.get(around[1]) ?? none)];
+  };
   const offBy = new Map<string, { startDate: string; endDate: string }[]>();
   for (const o of off) offBy.set(o.scribeId, [...(offBy.get(o.scribeId) ?? []), o]);
   const trained = new Set(trainings.map((t) => `${t.scribeId}|${t.siteId}`));
@@ -152,11 +173,12 @@ export async function loadRanker(env: Bindings, orgId: string, targets: TargetSh
       const candidate: WarningShift = { id: t.id, startsAt: t.startsAt, endsAt: t.endsAt, timezone: t.timezone };
       const day = zonedParts(t.startsAt, t.timezone).date;
       const week = sundayOf(day);
+      const around: [string, string] = [addDays(week, -7), addDays(week, 7)];
       const facts: CandidateFacts[] = people
         .filter((p) => p.id !== t.holderScribeId)
         .map((p) => {
-          const others = [...(mineBy.get(p.id) ?? []), ...(extra?.get(p.id) ?? [])].filter((s) => s.id !== t.id && !without?.has(s.id));
-          const weekHours = others.filter((s) => sundayOf(zonedParts(s.startsAt, s.timezone).date) === week).reduce((a, s) => a + hours(s), 0);
+          const others = [...near(p.id, week, around), ...(extra?.get(p.id) ?? [])].filter((s) => s.id !== t.id && !without?.has(s.id));
+          const weekHours = others.filter((s) => sundayOf(shiftDay(s)) === week).reduce((a, s) => a + hours(s), 0);
           return {
             scribeId: p.id,
             name: p.name,

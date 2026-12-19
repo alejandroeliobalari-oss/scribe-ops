@@ -1,7 +1,26 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Me, Permission } from "@scribe-ops/shared";
-import { ApiError, get } from "./api";
+import { API_URL, ApiError, get } from "./api";
+
+/**
+ * index.html starts the first "who am I" request before the app's code has loaded. Use that
+ * answer once (same origin only), then ask normally.
+ */
+function takeEarlyMe(): Promise<Response> | undefined {
+  const w = window as unknown as { __rosterMe?: Promise<Response> };
+  const early = w.__rosterMe;
+  delete w.__rosterMe;
+  return API_URL ? undefined : early;
+}
+
+async function fetchMe(): Promise<Me> {
+  const early = takeEarlyMe();
+  const res = early ? await early.catch(() => undefined) : undefined;
+  if (!res) return get<Me>("/api/me");
+  if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => null));
+  return (await res.json()) as Me;
+}
 
 const MeContext = createContext<Me | null>(null);
 
@@ -10,7 +29,7 @@ export function useMeQuery() {
     queryKey: ["me"],
     queryFn: async () => {
       try {
-        return await get<Me>("/api/me");
+        return await fetchMe();
       } catch (e) {
         if (e instanceof ApiError && e.status === 401) return null;
         throw e;

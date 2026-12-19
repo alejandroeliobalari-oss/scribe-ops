@@ -10,6 +10,7 @@ import { localDate } from "./open-shifts";
 import { patientSafe } from "./patient-info";
 import { addDays, describeRepeat, localTime, patternMatcher, startOfWeek, weekdayOf, type PatternLike } from "./schedule";
 import { shiftWarnings, type ScheduleSettings, type ShiftWarning, type ShiftWarningKind, type WarningShift } from "./activity";
+import { dateFormat } from "./intl";
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD");
 const DAY_MS = 86_400_000;
@@ -19,7 +20,7 @@ const DAY_MS = 86_400_000;
 
 /** "Mon Jan 5" for a date string. */
 export function shortDay(date: string): string {
-  return new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`)).replace(",", "");
+  return dateFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`)).replace(",", "");
 }
 
 /** "8:00 AM" for "08:00". */

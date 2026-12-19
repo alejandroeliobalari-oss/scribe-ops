@@ -1,5 +1,5 @@
 /**
- * Review Queue scope (docs/adr/0053): a Senior Chief Scribe assigned to one Client sees and
+ * Review Queue scope (docs/adr/0054): a Senior Chief Scribe assigned to one Client sees and
  * decides only suggestions about that Client's Scribes; suggestions about another Client's
  * Scribes are hidden and answer 404.
  */

@@ -6,7 +6,7 @@ import { Hono } from "hono";
 import { rememberDeleted } from "../admin/restore";
 import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { CANCEL_REASON_LABELS, ShiftInput, ShiftPatch, ShiftQuery, localDate, type CalendarLookups } from "@scribe-ops/shared";
+import { CANCEL_REASON_LABELS, ShiftInput, ShiftPatch, ShiftQuery, localDate, type CalendarLookups, dateFormat } from "@scribe-ops/shared";
 import { notify } from "../notifications/notify";
 import { publishedThroughOf } from "../shifts/generate";
 import { startsAsDraft } from "../shifts/published";
@@ -151,7 +151,7 @@ export const shiftRoutes = new Hono<AppEnv>()
       const site = await db(c.env.DB).select({ tz: schema.sites.timezone }).from(schema.sites).where(eq(schema.sites.id, r.siteId)).get();
       const tz = site?.tz ?? ORG_TIMEZONE;
       const today = localDate(new Date(), tz) === localDate(r.startsAt, tz);
-      const when = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz }).format(new Date(r.startsAt));
+      const when = dateFormat("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz }).format(new Date(r.startsAt));
       c.executionCtx.waitUntil(
         notify(c.env, {
           orgId,

@@ -14,6 +14,7 @@
  *                                                              time style is "short_chips"
  * Times take an ISO instant and a time zone (the Site's); dates take YYYY-MM-DD.
  */
+import { dateFormat } from "@scribe-ops/shared";
 const LOCALE = "en-US";
 
 export type TimeStyle = "full" | "short_chips";
@@ -32,14 +33,14 @@ export function formatDate(ymd: string, style: "day" | "dayYear" = "day", now = 
   const d = ymdToUtc(ymd);
   if (Number.isNaN(d.getTime())) return "";
   const withYear = style === "dayYear" || d.getUTCFullYear() !== now.getFullYear();
-  return new Intl.DateTimeFormat(LOCALE, { weekday: "short", month: "short", day: "numeric", ...(withYear ? { year: "numeric" } : {}), timeZone: "UTC" }).format(d);
+  return dateFormat(LOCALE, { weekday: "short", month: "short", day: "numeric", ...(withYear ? { year: "numeric" } : {}), timeZone: "UTC" }).format(d);
 }
 
 /** "Dec 14 to 20, 2026", "Dec 28, 2026 to Jan 3, 2027", "Dec 14 to Jan 3, 2027" (same year). */
 export function formatDateRange(fromYmd: string, toYmd: string): string {
   const a = ymdToUtc(fromYmd);
   const b = ymdToUtc(toYmd);
-  const md = (d: Date) => new Intl.DateTimeFormat(LOCALE, { month: "short", day: "numeric", timeZone: "UTC" }).format(d);
+  const md = (d: Date) => dateFormat(LOCALE, { month: "short", day: "numeric", timeZone: "UTC" }).format(d);
   const y = (d: Date) => d.getUTCFullYear();
   if (fromYmd === toYmd) return `${md(a)}, ${y(a)}`;
   if (y(a) !== y(b)) return `${md(a)}, ${y(a)} to ${md(b)}, ${y(b)}`;
@@ -50,7 +51,7 @@ export function formatDateRange(fromYmd: string, toYmd: string): string {
 export function formatTime(iso: string, timeZone: string, { compact: wantCompact = false } = {}): string {
   const compact = wantCompact && timeStyle === "short_chips";
   const d = new Date(iso);
-  const parts = new Intl.DateTimeFormat(LOCALE, { hour: "numeric", minute: "2-digit", timeZone }).formatToParts(d);
+  const parts = dateFormat(LOCALE, { hour: "numeric", minute: "2-digit", timeZone }).formatToParts(d);
   const hour = parts.find((p) => p.type === "hour")?.value ?? "";
   const minute = parts.find((p) => p.type === "minute")?.value ?? "00";
   const period = parts.find((p) => p.type === "dayPeriod")?.value ?? "";

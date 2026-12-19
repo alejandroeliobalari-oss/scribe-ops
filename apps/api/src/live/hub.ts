@@ -11,7 +11,7 @@ export class LiveHub extends DurableObject<Bindings> {
   constructor(ctx: DurableObjectState, env: Bindings) {
     super(ctx, env);
     // Keep-alive pings are answered by Cloudflare without waking the hub, so they cost nothing
-    // (audit 2026-12-19, docs/adr/0053). webSocketMessage stays as a fallback.
+    // (audit 2026-12-19, docs/adr/0054). webSocketMessage stays as a fallback.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
 

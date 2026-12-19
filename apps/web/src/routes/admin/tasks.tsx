@@ -7,6 +7,8 @@
  * Deadlines: a due date with an optional time; the chip turns amber on the day and red once it
  * passes. Senior roles can give a Task to a Chief Scribe (or the Senior Chief) with a deadline.
  */
+import { useRevealMore } from "@/lib/long-list";
+import { RevealMore } from "@/components/reveal-more";
 import { patientInfoMessage } from "@/lib/patient-info";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
@@ -422,6 +424,7 @@ function Tasks() {
     return tab === "open" && oldestFirst && list ? [...list].sort((a, b) => a.createdAt.localeCompare(b.createdAt)) : list;
   }, [tab, oldestFirst, tasks.data, show, me.userId, snoozed]);
   const rows = useLeaving(sorted, (t) => t.id, { resetKey: tab });
+  const reveal = useRevealMore(rows.length);
   const levels = (open.data ?? []).map((t) => ageChip(t, now).level);
   const late = levels.filter((l) => l === 2).length;
   const missed = (open.data ?? []).filter((t) => deadlineBadge(t, now)?.level === 2).length;
@@ -506,11 +509,12 @@ function Tasks() {
               {tab === "open" ? "Add one above, or approve a task the assistant found in Suggested changes." : tab === "snoozed" ? "Snooze a task to hide it from your list until later. It comes back with a notification." : undefined}
             </EmptyState>
           )}
-          {rows.map(({ item: t, leaving }) => (
+          {rows.slice(0, reveal.shown).map(({ item: t, leaving }) => (
             <div key={t.id} className={cn(leaving && "collapse-out")} aria-hidden={leaving || undefined} inert={leaving || undefined}>
               <TaskRow t={t} now={now} />
             </div>
           ))}
+          <RevealMore reveal={reveal} total={rows.length} noun="tasks" />
         </CardContent>
       </Card>
     </div>

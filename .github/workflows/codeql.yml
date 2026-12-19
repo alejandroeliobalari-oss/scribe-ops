@@ -1,4 +1,4 @@
-# Code scanning for security mistakes in the TypeScript (audit 2026-12-19, docs/adr/0053).
+# Code scanning for security mistakes in the TypeScript (audit 2026-12-19, docs/adr/0054).
 name: CodeQL
 on:
   pull_request:

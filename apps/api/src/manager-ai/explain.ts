@@ -4,7 +4,7 @@
  * only turns them into two or three sentences, and the plain account stands in when it can't.
  */
 import { and, asc, eq } from "drizzle-orm";
-import { storyFacts, type ShiftStory } from "@scribe-ops/shared";
+import { storyFacts, type ShiftStory, dateFormat } from "@scribe-ops/shared";
 import { schema, type DB } from "../db/client";
 import { AI_MODEL, type AiRunner } from "../assistant/extract";
 import { cleanOutput } from "../assistant/scrub";
@@ -13,7 +13,7 @@ import { timed } from "./ask";
 
 const { shifts, providers, sites, scribes, activityLog } = schema;
 
-const clock = (iso: string) => new Intl.DateTimeFormat("en-US", { timeZone: ORG_TIMEZONE, hour: "numeric", minute: "2-digit" }).format(new Date(iso));
+const clock = (iso: string) => dateFormat("en-US", { timeZone: ORG_TIMEZONE, hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 
 export async function shiftEvents(d: DB, orgId: string, shiftId: string) {
   const s = await d

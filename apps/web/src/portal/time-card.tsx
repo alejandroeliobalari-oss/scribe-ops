@@ -20,8 +20,7 @@ import {
   type TimeCardCorrectionInput,
   type TimeCardCorrectionView,
   type TimeCardReason,
-  type TimeCardShift,
-} from "@scribe-ops/shared";
+  type TimeCardShift, dateFormat } from "@scribe-ops/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { NoPatientInfo } from "@/components/no-patient-info";
@@ -48,7 +47,7 @@ const base = "/api/portal/time-cards";
 const day = (l: Locale, d: string) => fmtDay(l, d, { weekday: "short", month: "short", day: "numeric" });
 /** "HH:MM" as a local-looking time ("5:30 PM"). */
 const hm = (l: Locale, t: string) =>
-  new Intl.DateTimeFormat(l === "es" ? "es-US" : "en-US", { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).format(new Date(`2000-01-01T${t}:00Z`));
+  dateFormat(l === "es" ? "es-US" : "en-US", { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).format(new Date(`2000-01-01T${t}:00Z`));
 const fmtH = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0$/, ""));
 
 export const useMyTimeCards = () => useQuery({ queryKey: liveKey("time_card", "portal"), queryFn: () => get<PortalTimeCards>(base) });

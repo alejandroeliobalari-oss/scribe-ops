@@ -8,6 +8,7 @@
  */
 import { z } from "zod";
 import { FillMode, IncentiveCents, IncentiveNote } from "./domain";
+import { dateFormat } from "./intl";
 
 /** How far ahead the generator materialises Shifts from Weekly Patterns. */
 export const GENERATION_WEEKS = 8;
@@ -154,7 +155,7 @@ const partsCache = new Map<string, Intl.DateTimeFormat>();
 function fmt(timeZone: string): Intl.DateTimeFormat {
   let f = partsCache.get(timeZone);
   if (!f) {
-    f = new Intl.DateTimeFormat("en-US", {
+    f = dateFormat("en-US", {
       timeZone,
       hourCycle: "h23",
       year: "numeric",
@@ -169,16 +170,33 @@ function fmt(timeZone: string): Intl.DateTimeFormat {
   return f;
 }
 
-/** Wall-clock parts of an instant in a timezone. */
-export function zonedParts(instant: Date | string, timeZone: string) {
+/**
+ * Wall-clock parts of an instant in a timezone. Remembered (docs/performance.md): ranking
+ * candidates and checking warnings ask for the same few hundred Shift times thousands of times
+ * per request, and formatToParts is the slow part. Don't change the returned object.
+ */
+export function zonedParts(instant: Date | string, timeZone: string): ZonedParts {
+  const key = `${typeof instant === "string" ? instant : instant.getTime()}|${timeZone}`;
+  const hit = zonedCache.get(key);
+  if (hit) return hit;
   const p: Record<string, string> = {};
   for (const part of fmt(timeZone).formatToParts(new Date(instant))) p[part.type] = part.value;
-  return {
+  const out: ZonedParts = {
     date: `${p.year}-${p.month}-${p.day}`,
     time: `${p.hour}:${p.minute}`,
     seconds: Number(p.second),
   };
+  if (zonedCache.size >= ZONED_CACHE_MAX) zonedCache.clear();
+  zonedCache.set(key, out);
+  return out;
 }
+export interface ZonedParts {
+  readonly date: string;
+  readonly time: string;
+  readonly seconds: number;
+}
+const ZONED_CACHE_MAX = 20_000;
+const zonedCache = new Map<string, ZonedParts>();
 
 /** Local time ("HH:MM") of an instant in a timezone. */
 export function localTime(instant: Date | string, timeZone: string): string {

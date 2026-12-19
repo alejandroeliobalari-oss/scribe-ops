@@ -125,7 +125,7 @@ export const assistantRoutes = new Hono<AppEnv>()
     const { orgId, userId } = c.var.user;
     const d = db(c.env.DB);
     const row = await d.select().from(t).where(and(eq(t.id, id), eq(t.orgId, orgId))).get();
-    // Out-of-scope suggestions answer 404, like every other scoped record (docs/adr/0053).
+    // Out-of-scope suggestions answer 404, like every other scoped record (docs/adr/0054).
     if (!row || !(await reviewScope(c, [row]))(row)) return c.json({ error: "not_found" }, 404);
     if (row.status !== "pending") return c.json({ error: "already_decided", status: row.status }, 409);
 

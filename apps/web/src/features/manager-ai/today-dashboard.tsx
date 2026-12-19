@@ -21,8 +21,7 @@ import {
   type ComingUpKind,
   type MyTaskRow,
   type TodayOverview,
-  type TodaySchedule,
-} from "@scribe-ops/shared";
+  type TodaySchedule, dateFormat } from "@scribe-ops/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -177,7 +176,7 @@ export function MyTasksCard({ overview }: { overview: TodayOverview | undefined 
 // ---------------------------------------------------------------------------
 // Today's schedule
 
-const timeFmt = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
+const timeFmt = dateFormat("en-US", { hour: "numeric", minute: "2-digit" });
 
 export function ScheduleCard({ schedule, isError }: { schedule: TodaySchedule | undefined; isError: boolean }) {
   const connect = `${API_URL}/api/task-rules/google/connect?from=today`;

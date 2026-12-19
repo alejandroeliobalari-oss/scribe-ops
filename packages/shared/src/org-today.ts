@@ -4,6 +4,7 @@
  * is when a manager's device is set to another zone or it's late at night.
  */
 import { localDate } from "./open-shifts";
+import { dateFormat } from "./intl";
 
 /** The organization's time zone, until organizations carry their own. */
 export const ORG_TIMEZONE = "America/New_York";
@@ -15,13 +16,13 @@ export function orgToday(now: Date = new Date()): string {
 
 /** Hour of the day (0 to 23) in the organization's time zone. */
 export function orgHour(now: Date = new Date()): number {
-  const h = new Intl.DateTimeFormat("en-US", { timeZone: ORG_TIMEZONE, hour: "numeric", hourCycle: "h23" }).format(now);
+  const h = dateFormat("en-US", { timeZone: ORG_TIMEZONE, hour: "numeric", hourCycle: "h23" }).format(now);
   return Number(h) % 24;
 }
 
 /** Short name of a time zone at a moment, e.g. "EST" or "PST". */
 export function zoneAbbreviation(timeZone: string, at: Date = new Date()): string {
-  const part = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "short" }).formatToParts(at).find((p) => p.type === "timeZoneName");
+  const part = dateFormat("en-US", { timeZone, timeZoneName: "short" }).formatToParts(at).find((p) => p.type === "timeZoneName");
   return part?.value ?? timeZone;
 }
 

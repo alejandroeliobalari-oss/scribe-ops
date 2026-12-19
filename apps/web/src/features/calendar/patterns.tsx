@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Pencil, Plus, RefreshCw, Repeat, Trash2 } from "lucide-react";
 import { EmptyState, QueryError } from "@/components/empty-state";
-import { GENERATION_WEEKS, PATTERN_EXPIRY_NOTICE_DAYS, addDays, describeRepeat, type CalendarLookups, type GenerateResult, type WeeklyPatternView } from "@scribe-ops/shared";
+import { GENERATION_WEEKS, PATTERN_EXPIRY_NOTICE_DAYS, addDays, describeRepeat, type CalendarLookups, type GenerateResult, type WeeklyPatternView, dateFormat } from "@scribe-ops/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -15,7 +15,7 @@ import { PatternDialog, type PatternDialogState } from "./pattern-dialog";
 
 const time12 = (hhmm: string) => {
   const [h, m] = hhmm.split(":").map(Number) as [number, number];
-  return new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).format(Date.UTC(2000, 0, 1, h, m));
+  return dateFormat(undefined, { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).format(Date.UTC(2000, 0, 1, h, m));
 };
 
 function describeResult(r: GenerateResult): string {

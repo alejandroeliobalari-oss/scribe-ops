@@ -1,4 +1,4 @@
-# 0053. Browser security headers, cheaper live pings and Review Queue scope
+# 0054. Browser security headers, cheaper live pings and Review Queue scope
 
 Date: 2026-12-19. Status: accepted (Ale chose the free quick fixes from the standards, security and scale audit).
 
@@ -24,3 +24,5 @@ Date: 2026-12-19. Status: accepted (Ale chose the free quick fixes from the stan
   origin added to the CSP in `_headers`, or the browser blocks it. Check the console for
   "Content Security Policy" errors.
 - A new live host (a custom domain) must be added to `connect-src` for the WebSocket.
+- An inline `<script>` in `index.html` is allowed only by its sha256 in `script-src`.
+  `apps/web/src/csp.test.ts` fails with the hash to add when the script changes.

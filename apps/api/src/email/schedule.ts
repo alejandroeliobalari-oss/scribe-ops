@@ -1,9 +1,10 @@
 /** Shift Reminder timing. Pure functions, no I/O. */
+import { dateFormat } from "@scribe-ops/shared";
 
 /** Wall-clock parts of an instant in a time zone. */
 export function localParts(ms: number, timeZone: string) {
   const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" })
+    dateFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" })
       .formatToParts(new Date(ms))
       .map((p) => [p.type, p.value]),
   );

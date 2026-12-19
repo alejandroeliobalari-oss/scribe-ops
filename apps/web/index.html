@@ -13,6 +13,15 @@
     <meta name="theme-color" content="#030303" media="(prefers-color-scheme: dark)" />
     <meta name="apple-mobile-web-app-title" content="Roster" />
     <meta name="mobile-web-app-capable" content="yes" />
+    <script>
+      // Ask who is signed in while the app's code is still downloading (docs/performance.md):
+      // src/lib/auth.tsx uses this answer for its first check instead of asking again.
+      try {
+        var v = sessionStorage.getItem("roster.viewAs");
+        window.__rosterMe = fetch("/api/me", { credentials: "include", headers: v ? { "x-roster-view-as": v } : {} });
+        window.__rosterMe.catch(function () {});
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <noscript>Roster needs JavaScript. Turn it on in your browser settings, then reload this page.</noscript>

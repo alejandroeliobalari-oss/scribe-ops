@@ -17,8 +17,7 @@ import {
   type ReportsSummary,
   type RoiSummary,
   type SpendMonth,
-  type UnfilledRisk,
-} from "@scribe-ops/shared";
+  type UnfilledRisk, dateFormat } from "@scribe-ops/shared";
 
 const HOUR = 3_600_000;
 const DAY = 86_400_000;
@@ -69,7 +68,7 @@ export const localDay = (iso: string, offsetMin: number) => new Date(Date.parse(
 
 /** The org time zone's UTC offset (minutes) at one instant; computed once per report to keep CPU low. */
 export function orgOffsetMinutes(timeZone: string, at = new Date()): number {
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "longOffset" }).formatToParts(at);
+  const parts = dateFormat("en-US", { timeZone, timeZoneName: "longOffset" }).formatToParts(at);
   const name = parts.find((p) => p.type === "timeZoneName")?.value ?? "GMT";
   const m = name.match(/GMT([+-])(\d{1,2})(?::(\d{2}))?/);
   if (!m) return 0;

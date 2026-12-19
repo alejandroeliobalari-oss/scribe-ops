@@ -1,5 +1,5 @@
 /**
- * Review Queue scope (audit 2026-12-19, docs/adr/0053): a manager sees and decides only the
+ * Review Queue scope (audit 2026-12-19, docs/adr/0054): a manager sees and decides only the
  * suggestions about Scribes, Providers and Shifts they can see elsewhere in Roster. A Senior
  * Chief Scribe with assigned Clients no longer sees suggestions about other Clients' people.
  */

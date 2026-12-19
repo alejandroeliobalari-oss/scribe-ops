@@ -25,6 +25,9 @@ Fetch with `useQuery({ queryKey: liveKey("<entity>", ...), queryFn })`; live eve
 Copy `routes/admin/sites.tsx`. Use the shadcn components in `src/components/ui`; add more from
 https://ui.shadcn.com (`pnpm dlx shadcn@latest add <name>` in `apps/web`) and keep the Kumo theme tokens in `src/index.css`:
 hairline borders over shadows, blue `primary` for actions and links, teal `brand` for the wordmark and selected items.
+React Bits Pro items are listed in `apps/web/pro.json` and downloaded at build time into the git-ignored
+`src/pro/` (`pnpm --filter @scribe-ops/web fetch:pro`, needs `REACTBITS_LICENSE_KEY`). Never commit them, and use them only
+through the kit files in `src/components/ui` (docs/adr/0053).
 The rules (type scale, spacing steps, layers, widths, status colors, density) are in `docs/design/foundations.md`:
 no one-off font sizes, raw palette colors, hex codes or bare z-index numbers.
 

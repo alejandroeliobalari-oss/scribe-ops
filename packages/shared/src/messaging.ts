@@ -7,6 +7,7 @@
  */
 import { z } from "zod";
 import { NotificationKind } from "./activity";
+import { dateFormat } from "./intl";
 
 const id = z.string().min(1);
 const shortText = (max: number) => z.string().trim().min(1).max(max);
@@ -120,7 +121,7 @@ const minutesOf = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(
 
 /** Minutes past midnight in a time zone. */
 export function minutesIn(now: Date, timeZone: string): number {
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(now);
+  const parts = dateFormat("en-US", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(now);
   const h = Number(parts.find((p) => p.type === "hour")?.value ?? 0);
   const m = Number(parts.find((p) => p.type === "minute")?.value ?? 0);
   return (h % 24) * 60 + m;

@@ -1,5 +1,5 @@
 /**
- * Security headers on every response the Worker itself sends (audit 2026-12-19, docs/adr/0053).
+ * Security headers on every response the Worker itself sends (audit 2026-12-19, docs/adr/0054).
  * Pages and files from the web app get theirs from apps/web/public/_headers.
  * API answers are JSON or files, never pages to run, so their policy allows nothing to load.
  */

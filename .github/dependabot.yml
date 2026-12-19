@@ -1,4 +1,4 @@
-# Weekly update checks (audit 2026-12-19, docs/adr/0053). Security fixes open at once; the rest are grouped.
+# Weekly update checks (audit 2026-12-19, docs/adr/0054). Security fixes open at once; the rest are grouped.
 version: 2
 updates:
   - package-ecosystem: npm

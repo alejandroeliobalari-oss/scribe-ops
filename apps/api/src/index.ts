@@ -107,7 +107,7 @@ export { LiveHub } from "./live/hub";
 
 const app = new Hono<AppEnv>();
 
-// Browser security headers on everything the Worker answers (docs/adr/0053).
+// Browser security headers on everything the Worker answers (docs/adr/0054).
 app.use("*", securityHeaders());
 
 app.use("*", async (c, next) => {
@@ -148,7 +148,7 @@ app.route("/webhooks/sms", smsWebhook);
 
 /** Live sync: one WebSocket per client, fanned out by the org's LiveHub. */
 app.get("/live", requireUser(), (c) => {
-  // Only Roster's own pages may open the live channel (docs/adr/0053).
+  // Only Roster's own pages may open the live channel (docs/adr/0054).
   if (!sameOriginSocket(c.req.header("origin"), c.req.header("host"), [c.env.APP_URL, c.env.API_URL])) return c.json({ error: "forbidden_origin" }, 403);
   return hubFor(c.env, c.var.user.orgId).fetch(c.req.raw);
 });

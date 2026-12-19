@@ -7,7 +7,7 @@
  */
 import { useEffect, useState } from "react";
 import { CalendarPlus, Trash2 } from "lucide-react";
-import { EARLY_CLOCK_IN_LABELS, EARLY_CLOCK_IN_RULES, type AttendancePolicy, type PayPeriodCutoff, type TimeCardSettings, type TimeOffPlanning } from "@scribe-ops/shared";
+import { EARLY_CLOCK_IN_LABELS, EARLY_CLOCK_IN_RULES, type AttendancePolicy, type PayPeriodCutoff, type TimeCardSettings, type TimeOffPlanning, dateFormat } from "@scribe-ops/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Checkbox } from "@/components/ui/checkbox";
 import { api, del, get } from "@/lib/api";
@@ -205,7 +205,7 @@ export function TimeOffPlanningCard() {
   );
 }
 
-const hm = (t: string) => new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).format(new Date(`2000-01-01T${t}:00Z`));
+const hm = (t: string) => dateFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).format(new Date(`2000-01-01T${t}:00Z`));
 
 const DAY_CHOICES = [
   [3, "3 days before"],

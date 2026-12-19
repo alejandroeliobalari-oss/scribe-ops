@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { LiveEvent, type LiveEntity } from "@scribe-ops/shared";
+import { readLiveEvent, type LiveEntity, type LiveEvent } from "@scribe-ops/shared";
 import { API_URL } from "./api";
 import { flashShiftSoon } from "./live-flash";
 
@@ -45,33 +45,44 @@ export function useLiveSync(enabled: boolean, myUserId?: string) {
     let retry = 0;
     let stopped = false;
     let ping: ReturnType<typeof setInterval> | undefined;
+    let opened = false;
 
+    let since = Date.now();
     const connect = () => {
+      if (!opened) since = Date.now();
       const base = API_URL || window.location.origin;
       ws = new WebSocket(`${base.replace(/^http/, "ws")}/live`);
       ws.onopen = () => {
         retry = 0;
         setStatus(true);
-        // Refetch everything after (re)connecting in case events were missed.
-        void qc.invalidateQueries();
+        // Refetch everything after reconnecting in case events were missed. On the first
+        // connection, only lists older than this connection that aren't loading already: asking
+        // for everything again doubled every request at start-up.
+        if (opened) void qc.invalidateQueries();
+        else void qc.invalidateQueries({ predicate: (q) => q.state.dataUpdatedAt < since && q.state.fetchStatus !== "fetching" });
+        opened = true;
         ping = setInterval(() => ws?.readyState === WebSocket.OPEN && ws.send("ping"), 30_000);
       };
       ws.onmessage = (msg) => {
         if (msg.data === "pong") return;
-        const parsed = LiveEvent.safeParse(JSON.parse(String(msg.data)));
-        if (!parsed.success) return;
-        if (parsed.data.entity === "chat") return chatEvent(qc, parsed.data);
-        const ev = parsed.data;
+        let ev: LiveEvent | null = null;
+        try {
+          ev = readLiveEvent(JSON.parse(String(msg.data)));
+        } catch {
+          return;
+        }
+        if (!ev) return;
+        if (ev.entity === "chat") return chatEvent(qc, ev);
         const refetched = qc.invalidateQueries({ queryKey: [ev.entity] });
         // MOT5: someone else changed a shift: flash it, with their initials, once it's redrawn.
         if (ev.entity === "shift" && ev.op !== "delete" && ev.by && ev.by.id !== myUserId) {
-          const by = ev.by;
-          void refetched.then(() => flashShiftSoon(ev.id, by.initials));
+          const { id, by } = ev;
+          void refetched.then(() => flashShiftSoon(id, by.initials));
         } else void refetched;
         // A new direct message to me shows up as a notification first (features/chat).
-        if (parsed.data.entity === "notification") void qc.invalidateQueries({ queryKey: ["chat", "channels"] });
+        if (ev.entity === "notification") void qc.invalidateQueries({ queryKey: ["chat", "channels"] });
         // Feature flags are resolved into /api/me.
-        if (parsed.data.entity === "feature_flag") void qc.invalidateQueries({ queryKey: ["me"] });
+        if (ev.entity === "feature_flag") void qc.invalidateQueries({ queryKey: ["me"] });
       };
       ws.onclose = () => {
         clearInterval(ping);

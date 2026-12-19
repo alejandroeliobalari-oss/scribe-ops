@@ -4,7 +4,7 @@
  * every number is exactly what Metrics shows. Run from the hourly trigger (no new cron).
  */
 import { and, eq, gte, inArray, isNull, lt, lte } from "drizzle-orm";
-import { NO_DIVISION, providersInScope, seesAllDivisions, isManager, WEEKDAY_NAMES, type Role } from "@scribe-ops/shared";
+import { NO_DIVISION, providersInScope, seesAllDivisions, isManager, WEEKDAY_NAMES, type Role, dateFormat } from "@scribe-ops/shared";
 import { db, schema, type DB } from "../db/client";
 import type { Bindings } from "../env";
 import { deliver } from "../email/outbox";
@@ -16,7 +16,7 @@ import { firstName } from "../email/context";
 
 const { users, managerDivisions, providers, shifts, sites, scribes } = schema;
 
-const hourIn = (at: Date) => Number(new Intl.DateTimeFormat("en-US", { timeZone: ORG_TIMEZONE, hour: "numeric", hourCycle: "h23" }).format(at));
+const hourIn = (at: Date) => Number(dateFormat("en-US", { timeZone: ORG_TIMEZONE, hour: "numeric", hourCycle: "h23" }).format(at));
 const weekdayIn = (at: Date) => new Date(`${dateIn(at)}T00:00:00Z`).getUTCDay();
 const pct = (n: number | null) => (n === null ? "n/a" : `${Math.round(n * 100)}%`);
 const dollars = (cents: number) => `$${(cents / 100).toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
@@ -162,7 +162,7 @@ export function lastMonth(today: string): { from: string; to: string; label: str
   return {
     from: start.toISOString().slice(0, 10),
     to: end.toISOString().slice(0, 10),
-    label: new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(start),
+    label: dateFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(start),
   };
 }
 
