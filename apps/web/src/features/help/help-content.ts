@@ -221,9 +221,13 @@ export const HELP: Record<string, HelpTopic> = {
     points: [{ q: "How do scribes book?", a: "Send them your booking link. It shows the hours you set in Settings and adds the meeting to your Google Calendar." }],
   },
   "/templates": {
-    title: "Email templates",
-    summary: "Write emails you reuse, and change the wording of the ones Roster sends on its own.",
-    points: [{ q: "Which emails go out on their own?", a: "The ones marked Automatic. Turn each on or off in Settings, under Email." }],
+    title: "Automatic emails",
+    summary: "Choose which emails Roster sends on its own when shifts change, change their wording, and write emails you reuse.",
+    points: [
+      { q: "Which emails go out on their own?", a: "The email rules on the Automatic tab, plus shift reminders. Each rule says when it fires, for which shifts, which email it sends and to whom. Edit, copy, turn off or delete any of them, or add your own with New rule." },
+      { q: "How do I check a rule before it goes live?", a: "Open the rule and use Test rule with a shift. It shows who would get what, or why it wouldn't send. Nothing is sent." },
+      { q: "How do I copy a provider's office staff?", a: "Add their addresses under Team emails on the provider's page, and leave Copy the provider's team on." },
+    ],
   },
   "/chat": {
     title: "Chat",
