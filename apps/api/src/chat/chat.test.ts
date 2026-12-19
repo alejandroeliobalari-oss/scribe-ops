@@ -1,11 +1,20 @@
 import { vi } from "vitest";
-vi.mock("../live/hub", () => ({ emitLive: async () => undefined, hubFor: () => ({ fetch: async () => new Response(null, { status: 426 }) }), LiveHub: class {} }));
+const liveSent = vi.hoisted(() => ({ chat: [] as { ch: string; data: { t: string; m?: { seq: number; mine: boolean; body: string | null } }; users?: string[] }[], subs: [] as { user: string; channels: string[] }[] }));
+vi.mock("../live/hub", () => ({
+  emitLive: async () => undefined,
+  emitChat: async (_env: unknown, _org: string, ch: string, data: never, users?: string[]) => void liveSent.chat.push({ ch, data, users }),
+  syncLiveChannels: async (_env: unknown, _org: string, user: string, channels: string[]) => void liveSent.subs.push({ user, channels }),
+  hubFor: () => ({ fetch: async () => new Response(null, { status: 426 }) }),
+  LiveHub: class {},
+}));
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sha256Hex } from "../auth/session";
 import { app } from "../index";
 import type { Bindings } from "../env";
 import { testD1 } from "../test/d1";
 import { postShiftCard } from "./cards";
+import { liveChannelIds } from "./service";
+import { db } from "../db/client";
 
 let t: Awaited<ReturnType<typeof testD1>>;
 let env: Bindings;
@@ -228,5 +237,81 @@ describe("chat", () => {
     expect(off.find((c) => c.id === main.id)!.muted).toBe(true);
     expect(off.filter((c) => c.id !== main.id).every((c) => !c.muted)).toBe(true);
     expect((await call("sam", "PUT", "/portal/chat/snooze-all", { snooze: "always" })).status).toBe(400);
+  });
+
+  describe("realtime (docs/adr/0060)", () => {
+    const post = (who: keyof typeof WHO, ch: string, body: string, sendKey?: string) =>
+      call(who, "POST", `${who === "sam" || who === "kim" ? "/portal/chat" : "/chat"}/channels/${ch}/messages`, { body, ...(sendKey ? { sendKey } : {}) });
+
+    it("numbers messages per channel and sends the message itself to the channel's readers", async () => {
+      const north = (await channels("sam", "/portal/chat")).find((c) => c.kind === "division")!;
+      liveSent.chat.length = 0;
+      const a = await post("sam", north.id, "First");
+      const b = await post("north", north.id, "Second");
+      expect(b.json.seq).toBe(a.json.seq + 1);
+      const pushed = liveSent.chat.filter((x) => x.ch === north.id);
+      expect(pushed.map((x) => x.data.t)).toEqual(["chat.msg", "chat.msg"]);
+      expect(pushed[1]!.data.m).toMatchObject({ seq: b.json.seq, body: "Second", mine: false });
+      expect(pushed[1]!.users).toBeUndefined(); // the hub's channel lists decide who gets it
+    });
+
+    it("sends a direct message to exactly its two people", async () => {
+      const { id } = (await call("sam", "POST", "/portal/chat/direct", { userId: "usr_kim" })).json;
+      liveSent.chat.length = 0;
+      await post("sam", id, "Lunch?");
+      expect(liveSent.chat[0]!.users?.sort()).toEqual(["usr_kim", "usr_sam"]);
+      // Nobody else's live list has it.
+      expect(await liveChannelIds(db(env.DB), { userId: "usr_senior", orgId: "org_a", role: "senior_chief", name: "Senior" } as never)).not.toContain(id);
+    });
+
+    it("saves a retried send once (same send key)", async () => {
+      const main = (await channels("kim")).find((c) => c.kind === "everyone")!;
+      const first = await post("kim", main.id, "On my way", "key-aaaaaaaa");
+      const again = await post("kim", main.id, "On my way", "key-aaaaaaaa");
+      expect(again.json.id).toBe(first.json.id);
+      expect(again.json.sendKey).toBe("key-aaaaaaaa");
+      const page = (await call("kim", "GET", `/portal/chat/channels/${main.id}/messages`)).json;
+      expect(page.messages.filter((m: { body: string }) => m.body === "On my way")).toHaveLength(1);
+      // Someone else's same key is their own send.
+      expect((await post("sam", main.id, "Me too", "key-aaaaaaaa")).json.id).not.toBe(first.json.id);
+    });
+
+    it("catches up with ?after= and keeps the read place by number", async () => {
+      const main = (await channels("sam", "/portal/chat")).find((c) => c.kind === "everyone")!;
+      await call("kim", "POST", `/portal/chat/channels/${main.id}/read`);
+      const from = (await channels("kim")).find((c) => c.id === main.id)!;
+      expect(from).toMatchObject({ unread: 0 });
+      const lastSeq = (from as unknown as { lastSeq: number }).lastSeq;
+      await post("sam", main.id, "One");
+      await post("sam", main.id, "Two");
+      const after = (await call("kim", "GET", `/portal/chat/channels/${main.id}/messages?after=${lastSeq}`)).json;
+      expect(after.messages.map((m: { body: string }) => m.body)).toEqual(["One", "Two"]);
+      expect(after.more).toBe(false);
+      expect((await call("kim", "GET", `/portal/chat/channels/${main.id}/messages?after=-1`)).status).toBe(400);
+      const view = (await channels("kim")).find((c) => c.id === main.id)! as unknown as { unread: number; lastReadSeq: number; lastSeq: number };
+      expect(view).toMatchObject({ unread: 2, lastReadSeq: lastSeq, lastSeq: lastSeq + 2 });
+      // Read up to "One" only, then all, then mark unread from "Two".
+      await call("kim", "POST", `/portal/chat/channels/${main.id}/read`, { seq: lastSeq + 1 });
+      expect((await channels("kim")).find((c) => c.id === main.id)!.unread).toBe(1);
+      await call("kim", "POST", `/portal/chat/channels/${main.id}/read`);
+      expect((await channels("kim")).find((c) => c.id === main.id)!.unread).toBe(0);
+      // Reading never moves back.
+      await call("kim", "POST", `/portal/chat/channels/${main.id}/read`, { seq: 1 });
+      expect((await channels("kim")).find((c) => c.id === main.id)!.unread).toBe(0);
+      await call("kim", "POST", `/portal/chat/channels/${main.id}/unread`, { seq: lastSeq + 2 });
+      expect((await channels("kim")).find((c) => c.id === main.id)!.unread).toBe(1);
+    });
+
+    it("tells a pin or removal to the channel's readers only, and resyncs a person's list", async () => {
+      const main = (await channels("sam", "/portal/chat")).find((c) => c.kind === "everyone")!;
+      const m = await post("sam", main.id, "Oops");
+      liveSent.chat.length = 0;
+      await call("sam", "DELETE", `/portal/chat/messages/${m.json.id}`);
+      expect(liveSent.chat).toEqual([{ ch: main.id, data: { t: "chat.ch", ch: main.id }, users: undefined }]);
+      liveSent.subs.length = 0;
+      expect((await call("sam", "POST", "/portal/chat/live-sync")).status).toBe(200);
+      expect(liveSent.subs[0]).toMatchObject({ user: "usr_sam" });
+      expect(liveSent.subs[0]!.channels).toContain(main.id);
+    });
   });
 });

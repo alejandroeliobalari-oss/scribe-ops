@@ -13,12 +13,20 @@ import type {
   ChatShareableShift,
   ChatSnooze,
 } from "@scribe-ops/shared";
+import { useEffect } from "react";
 import { api, del, get, patch, post } from "@/lib/api";
 import { useMe } from "@/lib/auth";
+import { setChatBase } from "@/lib/chat-live";
+import { queueSend } from "./outbox";
 
 export function useChatBase(): string {
-  return useMe().role === "scribe" ? "/api/portal/chat" : "/api/chat";
+  const base = useMe().role === "scribe" ? "/api/portal/chat" : "/api/chat";
+  setChatBase(base);
+  return base;
 }
+
+/** The channel ids my live socket was last told about (docs/adr/0060). */
+let synced: string | null = null;
 
 export const chatKeys = {
   channels: ["chat", "channels"] as const,
@@ -28,7 +36,16 @@ export const chatKeys = {
 
 export function useChannels(enabled = true) {
   const base = useChatBase();
-  return useQuery({ queryKey: chatKeys.channels, queryFn: () => get<ChatChannelView[]>(`${base}/channels`), enabled, staleTime: 15_000 });
+  const q = useQuery({ queryKey: chatKeys.channels, queryFn: () => get<ChatChannelView[]>(`${base}/channels`), enabled, staleTime: 15_000 });
+  // My list changed (a new direct message, a channel made or archived): the live socket is told
+  // again which channels to send me. The first list matches what it worked out on connecting.
+  const ids = q.data?.map((c) => c.id).sort().join(",");
+  useEffect(() => {
+    if (ids === undefined) return;
+    if (synced !== null && synced !== ids) void post(`${base}/live-sync`).catch(() => undefined);
+    synced = ids;
+  }, [ids, base]);
+  return q;
 }
 
 /** Unread across all channels, for the Chat tab's badge. Muted channels don't count. */
@@ -83,15 +100,29 @@ export function useChatMentionable(channelId: string, enabled: boolean) {
 
 export function useChatActions(channelId?: string) {
   const base = useChatBase();
+  const me = useMe();
   const qc = useQueryClient();
   const refresh = () => qc.invalidateQueries({ queryKey: ["chat"] });
   return {
+    /**
+     * Instant send (docs/adr/0060): shows at once as "Sending", goes out through the outbox, and
+     * is swapped for the server's copy. Rejects only when the server refuses it.
+     */
     send: useMutation({
-      mutationFn: (v: { body?: string; shiftId?: string }) => post<ChatMessageView>(`${base}/channels/${channelId}/messages`, v),
-      onSuccess: refresh,
+      mutationFn: (v: { body?: string; shiftId?: string }) => queueSend(qc, base, { userId: me.userId, channelId: channelId!, ...v }),
     }),
     read: useMutation({
-      mutationFn: (id: string) => post(`${base}/channels/${id}/read`),
+      mutationFn: (v: { id: string; seq?: number }) => post(`${base}/channels/${v.id}/read`, v.seq === undefined ? {} : { seq: v.seq }),
+      onMutate: (v) => {
+        // The badge goes at once.
+        qc.setQueryData<ChatChannelView[]>(chatKeys.channels, (list) =>
+          list?.map((c) => (c.id === v.id ? { ...c, unread: 0, lastReadSeq: Math.max(c.lastReadSeq, v.seq ?? c.lastSeq) } : c)),
+        );
+      },
+    }),
+    /** Mark as unread from this message on. */
+    unread: useMutation({
+      mutationFn: (v: { id: string; seq: number }) => post(`${base}/channels/${v.id}/unread`, { seq: v.seq }),
       onSuccess: () => qc.invalidateQueries({ queryKey: chatKeys.channels }),
     }),
     /** Snooze a chat's alerts (inbox #53): { snooze?, mentions? }. */

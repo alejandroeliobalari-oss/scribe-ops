@@ -1,8 +1,9 @@
 import { useEffect } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { readLiveEvent, type LiveEntity, type LiveEvent } from "@scribe-ops/shared";
+import { readChatSocket, readLiveEvent, type ChatSocketSend, type LiveEntity, type LiveEvent } from "@scribe-ops/shared";
 import { API_URL } from "./api";
 import { flashShiftSoon } from "./live-flash";
+import { catchUpChat, handleChatSocket } from "./chat-live";
 
 /**
  * Query keys start with the LiveEntity name, e.g. ["shift", { week }].
@@ -34,6 +35,13 @@ export function subscribeLiveStatus(cb: () => void): () => void {
   statusListeners.add(cb);
   return () => statusListeners.delete(cb);
 }
+/** The open socket, for the few things a client says on it (typing, docs/adr/0060). */
+let current: WebSocket | null = null;
+/** Send on the live socket if it's open; dropped otherwise (typing is best effort). */
+export function liveSend(m: ChatSocketSend): void {
+  if (current?.readyState === WebSocket.OPEN) current.send(JSON.stringify(m));
+}
+
 /** Try to reconnect now instead of waiting for the next retry. */
 export const reconnectLive = () => window.dispatchEvent(new Event("roster:reconnect"));
 
@@ -52,25 +60,32 @@ export function useLiveSync(enabled: boolean, myUserId?: string) {
       if (!opened) since = Date.now();
       const base = API_URL || window.location.origin;
       ws = new WebSocket(`${base.replace(/^http/, "ws")}/live`);
+      current = ws;
       ws.onopen = () => {
         retry = 0;
         setStatus(true);
         // Refetch everything after reconnecting in case events were missed. On the first
         // connection, only lists older than this connection that aren't loading already: asking
         // for everything again doubled every request at start-up.
-        if (opened) void qc.invalidateQueries();
-        else void qc.invalidateQueries({ predicate: (q) => q.state.dataUpdatedAt < since && q.state.fetchStatus !== "fetching" });
+        // Chat conversations ask only for what they missed (docs/adr/0060) instead of reloading.
+        if (opened) {
+          void qc.invalidateQueries({ predicate: (q) => !(q.queryKey[0] === "chat" && q.queryKey[1] === "messages") });
+          catchUpChat(qc);
+        } else void qc.invalidateQueries({ predicate: (q) => q.state.dataUpdatedAt < since && q.state.fetchStatus !== "fetching" });
         opened = true;
         ping = setInterval(() => ws?.readyState === WebSocket.OPEN && ws.send("ping"), 30_000);
       };
       ws.onmessage = (msg) => {
         if (msg.data === "pong") return;
-        let ev: LiveEvent | null = null;
+        let data: unknown;
         try {
-          ev = readLiveEvent(JSON.parse(String(msg.data)));
+          data = JSON.parse(String(msg.data));
         } catch {
           return;
         }
+        const chat = readChatSocket(data);
+        if (chat) return handleChatSocket(qc, chat, myUserId);
+        const ev: LiveEvent | null = readLiveEvent(data);
         if (!ev) return;
         if (ev.entity === "chat") return chatEvent(qc, ev);
         const refetched = qc.invalidateQueries({ queryKey: [ev.entity] });
@@ -118,13 +133,14 @@ export function useLiveSync(enabled: boolean, myUserId?: string) {
       window.removeEventListener("offline", offline);
       clearInterval(ping);
       ws?.close();
+      current = null;
     };
   }, [enabled, qc, myUserId]);
 }
 
 /**
- * Chat (docs/adr/0024): every message in the org is broadcast with its channel id only. Refetch
- * that channel and the list when it's one of mine; ignore other people's direct messages.
+ * Chat channels made, renamed or archived (docs/adr/0024): told to everyone with the channel id
+ * only. Messages themselves come as chat socket messages (lib/chat-live.ts, docs/adr/0060).
  */
 function chatEvent(qc: QueryClient, e: LiveEvent): void {
   const mine = qc.getQueryData<{ id: string }[]>(["chat", "channels"])?.some((c) => c.id === e.id);

@@ -3,9 +3,10 @@
  * and alerts. Routes are in routes/chat.ts; the automatic Open Shift cards come from
  * chat/subscribers.ts.
  *
- * Live updates reuse the org's LiveHub (live/hub.ts): after a write the API broadcasts
- * { entity: "chat", id: channelId } and each client refetches only channels it has. The
- * broadcast carries no words, so a direct message is never sent to anyone else's socket.
+ * Live (docs/adr/0060): every message gets a running number in its channel. After a write the
+ * org's LiveHub (live/hub.ts) sends the new message itself to the sockets of the people who read
+ * that channel, and nobody else's, so a direct message only ever reaches its two people.
+ * Clients that missed something catch up with ?after=<number>.
  */
 import { and, asc, desc, eq, gt, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import {
@@ -27,7 +28,7 @@ import {
 } from "@scribe-ops/shared";
 import { db, newId, nowIso, schema, type DB } from "../db/client";
 import type { Bindings, SessionUser } from "../env";
-import { emitLive } from "../live/hub";
+import { emitChat } from "../live/hub";
 import { notify } from "../notifications/notify";
 import { clientScopeOf, clientsOfScribes, loadWall, managerClientScopes, meetable, type Wall } from "../clients/wall";
 
@@ -147,9 +148,8 @@ export async function channelFor(d: DB, u: SessionUser, channelId: string): Prom
 
 const weekAgo = () => new Date(Date.now() - 7 * 86_400_000).toISOString();
 
-/** Every channel the user can see, with unread counts. */
-export async function listChannels(d: DB, u: SessionUser): Promise<ChatChannelView[]> {
-  await ensureOrgChannels(d, u.orgId);
+/** The channels a user can read right now, with what they may do there. Reads only. */
+export async function visibleChannels(d: DB, u: SessionUser): Promise<{ visible: { row: ChannelRow; access: Access }[]; direct: { channel: ChannelRow }[] }> {
   const [shared, direct, viewer] = await Promise.all([
     d
       .select()
@@ -162,11 +162,24 @@ export async function listChannels(d: DB, u: SessionUser): Promise<ChatChannelVi
       .where(and(eq(members.userId, u.userId), eq(ch.orgId, u.orgId), isNull(ch.archivedAt))),
     chatViewer(d, u),
   ]);
-  // A direct channel shows once someone has written in it, or when I opened it.
   const visible: { row: ChannelRow; access: Access }[] = [
     ...shared.map((row) => ({ row, access: accessFor(row, u, viewer, false) })),
     ...direct.map((r) => ({ row: r.channel, access: accessFor(r.channel, u, viewer, true) })),
   ].filter((v) => v.access.read);
+  return { visible, direct };
+}
+
+/** Ids of the channels whose new messages the user's live socket gets (docs/adr/0060). */
+export async function liveChannelIds(d: DB, u: SessionUser): Promise<string[]> {
+  if (isOutsideLogin(u.role)) return [];
+  return (await visibleChannels(d, u)).visible.map((v) => v.row.id);
+}
+
+/** Every channel the user can see, with unread counts. */
+export async function listChannels(d: DB, u: SessionUser): Promise<ChatChannelView[]> {
+  await ensureOrgChannels(d, u.orgId);
+  const { visible, direct } = await visibleChannels(d, u);
+  // A direct channel shows once someone has written in it, or when I opened it.
   if (!visible.length) return [];
   const ids = visible.map((v) => v.row.id);
   const [myReads, divNames, others, pins] = await Promise.all([
@@ -189,13 +202,16 @@ export async function listChannels(d: DB, u: SessionUser): Promise<ChatChannelVi
   const divName = new Map(divNames.map((v) => [v.id, v.name]));
   const otherOf = new Map(others.map((o) => [o.channelId, o]));
   const pinsOf = new Map(pins.map((p) => [p.channelId, Number(p.n)]));
-  // Count unread only where the newest message is newer than my last read (bounded: at most 100 rows each).
+  // Unread = newer than my read place by number (docs/adr/0060); never read: the last week.
+  // Counted only where the channel has moved past my place (bounded: at most 100 rows each).
   const unread = await Promise.all(
     visible.map(async ({ row }) => {
-      const since = readOf.get(row.id)?.lastReadAt ?? weekAgo();
-      if (!row.lastMessageAt || row.lastMessageAt <= since) return 0;
+      const mine = readOf.get(row.id);
+      const after = mine ? mine.lastReadSeq : null;
+      if (!row.lastMessageAt || (after !== null && row.lastSeq <= after)) return 0;
+      const where = after !== null ? sql`seq > ${after}` : sql`created_at > ${weekAgo()}`;
       const r = await d.get<{ n: number }>(
-        sql`SELECT count(*) AS n FROM (SELECT 1 FROM chat_messages WHERE channel_id = ${row.id} AND created_at > ${since} AND removed_at IS NULL AND (author_user_id IS NULL OR author_user_id <> ${u.userId}) LIMIT 100)`,
+        sql`SELECT count(*) AS n FROM (SELECT 1 FROM chat_messages WHERE channel_id = ${row.id} AND ${where} AND removed_at IS NULL AND (author_user_id IS NULL OR author_user_id <> ${u.userId}) LIMIT 100)`,
       );
       return Math.min(99, Number(r?.n ?? 0));
     }),
@@ -219,6 +235,8 @@ export async function listChannels(d: DB, u: SessionUser): Promise<ChatChannelVi
         unread: unread[ids.indexOf(row.id)] ?? 0,
         ...snoozeView(readOf.get(row.id)),
         lastMessage: row.lastMessageAt ? { preview: row.lastMessagePreview ?? "", authorName: row.lastMessageAuthor ?? "", at: row.lastMessageAt } : null,
+        lastSeq: row.lastSeq,
+        lastReadSeq: readOf.get(row.id)?.lastReadSeq ?? 0,
       };
     });
   return sortChannels(out);
@@ -240,6 +258,8 @@ export async function messageViews(d: DB, u: SessionUser, rows: (typeof msg.$inf
     pinnedAt: r.removedAt ? null : r.pinnedAt,
     createdAt: r.createdAt,
     removedBy: r.removedAt ? (r.removedBy ?? "author") : null,
+    seq: r.seq ?? 0,
+    sendKey: r.authorUserId === u.userId ? r.sendKey : null,
   }));
 }
 
@@ -316,6 +336,19 @@ export async function messagesPage(d: DB, u: SessionUser, channelId: string, bef
   return { messages: await messageViews(d, u, page), before: more && page[0] ? page[0].createdAt : null };
 }
 
+/** Messages newer than a number, oldest first, for a client catching up after a dropped connection. */
+export const AFTER_LIMIT = 100;
+export async function messagesAfter(d: DB, u: SessionUser, channelId: string, after: number) {
+  const rows = await d
+    .select()
+    .from(msg)
+    .where(and(eq(msg.channelId, channelId), eq(msg.orgId, u.orgId), gt(msg.seq, after)))
+    .orderBy(asc(msg.seq))
+    .limit(AFTER_LIMIT + 1);
+  const more = rows.length > AFTER_LIMIT;
+  return { messages: await messageViews(d, u, rows.slice(0, AFTER_LIMIT)), before: null, more };
+}
+
 export async function pinnedMessages(d: DB, u: SessionUser, channelId: string) {
   const rows = await d
     .select()
@@ -332,19 +365,38 @@ export interface Author {
   role: "manager" | "scribe" | "system";
 }
 
-/** Saves a message, updates the channel's preview, broadcasts and alerts. Returns the row, or null if it was a duplicate. */
+/**
+ * Saves a message with the channel's next number, updates the channel's preview, sends it live to
+ * the channel's readers and alerts. Returns the row, or null if it was a duplicate automatic card.
+ * A send with a sendKey already saved returns that first copy and sends nothing again.
+ */
 export async function postMessage(
   env: Bindings,
   exec: { waitUntil(p: Promise<unknown>): void },
   orgId: string,
   channel: ChannelRow,
   author: Author,
-  input: { body?: string | null; shiftId?: string | null; dedupeKey?: string | null },
+  input: { body?: string | null; shiftId?: string | null; dedupeKey?: string | null; sendKey?: string | null },
   opts: { alert?: boolean } = {},
 ) {
   const d = db(env.DB);
+  const sendKey = author.userId ? (input.sendKey ?? null) : null;
+  const again = () =>
+    d.select().from(msg).where(and(eq(msg.channelId, channel.id), eq(msg.authorUserId, author.userId ?? "-"), eq(msg.sendKey, sendKey ?? "-"))).get();
+  if (sendKey) {
+    const first = await again();
+    if (first) return first;
+  }
+  if (input.dedupeKey && (await d.select({ id: msg.id }).from(msg).where(and(eq(msg.orgId, orgId), eq(msg.dedupeKey, input.dedupeKey))).get())) return null;
   const createdAt = nowIso();
   const body = input.body?.trim() || null;
+  // Take the next number first: one statement, so two sends at once never get the same one.
+  const bumped = await d
+    .update(ch)
+    .set({ lastSeq: sql`${ch.lastSeq} + 1`, lastMessageAt: createdAt, lastMessagePreview: chatPreview(body, !!input.shiftId), lastMessageAuthor: author.name })
+    .where(eq(ch.id, channel.id))
+    .returning({ seq: ch.lastSeq });
+  const seq = bumped[0]?.seq ?? 0;
   const [row] = await d
     .insert(msg)
     .values({
@@ -357,27 +409,62 @@ export async function postMessage(
       body,
       shiftId: input.shiftId ?? null,
       dedupeKey: input.dedupeKey ?? null,
+      seq,
+      sendKey,
       createdAt,
     })
     .onConflictDoNothing()
     .returning();
-  if (!row) return null;
-  await d
-    .update(ch)
-    .set({ lastMessageAt: createdAt, lastMessagePreview: chatPreview(body, !!input.shiftId), lastMessageAuthor: author.name })
-    .where(eq(ch.id, channel.id));
-  if (author.userId) await markRead(d, channel.id, author.userId, createdAt);
-  // "update": only clients that have this channel refetch (a new channel is "create").
-  exec.waitUntil(emitLive(env, orgId, { entity: "chat", id: channel.id, op: "update" }));
+  // Lost a race with the same send (a double tap from two tabs): the number is skipped, which is fine.
+  if (!row) return sendKey ? ((await again()) ?? null) : null;
+  if (author.userId) await markRead(d, channel.id, author.userId, createdAt, seq);
+  exec.waitUntil(sendLive(env, d, orgId, channel, row).catch((e) => console.error("chat live failed", e)));
   if (opts.alert !== false) exec.waitUntil(alert(env, orgId, channel, author, body, !!input.shiftId).catch((e) => console.error("chat alert failed", e)));
   return row;
 }
 
-export async function markRead(d: DB, channelId: string, userId: string, at = nowIso()): Promise<void> {
+/**
+ * The new message, to the sockets of the channel's readers (docs/adr/0060). A shift card looks
+ * different for each reader, so it goes as "refetch this channel" instead. A direct message names
+ * its two people, so it reaches them even before their socket knows the channel.
+ */
+async function sendLive(env: Bindings, d: DB, orgId: string, channel: ChannelRow, row: typeof msg.$inferSelect): Promise<void> {
+  const users = channel.kind === "direct" ? (await d.select({ id: members.userId }).from(members).where(eq(members.channelId, channel.id))).map((r) => r.id) : undefined;
+  if (row.shiftId) return emitChat(env, orgId, channel.id, { t: "chat.ch", ch: channel.id }, users);
+  const m: ChatMessageView = {
+    id: row.id,
+    channelId: row.channelId,
+    authorUserId: row.authorUserId,
+    authorName: row.authorName,
+    authorRole: row.authorRole,
+    mine: false,
+    body: row.body,
+    shift: null,
+    createdAt: row.createdAt,
+    pinnedAt: null,
+    removedBy: null,
+    seq: row.seq ?? 0,
+    sendKey: row.sendKey,
+  };
+  await emitChat(env, orgId, channel.id, { t: "chat.msg", ch: channel.id, m }, users);
+}
+
+/** Read up to a message number (default: the newest). Never moves back; "Mark unread" uses markUnread. */
+export async function markRead(d: DB, channelId: string, userId: string, at = nowIso(), seq?: number): Promise<void> {
+  const upTo = seq ?? sql`(SELECT last_seq FROM chat_channels WHERE id = ${channelId})`;
   await d
     .insert(reads)
-    .values({ channelId, userId, lastReadAt: at, alertPending: false })
-    .onConflictDoUpdate({ target: [reads.channelId, reads.userId], set: { lastReadAt: at, alertPending: false } });
+    .values({ channelId, userId, lastReadAt: at, lastReadSeq: upTo, alertPending: false })
+    .onConflictDoUpdate({ target: [reads.channelId, reads.userId], set: { lastReadAt: at, lastReadSeq: sql`max(${reads.lastReadSeq}, excluded.last_read_seq)`, alertPending: false } });
+}
+
+/** Mark as unread from message number `seq` on. */
+export async function markUnread(d: DB, channelId: string, userId: string, seq: number): Promise<void> {
+  const upTo = Math.max(0, seq - 1);
+  await d
+    .insert(reads)
+    .values({ channelId, userId, lastReadSeq: upTo })
+    .onConflictDoUpdate({ target: [reads.channelId, reads.userId], set: { lastReadSeq: upTo } });
 }
 
 /** Everyone who can read a channel (for alerts). */

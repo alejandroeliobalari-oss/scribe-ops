@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-vi.mock("../live/hub", () => ({ emitLive: async () => undefined }));
+vi.mock("../live/hub", () => ({ emitLive: async () => undefined, emitChat: async () => undefined, syncLiveChannels: async () => undefined }));
 import { closeReason } from "./auto-close";
 
 const task = { createdAt: "2027-01-04T10:00:00.000Z", scribeId: "scr_sam" };

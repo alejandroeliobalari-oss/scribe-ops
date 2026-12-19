@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-vi.mock("../live/hub", () => ({ emitLive: async () => undefined }));
+vi.mock("../live/hub", () => ({ emitLive: async () => undefined, emitChat: async () => undefined, syncLiveChannels: async () => undefined }));
 // Channels (push, email, text) are tested elsewhere; here only the bell rows matter.
 vi.mock("../notifications/channels", () => ({ fanOut: async () => undefined }));
 import { testD1 } from "../test/d1";

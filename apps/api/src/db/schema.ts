@@ -1972,6 +1972,8 @@ export const chatChannels = sqliteTable(
     lastMessageAt: text("last_message_at"),
     lastMessagePreview: text("last_message_preview"),
     lastMessageAuthor: text("last_message_author"),
+    /** The newest message's running number (docs/adr/0060). Bumped before each insert, so numbers never repeat. */
+    lastSeq: integer("last_seq").notNull().default(0),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("chat_channels_key_uq").on(t.orgId, t.uniqueKey), index("chat_channels_org_idx").on(t.orgId, t.kind)],
@@ -1994,6 +1996,8 @@ export const chatReads = sqliteTable(
     channelId: text("channel_id").notNull().references(() => chatChannels.id, { onDelete: "cascade" }),
     userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
     lastReadAt: text("last_read_at"),
+    /** Read up to this message number (docs/adr/0060). Unread = newer messages by others. */
+    lastReadSeq: integer("last_read_seq").notNull().default(0),
     /** Snoozed with no end ("Always"). */
     muted: integer("muted", { mode: "boolean" }).notNull().default(false),
     /** Snoozed until this time (ISO); alerts come back by themselves after it (inbox #53). */
@@ -2026,11 +2030,17 @@ export const chatMessages = sqliteTable(
     /** Removed messages keep their row (so the thread reads right) but lose their words. */
     removedAt: text("removed_at"),
     removedBy: text("removed_by", { enum: ["author", "manager"] }),
+    /** Running number in the channel, 1, 2, 3... (docs/adr/0060). Clients catch up with ?after=. */
+    seq: integer("seq"),
+    /** Made on the sender's device, so a retried send returns the first copy instead of a second. */
+    sendKey: text("send_key"),
     createdAt: createdAt(),
   },
   (t) => [
     index("chat_messages_channel_idx").on(t.channelId, t.createdAt),
     uniqueIndex("chat_messages_dedupe_uq").on(t.orgId, t.dedupeKey),
+    uniqueIndex("chat_messages_seq_uq").on(t.channelId, t.seq),
+    uniqueIndex("chat_messages_send_key_uq").on(t.channelId, t.authorUserId, t.sendKey),
   ],
 );
 

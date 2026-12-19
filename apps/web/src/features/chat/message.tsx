@@ -1,6 +1,6 @@
 /** One chat message (docs/adr/0024): a bubble, an Open Shift card, or a removed placeholder. */
 import { useState } from "react";
-import { MoreHorizontal, Pin, PinOff, Trash2 } from "lucide-react";
+import { AlertCircle, Clock, EyeOff, MoreHorizontal, Pin, PinOff, RotateCw, Trash2 } from "lucide-react";
 import type { ChatChannelView, ChatMessageView } from "@scribe-ops/shared";
 import { useConfirm } from "@/components/confirm";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { ShiftCard } from "./shift-card";
 import { useChatActions } from "./api";
 import { Avatar } from "./dialogs";
+import type { OutboxItem } from "./outbox";
 import { dateFormat } from "@scribe-ops/shared";
 
 /** Text with web links made tappable; everything else stays plain text. */
@@ -38,12 +39,19 @@ export function Message({
   channel,
   showAuthor,
   scribe,
+  pending,
+  onRetry,
+  onDiscard,
 }: {
   m: ChatMessageView;
   channel: ChatChannelView;
   /** First message in a run by the same person. */
   showAuthor: boolean;
   scribe: boolean;
+  /** Still waiting for the server (docs/adr/0060): shown at once, marked Sending or Not sent. */
+  pending?: OutboxItem;
+  onRetry?: () => void;
+  onDiscard?: () => void;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -51,8 +59,9 @@ export function Message({
   const actions = useChatActions(channel.id);
   const [menu, setMenu] = useState(false);
   const removed = !!m.removedBy;
-  const canRemove = !removed && (m.mine || channel.canModerate) && m.authorRole !== "system";
-  const canPin = !removed && channel.canModerate && !!m.body;
+  const canRemove = !pending && !removed && (m.mine || channel.canModerate) && m.authorRole !== "system";
+  const canPin = !removed && channel.canModerate && !!m.body && !pending;
+  const canUnread = !pending && !m.mine && m.seq > 0;
   const system = m.authorRole === "system";
   const mine = m.mine;
   // CHT5: in group chats other people's runs start with their initials; yours sit on the right.
@@ -91,6 +100,8 @@ export function Message({
                   className={cn(
                     "rounded-sheet px-3 py-1.5 text-sm",
                     mine ? "bg-primary text-primary-foreground rounded-br-md" : "bg-muted rounded-bl-md",
+                    pending?.state === "sending" && "opacity-70",
+                    pending?.state === "failed" && "ring-destructive/60 ring-2",
                     m.pinnedAt && "ring-warning/60 ring-2",
                   )}
                 >
@@ -106,10 +117,34 @@ export function Message({
                 <Pin className="size-3" aria-hidden /> <span>{t("Pinned")}</span> ·
               </>
             )}
-            <time dateTime={m.createdAt}>{timeOf(locale, m.createdAt)}</time>
+            {pending ? (
+              pending.state === "sending" ? (
+                <span className="flex items-center gap-inner" role="status">
+                  <Clock className="size-3" aria-hidden /> {t("Sending…")}
+                </span>
+              ) : (
+                <span className="text-destructive flex items-center gap-inner" role="alert">
+                  <AlertCircle className="size-3" aria-hidden /> {pending.refused ? t(pending.refused) : t("Not sent")}
+                </span>
+              )
+            ) : (
+              <time dateTime={m.createdAt}>{timeOf(locale, m.createdAt)}</time>
+            )}
           </p>
+          {pending?.state === "failed" && (
+            <p className="mt-0.5 flex justify-end gap-inner">
+              {!pending.refused && (
+                <Button size="sm" variant="ghost" onClick={onRetry}>
+                  <RotateCw /> {t("Retry")}
+                </Button>
+              )}
+              <Button size="sm" variant="ghost" className="text-destructive" onClick={onDiscard}>
+                <Trash2 /> {t("Delete")}
+              </Button>
+            </p>
+          )}
         </div>
-        {(canRemove || canPin) && (
+        {(canRemove || canPin || canUnread) && (
           <Button
             variant="ghost"
             size="icon-sm"
@@ -134,6 +169,18 @@ export function Message({
               }}
             >
               {m.pinnedAt ? <PinOff /> : <Pin />} {m.pinnedAt ? t("Unpin") : t("Pin")}
+            </Button>
+          )}
+          {canUnread && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setMenu(false);
+                actions.unread.mutate({ id: channel.id, seq: m.seq });
+              }}
+            >
+              <EyeOff /> {t("Mark unread")}
             </Button>
           )}
           {canRemove && (
