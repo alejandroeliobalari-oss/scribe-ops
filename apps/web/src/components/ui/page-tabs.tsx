@@ -1,4 +1,6 @@
 import * as React from "react";
+import { ChevronDown } from "lucide-react";
+import { Menu, MenuItem } from "@/components/ui/menu";
 import { Tabs, TabsCount, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { withViewTransition } from "@/lib/view-transition";
 
@@ -56,19 +58,60 @@ export function PageTabs<T extends string>({
   className?: string;
   children: React.ReactNode;
 }) {
+  // Critique R5 (Hick's law): past 6 sections, the first 5 stay in the row and the rest go under
+  // "More". The section you're on always shows in the row. Put the most used sections first.
+  const shown = items.filter((i) => !i.hidden);
+  let row = shown;
+  let extra: PageTabItem<T>[] = [];
+  if (shown.length > MAX_TABS) {
+    row = shown.slice(0, KEEP_TABS);
+    extra = shown.slice(KEEP_TABS);
+    const here = extra.find((i) => i.value === value);
+    if (here) {
+      row = [...row, here];
+      extra = extra.filter((i) => i !== here);
+    }
+  }
+  const pick = (v: string) => withViewTransition(() => onValueChange(v));
+  const extraCount = extra.reduce((n, i) => n + (i.count ?? 0), 0);
   return (
-    <Tabs value={value} onValueChange={(v) => withViewTransition(() => onValueChange(v))} className={className}>
-      <TabsList aria-label={label}>
-        {items
-          .filter((i) => !i.hidden)
-          .map((i) => (
+    <Tabs value={value} onValueChange={pick} className={className}>
+      <div className="relative">
+        <TabsList aria-label={label} className={extra.length ? "pr-28" : undefined}>
+          {row.map((i) => (
             <TabsTrigger key={i.value} value={i.value}>
               {i.label}
               {!!i.count && <TabsCount>{i.count}</TabsCount>}
             </TabsTrigger>
           ))}
-      </TabsList>
+        </TabsList>
+        {extra.length > 0 && (
+          <div className="bg-background absolute top-0 right-0 bottom-px flex items-center pl-1">
+            <Menu
+              label={`More ${label.toLowerCase()}`}
+              triggerClassName="h-9 border-0 text-muted-foreground hover:text-foreground"
+              trigger={
+                <>
+                  More<span className="sr-only"> sections</span>
+                  {extraCount > 0 && <TabsCount>{extraCount}</TabsCount>}
+                  <ChevronDown className="size-4" aria-hidden />
+                </>
+              }
+            >
+              {extra.map((i) => (
+                <MenuItem key={i.value} onSelect={() => pick(i.value)}>
+                  {i.label}
+                  {!!i.count && <span className="text-muted-foreground ml-auto pl-3 text-xs tabular-nums">{i.count}</span>}
+                </MenuItem>
+              ))}
+            </Menu>
+          </div>
+        )}
+      </div>
       {children}
     </Tabs>
   );
 }
+
+const MAX_TABS = 6;
+const KEEP_TABS = 5;

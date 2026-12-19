@@ -86,8 +86,9 @@ export function GlanceStrip({ overview, callOuts, notClockedIn, date }: { overvi
     { key: "time_off", label: "Time off today", value: g?.timeOff ?? null, to: "/time-off" },
   ];
   return (
-    <section aria-label="Today at a glance" className="-mx-1 overflow-x-auto px-1 pb-1">
-      <ul className="grid min-w-[40rem] grid-cols-6 gap-stack md:min-w-0">
+    // Critique R9: two rows of three on phones, all six showing, instead of a row that runs off the edge.
+    <section aria-label="Today at a glance">
+      <ul className="grid grid-cols-3 gap-stack md:grid-cols-6">
         {tiles.map((t) => (
           <li key={t.key} className="min-w-0">
             <Stat

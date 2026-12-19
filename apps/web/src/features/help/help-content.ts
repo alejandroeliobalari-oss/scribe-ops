@@ -208,7 +208,7 @@ export const HELP: Record<string, HelpTopic> = {
       { q: "Can I hide a thank-you on a profile?", a: "Yes. Open the scribe's profile; under Thank-yous press Hide. The scribe stops seeing it, and you can show it again." },
       { q: "Can I edit any scribe?", a: "You can edit the scribes in your divisions. For anyone else, make the edit and Roster sends it to their Chief Scribe as a profile change." },
       { q: "What do In training and On probation mean?", a: "Stages before a scribe works alone. A trainer sign-off after each training shift suggests a solo date." },
-      { q: "What does Add new hire do?", a: "One form adds the scribe, sets their home division and sites to train at, books training shifts with a trainer, sends the intro meeting link and the portal invite with a welcome email, and starts their first-week checklist. Each step then shows as done or failed, with Try again." },
+      { q: "What does Add scribe, New hire do?", a: "One form adds the scribe, sets their home division and sites to train at, books training shifts with a trainer, sends the intro meeting link and the portal invite with a welcome email, and starts their first-week checklist. Each step then shows as done or failed, with Try again." },
       { q: "What's on a new scribe's first-week checklist?", a: "Put Roster on their phone, turn on notifications, add a phone number, read the handbook, see their training shifts and meet their chief. Roster ticks what it can tell; you see progress on their profile." },
     ],
     terms: [{ term: "Last day available (LDA)", meaning: "A scribe's last working day. Shifts after it open up." }],

@@ -11,7 +11,7 @@
  */
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, UserPlus, Users } from "lucide-react";
+import { ChevronDown, Plus, UserPlus, Users } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { canSetScribeDivision, type DirectoryScribe } from "@scribe-ops/shared";
 import { PageHeader } from "@/components/placeholder-page";
@@ -26,7 +26,7 @@ import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { Dialog } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { NativeSelect } from "@/components/ui/native-select";
-import { Fab } from "@/components/ui/page-actions";
+import { Menu, MenuItem } from "@/components/ui/menu";
 import { FilterSheet } from "@/components/ui/sheet";
 import { SplitPane } from "@/components/ui/split-pane";
 import { Tag } from "@/components/ui/status-badge";
@@ -305,15 +305,24 @@ export function ScribesPage() {
               ]}
             />
             {canAdd && <SheetButton />}
+            {/* Critique R4: one way in to adding someone, with the two kinds of add as choices. */}
             {canAdd && (
-              <Button variant="outline" onClick={() => setHiring(true)}>
-                <UserPlus /> Add new hire
-              </Button>
-            )}
-            {canAdd && (
-              <Button className="max-md:hidden" onClick={() => setAdding(true)}>
-                <Plus /> Add scribe
-              </Button>
+              <Menu
+                label="Add scribe"
+                triggerClassName="bg-primary text-primary-foreground hover:bg-primary-hover aria-expanded:bg-primary-hover border-transparent"
+                trigger={
+                  <>
+                    <Plus className="size-4" aria-hidden /> Add scribe <ChevronDown className="size-4" aria-hidden />
+                  </>
+                }
+              >
+                <MenuItem icon={UserPlus} onSelect={() => setHiring(true)}>
+                  New hire: details, invite and onboarding in one step
+                </MenuItem>
+                <MenuItem icon={Plus} onSelect={() => setAdding(true)}>
+                  Someone already working: just their details
+                </MenuItem>
+              </Menu>
             )}
           </div>
         }
@@ -425,7 +434,6 @@ export function ScribesPage() {
       )}
       {canAdd && (
         <>
-          <Fab label="Add scribe" onClick={() => setAdding(true)} />
           <NewHireDialog open={hiring} onOpenChange={setHiring} />
           <AddScribeDialog
             open={adding}

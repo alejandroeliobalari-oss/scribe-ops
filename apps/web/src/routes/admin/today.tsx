@@ -329,7 +329,8 @@ export function TodayPage() {
       ) : (
         <>
           {busy.length > 0 && (
-            <div className="grid items-start gap-group md:grid-cols-2">
+            // Critique R10: a card left alone on the last row takes the whole row, not half of it.
+            <div className="grid items-start gap-group md:grid-cols-2 md:[&>*:last-child:nth-child(odd)]:col-span-2">
               {busy.map((id) => (
                 <Section key={id} id={`today-${id}`} title={TODAY_CARD_TITLE[id]} icon={ICON[id]} count={countOf(id, t)} to={cardLink(id, t)}>
                   <CardBody id={id} t={t} onDismiss={(uid) => dismiss.mutate(uid)} />
