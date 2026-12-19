@@ -10,8 +10,12 @@ import type { Bindings } from "../env";
 import { decryptSecret, encryptSecret, getGoogleAccessToken, googleClient, GoogleNotConnectedError } from "../google/token";
 import { getBodyText, getHeaders, getHistoryId, listAddedSince, listMessageIds, type MessageHeaders } from "../assistant/gmail";
 
-/** Only what Task rules need: who you are and read-only mail. */
-export const RULE_INBOX_SCOPES = ["openid", "email", "https://www.googleapis.com/auth/gmail.readonly"] as const;
+/**
+ * One consent for each manager's own Google: read-only mail for Task rules, and read-only calendar
+ * for today's meetings on Today (docs/adr/0038). People who connected before calendar was added
+ * are asked again from Today.
+ */
+export const RULE_INBOX_SCOPES = ["openid", "email", "https://www.googleapis.com/auth/gmail.readonly", "https://www.googleapis.com/auth/calendar.readonly"] as const;
 
 /** The Gmail reads the engine makes. A fake stands in for it in tests. */
 export interface MailReader {
@@ -57,6 +61,18 @@ async function ownAccessToken(env: Bindings, userId: string): Promise<string> {
   const accessToken = tokens.accessToken();
   await d.update(t).set({ accessToken, accessTokenExpiresAt: tokens.accessTokenExpiresAt().getTime() }).where(eq(t.userId, userId));
   return accessToken;
+}
+
+/**
+ * The Google account whose calendar Today reads for this person: their own connection, or the shared
+ * one in Settings > Email when they are the one who connected it (it already has calendar access).
+ */
+export async function ownCalendarFor(env: Bindings, orgId: string, userId: string): Promise<{ email: string; token: () => Promise<string> } | null> {
+  const which = await ruleInboxFor(env, orgId, userId);
+  if (which?.source === "own") return { email: which.email, token: () => ownAccessToken(env, userId) };
+  const shared = await db(env.DB).select().from(schema.googleConnections).where(eq(schema.googleConnections.orgId, orgId)).get();
+  if (shared && shared.connectedBy === userId && shared.scopes.includes("calendar")) return { email: shared.email, token: () => getGoogleAccessToken(env, orgId) };
+  return null;
 }
 
 /** Which inbox this person's email rules read, or null when there is none. */

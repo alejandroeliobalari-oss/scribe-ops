@@ -13,7 +13,7 @@ import { db, schema, type DB } from "../db/client";
 import type { Bindings } from "../env";
 import { dateIn } from "../assistant/util";
 import { notify } from "../notifications/notify";
-import { sendProviderNotice } from "../email/notices";
+import { handleShiftChange } from "../email/rules";
 import { subscribe } from "../events/bus";
 import { publishedThroughOf } from "./generate";
 import { sendChangeNotices } from "./change-notices";
@@ -129,8 +129,8 @@ export async function announcePublished(
         dedupeKey: `published-open:${e.through}:${today}`,
       });
     }
-    // Provider Notices only go out for soon-unfilled Shifts (the notice has its own window).
-    for (const id of e.openShiftIds) await sendProviderNotice(env, orgId, id).catch(() => undefined);
+    // Email rules for "a shift is left without a scribe" (docs/adr/0038).
+    for (const id of e.openShiftIds) await handleShiftChange(env, orgId, { shiftId: id, fromScribeId: null, toScribeId: null, openedOnly: true }).catch(() => undefined);
   }
 }
 

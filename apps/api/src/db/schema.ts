@@ -96,6 +96,8 @@ export const providers = sqliteTable("providers", {
   /** The Division whose Chief Scribes run this Provider's Shifts at any Site. Null = senior roles only. */
   divisionId: text("division_id").references(() => divisions.id, { onDelete: "set null" }),
   email: text("email"),
+  /** The provider's team (office manager, MAs): they get a copy of every provider email (Automatic emails). */
+  teamEmails: text("team_emails", { mode: "json" }).$type<string[]>().notNull().default([]),
   phone: text("phone"),
   specialty: text("specialty"),
   /** Language the Provider needs the Scribe to speak, e.g. "Spanish". Limits portal pickups (docs/adr/0014). */
@@ -344,7 +346,7 @@ export const emailTemplates = sqliteTable(
     orgId: orgId(),
     /** Fixed key for templates the app sends automatically; null for custom ones. */
     systemKey: text("system_key", {
-      enum: ["provider_notice", "provider_unfilled", "shift_reminder", "booking_invite", "lda_request", "pickup_confirmation", "posted_shift_taken", "provider_weekly_preview"],
+      enum: ["provider_notice", "provider_unfilled", "shift_reminder", "booking_invite", "lda_request", "pickup_confirmation", "posted_shift_taken", "provider_weekly_preview", "provider_coverage_found", "provider_still_open", "assigned_confirmation", "scribe_released"],
     }),
     name: text("name").notNull(),
     subject: text("subject").notNull(),
@@ -493,6 +495,8 @@ export const emailSettings = sqliteTable("email_settings", {
   providerNoticesOn: integer("provider_notices_on", { mode: "boolean" }).notNull().default(true),
   shiftRemindersOn: integer("shift_reminders_on", { mode: "boolean" }).notNull().default(true),
   pickupEmailsOn: integer("pickup_emails_on", { mode: "boolean" }).notNull().default(true),
+  /** When the starter email rules were added for this org (docs/adr/0038); null = not yet. */
+  rulesSeededAt: text("rules_seeded_at"),
   /** Local hour (site time zone) on the day before a Shift when its Shift Reminder goes out. */
   reminderHour: integer("reminder_hour").notNull().default(17),
   /** Booking Link availability, in bookingTimezone. JSON weekday numbers, 0 = Sunday. */
@@ -519,7 +523,7 @@ export const emailOutbox = sqliteTable(
     id: id(),
     orgId: orgId(),
     kind: text("kind", {
-      enum: ["manual", "provider_notice", "shift_reminder", "booking_invite", "pickup_email", "open_shift_digest", "segment_message", "provider_preview", "clinic_notice", "notification", "briefing", "leadership_report", "provider_pulse", "scribe_intro", "weekly_schedule"],
+      enum: ["manual", "provider_notice", "shift_reminder", "booking_invite", "pickup_email", "open_shift_digest", "segment_message", "provider_preview", "clinic_notice", "notification", "briefing", "leadership_report", "provider_pulse", "scribe_intro", "weekly_schedule", "scribe_shift_email", "rule_email"],
     }).notNull(),
     toEmail: text("to_email").notNull(),
     toName: text("to_name"),
@@ -2464,4 +2468,50 @@ export const mentions = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("mentions_source_user_uq").on(t.sourceId, t.userId), index("mentions_user_idx").on(t.userId, t.createdAt), index("mentions_entity_idx").on(t.orgId, t.where, t.entityId)],
+);
+
+/**
+ * Email rules (docs/adr/0038): when <trigger>, only if <conditions>, send <template> to <recipients>.
+ * Starter rules (starter_key) are the emails Roster used to send on its own; all are editable.
+ */
+export const emailRules = sqliteTable(
+  "email_rules",
+  {
+    id: id(),
+    orgId: orgId(),
+    name: text("name").notNull(),
+    enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
+    position: integer("position").notNull().default(0),
+    trigger: text("trigger", { enum: ["shift_opened", "shift_covered", "scribe_added", "scribe_removed", "scribe_replaced", "days_before"] }).notNull(),
+    daysBefore: integer("days_before"),
+    shiftState: text("shift_state", { enum: ["any", "open", "filled"] }).notNull().default("any"),
+    conditions: text("conditions", { mode: "json" }).$type<Record<string, unknown>>().notNull().default({}),
+    templateId: text("template_id").references(() => emailTemplates.id, { onDelete: "set null" }),
+    recipients: text("recipients", { mode: "json" }).$type<string[]>().notNull().default([]),
+    extraEmails: text("extra_emails", { mode: "json" }).$type<string[]>().notNull().default([]),
+    delayHours: integer("delay_hours").notNull().default(0),
+    starterKey: text("starter_key"),
+    createdBy: text("created_by"),
+    createdAt: createdAt(),
+    updatedAt: text("updated_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+  },
+  (t) => [index("email_rules_org_idx").on(t.orgId, t.trigger)],
+);
+
+/** Email rules with a delay: the change waits here until due_at, then is checked again and sent. */
+export const emailRuleQueue = sqliteTable(
+  "email_rule_queue",
+  {
+    id: id(),
+    orgId: orgId(),
+    ruleId: text("rule_id").notNull().references(() => emailRules.id, { onDelete: "cascade" }),
+    shiftId: text("shift_id").notNull(),
+    trigger: text("trigger").notNull(),
+    fromScribeId: text("from_scribe_id"),
+    toScribeId: text("to_scribe_id"),
+    via: text("via"),
+    dueAt: text("due_at").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("email_rule_queue_due_idx").on(t.dueAt), uniqueIndex("email_rule_queue_once").on(t.ruleId, t.shiftId, t.trigger, t.dueAt)],
 );

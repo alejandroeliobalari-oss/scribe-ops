@@ -10,6 +10,8 @@ import { and, asc, desc, eq, gt, inArray, isNotNull, lt, sql } from "drizzle-orm
 import { z } from "zod";
 import {
   DEFAULT_SYSTEM_TEMPLATES,
+  EmailRuleInput,
+  EmailRuleTestInput,
   EmailSettingsInput,
   EmailTemplateInput,
   SendEmailInput,
@@ -41,11 +43,17 @@ import { loadShiftContext, scribeValues, shiftValues } from "../email/context";
 import { deliver, resolveManual, retryEmail } from "../email/outbox";
 import { getEmailSettings, saveEmailSettings } from "../email/settings";
 import { ensureSystemTemplates } from "../email/templates";
+import { ensureStarterRules, listRules, testRule, toRule } from "../email/rules";
 import { INBOX_PURPOSE_COOKIE, isTaskRulesConnect, taskRulesReturnPath } from "./task-rules";
 import { saveOwnInbox } from "../task-rules/inbox";
 import { can } from "@scribe-ops/shared";
 
 const t = schema.emailTemplates;
+const er = schema.emailRules;
+
+async function ownTemplate(env: Bindings, orgId: string, id: string): Promise<boolean> {
+  return !!(await db(env.DB).select({ id: t.id }).from(t).where(and(eq(t.id, id), eq(t.orgId, orgId))).get());
+}
 const STATE_COOKIE = "so_gconnect_state";
 const VERIFIER_COOKIE = "so_gconnect_verifier";
 /** Scopes the email workstream needs to work at all; gmail.readonly is optional (assistant). */
@@ -160,7 +168,7 @@ export const emailRoutes = new Hono<AppEnv>()
     const forRules = isTaskRulesConnect(c);
     const rulesBack = taskRulesReturnPath(c);
     deleteCookie(c, INBOX_PURPOSE_COOKIE, { path: "/" });
-    const back = (q: string) => c.redirect(forRules ? `${c.env.APP_URL}${rulesBack}${rulesBack.endsWith("&") ? "" : "?"}gmail=${q}` : `${c.env.APP_URL}/settings?google=${q}`);
+    const back = (q: string) => c.redirect(forRules ? `${c.env.APP_URL}${rulesBack}${/[?&]$/.test(rulesBack) ? "" : "?"}gmail=${q}` : `${c.env.APP_URL}/settings?google=${q}`);
     if (!forRules && !can(c.var.user.role, "settings")) return c.json({ error: "forbidden" }, 403);
     const { code, state, error } = c.req.query();
     const expected = getCookie(c, STATE_COOKIE);
@@ -288,6 +296,65 @@ export const emailRoutes = new Hono<AppEnv>()
     await db(c.env.DB).delete(t).where(and(eq(t.id, id), eq(t.orgId, orgId)));
     live(c, orgId, "email_template", id, "delete");
     return c.body(null, 204);
+  })
+
+  // ---- Email rules (docs/adr/0038) ---------------------------------------
+  .get("/rules", requireAdmin(), async (c) => c.json(await listRules(c.env, c.var.user.orgId)))
+  .post("/rules", requireManager("settings"), async (c) => {
+    const input = EmailRuleInput.parse(await c.req.json());
+    const orgId = c.var.user.orgId;
+    if (!(await ownTemplate(c.env, orgId, input.templateId))) return c.json({ error: "invalid_input", message: "Unknown email" }, 400);
+    const d = db(c.env.DB);
+    const last = await d.select({ p: sql<number>`coalesce(max(${er.position}), 0)` }).from(er).where(eq(er.orgId, orgId)).get();
+    const id = newId("erl");
+    await d.insert(er).values({ id, orgId, ...input, position: (last?.p ?? 0) + 1, createdBy: c.var.user.userId });
+    live(c, orgId, "email", "rules", "create");
+    return c.json(toRule((await d.select().from(er).where(eq(er.id, id)).get())!), 201);
+  })
+  .patch("/rules/:id", requireManager("settings"), async (c) => {
+    const input = EmailRuleInput.partial().parse(await c.req.json());
+    const orgId = c.var.user.orgId;
+    if (input.templateId && !(await ownTemplate(c.env, orgId, input.templateId))) return c.json({ error: "invalid_input", message: "Unknown email" }, 400);
+    const res = await db(c.env.DB)
+      .update(er)
+      .set({ ...input, updatedAt: nowIso() })
+      .where(and(eq(er.id, c.req.param("id")), eq(er.orgId, orgId)))
+      .returning();
+    if (!res[0]) return c.json({ error: "not_found" }, 404);
+    live(c, orgId, "email", "rules", "update");
+    return c.json(toRule(res[0]));
+  })
+  .post("/rules/:id/duplicate", requireManager("settings"), async (c) => {
+    const orgId = c.var.user.orgId;
+    const d = db(c.env.DB);
+    const src = await d.select().from(er).where(and(eq(er.id, c.req.param("id")), eq(er.orgId, orgId))).get();
+    if (!src) return c.json({ error: "not_found" }, 404);
+    const id = newId("erl");
+    const { id: _i, createdAt: _c, updatedAt: _u, ...rest } = src;
+    await d.insert(er).values({ ...rest, id, name: `${src.name} (copy)`, enabled: false, starterKey: null, position: src.position, createdBy: c.var.user.userId });
+    live(c, orgId, "email", "rules", "create");
+    return c.json(toRule((await d.select().from(er).where(eq(er.id, id)).get())!), 201);
+  })
+  .delete("/rules/:id", requireManager("settings"), async (c) => {
+    const orgId = c.var.user.orgId;
+    const res = await db(c.env.DB).delete(er).where(and(eq(er.id, c.req.param("id")), eq(er.orgId, orgId))).returning({ id: er.id });
+    if (!res[0]) return c.json({ error: "not_found" }, 404);
+    live(c, orgId, "email", "rules", "delete");
+    return c.body(null, 204);
+  })
+  /** Puts back any starter rule that was deleted (as it first was). */
+  .post("/rules/restore-starters", requireManager("settings"), async (c) => {
+    const orgId = c.var.user.orgId;
+    await db(c.env.DB).update(schema.emailSettings).set({ rulesSeededAt: null }).where(eq(schema.emailSettings.orgId, orgId));
+    await ensureStarterRules(c.env, orgId);
+    live(c, orgId, "email", "rules", "create");
+    return c.json(await listRules(c.env, orgId));
+  })
+  /** Test rule: what it would send for one shift, without sending. */
+  .post("/rules/test", requireAdmin(), async (c) => {
+    const { rule, shiftId } = EmailRuleTestInput.parse(await c.req.json());
+    const res = await testRule(c.env, c.var.user.orgId, rule, shiftId);
+    return res ? c.json(res) : c.json({ error: "not_found" }, 404);
   })
 
   // ---- Compose and send ------------------------------------------------

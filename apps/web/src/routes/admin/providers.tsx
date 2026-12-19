@@ -320,6 +320,10 @@ interface ProviderFilters {
 }
 const NO_FILTERS: ProviderFilters = { site: "", division: "", quick: [] };
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** "a@x.com, b@x.com" or one per line, to a clean list (max 10, like the API). */
+const splitEmails = (text: string) => [...new Set(text.split(/[\s,;]+/).map((e) => e.trim().toLowerCase()).filter(Boolean))].slice(0, 10);
+
 function ProviderForm({ provider, variant, onDone }: { provider?: DirectoryProvider; variant: "panel" | "dialog"; onDone: (createdId?: string) => void }) {
   const sites = useSites();
   // Chief Scribes see the record read-only and suggest changes instead (docs/adr/0011).
@@ -327,6 +331,7 @@ function ProviderForm({ provider, variant, onDone }: { provider?: DirectoryProvi
   const [form, setForm] = useState({
     name: provider?.name ?? "",
     email: provider?.email ?? "",
+    teamEmails: (provider?.teamEmails ?? []).join(", "),
     phone: provider?.phone ?? "",
     specialty: provider?.specialty ?? "",
     siteIds: provider?.siteIds ?? [],
@@ -335,6 +340,7 @@ function ProviderForm({ provider, variant, onDone }: { provider?: DirectoryProvi
     genderPreference: (provider?.genderPreference ?? "") as "" | "female" | "male",
   });
   const divisions = useDivisions();
+  const badTeam = splitEmails(form.teamEmails).filter((e) => !EMAIL_RE.test(e));
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
   const toast = useToast();
   const confirm = useConfirm();
@@ -349,6 +355,7 @@ function ProviderForm({ provider, variant, onDone }: { provider?: DirectoryProvi
       const body: ProviderUpdate = {
         name: form.name.trim(),
         email: form.email.trim() || null,
+        teamEmails: splitEmails(form.teamEmails),
         phone: form.phone.trim() || null,
         specialty: form.specialty.trim() || null,
         siteIds: form.siteIds,
@@ -402,7 +409,7 @@ function ProviderForm({ provider, variant, onDone }: { provider?: DirectoryProvi
       className="grid gap-stack"
       onSubmit={(e) => {
         e.preventDefault();
-        save.mutate();
+        if (!badTeam.length) save.mutate();
       }}
     >
       <fieldset disabled={!canEdit} className="grid gap-stack">
@@ -429,6 +436,21 @@ function ProviderForm({ provider, variant, onDone }: { provider?: DirectoryProvi
             <Field label="Email" htmlFor="p-email" className="col-span-2">
               <Input id="p-email" type="email" aria-describedby="p-email-hint" value={form.email} onChange={(e) => set("email", e.target.value)} />
               <p id="p-email-hint" className="text-muted-foreground text-xs">Provider notices go here.</p>
+            </Field>
+            <Field label="Team emails" htmlFor="p-team" className="col-span-2">
+              <Input
+                id="p-team"
+                aria-describedby="p-team-hint"
+                placeholder="office@clinic.com, ma@clinic.com"
+                value={form.teamEmails}
+                aria-invalid={badTeam.length > 0 || undefined}
+                onChange={(e) => set("teamEmails", e.target.value)}
+              />
+              <p id="p-team-hint" className={badTeam.length ? "text-destructive text-xs" : "text-muted-foreground text-xs"}>
+                {badTeam.length
+                  ? `Check ${badTeam.join(", ")}: that isn't an email address.`
+                  : "Their office manager or medical assistants. They get a copy of every provider email (see Automatic emails)."}
+              </p>
             </Field>
             <Field label="Phone" htmlFor="p-phone">
               <Input id="p-phone" type="tel" value={form.phone} onChange={(e) => set("phone", e.target.value)} />

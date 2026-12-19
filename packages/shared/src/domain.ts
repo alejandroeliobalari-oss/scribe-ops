@@ -70,6 +70,8 @@ export type Site = z.infer<typeof Site>;
 export const ProviderInput = z.object({
   name: z.string().min(1),
   email: z.string().email().optional(),
+  /** The provider's team (office manager, MAs): they get a copy of every provider email. */
+  teamEmails: z.array(z.string().trim().email()).max(10).optional(),
   phone: z.string().optional(),
   specialty: z.string().optional(),
   siteIds: z.array(id).default([]),
@@ -238,7 +240,7 @@ export type Me = z.infer<typeof Me>;
  * Email Templates the app sends automatically. provider_notice and provider_unfilled are both
  * Provider Notices (scribe changed / shift unfilled).
  */
-export const EMAIL_TEMPLATE_SYSTEM_KEYS = ["provider_notice", "provider_unfilled", "shift_reminder", "booking_invite", "lda_request", "pickup_confirmation", "posted_shift_taken", "provider_weekly_preview"] as const;
+export const EMAIL_TEMPLATE_SYSTEM_KEYS = ["provider_notice", "provider_unfilled", "shift_reminder", "booking_invite", "lda_request", "pickup_confirmation", "posted_shift_taken", "provider_weekly_preview", "provider_coverage_found", "provider_still_open", "assigned_confirmation", "scribe_released"] as const;
 export const EmailTemplateSystemKey = z.enum(EMAIL_TEMPLATE_SYSTEM_KEYS);
 export type EmailTemplateSystemKey = z.infer<typeof EmailTemplateSystemKey>;
 

@@ -32,10 +32,13 @@ export const HELP: Record<string, HelpTopic> = {
   },
   "/today": {
     title: "Today",
-    summary: "See what needs you today: call-outs, scribes who haven't clocked in, open shifts starting soon and approvals waiting. Everything that's fine stays out of the way.",
+    summary: "Your home page: today at a glance, what needs you, your tasks and meetings, what's coming up this week, open shifts over the next two weeks and how this pay period compares with the last. Everything that's fine stays out of the way.",
     points: [
+      { q: "Where do my meetings come from?", a: "Your own Google Calendar, read only, plus Roster's trainings and intro meetings. If it isn't connected yet, press Connect Google Calendar on the schedule card." },
+      { q: "What counts as my tasks?", a: "Open tasks given to you, and tasks you made that aren't given to anyone else. Overdue ones come first." },
+      { q: "Which pay period do the numbers cover?", a: "The current pay period, compared with the one before it. Pay periods are set in Settings, Time off." },
       { q: "Can Roster open on this page?", a: "Yes. Open your name at the bottom of the menu, then choose Start on: Today." },
-      { q: "Can I change which cards show?", a: "Press Customize to hide cards or change their order. It's saved on this device." },
+      { q: "Can I change which cards show?", a: "Press Customize to hide sections and cards, or change the order of the cards. It's saved on this device." },
       { q: "How do I ask a question about the schedule?", a: "Press Ctrl K (or the search icon) and type it, for example “who works tomorrow at Northside?”." },
     ],
   },
@@ -222,9 +225,13 @@ export const HELP: Record<string, HelpTopic> = {
     points: [{ q: "How do scribes book?", a: "Send them your booking link. It shows the hours you set in Settings and adds the meeting to your Google Calendar." }],
   },
   "/templates": {
-    title: "Email templates",
-    summary: "Write emails you reuse, and change the wording of the ones Roster sends on its own.",
-    points: [{ q: "Which emails go out on their own?", a: "The ones marked Automatic. Turn each on or off in Settings, under Email." }],
+    title: "Automatic emails",
+    summary: "Choose which emails Roster sends on its own when shifts change, change their wording, and write emails you reuse.",
+    points: [
+      { q: "Which emails go out on their own?", a: "The email rules on the Automatic tab, plus shift reminders. Each rule says when it fires, for which shifts, which email it sends and to whom. Edit, copy, turn off or delete any of them, or add your own with New rule." },
+      { q: "How do I check a rule before it goes live?", a: "Open the rule and use Test rule with a shift. It shows who would get what, or why it wouldn't send. Nothing is sent." },
+      { q: "How do I copy a provider's office staff?", a: "Add their addresses under Team emails on the provider's page, and leave Copy the provider's team on." },
+    ],
   },
   "/chat": {
     title: "Chat",

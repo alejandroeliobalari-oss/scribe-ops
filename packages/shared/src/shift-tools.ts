@@ -116,6 +116,14 @@ export const OPEN_REASON_LABEL: Record<OpenReason, string> = {
   new_provider: "New provider",
   other: "Other",
 };
+/** How {{open.reason}} reads in an email: "...doesn't have a scribe because of <phrase>". */
+export const OPEN_REASON_PHRASE: Record<OpenReason, string> = {
+  time_off: "the scheduled scribe's time off",
+  call_out: "a scribe call-out",
+  departure: "a scribe leaving",
+  new_provider: "a new schedule",
+  other: "a schedule change",
+};
 export const OpenReasonInput = z.object({ reason: OpenReason.nullable() });
 
 /** A Provider counts as new for this long after they were added. */

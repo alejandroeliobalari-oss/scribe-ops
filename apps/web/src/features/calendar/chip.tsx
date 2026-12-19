@@ -179,7 +179,8 @@ export function ShiftChip({ shift, actions, compact, row }: { shift: ShiftView; 
           cancelled && "bg-muted/60 border-l-muted-foreground/40 border-dashed text-muted-foreground",
           shift.draft && !cancelled && cn(DRAFT_HATCH, "border-dashed border-status-draft-foreground/60"),
           posted && "border-info/50 border-l-info bg-info/5",
-          ended && !isSelected && !highlighted && "opacity-60",
+          // Dimmed with muted colors, not opacity: half-faded text fails contrast (axe, WCAG 1.4.3).
+          ended && !isSelected && !highlighted && "bg-muted/60 border-l-muted-foreground/40 text-muted-foreground [&_*]:text-muted-foreground",
           isSelected && "selected border-brand",
           highlighted && !isSelected && "ring-warning ring-2 ring-offset-1 ring-offset-background z-sticky",
           picked && "ring-brand ring-2 ring-offset-1 ring-offset-background z-sticky",

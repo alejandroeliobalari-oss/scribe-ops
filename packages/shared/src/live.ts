@@ -88,6 +88,8 @@ export const DomainEvent = z.discriminatedUnion("type", [
     toScribeId: z.string().nullable(),
     /** The user who made the change, when one did; they aren't notified about it. */
     actorUserId: z.string().optional(),
+    /** "pickup": the Scribe asked for it; pickup emails cover both Scribes (shift.picked_up). */
+    via: z.literal("pickup").optional(),
   }),
   z.object({ type: z.literal("shift.opened"), shiftId: z.string() }),
   z.object({ type: z.literal("shift.filled"), shiftId: z.string(), scribeId: z.string() }),
