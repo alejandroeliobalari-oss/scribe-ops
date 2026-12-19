@@ -2,7 +2,9 @@ import { Hono, type Context } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { Google, generateState, generateCodeVerifier, decodeIdToken } from "arctic";
 import { and, eq, inArray, isNull } from "drizzle-orm";
-import { MANAGER_ROLES } from "@scribe-ops/shared";
+import { EmailLinkInput, MANAGER_ROLES, RedeemLinkInput } from "@scribe-ops/shared";
+import { hit } from "../ops/rate-limit";
+import { redeemSignInLink, sendSignInLink } from "../provider-portal/service";
 import { z } from "zod";
 import { db, newId, schema } from "../db/client";
 import type { AppEnv } from "../env";
@@ -133,6 +135,28 @@ export const authRoutes = new Hono<AppEnv>()
     if (!result.ok) return c.json({ error: result.reason }, 403);
     const token = await createSession(c, result.userId);
     c.executionCtx.waitUntil(logSignIn(c, result.userId));
+    return c.json({ ok: true, token });
+  })
+  /**
+   * Email sign-in link (docs/adr/0051), for Provider logins. Always answers ok, whether or not the
+   * email is known. The link opens /sign-in/link#token in the app, which posts the token here, so a
+   * mail scanner that opens links can't use it up.
+   */
+  .post("/email-link", async (c) => {
+    const parsed = EmailLinkInput.safeParse(await c.req.json().catch(() => ({})));
+    if (!parsed.success) return c.json({ error: "invalid", message: "Enter your work email." }, 400);
+    // A second, per-address limit: the IP limit alone would let many machines flood one inbox.
+    const perEmail = await hit(c.env.DB, { bucket: "email-link-to", max: 3, windowSeconds: 600 }, parsed.data.email).catch(() => ({ ok: true }));
+    if (perEmail.ok) c.executionCtx.waitUntil(sendSignInLink(c.env, parsed.data.email).catch((e) => console.error("sign-in link failed", e)));
+    return c.json({ ok: true });
+  })
+  .post("/email-link/redeem", async (c) => {
+    const parsed = RedeemLinkInput.safeParse(await c.req.json().catch(() => ({})));
+    if (!parsed.success) return c.json({ error: "expired", message: "This sign-in link has expired or was already used." }, 400);
+    const userId = await redeemSignInLink(db(c.env.DB), parsed.data.token);
+    if (!userId) return c.json({ error: "expired", message: "This sign-in link has expired or was already used." }, 400);
+    const token = await createSession(c, userId);
+    c.executionCtx.waitUntil(logSignIn(c, userId));
     return c.json({ ok: true, token });
   })
   .post("/logout", async (c) => {

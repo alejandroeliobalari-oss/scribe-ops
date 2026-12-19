@@ -256,6 +256,8 @@ const KIND_LABEL: Record<OutboxEmail["kind"], string> = {
   leadership_report: "Monthly report",
   weekly_schedule: "Sunday schedule email",
   client_monthly: "Monthly client email",
+  sign_in_link: "Provider portal sign-in link",
+  provider_portal: "Provider portal email",
 };
 const STATUS_BADGE: Record<OutboxEmail["status"], { label: string; variant: "success" | "warning" | "destructive" | "secondary" | "outline" }> = {
   sent: { label: "Sent", variant: "success" },

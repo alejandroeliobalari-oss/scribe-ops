@@ -30,6 +30,7 @@ import {
   type Site,
 } from "@scribe-ops/shared";
 import { PageHeader } from "@/components/placeholder-page";
+import { formatDateRange } from "@/lib/format";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { useConfirm } from "@/components/confirm";
 import { useToast } from "@/components/toast";
@@ -386,7 +387,7 @@ function ReportBuilder() {
             <div className="space-y-1">
               <CardTitle>{name.trim() || "Results"}</CardTitle>
               <CardDescription>
-                {r ? `${r.range.from} to ${r.range.to}${r.yearAgo ? `, compared with ${r.yearAgo.from} to ${r.yearAgo.to}` : ""}` : "…"}
+                {r ? `${formatDateRange(r.range.from, r.range.to)}${r.yearAgo ? `, compared with ${formatDateRange(r.yearAgo.from, r.yearAgo.to)}` : ""}` : "…"}
                 {run.isFetching && r && <span role="status"> · Updating…</span>}
               </CardDescription>
             </div>

@@ -38,6 +38,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { NotInSheetBadge, SheetButton, SheetProvenance, useSheetFlags } from "@/features/sheets/shared";
 import { ProviderToolsPanel } from "@/features/people/provider-panel";
 import { ProviderIntrosPanel } from "@/features/client-reports/provider-intros";
+import { ProviderPortalPanel } from "@/features/provider-portal/provider-portal-panel";
 import { useCan } from "@/lib/auth";
 import { SuggestChangeButton } from "@/features/team/change-request";
 import { useDivisions } from "@/features/team/team-settings";
@@ -518,6 +519,8 @@ function ProviderForm({ provider, variant, onDone }: { provider?: DirectoryProvi
       <ProviderToolsPanel key={`tools-${provider.id}`} providerId={provider.id} />
       {/* Scribe intros (round two WS6, docs/adr/0030). */}
       <ProviderIntrosPanel key={`intros-${provider.id}`} providerId={provider.id} />
+      {/* Provider portal (docs/adr/0051): requests from the provider's team, and who can sign in. */}
+      <ProviderPortalPanel key={`portal-${provider.id}`} providerId={provider.id} providerName={provider.name} providerEmail={provider.email} teamEmails={provider.teamEmails} />
     </>
   );
 

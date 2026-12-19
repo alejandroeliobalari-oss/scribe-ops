@@ -7,10 +7,12 @@ import { and, eq, gte, inArray, isNull, or } from "drizzle-orm";
 import {
   clientScopeFor,
   isManager,
+  isOutsideLogin,
   scribeClientIds,
   scribeInClientScope,
   siteInClientScope,
   type ClientScope,
+  type Role,
 } from "@scribe-ops/shared";
 import { schema, type DB } from "../db/client";
 import type { SessionUser } from "../env";
@@ -211,8 +213,8 @@ export async function managerClientScopes(
  */
 export async function meetable<P extends { userId: string; role: string; scribeId: string | null }>(d: DB, u: SessionUser, all: P[]): Promise<P[]> {
   // Client logins (docs/adr/0036) never meet anyone in chat, either way.
-  if (u.role === "client") return [];
-  const list = all.filter((p) => p.role !== "client");
+  if (isOutsideLogin(u.role)) return [];
+  const list = all.filter((p) => !isOutsideLogin(p.role as Role));
   const viewerManager = isManager(u.role);
   if (viewerManager) {
     const scribes = await visibleScribeIds(d, u);

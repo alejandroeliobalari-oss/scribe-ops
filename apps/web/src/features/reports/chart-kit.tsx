@@ -55,13 +55,16 @@ export function seriesColor(id: string): string {
 // ---- Numbers (DAT5, DAT6) ---------------------------------------------------------------
 
 /** "How it's worked out" on a tile, column or card. Opens on hover, focus and tap-and-hold. */
-export function InfoTip({ children, label = "How this is worked out" }: { children: React.ReactNode; label?: string }) {
+export function InfoTip({ children, label = "How this is worked out", className }: { children: React.ReactNode; label?: string; className?: string }) {
   return (
     <Tooltip content={children}>
       <button
         type="button"
         aria-label={label}
-        className="text-muted-foreground hover:text-foreground relative inline-flex size-5 shrink-0 items-center justify-center rounded-full align-middle after:absolute after:-inset-3 after:content-[''] pointer-coarse:after:-inset-3"
+        className={cn(
+          "text-muted-foreground hover:text-foreground relative inline-flex size-5 shrink-0 items-center justify-center rounded-full align-middle after:absolute after:-inset-3 after:content-[''] pointer-coarse:after:-inset-3",
+          className,
+        )}
       >
         <Info className="size-3.5" aria-hidden />
       </button>

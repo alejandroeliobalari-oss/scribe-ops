@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import type { Me } from "@scribe-ops/shared";
+import { isOutsideLogin, type Me } from "@scribe-ops/shared";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { BrandMark } from "@/components/brand";
 import { ConfirmProvider } from "@/components/confirm";
@@ -38,6 +38,8 @@ const ProvidersPage = lazy(() => import("@/routes/admin/providers").then((m) => 
 const SitesPage = lazy(() => import("@/routes/admin/sites").then((m) => ({ default: m.SitesPage })));
 const ClientPage = lazy(() => import("@/routes/admin/client").then((m) => ({ default: m.ClientPage })));
 const ClientDashboardPage = lazy(() => import("@/routes/admin/client-dashboard").then((m) => ({ default: m.ClientDashboardPage })));
+const ProviderShell = lazy(() => import("@/features/provider-portal/provider-shell").then((m) => ({ default: m.ProviderShell })));
+const SignInLinkPage = lazy(() => import("@/features/provider-portal/sign-in-link").then((m) => ({ default: m.SignInLinkPage })));
 const ClientShell = lazy(() => import("@/features/client-portal/client-shell").then((m) => ({ default: m.ClientShell })));
 const ClientsPage = lazy(() => import("@/routes/admin/clients").then((m) => ({ default: m.ClientsPage })));
 const OrganizationPage = lazy(() => import("@/routes/admin/organization").then((m) => ({ default: m.OrganizationPage })));
@@ -111,7 +113,8 @@ function AppRoutes() {
     qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" });
   }, [signedOut, qc]);
   // Client logins (docs/adr/0036) get no live updates: their dashboard refreshes on its own.
-  useLiveSync(!!me.data && me.data.role !== "client", me.data?.userId);
+  // Provider logins (docs/adr/0051) don't either.
+  useLiveSync(!!me.data && !isOutsideLogin(me.data.role), me.data?.userId);
 
   // Public Booking Link: works signed in or not (email workstream).
   const booking = window.location.pathname.match(/^\/book\/([^/]+)\/?$/);
@@ -120,6 +123,8 @@ function AppRoutes() {
   // Site Emergency (docs/adr/0026): a Provider confirms they got the "closed today" notice.
   const emergencyLink = window.location.pathname.match(/^\/emergency\/([^/]+)\/?$/);
   if (emergencyLink) return <Suspense fallback={null}><EmergencyPage token={decodeURIComponent(emergencyLink[1]!)} /></Suspense>;
+  // Email sign-in link (docs/adr/0051): the person presses Sign in, then lands on /provider.
+  if (window.location.pathname === "/sign-in/link") return <Suspense fallback={null}><SignInLinkPage /></Suspense>;
   const providerLink = window.location.pathname.match(/^\/(p|pulse)\/([^/]+)\/?$/);
   if (providerLink) {
     const token = decodeURIComponent(providerLink[2]!);
@@ -158,12 +163,20 @@ function AppRoutes() {
           <SignInAgain expired={expired} />
           <IdleSignOut />
           <ViewAsBanner />
-          {!user.viewAsBy && user.role !== "client" && (
+          {!user.viewAsBy && !isOutsideLogin(user.role) && (
             <Suspense fallback={null}>
               <WhatsNew />
             </Suspense>
           )}
-          {user.role === "client" ? (
+          {user.role === "provider" ? (
+            // Provider logins see only their own Providers (docs/adr/0051), at /provider; the API refuses everything else.
+            <Suspense fallback={<Loading />}>
+              <Routes>
+                <Route path="provider" element={<ProviderShell />} />
+                <Route path="*" element={<Navigate to={`/provider${window.location.hash}`} replace />} />
+              </Routes>
+            </Suspense>
+          ) : user.role === "client" ? (
             // Client logins see only their own Client's metrics (docs/adr/0036); the API refuses everything else.
             <Suspense fallback={<Loading />}>
               <Routes>

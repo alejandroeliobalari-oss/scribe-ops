@@ -120,7 +120,9 @@ Teal passes 4.5:1 on white and on the dark surfaces, and sits apart from the suc
 
 ### Selected
 
-One look for a selected row, card or chip: a teal tint with a 3px teal edge. Use the `selected` class, or put `selectable` on the element and set `aria-selected="true"`, `aria-current="page"` or `data-selected="true"`. Keyboard highlight inside a list (command bar, pickers) stays the grey hover fill.
+One look for a selected row or card: a teal tint with a 3px teal edge. Use the `selected` class, or put `selectable` on the element and set `aria-selected="true"`, `aria-current="page"` or `data-selected="true"`. Keyboard highlight inside a list (command bar, pickers) stays the grey hover fill.
+
+Pills and segments (filter pills, chip tabs, two-way switches) use `selected-pill` instead: the same tint, outlined all round, because a one-sided edge on a rounded pill looks like a mistake.
 
 ### Status colors
 
