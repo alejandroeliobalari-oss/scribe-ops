@@ -265,15 +265,19 @@ function SiteLocations() {
 function RequirementTypes() {
   const q = useRequirements();
   const toast = useToast();
-  const add = useAct(() => post("/api/people/requirement-types", { name: "New requirement", renewalMonths: 12, remindDaysBefore: 30, requiredForStart: false }), ["scribe"]);
+  const add = useAct(() => post("/api/people/requirement-types", { name: "New credential", renewalMonths: 12, remindDaysBefore: 30, requiredForStart: false }), ["scribe"]);
   const edit = useAct(({ id, body }: { id: string; body: Partial<RequirementType> }) => patch(`/api/people/requirement-types/${id}`, body), ["scribe"]);
   const remove = useAct((id: string) => del(`/api/people/requirement-types/${id}`), ["scribe"]);
   const onErr = { onError: (e: unknown) => toast(errText(e)) };
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Scribe requirements</CardTitle>
-        <CardDescription>Badges, trainings and screenings to keep current. Roster stores names and dates only, never results or health details.</CardDescription>
+        <CardTitle id="credentials">Credentials</CardTitle>
+        <CardDescription>
+          Badges, trainings, screenings and licences scribes keep current: when each expires, how many days ahead Roster warns, and whether scribes add it
+          themselves. A scribe's own entry counts only after a manager approves it. Roster stores names, dates and the document only, never results or
+          health details.
+        </CardDescription>
       </CardHeader>
       <CardContent className="space-y-2">
         {(q.data?.types ?? []).map((t) => (
@@ -294,12 +298,25 @@ function RequirementTypes() {
               />
             </div>
             <div className="w-32 space-y-1">
-              <Label htmlFor={`rt-remind-${t.id}`}>Remind (days before)</Label>
+              <Label htmlFor={`rt-remind-${t.id}`}>Warn (days before)</Label>
               <Input id={`rt-remind-${t.id}`} type="number" min={1} defaultValue={t.remindDaysBefore} onBlur={(e) => edit.mutate({ id: t.id, body: { remindDaysBefore: Number(e.target.value) || 30 } }, onErr)} />
             </div>
             <label className="flex items-center gap-stack pb-2 text-sm">
               <Switch checked={t.requiredForStart} onCheckedChange={(v) => edit.mutate({ id: t.id, body: { requiredForStart: v } }, onErr)} aria-label={`${t.name} needed before starting`} />
               Needed to start
+            </label>
+            <label className="flex items-center gap-stack pb-2 text-sm">
+              <Switch checked={t.workerMayAdd} onCheckedChange={(v) => edit.mutate({ id: t.id, body: { workerMayAdd: v } }, onErr)} aria-label={`Scribes add their own ${t.name}`} />
+              Scribes add it
+            </label>
+            <label className="flex items-center gap-stack pb-2 text-sm">
+              <Switch
+                checked={t.uploadRequired}
+                disabled={!t.workerMayAdd}
+                onCheckedChange={(v) => edit.mutate({ id: t.id, body: { uploadRequired: v } }, onErr)}
+                aria-label={`${t.name} needs a photo or PDF`}
+              />
+              Needs a document
             </label>
             <Button size="icon" variant="ghost" aria-label={`Delete ${t.name}`} onClick={() => remove.mutate(t.id, onErr)}>
               <Trash2 />
@@ -307,7 +324,7 @@ function RequirementTypes() {
           </div>
         ))}
         <Button variant="outline" size="sm" onClick={() => add.mutate(undefined, onErr)}>
-          <Plus /> Add a requirement
+          <Plus /> Add a credential
         </Button>
       </CardContent>
     </Card>

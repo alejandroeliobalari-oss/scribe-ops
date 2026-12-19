@@ -7,6 +7,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   covered,
+  credentialOutcome,
+  type CredentialSubmissionView,
   formatShiftWhen,
   type CallOutView,
   type OpenShiftView,
@@ -18,7 +20,7 @@ import {
   type SuggestionView,
   type TimeOffView,
 } from "@scribe-ops/shared";
-import { get, post } from "@/lib/api";
+import { API_URL, get, post } from "@/lib/api";
 import { liveKey } from "@/lib/live";
 import { useMe } from "@/lib/auth";
 import { useOpenShifts, useShiftRequests } from "@/features/open-shifts/api";
@@ -28,7 +30,7 @@ import { useCan } from "@/lib/auth";
 import { describeSuggestion, KIND_LABEL } from "./suggestions";
 import { useSnoozedKeys } from "@/features/follow-up/snooze";
 
-export const APPROVAL_KINDS = ["call_out", "pickup", "swap", "time_card", "time_off", "overtime", "suggestion"] as const;
+export const APPROVAL_KINDS = ["call_out", "pickup", "swap", "time_card", "time_off", "overtime", "credential", "suggestion"] as const;
 export type ApprovalKind = (typeof APPROVAL_KINDS)[number];
 
 export const APPROVAL_KIND_LABEL: Record<ApprovalKind, string> = {
@@ -38,6 +40,7 @@ export const APPROVAL_KIND_LABEL: Record<ApprovalKind, string> = {
   time_card: "Time cards",
   time_off: "Time off",
   overtime: "Overtime",
+  credential: "Credentials",
   suggestion: "Suggestions",
 };
 
@@ -68,6 +71,8 @@ export interface ApprovalItem {
   group?: string;
   /** Full page for the detail, when one tap isn't enough. */
   link: string;
+  /** A document sent with it, opened in a new tab (credentials). */
+  fileUrl?: string;
 }
 
 const isSenior = (role: string) => role === "senior_chief" || role === "account_manager";
@@ -255,6 +260,37 @@ function suggestionItems(rows: SuggestionView[]): ApprovalItem[] {
     }));
 }
 
+function credentialItems(rows: CredentialSubmissionView[]): ApprovalItem[] {
+  return rows
+    .filter((r) => r.status === "pending")
+    .map((r) => ({
+      key: `credential:${r.id}`,
+      kind: "credential",
+      id: r.id,
+      who: r.scribeName,
+      what: `added their ${r.typeName}`,
+      when: `Done ${r.completedOn}${r.expiresOn ? ` · expires ${r.expiresOn}` : " · no expiry"}`,
+      detail: [
+        r.current.completedOn ? `On file now: ${r.current.completedOn}${r.current.expiresOn ? `, expires ${r.current.expiresOn}` : ""}` : "Nothing on file yet",
+        r.fileName ? `Document: ${r.fileName}` : "No document",
+      ].join(" · "),
+      outcome: credentialOutcome(r),
+      warnings: [],
+      createdAt: r.submittedAt,
+      flag: r.current.state === "expired" ? "Expired now" : null,
+      approveLabel: "Approve",
+      denyLabel: "Decline",
+      approvePath: `/api/credentials/submissions/${r.id}/approve`,
+      denyPath: `/api/credentials/submissions/${r.id}/deny`,
+      link: `/scribes/${r.scribeId}`,
+      fileUrl: r.fileName ? `${API_URL}/api/credentials/submissions/${r.id}/file?inline=1` : undefined,
+    }));
+}
+
+/** Credentials workers added, waiting for this manager (docs/adr/0057). The API keeps only Scribes this manager may edit. */
+const useCredentialSubmissions = () =>
+  useQuery({ queryKey: liveKey("credential", "submissions", "pending"), queryFn: () => get<CredentialSubmissionView[]>("/api/credentials/submissions?status=pending") });
+
 /** Review Queue suggestions still waiting (the Suggested changes page shares this cache entry). Senior roles only. */
 const useSuggestions = (enabled: boolean) =>
   useQuery({
@@ -276,7 +312,8 @@ export function useApprovals() {
   const overtime = useOvertime(senior && !!me.flags?.overtime_approval);
   const reviewer = useCan("edit_directory");
   const suggestions = useSuggestions(reviewer);
-  const parts = [open, requests, timeCards, swaps, timeOff, callOuts];
+  const credentials = useCredentialSubmissions();
+  const parts = [open, requests, timeCards, swaps, timeOff, callOuts, credentials];
   // Snoozed (EVE9, docs/adr/0044): hidden from my list and counts until they come back.
   const snoozed = useSnoozedKeys();
   const all: ApprovalItem[] = [
@@ -286,6 +323,7 @@ export function useApprovals() {
     ...timeCardItems(timeCards.data ?? []),
     ...timeOffItems(timeOff.data ?? []),
     ...overtimeItems(overtime.data ?? []),
+    ...credentialItems(credentials.data ?? []),
     ...suggestionItems(suggestions.data ?? []),
   ];
   const items = all.filter((i) => !snoozed.has(i.key));
@@ -303,7 +341,7 @@ export function useApprovals() {
 export function useInvalidateApprovals() {
   const qc = useQueryClient();
   return () =>
-    Promise.all(["shift", "shift_request", "time_card", "time_off", "coverage", "notification", "suggestion", "task"].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+    Promise.all(["shift", "shift_request", "time_card", "time_off", "coverage", "notification", "suggestion", "task", "credential", "scribe"].map((k) => qc.invalidateQueries({ queryKey: [k] })));
 }
 
 /** Approve or deny one item. Throws the ApiError (409 = someone already decided it). */

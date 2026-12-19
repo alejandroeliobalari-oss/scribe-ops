@@ -9,6 +9,7 @@
 import { and, eq, gte, inArray, ne } from "drizzle-orm";
 import {
   addDays,
+  expiryFor,
   nameTokensKey,
   personKey,
   zonedTimeToUtc,
@@ -23,7 +24,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 import { db, newId, nowIso, schema, type DB } from "../db/client";
 import { matchName, readEmployees, readShifts } from "./read";
 
-const { scribes, sites, providers, providerSites, siteTrainings, shifts } = schema;
+const { scribes, sites, providers, providerSites, siteTrainings, shifts, requirementTypes, scribeRequirements } = schema;
 
 type Parsed = ReturnType<typeof Input.parse>;
 
@@ -39,6 +40,8 @@ interface Writes {
   scribeUpdates: { id: string; set: Partial<typeof scribes.$inferInsert> }[];
   trainings: { scribeId: string; siteId: string }[];
   shifts: (typeof shifts.$inferInsert)[];
+  /** Credential dates from the staff list (docs/adr/0057): counted as on file, like a manager's entry. */
+  credentials: (typeof scribeRequirements.$inferInsert)[];
 }
 
 export interface PlanResult {
@@ -72,7 +75,7 @@ function siteResolver(orgId: string, existing: SiteRef[], input: Parsed, writes:
 
 export async function planImport(d: DB, orgId: string, raw: RawInput, today: string): Promise<PlanResult> {
   const input = Input.parse(raw);
-  const writes: Writes = { sites: [], providers: [], providerSites: [], scribes: [], scribeUpdates: [], trainings: [], shifts: [] };
+  const writes: Writes = { sites: [], providers: [], providerSites: [], scribes: [], scribeUpdates: [], trainings: [], shifts: [], credentials: [] };
   const siteRows = await d.select({ id: sites.id, name: sites.name, timezone: sites.timezone }).from(sites).where(eq(sites.orgId, orgId));
   const newSites: SiteRef[] = [];
   const resolveSite = siteResolver(orgId, siteRows, input, writes, newSites);
@@ -101,6 +104,33 @@ export async function planImport(d: DB, orgId: string, raw: RawInput, today: str
       const found = await d.select({ e: scribes.workEmail }).from(scribes).where(inArray(scribes.workEmail, fileEmails.slice(i, i + 90)));
       for (const f of found) takenEmails.add(f.e.toLowerCase());
     }
+    // Credential columns (docs/adr/0057): a later date than Roster's replaces it; an earlier one is left alone.
+    const types = new Map((await d.select().from(requirementTypes).where(eq(requirementTypes.orgId, orgId))).map((t) => [t.id, t]));
+    const haveCreds = new Map<string, { completedOn: string | null; expiresOn: string | null }>();
+    if (read.rows.some((r) => r.credentials.length) && scribeRows.length) {
+      for (const h of await d.select().from(scribeRequirements).where(eq(scribeRequirements.orgId, orgId))) haveCreds.set(`${h.scribeId}|${h.typeId}`, h);
+    }
+    const credentialsFor = (scribeId: string, r: (typeof read.rows)[number]) => {
+      const added: string[] = [];
+      const unreadable: string[] = [];
+      for (const c of r.credentials) {
+        const t = types.get(c.typeId);
+        if (!t) continue;
+        if (c.unreadable) {
+          unreadable.push(`${t.name} "${c.unreadable}"`);
+          continue;
+        }
+        const expiresOn = c.expiresOn ?? expiryFor(c.completedOn, t.renewalMonths);
+        const had = haveCreds.get(`${scribeId}|${t.id}`);
+        const newer = !had || (c.completedOn ?? "") > (had.completedOn ?? "") || (!c.completedOn && (expiresOn ?? "") > (had.expiresOn ?? ""));
+        if (!newer) continue;
+        writes.credentials.push({ id: newId("srq"), orgId, scribeId, typeId: t.id, completedOn: c.completedOn, expiresOn, updatedAt: nowIso(), source: "import" });
+        added.push(t.name);
+      }
+      return { added, unreadable };
+    };
+    const credNote = (x: { added: string[]; unreadable: string[] }) =>
+      [x.added.length ? `${x.added.join(", ")} dates` : null, x.unreadable.length ? `dates Roster couldn't read left out: ${x.unreadable.join(", ")}` : null];
     const seen = new Set<string>();
     for (const r of read.rows) {
       const dupKey = r.email ?? `name:${personKey(r.name)}`;
@@ -124,7 +154,10 @@ export async function planImport(d: DB, orgId: string, raw: RawInput, today: str
         for (const s of newTrainings) writes.trainings.push({ scribeId: match.id, siteId: s.id });
         if (newTrainings.length) changed.push(`trained at ${newTrainings.map((s) => s.name).join(", ")}`);
         if (Object.keys(set).length) writes.scribeUpdates.push({ id: match.id, set });
-        const skipped = unknownSites.length ? ` (unknown sites left out: ${unknownSites.join(", ")})` : "";
+        const creds = credentialsFor(match.id, r);
+        if (creds.added.length) changed.push(`${creds.added.join(", ")} dates`);
+        const leftOut = [unknownSites.length ? `unknown sites left out: ${unknownSites.join(", ")}` : null, creds.unreadable.length ? `dates Roster couldn't read left out: ${creds.unreadable.join(", ")}` : null].filter(Boolean);
+        const skipped = leftOut.length ? ` (${leftOut.join("; ")})` : "";
         rows.push(
           changed.length
             ? { row: r.row, action: "update", label: match.name, detail: `Adds ${changed.join(", ")}${skipped}` }
@@ -144,11 +177,12 @@ export async function planImport(d: DB, orgId: string, raw: RawInput, today: str
       writes.scribes.push({ id, orgId, name: r.name, workEmail: r.email, phone: r.phone, startDate: r.startDate, active: true });
       for (const s of siteRefs) if (s.ref) writes.trainings.push({ scribeId: id, siteId: s.ref.id });
       const where = siteRefs.filter((s) => s.ref).map((s) => s.ref!.name);
+      const creds = credentialsFor(id, r);
       rows.push({
         row: r.row,
         action: "create",
         label: r.name,
-        detail: [r.email, where.length ? `trained at ${where.join(", ")}` : null, unknownSites.length ? `unknown sites left out: ${unknownSites.join(", ")}` : null].filter(Boolean).join(" · "),
+        detail: [r.email, where.length ? `trained at ${where.join(", ")}` : null, unknownSites.length ? `unknown sites left out: ${unknownSites.join(", ")}` : null, ...credNote(creds)].filter(Boolean).join(" · "),
       });
     }
     return { plan: finish("employees", input.dryRun, rows, newSites, []), writes };
@@ -253,9 +287,9 @@ export async function planImport(d: DB, orgId: string, raw: RawInput, today: str
 }
 
 /** Runs the plan's writes in D1 batches. Returns the entity kinds touched, for live sync. */
-export async function applyWrites(d: DB, w: Writes): Promise<Set<"site" | "provider" | "scribe" | "site_training" | "shift">> {
+export async function applyWrites(d: DB, w: Writes): Promise<Set<"site" | "provider" | "scribe" | "site_training" | "shift" | "credential">> {
   const stmts: BatchItem<"sqlite">[] = [];
-  const touched = new Set<"site" | "provider" | "scribe" | "site_training" | "shift">();
+  const touched = new Set<"site" | "provider" | "scribe" | "site_training" | "shift" | "credential">();
   for (const s of w.sites) stmts.push(d.insert(sites).values(s)), touched.add("site");
   for (const p of w.providers) stmts.push(d.insert(providers).values(p)), touched.add("provider");
   for (const l of w.providerSites) stmts.push(d.insert(providerSites).values(l).onConflictDoNothing()), touched.add("provider");
@@ -263,6 +297,12 @@ export async function applyWrites(d: DB, w: Writes): Promise<Set<"site" | "provi
   for (const u of w.scribeUpdates) stmts.push(d.update(scribes).set(u.set).where(eq(scribes.id, u.id))), touched.add("scribe");
   for (const t of w.trainings) stmts.push(d.insert(siteTrainings).values(t).onConflictDoNothing()), touched.add("site_training");
   for (const s of w.shifts) stmts.push(d.insert(shifts).values(s)), touched.add("shift");
+  for (const c of w.credentials) {
+    const { id: _id, orgId: _o, scribeId: _s, typeId: _t, ...set } = c;
+    // An import replaces the date, so a document from an older approved upload no longer matches it.
+    stmts.push(d.insert(scribeRequirements).values(c).onConflictDoUpdate({ target: [scribeRequirements.scribeId, scribeRequirements.typeId], set: { ...set, r2Key: null, fileName: null, contentType: null, sizeBytes: null } }));
+    touched.add("credential");
+  }
   // Parents first (statement order above), in chunks D1 accepts.
   for (let i = 0; i < stmts.length; i += 50) {
     const chunk = stmts.slice(i, i + 50);

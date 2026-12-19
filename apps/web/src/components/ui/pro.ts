@@ -101,3 +101,7 @@ export const statLabel = pro.statLabel;
 export const statValue = pro.statValue;
 export const progressTrack = pro.progressTrack;
 export const progressFill = pro.progressFill;
+
+// File drop (credential uploads, docs/adr/0057): the dashed drop area of the forms-7 application form.
+export const dropzone = [pro.dropEdge, pro.cornerSm, pro.transition].join(" ");
+export const dropzoneActive = [pro.markEdge, pro.cornerSm, pro.selectedFill, pro.transition].join(" ");

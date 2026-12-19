@@ -7,6 +7,8 @@
 import { useId, useState } from "react";
 import { FileUp, Sheet } from "lucide-react";
 import {
+  credentialImportFields,
+  guessCredentialMapping,
   guessImportMapping,
   importFields,
   isBlockedHeader,
@@ -25,6 +27,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { get } from "@/lib/api";
 import { readXlsx, type WorkbookSheet } from "@/lib/xlsx";
 import { sheetErrorMessage } from "@/features/sheets/shared";
+import { useRequirements } from "@/features/attendance/api";
 
 export interface LoadedTable {
   source: ImportSource;
@@ -50,7 +53,14 @@ export const header = (t: LoadedTable) => (t.rows[0] ?? []).map((h) => h.trim())
 /** First data row, to show what each column holds. */
 const sample = (t: LoadedTable) => t.rows[1] ?? [];
 
+/** Credential Types whose dates can come in with a staff list (docs/adr/0057). */
+export function useCredentialTypes(kind: ImportKind) {
+  const q = useRequirements();
+  return kind === "employees" ? (q.data?.types ?? []).map((t) => ({ id: t.id, name: t.name })) : [];
+}
+
 export function useTableMapping(kind: ImportKind) {
+  const credentialTypes = useCredentialTypes(kind);
   const [table, setTable] = useState<LoadedTable | null>(null);
   const [mapping, setMapping] = useState<ImportMapping>({});
   const [error, setError] = useState<string | null>(null);
@@ -66,7 +76,10 @@ export function useTableMapping(kind: ImportKind) {
     setTable(t);
     const h = header(t);
     const saved = localStorage.getItem(storageKey(kind, h));
-    setMapping(saved ? (JSON.parse(saved) as ImportMapping) : guessImportMapping(kind, h));
+    if (saved) return setMapping(JSON.parse(saved) as ImportMapping);
+    const guess = guessImportMapping(kind, h);
+    const taken = Object.values(guess).filter((v): v is number => typeof v === "number");
+    setMapping({ ...guess, ...guessCredentialMapping(h, credentialTypes, taken) });
   };
 
   const loadFile = async (f: File | undefined) => {
@@ -124,7 +137,7 @@ export function useTableMapping(kind: ImportKind) {
 
   const reset = () => (setTable(null), setMapping({}), setError(null));
   const ready = !!table && table.rows.length > 1;
-  return { table, mapping, error, loading, ready, loadFile, loadSheet, pickTab, set, reset, problems: ready ? mappingProblems(kind, mapping) : [] };
+  return { table, mapping, error, loading, ready, loadFile, loadSheet, pickTab, set, reset, credentialTypes, problems: ready ? mappingProblems(kind, mapping) : [] };
 }
 
 export type TableMapping = ReturnType<typeof useTableMapping>;
@@ -185,13 +198,55 @@ export function TabPicker({ t, onChange }: { t: TableMapping; onChange?: () => v
   );
 }
 
-export function MappingEditor({ kind, table, mapping, onChange }: { kind: ImportKind; table: LoadedTable; mapping: ImportMapping; onChange: (key: string, col: number | null) => void }) {
+export function MappingEditor({
+  kind,
+  table,
+  mapping,
+  onChange,
+  credentialTypes = [],
+}: {
+  kind: ImportKind;
+  table: LoadedTable;
+  mapping: ImportMapping;
+  onChange: (key: string, col: number | null) => void;
+  /** Employees: two optional columns per Credential Type (docs/adr/0057). */
+  credentialTypes?: { id: string; name: string }[];
+}) {
+  const creds = credentialImportFields(credentialTypes);
+  return (
+    <div className="space-y-4">
+      <FieldSelects fields={importFields(kind)} table={table} mapping={mapping} onChange={onChange} />
+      {creds.length > 0 && (
+        <details className="space-y-2" open={creds.some((f) => mapping[f.key] !== undefined && mapping[f.key] !== null)}>
+          <summary className="cursor-pointer text-sm font-medium">Credential dates (optional)</summary>
+          <p className="text-muted-foreground text-xs">
+            Dates from the file count as on file. A later date than Roster's replaces it; an earlier one is left alone. Expiry left empty is worked out
+            from each credential's renewal months.
+          </p>
+          <FieldSelects fields={creds} table={table} mapping={mapping} onChange={onChange} />
+        </details>
+      )}
+    </div>
+  );
+}
+
+function FieldSelects({
+  fields,
+  table,
+  mapping,
+  onChange,
+}: {
+  fields: readonly { key: string; label: string; help?: string }[];
+  table: LoadedTable;
+  mapping: ImportMapping;
+  onChange: (key: string, col: number | null) => void;
+}) {
   const base = useId();
   const h = header(table);
   const first = sample(table);
   return (
     <div className="grid gap-stack sm:grid-cols-2">
-      {importFields(kind).map((f) => {
+      {fields.map((f) => {
         const col = mapping[f.key] ?? null;
         const id = `${base}-${f.key}`;
         return (

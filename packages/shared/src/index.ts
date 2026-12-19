@@ -29,6 +29,7 @@ export * from "./reports";
 export * from "./automation";
 export * from "./attendance";
 export * from "./people";
+export * from "./credentials";
 export * from "./time-cards";
 export * from "./admin-tools";
 export * from "./shift-tools";

@@ -26,7 +26,7 @@ import { db, newId, nowIso, schema, type DB } from "../db/client";
 import { ORG_TIMEZONE, dateIn } from "../assistant/util";
 import { getAttendanceSettings } from "./service";
 
-const { scribes, requirementTypes: rt, scribeRequirements: sr, scribeNotes, offboardingItems: ob, shifts, trainingShifts: ts } = schema;
+const { credentialSubmissions: cs, scribes, requirementTypes: rt, scribeRequirements: sr, scribeNotes, offboardingItems: ob, shifts, trainingShifts: ts } = schema;
 const DAY_MS = 86_400_000;
 
 // ---- Requirements (PEO3) ----------------------------------------------------
@@ -35,31 +35,60 @@ const DAY_MS = 86_400_000;
 export async function listRequirementTypes(d: DB, orgId: string): Promise<RequirementType[]> {
   let rows = await d.select().from(rt).where(eq(rt.orgId, orgId)).orderBy(asc(rt.createdAt), asc(rt.name));
   if (!rows.length) {
-    const flags = await d.select({ seeded: schema.attendanceSettings.requirementsSeeded }).from(schema.attendanceSettings).where(eq(schema.attendanceSettings.orgId, orgId)).get();
-    // Seed once: an org that deleted every type keeps none.
-    if (!flags?.seeded) {
+    // Seed once: an org that deleted every type keeps none. Claiming the flag first means two
+    // pages loading at the same moment can't both add the starter list.
+    const won = await d
+      .insert(schema.attendanceSettings)
+      .values({ orgId, requirementsSeeded: true })
+      .onConflictDoUpdate({ target: schema.attendanceSettings.orgId, set: { requirementsSeeded: true }, setWhere: eq(schema.attendanceSettings.requirementsSeeded, false) })
+      .returning({ orgId: schema.attendanceSettings.orgId });
+    if (won.length) {
       await d.insert(rt).values(STARTER_REQUIREMENTS.map((r, i) => ({ id: newId("rqt"), orgId, ...r, createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, i)).toISOString() })));
-      await d
-        .insert(schema.attendanceSettings)
-        .values({ orgId, requirementsSeeded: true })
-        .onConflictDoUpdate({ target: schema.attendanceSettings.orgId, set: { requirementsSeeded: true } });
       rows = await d.select().from(rt).where(eq(rt.orgId, orgId)).orderBy(asc(rt.createdAt), asc(rt.name));
     }
   }
-  return rows.map((r) => ({ id: r.id, name: r.name, renewalMonths: r.renewalMonths, remindDaysBefore: r.remindDaysBefore, requiredForStart: r.requiredForStart }));
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    renewalMonths: r.renewalMonths,
+    remindDaysBefore: r.remindDaysBefore,
+    requiredForStart: r.requiredForStart,
+    uploadRequired: r.uploadRequired,
+    workerMayAdd: r.workerMayAdd,
+  }));
 }
 
 export async function scribeRequirementViews(d: DB, orgId: string, scribeIds: string[], today: string) {
   const types = await listRequirementTypes(d, orgId);
-  const rows = scribeIds.length ? await d.select().from(sr).where(and(eq(sr.orgId, orgId), inArray(sr.scribeId, scribeIds))) : [];
+  const rows: (typeof sr.$inferSelect)[] = [];
+  const pending: { id: string; scribeId: string; typeId: string }[] = [];
+  // D1 caps bound parameters per statement; big orgs come in slices.
+  for (let i = 0; i < scribeIds.length; i += 90) {
+    const ids = scribeIds.slice(i, i + 90);
+    const [got, waiting] = await Promise.all([
+      d.select().from(sr).where(and(eq(sr.orgId, orgId), inArray(sr.scribeId, ids))),
+      d.select({ id: cs.id, scribeId: cs.scribeId, typeId: cs.typeId }).from(cs).where(and(eq(cs.orgId, orgId), eq(cs.status, "pending"), inArray(cs.scribeId, ids))),
+    ]);
+    rows.push(...got);
+    pending.push(...waiting);
+  }
   const byKey = new Map(rows.map((r) => [`${r.scribeId}|${r.typeId}`, r]));
+  const pendingByKey = new Map(pending.map((p) => [`${p.scribeId}|${p.typeId}`, p.id]));
   const out = new Map<string, ScribeRequirementView[]>();
   for (const id of scribeIds) {
     out.set(
       id,
       types.map((t) => {
         const r = byKey.get(`${id}|${t.id}`) ?? null;
-        return { typeId: t.id, name: t.name, completedOn: r?.completedOn ?? null, expiresOn: r?.expiresOn ?? null, state: requirementState(r, t.remindDaysBefore, today) };
+        return {
+          typeId: t.id,
+          name: t.name,
+          completedOn: r?.completedOn ?? null,
+          expiresOn: r?.expiresOn ?? null,
+          state: requirementState(r, t.remindDaysBefore, today),
+          hasDocument: !!r?.r2Key,
+          pendingSubmissionId: pendingByKey.get(`${id}|${t.id}`) ?? null,
+        };
       }),
     );
   }
@@ -70,7 +99,7 @@ export async function setRequirement(d: DB, orgId: string, scribeId: string, inp
   const type = await d.select().from(rt).where(and(eq(rt.id, input.typeId), eq(rt.orgId, orgId))).get();
   if (!type) return false;
   const expiresOn = input.expiresOn !== undefined && input.expiresOn !== null ? input.expiresOn : expiryFor(input.completedOn, type.renewalMonths);
-  const values = { completedOn: input.completedOn, expiresOn, updatedBy: userId, updatedAt: nowIso() };
+  const values = { completedOn: input.completedOn, expiresOn, updatedBy: userId, updatedAt: nowIso(), source: "manager" as const };
   await d
     .insert(sr)
     .values({ id: newId("srq"), orgId, scribeId, typeId: type.id, ...values })

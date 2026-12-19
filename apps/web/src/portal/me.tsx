@@ -33,6 +33,7 @@ import { TrainingSignoffSection } from "./training-signoff";
 import { MyTipsSection } from "./handoff";
 import { DocumentsLink, PhotoSection, WeeklyEmailSection, WorkHistorySection } from "./me-extras";
 import { FeedbackButton } from "./feedback";
+import { CredentialsSection } from "./credentials";
 
 const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
 const WEEKDAY_PLURAL = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
@@ -140,6 +141,7 @@ export function MePage() {
           <PhotoSection />
         </Section>
         <OnFileSection />
+        <CredentialsSection />
         <ContactSection />
       </Group>
       <Group id="work">

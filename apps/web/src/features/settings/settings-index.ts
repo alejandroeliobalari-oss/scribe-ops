@@ -65,7 +65,7 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
     description: "Clock in and out, attendance points, pay holidays, clock-in types, site locations and scribe requirements.",
     perm: "settings",
     areas: ["attendance"],
-    terms: ["Clock in and out", "Early clock-ins", "Attendance points", "Pay holidays", "Late after", "Can clock in early", "Clock-in types", "Workday code", "Site locations", "Scribe requirements", "Probation review", "Onboarding stalled", "Clock-ins with no shift wait for approval before they count", "Renew every (months)", "Remind (days before)", "Counts as at the site within", "Can clock in early by", "Tell the chief if not clocked in after", "Review hours off the schedule by more than", "Probation review after", "Onboarding stalled after"],
+    terms: ["Clock in and out", "Early clock-ins", "Attendance points", "Pay holidays", "Late after", "Can clock in early", "Clock-in types", "Workday code", "Site locations", "Credentials", "Scribe requirements", "Scribes add it", "Needs a document", "Warn (days before)", "Probation review", "Onboarding stalled", "Clock-ins with no shift wait for approval before they count", "Renew every (months)", "Counts as at the site within", "Can clock in early by", "Tell the chief if not clocked in after", "Review hours off the schedule by more than", "Probation review after", "Onboarding stalled after"],
   },
   {
     id: "people",
