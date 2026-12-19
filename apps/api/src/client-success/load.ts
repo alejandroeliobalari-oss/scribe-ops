@@ -61,7 +61,7 @@ export interface ClientFacts {
 }
 
 /** Loads everything the overview needs for the Clients in `clientIds` (null = every Client). */
-export async function loadClientFacts(d: DB, orgId: string, clientIds: string[] | null, now = new Date()): Promise<ClientFacts> {
+export async function loadClientFacts(d: DB, orgId: string, clientIds: readonly string[] | null, now = new Date()): Promise<ClientFacts> {
   const today = dateIn(now);
   const wall = await loadWall(d, orgId);
   const all = await d
@@ -182,7 +182,7 @@ export function overviewRow(cf: ClientFacts, client: ClientFacts["clients"][numb
   };
 }
 
-export async function loadOverview(d: DB, orgId: string, clientIds: string[] | null, now = new Date()): Promise<ClientsHealthOverview> {
+export async function loadOverview(d: DB, orgId: string, clientIds: readonly string[] | null, now = new Date()): Promise<ClientsHealthOverview> {
   const cf = await loadClientFacts(d, orgId, clientIds, now);
   const nowIso = now.toISOString();
   return { month: cf.today.slice(0, 7), clients: byAttention(cf.clients.map((c) => overviewRow(cf, c, nowIso))), weights: { ...HEALTH_WEIGHTS } };
