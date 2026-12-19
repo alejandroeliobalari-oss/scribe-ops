@@ -23,7 +23,7 @@ import { SmartAssignButton } from "@/features/open-shifts/smart-assign";
 import { errorMessage, useOpenShiftActions, useOpenShifts, useShiftRequests } from "@/features/open-shifts/api";
 import { cn } from "@/lib/utils";
 import { formatDay, formatRange, shiftDate } from "./lib";
-import { ScribeOptions } from "./parts";
+import { ScribeOptions, useArmedPicker } from "./parts";
 
 export type OpenScope = "view" | "all";
 
@@ -207,6 +207,7 @@ function PanelRow({
   onShow: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const picker = useArmedPicker();
   const title = `${formatDay(shiftDate(s))} ${formatRange(s)} · ${s.providerName}`;
   return (
     <li
@@ -247,6 +248,7 @@ function PanelRow({
           aria-label={`Assign a scribe to ${title}`}
           value=""
           disabled={actions.assign.isPending || scribes.length === 0}
+          {...picker.arm}
           onChange={(e) => {
             const scribeId = e.target.value;
             const name = scribes.find((x) => x.id === scribeId)?.name ?? "the scribe";
@@ -254,7 +256,7 @@ function PanelRow({
           }}
         >
           <NativeSelectOption value="">Choose a scribe</NativeSelectOption>
-          <ScribeOptions scribes={scribes.filter((x) => x.id !== s.postedBy?.scribeId)} siteId={s.siteId} />
+          {picker.armed && <ScribeOptions scribes={scribes.filter((x) => x.id !== s.postedBy?.scribeId)} siteId={s.siteId} />}
         </NativeSelect>
         <SmartAssignButton shiftId={s.id} title={title} />
       </div>

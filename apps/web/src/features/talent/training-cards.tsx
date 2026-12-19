@@ -2,7 +2,8 @@
  * Training page cards for round two (workstream 5, docs/adr/0029): trainer sign-offs and Solo
  * From suggestions (PEO5), trainer capacity (PEO6) and the skills matrix (PEO7).
  */
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { useIsPhone } from "@/features/directory/people-ui";
 import { useQuery } from "@tanstack/react-query";
 import type { DirectoryProvider, Site } from "@scribe-ops/shared";
 import { get } from "@/lib/api";
@@ -318,6 +319,9 @@ function cellTitle(name: string, col: string, f: MatrixCellFacts | undefined) {
   return `${name} at ${col}: ${parts.length ? parts.join(", ") : "never worked"}`;
 }
 
+/** Scribes the matrix table draws at a time. */
+const MATRIX_ROWS = 60;
+
 export function SkillsMatrixCard() {
   const [kind, setKind] = useState<"sites" | "providers">("sites");
   const [divisionId, setDivisionId] = useState("");
@@ -331,6 +335,17 @@ export function SkillsMatrixCard() {
   // Filter by Site: one site's column, or the providers who work there.
   const columns = (q.data?.columns ?? []).filter((c) => !siteId || (kind === "sites" ? c.id === siteId : (providerSites.get(c.id) ?? []).includes(siteId)));
   const picked = columns.find((c) => c.id === col) ?? columns[0];
+  // Phone list or computer table, never both: drawing the hidden one doubled the page (docs/performance.md).
+  const phone = useIsPhone();
+  // How many Scribes have recently worked each column: "Only" marks the single one.
+  const workedBy = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const r of q.data?.rows ?? []) for (const [id, cell] of Object.entries(r.cells)) if ((cell?.recent ?? 0) > 0) n.set(id, (n.get(id) ?? 0) + 1);
+    return n;
+  }, [q.data]);
+  // The table draws rows as the box scrolls, a screenful at a time, instead of every Scribe at once.
+  const [shownRows, setShownRows] = useState(MATRIX_ROWS);
+  const rows = q.data?.rows ?? [];
   return (
     <Card className="min-w-0">
       <CardHeader>
@@ -388,7 +403,8 @@ export function SkillsMatrixCard() {
         ) : (
           <>
             {/* Phones: one site or provider at a time, as a list (UI audit round 2: no sideways tables). */}
-            <div className="space-y-2 md:hidden">
+            {phone ? (
+            <div className="space-y-2">
               <div className="space-y-1">
                 <Label htmlFor="mx-col">{kind === "sites" ? "Site" : "Provider"}</Label>
                 <NativeSelect id="mx-col" value={picked?.id ?? ""} onChange={(e) => setCol(e.target.value)}>
@@ -414,8 +430,18 @@ export function SkillsMatrixCard() {
                   ))}
               </ul>
             </div>
-            {/* Focusable so keyboard users can scroll it when the matrix outgrows the box (axe scrollable-region-focusable). */}
-            <div tabIndex={0} role="region" aria-label={`Scribes against ${kind}`} className="hidden max-h-[28rem] overflow-auto rounded-control border md:block">
+            ) : (
+            /* Focusable so keyboard users can scroll it when the matrix outgrows the box (axe scrollable-region-focusable). */
+            <div
+              tabIndex={0}
+              role="region"
+              aria-label={`Scribes against ${kind}`}
+              className="max-h-[28rem] overflow-auto rounded-control border"
+              onScroll={(e) => {
+                const el = e.currentTarget;
+                if (shownRows < rows.length && el.scrollTop + el.clientHeight > el.scrollHeight - 400) setShownRows((n) => n + MATRIX_ROWS);
+              }}
+            >
               <table className="w-full border-collapse text-xs">
                 <caption className="sr-only">Scribes against {kind}</caption>
                 <thead className="bg-card sticky top-0 z-sticky">
@@ -431,8 +457,8 @@ export function SkillsMatrixCard() {
                   </tr>
                 </thead>
                 <tbody>
-                  {q.data.rows.map((r) => {
-                    const only = (id: string) => q.data.rows.filter((x) => (x.cells[id]?.recent ?? 0) > 0).length === 1;
+                  {rows.slice(0, shownRows).map((r) => {
+                    const only = (id: string) => workedBy.get(id) === 1;
                     return (
                       <tr key={r.scribeId} className="border-t">
                         <th scope="row" className="bg-card sticky left-0 px-2 py-1 text-left font-medium whitespace-nowrap">
@@ -455,7 +481,16 @@ export function SkillsMatrixCard() {
                   })}
                 </tbody>
               </table>
+              {shownRows < rows.length && (
+                <p className="text-muted-foreground px-2 py-2 text-xs">
+                  Showing {shownRows} of {rows.length} scribes.{" "}
+                  <button type="button" className="text-link font-medium" onClick={() => setShownRows(rows.length)}>
+                    Show all
+                  </button>
+                </p>
+              )}
             </div>
+            )}
           </>
         )}
       </CardContent>

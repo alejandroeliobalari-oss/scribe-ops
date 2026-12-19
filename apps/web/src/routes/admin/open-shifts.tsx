@@ -6,6 +6,8 @@
  * (shift-actions.tsx, FIL2), actions stacked under the shift on phones (PHO1), labelled selects
  * (CVG8), "Assigned to Drew · Undo" after an assign (CVG9) and a "What happened" timeline (FIL8).
  */
+import { useRevealMore } from "@/lib/long-list";
+import { RevealMore } from "@/components/reveal-more";
 import { ChangedMark, ChangedProvider, ChangesSince } from "@/features/follow-up/changes";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -72,6 +74,7 @@ function OpenShifts() {
   const shifts = useMemo(() => keepRecent(live, seen.current, recent.recent), [live, recent.recent]);
   // A send-later reminder links here with ?announce=ids (workstream 6).
   const openIds = useMemo(() => live.map((s) => s.id), [live]);
+  const reveal = useRevealMore(shifts.length);
   useAnnounceFromLink(openIds, setSelected, () => setComposing(true));
   const byShift = useMemo(() => {
     const m = new Map<string, ShiftRequestView[]>();
@@ -205,7 +208,7 @@ function OpenShifts() {
                 Shifts show up here when they have no scribe, or when a scribe posts one for pickup.
               </EmptyState>
             )}
-            {shifts.map((s) => {
+            {shifts.slice(0, reveal.shown).map((s) => {
               const r = recent.recent.get(s.id);
               if (r) return <AssignedRow key={s.id} a={r} label={formatShiftWhen(s)} onUndo={() => recent.undo(r)} />;
               return (
@@ -228,6 +231,7 @@ function OpenShifts() {
                 />
               );
             })}
+            <RevealMore reveal={reveal} total={shifts.length} noun="open shifts" />
           </CardContent>
         </Card>
       </section>
