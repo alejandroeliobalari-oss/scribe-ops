@@ -111,6 +111,8 @@ export const BusinessReview = z.object({
   pulse: z.object({ average: z.number().nullable(), responses: z.number().int(), asked: z.number().int() }),
   scribes: z.object({ worked: z.number().int(), newScribes: z.array(ref.extend({ firstShift: isoDate, site: z.string() })) }),
   commitments: z.array(z.object({ label: z.string(), targetPct: z.number().int(), actualPct: z.number().nullable() })),
+  /** Open client concerns today (SAM3, docs/adr/0045), oldest first. */
+  concerns: z.array(z.object({ title: z.string(), raisedOn: isoDate, status: z.string(), provider: z.string().nullable() })),
 });
 export type BusinessReview = z.infer<typeof BusinessReview>;
 

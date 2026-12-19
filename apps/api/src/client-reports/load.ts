@@ -168,6 +168,13 @@ export async function loadReview(d: DB, orgId: string, scope: Scope, clientId: s
     return [{ label, targetPct: c.targetPct, actualPct: t.coverage === null ? null : Math.round(t.coverage * 1000) / 10 }];
   });
 
+  // Open concerns (SAM3, docs/adr/0045), whatever the quarter: the pack is what to talk about now.
+  const concerns = await d
+    .select({ title: schema.clientConcerns.title, raisedOn: schema.clientConcerns.raisedOn, status: schema.clientConcerns.status, providerId: schema.clientConcerns.providerId })
+    .from(schema.clientConcerns)
+    .where(and(eq(schema.clientConcerns.orgId, orgId), eq(schema.clientConcerns.clientId, clientId), ne(schema.clientConcerns.status, "resolved")))
+    .orderBy(asc(schema.clientConcerns.raisedOn));
+
   return {
     client,
     quarter,
@@ -186,6 +193,7 @@ export async function loadReview(d: DB, orgId: string, scope: Scope, clientId: s
     pulse: { average: ratings.length ? Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 10) / 10 : null, responses: ratings.length, asked: pulses.filter((p) => p.sentAt).length },
     scribes: { worked: worked.length, newScribes },
     commitments: relevant,
+    concerns: concerns.map(({ providerId, ...c }) => ({ ...c, provider: providerId ? (names.providers.get(providerId) ?? null) : null })),
   };
 }
 

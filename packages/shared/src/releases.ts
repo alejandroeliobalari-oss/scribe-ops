@@ -14,7 +14,7 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
-    id: "2026-12-19.7",
+    id: "2026-12-19.8",
     title: "Easier every day",
     items: [
       { for: "managers", text: "Rest on a scribe, provider or site name, or tap the small i after it, for their phone, division and next shift." },
@@ -25,6 +25,15 @@ export const RELEASES: Release[] = [
       { for: "managers", text: "Report a problem or idea from your account menu, with a screenshot if you like. It goes straight to the change inbox." },
       { for: "managers", text: "How this works has a question box: ask in your own words and it answers from Roster's help." },
       { for: "scribes", text: "A half-filled time off request is kept on your phone until you send it." },
+    ],
+  },
+  {
+    id: "2026-12-19.7",
+    title: "Client health and account tools",
+    items: [
+      { for: "managers", text: "Clients > Overview: every client's hours, coverage against its commitment, last six months and open concerns, with a green, amber or red health score. The ones that need you come first." },
+      { for: "managers", text: "Open a client to log concerns with an owner and due date, keep meeting notes (a follow-up date adds a task), track requested providers to live, and see staffing risks." },
+      { for: "managers", text: "Set a client's contract renewal and next business review dates to get reminders 60 and 14 days ahead. Open concerns now show in the business review pack." },
     ],
   },
   {

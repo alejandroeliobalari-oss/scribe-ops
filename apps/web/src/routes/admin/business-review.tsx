@@ -4,7 +4,7 @@
  */
 import { Link, useParams, useSearchParams } from "react-router";
 import { ArrowLeft, Printer } from "lucide-react";
-import { percentChange, quarterKey, quarterLabel, quarterOf, type ReviewTotals } from "@scribe-ops/shared";
+import { CONCERN_STATUS_LABELS, percentChange, quarterKey, quarterLabel, quarterOf, type ConcernStatus, type ReviewTotals } from "@scribe-ops/shared";
 import { BrandMark } from "@/components/brand";
 import { QueryError } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
@@ -90,6 +90,16 @@ export function BusinessReviewPage() {
                 <SimpleTable
                   head={["", "Target", "This quarter"]}
                   rows={r.commitments.map((c) => [c.label, `${c.targetPct}%`, c.actualPct === null ? "—" : `${c.actualPct}%${c.actualPct >= c.targetPct ? " · met" : " · below"}`])}
+                />
+              </section>
+            )}
+
+            {r.concerns.length > 0 && (
+              <section aria-labelledby="qbr-concerns" className="space-y-2">
+                <h2 id="qbr-concerns" className="font-semibold">Open concerns</h2>
+                <SimpleTable
+                  head={["Concern", "Raised", "Status"]}
+                  rows={r.concerns.map((c) => [c.provider ? `${c.title} (${c.provider})` : c.title, day(c.raisedOn), CONCERN_STATUS_LABELS[c.status as ConcernStatus] ?? c.status])}
                 />
               </section>
             )}

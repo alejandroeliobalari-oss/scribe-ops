@@ -28,6 +28,7 @@ export const JOB_LABELS: Record<string, string> = {
   "cron trainer sign-off": "Trainer sign-off nudges",
   "cron talent": "Coaching follow-ups and departed data cleanup",
   "cron client reports": "Commitment alerts, site checklists, scribe intros and live sheets",
+  "cron client success": "Overdue client concerns, renewal and business review reminders",
   "cron clock-out nudges": "Forgot-to-clock-out nudges",
   "cron pay period close": "Pay period close reminders",
   "cron payroll daily": "Time off reminders, leave sync and points alerts",
