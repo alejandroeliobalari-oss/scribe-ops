@@ -1,5 +1,5 @@
 {
-  "_about": "PRF7 speed budget, checked by tests/speed.spec.ts on a 412px phone with the CPU slowed 4x (targets in docs/performance.md). Measured 2026-12-19 on the e2e dev server (unbundled, so slower than the live site): Today shown in 2.9 s with 0.8 s of blocked main thread; Calendar 3.2 to 4.9 s and 0.9 to 1.9 s; Open Shifts 3.3 s and 1.0 s. Budgets leave about 2x room for slower CI machines. Lower them when a page gets faster; raise one only on purpose, in the PR that makes the page heavier, saying why.",
+  "_about": "PRF7 speed budget, checked by tests/speed.spec.ts on a 412px phone with the CPU slowed 4x (targets in docs/performance.md). Measured 2026-12-19 on the e2e dev server (unbundled, so slower than the live site): Today shown in 2.9 s with 0.8 s of blocked main thread; Calendar 3.2 to 4.9 s and 0.9 to 1.9 s; Open shifts tab on Coverage 2.8 to 3.3 s and 0.8 to 1.0 s. Budgets leave about 2x room for slower CI machines. Lower them when a page gets faster; raise one only on purpose, in the PR that makes the page heavier, saying why.",
   "today": { "shownMs": 7000, "blockedMs": 2500 },
   "calendar": { "shownMs": 8000, "blockedMs": 3500 },
   "openShifts": { "shownMs": 7000, "blockedMs": 2500 },

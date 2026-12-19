@@ -30,6 +30,8 @@ async function time(page: Page, path: string, ready: () => Promise<void>) {
       for (const e of l.getEntries()) (window as unknown as { __blocked: number }).__blocked += Math.max(0, e.duration - 50);
     }).observe({ type: "longtask", buffered: true });
   });
+  // A fresh document each time: going to the same address with a #tab would not reload.
+  await page.goto("about:blank");
   const start = Date.now();
   await page.goto(path);
   await ready();
