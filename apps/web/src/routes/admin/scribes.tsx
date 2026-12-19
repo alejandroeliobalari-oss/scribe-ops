@@ -101,7 +101,6 @@ export function ScribesPage() {
   const saved = useSavedViews<Filters>("scribes", [
     ...(mine ? [{ id: "mine", name: "My divisions", filters: { ...NO_FILTERS, division: "mine" } }] : []),
     { id: "leaving", name: "Leaving in 60 days", filters: { ...NO_FILTERS, quick: ["leaving60"] } },
-    { id: "nophone", name: "No phone", filters: { ...NO_FILTERS, quick: ["noPhone"] } },
   ] satisfies SavedView<Filters>[]);
 
   const divisionName = useMemo(() => new Map((divisions.data ?? []).map((d) => [d.id, d.name])), [divisions.data]);

@@ -44,7 +44,7 @@ function ToggleGroupItem({
         variant === "segmented" &&
           "text-foreground/70 hover:text-foreground h-[1.875rem] rounded-md px-2.5 data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-raised dark:data-[state=on]:bg-popover",
         variant === "pills" &&
-          "text-muted-foreground hover:bg-accent hover:text-foreground rounded-pill h-8 border px-3 pointer-coarse:h-11 data-[state=on]:selected data-[state=on]:border-transparent",
+          "text-muted-foreground hover:bg-accent hover:text-foreground rounded-pill h-8 border px-3 pointer-coarse:h-11 data-[state=on]:selected-pill data-[state=on]:border-transparent",
         className,
       )}
       {...props}

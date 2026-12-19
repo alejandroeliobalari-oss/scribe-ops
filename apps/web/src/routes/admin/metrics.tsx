@@ -238,9 +238,10 @@ export function countChange(now: number | null, before: number | null, lowerIsBe
 function Tile({ info, value, ...props }: Omit<React.ComponentProps<typeof Stat>, "value"> & { info: string; value: string | number | null }) {
   return (
     <div className="relative min-w-0">
-      <Stat {...props} value={value === null ? <Skeleton className="inline-block h-6 w-12 align-middle" /> : value} className="h-full pr-9" />
-      <span className="absolute top-3 right-3">
-        <InfoTip label={`How ${String(props.label).toLowerCase()} is worked out`}>{info}</InfoTip>
+      <Stat {...props} value={value === null ? <Skeleton className="inline-block h-6 w-12 align-middle" /> : value} className="h-full w-full pr-9" />
+      {/* 24px: it sits on top of the tile's own button, so it needs a full-size target (WCAG 2.5.8). */}
+      <span className="absolute top-2.5 right-2.5">
+        <InfoTip className="size-6" label={`How ${String(props.label).toLowerCase()} is worked out`}>{info}</InfoTip>
       </span>
     </div>
   );
@@ -275,7 +276,7 @@ function FillByWeek({ m }: { m: MetricsSummary | undefined }) {
     <ChartCard
       id="fill-by-week"
       title="Fill rate by week"
-      description="Share of shifts with a scribe, weeks starting Monday. The dashed line is your target."
+      description={`Share of shifts with a scribe, weeks starting Monday.${tooFewPoints(weeks.length) ? "" : " The dashed line is your target."}`}
       info="For each week: shifts with a scribe assigned out of all shifts that week that weren't cancelled."
       chart={!tooFewPoints(weeks.length)}
       table={m && (() => ({ title: "Fill rate by week", columns: ["Week of", "Fill rate (%)", "Covered", "Shifts"], rows: weeks.map((w) => [formatDate(w.weekStart, "dayYear"), rate(w), w.assigned, w.total]) }))}

@@ -41,7 +41,8 @@ export function ForecastCard() {
                 className={cn("rounded-control grid gap-0.5 border px-2 py-1.5 text-center", w.expectedGaps > 0 ? "border-status-open-foreground/40 bg-status-open" : "text-muted-foreground")}
                 title={w.expectedGaps ? `${w.open} open now, ${w.departing} departures, ${w.timeOff} time off` : undefined}
               >
-                <span className="text-xs">{formatDate(w.weekStart).replace(/^\w+, /, "")}</span>
+                {/* Month and day only: a year would wrap the label onto three lines. The list below has full dates. */}
+                <span className="text-xs whitespace-nowrap">{weekLabel(w.weekStart)}</span>
                 <span className={cn("text-lg leading-tight tabular-nums", w.expectedGaps > 0 && "text-status-open-foreground font-semibold")}>{w.expectedGaps}</span>
                 <span className="sr-only">expected gaps</span>
               </li>
@@ -70,6 +71,8 @@ export function ForecastCard() {
     </ChartCard>
   );
 }
+
+const weekLabel = (ymd: string) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
 const LEVEL: Record<UnfilledRisk["level"], { label: string; variant: "destructive" | "warning" | "secondary" }> = {
   high: { label: "High risk", variant: "destructive" },
