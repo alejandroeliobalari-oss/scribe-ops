@@ -67,6 +67,7 @@ import { MonthView, monthRange } from "@/features/calendar/month-view";
 import { MoveDialog, type MoveDialogState } from "@/features/calendar/move-dialog";
 import { SetupChecklist } from "@/features/calendar/setup-checklist";
 import { ShortcutsDialog, finePointer } from "@/features/calendar/shortcuts";
+import { shiftRecord, useRememberRecord } from "@/features/ease/records";
 
 type View = "day" | "week" | "month" | "timeline" | "year";
 const VIEWS: { value: View; label: string; key: string }[] = [
@@ -194,6 +195,9 @@ function Calendar() {
   const [notesDay, setNotesDay] = useState<string | null>(null);
   const [shortcuts, setShortcuts] = useState(false);
   const [dialog, setDialog] = useState<ShiftDialogState>(null);
+  // EVE4: an opened shift goes to Recent, and the command bar can pin it.
+  const openShift = dialog?.mode === "edit" ? dialog.shift : null;
+  useRememberRecord(openShift ? shiftRecord(openShift) : null);
   const [moveDialog, setMoveDialog] = useState<MoveDialogState>(null);
   const [closuresDialog, setClosuresDialog] = useState<ClosuresDialogState>(null);
   const [copyDialog, setCopyDialog] = useState<CopyDialogState>(null);

@@ -1,0 +1,146 @@
+/**
+ * Settings search (SET2, EVE6 docs/adr/0043): every Settings page with the names of its cards and
+ * fields, so one search box (on the Settings page, and in the command bar from any page) can jump
+ * straight to a field. Kept apart from the cards themselves so the command bar doesn't load them.
+ * settings-index.test.ts checks each card title and field label on a page is listed here.
+ */
+export type SettingsPerm = "settings" | "team" | null;
+
+export interface SettingsIndexEntry {
+  id: string;
+  label: string;
+  description: string;
+  perm: SettingsPerm;
+  /** Settings history areas shown at the bottom (SET8). */
+  areas?: string[];
+  /** Setting names on this page, for search. */
+  terms: string[];
+}
+
+export const SETTINGS_INDEX: SettingsIndexEntry[] = [
+  {
+    id: "you",
+    label: "You",
+    description: "Settings about you: how Roster looks on this device, your notifications, your Gmail, who covers for you, and where you're signed in.",
+    perm: null,
+    terms: ["Your Gmail", "Connect Gmail", "Task rules", "Row spacing", "Density", "Compact", "Comfortable", "Your notifications", "Push", "Email me", "Text me", "Cover when away", "Your devices", "Sign out", "Display on this device"],
+  },
+  {
+    id: "team",
+    label: "Team",
+    description: "Divisions, managers, and the limits and WhatsApp group each division uses.",
+    perm: "team",
+    areas: ["division"],
+    terms: ["Divisions", "Add division", "Managers", "Add manager", "Resend invite", "Settings by division", "WhatsApp group", "Divisions they manage", "New division name", "Division name", "Google sign-in email"],
+  },
+  {
+    id: "schedule",
+    label: "Schedule",
+    description: "Overtime limits, how far ahead scribes see shifts, and travel time between sites.",
+    perm: "settings",
+    areas: ["schedule"],
+    terms: ["Overtime warnings", "Hours per week", "Hours per day", "Publish through", "Travel time between sites", "Calendar", "Scribes already see shifts through", "Draft schedule"],
+  },
+  {
+    id: "filling",
+    label: "Filling shifts",
+    description: "How Roster chases open shifts, handles call-outs, and keeps bonus shifts fair.",
+    perm: "settings",
+    areas: ["coverage"],
+    terms: ["Escalation", "Re-announce", "Alert the chief", "Call-outs", "Pickup waitlist", "Fair share of first to claim", "Standby list", "Shift swaps", "Morning open-shift email", "Filling open shifts", "Most first-to-claim pickups per scribe a week", "Send at (Eastern)"],
+  },
+  {
+    id: "time-off",
+    label: "Time off",
+    description: "When time off is approved at once, pay holidays, attendance points and leaves.",
+    perm: "settings",
+    areas: ["time_off", "time_cards"],
+    terms: ["Time off rules", "Approved at once", "Pay period", "Leaves of absence", "Workday leave steps", "Advance deadline", "Time card reminders", "Reason scribes see", "Approved at once with this much notice", "Counts as a call-out when it starts", "A pay period that started on", "Early clock-ins, clock-outs and points", "Pay holidays", "Reminders and leaves of absence", "Remind scribes", "Clocking in earlier than the window", "Use attendance points", "Workday leave steps (one per line)", "Ask a scribe still clocked in after the shift ends", "Points roll off after", "Tell senior managers at", "Remind scribes this long before the Advance deadline"],
+  },
+  {
+    id: "attendance",
+    label: "Attendance",
+    description: "Clock in and out, attendance points, pay holidays, clock-in types, site locations and scribe requirements.",
+    perm: "settings",
+    areas: ["attendance"],
+    terms: ["Clock in and out", "Early clock-ins", "Attendance points", "Pay holidays", "Late after", "Can clock in early", "Clock-in types", "Workday code", "Site locations", "Scribe requirements", "Probation review", "Onboarding stalled", "Clock-ins with no shift wait for approval before they count", "Renew every (months)", "Remind (days before)", "Counts as at the site within", "Can clock in early by", "Tell the chief if not clocked in after", "Review hours off the schedule by more than", "Probation review after", "Onboarding stalled after"],
+  },
+  {
+    id: "people",
+    label: "People",
+    description: "Chart quality scores, the hiring planner, trainer sign-off and departed scribes' data.",
+    perm: "settings",
+    areas: ["people"],
+    terms: ["QAA eval scores", "Quality assurance audit", "Hiring planner", "Weeks of training", "Trainer sign-off", "Departed scribes", "Departed scribe data", "Quality, hiring and training", "QAA eval scores (optional)", "Checklist, one item per line", "Hours a week per scribe", "Weeks to recruit", "Full sign-offs before Solo From is suggested", "Remove phone and personal email after (months)"],
+  },
+  {
+    id: "email",
+    label: "Email and Google",
+    description: "Your Google connection, which emails go out on their own, and booking link hours.",
+    perm: "settings",
+    areas: ["email"],
+    terms: ["Google account", "Connect Google", "Automatic emails", "Provider notices", "Shift reminders", "Pickup emails", "Booking links", "Intro meetings", "Meeting length", "Time zone", "Days you take intro meetings", "Meeting length (minutes)", "Days ahead to offer", "Minimum notice (hours)"],
+  },
+  {
+    id: "messaging",
+    label: "Notifications and texts",
+    description: "Phone notifications, the provider weekly preview, clinic emails, texts and WhatsApp.",
+    perm: "settings",
+    areas: ["messaging"],
+    terms: ["Phone notifications", "Provider weekly preview", "Clinic coverage emails", "Text messages", "WhatsApp Business number", "Notifications and messaging"],
+  },
+  {
+    id: "portal",
+    label: "Scribe portal",
+    description: "The Sunday schedule email, the monthly pulse, the exit survey and payday.",
+    perm: "settings",
+    areas: ["portal"],
+    terms: ["Sunday schedule email", "Monthly pulse", "Exit survey", "Payday", "Scribe portal", "Send from", "Show a division's results from", "Days after a pay period ends", "Email each scribe their week", "Ask scribes one anonymous question a month", "Ask leaving scribes three questions"],
+  },
+  {
+    id: "reports",
+    label: "Report emails",
+    description: "The Monday briefing, the monthly leadership report and the provider pulse.",
+    perm: "settings",
+    areas: ["reports"],
+    terms: ["Monday briefing", "Monthly leadership report", "Monthly provider pulse", "Scribe intros to providers", "Preview", "Report emails", "Monday briefing to every manager", "Sends Mondays at (Eastern)", "Monthly leadership report on the 1st", "Monthly provider pulse on the 1st", "Email preview"],
+  },
+  {
+    id: "automation",
+    label: "Automation",
+    description: "Rules that notify someone or add a task when something happens, and the assistant's last day available (LDA) requests.",
+    perm: "settings",
+    areas: ["assistant"],
+    terms: ["Automation rules", "When this happens", "Ready-made templates", "Assistant", "LDA request schedule", "Then do this", "Who to notify", "Ready-made rules", "Assistant settings", "Ask every (weeks)", "And this many days before the LDA"],
+  },
+  {
+    id: "security",
+    label: "Security",
+    description: "Idle sign-out, error alerts, backups and the activity log export.",
+    perm: "settings",
+    areas: ["security"],
+    terms: ["Idle sign-out", "Sign people out when idle", "Keep records for", "Error alerts", "Backups", "Export the activity log", "Your devices", "Minutes without activity", "Send alerts to", "Nightly copies to Cloudflare R2", "Signed-in devices"],
+  },
+  {
+    id: "danger",
+    label: "Danger zone",
+    description: "Actions that can't be undone.",
+    perm: "team",
+    terms: ["Delete a division", "Remove a manager", "Remove access"],
+  },
+];
+
+/** Pages and settings matching a query: page names first, then setting names, at most `limit`. */
+export function searchSettings(pages: SettingsIndexEntry[], q: string, limit = 8): { page: SettingsIndexEntry; term?: string }[] {
+  const needle = q.trim().toLowerCase();
+  if (!needle) return [];
+  const words = needle.split(/\s+/);
+  const hit = (s: string) => words.every((w) => s.toLowerCase().includes(w));
+  return [
+    ...pages.filter((p) => hit(p.label)).map((page) => ({ page })),
+    ...pages.flatMap((page) => page.terms.filter(hit).map((term) => ({ page, term }))),
+  ].slice(0, limit);
+}
+
+/** The address that opens a Settings page and highlights a setting on it. */
+export const settingsHref = (page: string, term?: string) => `/settings?page=${page}${term ? `&find=${encodeURIComponent(term)}` : ""}`;

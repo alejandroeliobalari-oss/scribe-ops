@@ -35,6 +35,8 @@ import { CustomizeNav } from "./customize-nav";
 import { COUNT_WORDS, useNavCounts, type NavCounts } from "./nav-counts";
 import { addRecent, rememberFilters, setNavPrefsUser, toggleCollapsed, useNavPrefs } from "./nav-prefs";
 import { onShellOpen } from "./shell-events";
+import { PinnedRecordLink } from "@/features/ease/records";
+import { ReportProblemDialog } from "@/features/ease/report-problem";
 
 /** Moved to lib/sign-out.ts so the scribe portal doesn't download the admin shell (MOB3). */
 export { useSignOut };
@@ -160,6 +162,7 @@ function useScrollEdges() {
 
 function Sidebar({ groups, settings, pinned, counts, onSearch, onAccount }: { groups: NavGroup[]; settings: NavItem | null; pinned: NavItem[]; counts: NavCounts; onSearch: () => void; onAccount: () => void }) {
   const me = useMe();
+  const { pinnedRecords } = useNavPrefs();
   const [navRef, edges] = useScrollEdges();
   const first = me.name.split(/\s+/)[0] ?? me.name;
   return (
@@ -181,10 +184,13 @@ function Sidebar({ groups, settings, pinned, counts, onSearch, onAccount }: { gr
       </div>
       <div className="relative min-h-0 flex-1">
         <nav ref={navRef} aria-label="Main" className="h-full overflow-y-auto px-2 pb-2 md:max-lg:flex md:max-lg:flex-col md:max-lg:items-center">
-          {pinned.length > 0 && (
+          {(pinned.length > 0 || pinnedRecords.length > 0) && (
             <div role="group" aria-label="Pinned" className="mb-3 space-y-px border-b pb-3 md:max-lg:mb-2 md:max-lg:pb-2">
               {pinned.map((item) => (
                 <SidebarLink key={item.id} item={item} count={item.count ? counts[item.count] : 0} pinned tip />
+              ))}
+              {pinnedRecords.map((r) => (
+                <PinnedRecordLink key={`${r.kind}:${r.id}`} record={r} tip />
               ))}
             </div>
           )}
@@ -466,6 +472,7 @@ export function AppShell() {
   const [keys, setKeys] = useState(false);
   const [tour, setTour] = useState(false);
   const [customize, setCustomize] = useState(false);
+  const [report, setReport] = useState(false);
   const openPalette = useCallback(() => setPalette("main"), []);
   const openKeys = useCallback(() => setKeys(true), []);
   useEffect(
@@ -477,6 +484,7 @@ export function AppShell() {
         else if (o === "tour") setTour(true);
         else if (o === "customize-nav") setCustomize(true);
         else if (o === "account") setAccount(true);
+        else if (o === "report-problem") setReport(true);
       }),
     [],
   );
@@ -494,7 +502,9 @@ export function AppShell() {
     sessionStorage.setItem(key, "1");
     // Signed out for being idle: going back to that page (below) wins over the start page.
     if (sessionStorage.getItem(RETURN_TO)) return;
-    if (start !== "calendar" && location.pathname === "/" && !location.search) navigate(start === "today" ? "/today" : "/coverage", { replace: true });
+    // EVE10: any page in the menu this person can open; one they can't open any more is ignored.
+    const target = all.find((i) => i.id === start);
+    if (start !== "calendar" && target && location.pathname === "/" && !location.search) navigate(target.to, { replace: true });
     // Only on first load.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -575,10 +585,13 @@ export function AppShell() {
           <DialogTitle id="more-title">More pages</DialogTitle>
         </DialogHeader>
         <nav aria-label="More pages" data-vt-scope className="-mx-2">
-          {pinned.length > 0 && (
+          {(pinned.length > 0 || prefs.pinnedRecords.length > 0) && (
             <div role="group" aria-label="Pinned" className="mb-3 space-y-px border-b pb-3">
               {pinned.map((item) => (
                 <SidebarLink key={item.id} item={item} count={item.count ? counts[item.count] : 0} onNavigate={() => setMore(false)} pinned />
+              ))}
+              {prefs.pinnedRecords.map((r) => (
+                <PinnedRecordLink key={`${r.kind}:${r.id}`} record={r} onNavigate={() => setMore(false)} />
               ))}
             </div>
           )}
@@ -603,6 +616,7 @@ export function AppShell() {
       </Dialog>
 
       <AccountMenu open={account} onOpenChange={setAccount} />
+      <ReportProblemDialog open={report} onOpenChange={setReport} />
       <CustomizeNav open={customize} onOpenChange={setCustomize} groups={[...groups, ...(settings ? [{ label: "Account", items: [settings] }] : [])]} />
       <CommandPalette open={palette !== false} mode={palette === "view-as" ? "view-as" : "main"} onOpenChange={(o) => setPalette(o ? "main" : false)} extras={extras} />
       <ShortcutsSheet open={keys} onOpenChange={setKeys} />
