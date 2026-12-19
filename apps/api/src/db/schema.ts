@@ -2210,6 +2210,9 @@ export const clients = sqliteTable("clients", {
   id: id(),
   orgId: orgId(),
   name: text("name").notNull(),
+  /** Contract renewal and next business review dates (SAM6, docs/adr/0045). No pricing or billing. */
+  renewalOn: text("renewal_on"),
+  nextReviewOn: text("next_review_on"),
   createdAt: createdAt(),
 });
 
@@ -2530,6 +2533,79 @@ export const emailRuleQueue = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [index("email_rule_queue_due_idx").on(t.dueAt), uniqueIndex("email_rule_queue_once").on(t.ruleId, t.shiftId, t.trigger, t.dueAt)],
+);
+
+// ---------------------------------------------------------------------------
+// Senior Account Manager tools (ideas round three, workstream 4, docs/adr/0045).
+
+/** A client concern (SAM3): raised by a manager, or by a client login (CLI4, source "client"). No patient information. */
+export const clientConcerns = sqliteTable(
+  "client_concerns",
+  {
+    id: id(),
+    orgId: orgId(),
+    clientId: text("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    details: text("details"),
+    raisedOn: text("raised_on").notNull(),
+    providerId: text("provider_id").references(() => providers.id, { onDelete: "set null" }),
+    ownerId: text("owner_id").references(() => users.id, { onDelete: "set null" }),
+    dueOn: text("due_on"),
+    status: text("status", { enum: ["open", "in_progress", "resolved"] }).notNull().default("open"),
+    resolution: text("resolution"),
+    /** What the client login sees about how it was resolved; null = nothing shared. */
+    sharedResolution: text("shared_resolution"),
+    resolvedOn: text("resolved_on"),
+    source: text("source", { enum: ["manager", "client"] }).notNull().default("manager"),
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("client_concerns_client_idx").on(t.orgId, t.clientId, t.status)],
+);
+
+/** Notes from a call or meeting with a client (SAM4); a follow-up date adds a Task. */
+export const clientMeetings = sqliteTable(
+  "client_meetings",
+  {
+    id: id(),
+    orgId: orgId(),
+    clientId: text("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+    metOn: text("met_on").notNull(),
+    kind: text("kind", { enum: ["meeting", "call", "visit", "email"] }).notNull().default("meeting"),
+    attendees: text("attendees"),
+    notes: text("notes").notNull(),
+    followUpOn: text("follow_up_on"),
+    followUp: text("follow_up"),
+    taskId: text("task_id").references(() => tasks.id, { onDelete: "set null" }),
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("client_meetings_client_idx").on(t.orgId, t.clientId, t.metOn)],
+);
+
+/** A provider a client asked for (SAM5), from request to live; "live" links the real Provider. */
+export const clientPipeline = sqliteTable(
+  "client_pipeline",
+  {
+    id: id(),
+    orgId: orgId(),
+    clientId: text("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+    providerName: text("provider_name").notNull(),
+    specialty: text("specialty"),
+    siteId: text("site_id").references(() => sites.id, { onDelete: "set null" }),
+    divisionId: text("division_id").references(() => divisions.id, { onDelete: "set null" }),
+    wantedFrom: text("wanted_from"),
+    notes: text("notes"),
+    stage: text("stage", { enum: ["requested", "hiring", "training", "live", "cancelled"] }).notNull().default("requested"),
+    /** Stage to the date it was reached. */
+    stageDates: text("stage_dates", { mode: "json" }).$type<Record<string, string>>().notNull().default({}),
+    stageOn: text("stage_on").notNull(),
+    providerId: text("provider_id").references(() => providers.id, { onDelete: "set null" }),
+    source: text("source", { enum: ["manager", "client"] }).notNull().default("manager"),
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("client_pipeline_client_idx").on(t.orgId, t.clientId, t.stage)],
 );
 
 // ---------------------------------------------------------------------------

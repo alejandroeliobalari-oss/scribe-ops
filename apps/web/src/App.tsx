@@ -36,6 +36,7 @@ const ChangeRequestsPage = lazy(() => import("@/routes/admin/change-requests").t
 const PortalDirectoryPage = lazy(() => import("@/portal/directory").then((m) => ({ default: m.DirectoryPage })));
 const ProvidersPage = lazy(() => import("@/routes/admin/providers").then((m) => ({ default: m.ProvidersPage })));
 const SitesPage = lazy(() => import("@/routes/admin/sites").then((m) => ({ default: m.SitesPage })));
+const ClientPage = lazy(() => import("@/routes/admin/client").then((m) => ({ default: m.ClientPage })));
 const ClientDashboardPage = lazy(() => import("@/routes/admin/client-dashboard").then((m) => ({ default: m.ClientDashboardPage })));
 const ClientShell = lazy(() => import("@/features/client-portal/client-shell").then((m) => ({ default: m.ClientShell })));
 const ClientsPage = lazy(() => import("@/routes/admin/clients").then((m) => ({ default: m.ClientsPage })));
@@ -217,6 +218,7 @@ function AppRoutes() {
                 <Route path="sheets" element={<SheetsPage />} />
                 <Route path="sites" element={<SitesPage />} />
                 <Route path="clients" element={<ClientsPage />} />
+                <Route path="clients/:id" element={<ClientPage />} />
                 <Route path="clients/:id/dashboard" element={<ClientDashboardPage />} />
                 <Route path="organization" element={<OrganizationPage />} />
                 <Route path="meetings" element={<MeetingsPage />} />

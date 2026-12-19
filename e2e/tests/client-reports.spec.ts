@@ -9,7 +9,7 @@ async function shot(page: Page, name: string) {
 
 test("clients, the business review pack and the report builder", async ({ page }) => {
   await signIn(page, ADMIN);
-  await page.goto("/clients");
+  await page.goto("/clients#setup");
   await page.getByRole("button", { name: "Add client" }).click();
   await page.getByLabel("Client name").fill("Mercy Health");
   await page.getByRole("checkbox", { name: "North Clinic" }).check();
