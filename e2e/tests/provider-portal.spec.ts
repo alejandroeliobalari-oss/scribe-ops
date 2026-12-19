@@ -54,7 +54,7 @@ test("a provider's team sees their schedule and scribes and sends requests", asy
     await page.getByLabel("Details").fill("Please review my new HPI template with the scribe.");
     await page.getByRole("button", { name: "Send request" }).click();
     await expect(page.getByText("Training or template help", { exact: true }).first()).toBeVisible();
-    await expect(page.getByText("Received")).toBeVisible();
+    await expect(page.getByText("Received").first()).toBeVisible();
     await expectAccessible(page);
     await shot(page, "provider-requests");
 
@@ -80,11 +80,14 @@ test("a provider's team sees their schedule and scribes and sends requests", asy
     await page.context().clearCookies();
     await signIn(page, ADMIN);
     await page.goto("/providers?id=prv_1");
-    await expect(portal.getByText("Training or template help")).toBeVisible();
+    // .first(): a retry finds the request the first attempt sent too.
+    await expect(portal.getByText("Training or template help").first()).toBeVisible();
     await portal.getByRole("button", { name: "Answer" }).first().click();
     await portal.getByLabel("Reply they see").fill("Booked a 15-minute review for Thursday.");
     await portal.getByRole("button", { name: "Save and email them" }).click();
-    await expect(portal.getByText("Booked a 15-minute review for Thursday.")).toBeVisible();
+    await expect(portal.getByText("Booked a 15-minute review for Thursday.").first()).toBeVisible();
+    // Wait for the toast so its fade-in has started before the accessibility check waits it out.
+    await expect(page.getByText("Saved. They'll get an email.")).toBeVisible();
     await expectAccessible(page);
     await shot(page, "provider-portal-admin");
   } finally {
