@@ -5,6 +5,7 @@
  */
 import { z } from "zod";
 import type { ActivityEntity } from "./activity";
+import { dateFormat } from "./intl";
 
 // ---------------------------------------------------------------------------
 // EVE3: what changed since I last looked
@@ -112,7 +113,7 @@ export const SNOOZE_MORNING_HOUR = 8;
 
 /** Offset of a time zone from UTC at an instant, in minutes (New York in winter: -300). */
 export function tzOffsetMinutes(at: Date, timeZone: string): number {
-  const parts = new Intl.DateTimeFormat("en-US", {
+  const parts = dateFormat("en-US", {
     timeZone,
     year: "numeric",
     month: "2-digit",
@@ -137,7 +138,7 @@ export function zonedInstant(date: string, hour: number, timeZone: string): Date
   return off2 === off ? first : new Date(guess.getTime() - off2 * 60_000);
 }
 
-const dateInZone = (at: Date, timeZone: string) => new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
+const dateInZone = (at: Date, timeZone: string) => dateFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
 const addDays = (ymd: string, n: number) => {
   const d = new Date(`${ymd}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
@@ -152,7 +153,7 @@ export function snoozeUntil(choice: SnoozeChoice, now: Date, timeZone: string): 
   const today = dateInZone(now, timeZone);
   if (choice === "later_today") {
     const later = new Date(now.getTime() + 3 * 3_600_000);
-    const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone, hour: "2-digit", hourCycle: "h23" }).format(later)) % 24;
+    const hour = Number(dateFormat("en-US", { timeZone, hour: "2-digit", hourCycle: "h23" }).format(later)) % 24;
     if (dateInZone(later, timeZone) === today && hour < 21) return later;
     return zonedInstant(addDays(today, 1), SNOOZE_MORNING_HOUR, timeZone);
   }

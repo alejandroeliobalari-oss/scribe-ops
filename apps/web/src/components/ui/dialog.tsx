@@ -88,7 +88,9 @@ function Dialog({ open, onOpenChange, dirty, fullScreenOnPhone, className, child
       }
       return;
     }
-    if (!el.matches(":modal")) return;
+    // `open` first: it's a plain property, while :modal makes the browser work out styles, and
+    // every closed dialog on a page runs this when the page first draws.
+    if (!el.open || !el.matches(":modal")) return;
     // Close the modal at once, so the page is usable straight away (focus, typing, tests); then
     // MOT3: show it again as a non-modal, inert copy just long enough to play the exit.
     el.close();

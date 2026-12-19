@@ -22,8 +22,7 @@ import {
   type TimeCardReason,
   type TimeCardSettings,
   type TimeCardShift,
-  type TimeOffRules,
-} from "@scribe-ops/shared";
+  type TimeOffRules, dateFormat } from "@scribe-ops/shared";
 import { db, newId, nowIso, schema, type DB } from "../db/client";
 import { addDays, dateIn, ORG_TIMEZONE } from "../assistant/util";
 import { getTimeOffRules } from "../portal/rules";
@@ -316,7 +315,7 @@ export async function decideCorrection(
 export async function runTimeCardReminders(env: Bindings, now = new Date()): Promise<number> {
   const d = db(env.DB);
   const today = dateIn(now);
-  const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: ORG_TIMEZONE, hour: "2-digit", hourCycle: "h23" }).format(now));
+  const hour = Number(dateFormat("en-US", { timeZone: ORG_TIMEZONE, hour: "2-digit", hourCycle: "h23" }).format(now));
   let sent = 0;
   const orgs = await d.select({ id: schema.orgs.id }).from(schema.orgs);
   for (const org of orgs) {
@@ -348,7 +347,7 @@ export async function runTimeCardReminders(env: Bindings, now = new Date()): Pro
       );
     const scribeIds = worked.flatMap((w) => (w.scribeId ? [w.scribeId] : []));
     if (!scribeIds.length) continue;
-    const endLabel = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long", month: "short", day: "numeric" }).format(new Date(`${period.end}T12:00:00Z`));
+    const endLabel = dateFormat("en-US", { timeZone: "UTC", weekday: "long", month: "short", day: "numeric" }).format(new Date(`${period.end}T12:00:00Z`));
     sent += await notify(env, {
       orgId: org.id,
       to: { scribeIds },

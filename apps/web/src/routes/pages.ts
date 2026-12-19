@@ -1,0 +1,63 @@
+/**
+ * Every page that loads on first visit (App.tsx routes them). One list, so the router, the
+ * nav's hover prefetch and start-up preloading all share the same loaders (lib/lazy-page.ts).
+ */
+import { lazyPage } from "@/lib/lazy-page";
+
+export const AppShell = lazyPage(() => import("@/layouts/app-shell").then((m) => m.AppShell));
+export const BookingPage = lazyPage(() => import("@/routes/public/book").then((m) => m.BookingPage));
+export const WhatsNew = lazyPage(() => import("@/features/platform/whats-new").then((m) => m.WhatsNew));
+export const ComponentsPage = lazyPage(() => import("@/routes/admin/components").then((m) => m.ComponentsPage));
+export const SystemPage = lazyPage(() => import("@/routes/admin/system").then((m) => m.SystemPage));
+export const CalendarPage = lazyPage(() => import("@/routes/admin/calendar").then((m) => m.CalendarPage));
+export const TodayPage = lazyPage(() => import("@/routes/admin/today").then((m) => m.TodayPage));
+export const AdminOpenShiftsPage = lazyPage(() => import("@/routes/admin/open-shifts").then((m) => m.AdminOpenShiftsPage));
+export const ScribesPage = lazyPage(() => import("@/routes/admin/scribes").then((m) => m.ScribesPage));
+export const ScribeProfilePage = lazyPage(() => import("@/routes/admin/scribe-profile").then((m) => m.ScribeProfilePage));
+export const ChangeRequestsPage = lazyPage(() => import("@/routes/admin/change-requests").then((m) => m.ChangeRequestsPage));
+export const PortalDirectoryPage = lazyPage(() => import("@/portal/directory").then((m) => m.DirectoryPage));
+export const ProvidersPage = lazyPage(() => import("@/routes/admin/providers").then((m) => m.ProvidersPage));
+export const SitesPage = lazyPage(() => import("@/routes/admin/sites").then((m) => m.SitesPage));
+export const ClientPage = lazyPage(() => import("@/routes/admin/client").then((m) => m.ClientPage));
+export const ClientDashboardPage = lazyPage(() => import("@/routes/admin/client-dashboard").then((m) => m.ClientDashboardPage));
+export const ClientShell = lazyPage(() => import("@/features/client-portal/client-shell").then((m) => m.ClientShell));
+export const ClientsPage = lazyPage(() => import("@/routes/admin/clients").then((m) => m.ClientsPage));
+export const OrganizationPage = lazyPage(() => import("@/routes/admin/organization").then((m) => m.OrganizationPage));
+export const MeetingsPage = lazyPage(() => import("@/routes/admin/meetings").then((m) => m.MeetingsPage));
+export const TemplatesPage = lazyPage(() => import("@/routes/admin/templates").then((m) => m.TemplatesPage));
+export const MetricsPage = lazyPage(() => import("@/routes/admin/metrics").then((m) => m.MetricsPage));
+export const LeadershipPage = lazyPage(() => import("@/routes/admin/leadership").then((m) => m.LeadershipPage));
+export const SettingsPage = lazyPage(() => import("@/routes/admin/settings").then((m) => m.SettingsPage));
+export const ActivityPage = lazyPage(() => import("@/routes/admin/activity").then((m) => m.ActivityPage));
+export const TimeOffPage = lazyPage(() => import("@/routes/admin/time-off").then((m) => m.TimeOffPage));
+export const TimeCardsPage = lazyPage(() => import("@/routes/admin/time-cards").then((m) => m.TimeCardsPage));
+export const PortalTimeCardPage = lazyPage(() => import("@/portal/time-card").then((m) => m.TimeCardPage));
+export const PortalTimeOffPage = lazyPage(() => import("@/portal/time-off").then((m) => m.TimeOffPage));
+export const ReviewPage = lazyPage(() => import("@/routes/admin/review").then((m) => m.ReviewPage));
+export const TasksPage = lazyPage(() => import("@/routes/admin/tasks").then((m) => m.TasksPage));
+export const TaskRulesPage = lazyPage(() => import("@/routes/admin/task-rules").then((m) => m.TaskRulesPage));
+export const SharePage = lazyPage(() => import("@/routes/admin/share").then((m) => m.SharePage));
+export const ScribePortalAdminPage = lazyPage(() => import("@/routes/admin/scribe-portal").then((m) => m.ScribePortalPage));
+export const PortalShell = lazyPage(() => import("@/portal/portal-shell").then((m) => m.PortalShell));
+export const PortalSchedulePage = lazyPage(() => import("@/portal/schedule").then((m) => m.SchedulePage));
+export const PortalMePage = lazyPage(() => import("@/portal/me").then((m) => m.MePage));
+export const PortalLibraryPage = lazyPage(() => import("@/portal/library").then((m) => m.LibraryPage));
+export const PortalLibraryDocPage = lazyPage(() => import("@/portal/library").then((m) => m.LibraryDocPage));
+export const PortalNotificationsPage = lazyPage(() => import("@/portal/notifications").then((m) => m.PortalNotificationsPage));
+export const PortalInstallPage = lazyPage(() => import("@/portal/install").then((m) => m.InstallPage));
+export const PortalPickupPage = lazyPage(() => import("@/portal/pickup").then((m) => m.PickupPage));
+export const ChatPage = lazyPage(() => import("@/features/chat/chat-page").then((m) => m.ChatPage));
+export const ApprovalsPage = lazyPage(() => import("@/routes/admin/approvals").then((m) => m.ApprovalsPage));
+export const CoveragePage = lazyPage(() => import("@/routes/admin/coverage").then((m) => m.CoveragePage));
+export const ImportPage = lazyPage(() => import("@/routes/admin/import").then((m) => m.ImportPage));
+export const MessagesPage = lazyPage(() => import("@/routes/admin/messages").then((m) => m.MessagesPage));
+export const SheetsPage = lazyPage(() => import("@/routes/admin/sheets").then((m) => m.SheetsPage));
+export const AttendancePage = lazyPage(() => import("@/routes/admin/attendance").then((m) => m.AttendancePage));
+export const PeoplePage = lazyPage(() => import("@/routes/admin/people").then((m) => m.PeoplePage));
+export const TrainingPage = lazyPage(() => import("@/routes/admin/training").then((m) => m.TrainingPage));
+export const ProviderSchedulePage = lazyPage(() => import("@/routes/public/provider").then((m) => m.ProviderSchedulePage));
+export const ReportsPage = lazyPage(() => import("@/routes/admin/reports").then((m) => m.ReportsPage));
+export const BusinessReviewPage = lazyPage(() => import("@/routes/admin/business-review").then((m) => m.BusinessReviewPage));
+export const PulsePage = lazyPage(() => import("@/routes/public/provider").then((m) => m.PulsePage));
+export const NotFoundPage = lazyPage(() => import("@/features/platform/not-found").then((m) => m.NotFoundPage));
+export const EmergencyPage = lazyPage(() => import("@/routes/public/provider").then((m) => m.EmergencyPage));

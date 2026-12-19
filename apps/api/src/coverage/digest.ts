@@ -4,7 +4,7 @@
  * manager turns it on in Settings > Coverage. Skips Shifts that would conflict or fall on their time off.
  */
 import { and, eq, isNotNull } from "drizzle-orm";
-import { formatShiftWhen, pickupBlock, shiftPerks } from "@scribe-ops/shared";
+import { formatShiftWhen, pickupBlock, shiftPerks, dateFormat } from "@scribe-ops/shared";
 import { db, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { ORG_TIMEZONE, dateIn } from "../assistant/util";
@@ -15,7 +15,7 @@ import { loadRanker } from "./facts";
 import { getCoverageSettings } from "./settings";
 
 /** Local hour in the org's time zone. */
-const hourIn = (at: Date, timeZone = ORG_TIMEZONE) => Number(new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", hourCycle: "h23" }).format(at));
+const hourIn = (at: Date, timeZone = ORG_TIMEZONE) => Number(dateFormat("en-US", { timeZone, hour: "numeric", hourCycle: "h23" }).format(at));
 
 export async function runDigest(env: Bindings, at = new Date()): Promise<{ sent: number }> {
   const d = db(env.DB);

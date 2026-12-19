@@ -1,7 +1,7 @@
 /** Calendar helpers. Owned by workstream: Shift calendar and weekly patterns. */
 import { patientInfoMessage } from "@/lib/patient-info";
 import { useQuery } from "@tanstack/react-query";
-import { addDays, CANCEL_REASON_LABELS, describeNotice, localDate, noticeOf, localTime, orgToday, zonedTimeToUtc, type CalendarLookups, type ShiftView } from "@scribe-ops/shared";
+import { addDays, CANCEL_REASON_LABELS, describeNotice, localDate, noticeOf, localTime, orgToday, zonedTimeToUtc, type CalendarLookups, type ShiftView, dateFormat } from "@scribe-ops/shared";
 import { get } from "@/lib/api";
 import { liveKey } from "@/lib/live";
 
@@ -42,7 +42,7 @@ export const shiftDate = (s: Pick<ShiftView, "startsAt" | "siteTimezone">) => lo
 
 /** "8:00 AM" style time, in the Site's timezone. */
 export function formatTime(iso: string, timeZone: string): string {
-  return new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", timeZone }).format(new Date(iso));
+  return dateFormat(undefined, { hour: "numeric", minute: "2-digit", timeZone }).format(new Date(iso));
 }
 
 export function formatRange(s: Pick<ShiftView, "startsAt" | "endsAt" | "siteTimezone">): string {
@@ -55,7 +55,7 @@ export function hours(s: Pick<ShiftView, "startsAt" | "endsAt">): number {
 
 /** "Mon, Jan 4" for a YYYY-MM-DD date. */
 export function formatDay(date: string, opts: Intl.DateTimeFormatOptions = { weekday: "short", month: "short", day: "numeric" }) {
-  return new Intl.DateTimeFormat(undefined, { ...opts, timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+  return dateFormat(undefined, { ...opts, timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
 }
 
 /** Site-local date and HH:MM times for a Shift's edit form. */

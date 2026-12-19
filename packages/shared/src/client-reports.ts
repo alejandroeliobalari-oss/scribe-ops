@@ -13,6 +13,7 @@ import { z } from "zod";
 // quarterOf ("2026-Q4" for a date) is shared with the access review (admin-health.ts).
 import { quarterOf } from "./admin-health";
 import type { ExportCell } from "./export";
+import { dateFormat } from "./intl";
 
 const id = z.string().min(1);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD");
@@ -225,7 +226,7 @@ export type ScribeIntroView = z.infer<typeof ScribeIntroView>;
 export function introEmail(p: { providerName: string; scribeName: string; firstShift: string; siteName: string; weekdays: string; orgName: string }): { subject: string; body: string } {
   const first = p.scribeName.split(/\s+/)[0] || p.scribeName;
   const dr = p.providerName;
-  const when = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }).format(new Date(`${p.firstShift}T00:00:00Z`));
+  const when = dateFormat("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }).format(new Date(`${p.firstShift}T00:00:00Z`));
   return {
     subject: `Meet ${first}, your new scribe`,
     body:

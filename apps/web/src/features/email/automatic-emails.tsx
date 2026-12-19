@@ -26,8 +26,7 @@ import {
   type EmailSettingsInput,
   type EmailTemplate,
   type OpenReason,
-  type TemplateStats,
-} from "@scribe-ops/shared";
+  type TemplateStats, dateFormat } from "@scribe-ops/shared";
 import { useConfirm } from "@/components/confirm";
 import { useEmailStatus } from "@/components/email/google-status";
 import { useToast } from "@/components/toast";
@@ -52,7 +51,7 @@ import { DraftRestore } from "@/components/ui/draft-restore";
 import { useFormDraft } from "@/lib/drafts";
 
 const RULES_KEY = liveKey("email", "rules");
-const hourLabel = (h: number) => new Intl.DateTimeFormat(undefined, { hour: "numeric" }).format(new Date(2027, 0, 1, h));
+const hourLabel = (h: number) => dateFormat(undefined, { hour: "numeric" }).format(new Date(2027, 0, 1, h));
 const link = "text-link underline underline-offset-2";
 
 function useNames() {

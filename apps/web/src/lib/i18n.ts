@@ -5,6 +5,7 @@
  *
  * Spanish was drafted by AI: a native speaker on the team should review i18n-es.ts.
  */
+import { dateFormat } from "@scribe-ops/shared";
 import { useSyncExternalStore } from "react";
 
 // Spanish loads only for people who use it (MOB3 speed pass, docs/adr/0033): it is ~30 KB.
@@ -96,18 +97,18 @@ export const intlLocale = (l: Locale) => (l === "es" ? "es-US" : "en-US");
 
 /** "Mon, Jan 4" (or "lun, 4 ene") for a YYYY-MM-DD date. */
 export function fmtDay(locale: Locale, date: string, opts: Intl.DateTimeFormatOptions = { weekday: "short", month: "short", day: "numeric" }): string {
-  return new Intl.DateTimeFormat(intlLocale(locale), { ...opts, timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+  return dateFormat(intlLocale(locale), { ...opts, timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
 }
 
 /** "8:00 AM" in a timezone. */
 export function fmtTime(locale: Locale, iso: string, timeZone: string): string {
-  return new Intl.DateTimeFormat(intlLocale(locale), { hour: "numeric", minute: "2-digit", timeZone }).format(new Date(iso));
+  return dateFormat(intlLocale(locale), { hour: "numeric", minute: "2-digit", timeZone }).format(new Date(iso));
 }
 
 if (typeof document !== "undefined") document.documentElement.lang = current;
 
 /** "Mon, Jan 4 · 8:00 AM – 4:00 PM" in the Site's timezone, in the current language. */
 export function fmtShiftWhen(locale: Locale, s: { startsAt: string; endsAt: string; siteTimezone: string }): string {
-  const day = new Intl.DateTimeFormat(intlLocale(locale), { weekday: "short", month: "short", day: "numeric", timeZone: s.siteTimezone }).format(new Date(s.startsAt));
+  const day = dateFormat(intlLocale(locale), { weekday: "short", month: "short", day: "numeric", timeZone: s.siteTimezone }).format(new Date(s.startsAt));
   return `${day} · ${fmtTime(locale, s.startsAt, s.siteTimezone)} – ${fmtTime(locale, s.endsAt, s.siteTimezone)}`;
 }

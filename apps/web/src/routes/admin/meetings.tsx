@@ -2,6 +2,7 @@
  * Owned by workstream: Email automation and intro meetings.
  * Intro Meetings: send a Booking Link to a new Scribe and follow the booking.
  */
+import { dateFormat } from "@scribe-ops/shared";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { useToast } from "@/components/toast";
 import { useConfirm } from "@/components/confirm";
@@ -30,7 +31,7 @@ const STATUS: Record<IntroMeeting["status"], { label: string; variant: "secondar
 };
 
 const when = (iso: string) =>
-  new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
+  dateFormat(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 
 export function MeetingsPage() {
   const meetings = useQuery({ queryKey: liveKey("intro_meeting"), queryFn: () => get<IntroMeeting[]>("/api/booking") });

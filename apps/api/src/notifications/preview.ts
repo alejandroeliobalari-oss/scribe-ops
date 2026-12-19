@@ -6,7 +6,7 @@
  */
 import { published } from "../shifts/published";
 import { and, eq, gte, inArray, isNotNull, like, lt, ne } from "drizzle-orm";
-import { addDays, formatShiftDate, formatShiftTimeRange, renderTemplate, weekdayOf, zonedParts, zonedTimeToUtc } from "@scribe-ops/shared";
+import { addDays, formatShiftDate, formatShiftTimeRange, renderTemplate, weekdayOf, zonedParts, zonedTimeToUtc, dateFormat } from "@scribe-ops/shared";
 import { db, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { ORG_TIMEZONE } from "../assistant/util";
@@ -47,7 +47,7 @@ export function scheduleLines(shifts: PreviewShift[]): string {
 }
 
 export function weekRange(from: string, to: string): string {
-  const f = (d: string) => new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
+  const f = (d: string) => dateFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
   return `${f(from)} – ${f(to)}`;
 }
 

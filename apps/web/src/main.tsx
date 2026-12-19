@@ -12,6 +12,8 @@ import { applyDensity } from "./lib/density";
 import { initTheme } from "./lib/theme";
 import { watchScrollState } from "./lib/scroll-state";
 import { restoreCache, startPersisting } from "./lib/query-persist";
+import { preloadForStart } from "./routes/prefetch";
+import type { Me } from "@scribe-ops/shared";
 
 // Light, dark or the system setting, per person (COL1).
 initTheme();
@@ -25,6 +27,8 @@ const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30
 // Open with the last saved copy and update when the network answers (PRF3).
 restoreCache(queryClient);
 startPersisting(queryClient);
+// Returning visit: start loading the shell and this page's code now, alongside the sign-in check.
+preloadForStart(queryClient.getQueryData<Me>(["me"])?.role, window.location.pathname);
 
 registerServiceWorker();
 

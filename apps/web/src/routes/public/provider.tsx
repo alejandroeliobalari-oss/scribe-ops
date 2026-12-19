@@ -3,6 +3,7 @@
  * /p/:token is their read-only upcoming schedule (PRO5), leading with today's scribe (PUB9); /pulse/:token is the monthly
  * one-question check-in about their scribe (PRO4). The token in the URL is the secret.
  */
+import { dateFormat } from "@scribe-ops/shared";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { CalendarDays, Star, UserRound } from "lucide-react";
@@ -67,8 +68,8 @@ export function ProviderSchedulePage({ token }: { token: string }) {
             ) : (
               <ul className="divide-y">
                 {q.data.shifts.map((s) => {
-                  const day = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: s.timezone }).format(new Date(s.startsAt));
-                  const tf = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: s.timezone });
+                  const day = dateFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: s.timezone }).format(new Date(s.startsAt));
+                  const tf = dateFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: s.timezone });
                   return (
                     <li key={s.startsAt + s.siteName} className="flex items-start gap-stack py-row text-sm">
                       <CalendarDays className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden />
@@ -94,7 +95,7 @@ export function ProviderSchedulePage({ token }: { token: string }) {
 
 /** PUB9: "Your scribe today: Sam Rivera, 8:00 AM", before the week. */
 function Today({ shifts }: { shifts: PublicProviderSchedule["shifts"] }) {
-  const dayOf = (iso: string, tz: string) => new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
+  const dayOf = (iso: string, tz: string) => dateFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
   const today = shifts.filter((s) => dayOf(s.startsAt, s.timezone) === dayOf(new Date().toISOString(), s.timezone) && Date.parse(s.endsAt) > Date.now());
   return (
     <section aria-labelledby="today-title" className="selected rounded-card border border-brand/40 p-4">
@@ -106,7 +107,7 @@ function Today({ shifts }: { shifts: PublicProviderSchedule["shifts"] }) {
       ) : (
         <ul className="mt-1 space-y-1">
           {today.map((s) => {
-            const tf = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: s.timezone });
+            const tf = dateFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: s.timezone });
             return (
               <li key={s.startsAt + s.siteName} className="flex items-start gap-stack">
                 <UserRound className="text-muted-foreground mt-1 size-4 shrink-0" aria-hidden />
@@ -283,7 +284,7 @@ export function EmergencyPage({ token }: { token: string }) {
   const ack = useMutation({ mutationFn: () => post(path, {}) });
   const done = ack.isSuccess || !!q.data?.readAt;
   const day = q.data
-    ? new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }).format(new Date(`${q.data.date}T12:00:00Z`))
+    ? dateFormat("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }).format(new Date(`${q.data.date}T12:00:00Z`))
     : "";
   return (
     <Frame>

@@ -28,13 +28,6 @@ export const MANAGER_ROLES = ["account_manager", "senior_chief", "chief_scribe"]
 export type ManagerRole = (typeof MANAGER_ROLES)[number];
 export const ManagerRole = z.enum(MANAGER_ROLES);
 
-export const ROLE_LABELS: Record<Role, string> = {
-  account_manager: "Senior Account Manager",
-  senior_chief: "Senior Chief Scribe",
-  chief_scribe: "Chief Scribe",
-  scribe: "Scribe",
-  client: "Client",
-};
 
 const GRANTS: Record<Role, readonly Permission[]> = {
   account_manager: PERMISSIONS,

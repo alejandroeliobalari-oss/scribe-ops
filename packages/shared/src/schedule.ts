@@ -8,6 +8,7 @@
  */
 import { z } from "zod";
 import { FillMode, IncentiveCents, IncentiveNote } from "./domain";
+import { dateFormat } from "./intl";
 
 /** How far ahead the generator materialises Shifts from Weekly Patterns. */
 export const GENERATION_WEEKS = 8;
@@ -154,7 +155,7 @@ const partsCache = new Map<string, Intl.DateTimeFormat>();
 function fmt(timeZone: string): Intl.DateTimeFormat {
   let f = partsCache.get(timeZone);
   if (!f) {
-    f = new Intl.DateTimeFormat("en-US", {
+    f = dateFormat("en-US", {
       timeZone,
       hourCycle: "h23",
       year: "numeric",

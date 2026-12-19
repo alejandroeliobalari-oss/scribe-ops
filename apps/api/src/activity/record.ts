@@ -3,6 +3,7 @@
  * activity/middleware.ts; call this directly for things no signed-in user did (the
  * system, public booking pages). Never throws: a failed log write must not fail the work.
  */
+import { dateFormat } from "@scribe-ops/shared";
 import { and, eq } from "drizzle-orm";
 import type { ActivityEntity, ActorType } from "@scribe-ops/shared";
 import { db, newId, schema, type DB } from "../db/client";
@@ -60,7 +61,7 @@ const dayFmt = new Map<string, Intl.DateTimeFormat>();
 export function shiftWhen(startsAt: string, timeZone = ORG_TIMEZONE): string {
   let f = dayFmt.get(timeZone);
   if (!f) {
-    f = new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    f = dateFormat("en-US", { timeZone, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
     dayFmt.set(timeZone, f);
   }
   return f.format(new Date(startsAt));

@@ -7,7 +7,7 @@
  * notification per Scribe instead of one per Shift.
  */
 import { and, eq, inArray, isNotNull, lt, max, ne, sql } from "drizzle-orm";
-import { addDays, localDate, pickupBlock, type PublishResult, type PublishingState } from "@scribe-ops/shared";
+import { addDays, localDate, pickupBlock, type PublishResult, type PublishingState, dateFormat } from "@scribe-ops/shared";
 import { scribesForSite } from "../clients/wall";
 import { db, schema, type DB } from "../db/client";
 import type { Bindings } from "../env";
@@ -92,7 +92,7 @@ export async function startDrafting(d: DB, orgId: string, publishedThrough: stri
 }
 
 const longDate = (date: string) =>
-  new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+  dateFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
 
 /**
  * One notice per Scribe with only what changed on their schedule (SCH2, shifts/change-notices.ts),

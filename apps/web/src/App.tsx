@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Me } from "@scribe-ops/shared";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
@@ -15,70 +15,70 @@ import { ErrorBoundary } from "@/features/platform/error-boundary";
 import { SignInAgain } from "@/features/platform/sign-in-again";
 import { isSigningOut, resetSigningOut } from "@/lib/session";
 import { clearPersistedCache } from "@/lib/query-persist";
+import { preloadForStart, preloadLikelyPages } from "@/routes/prefetch";
+import {
+  AppShell,
+  BookingPage,
+  WhatsNew,
+  ComponentsPage,
+  SystemPage,
+  CalendarPage,
+  TodayPage,
+  AdminOpenShiftsPage,
+  ScribesPage,
+  ScribeProfilePage,
+  ChangeRequestsPage,
+  PortalDirectoryPage,
+  ProvidersPage,
+  SitesPage,
+  ClientPage,
+  ClientDashboardPage,
+  ClientShell,
+  ClientsPage,
+  OrganizationPage,
+  MeetingsPage,
+  TemplatesPage,
+  MetricsPage,
+  LeadershipPage,
+  SettingsPage,
+  ActivityPage,
+  TimeOffPage,
+  TimeCardsPage,
+  PortalTimeCardPage,
+  PortalTimeOffPage,
+  ReviewPage,
+  TasksPage,
+  TaskRulesPage,
+  SharePage,
+  ScribePortalAdminPage,
+  PortalShell,
+  PortalSchedulePage,
+  PortalMePage,
+  PortalLibraryPage,
+  PortalLibraryDocPage,
+  PortalNotificationsPage,
+  PortalInstallPage,
+  PortalPickupPage,
+  ChatPage,
+  ApprovalsPage,
+  CoveragePage,
+  ImportPage,
+  MessagesPage,
+  SheetsPage,
+  AttendancePage,
+  PeoplePage,
+  TrainingPage,
+  ProviderSchedulePage,
+  ReportsPage,
+  BusinessReviewPage,
+  PulsePage,
+  NotFoundPage,
+  EmergencyPage,
+} from "@/routes/pages";
 
 /** When this page loaded: a "me" fetched after this is live, not a saved copy. */
 const PAGE_START = Date.now();
 
-// Each page loads on first visit, so the first screen appears sooner. The admin shell, the
-// public booking page and What's new load on demand too, so scribes on a phone download only
-// the portal (MOB3 speed pass, docs/adr/0033).
-const AppShell = lazy(() => import("@/layouts/app-shell").then((m) => ({ default: m.AppShell })));
-const BookingPage = lazy(() => import("@/routes/public/book").then((m) => ({ default: m.BookingPage })));
-const WhatsNew = lazy(() => import("@/features/platform/whats-new").then((m) => ({ default: m.WhatsNew })));
-const ComponentsPage = lazy(() => import("@/routes/admin/components").then((m) => ({ default: m.ComponentsPage })));
-const SystemPage = lazy(() => import("@/routes/admin/system").then((m) => ({ default: m.SystemPage })));
-const CalendarPage = lazy(() => import("@/routes/admin/calendar").then((m) => ({ default: m.CalendarPage })));
-const TodayPage = lazy(() => import("@/routes/admin/today").then((m) => ({ default: m.TodayPage })));
-const AdminOpenShiftsPage = lazy(() => import("@/routes/admin/open-shifts").then((m) => ({ default: m.AdminOpenShiftsPage })));
-const ScribesPage = lazy(() => import("@/routes/admin/scribes").then((m) => ({ default: m.ScribesPage })));
-const ScribeProfilePage = lazy(() => import("@/routes/admin/scribe-profile").then((m) => ({ default: m.ScribeProfilePage })));
-const ChangeRequestsPage = lazy(() => import("@/routes/admin/change-requests").then((m) => ({ default: m.ChangeRequestsPage })));
-const PortalDirectoryPage = lazy(() => import("@/portal/directory").then((m) => ({ default: m.DirectoryPage })));
-const ProvidersPage = lazy(() => import("@/routes/admin/providers").then((m) => ({ default: m.ProvidersPage })));
-const SitesPage = lazy(() => import("@/routes/admin/sites").then((m) => ({ default: m.SitesPage })));
-const ClientPage = lazy(() => import("@/routes/admin/client").then((m) => ({ default: m.ClientPage })));
-const ClientDashboardPage = lazy(() => import("@/routes/admin/client-dashboard").then((m) => ({ default: m.ClientDashboardPage })));
-const ClientShell = lazy(() => import("@/features/client-portal/client-shell").then((m) => ({ default: m.ClientShell })));
-const ClientsPage = lazy(() => import("@/routes/admin/clients").then((m) => ({ default: m.ClientsPage })));
-const OrganizationPage = lazy(() => import("@/routes/admin/organization").then((m) => ({ default: m.OrganizationPage })));
-const MeetingsPage = lazy(() => import("@/routes/admin/meetings").then((m) => ({ default: m.MeetingsPage })));
-const TemplatesPage = lazy(() => import("@/routes/admin/templates").then((m) => ({ default: m.TemplatesPage })));
-const MetricsPage = lazy(() => import("@/routes/admin/metrics").then((m) => ({ default: m.MetricsPage })));
-const LeadershipPage = lazy(() => import("@/routes/admin/leadership").then((m) => ({ default: m.LeadershipPage })));
-const SettingsPage = lazy(() => import("@/routes/admin/settings").then((m) => ({ default: m.SettingsPage })));
-const ActivityPage = lazy(() => import("@/routes/admin/activity").then((m) => ({ default: m.ActivityPage })));
-const TimeOffPage = lazy(() => import("@/routes/admin/time-off").then((m) => ({ default: m.TimeOffPage })));
-const TimeCardsPage = lazy(() => import("@/routes/admin/time-cards").then((m) => ({ default: m.TimeCardsPage })));
-const PortalTimeCardPage = lazy(() => import("@/portal/time-card").then((m) => ({ default: m.TimeCardPage })));
-const PortalTimeOffPage = lazy(() => import("@/portal/time-off").then((m) => ({ default: m.TimeOffPage })));
-const ReviewPage = lazy(() => import("@/routes/admin/review").then((m) => ({ default: m.ReviewPage })));
-const TasksPage = lazy(() => import("@/routes/admin/tasks").then((m) => ({ default: m.TasksPage })));
-const TaskRulesPage = lazy(() => import("@/routes/admin/task-rules").then((m) => ({ default: m.TaskRulesPage })));
-const SharePage = lazy(() => import("@/routes/admin/share").then((m) => ({ default: m.SharePage })));
-const ScribePortalAdminPage = lazy(() => import("@/routes/admin/scribe-portal").then((m) => ({ default: m.ScribePortalPage })));
-const PortalShell = lazy(() => import("@/portal/portal-shell").then((m) => ({ default: m.PortalShell })));
-const PortalSchedulePage = lazy(() => import("@/portal/schedule").then((m) => ({ default: m.SchedulePage })));
-const PortalMePage = lazy(() => import("@/portal/me").then((m) => ({ default: m.MePage })));
-const PortalLibraryPage = lazy(() => import("@/portal/library").then((m) => ({ default: m.LibraryPage })));
-const PortalLibraryDocPage = lazy(() => import("@/portal/library").then((m) => ({ default: m.LibraryDocPage })));
-const PortalNotificationsPage = lazy(() => import("@/portal/notifications").then((m) => ({ default: m.PortalNotificationsPage })));
-const PortalInstallPage = lazy(() => import("@/portal/install").then((m) => ({ default: m.InstallPage })));
-const PortalPickupPage = lazy(() => import("@/portal/pickup").then((m) => ({ default: m.PickupPage })));
-const ChatPage = lazy(() => import("@/features/chat/chat-page").then((m) => ({ default: m.ChatPage })));
-const ApprovalsPage = lazy(() => import("@/routes/admin/approvals").then((m) => ({ default: m.ApprovalsPage })));
-const CoveragePage = lazy(() => import("@/routes/admin/coverage").then((m) => ({ default: m.CoveragePage })));
-const ImportPage = lazy(() => import("@/routes/admin/import").then((m) => ({ default: m.ImportPage })));
-const MessagesPage = lazy(() => import("@/routes/admin/messages").then((m) => ({ default: m.MessagesPage })));
-const SheetsPage = lazy(() => import("@/routes/admin/sheets").then((m) => ({ default: m.SheetsPage })));
-const AttendancePage = lazy(() => import("@/routes/admin/attendance").then((m) => ({ default: m.AttendancePage })));
-const PeoplePage = lazy(() => import("@/routes/admin/people").then((m) => ({ default: m.PeoplePage })));
-const TrainingPage = lazy(() => import("@/routes/admin/training").then((m) => ({ default: m.TrainingPage })));
-const ProviderSchedulePage = lazy(() => import("@/routes/public/provider").then((m) => ({ default: m.ProviderSchedulePage })));
-const ReportsPage = lazy(() => import("@/routes/admin/reports").then((m) => ({ default: m.ReportsPage })));
-const BusinessReviewPage = lazy(() => import("@/routes/admin/business-review").then((m) => ({ default: m.BusinessReviewPage })));
-const PulsePage = lazy(() => import("@/routes/public/provider").then((m) => ({ default: m.PulsePage })));
-const NotFoundPage = lazy(() => import("@/features/platform/not-found").then((m) => ({ default: m.NotFoundPage })));
-const EmergencyPage = lazy(() => import("@/routes/public/provider").then((m) => ({ default: m.EmergencyPage })));
 
 export function App() {
   return (
@@ -112,6 +112,13 @@ function AppRoutes() {
   }, [signedOut, qc]);
   // Client logins (docs/adr/0036) get no live updates: their dashboard refreshes on its own.
   useLiveSync(!!me.data && me.data.role !== "client", me.data?.userId);
+  // Each page's code loads on first visit (routes/pages.ts), so scribes on a phone download only the
+  // portal. The shell and this page start loading as soon as we know who is signed in, and the main
+  // tabs follow in idle time (routes/prefetch.ts).
+  if (user) preloadForStart(user.role, window.location.pathname);
+  useEffect(() => {
+    if (user) preloadLikelyPages();
+  }, [user]);
 
   // Public Booking Link: works signed in or not (email workstream).
   const booking = window.location.pathname.match(/^\/book\/([^/]+)\/?$/);

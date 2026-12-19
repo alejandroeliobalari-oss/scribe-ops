@@ -4,7 +4,7 @@
  * small and notify()'s dedupe keys make every reminder happen once (10 ms CPU per run).
  */
 import { and, eq, gte, inArray, isNotNull, isNull, lt, lte } from "drizzle-orm";
-import { addDays, advanceRemindersDue, clockTime, closeItems, payPeriodOf, type BusyDate } from "@scribe-ops/shared";
+import { addDays, advanceRemindersDue, clockTime, closeItems, payPeriodOf, type BusyDate, dateFormat } from "@scribe-ops/shared";
 import { db, schema, type DB } from "../db/client";
 import type { Bindings } from "../env";
 import { dateIn, ORG_TIMEZONE } from "../assistant/util";
@@ -58,7 +58,7 @@ export async function runClockOutNudges(env: Bindings, now = new Date()): Promis
 /** At 8 am org time the day before and the day of the cutoff, each chief with open items is told. */
 export async function runPayPeriodClose(env: Bindings, now = new Date()): Promise<number> {
   const today = dateIn(now);
-  const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: ORG_TIMEZONE, hour: "2-digit", hourCycle: "h23" }).format(now));
+  const hour = Number(dateFormat("en-US", { timeZone: ORG_TIMEZONE, hour: "2-digit", hourCycle: "h23" }).format(now));
   if (hour < 8) return 0;
   let sent = 0;
   for (const orgId of await orgIds(env)) {
@@ -127,7 +127,7 @@ async function advanceReminders(env: Bindings, d: DB, orgId: string, today: stri
   const due = advanceRemindersDue(busy, today, rules.advanceNoticeMonths, lead);
   if (!due.length) return;
   const scribeIds = (await d.select({ id: schema.scribes.id }).from(schema.scribes).where(and(eq(schema.scribes.orgId, orgId), eq(schema.scribes.active, true)))).map((s) => s.id);
-  const fmt = (x: string) => new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }).format(new Date(`${x}T12:00:00Z`));
+  const fmt = (x: string) => dateFormat("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }).format(new Date(`${x}T12:00:00Z`));
   for (const b of due) {
     const when = b.startDate === b.endDate ? fmt(b.startDate) : `${fmt(b.startDate)} to ${fmt(b.endDate)}`;
     await notify(env, {
