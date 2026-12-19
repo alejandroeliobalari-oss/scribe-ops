@@ -367,7 +367,8 @@ function DayRow({ s, actions, isSelected, ended, nowBefore }: { s: ShiftView; ac
             "hover:bg-muted/50 focus-visible:bg-muted/50 grid w-full grid-cols-[1fr_auto] items-center gap-x-stack gap-y-0.5 px-4 py-2.5 text-left text-sm focus-visible:-outline-offset-2 sm:grid-cols-[10rem_1fr_1fr_auto]",
             isSelected && "selected",
             s.draft && DRAFT_HATCH,
-            ended && !isSelected && "opacity-60",
+            // Ended rows use muted colors, not opacity, so their text keeps 4.5:1 (issue #72).
+            ended && !isSelected && "bg-muted/40 text-muted-foreground",
             actions.pickedId === s.id && "ring-brand ring-2 ring-inset",
           )}
         >

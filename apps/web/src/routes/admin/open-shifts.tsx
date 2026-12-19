@@ -5,13 +5,15 @@
  * composer. Scribes act in the scribe portal. Round 3 (W5): the same action row as Coverage
  * (shift-actions.tsx, FIL2), actions stacked under the shift on phones (PHO1), labelled selects
  * (CVG8), "Assigned to Drew · Undo" after an assign (CVG9) and a "What happened" timeline (FIL8).
+ * Issue #60 (Ale, 2026-12-19): no longer its own page. It is the "Open shifts" tab on Coverage
+ * (/coverage#open-shifts); /open-shifts redirects there, keeping ?announce= links working.
  */
 import { ChangedMark, ChangedProvider, ChangesSince } from "@/features/follow-up/changes";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router";
-import { CheckCircle2, LifeBuoy, Megaphone, PhoneOff, UserCheck } from "lucide-react";
+import { Navigate, useLocation, useSearchParams } from "react-router";
+import { CheckCircle2, Megaphone, PhoneOff, UserCheck } from "lucide-react";
 import { FILL_MODE_HINT, formatShiftWhen, type CalendarLookups, type OpenShiftView, type ShiftRequestView } from "@scribe-ops/shared";
-import { PageHeader, SectionHeader } from "@/components/placeholder-page";
+import { SectionHeader } from "@/components/placeholder-page";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { useToast } from "@/components/toast";
 import { ShiftWarnings } from "@/features/shifts/warnings";
@@ -32,12 +34,19 @@ import { OpenReasonSelect, PartBadge, WaitlistBadge } from "@/features/open-shif
 import { errorMessage, useDropRequests, useOpenShiftActions, useOpenShifts, useShiftRequests } from "@/features/open-shifts/api";
 import { Peek } from "@/features/ease/peek-card";
 
-export function AdminOpenShiftsPage() {
+/** The Open shifts tab on Coverage (issue #60). */
+export function OpenShiftsTab() {
   return (
     <ChangedProvider page="open_shifts">
       <OpenShifts />
     </ChangedProvider>
   );
+}
+
+/** Old address: /open-shifts?announce=… opens the tab with the same query. */
+export function OpenShiftsRedirect() {
+  const { search } = useLocation();
+  return <Navigate to={`/coverage${search}#open-shifts`} replace />;
 }
 
 function OpenShifts() {
@@ -100,10 +109,8 @@ function OpenShifts() {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="Open shifts"
-        description="Pick who gets each open or posted shift, decide scribes' requests, or announce shifts on WhatsApp."
-        actions={
+      <div className="flex flex-wrap items-start justify-between gap-stack">
+        <p className="text-muted-foreground max-w-prose text-sm">Pick who gets each open or posted shift, decide scribes' requests, or announce shifts on WhatsApp.</p>
           <div className="flex flex-col items-start gap-inner sm:items-end">
             <Button disabled={chosen.length === 0} onClick={() => setComposing(true)} aria-describedby="announce-hint">
               <Megaphone /> Announce{chosen.length ? ` ${chosen.length}` : ""} on WhatsApp
@@ -114,17 +121,8 @@ function OpenShifts() {
               </span>
             )}
           </div>
-        }
-      />
+      </div>
       <ChangesSince />
-      <p className="text-muted-foreground text-sm">
-        <LifeBuoy className="mr-1 inline size-4" aria-hidden />
-        For every gap by urgency, with standby, bonuses and batch assign, use{" "}
-        <Link to="/coverage" className="text-link underline underline-offset-2">
-          Coverage
-        </Link>
-        .
-      </p>
 
       {error && (
         <Alert variant="destructive">

@@ -51,6 +51,7 @@ import { mySummary, saveSummary, summariesFor } from "../leadership/day-summary"
 import { completeCheckIn, openCheckIns } from "../leadership/check-ins";
 import { editSummary, getSummary, readDocument, saveDraft, summarizeSheet } from "../leadership/preferences";
 import { visibleDivisions } from "../leadership/numbers";
+import { getTunables } from "../tunables/service";
 
 type C = Context<AppEnv>;
 const { checkInTopics, providers } = schema;
@@ -202,7 +203,7 @@ export const leadershipRoutes = new Hono<AppEnv>()
       fileName = read.fileName;
     }
     if (!text.trim()) return c.json({ error: "invalid_input", message: "Paste the sheet's text or pick an uploaded file." }, 400);
-    const { points, byAi } = await summarizeSheet(c.env.AI, p.name, text);
+    const { points, byAi } = await summarizeSheet(c.env.AI, p.name, text, (await getTunables(d, c.var.user.orgId))["lead.preferencePoints"]);
     if (!points.length) return c.json({ error: "unreadable", message: "Roster couldn't find anything to summarize. Paste the sheet's text instead." }, 422);
     const summary = await saveDraft(d, c.var.user.orgId, id, { points, byAi, source: input.documentId ? "file" : "text", documentId: input.documentId ?? null, fileName });
     setActivity(c, { entityType: "provider", entityId: id, summary: "Made a preference sheet summary", subject: p.name });
@@ -213,6 +214,8 @@ export const leadershipRoutes = new Hono<AppEnv>()
     const id = c.req.param("id");
     await assertProvider(c, id);
     const input = PreferencePointsInput.parse(await c.req.json());
+    const maxPoints = (await getTunables(db(c.env.DB), c.var.user.orgId))["lead.preferencePoints"];
+    if (input.points.length > maxPoints) return c.json({ error: "invalid_input", message: `A summary has at most ${maxPoints} points.` }, 400);
     const summary = await editSummary(db(c.env.DB), c.var.user.orgId, id, input.points, input.approve, { userId: c.var.user.userId, name: c.var.user.name });
     if (!summary) return c.json({ error: "not_found" }, 404);
     setActivity(c, { entityType: "provider", entityId: id, summary: input.approve ? "Approved a preference sheet summary" : "Edited a preference sheet summary" });

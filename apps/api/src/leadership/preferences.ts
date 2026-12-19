@@ -41,12 +41,12 @@ export async function readDocument(env: Bindings, orgId: string, providerId: str
 }
 
 /** Without patient information: drops any point the guard flags. */
-function clean(points: string[]): string[] {
-  return points.filter((p) => !checkPatientInfo(p).some((f) => f.severity === "block")).slice(0, PREFERENCE_POINTS);
+function clean(points: string[], max: number): string[] {
+  return points.filter((p) => !checkPatientInfo(p).some((f) => f.severity === "block")).slice(0, max);
 }
 
-/** 5 points from a sheet's text: the AI's, or the sheet's first lines when the AI is unavailable. */
-export async function summarizeSheet(ai: AiRunner | undefined, providerName: string, text: string): Promise<{ points: string[]; byAi: boolean }> {
+/** Up to `max` points (Settings > People, default 5) from a sheet's text: the AI's, or the sheet's first lines when the AI is unavailable. */
+export async function summarizeSheet(ai: AiRunner | undefined, providerName: string, text: string, max: number = PREFERENCE_POINTS): Promise<{ points: string[]; byAi: boolean }> {
   const sheet = text.slice(0, MAX_SHEET_CHARS);
   if (ai) {
     try {
@@ -56,7 +56,7 @@ export async function summarizeSheet(ai: AiRunner | undefined, providerName: str
             role: "system",
             content:
               "You summarise a physician's preference sheet for the medical scribe who will work with them. " +
-              `Write exactly ${PREFERENCE_POINTS} short points, one per line, no numbering or bullets, each under 25 words: ` +
+              `Write exactly ${max} short points, one per line, no numbering or bullets, each under 25 words: ` +
               "the things a scribe most needs to do or avoid (charting style, templates, what to document, how the provider likes to work). " +
               "Use only what the sheet says. Never include patient names, dates of birth, record numbers or any patient information.",
           },
@@ -66,13 +66,13 @@ export async function summarizeSheet(ai: AiRunner | undefined, providerName: str
         max_tokens: 400,
       });
       const raw = (out as { response?: unknown } | null)?.response;
-      const points = typeof raw === "string" ? clean(parsePoints(raw, 20)) : [];
-      if (points.length >= 3) return { points, byAi: true };
+      const points = typeof raw === "string" ? clean(parsePoints(raw, 20), max) : [];
+      if (points.length >= Math.min(3, max)) return { points, byAi: true };
     } catch {
       // Fall through to the plain version.
     }
   }
-  return { points: clean(fallbackPoints(sheet)), byAi: false };
+  return { points: clean(fallbackPoints(sheet), max), byAi: false };
 }
 
 type Row = typeof preferenceSummaries.$inferSelect;

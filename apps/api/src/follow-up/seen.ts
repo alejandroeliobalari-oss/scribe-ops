@@ -5,11 +5,12 @@
  */
 import { and, desc, eq, gt, inArray, isNull, ne, or } from "drizzle-orm";
 import type { Context } from "hono";
-import { changeLink, SEEN_MAX_DAYS, SEEN_MAX_ITEMS, SEEN_PAGE_ENTITIES, type ActivityEntity, type ChangeItem, type ChangesView, type SeenPage } from "@scribe-ops/shared";
+import { changeLink, SEEN_MAX_ITEMS, SEEN_PAGE_ENTITIES, type ActivityEntity, type ChangeItem, type ChangesView, type SeenPage } from "@scribe-ops/shared";
 import { providerScope } from "../auth/scope";
 import { db, schema } from "../db/client";
 import type { AppEnv } from "../env";
 import { visibleTo } from "../routes/tasks";
+import { getTunables } from "../tunables/service";
 
 const a = schema.activityLog;
 const ps = schema.pageSeen;
@@ -30,7 +31,7 @@ export async function changesSince(c: Context<AppEnv>, page: SeenPage, tabSince:
   const d = db(c.env.DB);
   const prev = await d.select({ seenAt: ps.seenAt }).from(ps).where(and(eq(ps.userId, u.userId), eq(ps.page, page))).get();
   const nowIso = now.toISOString();
-  const floor = new Date(now.getTime() - SEEN_MAX_DAYS * 86_400_000).toISOString();
+  const floor = new Date(now.getTime() - (await getTunables(d, u.orgId))["notify.changedDays"] * 86_400_000).toISOString();
   let since = tabSince && tabSince <= nowIso ? tabSince : (prev?.seenAt ?? null);
   if (since && since < floor) since = floor;
   await d

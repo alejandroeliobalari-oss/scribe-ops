@@ -39,6 +39,7 @@ import { addRecent, rememberFilters, setNavPrefsUser, toggleCollapsed, useNavPre
 import { onShellOpen } from "./shell-events";
 import { PinnedRecordLink } from "@/features/ease/records";
 import { ReportProblemDialog } from "@/features/ease/report-problem";
+import { useTimeStyleSync } from "@/features/tunables/api";
 
 /** Moved to lib/sign-out.ts so the scribe portal doesn't download the admin shell (MOB3). */
 export { useSignOut };
@@ -452,6 +453,8 @@ export const adminPageId = (pathname: string, search: string) => navItemFor(path
 export function AppShell() {
   const me = useMe();
   usePageViews("admin", adminPageId);
+  // Settings > Schedule, "Time format" (issue #56, docs/adr/0052).
+  useTimeStyleSync(true);
   setNavPrefsUser(me.userId);
   const prefs = useNavPrefs();
   const qc = useQueryClient();
@@ -466,7 +469,7 @@ export function AppShell() {
   const pinned = prefs.pinned.map((id) => all.find((i) => i.id === id)).filter((i): i is NavItem => !!i);
   const counts = useNavCounts(me.permissions.includes("edit_directory"));
   const current = navItemFor(location.pathname, location.search);
-  // EVE1: entries nobody in this role opened for 30 days go to "Less used" at the bottom.
+  // EVE1: entries nobody in this role opened for a while (Settings > Team, default 30 days) go to "Less used" at the bottom.
   const used = useRoleUsage();
   const groups = foldLessUsed(navAllowed, used, new Set([...prefs.pinned, ...(current ? [current.id] : [])]));
   const entry = menuEntryFor(groups, location.pathname, location.search);

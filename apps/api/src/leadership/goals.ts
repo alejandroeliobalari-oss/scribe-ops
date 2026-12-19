@@ -7,6 +7,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { goalPeriodRange, goalStatus, metricValue, pastWeeks, seesAllDivisions, type DivisionGoalInput, type GoalProgress, type Role } from "@scribe-ops/shared";
 import { newId, schema, type DB } from "../db/client";
 import { loadFacts, numbersFrom, visibleDivisions } from "./numbers";
+import { getTunables } from "../tunables/service";
 
 const { divisionGoals } = schema;
 const TREND_WEEKS = 6;
@@ -33,6 +34,8 @@ export async function goalProgress(d: DB, v: GoalViewer, today: string, only?: s
   const from = [weeks[0]!.from, `${today.slice(0, 7)}-01`].sort()[0]!;
   const facts = await loadFacts(d, v.orgId, [...new Set(goals.map((g) => g.divisionId))], from, today);
   const name = new Map(divs.map((x) => [x.id, x.name]));
+  const t = await getTunables(d, v.orgId);
+  const close = { points: t["lead.closePoints"], percent: t["lead.closePercent"] };
   return goals
     .map((g) => {
       const range = goalPeriodRange(g.period, today);
@@ -48,12 +51,12 @@ export async function goalProgress(d: DB, v: GoalViewer, today: string, only?: s
         from: range.from,
         to: range.to,
         actual,
-        status: goalStatus(g.metric, g.target, actual),
+        status: goalStatus(g.metric, g.target, actual, close),
         weeks: weeks.map((w) => {
           // A monthly goal's weekly trend compares a week with a quarter of the monthly target for counts.
           const value = metricValue(numbersFrom(facts, set, w.from, w.to), g.metric);
           const weekTarget = g.period === "month" && (g.metric === "call_outs" || g.metric === "late_corrections") ? g.target / 4.33 : g.target;
-          return { from: w.from, actual: value, status: goalStatus(g.metric, weekTarget, value) };
+          return { from: w.from, actual: value, status: goalStatus(g.metric, weekTarget, value, close) };
         }),
         canEdit: canEditGoal(v, g.divisionId),
       };

@@ -3037,3 +3037,19 @@ export const preferenceSummaries = sqliteTable("preference_summaries", {
   approvedAt: text("approved_at"),
   updatedAt: text("updated_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
 });
+
+// ---------------------------------------------------------------------------
+// Settings for numbers that used to be fixed in code (docs/adr/0052, packages/shared/src/tunables.ts).
+
+/** One row per changed value; keys without a row use the default from TUNABLE_FIELDS. */
+export const orgTunables = sqliteTable(
+  "org_tunables",
+  {
+    orgId: text("org_id")
+      .notNull()
+      .references(() => orgs.id),
+    key: text("key").notNull(),
+    value: text("value", { mode: "json" }).$type<number | string>().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.key] })],
+);

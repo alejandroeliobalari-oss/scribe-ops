@@ -5,7 +5,8 @@
  */
 import { useEffect, useState } from "react";
 import { Check, Sparkles, Trash2 } from "lucide-react";
-import { PREFERENCE_POINT_MAX, PREFERENCE_POINTS, type PreferenceDocument } from "@scribe-ops/shared";
+import { PREFERENCE_POINT_MAX, type PreferenceDocument } from "@scribe-ops/shared";
+import { useTunables } from "@/features/tunables/api";
 import { NoPatientInfo } from "@/components/no-patient-info";
 import { useConfirm } from "@/components/confirm";
 import { Badge } from "@/components/ui/badge";
@@ -20,6 +21,7 @@ import { leadershipError, useLeadershipActions, usePreferenceSummary } from "./a
 
 export function PreferenceSummaryPanel({ providerId, documents, canEdit }: { providerId: string; documents: PreferenceDocument[]; canEdit: boolean }) {
   const q = usePreferenceSummary(providerId);
+  const maxPoints = useTunables()["lead.preferencePoints"];
   const { summarize, editSummary, removeSummary } = useLeadershipActions();
   const confirm = useConfirm();
   const [source, setSource] = useState<string>("");
@@ -37,7 +39,7 @@ export function PreferenceSummaryPanel({ providerId, documents, canEdit }: { pro
     <section className="grid gap-stack" aria-labelledby={`pref-summary-${providerId}`}>
       <div>
         <h3 id={`pref-summary-${providerId}`} className="flex items-center gap-inner text-sm font-medium">
-          Preference sheet in 5 points
+          Preference sheet in {maxPoints} points
           {s && <Badge variant={s.status === "approved" ? "success" : "outline"}>{s.status === "approved" ? "Scribes see this" : "Draft, not shown yet"}</Badge>}
         </h3>
         <p className="text-muted-foreground text-xs">Shown on the scribe's Prep Card once a chief approves it. Never include patient information.</p>
@@ -49,7 +51,7 @@ export function PreferenceSummaryPanel({ providerId, documents, canEdit }: { pro
           {points.map((p, i) => (
             <Input key={i} aria-label={`Point ${i + 1}`} value={p} maxLength={PREFERENCE_POINT_MAX} onChange={(e) => setPoints(points.map((x, j) => (j === i ? e.target.value : x)))} />
           ))}
-          {points.length < PREFERENCE_POINTS && (
+          {points.length < maxPoints && (
             <Button type="button" size="sm" variant="ghost" className="justify-self-start" onClick={() => setPoints([...points, ""])}>
               Add a point
             </Button>

@@ -79,6 +79,7 @@ export const HELP: Record<string, HelpTopic> = {
     title: "Coverage",
     summary: "Fill every shift that still needs a scribe in the dates you choose, and decide call-outs and shift swaps.",
     points: [
+      { q: "Where did the Open shifts page go?", a: "It is the Open shifts tab here: scribes' pickup requests, how each shift is filled, and announcing shifts on WhatsApp. Old links still open it." },
       { q: "Who are the scribes who want more hours?", a: "Scribes who turned on I want more hours in the portal. They are listed on Gaps with this week's hours, and Smart assign puts them first unless that would put them into overtime." },
       { q: "What does the Changed mark mean?", a: "Someone else changed it since you last opened this page. The line under the title counts the changes; press Show for the list and tap one to jump to it. Your own changes are never marked." },
       { q: "How do I find someone?", a: "Use Smart assign: it ranks eligible scribes by training, hours, standby and distance. You still choose." },

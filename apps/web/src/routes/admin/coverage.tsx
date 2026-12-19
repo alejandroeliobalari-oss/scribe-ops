@@ -8,7 +8,7 @@
  * Tabs live in the address (#gaps, #on-call, #draft, #pairings, #planning). On call: the on-call chief rota and backups on days off (docs/adr/0047).
  */
 import { ChangedMark, ChangedProvider, ChangesSince } from "@/features/follow-up/changes";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { ArrowLeft, ArrowLeftRight, CheckCircle2, ListChecks, PhoneOff, Sparkles, TriangleAlert, Users } from "lucide-react";
 import { useQueries } from "@tanstack/react-query";
@@ -69,8 +69,11 @@ import { CallListButton } from "@/features/chief-ops/call-list";
 import { OnCallTab } from "@/features/chief-ops/on-call-tab";
 import { UnconfirmedShifts } from "@/features/chief-ops/unconfirmed-card";
 import { AssignedRow, gapSteps, keepRecent, ShiftActions, ShiftTimeline, useRecentAssignments, whyLine } from "@/features/open-shifts/shift-actions";
+import { useShiftRequests } from "@/features/open-shifts/api";
 
-const TABS = ["gaps", "on-call", "draft", "pairings", "planning"] as const;
+const OpenShiftsTab = lazy(() => import("./open-shifts").then((m) => ({ default: m.OpenShiftsTab })));
+
+const TABS = ["gaps", "open-shifts", "on-call", "draft", "pairings", "planning"] as const;
 
 /**
  * The range the Gaps view covers, kept in the URL so a link opens the same view: ?days= ahead of
@@ -113,6 +116,8 @@ function Coverage() {
   const swaps = useManagerSwaps();
   const lookups = useLookups();
   const waiting = (callOuts.data ?? []).filter((c) => c.status === "awaiting_chief").length + (swaps.data?.length ?? 0);
+  const pickupRequests = useShiftRequests();
+  const pendingPickups = (pickupRequests.data ?? []).filter((r) => r.status === "pending").length;
   return (
     <div className="space-y-4">
       <PageHeader
@@ -128,6 +133,8 @@ function Coverage() {
         onValueChange={setTab}
         items={[
           { value: "gaps", label: "Gaps", count: (board.data?.gaps.filter((g) => !g.past).length ?? 0) + waiting },
+          // Issue #60: Open Shifts folded in (scribes' pickup requests, fill mode, WhatsApp announcing).
+          { value: "open-shifts", label: "Open shifts", count: pendingPickups || undefined },
           { value: "on-call", label: "On call" },
           { value: "draft", label: "Draft a week", count: drafts.data?.length },
           { value: "pairings", label: "Pairings" },
@@ -142,6 +149,11 @@ function Coverage() {
           <MoreHoursCard />
           <Gaps range={range} onRangeChange={setRange} />
           <OpenReasonsCard />
+        </TabsContent>
+        <TabsContent value="open-shifts" className="pt-3">
+          <Suspense fallback={<Skeleton className="h-40" />}>
+            <OpenShiftsTab />
+          </Suspense>
         </TabsContent>
         <TabsContent value="on-call" className="pt-3">
           <OnCallTab />
@@ -605,7 +617,7 @@ function GapRow({
             standby={standby}
             onAskStandby={onAskStandby}
             askingStandby={askingStandby}
-            announceTo={`/open-shifts?announce=${g.id}`}
+            announceTo={`/coverage?announce=${g.id}#open-shifts`}
             onAssign={onAssign}
             assigning={assigning}
           />

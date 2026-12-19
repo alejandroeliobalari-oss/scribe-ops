@@ -7,7 +7,6 @@
 const PAGES: Record<string, () => Promise<unknown>> = {
   "/": () => import("@/routes/admin/calendar"),
   "/today": () => import("@/routes/admin/today"),
-  "/open-shifts": () => import("@/routes/admin/open-shifts"),
   "/coverage": () => import("@/routes/admin/coverage"),
   "/approvals": () => import("@/routes/admin/approvals"),
   "/tasks": () => import("@/routes/admin/tasks"),

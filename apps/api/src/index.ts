@@ -95,6 +95,7 @@ import { runStaleNudges } from "./manager-ai/stale";
 import { runTaskAgeReminders, runTaskDeadlineReminders } from "./manager-ai/task-age";
 import { runUnusualDaily } from "./manager-ai/unusual";
 import { chiefOpsRoutes, portalChiefOpsRoutes } from "./routes/chief-ops";
+import { tunablesRoutes } from "./routes/tunables";
 import { leadershipRoutes } from "./routes/leadership";
 import { runDaySummaryDrafts } from "./leadership/day-summary";
 import { runCheckIns } from "./leadership/check-ins";
@@ -229,6 +230,7 @@ const api = new Hono<AppEnv>()
   .route("/photos", photoRoutes)
   // Chief daily operations (round-three ideas WS6, docs/adr/0047)
   .route("/chief-ops", chiefOpsRoutes)
+  .route("/tunables", tunablesRoutes)
   // Senior Chief and leadership tools, round-three ideas WS7 (docs/adr/0048).
   .route("/leadership", leadershipRoutes)
   // Notifications and follow-up, ideas round three WS3 (docs/adr/0044).

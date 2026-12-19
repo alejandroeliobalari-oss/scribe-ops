@@ -52,7 +52,7 @@ export const FOR_YOU_POINTS = {
 export const FOR_YOU_NEAR_MILES = 10;
 export const FOR_YOU_FAIRLY_NEAR_MILES = 25;
 
-export function forYou(f: ForYouFacts): ForYou {
+export function forYou(f: ForYouFacts, miles: { near: number; fairlyNear: number } = { near: FOR_YOU_NEAR_MILES, fairlyNear: FOR_YOU_FAIRLY_NEAR_MILES }): ForYou {
   const P = FOR_YOU_POINTS;
   const r: [number, string][] = [];
   if (f.heldForMe) r.push([P.heldForMe, "Held for you"]);
@@ -66,8 +66,8 @@ export function forYou(f: ForYouFacts): ForYou {
   }
   if (f.commuteMiles != null) {
     const mi = Math.round(f.commuteMiles);
-    if (f.commuteMiles <= FOR_YOU_NEAR_MILES) r.push([P.nearHome, `${mi} mi from home`]);
-    else if (f.commuteMiles <= FOR_YOU_FAIRLY_NEAR_MILES) r.push([P.fairlyNear, `${mi} mi from home`]);
+    if (f.commuteMiles <= miles.near) r.push([P.nearHome, `${mi} mi from home`]);
+    else if (f.commuteMiles <= miles.fairlyNear) r.push([P.fairlyNear, `${mi} mi from home`]);
   }
   if (f.conflict) r.push([P.conflict, "Clashes with your shift"]);
   const score = r.reduce((s, [n]) => s + n, 0);

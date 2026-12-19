@@ -9,14 +9,18 @@ import { db, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { deliver } from "../email/outbox";
 import { prefsFor } from "../notifications/settings";
+import { getTunables } from "../tunables/service";
 
 export const DIGEST_HOUR = 7;
 /** Lines listed in one email; the rest are counted. */
 const MAX_LINES = 40;
 
 export async function runNotificationDigest(env: Bindings, now = new Date()): Promise<{ sent: number }> {
-  if (orgHour(now) !== DIGEST_HOUR) return { sent: 0 };
   const d = db(env.DB);
+  // The hour comes from Settings > Notifications and texts (default DIGEST_HOUR).
+  const due = new Set<string>();
+  for (const { id } of await d.select({ id: schema.orgs.id }).from(schema.orgs)) if ((await getTunables(d, id))["notify.digestHour"] === orgHour(now)) due.add(id);
+  if (!due.size) return { sent: 0 };
   const p = schema.notificationPrefs;
   const users = await d.select({ userId: p.userId }).from(p).where(and(eq(p.digest, true), eq(p.email, true)));
   if (!users.length) return { sent: 0 };
@@ -38,6 +42,7 @@ export async function runNotificationDigest(env: Bindings, now = new Date()): Pr
         .where(and(inArray(schema.notifications.userId, ids), gte(schema.notifications.createdAt, since))),
     ]);
     for (const person of people) {
+      if (!due.has(person.orgId)) continue;
       const pr = prefs.get(person.id)!;
       const mine = notes.filter((n) => n.userId === person.id && goesInDigest(n.kind as NotificationKind, n.urgent, pr));
       const to = person.personalEmail || person.email;
