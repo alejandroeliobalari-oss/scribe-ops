@@ -62,14 +62,16 @@ test("make a Chief Scribe with starter views, Task rules and a welcome", async (
   await page.goto("/settings?page=team");
   await page.getByRole("button", { name: "Make Chief Scribe" }).click();
   const dialog = page.getByRole("dialog", { name: "Make Chief Scribe" });
-  await dialog.getByLabel("Was a scribe here").selectOption({ label: "Quinn Foster" });
-  await expect(dialog.getByLabel("Name")).toHaveValue("Quinn Foster");
-  await dialog.getByLabel("Manager sign-in email").fill("quinn.chief@scribeamerica.com");
+  await dialog.getByLabel("Was a scribe here").selectOption({ label: "Taylor Kim" });
+  await expect(dialog.getByLabel("Name")).toHaveValue("Taylor Kim");
+  await dialog.getByLabel("Manager sign-in email").fill("taylor.chief@scribeamerica.com");
+  // Taylor's Home Division only: other divisions' scribes keep going to their own chiefs.
   await expect(dialog.getByRole("checkbox", { name: "North" })).toBeChecked();
+  await expect(dialog.getByRole("checkbox", { name: "South" })).not.toBeChecked();
   await expectAccessible(page);
   await shot(page, "new-chief-form");
   await dialog.getByRole("button", { name: "Make Chief Scribe" }).click();
-  const result = page.getByRole("dialog", { name: "Quinn Foster is a Chief Scribe" });
+  const result = page.getByRole("dialog", { name: "Taylor Kim is a Chief Scribe" });
   await expect(result.locator('[data-step="scribe_link"][data-status="done"]')).toBeVisible();
   await expect(result.locator('[data-step="saved_views"][data-status="done"]')).toBeVisible();
   await expect(result.locator('[data-step="task_rules"][data-status="done"]')).toBeVisible();
