@@ -40,7 +40,7 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
     label: "Structure",
     description: "How your company is organized: your own levels, the groups at each, which level walls workers apart, where sites belong and who is assigned where.",
     perm: "team",
-    terms: ["Levels", "Add level", "New level name", "Put it above", "Wall between workers", "Wall workers apart by", "Move the wall", "No wall", "Groups", "Add group", "Regions", "Sites in the structure", "Who's assigned where", "Org structure", "Org chart"],
+    terms: ["Your structure", "Levels", "Edit levels", "Add level", "New level name", "Put it above", "Wall", "Change the wall", "Move the wall", "No wall", "Groups", "Add group", "Find a group", "Regions", "Sites", "Managers", "Who's assigned where", "Org structure", "Org chart"],
   },
   {
     id: "schedule",
