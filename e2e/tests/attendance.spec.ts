@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ADMIN, SCRIBE, expectAccessible, signIn } from "./helpers";
+import { ADMIN, SCRIBE, expectAccessible, openPageTab, signIn } from "./helpers";
 
 /** Screenshots for the PR go here when SHOTS is set (workstream 7). */
 const shot = async (page: Page, name: string) => {
@@ -24,7 +24,7 @@ test("an admin turns on attendance, people and provider tools and sees their pag
   await page.waitForLoadState("networkidle");
   await expectAccessible(page);
   await shot(page, "people-onboarding");
-  await page.getByRole("tab", { name: "Requirements" }).click();
+  await openPageTab(page, "Requirements");
   await page.waitForLoadState("networkidle");
   await expectAccessible(page);
   await shot(page, "people-requirements");

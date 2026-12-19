@@ -4,7 +4,7 @@
  * Settings > People, on desktop and phone.
  */
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { ADMIN, SCRIBE, closeWhatsNew, expectAccessible, signIn } from "./helpers";
+import { ADMIN, SCRIBE, closeWhatsNew, expectAccessible, openPageTab, signIn } from "./helpers";
 
 const shot = async (page: Page, name: string) => {
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true });
@@ -65,7 +65,7 @@ test("managers plan hiring, log quality and coaching, and set up trainers", asyn
   await expect(page.getByRole("link", { name: "Sam Rivera" })).toBeVisible();
   await expectAccessible(page);
   await shot(page, "people-quality");
-  await page.getByRole("tab", { name: "Coaching" }).click();
+  await openPageTab(page, "Coaching");
   await expect(page.getByText("Close every chart before leaving the clinic")).toBeVisible();
   await expectAccessible(page);
   await shot(page, "people-coaching");

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ADMIN, expectAccessible, signIn } from "./helpers";
+import { ADMIN, expectAccessible, openPageTab, signIn } from "./helpers";
 
 /**
  * Client tools (ideas round three, workstream 5, docs/adr/0046): a client login's welcome, any
@@ -72,7 +72,7 @@ test("client login: welcome, month report, next two weeks, requests; account man
     await shot(page, "client-next-two-weeks-phone");
 
     // Requests: ask for coverage for a new provider, and raise a concern.
-    await page.getByRole("tab", { name: "Requests" }).click();
+    await openPageTab(page, "Requests");
     await page.getByRole("button", { name: "Ask for coverage" }).click();
     await page.getByLabel("Provider's name").fill("Dr. Nadia New");
     await page.getByLabel("Specialty").fill("Neurology");
@@ -93,7 +93,7 @@ test("client login: welcome, month report, next two weeks, requests; account man
     await signIn(page, ADMIN);
     await page.goto("/clients");
     await page.getByRole("table", { name: "All clients" }).getByRole("link", { name: "University of Miami" }).click();
-    await page.getByRole("tab", { name: "Requests" }).click();
+    await openPageTab(page, "Requests");
     await expect(page.getByRole("heading", { name: "New provider: Dr. Nadia New (Neurology)" })).toBeVisible();
     await page.getByLabel("Status").selectOption("in_progress");
     await page.getByLabel("Note the client sees").fill("Interviewing two scribes this week.");
@@ -102,11 +102,11 @@ test("client login: welcome, month report, next two weeks, requests; account man
     await expectAccessible(page);
     await shot(page, "client-page-requests-desktop");
 
-    await page.getByRole("tab", { name: "Client voice" }).click();
+    await openPageTab(page, "Client voice");
     await expect(page.getByText("No answers yet")).toBeVisible();
     await expectAccessible(page);
 
-    await page.getByRole("tab", { name: "Monthly email" }).click();
+    await openPageTab(page, "Monthly email");
     await expect(page.getByText("Olive Office")).toBeVisible();
     await page.getByRole("button", { name: "Make draft" }).click();
     await expect(page.getByLabel("Subject")).toHaveValue(/University of Miami: your scribe summary for/);

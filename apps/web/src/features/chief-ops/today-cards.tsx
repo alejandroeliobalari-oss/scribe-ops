@@ -5,6 +5,7 @@
  *   gets as a notification at 3 pm.
  */
 import { Link } from "react-router";
+import { Missing } from "@/components/ui/text";
 import { MessageSquare, Moon, ShieldAlert } from "lucide-react";
 import { RISK_LABEL, formatShiftTime, type RiskKind, type RiskShift } from "@scribe-ops/shared";
 import { QueryError } from "@/components/empty-state";
@@ -33,7 +34,7 @@ export function OnCallCard() {
             <li key={r.divisionId} className="flex flex-wrap items-center justify-between gap-x-stack gap-y-1 py-1.5">
               <span className="min-w-0">
                 <span className="text-muted-foreground">{r.divisionName}: </span>
-                {r.name ?? <span className="text-warning-foreground">Nobody set</span>}
+                {r.name ?? <Missing>Nobody set</Missing>}
               </span>
               {r.phone && (
                 <a href={smsHref(r.phone)} className="text-link inline-flex min-h-11 items-center gap-1 text-xs tabular-nums sm:min-h-0">

@@ -26,7 +26,7 @@ export function useNavCounts(canReview: boolean): NavCounts {
 /** What each badge says to a screen reader. */
 export const COUNT_WORDS: Record<NavCount, string> = {
   approvals: "waiting for approval",
-  coverage: "open shifts starting soon",
+  coverage: "open in the next 48 hours",
   time_cards: "corrections waiting",
   change_requests: "profile changes waiting",
   review: "suggested changes waiting",
