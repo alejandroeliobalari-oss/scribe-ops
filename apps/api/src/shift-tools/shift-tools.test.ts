@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-vi.mock("../live/hub", () => ({ emitLive: async () => undefined }));
+vi.mock("../live/hub", () => ({ emitLive: async () => undefined, emitChat: async () => undefined, syncLiveChannels: async () => undefined }));
 import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { createHmac } from "node:crypto";
 import { testD1 } from "../test/d1";

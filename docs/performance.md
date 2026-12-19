@@ -28,6 +28,8 @@ Measured on a mid-range Android phone profile (412 px wide, CPU slowed 4x, 80 ms
 | Server answer for a list (API read), typical | 100 ms or less |
 | Server answer, slowest page at full size | 300 ms or less; never over 1 s |
 | A change on one screen shows on everyone else's | about 2 s (live updates) |
+| Chat: my message shows after I press Send | at once (it's on screen before the server answers) |
+| Chat: a message shows on everyone else's screen | 250 ms for 95% of messages, with 500 people online (docs/adr/0060; `apps/api/scripts/chat-load.mjs`) |
 | Start-up download (JavaScript, gzip) | 175 KB or less (checked on every build) |
 | Elements drawn when a page first shows | a few thousand; long lists draw in batches |
 | Main thread blocked while a page loads (desktop) | 200 ms or less |

@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-vi.mock("../live/hub", () => ({ emitLive: async () => undefined }));
+vi.mock("../live/hub", () => ({ emitLive: async () => undefined, emitChat: async () => undefined, syncLiveChannels: async () => undefined }));
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { EmailRuleInput } from "@scribe-ops/shared";
 import { testD1 } from "../test/d1";

@@ -1,6 +1,7 @@
 export * from "./domain";
 export * from "./live";
 export * from "./live-entities";
+export * from "./chat-live";
 export * from "./intl";
 export * from "./role-labels";
 export * from "./email";
