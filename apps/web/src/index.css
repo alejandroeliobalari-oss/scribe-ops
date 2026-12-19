@@ -10,6 +10,10 @@
  */
 @import "tailwindcss";
 @import "tw-animate-css";
+/* React Bits Pro variables first, so Roster's tokens below win where names match (docs/adr/0053). */
+@import "./pro/theme.css";
+/* src/pro/ is git-ignored, and Tailwind skips ignored files unless told. */
+@source "./pro";
 
 @custom-variant dark (&:is(.dark *));
 /* TAB8: hide-until-hover only when every pointer can hover. A Chromebook or tablet with a mouse
