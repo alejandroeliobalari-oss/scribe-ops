@@ -83,7 +83,16 @@ export function useTickFirstWeek() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (v: { item: FirstWeekItem; done: boolean }) => api<FirstWeekView>("/api/portal/onboarding/first-week", { method: "PUT", body: JSON.stringify(v) }),
+    // Tick at once; the answer from the API (or the refetch after an error) settles it.
+    onMutate: (v) => {
+      const key = liveKey("scribe", "first-week");
+      const cur = qc.getQueryData<FirstWeekView | null>(key);
+      if (!cur) return;
+      const items = cur.items.map((i) => (i.key === v.item ? { ...i, done: v.done || i.auto, doneAt: v.done ? new Date().toISOString() : null } : i));
+      qc.setQueryData(key, { ...cur, items, done: items.filter((i) => i.done).length });
+    },
     onSuccess: (data) => qc.setQueryData(liveKey("scribe", "first-week"), data),
+    onError: () => void qc.invalidateQueries({ queryKey: liveKey("scribe", "first-week") }),
   });
 }
 

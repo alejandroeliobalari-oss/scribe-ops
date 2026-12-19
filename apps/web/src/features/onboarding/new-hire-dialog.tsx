@@ -204,12 +204,12 @@ function NewHireForm({ onDone, onCancel }: { onDone: (r: OnboardingRunView) => v
 
         <fieldset className="grid gap-inner">
           <legend className="mb-2 text-sm font-semibold">Emails</legend>
-          <label className="flex items-start gap-stack text-sm">
-            <Checkbox className="mt-0.5" checked={sendBookingLink} onChange={(e) => setSendBookingLink(e.target.checked)} />
+          <label className="flex min-h-9 cursor-pointer items-center gap-stack text-sm">
+            <Checkbox checked={sendBookingLink} onChange={(e) => setSendBookingLink(e.target.checked)} />
             <span>Send the intro meeting link so they can book time with you</span>
           </label>
-          <label className="flex items-start gap-stack text-sm">
-            <Checkbox className="mt-0.5" checked={sendInvite} onChange={(e) => setSendInvite(e.target.checked)} />
+          <label className="flex min-h-9 cursor-pointer items-center gap-stack text-sm">
+            <Checkbox checked={sendInvite} onChange={(e) => setSendInvite(e.target.checked)} />
             <span>Send the portal invite and welcome email</span>
           </label>
         </fieldset>

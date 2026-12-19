@@ -132,16 +132,16 @@ function ChiefForm({ initialScribeId, onDone, onCancel }: { initialScribeId?: st
         </fieldset>
         <fieldset className="grid gap-inner">
           <legend className="mb-1 text-sm font-medium">Starter kit</legend>
-          <label className="flex items-start gap-stack text-sm">
-            <Checkbox className="mt-0.5" checked={starterViews} onChange={(e) => setStarterViews(e.target.checked)} />
+          <label className="flex min-h-9 cursor-pointer items-center gap-stack text-sm">
+            <Checkbox checked={starterViews} onChange={(e) => setStarterViews(e.target.checked)} />
             <span>Saved Calendar views: today's day view and a week view per Site</span>
           </label>
-          <label className="flex items-start gap-stack text-sm">
-            <Checkbox className="mt-0.5" checked={starterRules} onChange={(e) => setStarterRules(e.target.checked)} />
+          <label className="flex min-h-9 cursor-pointer items-center gap-stack text-sm">
+            <Checkbox checked={starterRules} onChange={(e) => setStarterRules(e.target.checked)} />
             <span>Task rules for call-outs, time off requests and scribes out sick</span>
           </label>
-          <label className="flex items-start gap-stack text-sm">
-            <Checkbox className="mt-0.5" checked={sendWelcome} onChange={(e) => setSendWelcome(e.target.checked)} />
+          <label className="flex min-h-9 cursor-pointer items-center gap-stack text-sm">
+            <Checkbox checked={sendWelcome} onChange={(e) => setSendWelcome(e.target.checked)} />
             <span>Welcome email with first steps</span>
           </label>
         </fieldset>

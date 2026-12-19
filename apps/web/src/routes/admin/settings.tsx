@@ -69,7 +69,7 @@ const PAGES: SettingsPage[] = [
     description: "Divisions, managers, and the limits and WhatsApp group each division uses.",
     perm: "team",
     areas: ["division"],
-    terms: ["Divisions", "Add division", "Managers", "Add manager", "Resend invite", "Settings by division", "WhatsApp group"],
+    terms: ["Divisions", "Add division", "Managers", "Add manager", "Make Chief Scribe", "Resend invite", "Settings by division", "WhatsApp group"],
     render: () => (
       <>
         <TeamSettings />
