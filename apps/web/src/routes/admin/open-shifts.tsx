@@ -6,6 +6,7 @@
  * (shift-actions.tsx, FIL2), actions stacked under the shift on phones (PHO1), labelled selects
  * (CVG8), "Assigned to Drew · Undo" after an assign (CVG9) and a "What happened" timeline (FIL8).
  */
+import { ChangedMark, ChangedProvider, ChangesSince } from "@/features/follow-up/changes";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { CheckCircle2, LifeBuoy, Megaphone, PhoneOff, UserCheck } from "lucide-react";
@@ -31,6 +32,14 @@ import { OpenReasonSelect, PartBadge, WaitlistBadge } from "@/features/open-shif
 import { errorMessage, useDropRequests, useOpenShiftActions, useOpenShifts, useShiftRequests } from "@/features/open-shifts/api";
 
 export function AdminOpenShiftsPage() {
+  return (
+    <ChangedProvider page="open_shifts">
+      <OpenShifts />
+    </ChangedProvider>
+  );
+}
+
+function OpenShifts() {
   const open = useOpenShifts();
   const requests = useShiftRequests();
   const drops = useDropRequests();
@@ -106,6 +115,7 @@ export function AdminOpenShiftsPage() {
           </div>
         }
       />
+      <ChangesSince />
       <p className="text-muted-foreground text-sm">
         <LifeBuoy className="mr-1 inline size-4" aria-hidden />
         For every gap by urgency, with standby, bonuses and batch assign, use{" "}
@@ -264,6 +274,7 @@ function OpenShiftRow({
             {s.postedBy && <Badge variant="open">{s.forTimeOff ? `Time off for ${s.postedBy.name}` : `Posted by ${s.postedBy.name}`}</Badge>}
             {((s.postedBy && !s.forTimeOff) || (!s.postedBy && s.fillMode === "request")) &&
               (requests.length ? <Badge variant="requested">{requests.length} {requests.length === 1 ? "request" : "requests"}</Badge> : <span className="text-muted-foreground text-xs font-normal">No requests yet</span>)}
+            <ChangedMark id={s.id} ids={requests.map((r) => r.id)} />
           </div>
           <div className="text-muted-foreground text-xs">
             {s.providerName} · {s.siteName}

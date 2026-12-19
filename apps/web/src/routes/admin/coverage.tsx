@@ -7,6 +7,7 @@
  * provider pairings (PRO1, PRO2, CVG6) and Planning, moved here from the Calendar (CLV2).
  * Tabs live in the address (#gaps, #draft, #pairings, #planning).
  */
+import { ChangedMark, ChangedProvider, ChangesSince } from "@/features/follow-up/changes";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { ArrowLeft, ArrowLeftRight, CheckCircle2, ListChecks, PhoneOff, Sparkles, TriangleAlert, Users } from "lucide-react";
@@ -92,6 +93,14 @@ function useCoverageRange() {
 }
 
 export function CoveragePage() {
+  return (
+    <ChangedProvider page="coverage">
+      <Coverage />
+    </ChangedProvider>
+  );
+}
+
+function Coverage() {
   const [tab, setTab] = usePageTab(TABS, "gaps");
   const [range, setRange] = useCoverageRange();
   const board = useCoverageBoard(range);
@@ -107,6 +116,7 @@ export function CoveragePage() {
         description="Fill every shift that still needs a scribe, and decide call-outs and swaps."
         actions={<SiteEmergencyButton />}
       />
+      <ChangesSince />
       <SiteEmergencies />
       <PageTabs
         label="Coverage sections"
@@ -560,6 +570,7 @@ function GapRow({
             {when}
             {g.past ? <Badge variant="secondary">Went unfilled</Badge> : <Badge variant={u.variant}>{u.label}</Badge>}
             {g.postedBy && <Badge variant="info">Time off for {g.postedBy}</Badge>}
+            <ChangedMark id={g.id} />
           </div>
           <div className="text-muted-foreground text-xs">
             {g.providerName} · {g.siteName}
