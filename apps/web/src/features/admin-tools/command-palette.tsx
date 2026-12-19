@@ -3,6 +3,8 @@
  * "/" or the Search button opens one box that:
  * - opens with the places you visited last (NAV7), then every page;
  * - finds any scribe, provider, site, shift or task, with the matched letters marked (SHL9);
+ * - jumps to a chat by name, messages anyone, and finds chat messages (docs/adr/0062): the newest
+ *   few here, the words marked, with "See all message results" for the full search in Chat;
  * - offers actions on what it found: "Add shift for Sam", "Message Sam" (SHL9);
  * - asks Roster a question and shows the answer right here (SHL7, the same engine as Today's Ask);
  * - adds a task from anywhere (FLO7), pins the current page (SHL6), switches the theme, View as,
@@ -13,9 +15,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import {
-  ArrowRight, Building2, CalendarDays, CalendarPlus, CheckSquare, Clock, Eye, MessageCircle, MessageCircleQuestion, MessageSquareWarning, Moon, Pin, PinOff, Plus, Search, Settings, Stethoscope, Sun, UserRoundCog, Users, type LucideIcon,
+  ArrowRight, Building2, CalendarDays, CalendarPlus, CheckSquare, Clock, Eye, Hash, Megaphone, MessageCircle, MessagesSquare, TextSearch, MessageCircleQuestion, MessageSquareWarning, Moon, Pin, PinOff, Plus, Search, Settings, Stethoscope, Sun, UserRoundCog, Users, type LucideIcon,
 } from "lucide-react";
-import { matchRank, normalizeSearch, seesAllDivisions, type AskAnswer, type SearchHit, type SearchKind } from "@scribe-ops/shared";
+import { dateFormat, matchRank, normalizeSearch, seesAllDivisions, type AskAnswer, type SearchHit, type SearchKind } from "@scribe-ops/shared";
 import { Dialog, isDialogOpen } from "@/components/ui/dialog";
 import { useToast } from "@/components/toast";
 import { useAsk, useMentionable } from "@/features/manager-ai/api";
@@ -32,6 +34,8 @@ import { RECORD_ICON, RECORD_KIND_LABEL } from "@/features/ease/records";
 import { SETTINGS_INDEX, searchSettings, settingsHref } from "@/features/settings/settings-index";
 import { searchRoster, startViewAs, useViewAsTargets } from "./api";
 import { CoverDialog } from "./cover-when-away";
+import { useChannels } from "@/features/chat/api";
+import { hitHref, hitPlace, searchable, Snippet, useChatSearch } from "@/features/chat/search";
 
 /** Other features add palette actions here (e.g. the command bar). */
 export interface PaletteExtra {
@@ -51,6 +55,8 @@ interface Item {
   /** Letters of the label to mark as matching the query (SHL9). */
   mark?: boolean;
   detail?: string | null;
+  /** A second line: a found message's words, matches marked (docs/adr/0062). */
+  snippet?: string;
   icon: LucideIcon;
   run: () => void;
 }
@@ -146,6 +152,14 @@ export function CommandPalette({
   const [answer, setAnswer] = useState<AskAnswer | null>(null);
   const ask = useAsk();
   const people = useMentionable(open);
+  const chatOn = useFlag("chat");
+  const chats = useChannels(open && chatOn);
+  const [settled, setSettled] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setSettled(q.trim()), 200);
+    return () => clearTimeout(t);
+  }, [q]);
+  const chatHits = useChatSearch(settled, open && chatOn && mode === "main" && !looksLikeQuestion(settled));
   const targets = useViewAsTargets(open && mode === "view-as");
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
@@ -267,8 +281,57 @@ export function CommandPalette({
       const person = people.data?.find((p) => normalizeSearch(p.name) === normalizeSearch(s.title));
       if (person && person.userId !== me.userId) hitActions.push({ id: `dm-${s.id}`, group: "Actions", label: `Message ${first}`, icon: MessageCircle, run: () => go(`/chat?dm=${encodeURIComponent(person.userId)}`) });
     }
+    // Anyone else I can message (chiefs, managers), not only scribes found above.
+    if (query.length >= 2) {
+      const named = new Set(scribes.map((s) => normalizeSearch(s.title)));
+      for (const p of (people.data ?? []).filter((p) => p.userId !== me.userId && !named.has(normalizeSearch(p.name)) && matchRank(p.name, query) !== null).slice(0, 3)) {
+        hitActions.push({ id: `dm-u-${p.userId}`, group: "Actions", label: `Message ${p.name}`, mark: true, icon: MessageCircle, run: () => go(`/chat?dm=${encodeURIComponent(p.userId)}`) });
+      }
+    }
     const provider = hits.find((h) => h.kind === "provider");
     if (provider) hitActions.push({ id: `add-p-${provider.id}`, group: "Actions", label: `Add shift with ${provider.title}`, icon: CalendarPlus, run: () => go(`/?new=1&provider=${encodeURIComponent(provider.id)}`) });
+
+    // Chats by name (docs/adr/0062): "#main" or "main" jumps straight in.
+    const chatName = query.replace(/^#/, "");
+    const chatItems: Item[] =
+      chatOn && chatName
+        ? (chats.data ?? [])
+            .map((c) => ({ c, r: matchRank(c.name, chatName) }))
+            .filter((x) => x.r !== null)
+            .sort((a, b) => a.r! - b.r! || b.c.unread - a.c.unread)
+            .slice(0, 4)
+            .map(({ c }) => ({
+              id: `chat-${c.id}`,
+              group: "Chats",
+              label: c.kind === "direct" ? c.name : `#${c.name}`,
+              mark: true,
+              detail: c.unread ? `${c.unread >= 99 ? "99+" : c.unread} unread` : c.kind === "direct" ? "Direct message" : null,
+              icon: c.kind === "direct" ? MessageCircle : c.kind === "announcements" ? Megaphone : c.kind === "everyone" ? MessagesSquare : Hash,
+              run: () => go(`/chat/${c.id}`),
+            }))
+        : [];
+    const results = chatHits.data && chatHits.data.q === settled && settled === query ? chatHits.data : null;
+    const messageItems: Item[] =
+      chatOn && query && searchable(query) && !looksLikeQuestion(query)
+        ? [
+            ...(results?.hits ?? []).slice(0, 4).map((h) => ({
+              id: `msg-${h.messageId}`,
+              group: "Messages",
+              label: `${h.authorName} in ${hitPlace(h)}`,
+              snippet: h.snippet,
+              detail: new Date(h.createdAt).toDateString() === new Date().toDateString() ? "Today" : dateFormat("en-US", { month: "short", day: "numeric" }).format(new Date(h.createdAt)),
+              icon: MessageCircle,
+              run: () => go(hitHref(h, query)),
+            })),
+            {
+              id: "msg-all",
+              group: "Messages",
+              label: results && results.hits.length > 4 ? `See all message results for “${query}”` : `Search messages for “${query}”`,
+              icon: TextSearch,
+              run: () => go(`/chat?q=${encodeURIComponent(query)}`),
+            },
+          ]
+        : [];
 
     const typed: Item[] = [];
     if (query && looksLikeQuestion(query)) {
@@ -310,10 +373,10 @@ export function CommandPalette({
 
     // A question first; then what was found and what to do with it; then pages; then everything else.
     return query
-      ? [...typed, ...extraItems.filter((a) => a.id.startsWith("ai")), ...found, ...hitActions, ...pageItems.slice(0, 5), ...settingItems, ...general, ...extraItems.filter((a) => !a.id.startsWith("ai"))]
+      ? [...typed, ...extraItems.filter((a) => a.id.startsWith("ai")), ...chatItems, ...found, ...hitActions, ...messageItems, ...pageItems.slice(0, 5), ...settingItems, ...general, ...extraItems.filter((a) => !a.id.startsWith("ai"))]
       : [...recent, ...pageItems, ...general, ...extraItems];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, targets.data, q, hits, me.permissions, extras, viewAsOn, coverOn, prefs, people.data, location.pathname, here, current]);
+  }, [mode, targets.data, q, hits, me.permissions, extras, viewAsOn, coverOn, prefs, people.data, location.pathname, here, current, chats.data, chatHits.data, settled, chatOn]);
 
   useEffect(() => setActive(0), [items.length, mode]);
   useEffect(() => {
@@ -358,7 +421,14 @@ export function CommandPalette({
         className={cn(menuItem, "min-h-9 cursor-pointer gap-stack rounded-control px-3 pointer-coarse:min-h-12", i === active && "bg-neutral-900/5 dark:bg-neutral-100/5")}
       >
         <it.icon className="text-muted-foreground size-4 shrink-0" aria-hidden />
-        <span className="min-w-0 flex-1 truncate">{it.mark && q.trim() ? <Marked text={it.label} q={q} /> : it.label}</span>
+        {it.snippet ? (
+          <span className="min-w-0 flex-1 py-1.5">
+            <span className="block truncate">{it.label}</span>
+            <Snippet text={it.snippet} className="text-muted-foreground line-clamp-2 text-xs break-words" />
+          </span>
+        ) : (
+          <span className="min-w-0 flex-1 truncate">{it.mark && q.trim() ? <Marked text={it.label} q={q} /> : it.label}</span>
+        )}
         {it.detail && <span className="text-muted-foreground max-w-[45%] truncate text-xs">{it.detail}</span>}
         {i === active && !touch && <ArrowRight className="text-muted-foreground size-3.5" aria-hidden />}
       </li>,
@@ -378,7 +448,7 @@ export function CommandPalette({
               aria-controls="cmdk-list"
               aria-activedescendant={items[active] ? `cmdk-${active}` : undefined}
               aria-label={mode === "view-as" ? "Find a person to view as" : "Search Roster, go to a page or ask a question"}
-              placeholder={mode === "view-as" ? "Who do you want to view as?" : touch ? "Search or ask" : "Search people, pages and shifts, or ask a question"}
+              placeholder={mode === "view-as" ? "Who do you want to view as?" : touch ? "Search or ask" : "Search people, chats, messages and shifts, or ask"}
               value={q}
               onChange={(e) => {
                 setQ(e.target.value);
@@ -388,7 +458,7 @@ export function CommandPalette({
               enterKeyHint="go"
               className={cn(commandInput, "h-9 text-base sm:text-[14px]/[16px]")}
             />
-            {searching && (
+            {(searching || chatHits.isFetching) && (
               <span className="text-muted-foreground text-xs" role="status">
                 Searching…
               </span>

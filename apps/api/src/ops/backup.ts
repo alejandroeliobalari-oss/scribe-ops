@@ -16,7 +16,9 @@ import type { Bindings } from "../env";
 
 export const KEEP_DAYS = 30;
 /** Never copied: migration bookkeeping, Cloudflare internals and short-lived counters. */
-const SKIP_TABLES = new Set(["d1_migrations", "rate_limits"]);
+const SKIP_TABLES = new Set(["d1_migrations", "rate_limits", "chat_search_keys"]);
+/** The chat search index (docs/adr/0062) and its FTS5 inner tables: rebuilt by triggers on restore. */
+const isSearchIndex = (name: string) => name === "chat_messages_fts" || name.startsWith("chat_messages_fts_");
 /** Left out of an org's download: secrets that only matter on the server. */
 const SECRET_TABLES = new Set(["sessions", "google_connections"]);
 
@@ -38,7 +40,7 @@ export async function listTables(d1: D1Database): Promise<string[]> {
   const { results } = await d1
     .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' ORDER BY name")
     .all<{ name: string }>();
-  return results.map((r) => r.name).filter((n) => !SKIP_TABLES.has(n));
+  return results.map((r) => r.name).filter((n) => !SKIP_TABLES.has(n) && !isSearchIndex(n));
 }
 
 async function columnsOf(d1: D1Database, table: string): Promise<string[]> {
