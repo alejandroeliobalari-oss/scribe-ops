@@ -51,6 +51,10 @@ export const ChatChannelView = z.object({
   /** While snoozed, an @mention still alerts. */
   mentionsThrough: z.boolean(),
   lastMessage: z.object({ preview: z.string(), authorName: z.string(), at: z.string() }).nullable(),
+  /** The newest message's running number (docs/adr/0060). */
+  lastSeq: z.number(),
+  /** I've read up to this message number; the "New" line goes after it. */
+  lastReadSeq: z.number(),
 });
 export type ChatChannelView = z.infer<typeof ChatChannelView>;
 
@@ -90,6 +94,10 @@ export const ChatMessageView = z.object({
   pinnedAt: z.string().nullable(),
   /** "author" or "manager" when removed. */
   removedBy: z.enum(["author", "manager"]).nullable(),
+  /** Running number in the channel (docs/adr/0060); 0 only for a message still being sent. */
+  seq: z.number(),
+  /** The sender's own key for this send, so their screen can swap its "Sending" copy for this one. */
+  sendKey: z.string().nullable(),
 });
 export type ChatMessageView = z.infer<typeof ChatMessageView>;
 
@@ -98,6 +106,8 @@ export const ChatMessagesPage = z.object({
   messages: z.array(ChatMessageView),
   /** Pass as ?before= to load older messages; null at the start of the channel. */
   before: z.string().nullable(),
+  /** With ?after=: more new messages than one page, so reload the newest page instead. */
+  more: z.boolean().optional(),
 });
 export type ChatMessagesPage = z.infer<typeof ChatMessagesPage>;
 
@@ -106,6 +116,8 @@ export const ChatMessageInput = z
     body: patientSafe(z.string().trim().max(CHAT_MESSAGE_MAX)).optional(),
     /** Post an Open Shift (or my Posted Shift) as a card. */
     shiftId: id.optional(),
+    /** Made on the device for this send (docs/adr/0060): sending again with the same key returns the first copy. */
+    sendKey: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/).optional(),
   })
   .refine((v) => !!v.body || !!v.shiftId, { message: "Write a message or pick a shift." });
 export type ChatMessageInput = z.infer<typeof ChatMessageInput>;
@@ -120,6 +132,10 @@ export const ChatChannelInput = z.object({
 });
 export type ChatChannelInput = z.infer<typeof ChatChannelInput>;
 export const ChatPinInput = z.object({ pinned: z.boolean() });
+/** Read up to a message number; without one, up to the newest (docs/adr/0060). */
+export const ChatReadInput = z.object({ seq: z.number().int().min(0).optional() });
+/** Mark as unread from this message on. */
+export const ChatUnreadInput = z.object({ seq: z.number().int().min(1) });
 
 export const ChatDirectInput = z.object({ userId: id });
 /** How long to snooze a chat's alerts (inbox #53). "off" turns alerts back on. */

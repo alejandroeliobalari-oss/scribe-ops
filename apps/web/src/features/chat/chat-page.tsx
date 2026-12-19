@@ -9,6 +9,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useMentionPicker } from "@/features/manager-ai/mention-picker";
 import { Link, NavLink, useNavigate, useParams, useSearchParams } from "react-router";
 import {
+  ArrowDown,
   ArrowLeft,
   Bell,
   BellOff,
@@ -42,7 +43,12 @@ import { patientInfoMessage } from "@/lib/patient-info";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { cn } from "@/lib/utils";
 import { ApiError } from "@/lib/api";
-import { flatMessages, useChannels, useChatActions, useChatMentionable, useMessages } from "./api";
+import { flatMessages, useChannels, useChatActions, useChatBase, useChatMentionable, useMessages } from "./api";
+import { deliver, removeFromOutbox, useOutbox, useOutboxFlusher } from "./outbox";
+import { setOpenChannel, useTyping } from "@/lib/chat-live";
+import { liveSend } from "@/lib/live";
+import { TYPING_EVERY_MS } from "@scribe-ops/shared";
+import { useQueryClient } from "@tanstack/react-query";
 import { useFillHeight, useMediaQuery, useVisualViewport, WIDE_QUERY } from "./layout";
 import { LONG_LIST } from "@/lib/long-list";
 import { Avatar, ChannelDialog, NewMessageDialog, PinnedDialog, ShareShiftDialog, SnoozeAllDialog, SnoozeDialog, snoozeLabel, snoozeUntilShort } from "./dialogs";
@@ -55,6 +61,9 @@ export function ChatPage({ variant }: { variant: Variant }) {
   const t = useT();
   useDocumentTitle(t("Chat"));
   useOpenDirect();
+  const me = useMe();
+  // Messages written offline, or whose send dropped, go out once the connection is back.
+  useOutboxFlusher(useChatBase(), me.userId);
   const wide = useMediaQuery(WIDE_QUERY);
   const box = useRef<HTMLDivElement>(null);
   // CHT1: on wider screens chat fills the window; the list and the messages scroll on their own.
@@ -287,17 +296,44 @@ function Conversation({ channelId, variant, wide }: { channelId: string; variant
   const me = useMe();
   const channels = useChannels();
   const channel = channels.data?.find((c) => c.id === channelId);
+  const scroller = useRef<HTMLDivElement>(null);
+  const wasNearBottom = useRef(true);
   const messages = useMessages(channelId);
   const actions = useChatActions(channelId);
   const list = useMemo(() => flatMessages(messages.data), [messages.data]);
-  const newest = list.at(-1)?.id;
+  const waiting = useOutbox(channelId, me.userId);
+  const qc = useQueryClient();
+  const base = useChatBase();
+  // New messages here don't count as unread while it's on screen (docs/adr/0060).
+  useEffect(() => {
+    setOpenChannel(channelId);
+    return () => setOpenChannel(null);
+  }, [channelId]);
+  // The "New" line: after where I'd read up to when I opened the chat. Stays put while I'm here.
+  const readFrom = useRef<number | null>(null);
+  if (readFrom.current === null && channel) readFrom.current = channel.lastReadSeq;
+  const firstNew = readFrom.current === null ? -1 : list.findIndex((m) => m.seq > readFrom.current! && !m.mine && m.authorUserId !== me.userId);
+  const newest = waiting.at(-1)?.sendKey ?? list.at(-1)?.id;
+  const newestSeq = list.reduce((n, m) => Math.max(n, m.seq), 0);
+  // Scrolled up while something new came in: offer a way back down.
+  const [away, setAway] = useState(false);
+  const [missed, setMissed] = useState(0);
+  const lastCount = useRef(list.length);
+  useEffect(() => {
+    const added = list.length - lastCount.current;
+    lastCount.current = list.length;
+    if (added > 0 && added < 50 && !wasNearBottom.current) setMissed((n) => n + added);
+  }, [list.length]);
+  const toBottom = () => {
+    const el = scroller.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    setMissed(0);
+  };
   const oldest = list[0]?.id;
   const [pinnedOpen, setPinnedOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [snoozeOpen, setSnoozeOpen] = useState(false);
-  const scroller = useRef<HTMLDivElement>(null);
   const first = useRef(true);
-  const wasNearBottom = useRef(true);
   const olderFrom = useRef<number | null>(null);
   // CHT6: on a phone the conversation is its own layer that follows the visible area, so the
   // keyboard pushes the composer up instead of covering it, and the tab bar stays out of the way.
@@ -307,7 +343,11 @@ function Conversation({ channelId, variant, wide }: { channelId: string; variant
   useLayoutEffect(() => {
     const el = scroller.current;
     if (!newest || !el) return;
-    if (first.current || wasNearBottom.current) el.scrollTop = el.scrollHeight;
+    // Opening with unread messages: start at the "New" line, like the chat apps do.
+    const line = first.current ? el.querySelector<HTMLElement>("[data-new-line]") : null;
+    if (line) el.scrollTop = Math.max(0, line.offsetTop - 48);
+    else if (first.current || wasNearBottom.current) el.scrollTop = el.scrollHeight;
+    if (wasNearBottom.current) setMissed(0);
     first.current = false;
   }, [newest]);
   // Earlier messages load above without moving what you're reading.
@@ -326,8 +366,8 @@ function Conversation({ channelId, variant, wide }: { channelId: string; variant
   // Opening the channel, or a new message while it's open, marks it read.
   const read = actions.read.mutate;
   useEffect(() => {
-    if (newest && document.visibilityState === "visible") read(channelId);
-  }, [newest, channelId, read]);
+    if (newestSeq && document.visibilityState === "visible") read({ id: channelId, seq: newestSeq });
+  }, [newestSeq, channelId, read]);
 
   const layer = wide ? undefined : { height: viewport.height, transform: viewport.top ? `translateY(${viewport.top}px)` : undefined };
   const frame = cn(
@@ -422,6 +462,8 @@ function Conversation({ channelId, variant, wide }: { channelId: string; variant
           onScroll={(e) => {
             const el = e.currentTarget;
             wasNearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_BOTTOM;
+            setAway(!wasNearBottom.current);
+            if (wasNearBottom.current) setMissed(0);
           }}
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3 sm:px-4"
           aria-live="polite"
@@ -469,11 +511,57 @@ function Conversation({ channelId, variant, wide }: { channelId: string; variant
                       <span className="bg-background rounded-pill border px-2.5 py-0.5 shadow-raised">{dayLabel(t, locale, m.createdAt)}</span>
                     </p>
                   )}
+                  {i === firstNew && (
+                    <p data-new-line className="text-destructive my-2 flex items-center gap-stack text-xs font-semibold" role="separator" aria-label={t("New messages")}>
+                      <span className="bg-destructive/70 h-px flex-1" />
+                      {t("New")}
+                    </p>
+                  )}
                   <Message m={m} channel={channel} showAuthor={showAuthor} scribe={scribe} />
                 </div>
               );
             })}
+          {channel &&
+            waiting.map((w, i) => {
+              const prev = i === 0 ? list.at(-1) : undefined;
+              const view: ChatMessageView = {
+                id: `pending:${w.sendKey}`,
+                channelId,
+                authorUserId: me.userId,
+                authorName: me.name,
+                authorRole: scribe ? "scribe" : "manager",
+                mine: true,
+                body: w.body ?? null,
+                shift: null,
+                createdAt: w.at,
+                pinnedAt: null,
+                removedBy: null,
+                seq: 0,
+                sendKey: w.sendKey,
+              };
+              return (
+                <div key={w.sendKey}>
+                  <Message
+                    m={view}
+                    channel={channel}
+                    showAuthor={i === 0 && (!prev || prev.authorUserId !== me.userId)}
+                    scribe={scribe}
+                    pending={w}
+                    onRetry={() => void deliver(qc, base, w.sendKey).catch(() => undefined)}
+                    onDiscard={() => removeFromOutbox(w.sendKey)}
+                  />
+                </div>
+              );
+            })}
         </div>
+        {away && (
+          <div className="pointer-events-none relative">
+            <Button size="sm" className="pointer-events-auto absolute bottom-3 left-1/2 -translate-x-1/2 rounded-pill shadow-raised" onClick={toBottom}>
+              <ArrowDown /> {missed > 0 ? (missed === 1 ? t("1 new message") : t("{n} new messages", { n: missed })) : t("Jump to latest")}
+            </Button>
+          </div>
+        )}
+        {channel && <Typing channelId={channel.id} />}
 
         {channel && <Composer channel={channel} />}
       </section>
@@ -569,6 +657,19 @@ const SHIFT_STATE: Record<NonNullable<ChatMessageView["shift"]>["state"], string
   started: "Already started",
 };
 
+/** "Jordan is typing…" under the messages (docs/adr/0060). */
+function Typing({ channelId }: { channelId: string }) {
+  const t = useT();
+  const names = useTyping(channelId);
+  const text =
+    names.length === 0 ? "" : names.length === 1 ? t("{name} is typing…", { name: names[0]! }) : names.length === 2 ? t("{a} and {b} are typing…", { a: names[0]!, b: names[1]! }) : t("Several people are typing…");
+  return (
+    <p className="text-muted-foreground h-5 shrink-0 truncate px-4 text-xs" aria-live="polite">
+      {text}
+    </p>
+  );
+}
+
 /** Coarse pointers (phones) get Enter for a new line, like most phone messaging apps; keyboards send on Enter. */
 const sendsOnEnter = () => typeof window !== "undefined" && !window.matchMedia?.("(pointer: coarse)").matches;
 
@@ -595,6 +696,14 @@ function Composer({ channel }: { channel: ChatChannelView }) {
   const findings = useMemo(() => checkPatientInfo(text), [text]);
   const blocked = findings.some((f) => f.severity === "block");
   const send = actions.send;
+  // Tell the others I'm typing, at most every few seconds while I keep going.
+  const typedAt = useRef(0);
+  const typed = () => {
+    const now = Date.now();
+    if (now - typedAt.current < TYPING_EVERY_MS) return;
+    typedAt.current = now;
+    liveSend({ t: "typing", ch: channel.id });
+  };
   const error =
     patientInfoMessage(send.error) ??
     (send.error instanceof ApiError && send.error.status === 409 ? t("That shift can't be shared any more.") : send.error ? t("Couldn't send. Check your connection and try again.") : null);
@@ -611,10 +720,13 @@ function Composer({ channel }: { channel: ChatChannelView }) {
     setText("");
     draft.clear();
   };
+  // Instant send (docs/adr/0060): the box clears and the message shows at once as "Sending".
   const submit = () => {
     const body = text.trim();
     if (!body || blocked) return;
-    send.mutate({ body }, { onSuccess: sent });
+    typedAt.current = 0;
+    send.mutate({ body });
+    sent();
   };
   return (
     <div data-composer className="bg-background shrink-0 space-y-2 border-t px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-4">
@@ -644,7 +756,10 @@ function Composer({ channel }: { channel: ChatChannelView }) {
           ref={field}
           {...mention.fieldProps}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            if (e.target.value.trim()) typed();
+          }}
           onKeyDown={(e) => {
             if (mention.onKeyDown(e)) return;
             if (e.key === "Enter" && !e.shiftKey && sendsOnEnter()) {
@@ -667,7 +782,7 @@ function Composer({ channel }: { channel: ChatChannelView }) {
             <CalendarPlus /> {t("Share a shift")}
           </Button>
           {keyboard && <span className="text-muted-foreground ml-auto hidden truncate text-xs @md:inline">{t("Enter to send, shift+Enter for a new line")}</span>}
-          <Button type="submit" size="sm" className={cn("ml-auto rounded-pill whitespace-nowrap", keyboard && "@md:ml-0")} disabled={blocked} loading={send.isPending}>
+          <Button type="submit" size="sm" className={cn("ml-auto rounded-pill whitespace-nowrap", keyboard && "@md:ml-0")} disabled={blocked}>
             <SendHorizontal /> {t("Send")}
           </Button>
         </div>

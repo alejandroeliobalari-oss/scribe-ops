@@ -7,7 +7,9 @@ import { routePath } from "hono/route";
 import type { AppEnv } from "./env";
 import { authRoutes } from "./auth/routes";
 import { requireUser } from "./auth/session";
-import { hubFor } from "./live/hub";
+import { hubFor, LIVE_CHANNELS, LIVE_NAME, LIVE_USER, syncLiveChannels } from "./live/hub";
+import { liveChannelIds } from "./chat/service";
+import { db } from "./db/client";
 import { meRoutes } from "./routes/me";
 import { siteRoutes } from "./routes/sites";
 import { shiftRoutes } from "./routes/shifts";
@@ -147,10 +149,29 @@ app.route("/webhooks/whatsapp", whatsappWebhook);
 app.route("/webhooks/sms", smsWebhook);
 
 /** Live sync: one WebSocket per client, fanned out by the org's LiveHub. */
-app.get("/live", requireUser(), (c) => {
+app.get("/live", requireUser(), async (c) => {
   // Only Roster's own pages may open the live channel (docs/adr/0054).
   if (!sameOriginSocket(c.req.header("origin"), c.req.header("host"), [c.env.APP_URL, c.env.API_URL])) return c.json({ error: "forbidden_origin" }, 403);
-  return hubFor(c.env, c.var.user.orgId).fetch(c.req.raw);
+  const u = c.var.user;
+  // Chat (docs/adr/0060): the hub sends a chat message only to people who read its channel, so
+  // it's told who this socket is and which channels they read. Set here, never by the browser.
+  const headers = new Headers(c.req.raw.headers);
+  for (const h of [LIVE_USER, LIVE_NAME, LIVE_CHANNELS]) headers.delete(h);
+  let channels: string[] = [];
+  if (!u.viewAsBy) {
+    channels = await liveChannelIds(db(c.env.DB), u).catch(() => []);
+    headers.set(LIVE_USER, u.userId);
+    headers.set(LIVE_NAME, encodeURIComponent(u.name).slice(0, 240));
+    const list = channels.join(",");
+    // A very long list doesn't fit in a header: send it once the socket is open.
+    if (list.length <= 6000) {
+      headers.set(LIVE_CHANNELS, list);
+      channels = [];
+    }
+  }
+  const res = await hubFor(c.env, u.orgId).fetch(new Request(c.req.raw, { headers }));
+  if (channels.length) c.executionCtx.waitUntil(syncLiveChannels(c.env, u.orgId, u.userId, channels));
+  return res;
 });
 
 const api = new Hono<AppEnv>()
