@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-vi.mock("../live/hub", () => ({ emitLive: async () => undefined }));
+vi.mock("../live/hub", () => ({ emitLive: async () => undefined, emitChat: async () => undefined, syncLiveChannels: async () => undefined }));
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { testD1 } from "../test/d1";
 import type { Bindings } from "../env";

@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-vi.mock("../live/hub", () => ({ emitLive: async () => undefined }));
+vi.mock("../live/hub", () => ({ emitLive: async () => undefined, emitChat: async () => undefined, syncLiveChannels: async () => undefined }));
 import { describe, expect, it } from "vitest";
 import { nudgeText, ownersOf, type StaleCandidate } from "./stale";
 

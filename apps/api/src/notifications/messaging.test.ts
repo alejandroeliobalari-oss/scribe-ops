@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-vi.mock("../live/hub", () => ({ emitLive: async () => undefined }));
+vi.mock("../live/hub", () => ({ emitLive: async () => undefined, emitChat: async () => undefined, syncLiveChannels: async () => undefined }));
 import { describe, expect, it } from "vitest";
 import { nextWeek, previewDue, scheduleLines, weekRange } from "./preview";
 import { smsText, toE164 } from "./sms";

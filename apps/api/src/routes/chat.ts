@@ -7,7 +7,10 @@
  *   DELETE /channels/:id                 managers: archive a topic channel
  *   GET    /channels/:id/messages        ?before= for older; oldest first
  *   POST   /channels/:id/messages        { body?, shiftId? }
- *   POST   /channels/:id/read            I've read up to now
+ *   GET    /channels/:id/messages?after= newer than a message number, for catching up (docs/adr/0060)
+ *   POST   /channels/:id/read            { seq? } I've read up to there (default: the newest)
+ *   POST   /channels/:id/unread          { seq } mark unread from that message on
+ *   POST   /live-sync                    my channel list changed: tell my live socket
  *   PUT    /channels/:id/mute            { snooze: 1h|8h|24h|always|off, mentions? } (or the older { muted })
  *   GET    /channels/:id/mentionable     who can be @mentioned here (everyone reading it)
  *   PUT    /snooze-all                   { snooze: 1h|8h|24h|off } every chat I can see ("Always" ones stay)
@@ -29,6 +32,8 @@ import {
   ChatMessageInput,
   ChatMuteInput,
   ChatPinInput,
+  ChatReadInput,
+  ChatUnreadInput,
   ChatSnoozeAllInput,
   isManager,
   snoozeFields,
@@ -37,7 +42,7 @@ import {
 import { requireUser } from "../auth/session";
 import { providerScope } from "../auth/scope";
 import { db, newId, nowIso, schema } from "../db/client";
-import { emitLive } from "../live/hub";
+import { emitChat, emitLive, syncLiveChannels } from "../live/hub";
 import { requireFlag } from "../ops/flags";
 import { setActivity } from "../activity/middleware";
 import { assertNoPatientInfo } from "../notifications/guard";
@@ -49,7 +54,10 @@ import {
   chatMentionables,
   directChannel,
   listChannels,
+  liveChannelIds,
   markRead,
+  markUnread,
+  messagesAfter,
   messagesPage,
   messageViews,
   people,
@@ -63,8 +71,11 @@ const ch = schema.chatChannels;
 const msg = schema.chatMessages;
 const notFound = (c: C) => c.json({ error: "not_found" }, 404);
 const forbidden = (c: C) => c.json({ error: "forbidden" }, 403);
+/** A channel made, renamed or archived: told to everyone (no words in it), so each list refetches. */
 const live = (c: C, channelId: string, op: "create" | "update" | "delete" = "update") =>
   c.executionCtx.waitUntil(emitLive(c.env, c.var.user.orgId, { entity: "chat", id: channelId, op }));
+/** A pin or a removal inside a channel: told to that channel's readers only (docs/adr/0060). */
+const liveIn = (c: C, channelId: string) => c.executionCtx.waitUntil(emitChat(c.env, c.var.user.orgId, channelId, { t: "chat.ch", ch: channelId }));
 
 /**
  * A topic channel's Client (docs/adr/0035): null = everyone. A manager limited to some Clients
@@ -132,6 +143,12 @@ export const chatRoutes = new Hono<AppEnv>()
     const d = db(c.env.DB);
     const found = await channelFor(d, c.var.user, c.req.param("id"));
     if (!found) return notFound(c);
+    const after = c.req.query("after");
+    if (after !== undefined) {
+      const n = Number(after);
+      if (!Number.isInteger(n) || n < 0) return c.json({ error: "bad_request" }, 400);
+      return c.json((await messagesAfter(d, c.var.user, found.channel.id, n)) satisfies ChatMessagesPage);
+    }
     const page: ChatMessagesPage = await messagesPage(d, c.var.user, found.channel.id, c.req.query("before") || null);
     return c.json(page);
   })
@@ -179,7 +196,8 @@ export const chatRoutes = new Hono<AppEnv>()
     const d = db(c.env.DB);
     const found = await channelFor(d, u, c.req.param("id"));
     if (!found) return notFound(c);
-    await markRead(d, found.channel.id, u.userId);
+    const { seq } = ChatReadInput.parse(await c.req.json().catch(() => ({})));
+    await markRead(d, found.channel.id, u.userId, nowIso(), seq);
     // The bell's chat alerts for this channel are read too.
     const n = schema.notifications;
     const cleared = await d
@@ -189,6 +207,23 @@ export const chatRoutes = new Hono<AppEnv>()
       .returning({ id: n.id });
     if (cleared.length) c.executionCtx.waitUntil(emitLive(c.env, u.orgId, { entity: "notification", id: "chat_message", op: "update" }));
     return c.json({ ok: true });
+  })
+  .post("/channels/:id/unread", async (c) => {
+    const u = c.var.user;
+    if (u.viewAsBy) return c.json({ ok: true });
+    const d = db(c.env.DB);
+    const found = await channelFor(d, u, c.req.param("id"));
+    if (!found) return notFound(c);
+    const { seq } = ChatUnreadInput.parse(await c.req.json());
+    await markUnread(d, found.channel.id, u.userId, seq);
+    return c.json({ ok: true });
+  })
+  .post("/live-sync", async (c) => {
+    const u = c.var.user;
+    if (u.viewAsBy) return c.json({ ok: true });
+    const ids = await liveChannelIds(db(c.env.DB), u);
+    await syncLiveChannels(c.env, u.orgId, u.userId, ids);
+    return c.json({ ok: true, channels: ids.length });
   })
   .put("/channels/:id/mute", async (c) => {
     const u = c.var.user;
@@ -253,7 +288,7 @@ export const chatRoutes = new Hono<AppEnv>()
     const { pinned } = ChatPinInput.parse(await c.req.json());
     await d.update(msg).set(pinned ? { pinnedAt: nowIso(), pinnedBy: u.userId } : { pinnedAt: null, pinnedBy: null }).where(eq(msg.id, m.id));
     setActivity(c, { entityType: "message", entityId: m.id, summary: pinned ? `Pinned a message in ${found.channel.name}` : `Unpinned a message in ${found.channel.name}` });
-    live(c, m.channelId);
+    liveIn(c, m.channelId);
     return c.json({ ok: true });
   })
   .delete("/messages/:id", async (c) => {
@@ -277,7 +312,7 @@ export const chatRoutes = new Hono<AppEnv>()
       entityId: m.id,
       summary: own ? `Removed their own message in ${found.channel.name}` : `Removed ${m.authorName}'s message in ${found.channel.name}`,
     });
-    live(c, m.channelId, "delete");
+    liveIn(c, m.channelId);
     return c.body(null, 204);
   })
   .get("/people", async (c) => c.json(await people(db(c.env.DB), c.var.user, (c.req.query("q") ?? "").trim().slice(0, 40))))
