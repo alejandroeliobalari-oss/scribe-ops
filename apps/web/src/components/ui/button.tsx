@@ -3,22 +3,26 @@ import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { dangerButton, ghostButton, linkButton, primaryButton, secondaryButton, typeLabel } from "./pro";
 
+/**
+ * Variants are React Bits Pro's App UI buttons (docs/adr/0054), in Roster's action color through
+ * --rb-accent. Sizes stay Roster's: 36px with a mouse, 44px on touch (TOK8, ACC3).
+ */
 const buttonVariants = cva(
-  "inline-flex max-w-full items-center justify-center gap-stack text-center leading-tight rounded-control text-sm font-medium transition-[box-shadow,transform] duration-fast ease-standard active:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-busy:cursor-progress [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 [&_svg]:shrink-0",
+  cn(typeLabel, "max-w-full gap-stack text-center leading-tight rounded-control [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 [&_svg]:shrink-0"),
   {
     variants: {
       variant: {
         // A disabled primary button turns grey so it reads as unavailable, not as a lighter blue (round 2 LOO3).
-        default: "bg-primary text-primary-foreground hover:bg-primary-hover [&:disabled:not([aria-busy=true])]:bg-muted [&:disabled:not([aria-busy=true])]:text-muted-foreground [&:disabled:not([aria-busy=true])]:opacity-100",
-        destructive: "bg-destructive text-white hover:bg-destructive/90",
-        outline: "border bg-background hover:bg-accent hover:text-accent-foreground",
-        secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        ghost: "hover:bg-accent hover:text-accent-foreground",
-        link: "text-link underline-offset-4 hover:underline",
+        default: cn(primaryButton, "[&:disabled:not([aria-busy=true])]:bg-none [&:disabled:not([aria-busy=true])]:bg-muted [&:disabled:not([aria-busy=true])]:text-muted-foreground [&:disabled:not([aria-busy=true])]:opacity-100"),
+        destructive: dangerButton,
+        outline: secondaryButton,
+        secondary: cn(ghostButton, "bg-neutral-900/5 dark:bg-neutral-100/5"),
+        ghost: ghostButton,
+        link: cn(linkButton, "text-link dark:text-link"),
       },
       size: {
-        // 36px default and 32px compact with a mouse; 44px on touch screens (TOK8, ACC3).
         // Minimum heights, not fixed ones: at large text sizes a long label wraps instead of running off the screen (ACC1).
         default: "min-h-control px-4 py-1.5 has-[>svg]:px-3 pointer-coarse:min-h-touch",
         sm: "min-h-8 gap-inner px-3 py-1 has-[>svg]:px-2.5 pointer-coarse:min-h-touch",

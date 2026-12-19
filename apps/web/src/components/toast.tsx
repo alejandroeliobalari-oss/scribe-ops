@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ghostButton, toast as proToast, typeBodySm, typeLabel } from "@/components/ui/pro";
 
 export type ToastTone = "success" | "error" | "info" | "warning";
 
@@ -86,7 +87,10 @@ function ToastItem({ toast: t, onDismiss }: { toast: Toast; onDismiss: () => voi
       onFocus={() => setHeld(true)}
       onBlur={() => setHeld(false)}
       className={cn(
-        "bg-popover text-popover-foreground shadow-raised animate-in fade-in-0 slide-in-from-bottom-2 duration-base pointer-events-auto flex w-full max-w-sm items-center gap-2.5 rounded-lg border py-2 pr-1.5 pl-3 text-sm",
+        // React Bits Pro App UI toast (docs/adr/0054), laid out as a row.
+        proToast,
+        typeBodySm,
+        "animate-in fade-in-0 slide-in-from-bottom-2 duration-base flex max-w-sm items-center gap-2.5 py-2 pr-1.5 pl-3",
       )}
     >
       <Icon className={cn("size-4 shrink-0", ICON_CLASS[t.tone])} aria-hidden />
@@ -98,7 +102,7 @@ function ToastItem({ toast: t, onDismiss }: { toast: Toast; onDismiss: () => voi
             t.action!.onClick();
             onDismiss();
           }}
-          className="text-link hover:bg-accent pointer-coarse:h-11 inline-flex h-8 shrink-0 items-center rounded-md px-2.5 text-sm font-semibold"
+          className={cn(ghostButton, typeLabel, "text-link dark:text-link pointer-coarse:h-11 h-8 rounded-control px-2.5 font-semibold")}
         >
           {t.action.label}
         </button>
@@ -106,7 +110,7 @@ function ToastItem({ toast: t, onDismiss }: { toast: Toast; onDismiss: () => voi
       <button
         type="button"
         onClick={onDismiss}
-        className="text-muted-foreground hover:bg-accent hover:text-foreground pointer-coarse:size-11 inline-flex size-8 shrink-0 items-center justify-center rounded-md"
+        className={cn(ghostButton, "text-muted-foreground pointer-coarse:size-11 size-8 rounded-control")}
       >
         <X className="size-4" />
         <span className="sr-only">Dismiss</span>

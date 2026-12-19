@@ -1,6 +1,7 @@
 import * as React from "react";
 import { MoreHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ghostButton, kbd, menuItem, menuItemDanger, menuLabel, menuPopup, menuSeparator, secondaryButton, typeLabel } from "./pro";
 import { hidePopover, placeFloating, showPopover, useLongPress, type Placement } from "@/lib/floating";
 
 /**
@@ -113,9 +114,9 @@ export const Menu = React.forwardRef<
           }}
           className={cn(
             trigger
-              ? "hover:bg-accent inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-sm font-medium pointer-coarse:h-11"
-              : "text-muted-foreground hover:bg-accent hover:text-foreground inline-flex size-8 items-center justify-center rounded-md pointer-coarse:size-11",
-            "aria-expanded:bg-accent",
+              ? cn(secondaryButton, typeLabel, "h-9 gap-1.5 rounded-control px-3 pointer-coarse:h-11")
+              : cn(ghostButton, "text-muted-foreground size-8 rounded-control pointer-coarse:size-11"),
+            "aria-expanded:bg-neutral-900/9 dark:aria-expanded:bg-neutral-100/9",
             triggerClassName,
           )}
         >
@@ -130,7 +131,8 @@ export const Menu = React.forwardRef<
         popover="auto"
         onToggle={onToggle}
         onKeyDown={onKeyDown}
-        className="bg-popover text-popover-foreground shadow-raised inset-auto m-0 min-w-44 rounded-md border p-1"
+        // React Bits Pro App UI menu (docs/adr/0054).
+        className={cn(menuPopup, "inset-auto m-0 min-w-44")}
       >
         {children}
       </div>
@@ -174,25 +176,27 @@ export function MenuItem({
         }
       }}
       className={cn(
-        "flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none select-none pointer-coarse:min-h-11",
-        "hover:bg-accent focus:bg-accent aria-disabled:cursor-not-allowed aria-disabled:opacity-50",
-        destructive && "text-destructive",
+        destructive ? menuItemDanger : menuItem,
+        "cursor-pointer pointer-coarse:min-h-11",
+        destructive
+          ? "focus:bg-[oklch(94.5%_0.027_26)] dark:focus:bg-[oklch(29%_0.06_26)]"
+          : "focus:bg-neutral-900/5 dark:focus:bg-neutral-100/5",
         className,
       )}
     >
-      {Icon && <Icon className="size-4 shrink-0 opacity-80" />}
+      {Icon && <Icon className="size-4 shrink-0" />}
       <span className="flex-1">{children}</span>
-      {shortcut && <kbd className="text-muted-foreground ml-4 font-sans text-xs pointer-coarse:hidden">{shortcut}</kbd>}
+      {shortcut && <kbd className={cn(kbd, "ml-4 font-sans pointer-coarse:hidden")}>{shortcut}</kbd>}
     </div>
   );
 }
 
 export function MenuSeparator() {
-  return <div role="separator" className="bg-border -mx-1 my-1 h-px" />;
+  return <div role="separator" className={menuSeparator} />;
 }
 
 export function MenuLabel({ children }: { children: React.ReactNode }) {
-  return <div className="text-muted-foreground px-2 py-1.5 text-xs font-medium">{children}</div>;
+  return <div className={menuLabel}>{children}</div>;
 }
 
 /**

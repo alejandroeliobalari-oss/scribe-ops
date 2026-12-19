@@ -1,9 +1,10 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import { text2, typeBodySm, typeHeadingXs } from "./pro";
 
 /** Cards are flat: a hairline, no shadow (TOK3). */
 function Card({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="card" className={cn("bg-card text-card-foreground rounded-card flex flex-col gap-4 border py-5", className)} {...props} />;
+  return <div data-slot="card" className={cn("bg-card text-card-foreground rounded-[var(--rb-r-lg,10px)] flex flex-col gap-4 border py-5", className)} {...props} />;
 }
 
 /**
@@ -50,7 +51,7 @@ type HeadingLevel = 2 | 3 | 4;
 function CardTitle({ className, level = 2, ...props }: React.ComponentProps<"h2"> & { level?: HeadingLevel }) {
   // Older cards put their own heading inside the title; don't nest a second one around it.
   const H = (hasHeading(props.children) ? "div" : `h${level}`) as "h2";
-  return <H data-slot="card-title" className={cn("text-title-card col-start-1 leading-snug font-semibold", className)} {...props} />;
+  return <H data-slot="card-title" className={cn(typeHeadingXs, "col-start-1", className)} {...props} />;
 }
 function hasHeading(node: React.ReactNode, depth = 0): boolean {
   if (depth > 3) return false;
@@ -62,7 +63,7 @@ function hasHeading(node: React.ReactNode, depth = 0): boolean {
 }
 
 function CardDescription({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="card-description" className={cn("text-muted-foreground col-start-1 max-w-[70ch] text-sm leading-normal", className)} {...props} />;
+  return <div data-slot="card-description" className={cn(typeBodySm, text2, "col-start-1 max-w-[70ch]", className)} {...props} />;
 }
 /** Buttons or a menu in the header's top-right corner. */
 function CardAction({ className, ...props }: React.ComponentProps<"div">) {

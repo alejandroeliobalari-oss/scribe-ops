@@ -1,5 +1,6 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import { segment, segmentedTrack } from "./pro";
 
 /**
  * Single- or multi-select control, without the Radix dependency (CMP5):
@@ -18,7 +19,7 @@ function ToggleGroup({ className, variant = "segmented", ...props }: React.Compo
         data-slot="toggle-group"
         data-variant={variant}
         className={cn(
-          variant === "segmented" ? "bg-muted inline-flex w-fit items-center gap-0.5 rounded-lg p-[3px]" : "flex flex-wrap items-center gap-1.5",
+          variant === "segmented" ? cn(segmentedTrack, "items-center") : "flex flex-wrap items-center gap-1.5",
           className,
         )}
         {...props}
@@ -42,7 +43,8 @@ function ToggleGroupItem({
       className={cn(
         "inline-flex min-w-8 items-center justify-center gap-1.5 text-sm font-medium whitespace-nowrap transition-colors pointer-coarse:h-10 disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4",
         variant === "segmented" &&
-          "text-foreground/70 hover:text-foreground h-[1.875rem] rounded-md px-2.5 data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-raised dark:data-[state=on]:bg-popover",
+          // React Bits Pro App UI segmented control (docs/adr/0054); it marks the choice with aria-checked, ours with aria-pressed.
+          cn(segment, "h-[1.875rem] px-2.5 data-[state=on]:bg-white data-[state=on]:text-neutral-900 data-[state=on]:shadow-[0_1px_2px_rgb(0_0_0/0.1)] dark:data-[state=on]:bg-neutral-800 dark:data-[state=on]:text-neutral-100"),
         variant === "pills" &&
           "text-muted-foreground hover:bg-accent hover:text-foreground rounded-pill h-8 border px-3 pointer-coarse:h-11 data-[state=on]:selected-pill data-[state=on]:border-transparent",
         className,

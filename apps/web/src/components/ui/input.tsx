@@ -1,5 +1,6 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import { inputBox } from "./pro";
 
 /**
  * Text field. 16px text and 44px tall on touch screens, so phones don't zoom on focus (FRM4, ACC3).
@@ -16,9 +17,10 @@ function Input({ className, type, inputMode, autoComplete, spellCheck, autoCapit
       autoCapitalize={autoCapitalize ?? (type === "email" ? "none" : undefined)}
       enterKeyHint={enterKeyHint ?? (type === "search" ? "search" : undefined)}
       className={cn(
-        "placeholder:text-muted-foreground border-input rounded-control flex h-control w-full min-w-0 border bg-transparent px-3 py-1 text-sm transition-[color,border-color] duration-fast disabled:cursor-not-allowed disabled:opacity-50",
+        // React Bits Pro App UI field (docs/adr/0054); Roster's heights and phone text size on top.
+        inputBox,
+        "rounded-control h-control px-3 py-1 placeholder:text-neutral-900/66 dark:placeholder:text-neutral-100/66 dark:[color-scheme:dark] disabled:cursor-not-allowed",
         "pointer-coarse:h-touch pointer-coarse:text-lg",
-        "focus-visible:border-ring",
         "aria-invalid:border-destructive",
         className,
       )}
