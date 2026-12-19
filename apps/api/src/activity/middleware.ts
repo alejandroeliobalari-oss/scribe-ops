@@ -14,6 +14,15 @@ type Action = [action: string, entity: ActivityEntity, summary: string];
 
 /** "METHOD /api/route-pattern" → what it means. Unknown routes are still logged, as "other". */
 export const ACTIONS: Record<string, Action> = {
+  // Round-three onboarding (docs/adr/0042)
+  "POST /api/onboarding/new-hire": ["scribe.new_hire", "scribe", "Added a new hire"],
+  "POST /api/onboarding/new-chief": ["team.new_chief", "settings", "Set up a new Chief Scribe"],
+  "POST /api/onboarding/runs/:id/retry/:step": ["onboarding.retry", "other", "Retried an onboarding step"],
+  "POST /api/onboarding/invites/send": ["scribe.portal_invite", "scribe", "Sent portal invites"],
+  "POST /api/onboarding/scribes/:id/first-week": ["scribe.first_week", "scribe", "Started a first-week checklist"],
+  "PUT /api/portal/onboarding/first-week": ["portal.first_week", "scribe", "Ticked a first-week item"],
+  "POST /api/portal/onboarding/installed": ["portal.installed", "scribe", "Put Roster on their phone"],
+  "POST /api/portal/onboarding/details/confirm": ["portal.details_confirm", "scribe", "Confirmed their details"],
   // Ideas round three, WS2: everyday ease of use (docs/adr/0043)
   "POST /api/problem-reports": ["problem.report", "other", "Reported a problem"],
   "POST /api/help/ask": ["help.ask", "other", "Asked the help drawer a question"],

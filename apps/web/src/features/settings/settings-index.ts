@@ -31,7 +31,7 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
     description: "Divisions, managers, and the limits and WhatsApp group each division uses.",
     perm: "team",
     areas: ["division"],
-    terms: ["Divisions", "Add division", "Managers", "Add manager", "Resend invite", "Settings by division", "WhatsApp group", "Divisions they manage", "New division name", "Division name", "Google sign-in email"],
+    terms: ["Divisions", "Add division", "Managers", "Add manager", "Resend invite", "Settings by division", "WhatsApp group", "Divisions they manage", "New division name", "Division name", "Google sign-in email", "Make Chief Scribe"],
   },
   {
     id: "schedule",

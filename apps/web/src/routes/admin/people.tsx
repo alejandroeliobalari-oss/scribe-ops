@@ -33,10 +33,11 @@ import { api } from "@/lib/api";
 import { useAct, useOffboarding, useOnboarding, useRequirements, useRetention } from "@/features/attendance/api";
 import { REQ_VARIANT, errText } from "@/features/people/scribe-panel";
 import { CoachingTab, HiringTab, QualityTab } from "@/features/talent/people-tabs";
+import { DetailsTab, InvitesTab } from "@/features/onboarding/people-tabs";
 
 const put = <T,>(path: string, body: unknown) => api<T>(path, { method: "PUT", body: JSON.stringify(body) });
 
-const TABS = ["onboarding", "leaving", "requirements", "offboarding", "retention", "hiring", "quality", "coaching"] as const;
+const TABS = ["onboarding", "invites", "details", "leaving", "requirements", "offboarding", "retention", "hiring", "quality", "coaching"] as const;
 
 export function PeoplePage() {
   // Sections live in the address (#leaving), so Today and Review can link straight to one.
@@ -55,6 +56,8 @@ export function PeoplePage() {
         onValueChange={setTab}
         items={[
           { value: "onboarding", label: "Onboarding" },
+          { value: "invites", label: "Invites" },
+          { value: "details", label: "Details check" },
           { value: "leaving", label: "Leaving" },
           { value: "requirements", label: "Requirements", count: dueCount },
           { value: "offboarding", label: "Offboarding", count: openOff },
@@ -66,6 +69,12 @@ export function PeoplePage() {
       >
         <TabsContent value="onboarding" className="pt-2">
           <Board />
+        </TabsContent>
+        <TabsContent value="invites" className="pt-2">
+          <InvitesTab />
+        </TabsContent>
+        <TabsContent value="details" className="pt-2">
+          <DetailsTab />
         </TabsContent>
         <TabsContent value="leaving" className="grid items-start gap-group pt-2 lg:grid-cols-2">
           {/* Moved from Review (W5, CVG16): Review keeps only suggestions. */}

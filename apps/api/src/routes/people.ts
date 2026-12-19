@@ -22,7 +22,7 @@
  *   DELETE /training/:shiftId              remove a Training Shift
  */
 import { Hono, type Context } from "hono";
-import { and, asc, eq, gte, inArray } from "drizzle-orm";
+import { and, asc, eq, gte } from "drizzle-orm";
 import {
   OffboardingItemInput,
   OnboardingMoveInput,
@@ -40,12 +40,8 @@ import { requireManager } from "../auth/session";
 import { requireFlag } from "../ops/flags";
 import { db, newId, nowIso, schema, type DB } from "../db/client";
 import { emitLive } from "../live/hub";
-import { publish } from "../events/bus";
 import { setActivity } from "../activity/middleware";
 import { dateIn, ORG_TIMEZONE } from "../assistant/util";
-import { startsAsDraft } from "../shifts/published";
-import { publishedThroughOf } from "../shifts/generate";
-import { localDate } from "@scribe-ops/shared";
 import type { AppEnv } from "../env";
 import {
   listRequirementTypes,
@@ -60,6 +56,7 @@ import {
   trainingShiftViews,
 } from "../attendance/people";
 import { getAttendanceSettings } from "../attendance/service";
+import { bookTrainingShifts } from "../attendance/training";
 
 type C = Context<AppEnv>;
 const { scribes, shifts } = schema;
@@ -204,44 +201,9 @@ export const peopleRoutes = new Hono<AppEnv>()
     if (!can(c.var.user.role, "edit_directory") && c.var.user.role !== "chief_scribe") return forbidden(c);
     const input = TrainingPlanInput.parse(await c.req.json());
     if (input.traineeScribeId === input.trainerScribeId) return c.json({ error: "invalid_input", message: "Pick a different trainer." }, 400);
-    const d = db(c.env.DB);
-    const orgId = c.var.user.orgId;
-    const people = await d.select({ id: scribes.id }).from(scribes).where(and(eq(scribes.orgId, orgId), inArray(scribes.id, [input.traineeScribeId, input.trainerScribeId])));
-    if (people.length !== 2) return c.json({ error: "not_found" }, 404);
-    const source = await d
-      .select({ s: shifts, tz: schema.sites.timezone })
-      .from(shifts)
-      .innerJoin(schema.sites, eq(schema.sites.id, shifts.siteId))
-      .where(and(eq(shifts.orgId, orgId), inArray(shifts.id, input.trainerShiftIds), eq(shifts.scribeId, input.trainerScribeId), eq(shifts.status, "assigned")));
-    if (!source.length) return c.json({ error: "not_found" }, 404);
-    const through = await publishedThroughOf(d, orgId);
-    const created: string[] = [];
-    for (const { s, tz } of source) {
-      const id = newId("shf");
-      const draft = startsAsDraft(localDate(s.startsAt, tz || ORG_TIMEZONE), through);
-      await d.insert(shifts).values({
-        id,
-        orgId,
-        providerId: s.providerId,
-        siteId: s.siteId,
-        scribeId: input.traineeScribeId,
-        startsAt: s.startsAt,
-        endsAt: s.endsAt,
-        status: "assigned",
-        filledAt: nowIso(),
-        draft,
-        notes: `Training with ${(await d.select({ name: scribes.name }).from(scribes).where(eq(scribes.id, input.trainerScribeId)).get())?.name ?? "trainer"}`,
-      });
-      await d.insert(schema.trainingShifts).values({ shiftId: id, orgId, traineeScribeId: input.traineeScribeId, trainerScribeId: input.trainerScribeId, trainerShiftId: s.id, kind: input.kind });
-      created.push(id);
-      if (!draft) publish(c.executionCtx, { env: c.env, orgId }, { type: "shift.scribe_changed", shiftId: id, fromScribeId: null, toScribeId: input.traineeScribeId, actorUserId: c.var.user.userId });
-      c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "shift", id, op: "create" }));
-    }
-    // Moving into training on the onboarding board, if they're on it earlier.
-    await d
-      .update(scribes)
-      .set({ onboardingStage: "training", onboardingStageAt: nowIso() })
-      .where(and(eq(scribes.id, input.traineeScribeId), inArray(scribes.onboardingStage, ["offer", "paperwork"])));
+    const res = await bookTrainingShifts(c.env, c.executionCtx, c.var.user.orgId, c.var.user.userId, input);
+    if (res === "not_found") return c.json({ error: "not_found" }, 404);
+    const { created } = res;
     return c.json({ created }, 201);
   })
   .delete("/training/:shiftId", async (c) => {

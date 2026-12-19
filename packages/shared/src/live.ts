@@ -59,6 +59,8 @@ export const LIVE_ENTITIES = [
   "chat",
   /** Scribe portal round two (docs/adr/0027): Document centre entries. */
   "portal",
+  /** Round-three onboarding (docs/adr/0042): New hire and New chief runs. */
+  "onboarding",
   /** Snoozed Tasks and approvals (docs/adr/0044): id is the user who snoozed; their lists refetch. */
   "snooze",
 ] as const;

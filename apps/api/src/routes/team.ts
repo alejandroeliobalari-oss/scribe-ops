@@ -23,6 +23,7 @@ import {
   seesAllDivisions,
   type DivisionView,
   type ManagerRole,
+  type Role,
   type TeamMemberView,
 } from "@scribe-ops/shared";
 import { requireAdmin, requireManager } from "../auth/session";
@@ -66,6 +67,28 @@ async function memberViews(d: DB, orgId: string): Promise<TeamMemberView[]> {
     hasSignedIn: !!r.googleSub,
     invitedAt: r.createdAt,
   }));
+}
+
+/**
+ * Adds (or brings back) a manager sign-in. Shared by Settings > Team and New chief setup
+ * (docs/adr/0042). A Scribe's work email can't be a manager's sign-in.
+ */
+export async function addManager(
+  d: DB,
+  me: { orgId: string; userId: string; role: Role },
+  input: { name: string; email: string; role: ManagerRole; divisionIds: string[] },
+): Promise<{ userId: string } | { error: string; message: string; status: 403 | 409 }> {
+  if (!canAssignRole(me, { to: input.role })) return { error: "forbidden", message: "You can't add a manager with that role.", status: 403 };
+  const taken = await d.select({ id: users.id, orgId: users.orgId, removedAt: users.removedAt }).from(users).where(eq(users.email, input.email)).get();
+  if (taken && !(taken.removedAt && taken.orgId === me.orgId)) return { error: "email_taken", message: "Someone already signs in with that email.", status: 409 };
+  const scribe = await d.select({ id: schema.scribes.id }).from(schema.scribes).where(eq(schema.scribes.workEmail, input.email)).get();
+  if (scribe) return { error: "email_taken", message: "That email belongs to a Scribe. Use a different email for the manager account.", status: 409 };
+  // Re-inviting someone who was removed brings their old account back.
+  const userId = taken?.id ?? newId("usr");
+  if (taken) await d.update(users).set({ name: input.name, role: input.role, removedAt: null }).where(eq(users.id, userId));
+  else await d.insert(users).values({ id: userId, orgId: me.orgId, email: input.email, name: input.name, role: input.role, googleSub: null });
+  await setDivisions(d, userId, input.role, await ownDivisionIds(d, me.orgId, input.divisionIds));
+  return { userId };
 }
 
 const forbidden = (c: C, message: string) => c.json({ error: "forbidden", message }, 403);
@@ -133,21 +156,11 @@ export const teamRoutes = new Hono<AppEnv>()
   .post("/members", requireManager("team"), async (c) => {
     const input = TeamMemberInput.parse(await c.req.json());
     const me = c.var.user;
-    if (!canAssignRole(me, { to: input.role })) return forbidden(c, "You can't add a manager with that role.");
     const d = db(c.env.DB);
-    const taken = await d.select({ id: users.id, orgId: users.orgId, removedAt: users.removedAt }).from(users).where(eq(users.email, input.email)).get();
-    if (taken && !(taken.removedAt && taken.orgId === me.orgId)) {
-      return c.json({ error: "email_taken", message: "Someone already signs in with that email." }, 409);
-    }
-    const scribe = await d.select({ id: schema.scribes.id }).from(schema.scribes).where(eq(schema.scribes.workEmail, input.email)).get();
-    if (scribe) return c.json({ error: "email_taken", message: "That email belongs to a Scribe. Use a different email for the manager account." }, 409);
-    // Re-inviting someone who was removed brings their old account back.
-    const userId = taken?.id ?? newId("usr");
-    if (taken) await d.update(users).set({ name: input.name, role: input.role, removedAt: null }).where(eq(users.id, userId));
-    else await d.insert(users).values({ id: userId, orgId: me.orgId, email: input.email, name: input.name, role: input.role, googleSub: null });
-    await setDivisions(d, userId, input.role, await ownDivisionIds(d, me.orgId, input.divisionIds));
-    live(c, "team", userId, "create");
-    return c.json((await memberViews(d, me.orgId)).find((m) => m.userId === userId), 201);
+    const res = await addManager(d, me, input);
+    if ("error" in res) return c.json({ error: res.error, message: res.message }, res.status);
+    live(c, "team", res.userId, "create");
+    return c.json((await memberViews(d, me.orgId)).find((m) => m.userId === res.userId), 201);
   })
   .patch("/members/:id", requireManager("team"), async (c) => {
     const input = TeamMemberPatch.parse(await c.req.json());

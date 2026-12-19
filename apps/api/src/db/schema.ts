@@ -35,6 +35,8 @@ export const users = sqliteTable(
     startPage: text("start_page"),
     /** Client logins (role "client", docs/adr/0036): the Client whose metrics they see. Null for everyone else; a Client login whose Client was deleted can't sign in. */
     clientId: text("client_id").references((): AnySQLiteColumn => clients.id, { onDelete: "set null" }),
+    /** New chief setup (ONB5, docs/adr/0042): the Scribe record of a manager who was a Scribe. It stays active and linked. */
+    scribeRecordId: text("scribe_record_id"),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("users_email_uq").on(t.email), index("users_client_idx").on(t.clientId)],
@@ -176,6 +178,15 @@ export const scribes = sqliteTable(
     weeklyEmailOff: integer("weekly_email_off", { mode: "boolean" }).notNull().default(false),
     /** When the profile photo last changed (POR11); null = no photo. The image is in scribe_photos. */
     photoUpdatedAt: text("photo_updated_at"),
+    /** Emergency contact (TRU1, docs/adr/0042): the Scribe keeps it up to date in the portal. */
+    emergencyContactName: text("emergency_contact_name"),
+    emergencyContactPhone: text("emergency_contact_phone"),
+    /** When the Scribe last confirmed phone, personal email and emergency contact (TRU1); asked again after 6 months. */
+    detailsConfirmedAt: text("details_confirmed_at"),
+    /** Portal invite campaign (SEC2): when the last invite went out, how many, and when the portal first ran installed. */
+    portalInvitedAt: text("portal_invited_at"),
+    portalInviteCount: integer("portal_invite_count").notNull().default(0),
+    appInstalledAt: text("app_installed_at"),
     /**
      * I want more hours (SCR2, docs/adr/0049): set by the Scribe in the portal; null = off.
      * from/until bound it (null = open-ended); maxExtraHours is extra hours a week they'd take.
@@ -536,7 +547,7 @@ export const emailOutbox = sqliteTable(
     id: id(),
     orgId: orgId(),
     kind: text("kind", {
-      enum: ["manual", "provider_notice", "shift_reminder", "booking_invite", "pickup_email", "open_shift_digest", "segment_message", "provider_preview", "clinic_notice", "notification", "briefing", "leadership_report", "provider_pulse", "scribe_intro", "weekly_schedule", "scribe_shift_email", "rule_email"],
+      enum: ["manual", "provider_notice", "shift_reminder", "booking_invite", "pickup_email", "open_shift_digest", "segment_message", "provider_preview", "clinic_notice", "notification", "briefing", "leadership_report", "provider_pulse", "scribe_intro", "weekly_schedule", "scribe_shift_email", "rule_email", "portal_invite", "welcome"],
     }).notNull(),
     toEmail: text("to_email").notNull(),
     toName: text("to_name"),
@@ -2565,6 +2576,42 @@ export const emailRuleQueue = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [index("email_rule_queue_due_idx").on(t.dueAt), uniqueIndex("email_rule_queue_once").on(t.ruleId, t.shiftId, t.trigger, t.dueAt)],
+);
+
+/**
+ * New hire in one step (ONB3) and New chief setup (ONB5), docs/adr/0042: one row per run, with each
+ * step's outcome so a failed step can be retried on its own. `input` keeps what the form sent.
+ */
+export const onboardingRuns = sqliteTable(
+  "onboarding_runs",
+  {
+    id: id(),
+    orgId: orgId(),
+    kind: text("kind", { enum: ["new_hire", "new_chief"] }).notNull(),
+    /** The Scribe (new_hire) or the manager's user (new_chief). */
+    subjectId: text("subject_id").notNull(),
+    subjectName: text("subject_name").notNull(),
+    input: text("input", { mode: "json" }).$type<Record<string, unknown>>().notNull(),
+    steps: text("steps", { mode: "json" }).$type<Record<string, unknown>[]>().notNull(),
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: text("updated_at"),
+  },
+  (t) => [index("onboarding_runs_org_idx").on(t.orgId, t.createdAt)],
+);
+
+/** First-week checklist (ONB4): one per new Scribe, shown in the portal until every item is ticked. */
+export const firstWeekChecklists = sqliteTable(
+  "first_week_checklists",
+  {
+    scribeId: text("scribe_id").primaryKey().references(() => scribes.id, { onDelete: "cascade" }),
+    orgId: orgId(),
+    /** Item key → when it was ticked (by the Scribe, or by Roster when it could tell). */
+    ticks: text("ticks", { mode: "json" }).$type<Record<string, string>>().notNull().default({}),
+    startedAt: createdAt(),
+    completedAt: text("completed_at"),
+  },
+  (t) => [index("first_week_org_idx").on(t.orgId)],
 );
 
 /**

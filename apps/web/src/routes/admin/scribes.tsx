@@ -11,7 +11,7 @@
  */
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Users } from "lucide-react";
+import { Plus, UserPlus, Users } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { canSetScribeDivision, type DirectoryScribe } from "@scribe-ops/shared";
 import { PageHeader } from "@/components/placeholder-page";
@@ -40,6 +40,7 @@ import { LdaBadge } from "@/features/directory/lda";
 import { ContactButtons, FilterChip, InlineEdit, SavedViewsBar, SiteChips, useIsPhone, useIsWide, useSavedViews, type SavedView } from "@/features/directory/people-ui";
 import { ExportColumnsButton } from "@/features/directory/export-columns";
 import { AddScribeDialog, ScribeEditor, type EditorSection } from "@/features/directory/scribe-editor";
+import { NewHireDialog } from "@/features/onboarding/new-hire-dialog";
 import { SearchInput, daysUntil, errorMessage, todayLocal, useSites } from "@/features/directory/shared";
 import { NotInSheetBadge, SheetButton, useSheetFlags } from "@/features/sheets/shared";
 import { useDivisions } from "@/features/team/team-settings";
@@ -91,6 +92,8 @@ export function ScribesPage() {
   // DIR9: "Complete profile" links open the editor at the section that holds the missing field.
   const [section] = useState(() => (["details", "work", "training", "flags"].includes(params.get("section") ?? "") ? (params.get("section") as EditorSection) : undefined));
   const [adding, setAdding] = useState(false);
+  // ONB3: the one-step new hire form (docs/adr/0042).
+  const [hiring, setHiring] = useState(false);
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   useUrlSelection((id) => setEditing(id));
 
@@ -304,6 +307,11 @@ export function ScribesPage() {
             />
             {canAdd && <SheetButton />}
             {canAdd && (
+              <Button variant="outline" onClick={() => setHiring(true)}>
+                <UserPlus /> Add new hire
+              </Button>
+            )}
+            {canAdd && (
               <Button className="max-md:hidden" onClick={() => setAdding(true)}>
                 <Plus /> Add scribe
               </Button>
@@ -419,6 +427,7 @@ export function ScribesPage() {
       {canAdd && (
         <>
           <Fab label="Add scribe" onClick={() => setAdding(true)} />
+          <NewHireDialog open={hiring} onOpenChange={setHiring} />
           <AddScribeDialog
             open={adding}
             onOpenChange={setAdding}

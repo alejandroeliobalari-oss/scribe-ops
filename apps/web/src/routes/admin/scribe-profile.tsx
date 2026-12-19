@@ -29,6 +29,7 @@ import { errorMessage, formatDate, formatDateTime, todayLocal } from "@/features
 import { ScribePeoplePanel } from "@/features/people/scribe-panel";
 import { useChangeRequests, useScribeProfile } from "@/features/scribe-profiles/api";
 import { ChangeRequestCard } from "@/features/scribe-profiles/change-requests";
+import { OnboardingSection } from "@/features/onboarding/profile-panel";
 import { CoachingSection, QualitySection, TrainingSection } from "@/features/talent/profile-sections";
 import { ShoutOutsSection } from "@/features/portal-round3/manager";
 
@@ -232,6 +233,8 @@ function Profile({ p }: { p: ScribeProfileView }) {
       </div>
 
       <ScribePeoplePanel scribeId={p.id} />
+
+      <OnboardingSection scribeId={p.id} />
 
       <div className="grid items-start gap-group lg:grid-cols-2">
         <QualitySection scribeId={p.id} />

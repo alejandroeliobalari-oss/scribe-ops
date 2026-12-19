@@ -70,6 +70,22 @@ _Avoid_: Preceptor, mentor
 The trainer's checklist after a Training Shift: what the trainee did on their own. Enough full sign-offs suggest a Solo From date.
 _Avoid_: Evaluation, grading
 
+**New Hire**:
+Adding a Scribe with one form that also sets their Home Division and sites to train at, books Training Shifts, sends the Booking Link and the welcome email, and starts the First-week Checklist. Each step shows done or failed, with Try again.
+_Avoid_: Onboarding wizard, intake
+
+**First-week Checklist**:
+Six things a new Scribe does in their first week (Roster on their phone, notifications, phone number, handbook, training shifts, meet their chief), shown in the portal until all are ticked.
+_Avoid_: Onboarding tasks, to-do list
+
+**Portal Invite**:
+The email that tells a Scribe where and how to sign in to the portal. People > Invites sends it to many at once and follows who signed in.
+_Avoid_: Activation email, registration
+
+**Details Check**:
+Every 6 months the portal asks a Scribe to confirm their phone, personal email and Emergency Contact.
+_Avoid_: Profile audit, verification
+
 **Coaching Goal**:
 A goal a manager sets with a Scribe, with a follow-up date and an outcome (met or dropped).
 _Avoid_: PIP, action item

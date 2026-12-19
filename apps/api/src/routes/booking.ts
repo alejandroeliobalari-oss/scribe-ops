@@ -84,6 +84,48 @@ async function freeSlots(env: Bindings, orgId: string) {
 const live = (env: Bindings, ctx: { waitUntil(p: Promise<unknown>): void }, orgId: string, id: string, op: "create" | "update") =>
   ctx.waitUntil(emitLive(env, orgId, { entity: "intro_meeting", id, op }));
 
+/**
+ * Creates a Booking Link for a Scribe and, with sendEmail, emails it to their personal email.
+ * Replaces any unbooked link for that Scribe. Also used by New hire in one step (onboarding/service.ts).
+ */
+export async function createBookingLink(
+  env: Bindings,
+  orgId: string,
+  scribe: typeof schema.scribes.$inferSelect,
+  actor: { userId: string; name: string },
+  sendEmail: boolean,
+): Promise<{ id: string; bookingUrl: string; email: CreateBookingLinkResult["email"] }> {
+  const d = db(env.DB);
+  await d.update(m).set({ status: "cancelled", bookingTokenHash: null }).where(and(eq(m.orgId, orgId), eq(m.scribeId, scribe.id), eq(m.status, "link_sent")));
+  const token = newToken();
+  const id = newId("mtg");
+  await d.insert(m).values({ id, orgId, scribeId: scribe.id, status: "link_sent", bookingTokenHash: await sha256Hex(token) });
+  const bookingUrl = `${env.APP_URL}/book/${token}`;
+
+  let email: CreateBookingLinkResult["email"] = { status: "skipped", composeUrl: null, error: null };
+  if (sendEmail) {
+    if (!scribe.personalEmail) {
+      email = { status: "skipped", composeUrl: null, error: "No personal email on file. Copy the link and send it yourself." };
+    } else {
+      const tpl = await getSystemTemplate(env, orgId, "booking_invite");
+      const values = { ...scribeValues(scribe), "booking.link": bookingUrl, "admin.name": actor.name };
+      const res = await deliver(env, {
+        orgId,
+        kind: "booking_invite",
+        to: scribe.personalEmail,
+        toName: scribe.name,
+        subject: renderTemplate(tpl.subject, values).text,
+        body: renderTemplate(tpl.body, values).text,
+        templateId: tpl.id,
+        subjectId: id,
+        sentBy: actor.userId,
+      });
+      email = { status: res.status, composeUrl: res.status === "sent" ? null : res.composeUrl, error: res.error };
+    }
+  }
+  return { id, bookingUrl, email };
+}
+
 export const bookingRoutes = new Hono<AppEnv>()
   // ---- Admin -----------------------------------------------------------
   .get("/", requireManager("edit_directory"), async (c) => c.json(await listMeetings(c.env, c.var.user.orgId)))
@@ -91,37 +133,9 @@ export const bookingRoutes = new Hono<AppEnv>()
   .post("/", requireManager("edit_directory"), async (c) => {
     const { scribeId, sendEmail } = z.object({ scribeId: z.string().min(1), sendEmail: z.boolean().default(true) }).parse(await c.req.json());
     const orgId = c.var.user.orgId;
-    const d = db(c.env.DB);
-    const scribe = await d.select().from(schema.scribes).where(and(eq(schema.scribes.id, scribeId), eq(schema.scribes.orgId, orgId))).get();
+    const scribe = await db(c.env.DB).select().from(schema.scribes).where(and(eq(schema.scribes.id, scribeId), eq(schema.scribes.orgId, orgId))).get();
     if (!scribe) return c.json({ error: "not_found" }, 404);
-
-    await d.update(m).set({ status: "cancelled", bookingTokenHash: null }).where(and(eq(m.orgId, orgId), eq(m.scribeId, scribeId), eq(m.status, "link_sent")));
-    const token = newToken();
-    const id = newId("mtg");
-    await d.insert(m).values({ id, orgId, scribeId, status: "link_sent", bookingTokenHash: await sha256Hex(token) });
-    const bookingUrl = `${c.env.APP_URL}/book/${token}`;
-
-    let email: CreateBookingLinkResult["email"] = { status: "skipped", composeUrl: null, error: null };
-    if (sendEmail) {
-      if (!scribe.personalEmail) {
-        email = { status: "skipped", composeUrl: null, error: "No personal email on file. Copy the link and send it yourself." };
-      } else {
-        const tpl = await getSystemTemplate(c.env, orgId, "booking_invite");
-        const values = { ...scribeValues(scribe), "booking.link": bookingUrl, "admin.name": c.var.user.name };
-        const res = await deliver(c.env, {
-          orgId,
-          kind: "booking_invite",
-          to: scribe.personalEmail,
-          toName: scribe.name,
-          subject: renderTemplate(tpl.subject, values).text,
-          body: renderTemplate(tpl.body, values).text,
-          templateId: tpl.id,
-          subjectId: id,
-          sentBy: c.var.user.userId,
-        });
-        email = { status: res.status, composeUrl: res.status === "sent" ? null : res.composeUrl, error: res.error };
-      }
-    }
+    const { id, bookingUrl, email } = await createBookingLink(c.env, orgId, scribe, { userId: c.var.user.userId, name: c.var.user.name }, sendEmail);
     live(c.env, c.executionCtx, orgId, id, "create");
     const [meeting] = await listMeetings(c.env, orgId, id);
     const body: CreateBookingLinkResult = { meeting: meeting!, bookingUrl, email };

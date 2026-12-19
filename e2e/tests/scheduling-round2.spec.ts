@@ -128,5 +128,8 @@ test("Calendar on a phone @phone", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("button", { name: /^Actions for / }).first()).toBeVisible();
   await shot(page, "calendar-phone");
+  // Late in the week the phone list scrolls to today, which can leave the setup card's close button
+  // just above the screen; axe's target-size check can't measure a button it can't see, so check from the top.
+  await page.evaluate(() => window.scrollTo(0, 0));
   await expectAccessible(page);
 });
