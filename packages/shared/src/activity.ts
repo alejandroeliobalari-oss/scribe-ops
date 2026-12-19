@@ -246,6 +246,9 @@ export const NOTIFICATION_KINDS = [
   "tomorrow_risks",
   /** Confirm your shifts for the coming days (SEC3). To the Scribe. */
   "confirm_shifts",
+  // Notifications and follow-up, ideas round three (WS3, docs/adr/0044)
+  /** A Task, approval or change request this manager snoozed is back (EVE9). */
+  "snooze_ended",
 ] as const;
 export const NotificationKind = z.enum(NOTIFICATION_KINDS);
 export type NotificationKind = z.infer<typeof NotificationKind>;

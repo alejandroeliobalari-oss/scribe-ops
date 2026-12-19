@@ -59,6 +59,7 @@ const PortalSchedulePage = lazy(() => import("@/portal/schedule").then((m) => ({
 const PortalMePage = lazy(() => import("@/portal/me").then((m) => ({ default: m.MePage })));
 const PortalLibraryPage = lazy(() => import("@/portal/library").then((m) => ({ default: m.LibraryPage })));
 const PortalLibraryDocPage = lazy(() => import("@/portal/library").then((m) => ({ default: m.LibraryDocPage })));
+const PortalNotificationsPage = lazy(() => import("@/portal/notifications").then((m) => ({ default: m.PortalNotificationsPage })));
 const PortalInstallPage = lazy(() => import("@/portal/install").then((m) => ({ default: m.InstallPage })));
 const PortalPickupPage = lazy(() => import("@/portal/pickup").then((m) => ({ default: m.PickupPage })));
 const ChatPage = lazy(() => import("@/features/chat/chat-page").then((m) => ({ default: m.ChatPage })));
@@ -181,6 +182,7 @@ function AppRoutes() {
                   <Route path="chat/:channelId" element={<ChatPage variant="portal" />} />
                   <Route path="scribes" element={<PortalDirectoryPage />} />
                   <Route path="install" element={<PortalInstallPage />} />
+                  <Route path="notifications" element={<PortalNotificationsPage />} />
                   <Route path="library" element={<PortalLibraryPage />} />
                   <Route path="library/:id" element={<PortalLibraryDocPage />} />
                   <Route path="*" element={<Navigate to="/" replace />} />

@@ -4,6 +4,7 @@
  *   GET  /data                  data health check (LIV2)
  *   GET  /jobs                  job heartbeat (OPS1)
  *   GET  /usage                 free-plan limits watch (OPS2)
+ *   GET  /feature-usage         which pages each role opens, last 30 days (TRU2, docs/adr/0044)
  *   GET  /settings-history      settings history (ADM4)
  *   POST /settings-history/:id/revert
  *   GET  /access-review         this quarter's access review (ADM2)
@@ -25,6 +26,7 @@ import { revertChange, settingsHistory } from "../admin/settings-history";
 import { accessReviewView, decideAccess } from "../admin/access-review";
 import { previewHandover, recentHandovers, runHandover } from "../admin/handover";
 import type { AppEnv } from "../env";
+import { featureUsage } from "../follow-up/usage";
 
 const today = () => dateIn(new Date());
 const REVERT_ERRORS = {
@@ -37,6 +39,7 @@ export const adminHealthRoutes = new Hono<AppEnv>()
   .get("/data", requireManager("settings"), async (c) => c.json(await dataHealth(c.env, c.var.user.orgId, today())))
   .get("/jobs", requireManager("settings"), async (c) => c.json(await jobViews(c.env)))
   .get("/usage", requireManager("settings"), async (c) => c.json(await usageView(c.env, c.var.user.orgId)))
+  .get("/feature-usage", requireManager("settings"), async (c) => c.json(await featureUsage(c.env, c.var.user.orgId)))
   .get("/settings-history", requireManager("settings"), async (c) => c.json(await settingsHistory(c.env, c.var.user.orgId)))
   .post("/settings-history/:id/revert", requireManager("settings"), async (c) => {
     const r = await revertChange(c.env, c.var.user, c.req.param("id"));

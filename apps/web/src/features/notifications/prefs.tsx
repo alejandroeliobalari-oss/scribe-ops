@@ -1,15 +1,22 @@
 /**
- * "Notification settings", for every user (managers and Scribes), opened from the bell.
- * Phone notifications for this device, email, opt-in texts (Ale, 2026-12-17: urgent shifts can
- * come at any hour, so texts are off until each person turns them on), and kinds to keep in the bell only.
+ * My notifications (EVE8, docs/adr/0044), for every user (managers and Scribes): Settings > You for
+ * managers, /notifications in the portal, and the bell's settings button. Phone notifications for
+ * this device, email (one at a time or one a day), opt-in texts (Ale, 2026-12-17: urgent shifts can
+ * come at any hour, so texts are off until each person turns them on), quiet hours, and one table
+ * with a phone, email and text switch for every kind. Urgent kinds can't be fully switched off.
  */
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BellRing, Mail, MessageSquareText, Smartphone } from "lucide-react";
+import { BellRing, Lock, Mail, MessageSquareText, Moon, Smartphone } from "lucide-react";
 import {
+  isLockedKind,
   MANAGER_KINDS,
+  NO_CHANNELS_OFF,
+  NOTIFICATION_GROUPS,
+  NOTIFICATION_KIND_GROUP,
   NOTIFICATION_KIND_LABELS,
   SCRIBE_KINDS,
+  type ChannelOff,
   type NotificationKind,
   type NotificationPrefs,
   type NotificationPrefsView,
@@ -19,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/toast";
 import { ApiError, get, post, api } from "@/lib/api";
@@ -34,18 +42,133 @@ const PUSH_HELP: Record<PushState, string> = {
   on: "This device gets notifications even when Roster is closed.",
 };
 
-export function NotificationPrefsPanel() {
+type Draft = NotificationPrefs & { off: ChannelOff };
+
+/** Older settings kept a "muted" list (off everywhere): fold it into the per-channel switches. */
+function toDraft(v: NotificationPrefsView): Draft {
+  const off = v.off ?? NO_CHANNELS_OFF;
+  const merge = (list: NotificationKind[]) => [...new Set([...list, ...v.muted])];
+  return {
+    push: v.push,
+    email: v.email,
+    sms: v.sms,
+    muted: [],
+    smsPhone: v.smsPhone ?? "",
+    off: { push: merge(off.push), email: merge(off.email), sms: merge(off.sms) },
+    quietStart: v.quietStart ?? null,
+    quietEnd: v.quietEnd ?? null,
+    digest: !!v.digest,
+  };
+}
+
+function fromDraft(d: Draft): NotificationPrefs {
+  return { ...d, muted: [], smsPhone: d.smsPhone?.trim() || null };
+}
+
+const CHANNELS = [
+  { key: "push", label: "Phone", icon: Smartphone },
+  { key: "email", label: "Email", icon: Mail },
+  { key: "sms", label: "Text", icon: MessageSquareText },
+] as const;
+
+/** Every kind with a phone, email and text switch, grouped (EVE8). */
+function KindsTable({ kinds, draft, onChange, smsOn }: { kinds: NotificationKind[]; draft: Draft; onChange: (off: ChannelOff) => void; smsOn: boolean }) {
+  const groups = NOTIFICATION_GROUPS.map((g) => ({ g, items: kinds.filter((k) => NOTIFICATION_KIND_GROUP[k] === g) })).filter((x) => x.items.length);
+  const toggle = (ch: keyof ChannelOff, k: NotificationKind) => {
+    const list = draft.off[ch];
+    onChange({ ...draft.off, [ch]: list.includes(k) ? list.filter((x) => x !== k) : [...list, k] });
+  };
+  // Every box can be set ahead (they apply once a device, email or texts are on), except texts the team hasn't turned on.
+  const enabled = { push: true, email: true, sms: smsOn };
+  const allOn = (ch: keyof ChannelOff) => kinds.every((k) => !draft.off[ch].includes(k));
+  const setAll = (ch: keyof ChannelOff, on: boolean) => onChange({ ...draft.off, [ch]: on ? [] : kinds.filter((k) => !(ch === "push" && isLockedKind(k))) });
+  return (
+    <section className="space-y-2" aria-labelledby="np-kinds">
+      <h3 id="np-kinds" className="text-title-card font-semibold">What reaches you where</h3>
+      <p className="text-muted-foreground text-xs">
+        Untick a box to keep that kind in the bell only on that channel. Texts are only ever sent for urgent ones.{" "}
+        <Lock className="inline size-3" aria-hidden /> Always on: urgent, so they can't be switched off on your phone.
+      </p>
+      <Table className="text-sm">
+        <TableHeader>
+          <TableRow>
+            <TableHead>Notification</TableHead>
+            {CHANNELS.map((c) => (
+              <TableHead key={c.key} className="w-14 text-center">
+                <span className="flex flex-col items-center gap-0.5">
+                  <c.icon className="size-4" aria-hidden />
+                  <span className="text-xs">{c.label}</span>
+                </span>
+              </TableHead>
+            ))}
+          </TableRow>
+          <TableRow>
+            <TableCell className="text-muted-foreground text-xs">All of them</TableCell>
+            {CHANNELS.map((c) => (
+              <TableCell key={c.key} className="text-center">
+                <Checkbox
+                  aria-label={`${c.label}: all`}
+                  checked={allOn(c.key)}
+                  disabled={!enabled[c.key]}
+                  onChange={(e) => setAll(c.key, e.target.checked)}
+                />
+              </TableCell>
+            ))}
+          </TableRow>
+        </TableHeader>
+        {groups.map(({ g, items }) => (
+          <TableBody key={g}>
+            <TableRow>
+              <TableHead colSpan={4} scope="colgroup" className="bg-muted/50 h-8 text-xs font-semibold">
+                {g}
+              </TableHead>
+            </TableRow>
+            {items.map((k) => {
+              const locked = isLockedKind(k);
+              const label = NOTIFICATION_KIND_LABELS[k] ?? k;
+              return (
+                <TableRow key={k}>
+                  <TableCell className="whitespace-normal">
+                    {label}
+                    {locked && (
+                      <span className="text-muted-foreground ml-1 inline-flex items-center gap-0.5 text-xs">
+                        <Lock className="size-3" aria-hidden /> Always on
+                      </span>
+                    )}
+                  </TableCell>
+                  {CHANNELS.map((c) => {
+                    const lockedOn = locked && c.key === "push";
+                    return (
+                      <TableCell key={c.key} className="text-center">
+                        <Checkbox
+                          aria-label={`${label}: ${c.label}`}
+                          checked={lockedOn || !draft.off[c.key].includes(k)}
+                          disabled={lockedOn || !enabled[c.key]}
+                          onChange={() => toggle(c.key, k)}
+                        />
+                      </TableCell>
+                    );
+                  })}
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        ))}
+      </Table>
+    </section>
+  );
+}
+
+/** `embedded`: on a page (Settings > You, the portal), not in the bell's dialog. */
+export function NotificationPrefsPanel({ embedded = false }: { embedded?: boolean }) {
   const me = useMe();
   const toast = useToast();
   const qc = useQueryClient();
   const prefs = useQuery({ queryKey: ["notification", "prefs"], queryFn: () => get<NotificationPrefsView>("/api/notifications/prefs") });
   const device = useQuery({ queryKey: ["notification", "push-state"], queryFn: pushState });
-  const [draft, setDraft] = useState<NotificationPrefs | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
   useEffect(() => {
-    if (prefs.data && !draft) {
-      const { push, email, sms, muted, smsPhone } = prefs.data;
-      setDraft({ push, email, sms, muted, smsPhone: smsPhone ?? "" });
-    }
+    if (prefs.data && !draft) setDraft(toDraft(prefs.data));
   }, [prefs.data, draft]);
 
   const save = useMutation({
@@ -74,17 +197,19 @@ export function NotificationPrefsPanel() {
   if (!draft || !prefs.data) return <p className="text-sm">Loading…</p>;
   const view = prefs.data;
   const kinds = me.role === "scribe" ? SCRIBE_KINDS : MANAGER_KINDS;
-  const set = (p: Partial<NotificationPrefs>) => setDraft({ ...draft, ...p });
-  const muted = new Set(draft.muted);
-  const toggleKind = (k: NotificationKind) => set({ muted: muted.has(k) ? draft.muted.filter((x) => x !== k) : [...draft.muted, k] });
+  const set = (p: Partial<Draft>) => setDraft({ ...draft, ...p });
   const state = device.data ?? "off";
+  const quietOn = !!draft.quietStart && !!draft.quietEnd;
 
   return (
     <div className="space-y-5">
-      <DialogHeader>
-        <DialogTitle>Notification settings</DialogTitle>
-        <DialogDescription>Everything always shows under the bell. Choose where else you hear about it.</DialogDescription>
-      </DialogHeader>
+      {!embedded && (
+        <DialogHeader>
+          <DialogTitle>My notifications</DialogTitle>
+          <DialogDescription>Everything always shows under the bell. Choose where else you hear about it.</DialogDescription>
+        </DialogHeader>
+      )}
+      {embedded && <p className="text-sm">Everything always shows under the bell. Choose where else you hear about it.</p>}
 
       <section className="space-y-2" aria-labelledby="np-device">
         <div className="flex items-start gap-stack">
@@ -122,6 +247,42 @@ export function NotificationPrefsPanel() {
           <p className="text-sm">{view.emailTo ? `To ${view.emailTo}.` : "No email on file."}</p>
         </div>
         <Switch checked={draft.email} onCheckedChange={(v) => set({ email: v })} disabled={!view.emailTo} aria-labelledby="np-email" />
+      </section>
+      {draft.email && (
+        <label className="-mt-3 flex items-start gap-stack pl-7 text-sm">
+          <Checkbox checked={!!draft.digest} onChange={(e) => set({ digest: e.target.checked })} />
+          <span>
+            One email a day instead, at 7 AM
+            <span className="text-muted-foreground block text-xs">Urgent ones still come right away.</span>
+          </span>
+        </label>
+      )}
+
+      <section className="space-y-2" aria-labelledby="np-quiet">
+        <div className="flex items-start gap-stack">
+          <Moon className="text-muted-foreground mt-0.5 size-4 shrink-0" />
+          <div className="min-w-0 flex-1">
+            <h3 id="np-quiet" className="text-title-card font-semibold">Quiet hours</h3>
+            <p className="text-sm">Phone notifications wait until quiet hours end. Urgent ones still come through. Eastern time.</p>
+          </div>
+          <Switch
+            checked={quietOn}
+            onCheckedChange={(v) => set(v ? { quietStart: draft.quietStart || "22:00", quietEnd: draft.quietEnd || "07:00" } : { quietStart: null, quietEnd: null })}
+            aria-labelledby="np-quiet"
+          />
+        </div>
+        {quietOn && (
+          <div className="flex flex-wrap items-end gap-stack pl-7">
+            <label className="space-y-1 text-sm">
+              <span className="block">Quiet from</span>
+              <Input type="time" value={draft.quietStart ?? ""} onChange={(e) => set({ quietStart: e.target.value || null })} className="w-32" />
+            </label>
+            <label className="space-y-1 text-sm">
+              <span className="block">Until</span>
+              <Input type="time" value={draft.quietEnd ?? ""} onChange={(e) => set({ quietEnd: e.target.value || null })} className="w-32" />
+            </label>
+          </div>
+        )}
       </section>
 
       <section className="space-y-2" aria-labelledby="np-sms">
@@ -163,17 +324,7 @@ export function NotificationPrefsPanel() {
         )}
       </section>
 
-      <section className="space-y-2" aria-labelledby="np-kinds">
-        <h3 id="np-kinds" className="text-title-card font-semibold">What to send beyond the bell</h3>
-        <div className="grid gap-inner sm:grid-cols-2">
-          {kinds.map((k) => (
-            <label key={k} className="flex items-center gap-stack text-sm">
-              <Checkbox checked={!muted.has(k)} onChange={() => toggleKind(k)} />
-              {NOTIFICATION_KIND_LABELS[k] ?? k}
-            </label>
-          ))}
-        </div>
-      </section>
+      <KindsTable kinds={kinds} draft={draft} onChange={(off) => set({ off })} smsOn={view.smsAvailable} />
 
       {save.isError && (
         <Alert variant="destructive">
@@ -181,8 +332,8 @@ export function NotificationPrefsPanel() {
         </Alert>
       )}
       <div className="flex justify-end">
-        <Button onClick={() => save.mutate({ ...draft, smsPhone: draft.smsPhone?.trim() || null })} disabled={save.isPending}>
-          Save
+        <Button onClick={() => save.mutate(fromDraft(draft))} disabled={save.isPending}>
+          Save notifications
         </Button>
       </div>
     </div>

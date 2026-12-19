@@ -24,6 +24,7 @@ CREATE TABLE `chief_backups` (
 	FOREIGN KEY (`backup_user_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
+CREATE INDEX `chief_backups_backup_idx` ON `chief_backups` (`backup_user_id`);--> statement-breakpoint
 CREATE TABLE `chief_ops_settings` (
 	`org_id` text PRIMARY KEY NOT NULL,
 	`office_start` text DEFAULT '08:00' NOT NULL,
@@ -78,5 +79,4 @@ CREATE TABLE `shift_confirmations` (
 	FOREIGN KEY (`scribe_id`) REFERENCES `scribes`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
-CREATE INDEX `shift_confirmations_scribe_idx` ON `shift_confirmations` (`scribe_id`);--> statement-breakpoint
-CREATE INDEX `chief_backups_backup_idx` ON `chief_backups` (`backup_user_id`);
+CREATE INDEX `shift_confirmations_scribe_idx` ON `shift_confirmations` (`scribe_id`);
