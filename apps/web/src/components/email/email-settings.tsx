@@ -243,6 +243,8 @@ const KIND_LABEL: Record<OutboxEmail["kind"], string> = {
   pickup_email: "Pickup email",
   scribe_shift_email: "Shift change email",
   rule_email: "Email rule",
+  portal_invite: "Portal invite",
+  welcome: "Welcome email",
   segment_message: "Message to scribes",
   provider_pulse: "Provider pulse",
   scribe_intro: "Scribe intro to a provider",

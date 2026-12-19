@@ -28,6 +28,7 @@ import { messageRoutes, myNoticeRoutes } from "./routes/messages";
 import { shiftCommentRoutes } from "./routes/shift-comments";
 import { chatRoutes } from "./routes/chat";
 import { portalRoutes } from "./routes/portal";
+import { onboardingRoutes, portalOnboardingRoutes } from "./routes/onboarding";
 import { teamRoutes } from "./routes/team";
 import { activityRoutes } from "./routes/activity";
 import { notificationRoutes } from "./routes/notifications";
@@ -158,8 +159,10 @@ const api = new Hono<AppEnv>()
   .route("/portal/training", portalTrainingRoutes)
   // Scribe portal round two (workstream 3, docs/adr/0027)
   .route("/portal/hub", portalHubRoutes)
+  .route("/portal/onboarding", portalOnboardingRoutes)
   .route("/portal", portalRoutes)
   .route("/team", teamRoutes)
+  .route("/onboarding", onboardingRoutes)
   .route("/activity", activityRoutes)
   .route("/notifications", notificationRoutes)
   .route("/time-off", timeOffRoutes)
