@@ -36,6 +36,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMe } from "@/lib/auth";
 import { fmtDay, fmtShiftWhen, intlLocale, useLocale, useT } from "@/lib/i18n";
+import { ChatListFilter, useChatListFilter } from "./list-filter";
 import { useDraft } from "@/lib/drafts";
 import { patientInfoMessage } from "@/lib/patient-info";
 import { useDocumentTitle } from "@/lib/use-document-title";
@@ -143,10 +144,12 @@ function ChannelList({ variant, activeId }: { variant: Variant; activeId?: strin
   const manager = me.role !== "scribe";
   // CHT2: chats with something new come first, newest first; the rest keep their usual order.
   const all = channels.data ?? [];
-  const unread = all
+  // B4: the Find box and All / Unread chips narrow the list (list-filter.tsx).
+  const filter = useChatListFilter(all);
+  const unread = filter.shown
     .filter((c) => c.unread > 0 && !c.muted)
     .sort((a, b) => (b.lastMessage?.at ?? "").localeCompare(a.lastMessage?.at ?? ""));
-  const rest = all.filter((c) => !unread.includes(c));
+  const rest = filter.shown.filter((c) => !unread.includes(c));
   return (
     <div className="space-y-3 min-[600px]:flex min-[600px]:min-h-0 min-[600px]:flex-1 min-[600px]:flex-col min-[600px]:space-y-0 min-[600px]:gap-stack">
       <div className="flex flex-wrap items-center justify-between gap-stack">
@@ -165,6 +168,7 @@ function ChannelList({ variant, activeId }: { variant: Variant; activeId?: strin
           </Button>
         </div>
       </div>
+      {all.length > 0 && <ChatListFilter {...filter} />}
       <nav aria-label={t("Conversations")} className="bg-card -mx-4 border-y sm:mx-0 sm:rounded-card sm:border min-[600px]:min-h-0 min-[600px]:flex-1 min-[600px]:overflow-y-auto">
         {channels.isPending && (
           <div className="space-y-2 p-3">
@@ -174,9 +178,10 @@ function ChannelList({ variant, activeId }: { variant: Variant; activeId?: strin
           </div>
         )}
         {channels.isError && <QueryError message={t("Couldn't load chat.")} onRetry={() => channels.refetch()} />}
+        {filter.narrowed && filter.shown.length === 0 && <p className="text-muted-foreground px-4 py-6 text-center text-sm">{t("No chats match.")}</p>}
         {unread.length > 0 && (
           <>
-            <SectionLabel>{t("Unread")}</SectionLabel>
+            {filter.filter !== "unread" && <SectionLabel>{t("Unread")}</SectionLabel>}
             <ul className="divide-y border-b">
               {unread.map((c) => (
                 <ChannelRow key={c.id} c={c} active={c.id === activeId} />
