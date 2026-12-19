@@ -23,6 +23,11 @@ export interface NavItem {
   flag?: FeatureFlagKey;
   /** A count of things waiting, shown as a badge (NAV3). */
   count?: NavCount;
+  /** The menu's name for the whole entry when it differs from this page's own name (EVE1). */
+  menuLabel?: string;
+  menuShort?: string;
+  /** Other pages under this menu entry (EVE1). Only on menu entries, one level deep. */
+  sections?: NavItem[];
 }
 
 export interface NavGroup {
@@ -32,68 +37,95 @@ export interface NavGroup {
 }
 
 /**
- * Admin sidebar, grouped by the job each page does (NAV4): the daily work first, then time,
- * people, outreach and reports. Each workstream owns the page component for its routes.
+ * Admin menu (EVE1, docs/adr/0050): one entry per job, 16 instead of 31 (plus Settings). Pages that do the same
+ * job sit under one entry as `sections`: the entry goes to its own page, and every page of the
+ * entry shows a row of links to the others (MenuSections in the shell). Every address stays the
+ * same, so links, pins, phone tabs and start pages people already saved keep working.
  */
 export const ADMIN_NAV_GROUPS: NavGroup[] = [
   {
     items: [
       // Today (MET1, docs/adr/0031): what needs a manager today.
       { id: "today", to: "/today", label: "Today", icon: Sun },
-      { id: "calendar", to: "/", label: "Calendar", icon: CalendarDays },
-      { id: "open-shifts", to: "/open-shifts", label: "Open shifts", short: "Open", icon: Megaphone },
-      { id: "coverage", to: "/coverage", label: "Coverage", icon: LifeBuoy, count: "coverage" },
-      { id: "approvals", to: "/approvals", label: "Approvals", short: "Approve", icon: BadgeCheck, count: "approvals" },
+      {
+        id: "calendar", to: "/", label: "Calendar", icon: CalendarDays,
+        // CLV1 (W4): Regular schedules is its own page at the Calendar's address.
+        sections: [{ id: "patterns", to: "/?tab=patterns", label: "Regular schedules", short: "Regular", icon: Repeat }],
+      },
+      {
+        id: "coverage", to: "/coverage", label: "Coverage", icon: LifeBuoy, count: "coverage",
+        // Open shifts and Coverage both fill shifts that need a scribe.
+        sections: [{ id: "open-shifts", to: "/open-shifts", label: "Open shifts", short: "Open", icon: Megaphone }],
+      },
+      {
+        id: "approvals", to: "/approvals", label: "Approvals", short: "Approve", icon: BadgeCheck, count: "approvals",
+        // Everything waiting for a manager's yes or no.
+        sections: [
+          { id: "review", to: "/review", label: "Suggested changes", short: "Suggested", icon: Inbox, permission: "edit_directory", count: "review" },
+          { id: "change-requests", to: "/change-requests", label: "Profile changes", short: "Profiles", icon: GitPullRequestArrow, flag: "scribe_profiles", count: "change_requests" },
+        ],
+      },
+      // Task rules stay a link on the Tasks page (it already has one).
       { id: "tasks", to: "/tasks", label: "Tasks", icon: CheckSquare },
-      { id: "review", to: "/review", label: "Suggested changes", short: "Suggested", icon: Inbox, permission: "edit_directory", count: "review" },
-    ],
-  },
-  {
-    label: "Schedules and time",
-    items: [
-      // CLV1 (W4): Regular schedules is its own page at the Calendar's address.
-      { id: "patterns", to: "/?tab=patterns", label: "Regular schedules", short: "Regular", icon: Repeat },
-      { id: "time-off", to: "/time-off", label: "Time off", icon: CalendarX },
-      { id: "time-cards", to: "/time-cards", label: "Time cards", icon: Clock, count: "time_cards" },
-      { id: "attendance", to: "/attendance", label: "Attendance", icon: Timer, flag: "attendance" },
+      {
+        id: "time-off", to: "/time-off", label: "Time off", menuLabel: "Time and attendance", menuShort: "Time", icon: CalendarX, count: "time_cards",
+        sections: [
+          { id: "time-cards", to: "/time-cards", label: "Time cards", icon: Clock, count: "time_cards" },
+          { id: "attendance", to: "/attendance", label: "Attendance", icon: Timer, flag: "attendance" },
+        ],
+      },
     ],
   },
   {
     label: "People and places",
     items: [
-      // PPL9 (W6): who leads what, read-only.
-      { id: "organization", to: "/organization", label: "Organization", short: "Org", icon: Network },
-      { id: "clients", to: "/clients", label: "Clients", icon: Hospital },
-      { id: "scribes", to: "/scribes", label: "Scribes", icon: Users },
-      { id: "change-requests", to: "/change-requests", label: "Profile changes", short: "Profiles", icon: GitPullRequestArrow, flag: "scribe_profiles", count: "change_requests" },
-      { id: "people", to: "/people", label: "Onboarding and people", short: "People", icon: UserCheck, flag: "people_tools" },
-      { id: "training", to: "/training", label: "Training", icon: GraduationCap, flag: "people_tools" },
+      {
+        id: "scribes", to: "/scribes", label: "Scribes", icon: Users,
+        // A scribe's whole life in Roster: hiring and onboarding, training, the intro meeting.
+        sections: [
+          { id: "people", to: "/people", label: "Onboarding and people", short: "People", icon: UserCheck, flag: "people_tools" },
+          { id: "training", to: "/training", label: "Training", icon: GraduationCap, flag: "people_tools" },
+          { id: "meetings", to: "/meetings", label: "Intro meetings", short: "Meetings", icon: CalendarClock, permission: "edit_directory" },
+        ],
+      },
       { id: "providers", to: "/providers", label: "Providers", icon: Stethoscope },
       { id: "sites", to: "/sites", label: "Sites", icon: Building2 },
-      { id: "sheets", to: "/sheets", label: "Sheets", icon: FileSpreadsheet, permission: "edit_directory" },
+      {
+        id: "clients", to: "/clients", label: "Clients", icon: Hospital,
+        // PPL9 (W6): who leads what, read-only; clients sit at its top.
+        sections: [{ id: "organization", to: "/organization", label: "Organization", short: "Org", icon: Network }],
+      },
     ],
   },
   {
-    label: "Outreach",
+    label: "Messages",
     items: [
       { id: "chat", to: "/chat", label: "Chat", icon: MessageCircle, flag: "chat" },
-      // CHT7: Messages is now Broadcasts (the address stays /messages).
-      { id: "messages", to: "/messages", label: "Broadcasts", icon: Radio },
-      { id: "meetings", to: "/meetings", label: "Meetings", icon: CalendarClock, permission: "edit_directory" },
-      { id: "templates", to: "/templates", label: "Automatic emails", short: "Emails", icon: Mail, permission: "settings" },
+      {
+        // CHT7: Messages is now Broadcasts (the address stays /messages).
+        id: "messages", to: "/messages", label: "Broadcasts", icon: Radio,
+        sections: [{ id: "templates", to: "/templates", label: "Automatic emails", short: "Emails", icon: Mail, permission: "settings" }],
+      },
       { id: "scribe-portal", to: "/scribe-portal", label: "Scribe portal", short: "Portal", icon: Smartphone },
     ],
   },
   {
     label: "Reports",
     items: [
-      { id: "metrics", to: "/metrics", label: "Metrics", icon: BarChart3 },
+      {
+        id: "metrics", to: "/metrics", label: "Metrics", icon: BarChart3,
+        sections: [{ id: "reports", to: "/reports", label: "Reports", icon: FileChartColumn }],
+      },
       // Senior Chief and leadership (docs/adr/0048): check-in packs, regular scribes, goals, end of day.
       { id: "leadership", to: "/leadership", label: "Leadership", short: "Lead", icon: Flag },
-      { id: "reports", to: "/reports", label: "Reports", icon: FileChartColumn },
-      { id: "activity", to: "/activity", label: "Activity", icon: History, permission: "team" },
-      { id: "system", to: "/system", label: "System health", short: "System", icon: HeartPulse, permission: "settings" },
-      { id: "import", to: "/import", label: "Import and export", short: "Data", icon: ArrowLeftRight, permission: "edit_directory" },
+      {
+        id: "system", to: "/system", label: "System health", menuLabel: "System and data", menuShort: "System", icon: HeartPulse, permission: "settings",
+        sections: [
+          { id: "activity", to: "/activity", label: "Activity", icon: History, permission: "team" },
+          { id: "import", to: "/import", label: "Import and export", short: "Data", icon: ArrowLeftRight, permission: "edit_directory" },
+          { id: "sheets", to: "/sheets", label: "Sheets", icon: FileSpreadsheet, permission: "edit_directory" },
+        ],
+      },
     ],
   },
 ];
@@ -104,16 +136,61 @@ export const ADMIN_SETTINGS: NavItem = { id: "settings", to: "/settings", label:
 export const DEFAULT_PHONE_TABS = ["today", "calendar", "open-shifts", "approvals"] as const;
 export const PHONE_TAB_COUNT = 4;
 
-/** The nav a manager with these permissions sees: items they can't use are left out, and empty groups too. */
+/** Menu entries that never move to "Less used" (EVE1): the daily work and Settings. */
+export const ALWAYS_SHOWN = new Set(["today", "calendar", "coverage", "approvals", "tasks", "settings"]);
+export const LESS_USED_LABEL = "Less used";
+
+/**
+ * The nav a manager with these permissions sees: pages they can't use are left out, and empty
+ * entries and groups too. When an entry's own page is out but one of its sections is in, the first
+ * section they can use leads the entry, under the entry's menu name.
+ */
 export function navFor(permissions: readonly Permission[], flags: Partial<Record<string, boolean>> = {}): { groups: NavGroup[]; settings: NavItem | null } {
   const ok = (i: NavItem) => permissions.includes(i.permission ?? "schedule") && (!i.flag || flags[i.flag] !== false);
-  const groups = ADMIN_NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter(ok) })).filter((g) => g.items.length);
+  const entry = (e: NavItem): NavItem | null => {
+    const sections = (e.sections ?? []).filter(ok);
+    if (ok(e)) return { ...e, sections };
+    const [first, ...rest] = sections;
+    if (!first) return null;
+    return { ...first, menuLabel: e.menuLabel ?? e.label, menuShort: e.menuShort ?? e.short, icon: e.icon, sections: rest };
+  };
+  const groups = ADMIN_NAV_GROUPS.map((g) => ({ ...g, items: g.items.map(entry).filter((i): i is NavItem => !!i) })).filter((g) => g.items.length);
   // Settings holds Team too, so show it to anyone who can manage either.
   const settings = ok(ADMIN_SETTINGS) || permissions.includes("team") ? ADMIN_SETTINGS : null;
   return { groups, settings };
 }
 
-export const ADMIN_NAV: NavItem[] = [...ADMIN_NAV_GROUPS.flatMap((g) => g.items), ADMIN_SETTINGS];
+/** Every page in these groups, entries and their sections, in menu order (plus Settings). */
+export function navPages(groups: NavGroup[], settings: NavItem | null = null): NavItem[] {
+  return [...groups.flatMap((g) => g.items.flatMap((i) => [i, ...(i.sections ?? [])])), ...(settings ? [settings] : [])];
+}
+
+/** Every admin page, for lookups (help, usage report, page titles). */
+export const ADMIN_NAV: NavItem[] = navPages(ADMIN_NAV_GROUPS, ADMIN_SETTINGS);
+
+/** The name the menu shows for an entry. */
+export const menuLabel = (i: NavItem) => i.menuLabel ?? i.label;
+export const menuShort = (i: NavItem) => i.menuShort ?? i.short ?? menuLabel(i);
+
+/** The entry's badge: its own count plus its sections'. */
+export function menuCount(i: NavItem, counts: Partial<Record<NavCount, number>>): number {
+  const keys = new Set([i.count, ...(i.sections ?? []).map((s) => s.count)].filter((k): k is NavCount => !!k));
+  return [...keys].reduce((n, k) => n + (counts[k] ?? 0), 0);
+}
+
+/**
+ * EVE1 with TRU2's usage data: entries nobody in this person's role opened in the last 30 days
+ * move to a "Less used" group at the bottom. Daily work, pinned pages and the page you're on stay.
+ * `used` holds the page ids the role opened; null means there isn't 30 days of data yet.
+ */
+export function foldLessUsed(groups: NavGroup[], used: ReadonlySet<string> | null, keep: ReadonlySet<string> = new Set()): NavGroup[] {
+  if (!used) return groups;
+  const quiet = (i: NavItem) => !ALWAYS_SHOWN.has(i.id) && ![i, ...(i.sections ?? [])].some((p) => used.has(p.id) || keep.has(p.id));
+  const moved = groups.flatMap((g) => g.items.filter(quiet));
+  if (!moved.length) return groups;
+  const rest = groups.map((g) => ({ ...g, items: g.items.filter((i) => !quiet(i)) })).filter((g) => g.items.length);
+  return [...rest, { label: LESS_USED_LABEL, items: moved }];
+}
 
 /** The phone tabs for a person: their own pick when it still makes sense, else the default. */
 export function phoneTabs(available: NavItem[], chosen: readonly string[] | null): NavItem[] {
@@ -139,7 +216,17 @@ export function isNavActive(item: NavItem, pathname: string, search: string): bo
   return pathname === path || pathname.startsWith(`${path}/`);
 }
 
-/** The nav item a path belongs to, for the phone header and breadcrumbs. */
-export function navItemFor(pathname: string, search = ""): NavItem | undefined {
-  return ADMIN_NAV.find((i) => isNavActive(i, pathname, search));
+/** Whether a menu entry holds the current page: its own page or one of its sections. */
+export function isMenuActive(item: NavItem, pathname: string, search: string): boolean {
+  return [item, ...(item.sections ?? [])].some((p) => isNavActive(p, pathname, search));
+}
+
+/** The page a path belongs to, for the phone header and breadcrumbs: the closest match wins (/tasks/rules over /tasks). */
+export function navItemFor(pathname: string, search = "", pages: NavItem[] = ADMIN_NAV): NavItem | undefined {
+  return pages.filter((i) => isNavActive(i, pathname, search)).sort((a, b) => b.to.length - a.to.length)[0];
+}
+
+/** The menu entry a path belongs to. */
+export function menuEntryFor(groups: NavGroup[], pathname: string, search = ""): NavItem | undefined {
+  return groups.flatMap((g) => g.items).find((i) => isMenuActive(i, pathname, search));
 }

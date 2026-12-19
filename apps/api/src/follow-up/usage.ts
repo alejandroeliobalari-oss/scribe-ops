@@ -2,8 +2,8 @@
  * Feature usage report (TRU2, docs/adr/0044): which pages each role opens. The browser sends one
  * view per person per page per day; the table keeps no more than that, and nothing leaves Roster.
  */
-import { and, countDistinct, eq, gte, lt, max } from "drizzle-orm";
-import { orgToday, USAGE_DAYS, USAGE_KEEP_DAYS, type FeatureUsageView, type PageViewInput, type UsageArea } from "@scribe-ops/shared";
+import { and, countDistinct, eq, gte, lt, max, min } from "drizzle-orm";
+import { orgToday, USAGE_DAYS, USAGE_KEEP_DAYS, type FeatureUsageView, type PageViewInput, type RoleUsageView, type UsageArea } from "@scribe-ops/shared";
 import { db, schema } from "../db/client";
 import type { Bindings } from "../env";
 
@@ -40,4 +40,22 @@ export async function featureUsage(env: Bindings, orgId: string, now = new Date(
 /** Nightly: drop rows older than 90 days. */
 export async function purgeOldViews(env: Bindings, now = new Date()): Promise<void> {
   await db(env.DB).delete(pv).where(lt(pv.day, daysAgo(now, USAGE_KEEP_DAYS)));
+}
+
+/**
+ * EVE1: the admin pages anyone in `role` opened in the last 30 days, for the menu's "Less used"
+ * group. `ready` is false until Roster has 30 days of views, so a new install never folds pages.
+ */
+export async function roleUsage(env: Bindings, orgId: string, role: string, now = new Date()): Promise<RoleUsageView> {
+  const from = daysAgo(now, USAGE_DAYS - 1);
+  const d = db(env.DB);
+  const [first, rows] = await Promise.all([
+    d.select({ day: min(pv.day) }).from(pv).where(eq(pv.orgId, orgId)),
+    d
+      .selectDistinct({ page: pv.page })
+      .from(pv)
+      .where(and(eq(pv.orgId, orgId), eq(pv.role, role), eq(pv.area, "admin"), gte(pv.day, from))),
+  ]);
+  const since = first[0]?.day ?? null;
+  return { ready: !!since && since <= from, pages: rows.map((r) => r.page) };
 }

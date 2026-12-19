@@ -7,12 +7,13 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { PHONE_TAB_COUNT, phoneTabs, type NavGroup } from "@/routes/nav";
+import { navPages, PHONE_TAB_COUNT, phoneTabs, type NavGroup } from "@/routes/nav";
 import { updateNavPrefs, useNavPrefs } from "./nav-prefs";
 
 export function CustomizeNav({ open, onOpenChange, groups }: { open: boolean; onOpenChange: (o: boolean) => void; groups: NavGroup[] }) {
   const prefs = useNavPrefs();
-  const all = groups.flatMap((g) => g.items);
+  // Menu entries and the pages under them (EVE1): any page can be a tab or a pin.
+  const all = navPages(groups);
   const [tabs, setTabs] = useState<string[]>([]);
   const [pinned, setPinned] = useState<string[]>([]);
   useEffect(() => {

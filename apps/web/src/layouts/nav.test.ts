@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ADMIN_NAV, isNavActive, navFor, navItemFor, phoneTabs } from "@/routes/nav";
+import { ADMIN_NAV, ADMIN_NAV_GROUPS, foldLessUsed, isMenuActive, isNavActive, LESS_USED_LABEL, menuCount, navFor, navItemFor, navPages, phoneTabs } from "@/routes/nav";
 import { filtersOf } from "./nav-prefs";
 import { looksLikeQuestion, matchParts } from "@/features/admin-tools/command-palette";
 
@@ -20,7 +20,7 @@ describe("nav", () => {
 
   it("shows four phone tabs: the default, or the person's own", () => {
     const { groups } = navFor(["schedule", "edit_directory", "settings", "team"]);
-    const all = groups.flatMap((g) => g.items);
+    const all = navPages(groups);
     expect(phoneTabs(all, null).map((i) => i.id)).toEqual(["today", "calendar", "open-shifts", "approvals"]);
     expect(phoneTabs(all, ["coverage", "today", "gone"]).map((i) => i.id)).toEqual(["coverage", "today"]);
     expect(phoneTabs(all, ["gone"]).length).toBe(4);
@@ -28,10 +28,57 @@ describe("nav", () => {
 
   it("leaves out pages the role can't use", () => {
     const { groups, settings } = navFor(["schedule"]);
-    const ids = groups.flatMap((g) => g.items).map((i) => i.id);
+    const ids = navPages(groups).map((i) => i.id);
     expect(ids).not.toContain("review");
     expect(ids).not.toContain("system");
+    expect(ids).not.toContain("activity");
     expect(settings).toBeNull();
+  });
+});
+
+describe("simpler menu (EVE1)", () => {
+  const full = navFor(["schedule", "edit_directory", "settings", "team"]).groups;
+  const entries = (gs: typeof full) => gs.flatMap((g) => g.items);
+
+  it("has 16 entries and still reaches every page", () => {
+    expect(entries(ADMIN_NAV_GROUPS)).toHaveLength(16);
+    const ids = ADMIN_NAV.map((i) => i.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const id of ["open-shifts", "review", "change-requests", "people", "training", "meetings", "organization", "templates", "reports", "activity", "import", "sheets", "time-cards", "attendance", "patterns", "leadership"]) expect(ids).toContain(id);
+  });
+
+  it("lights an entry on its section pages, and finds the closest page", () => {
+    const coverage = entries(full).find((i) => i.id === "coverage")!;
+    expect(isMenuActive(coverage, "/open-shifts", "")).toBe(true);
+    expect(isNavActive(coverage, "/open-shifts", "")).toBe(false);
+    expect(navItemFor("/", "?tab=patterns")?.id).toBe("patterns");
+    expect(navItemFor("/clients/abc/dashboard")?.id).toBe("clients");
+  });
+
+  it("adds up an entry's badges", () => {
+    const approvals = entries(full).find((i) => i.id === "approvals")!;
+    expect(menuCount(approvals, { approvals: 2, review: 3, change_requests: 1, coverage: 9 })).toBe(6);
+  });
+
+  it("lets a section lead the entry when its own page is out of reach", () => {
+    // Someone with the team permission but not settings: Activity leads "System and data".
+    const sys = entries(navFor(["schedule", "team"]).groups).find((i) => i.menuLabel === "System and data")!;
+    expect(sys.id).toBe("activity");
+    expect(sys.sections).toEqual([]);
+  });
+
+  it("moves entries a role never opened to Less used, keeping daily work, pins and the current page", () => {
+    expect(foldLessUsed(full, null)).toBe(full);
+    const folded = foldLessUsed(full, new Set(["open-shifts", "scribes"]), new Set(["sites"]));
+    const last = folded[folded.length - 1]!;
+    expect(last.label).toBe(LESS_USED_LABEL);
+    const moved = last.items.map((i) => i.id);
+    expect(moved).toContain("leadership");
+    expect(moved).not.toContain("coverage");
+    expect(moved).not.toContain("today");
+    expect(moved).not.toContain("scribes");
+    expect(moved).not.toContain("sites");
+    expect(entries(folded)).toHaveLength(entries(full).length);
   });
 });
 

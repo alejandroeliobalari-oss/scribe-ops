@@ -9,8 +9,15 @@ test("sidebar, account menu, theme, command bar and Not found", async ({ page })
   await signIn(page, ADMIN);
   const nav = page.getByRole("navigation", { name: "Main" }).first();
 
-  // NAV4: grouped by job; NAV5: a group folds away and stays folded.
-  await expect(nav.getByRole("link", { name: "Regular schedules" })).toBeVisible();
+  // NAV4: grouped by job; EVE1: pages doing one job share an entry, with links between them.
+  await expect(nav.getByRole("link", { name: "Regular schedules" })).toHaveCount(0);
+  await page.getByRole("navigation", { name: "Calendar pages" }).getByRole("link", { name: "Regular schedules" }).click();
+  await expect(nav.getByRole("link", { name: "Calendar" })).toHaveAttribute("aria-current", "page");
+  await page.goto("/open-shifts");
+  await expect(nav.getByRole("link", { name: /^Coverage/ })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "Coverage pages" }).getByRole("link", { name: "Open shifts" })).toHaveAttribute("aria-current", "page");
+  await expectAccessible(page);
+  // NAV5: a group folds away and stays folded.
   await nav.getByRole("button", { name: "Reports" }).click();
   await expect(nav.getByRole("link", { name: "Metrics" })).toBeHidden();
   await page.reload();

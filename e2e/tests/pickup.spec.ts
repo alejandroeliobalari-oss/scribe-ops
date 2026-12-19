@@ -16,7 +16,7 @@ test("a scribe asks for an open shift and a manager approves it", async ({ brows
 
   const admin = await (await browser.newContext()).newPage();
   await signIn(admin, ADMIN);
-  await admin.getByRole("link", { name: "Open Shifts" }).first().click();
+  await admin.goto("/open-shifts");
   await expectAccessible(admin);
   await admin.getByRole("button", { name: "Assign Sam" }).click();
   await expect(admin.getByText("Dr. Riley Okafor")).toHaveCount(0);

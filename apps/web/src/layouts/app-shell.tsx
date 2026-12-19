@@ -27,12 +27,13 @@ import { ErrorBoundary } from "@/features/platform/error-boundary";
 import { ConnectionStatus, UpdatePrompt } from "@/features/platform/status";
 import { ShortcutsSheet, useGlobalShortcuts } from "@/features/platform/shortcuts";
 import { AdminTour } from "@/features/platform/admin-tour";
-import { usePageViews } from "@/features/follow-up/usage";
-import { isNavActive, navFor, navItemFor, phoneTabs, type NavGroup, type NavItem } from "@/routes/nav";
+import { usePageViews, useRoleUsage } from "@/features/follow-up/usage";
+import { foldLessUsed, isMenuActive, isNavActive, menuCount, menuEntryFor, menuLabel, menuShort, navFor, navItemFor, navPages, phoneTabs, type NavGroup, type NavItem } from "@/routes/nav";
 import { prefetchProps } from "@/routes/prefetch";
 import { RETURN_TO, useReturnTo } from "@/routes/login";
 import { AccountMenu, Avatar, useStartChoice } from "./account-menu";
 import { CustomizeNav } from "./customize-nav";
+import { MenuSections } from "./menu-sections";
 import { COUNT_WORDS, useNavCounts, type NavCounts } from "./nav-counts";
 import { addRecent, rememberFilters, setNavPrefsUser, toggleCollapsed, useNavPrefs } from "./nav-prefs";
 import { onShellOpen } from "./shell-events";
@@ -66,7 +67,9 @@ function CountBadge({ n, what, className }: { n: number; what: string; className
 function SidebarLink({ item, count, onNavigate, pinned, tip }: { item: NavItem; count: number; onNavigate?: () => void; pinned?: boolean; tip?: boolean }) {
   const { pathname, search } = useLocation();
   const { filters } = useNavPrefs();
-  const active = isNavActive(item, pathname, search);
+  // A menu entry (EVE1) is the current page on any of its section pages too; a pinned page only on its own.
+  const active = pinned ? isNavActive(item, pathname, search) : isMenuActive(item, pathname, search);
+  const label = pinned ? item.label : menuLabel(item);
   const to = hrefFor(item, filters);
   return (
     <Link
@@ -74,7 +77,7 @@ function SidebarLink({ item, count, onNavigate, pinned, tip }: { item: NavItem; 
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
       // The rail shows icons only: the name appears as a tooltip (TitleTooltips) and is read out.
-      title={tip ? item.label : undefined}
+      title={tip ? label : undefined}
       {...prefetchProps(to)}
       className={cn(
         "text-muted-foreground hover:bg-accent hover:text-foreground relative flex h-8 items-center gap-stack rounded-control px-2.5 text-sm lg:h-7 pointer-coarse:h-11",
@@ -83,11 +86,11 @@ function SidebarLink({ item, count, onNavigate, pinned, tip }: { item: NavItem; 
       )}
     >
       <item.icon className={cn("size-4 shrink-0", active && "text-brand")} aria-hidden />
-      <span className="truncate md:max-lg:sr-only">{item.label}</span>
+      <span className="truncate md:max-lg:sr-only">{label}</span>
       {pinned && <Pin className="text-muted-foreground ml-auto size-3 md:max-lg:hidden" aria-label="Pinned" />}
       {count > 0 && (
         <>
-          <CountBadge n={count} what={item.count ? COUNT_WORDS[item.count] : ""} className={cn(!pinned && "ml-auto", "md:max-lg:hidden")} />
+          <CountBadge n={count} what={item.sections?.length ? "waiting" : item.count ? COUNT_WORDS[item.count] : ""} className={cn(!pinned && "ml-auto", "md:max-lg:hidden")} />
           <span className="bg-warning ring-sidebar absolute top-1.5 right-1.5 hidden size-2 rounded-pill ring-2 md:max-lg:block" aria-hidden />
         </>
       )}
@@ -104,7 +107,7 @@ function NavGroups({ groups, counts, onNavigate, collapsible = false }: { groups
     <>
       {groups.map((g, i) => {
         // A group with the current page in it never hides it.
-        const shut = collapsible && !!g.label && collapsed.includes(g.label) && !g.items.some((it) => isNavActive(it, pathname, search));
+        const shut = collapsible && !!g.label && collapsed.includes(g.label) && !g.items.some((it) => isMenuActive(it, pathname, search));
         const id = `nav-group-${i}`;
         return (
           <div key={g.label ?? i} role="group" aria-labelledby={g.label ? `${id}-label` : undefined} aria-label={g.label ? undefined : "Daily work"} className={cn(i > 0 && "mt-3 md:max-lg:mt-2 md:max-lg:border-t md:max-lg:pt-2")}>
@@ -128,7 +131,7 @@ function NavGroups({ groups, counts, onNavigate, collapsible = false }: { groups
               ))}
             <div id={id} className={cn("space-y-px", shut && "lg:hidden")}>
               {g.items.map((item) => (
-                <SidebarLink key={item.id} item={item} count={item.count ? counts[item.count] : 0} onNavigate={onNavigate} tip={tip} />
+                <SidebarLink key={item.id} item={item} count={menuCount(item, counts)} onNavigate={onNavigate} tip={tip} />
               ))}
             </div>
           </div>
@@ -188,7 +191,7 @@ function Sidebar({ groups, settings, pinned, counts, onSearch, onAccount }: { gr
           {(pinned.length > 0 || pinnedRecords.length > 0) && (
             <div role="group" aria-label="Pinned" className="mb-3 space-y-px border-b pb-3 md:max-lg:mb-2 md:max-lg:pb-2">
               {pinned.map((item) => (
-                <SidebarLink key={item.id} item={item} count={item.count ? counts[item.count] : 0} pinned tip />
+                <SidebarLink key={item.id} item={item} count={menuCount(item, counts)} pinned tip />
               ))}
               {pinnedRecords.map((r) => (
                 <PinnedRecordLink key={`${r.kind}:${r.id}`} record={r} tip />
@@ -297,10 +300,11 @@ function PhoneHeader({ title, back, onSearch, onAccount }: { title: string; back
   );
 }
 
-function TabLink({ item, count }: { item: NavItem; count: number }) {
+function TabLink({ item, count, others }: { item: NavItem; count: number; others: NavItem[] }) {
   const { pathname, search } = useLocation();
   const { filters } = useNavPrefs();
-  const active = isNavActive(item, pathname, search);
+  // A tab for a menu entry also lights up on its section pages, unless one of those has its own tab.
+  const active = isNavActive(item, pathname, search) || (isMenuActive(item, pathname, search) && !others.some((o) => isNavActive(o, pathname, search)));
   const to = hrefFor(item, filters);
   return (
     <Link
@@ -321,7 +325,7 @@ function TabLink({ item, count }: { item: NavItem; count: number }) {
           </span>
         )}
       </span>
-      <span className="max-w-full truncate px-1">{item.short ?? item.label}</span>
+      <span className="max-w-full truncate px-1">{menuShort(item)}</span>
       {count > 0 && <span className="sr-only">, {count} {item.count ? COUNT_WORDS[item.count] : ""}</span>}
     </Link>
   );
@@ -340,7 +344,7 @@ function PhoneTabs({ tabs, counts, moreActive, moreCount, onMore }: { tabs: NavI
       )}
     >
       {tabs.map((item) => (
-        <TabLink key={item.id} item={item} count={item.count ? counts[item.count] : 0} />
+        <TabLink key={item.id} item={item} count={menuCount(item, counts)} others={tabs.filter((t) => t !== item)} />
       ))}
       <button
         type="button"
@@ -455,14 +459,22 @@ export function AppShell() {
   const navigate = useNavigate();
   // Only managers get this shell; Scribes get the scribe portal (portal/portal-shell.tsx).
   // Each manager sees the pages their role allows (docs/adr/0011).
-  const { groups, settings } = navFor(me.permissions, me.flags ?? {});
-  const all = [...groups.flatMap((g) => g.items), ...(settings ? [settings] : [])];
+  const { groups: navAllowed, settings } = navFor(me.permissions, me.flags ?? {});
+  // Every page this person can open: menu entries and the pages under them (EVE1).
+  const all = navPages(navAllowed, settings);
   const tabs = phoneTabs(all, prefs.tabs);
   const pinned = prefs.pinned.map((id) => all.find((i) => i.id === id)).filter((i): i is NavItem => !!i);
   const counts = useNavCounts(me.permissions.includes("edit_directory"));
   const current = navItemFor(location.pathname, location.search);
-  const inMore = !tabs.some((i) => isNavActive(i, location.pathname, location.search));
-  const moreCount = all.filter((i) => !tabs.includes(i) && i.count).reduce((n, i) => n + counts[i.count!], 0);
+  // EVE1: entries nobody in this role opened for 30 days go to "Less used" at the bottom.
+  const used = useRoleUsage();
+  const groups = foldLessUsed(navAllowed, used, new Set([...prefs.pinned, ...(current ? [current.id] : [])]));
+  const entry = menuEntryFor(groups, location.pathname, location.search);
+  const inMore = !tabs.some((i) => isMenuActive(i, location.pathname, location.search));
+  // Things waiting under More: each kind of count once, leaving out kinds a tab already shows.
+  const tabKinds = new Set(tabs.flatMap((t) => [t.count, ...(t.sections ?? []).map((s) => s.count)]));
+  const moreKinds = new Set(all.filter((i) => !tabs.includes(i)).map((i) => i.count).filter((k) => k && !tabKinds.has(k)));
+  const moreCount = [...moreKinds].reduce((n, k) => n + counts[k!], 0);
 
   // SHL13: "(3) Approvals · Roster" in the window title.
   useEffect(() => {
@@ -567,6 +579,7 @@ export function AppShell() {
               </Link>
             </nav>
           )}
+          {entry && <MenuSections entry={entry} counts={counts} hrefFor={(i) => hrefFor(i, prefs.filters)} />}
           <ErrorBoundary key={location.pathname}>
             <Suspense fallback={<PageLoading />}>
               <HelpProvider>
@@ -593,7 +606,7 @@ export function AppShell() {
           {(pinned.length > 0 || prefs.pinnedRecords.length > 0) && (
             <div role="group" aria-label="Pinned" className="mb-3 space-y-px border-b pb-3">
               {pinned.map((item) => (
-                <SidebarLink key={item.id} item={item} count={item.count ? counts[item.count] : 0} onNavigate={() => setMore(false)} pinned />
+                <SidebarLink key={item.id} item={item} count={menuCount(item, counts)} onNavigate={() => setMore(false)} pinned />
               ))}
               {prefs.pinnedRecords.map((r) => (
                 <PinnedRecordLink key={`${r.kind}:${r.id}`} record={r} onNavigate={() => setMore(false)} />
@@ -622,7 +635,7 @@ export function AppShell() {
 
       <AccountMenu open={account} onOpenChange={setAccount} />
       <ReportProblemDialog open={report} onOpenChange={setReport} />
-      <CustomizeNav open={customize} onOpenChange={setCustomize} groups={[...groups, ...(settings ? [{ label: "Account", items: [settings] }] : [])]} />
+      <CustomizeNav open={customize} onOpenChange={setCustomize} groups={[...navAllowed, ...(settings ? [{ label: "Account", items: [settings] }] : [])]} />
       <CommandPalette open={palette !== false} mode={palette === "view-as" ? "view-as" : "main"} onOpenChange={(o) => setPalette(o ? "main" : false)} extras={extras} />
       <ShortcutsSheet open={keys} onOpenChange={setKeys} />
       <AdminTour userId={me.userId} forceOpen={tour} onClose={() => setTour(false)} />

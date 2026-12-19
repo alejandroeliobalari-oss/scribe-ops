@@ -14,6 +14,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-19.96",
+    title: "A shorter menu",
+    items: [
+      { for: "managers", text: "The menu is down from 31 entries to 16. Pages that do one job sit together: Open shifts under Coverage, Suggested changes and Profile changes under Approvals, Training under Scribes, Reports under Metrics." },
+      { for: "managers", text: "A row of links at the top of those pages takes you between them. Every address, pin and phone tab you set up still works." },
+      { for: "managers", text: "After a month, pages nobody in your role opens move to Less used at the bottom of the menu. Pin a page to keep it where it is." },
+    ],
+  },
+  {
     id: "2026-12-19.95",
     title: "Client tools: next two weeks, requests, monthly email and a quarterly check",
     items: [
