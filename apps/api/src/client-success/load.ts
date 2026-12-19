@@ -11,6 +11,8 @@ import {
   DEFAULT_COVERAGE_TARGET,
   HEALTH_WEIGHTS,
   LEAVING_WITHIN_DAYS,
+  SATISFACTION_WINDOW_DAYS,
+  satisfactionAverage,
   byAttention,
   clientHealth,
   concernOverdue,
@@ -26,7 +28,7 @@ import { callOutFacts, shiftFacts } from "../client-reports/load";
 import { hoursOf, reviewTotals } from "../client-reports/compute";
 import { clientsOfScribes, loadWall, type Wall } from "../clients/wall";
 
-const { clients, shifts, providers, scribes, weeklyPatterns, coverageCommitments, clientConcerns, clientPipeline } = schema;
+const { clients, shifts, providers, scribes, weeklyPatterns, coverageCommitments, clientConcerns, clientPipeline, clientSatisfaction } = schema;
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 type ShiftFact = Awaited<ReturnType<typeof shiftFacts>>[number];
@@ -58,6 +60,8 @@ export interface ClientFacts {
   concerns: Map<string, { open: number; overdue: number }>;
   pipelineOpen: Map<string, number>;
   risks: Map<string, StaffingRisk[]>;
+  /** Average client satisfaction (CLI6, docs/adr/0046) over the last SATISFACTION_WINDOW_DAYS. */
+  satisfaction: Map<string, number | null>;
 }
 
 /** Loads everything the overview needs for the Clients in `clientIds` (null = every Client). */
@@ -74,7 +78,7 @@ export async function loadClientFacts(d: DB, orgId: string, clientIds: readonly 
   const to = [monthEnd(today), addDays(today, 30)].sort().at(-1)!;
   const last30 = { from: addDays(today, -29), to: today };
 
-  const [rows, outs, cancelled, commitments, concerns, pipeline] = await Promise.all([
+  const [rows, outs, cancelled, commitments, concerns, pipeline, answers] = await Promise.all([
     wanted.size ? shiftFacts(d, orgId, "all", { from, to }, eq(shifts.draft, false), now) : Promise.resolve([]),
     wanted.size ? callOutFacts(d, orgId, "all", last30) : Promise.resolve([]),
     wanted.size
@@ -95,6 +99,10 @@ export async function loadClientFacts(d: DB, orgId: string, clientIds: readonly 
     d.select({ targetId: coverageCommitments.targetId, targetPct: coverageCommitments.targetPct }).from(coverageCommitments).where(and(eq(coverageCommitments.orgId, orgId), eq(coverageCommitments.kind, "client"))),
     d.select({ clientId: clientConcerns.clientId, status: clientConcerns.status, dueOn: clientConcerns.dueOn }).from(clientConcerns).where(and(eq(clientConcerns.orgId, orgId), ne(clientConcerns.status, "resolved"))),
     d.select({ clientId: clientPipeline.clientId }).from(clientPipeline).where(and(eq(clientPipeline.orgId, orgId), inArray(clientPipeline.stage, ["requested", "hiring", "training"]))),
+    d
+      .select({ clientId: clientSatisfaction.clientId, score: clientSatisfaction.score })
+      .from(clientSatisfaction)
+      .where(and(eq(clientSatisfaction.orgId, orgId), gte(clientSatisfaction.createdAt, `${addDays(today, -SATISFACTION_WINDOW_DAYS)}T00:00:00.000Z`))),
   ]);
 
   const facts = new Map<string, ShiftFact[]>();
@@ -129,6 +137,7 @@ export async function loadClientFacts(d: DB, orgId: string, clientIds: readonly 
     concerns: concernCounts,
     pipelineOpen: count(pipeline, (p) => p.clientId),
     risks: await staffingRisks(d, orgId, wall, mine.map((c) => c.id), facts, today),
+    satisfaction: new Map(mine.map((c) => [c.id, satisfactionAverage(answers.filter((a) => a.clientId === c.id).map((a) => a.score))])),
   };
 }
 
@@ -161,8 +170,8 @@ export function overviewRow(cf: ClientFacts, client: ClientFacts["clients"][numb
     openConcerns: concerns.open,
     overdueConcerns: concerns.overdue,
     staffingRisks: risks.length,
-    // Client satisfaction (CLI6) arrives with workstream 5; until then it carries no weight.
-    satisfaction: null,
+    // Client satisfaction (CLI6): null until a client login answers, and then it counts.
+    satisfaction: cf.satisfaction.get(client.id) ?? null,
   });
   return {
     id: client.id,

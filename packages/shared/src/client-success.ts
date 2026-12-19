@@ -22,17 +22,17 @@ const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T
 
 /**
  * How much each part of a client's health can take off a perfect 100. Change a weight here and
- * the page, the reasons and the tests follow. Satisfaction stays at 0 until the quarterly
- * client satisfaction check (CLI6, workstream 5) has answers to read.
+ * the page, the reasons and the tests follow. Satisfaction (CLI6, docs/adr/0046) took 5 points
+ * each from coverage and concerns; a client nobody has answered for loses nothing for it.
  */
 export const HEALTH_WEIGHTS = {
-  coverage: 30,
-  concerns: 20,
+  coverage: 25,
+  concerns: 15,
   callOuts: 15,
   staffing: 15,
   timeToFill: 10,
   cancellations: 10,
-  satisfaction: 0,
+  satisfaction: 10,
 } as const;
 export type HealthFactor = keyof typeof HEALTH_WEIGHTS;
 

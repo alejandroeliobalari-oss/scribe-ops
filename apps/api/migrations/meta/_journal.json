@@ -358,6 +358,13 @@
       "when": 1797654492933,
       "tag": "0057_scribe_portal_round3",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "6",
+      "when": 1797661522242,
+      "tag": "0054_client_tools",
+      "breakpoints": true
     }
   ]
 }

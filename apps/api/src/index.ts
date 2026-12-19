@@ -78,6 +78,8 @@ import { clientReportRoutes } from "./routes/client-reports";
 import { clientRoutes } from "./routes/clients";
 import { clientPortalRoutes } from "./routes/client-portal";
 import { clientSuccessRoutes } from "./routes/client-success";
+import { clientToolsRoutes } from "./routes/client-tools";
+import { runClientMonthlyEmails } from "./client-tools/service";
 import { runClientSuccessDaily } from "./client-success/service";
 import { runClientReportsDaily } from "./client-reports/service";
 import { payrollRoutes } from "./routes/payroll";
@@ -214,6 +216,7 @@ const api = new Hono<AppEnv>()
   .route("/clients", clientRoutes)
   .route("/client-portal", clientPortalRoutes)
   .route("/client-success", clientSuccessRoutes)
+  .route("/client-tools", clientToolsRoutes)
   // Round two, workstream 1: scheduling and calendar (docs/adr/0025)
   .route("/planning", planningRoutes)
   // Round two, workstream 7: AI, automation and manager messaging (docs/adr/0031)
@@ -284,6 +287,8 @@ export default {
     run(GENERATOR_CRON, "cron client reports", () => runClientReportsDaily(env, now));
     // Senior Account Manager tools (client-success/service.ts): overdue client concerns, renewal and review reminders.
     run(GENERATOR_CRON, "cron client success", () => runClientSuccessDaily(env, now));
+    // Monthly client email drafts on the 2nd (client-tools/service.ts, docs/adr/0046).
+    run(GENERATOR_CRON, "cron client monthly email", () => runClientMonthlyEmails(env, now));
     // Scribe portal (round two, docs/adr/0027): the Sunday schedule email, then pulse and exit survey nudges.
     run(EMAIL_CRON, "cron weekly schedule email", () => runWeeklyScheduleEmails(env, now));
     run(EMAIL_CRON, "cron portal nudges", () => runPortalNudges(env, now));

@@ -21,15 +21,15 @@ describe("client health score", () => {
 
   it("takes points off for each problem and lists the biggest first", () => {
     const h = clientHealth({ ...fine, coverage: 0.85, openConcerns: 2, overdueConcerns: 1, callOuts30: 10 });
-    // Coverage 10 points under target = half of 30; concerns 2*5 + 1*10 = 20 (the whole weight); call-outs 10/100 = whole 15.
+    // Coverage 10 points under target = half of 25; concerns 2*5 + 1*10 = 20, capped at 15; call-outs 10/100 = whole 15.
     expect(h.reasons.map((r) => [r.factor, r.points])).toEqual([
-      ["concerns", 20],
-      ["coverage", 15],
       ["callOuts", 15],
+      ["concerns", 15],
+      ["coverage", 12.5],
     ]);
-    expect(h.score).toBe(50);
+    expect(h.score).toBe(58);
     expect(h.status).toBe("red");
-    expect(h.reasons[0]!.text).toBe("2 open concerns, 1 overdue.");
+    expect(h.reasons[1]!.text).toBe("2 open concerns, 1 overdue.");
   });
 
   it("caps each factor at its weight", () => {
@@ -38,9 +38,16 @@ describe("client health score", () => {
     expect(h.reasons.find((r) => r.factor === "staffing")!.points).toBe(HEALTH_WEIGHTS.staffing);
   });
 
-  it("ignores satisfaction until it has a weight", () => {
-    expect(clientHealth({ ...fine, satisfaction: 1 }).score).toBe(100);
-    expect(clientHealth({ ...fine, satisfaction: 2.5 }, { ...HEALTH_WEIGHTS, satisfaction: 10 }).score).toBe(90);
+  it("counts client satisfaction once clients answer (CLI6)", () => {
+    expect(clientHealth({ ...fine, satisfaction: null }).score).toBe(100);
+    expect(clientHealth({ ...fine, satisfaction: 4.5 }).score).toBe(100);
+    const h = clientHealth({ ...fine, satisfaction: 2.5 });
+    expect(h.score).toBe(100 - HEALTH_WEIGHTS.satisfaction);
+    expect(h.reasons[0]!.text).toBe("Client satisfaction averages 2.5 out of 5.");
+  });
+
+  it("weights add up to 100", () => {
+    expect(Object.values(HEALTH_WEIGHTS).reduce((a, b) => a + b, 0)).toBe(100);
   });
 
   it("has nothing to say about shifts that don't exist yet", () => {

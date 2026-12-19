@@ -37,12 +37,13 @@ export type ClientLoginView = z.infer<typeof ClientLoginView>;
 // ---------------------------------------------------------------------------
 // Dashboard query and result.
 
-export const CLIENT_RANGE_PRESETS = ["this_month", "last_month", "last_3_months", "last_6_months", "this_year", "last_12_months", "custom"] as const;
+export const CLIENT_RANGE_PRESETS = ["this_month", "last_month", "month", "last_3_months", "last_6_months", "this_year", "last_12_months", "custom"] as const;
 export const ClientRangePreset = z.enum(CLIENT_RANGE_PRESETS);
 export type ClientRangePreset = z.infer<typeof ClientRangePreset>;
 export const CLIENT_RANGE_LABELS: Record<ClientRangePreset, string> = {
   this_month: "This month",
   last_month: "Last month",
+  month: "Pick a month",
   last_3_months: "Last 3 months",
   last_6_months: "Last 6 months",
   this_year: "This year",
@@ -50,9 +51,12 @@ export const CLIENT_RANGE_LABELS: Record<ClientRangePreset, string> = {
   custom: "Custom dates",
 };
 
+const isoMonth = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "YYYY-MM");
+
 export const ClientDashboardQuery = z
-  .object({ preset: ClientRangePreset.default("last_3_months"), from: isoDate.optional(), to: isoDate.optional() })
-  .refine((q) => q.preset !== "custom" || (q.from && q.to && q.from <= q.to), { message: "Pick a start and end date." });
+  .object({ preset: ClientRangePreset.default("last_3_months"), from: isoDate.optional(), to: isoDate.optional(), month: isoMonth.optional() })
+  .refine((q) => q.preset !== "custom" || (q.from && q.to && q.from <= q.to), { message: "Pick a start and end date." })
+  .refine((q) => q.preset !== "month" || !!q.month, { message: "Pick a month." });
 export type ClientDashboardQuery = z.infer<typeof ClientDashboardQuery>;
 
 const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
@@ -67,7 +71,7 @@ const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T
  * period just before it of the same length, for "vs previous period". Custom ranges longer than
  * two years are cut to the last two years.
  */
-export function clientRange(q: { preset: ClientRangePreset; from?: string; to?: string }, today: string): { from: string; to: string; previous: { from: string; to: string } } {
+export function clientRange(q: { preset: ClientRangePreset; from?: string; to?: string; month?: string }, today: string): { from: string; to: string; previous: { from: string; to: string } } {
   let from: string;
   let to = today;
   switch (q.preset) {
@@ -90,6 +94,14 @@ export function clientRange(q: { preset: ClientRangePreset; from?: string; to?: 
     case "this_year":
       from = `${today.slice(0, 4)}-01-01`;
       break;
+    case "month": {
+      // CLI5 (docs/adr/0046): any whole month, compared with the whole month before it.
+      const m = q.month && `${q.month}-01` <= today ? q.month : today.slice(0, 7);
+      from = `${m}-01`;
+      const end = addDays(monthStart(from, -1), -1);
+      to = end < today ? end : today;
+      return { from, to, previous: { from: monthStart(from, 1), to: addDays(from, -1) } };
+    }
     case "custom":
       from = q.from ?? today;
       to = q.to && q.to < today ? q.to : today;

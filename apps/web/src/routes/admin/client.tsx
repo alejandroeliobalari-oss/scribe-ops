@@ -47,8 +47,9 @@ import { todayLocal } from "@/features/directory/shared";
 import { errText, pct, put, useAct } from "@/features/client-reports/api";
 import { CS, csKeys, useClientSuccess } from "@/features/client-success/api";
 import { CoverageTrend, HealthBadge, HealthWeights } from "@/features/client-success/overview";
+import { ClientAsksTab, ClientEmailTab, ClientVoiceTab } from "@/features/client-tools/client-tabs";
 
-const TABS = ["health", "concerns", "meetings", "providers", "risk"] as const;
+const TABS = ["health", "concerns", "meetings", "providers", "risk", "asks", "voice", "email"] as const;
 const monthName = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
 
 export function ClientPage() {
@@ -91,6 +92,9 @@ export function ClientPage() {
               { value: "meetings", label: "Meetings" },
               { value: "providers", label: "New providers", count: d.row.pipelineOpen },
               { value: "risk", label: "Staffing risk", count: d.risks.length },
+              { value: "asks", label: "Requests" },
+              { value: "voice", label: "Client voice" },
+              { value: "email", label: "Monthly email" },
             ]}
           >
             <TabsContent value="health" className="space-y-4">
@@ -107,6 +111,15 @@ export function ClientPage() {
             </TabsContent>
             <TabsContent value="risk" className="space-y-4">
               <RiskTab d={d} />
+            </TabsContent>
+            <TabsContent value="asks" className="space-y-4">
+              <ClientAsksTab clientId={id} clientName={d.row.name} />
+            </TabsContent>
+            <TabsContent value="voice" className="space-y-4">
+              <ClientVoiceTab clientId={id} clientName={d.row.name} />
+            </TabsContent>
+            <TabsContent value="email" className="space-y-4">
+              <ClientEmailTab clientId={id} clientName={d.row.name} />
             </TabsContent>
           </PageTabs>
         </>

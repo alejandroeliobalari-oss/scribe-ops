@@ -14,6 +14,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-19.95",
+    title: "Client tools: next two weeks, requests, monthly email and a quarterly check",
+    items: [
+      { for: "managers", text: "Client logins now have three tabs: their dashboard, Next two weeks (each clinic day covered, being filled or closed, never a scribe's name) and Requests." },
+      { for: "managers", text: "Clients can ask for coverage (a new provider or an extra clinic day) and raise a concern. Both land with the account manager: a task, plus New providers or Concerns on the client's page." },
+      { for: "managers", text: "On the 2nd, each client's monthly email is drafted from Roster's numbers. Review and send it under the client's Monthly email tab, or let it send by itself." },
+      { for: "managers", text: "Once a quarter, client logins rate their scribe support from 1 to 5. Answers are under Client voice and now count towards client health." },
+      { for: "managers", text: "Client dashboards can show any single month and print as a clean PDF report. New client logins get a short welcome explaining each number." },
+    ],
+  },
+  {
     id: "2026-12-19.9",
     title: "Scribe portal: shifts for you, more hours, check-out and shout-outs",
     items: [

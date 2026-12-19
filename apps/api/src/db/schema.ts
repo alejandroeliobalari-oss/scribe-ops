@@ -547,7 +547,7 @@ export const emailOutbox = sqliteTable(
     id: id(),
     orgId: orgId(),
     kind: text("kind", {
-      enum: ["manual", "provider_notice", "shift_reminder", "booking_invite", "pickup_email", "open_shift_digest", "segment_message", "provider_preview", "clinic_notice", "notification", "briefing", "leadership_report", "provider_pulse", "scribe_intro", "weekly_schedule", "scribe_shift_email", "rule_email", "portal_invite", "welcome"],
+      enum: ["manual", "provider_notice", "shift_reminder", "booking_invite", "pickup_email", "open_shift_digest", "segment_message", "provider_preview", "clinic_notice", "notification", "briefing", "leadership_report", "provider_pulse", "scribe_intro", "weekly_schedule", "scribe_shift_email", "rule_email", "portal_invite", "welcome", "client_monthly"],
     }).notNull(),
     toEmail: text("to_email").notNull(),
     toName: text("to_name"),
@@ -2256,6 +2256,8 @@ export const clients = sqliteTable("clients", {
   /** Contract renewal and next business review dates (SAM6, docs/adr/0045). No pricing or billing. */
   renewalOn: text("renewal_on"),
   nextReviewOn: text("next_review_on"),
+  /** Send the monthly client email without review (CLI2, docs/adr/0046). Off: the account manager reviews each draft. */
+  monthlyEmailAuto: integer("monthly_email_auto", { mode: "boolean" }).notNull().default(false),
   createdAt: createdAt(),
 });
 
@@ -2856,4 +2858,81 @@ export const shiftConfirmations = sqliteTable(
     confirmedAt: text("confirmed_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
   },
   (t) => [index("shift_confirmations_scribe_idx").on(t.scribeId)],
+);
+
+// ---------------------------------------------------------------------------
+// Client tools, ideas round three WS5 (docs/adr/0046).
+
+/** A Client login's own choices (ONB6, CLI2): when they closed the welcome, and whether they get the monthly email. */
+export const clientLoginPrefs = sqliteTable("client_login_prefs", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  orgId: orgId(),
+  welcomedAt: text("welcomed_at"),
+  monthlyEmail: integer("monthly_email", { mode: "boolean" }).notNull().default(true),
+});
+
+/** The monthly client email (CLI2): one per Client per month, drafted on the 2nd, sent by the account manager. */
+export const clientMonthlyEmails = sqliteTable(
+  "client_monthly_emails",
+  {
+    id: id(),
+    orgId: orgId(),
+    clientId: text("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+    /** YYYY-MM the email is about. */
+    month: text("month").notNull(),
+    subject: text("subject").notNull(),
+    body: text("body").notNull(),
+    status: text("status", { enum: ["draft", "sent"] }).notNull().default("draft"),
+    byAi: integer("by_ai", { mode: "boolean" }).notNull().default(false),
+    sentAt: text("sent_at"),
+    sentBy: text("sent_by").references(() => users.id, { onDelete: "set null" }),
+    sentTo: integer("sent_to").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("client_monthly_emails_uq").on(t.clientId, t.month), index("client_monthly_emails_org_idx").on(t.orgId, t.month)],
+);
+
+/** A client's ask for coverage (CLI3): a new Provider (joins the pipeline) or an extra clinic day. */
+export const clientCoverageAsks = sqliteTable(
+  "client_coverage_asks",
+  {
+    id: id(),
+    orgId: orgId(),
+    clientId: text("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: ["new_provider", "extra_day"] }).notNull(),
+    providerId: text("provider_id").references(() => providers.id, { onDelete: "set null" }),
+    providerName: text("provider_name"),
+    specialty: text("specialty"),
+    siteId: text("site_id").references(() => sites.id, { onDelete: "set null" }),
+    fromDate: text("from_date").notNull(),
+    toDate: text("to_date"),
+    notes: text("notes"),
+    status: text("status", { enum: ["received", "in_progress", "done", "declined"] }).notNull().default("received"),
+    /** What the client sees about it. */
+    statusNote: text("status_note"),
+    /** Set once a manager picks the status; until then a new provider's status follows its pipeline stage. */
+    statusByHand: integer("status_by_hand", { mode: "boolean" }).notNull().default(false),
+    pipelineId: text("pipeline_id").references(() => clientPipeline.id, { onDelete: "set null" }),
+    taskId: text("task_id").references(() => tasks.id, { onDelete: "set null" }),
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("client_coverage_asks_client_idx").on(t.orgId, t.clientId, t.createdAt)],
+);
+
+/** One answer to the quarterly satisfaction question (CLI6); score null = skipped this quarter. */
+export const clientSatisfaction = sqliteTable(
+  "client_satisfaction",
+  {
+    id: id(),
+    orgId: orgId(),
+    clientId: text("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    /** "2026-Q4" */
+    quarter: text("quarter").notNull(),
+    score: integer("score"),
+    comment: text("comment"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("client_satisfaction_user_quarter_uq").on(t.userId, t.quarter), index("client_satisfaction_client_idx").on(t.orgId, t.clientId, t.createdAt)],
 );
