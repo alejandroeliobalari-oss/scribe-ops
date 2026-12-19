@@ -605,6 +605,21 @@ A "when this happens, do that" rule set up in Settings, e.g. "When a scribe goes
 **Client**:
 A university or health system (e.g. University of Miami) with its Sites, its Divisions and their Providers. A Site and a Division each belong to one Client at most. Scribes of different Clients never see each other: the Client Wall (docs/adr/0035). Also used for the Business Review and Coverage Commitments.
 
+**Client Health**:
+A score out of 100 for each Client, worked out from coverage against its Coverage Commitment, time to fill, call-outs, short-notice Provider cancellations, open Client Concerns and Staffing Risk. Green (80 and up), amber (60 to 79) or red, with the reasons listed. The weights are in packages/shared/src/client-success.ts (docs/adr/0045).
+
+**Client Concern**:
+Something a Client is unhappy about, logged with an owner and a due date and tracked to resolved. A Client login can raise one too; they see only the resolution text the manager shares (docs/adr/0045). Never patient information.
+
+**Client Meeting**:
+Notes from a call, meeting or visit with a Client. A follow-up date adds a Task for the Senior Account Manager.
+
+**Provider Pipeline**:
+The Providers a Client asked for, from Requested through Hiring and Training to Live (linked to the real Provider) or Cancelled, with the days spent in each stage.
+
+**Staffing Risk**:
+For a Client: a Provider with upcoming clinics whom one Scribe or none has worked with, a regular Scribe whose LDA is within 60 days, or a Scribe still In Training.
+
 **Client Wall**:
 The rule that a Scribe only sees Open Shifts, Scribes, chats and direct messages of their own Clients. A Scribe's Clients come from their Home Divisions, the Sites they're trained for and the Providers they're assigned to; a Site with no Client stays open to everyone (docs/adr/0035).
 _Avoid_: Tenant, site isolation
@@ -685,3 +700,4 @@ A Scribe saying in Roster that they'll be at an upcoming Shift. It lapses if the
 - A **Client** groups **Sites** and **Divisions**; a **Division** groups the **Client**'s **Providers**; a **Scribe** is assigned to one or more **Providers**, possibly across **Divisions**
 - A **Scribe** belongs to the **Clients** of their **Home Divisions**, trained **Sites** and assigned **Providers**, and only meets **Scribes** of those **Clients**
 - A **Business Review** and a **Coverage Commitment** can cover a **Client**
+- A **Client** has **Client Concerns**, **Client Meetings**, a **Provider Pipeline** and **Staffing Risks**, which together with its coverage make its **Client Health**

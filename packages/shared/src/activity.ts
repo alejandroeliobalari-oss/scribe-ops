@@ -241,6 +241,9 @@ export const NOTIFICATION_KINDS = [
   "unusual_pattern",
   /** Someone @mentioned this manager in a Shift Comment, Task or Chat (COM5). */
   "mention",
+  // Senior Account Manager tools (ideas round three, workstream 4, docs/adr/0045)
+  /** A client concern is overdue, or a contract renewal or business review date is coming. To its owner or the account manager. */
+  "client_followup",
   // Chief daily operations (round-three ideas WS6, docs/adr/0047)
   /** 3 pm: tomorrow's shifts with risks (open, not confirmed, new scribe...). To each Chief Scribe (CHF2). */
   "tomorrow_risks",

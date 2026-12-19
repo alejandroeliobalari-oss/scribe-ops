@@ -14,6 +14,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-19.7",
+    title: "Client health and account tools",
+    items: [
+      { for: "managers", text: "Clients > Overview: every client's hours, coverage against its commitment, last six months and open concerns, with a green, amber or red health score. The ones that need you come first." },
+      { for: "managers", text: "Open a client to log concerns with an owner and due date, keep meeting notes (a follow-up date adds a task), track requested providers to live, and see staffing risks." },
+      { for: "managers", text: "Set a client's contract renewal and next business review dates to get reminders 60 and 14 days ahead. Open concerns now show in the business review pack." },
+    ],
+  },
+  {
     id: "2026-12-19.6",
     title: "On call, tomorrow's risks and shift confirmations",
     items: [

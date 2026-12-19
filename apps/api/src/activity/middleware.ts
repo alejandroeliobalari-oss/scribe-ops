@@ -35,6 +35,17 @@ export const ACTIONS: Record<string, Action> = {
   // Round two, workstream 7: AI, automation and manager messaging (docs/adr/0031)
   "PUT /api/ai/start-page": ["user.start_page", "settings", "Changed their start page"],
   "POST /api/ai/unusual/:id/dismiss": ["unusual.dismiss", "other", "Dismissed an unusual-pattern alert"],
+  // Ideas round three, workstream 4: Senior Account Manager tools (docs/adr/0045)
+  "PUT /api/client-success/clients/:id/dates": ["client.dates", "site", "Set a client's renewal and review dates"],
+  "POST /api/client-success/clients/:id/concerns": ["client.concern_add", "site", "Logged a client concern"],
+  "PATCH /api/client-success/clients/:id/concerns/:concernId": ["client.concern_update", "site", "Updated a client concern"],
+  "DELETE /api/client-success/clients/:id/concerns/:concernId": ["client.concern_delete", "site", "Deleted a client concern"],
+  "POST /api/client-success/clients/:id/meetings": ["client.meeting_add", "site", "Logged a client meeting"],
+  "DELETE /api/client-success/clients/:id/meetings/:meetingId": ["client.meeting_delete", "site", "Deleted a client meeting note"],
+  "POST /api/client-success/clients/:id/pipeline": ["client.pipeline_add", "site", "Added a provider to a client's pipeline"],
+  "PATCH /api/client-success/clients/:id/pipeline/:entryId": ["client.pipeline_update", "site", "Moved a provider in a client's pipeline"],
+  "DELETE /api/client-success/clients/:id/pipeline/:entryId": ["client.pipeline_delete", "site", "Removed a provider from a client's pipeline"],
+  "POST /api/client-success/mine/concerns": ["client.concern_raise", "site", "A client raised a concern"],
   // Round two, workstream 6: providers, clients and reports (docs/adr/0030)
   "POST /api/client-reports/clients": ["client.create", "site", "Added a client"],
   "PATCH /api/client-reports/clients/:id": ["client.update", "site", "Edited a client"],
