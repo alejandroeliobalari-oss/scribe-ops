@@ -10,9 +10,9 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -33,9 +33,9 @@ jobs:
   e2e:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -49,7 +49,7 @@ jobs:
       - run: pnpm --filter @scribe-ops/e2e exec playwright test --trace off
         env:
           CI: "1"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: e2e-report
@@ -75,11 +75,11 @@ jobs:
           if [ -n "$TOKEN" ]; then echo "ready=true" >> "$GITHUB_OUTPUT"
           else echo "::warning::Not published: the CLOUDFLARE_API_TOKEN secret isn't set in this repository."; fi
       - if: steps.token.outputs.ready
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - if: steps.token.outputs.ready
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
       - if: steps.token.outputs.ready
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
