@@ -14,6 +14,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-19.1",
+    title: "Onboarding in one step",
+    items: [
+      { for: "managers", text: "Scribes > Add new hire: one form adds the scribe, books training shifts, sends the intro meeting link and the welcome email, and starts their first-week checklist." },
+      { for: "managers", text: "People > Invites: invite every scribe to the portal at once and follow who signed in, put Roster on their phone and turned on notifications." },
+      { for: "managers", text: "Settings > Team > Make Chief Scribe sets up a new chief with starter views, Task rules and a welcome email." },
+      { for: "scribes", text: "New scribes get a first-week checklist on My schedule. Every 6 months Roster asks you to confirm your phone, email and emergency contact." },
+    ],
+  },
+  {
     id: "2026-12-18.2",
     title: "Task rules",
     items: [

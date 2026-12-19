@@ -27,6 +27,7 @@ import { useReturnTo } from "@/routes/login";
 import { PortalTour } from "./tour";
 import { FeedbackDialog } from "./feedback";
 import { NextStepPrompts } from "./prompts";
+import { reportInstalled } from "@/features/onboarding/api";
 
 interface Tab {
   to: string;
@@ -81,6 +82,8 @@ export function PortalShell() {
   const unread = useChatUnread(true);
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  // First-week checklist and invite status (docs/adr/0042): note once when the portal runs installed.
+  useEffect(() => reportInstalled(), []);
   const [feedback, setFeedback] = useState(false);
   useReturnTo();
   useLinkTransitions();

@@ -174,6 +174,8 @@ export const HELP: Record<string, HelpTopic> = {
     points: [
       { q: "Can I edit any scribe?", a: "You can edit the scribes in your divisions. For anyone else, make the edit and Roster sends it to their Chief Scribe as a profile change." },
       { q: "What do In training and On probation mean?", a: "Stages before a scribe works alone. A trainer sign-off after each training shift suggests a solo date." },
+      { q: "What does Add new hire do?", a: "One form adds the scribe, sets their home division and sites to train at, books training shifts with a trainer, sends the intro meeting link and the portal invite with a welcome email, and starts their first-week checklist. Each step then shows as done or failed, with Try again." },
+      { q: "What's on a new scribe's first-week checklist?", a: "Put Roster on their phone, turn on notifications, add a phone number, read the handbook, see their training shifts and meet their chief. Roster ticks what it can tell; you see progress on their profile." },
     ],
     terms: [{ term: "Last day available (LDA)", meaning: "A scribe's last working day. Shifts after it open up." }],
   },
@@ -191,6 +193,8 @@ export const HELP: Record<string, HelpTopic> = {
     points: [
       { q: "What is a requirement?", a: "A badge, training or document with an expiry date. Roster reminds the scribe before it runs out." },
       { q: "How is the hiring need worked out?", a: "From the coverage forecast, upcoming last days available (LDA) and how long training takes, per division." },
+      { q: "How do I get everyone onto the portal?", a: "Open Invites, pick a division and press Invite not yet invited. The table follows each scribe from invited to signed in, on their phone and notifications on. Resend reaches everyone who hasn't signed in." },
+      { q: "What is the details check?", a: "Every 6 months the portal asks scribes to confirm their phone, personal email and emergency contact, one tap if nothing changed. Details check lists who is overdue." },
     ],
   },
   "/training": {
@@ -290,6 +294,7 @@ export const HELP: Record<string, HelpTopic> = {
     points: [
       { q: "Who can change settings?", a: "Senior Chief Scribes and the Senior Account Manager. If you're a Chief Scribe, you see the parts for your own divisions." },
       { q: "Why is a switch off?", a: "Anything that emails people or needs a paid service (texts, backups) starts off until you turn it on." },
+      { q: "How do I make someone a Chief Scribe?", a: "Settings, Team, Make Chief Scribe. Pick their divisions and, if they were a scribe, their scribe record (it stays active). They get starter calendar views, Task rules for call-outs, time off and sick emails, and a welcome email with first steps. Their manager sign-in must be a different email from their scribe one." },
     ],
   },
 };

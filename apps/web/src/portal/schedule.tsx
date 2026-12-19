@@ -33,6 +33,7 @@ import { ExitSurveyCard, PulseCard } from "./check-ins";
 import { ClockCard, ClockHero, useHeroClock } from "./clock";
 import { EmergencyBanner, RunningLate } from "./shift-tools";
 import { PickupList } from "./pickup";
+import { PortalOnboardingCards } from "./onboarding-cards";
 
 function useOnline(): boolean {
   const [online, setOnline] = useState(() => navigator.onLine);
@@ -154,6 +155,7 @@ export function SchedulePage() {
   return (
     <div className="space-y-4">
       <PageHeader title={t("My schedule")} />
+      <PortalOnboardingCards />
       {wide && me.scribeId ? (
         <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,26rem)] items-start gap-group">
           {schedule}

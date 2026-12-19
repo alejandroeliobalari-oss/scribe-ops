@@ -5,7 +5,7 @@
  */
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Mail, Pencil, Plus, UserPlus, X } from "lucide-react";
+import { Mail, Pencil, Plus, UserCog, UserPlus, X } from "lucide-react";
 import {
   MANAGER_ROLES,
   ROLE_LABELS,
@@ -31,6 +31,7 @@ import { liveKey } from "@/lib/live";
 import type { DirectoryProvider } from "@scribe-ops/shared";
 import { errorMessage, Field } from "@/features/directory/shared";
 import { formatDate } from "@/lib/format";
+import { NewChiefDialog } from "@/features/onboarding/new-chief-dialog";
 
 /** A ready-to-send invite email in the manager's own mail app (there is no invite email from Roster). */
 function inviteMailto(m: TeamMemberView) {
@@ -139,6 +140,8 @@ function MembersCard() {
   const me = useMe();
   const members = useQuery({ queryKey: liveKey("team"), queryFn: () => get<TeamMemberView[]>("/api/team/members") });
   const [editing, setEditing] = useState<string | "new" | null>(null);
+  // ONB5: New chief setup (docs/adr/0042).
+  const [chief, setChief] = useState(false);
   const divisions = useDivisions();
   const divName = new Map((divisions.data ?? []).map((d) => [d.id, d.name]));
 
@@ -150,11 +153,17 @@ function MembersCard() {
           <CardDescription>People who sign in to this app. They sign in with Google using the email you add here. Scribes are invited from the Scribes page.</CardDescription>
         </div>
         {editing !== "new" && (
-          <Button variant="outline" onClick={() => setEditing("new")}>
-            <UserPlus /> Add manager
-          </Button>
+          <div className="flex flex-wrap gap-inner">
+            <Button variant="outline" onClick={() => setChief(true)}>
+              <UserCog /> Make Chief Scribe
+            </Button>
+            <Button variant="outline" onClick={() => setEditing("new")}>
+              <UserPlus /> Add manager
+            </Button>
+          </div>
         )}
       </CardHeader>
+      <NewChiefDialog open={chief} onOpenChange={setChief} />
       <CardContent className="space-y-3">
         {editing === "new" && <MemberForm onDone={() => setEditing(null)} />}
         {members.isPending && <Skeleton className="h-6" />}
