@@ -244,6 +244,9 @@ export const NOTIFICATION_KINDS = [
   // Senior Account Manager tools (ideas round three, workstream 4, docs/adr/0045)
   /** A client concern is overdue, or a contract renewal or business review date is coming. To its owner or the account manager. */
   "client_followup",
+  // Notifications and follow-up, ideas round three (WS3, docs/adr/0044)
+  /** A Task, approval or change request this manager snoozed is back (EVE9). */
+  "snooze_ended",
 ] as const;
 export const NotificationKind = z.enum(NOTIFICATION_KINDS);
 export type NotificationKind = z.infer<typeof NotificationKind>;

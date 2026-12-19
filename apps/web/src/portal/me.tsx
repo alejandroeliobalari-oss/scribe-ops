@@ -6,7 +6,7 @@
  */
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { CalendarPlus, Copy, Heart, LogOut, Smartphone, Trash2 } from "lucide-react";
+import { Bell, CalendarPlus, Copy, Heart, LogOut, Smartphone, Trash2 } from "lucide-react";
 import { WEEKDAY_SHORT, type RecurringUnavailability, type ScribePreferences } from "@scribe-ops/shared";
 import { NoPatientInfo } from "@/components/no-patient-info";
 import { PageHeader } from "@/components/placeholder-page";
@@ -85,6 +85,11 @@ function HelpButtons() {
   const signOut = useSignOut();
   return (
     <div className="flex flex-wrap gap-stack">
+      <Button size="sm" variant="outline" asChild>
+        <Link to="/notifications">
+          <Bell /> My notifications
+        </Link>
+      </Button>
       <Button size="sm" variant="outline" asChild>
         <Link to="/install">
           <Smartphone /> {t("Put Roster on your phone")}

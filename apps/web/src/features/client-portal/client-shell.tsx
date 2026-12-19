@@ -7,11 +7,15 @@ import { BrandMark } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { useMe } from "@/lib/auth";
 import { useSignOut } from "@/lib/sign-out";
+import { usePageViews } from "@/features/follow-up/usage";
 import { ClientDashboardView } from "./dashboard";
+
+const clientPage = () => "dashboard";
 
 export function ClientShell() {
   const me = useMe();
   const signOut = useSignOut();
+  usePageViews("client", clientPage);
   return (
     <div className="min-h-svh">
       <header className="bg-card sticky top-0 z-sticky border-b print:static print:border-0">
