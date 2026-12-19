@@ -29,6 +29,7 @@ import { useAnnounceFromLink } from "@/features/notifications/announcement-extra
 import { AssignedRow, keepRecent, ShiftActions, ShiftTimeline, useRecentAssignments, type RecentAssignment } from "@/features/open-shifts/shift-actions";
 import { OpenReasonSelect, PartBadge, WaitlistBadge } from "@/features/open-shifts/shift-tools";
 import { errorMessage, useDropRequests, useOpenShiftActions, useOpenShifts, useShiftRequests } from "@/features/open-shifts/api";
+import { Peek } from "@/features/ease/peek-card";
 
 export function AdminOpenShiftsPage() {
   const open = useOpenShifts();
@@ -265,8 +266,8 @@ function OpenShiftRow({
             {((s.postedBy && !s.forTimeOff) || (!s.postedBy && s.fillMode === "request")) &&
               (requests.length ? <Badge variant="requested">{requests.length} {requests.length === 1 ? "request" : "requests"}</Badge> : <span className="text-muted-foreground text-xs font-normal">No requests yet</span>)}
           </div>
-          <div className="text-muted-foreground text-xs">
-            {s.providerName} · {s.siteName}
+          <div className="text-muted-foreground flex flex-wrap items-center gap-x-1 text-xs">
+            <Peek kind="provider" id={s.providerId} name={s.providerName} /> · <Peek kind="site" id={s.siteId} name={s.siteName} />
           </div>
           {(hasPerks(s) || s.coverageOwner || s.openReason || !!s.waitlist) && (
             <div className="mt-1 flex flex-wrap items-center gap-inner">

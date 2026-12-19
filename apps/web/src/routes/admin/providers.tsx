@@ -40,6 +40,7 @@ import { ProviderIntrosPanel } from "@/features/client-reports/provider-intros";
 import { useCan } from "@/lib/auth";
 import { SuggestChangeButton } from "@/features/team/change-request";
 import { useDivisions } from "@/features/team/team-settings";
+import { Peek } from "@/features/ease/peek-card";
 
 type Selection = { mode: "new" } | { mode: "edit"; id: string } | null;
 
@@ -118,7 +119,7 @@ export function ProvidersPage() {
           <ScribeAvatar name={p.name.replace(/^dr\.?\s+/i, "")} photoUrl={null} size="sm" />
           <span className="grid min-w-0 gap-0.5">
             <span className="flex flex-wrap items-center gap-inner font-medium">
-              {p.name}
+              <Peek kind="provider" id={p.id} name={p.name} />
               {notInSheet.data?.has(p.id) && <NotInSheetBadge />}
             </span>
             <span className="text-muted-foreground text-xs">
