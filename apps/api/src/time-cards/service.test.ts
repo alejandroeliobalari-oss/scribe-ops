@@ -58,8 +58,8 @@ describe("time card corrections", () => {
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     expect(res.correction).toMatchObject({ late: false, hours: 9, periodEnd: "2026-12-19", scheduledEnd: "16:00", status: "pending" });
-    await new Promise((r) => setTimeout(r, 50));
-    expect((await notes("usr_chief")).map((n) => n.kind)).toEqual(["time_card_correction"]);
+    // Notices are sent in the background: wait for them rather than a fixed pause (slow CI runners).
+    await vi.waitFor(async () => expect((await notes("usr_chief")).map((n) => n.kind)).toEqual(["time_card_correction"]), { timeout: 3000 });
     expect((await notes("usr_senior")).map((n) => n.kind)).toEqual(["time_card_correction"]);
     expect(await notes("usr_chief2")).toEqual([]);
     // One open correction per shift.
@@ -70,8 +70,7 @@ describe("time card corrections", () => {
   it("accepts one after the cutoff, flagged late with the Workday note", async () => {
     const res = await createCorrection(env, noop, sam, "scr_sam", { shiftId: "shf_old", clockIn: "07:45", clockOut: "16:00", breakMinutes: 0, reason: "forgot_clock_in" }, NOW);
     expect(res.ok && res.correction.late).toBe(true);
-    await new Promise((r) => setTimeout(r, 50));
-    expect((await notes("usr_chief")).at(-1)!.body).toContain("historical time card correction in Workday");
+    await vi.waitFor(async () => expect((await notes("usr_chief")).at(-1)!.body).toContain("historical time card correction in Workday"), { timeout: 3000 });
   });
 
   it("refuses shifts not started yet and other scribes' shifts", async () => {
