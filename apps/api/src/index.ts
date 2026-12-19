@@ -93,6 +93,9 @@ import { runStaleNudges } from "./manager-ai/stale";
 import { runTaskAgeReminders, runTaskDeadlineReminders } from "./manager-ai/task-age";
 import { runUnusualDaily } from "./manager-ai/unusual";
 import { chiefOpsRoutes, portalChiefOpsRoutes } from "./routes/chief-ops";
+import { leadershipRoutes } from "./routes/leadership";
+import { runDaySummaryDrafts } from "./leadership/day-summary";
+import { runCheckIns } from "./leadership/check-ins";
 import { runConfirmationReminders, runOnCallEscalation, runTomorrowRiskCheck } from "./chief-ops/cron";
 
 export { LiveHub } from "./live/hub";
@@ -223,6 +226,8 @@ const api = new Hono<AppEnv>()
   .route("/photos", photoRoutes)
   // Chief daily operations (round-three ideas WS6, docs/adr/0047)
   .route("/chief-ops", chiefOpsRoutes)
+  // Senior Chief and leadership tools, round-three ideas WS7 (docs/adr/0048).
+  .route("/leadership", leadershipRoutes)
   // Notifications and follow-up, ideas round three WS3 (docs/adr/0044).
   .route("/follow-up", followUpRoutes);
 app.route("/api", api);
@@ -300,5 +305,9 @@ export default {
     run(COVERAGE_CRON, "cron on-call escalation", () => runOnCallEscalation(env, now));
     run(EMAIL_CRON, "cron tomorrow risk check", () => runTomorrowRiskCheck(env, now));
     run(EMAIL_CRON, "cron shift confirmations", () => runConfirmationReminders(env, now));
+    // Senior Chief and leadership (docs/adr/0048): end-of-day summary drafts at the end of office
+    // hours, and new scribe check-in Tasks daily.
+    run(EMAIL_CRON, "cron day summaries", () => runDaySummaryDrafts(env, now));
+    run(GENERATOR_CRON, "cron scribe check-ins", () => runCheckIns(env, now));
   },
 } satisfies ExportedHandler<AppEnv["Bindings"]>;

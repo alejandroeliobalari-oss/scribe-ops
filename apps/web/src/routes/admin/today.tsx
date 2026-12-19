@@ -30,6 +30,7 @@ import { TODAY_CARD_TITLE, todaySentence, useTodayLayout, type TodayCardId } fro
 import { CustomizeTodayDialog } from "@/features/manager-ai/today-customize";
 import { ApprovalsCard, OpenSoonRows } from "@/features/manager-ai/today-actions";
 import { OnCallCard, TomorrowRisksCard } from "@/features/chief-ops/today-cards";
+import { CheckInsCard, GoalsCard } from "@/features/leadership/today-cards";
 import { TomorrowCard, useAfternoon } from "@/features/manager-ai/today-tomorrow";
 import { WallDisplay } from "@/features/manager-ai/today-wall";
 import { browserTimeZone } from "@/features/calendar/lib";
@@ -240,9 +241,14 @@ export function TodayPage() {
 
   const show = (id: (typeof layout.hiddenSections)[number]) => !layout.hiddenSections.includes(id);
   const metrics = show("metrics") && <MetricsSnapshot overview={overview.data} />;
-  const left = [show("tasks") && <MyTasksCard key="tasks" overview={overview.data} />, show("ahead") && <OpenAheadCard key="ahead" overview={overview.data} />].filter(Boolean);
+  const left = [
+    show("tasks") && <MyTasksCard key="tasks" overview={overview.data} />,
+    show("checkins") && <CheckInsCard key="checkins" />,
+    show("ahead") && <OpenAheadCard key="ahead" overview={overview.data} />,
+  ].filter(Boolean);
   const right = [
     show("oncall") && <OnCallCard key="oncall" />,
+    show("goals") && <GoalsCard key="goals" division={division} />,
     show("schedule") && <ScheduleCard key="schedule" schedule={schedule.data} isError={schedule.isError} />,
     show("coming") && <ComingUpCard key="coming" overview={overview.data} />,
   ].filter(Boolean);
