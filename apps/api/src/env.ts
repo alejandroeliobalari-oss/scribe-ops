@@ -39,6 +39,9 @@ export interface Bindings {
   /** Free-plan limits watch (OPS2, docs/adr/0032), optional secrets: a Cloudflare API token with Account Analytics: Read, and the account id. */
   CLOUDFLARE_API_TOKEN?: string;
   CLOUDFLARE_ACCOUNT_ID?: string;
+  /** Report a problem (EVE5, docs/adr/0043), optional: a GitHub token with Issues: write, and owner/name of the repository (default the change inbox). */
+  GITHUB_INBOX_TOKEN?: string;
+  GITHUB_INBOX_REPO?: string;
 }
 
 export interface SessionUser {

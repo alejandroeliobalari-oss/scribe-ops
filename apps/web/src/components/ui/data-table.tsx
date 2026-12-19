@@ -7,6 +7,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { cn } from "@/lib/utils";
 import { LONG_LIST, useWindowedRows } from "@/lib/long-list";
 
+/** True inside a phone card's stretched button: content there must not add its own buttons. */
+export const InsideRowButton = React.createContext(false);
+
 /**
  * CMP11: one data table for every list of things (scribes, providers, people, metrics).
  * - Sticky header, sort by any column that has `sortValue` (DIR "sort by any column").
@@ -168,7 +171,7 @@ export function DataTable<T>({
     if (stretch && clickable)
       return (
         <button type="button" onClick={() => open(r)} className={cn("min-h-6 text-left", cover)}>
-          {content}
+          <InsideRowButton.Provider value>{columns[0]!.cell(r)}</InsideRowButton.Provider>
         </button>
       );
     return content;

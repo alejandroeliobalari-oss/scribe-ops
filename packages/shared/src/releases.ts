@@ -14,6 +14,20 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-19.8",
+    title: "Easier every day",
+    items: [
+      { for: "managers", text: "Rest on a scribe, provider or site name, or tap the small i after it, for their phone, division and next shift." },
+      { for: "managers", text: "Your last 10 scribes, providers, shifts and clients are under Recent in your account menu and the search box. Pin any of them to the top of the menu." },
+      { for: "managers", text: "Search finds settings too: type “idle” or “payday” and jump straight to it." },
+      { for: "managers", text: "Roster can open on any page you like: choose it under Start on in your account menu." },
+      { for: "managers", text: "A half-filled new shift, rule or email rule is kept on this device and offered back next time." },
+      { for: "managers", text: "Report a problem or idea from your account menu, with a screenshot if you like. It goes straight to the change inbox." },
+      { for: "managers", text: "How this works has a question box: ask in your own words and it answers from Roster's help." },
+      { for: "scribes", text: "A half-filled time off request is kept on your phone until you send it." },
+    ],
+  },
+  {
     id: "2026-12-19.7",
     title: "Client health and account tools",
     items: [

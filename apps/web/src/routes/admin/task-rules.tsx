@@ -43,6 +43,8 @@ import { errorMessage, formatDateTime } from "@/features/directory/shared";
 import { patientInfoMessage } from "@/lib/patient-info";
 import { useAiWatch, useRuleActivity, useRuleOptions, useTaskRuleMutations, useTaskRules, type RuleOptions } from "@/features/task-rules/api";
 import { GmailStatusLine } from "@/features/task-rules/gmail-card";
+import { DraftRestore } from "@/components/ui/draft-restore";
+import { useFormDraft } from "@/lib/drafts";
 
 interface Draft {
   name: string;
@@ -188,6 +190,8 @@ function RuleEditor({ open, onClose, id, initial, options }: { open: boolean; on
   const [problem, setProblem] = useState<string | null>(null);
   const { save, test: runTest } = useTaskRuleMutations();
   const toast = useToast();
+  // EVE7: a half-written new rule is kept on this device.
+  const draft = useFormDraft<Draft>("task-rule", d, { enabled: open && !id });
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => {
     setD((x) => ({ ...x, [k]: v }));
     setTest(null);
@@ -220,6 +224,7 @@ function RuleEditor({ open, onClose, id, initial, options }: { open: boolean; on
             {
               onSuccess: () => {
                 toast(id ? "Rule saved." : "Rule added. It acts on new email and events from now on.");
+                if (!id) draft.clear();
                 onClose();
               },
               onError: failed,
@@ -232,6 +237,7 @@ function RuleEditor({ open, onClose, id, initial, options }: { open: boolean; on
           <DialogDescription>When this happens, Roster adds a task for you.</DialogDescription>
         </DialogHeader>
         <DialogBody>
+          {!id && draft.saved && <DraftRestore what="rule" onRestore={() => setD(draft.restore())} onDiscard={draft.discard} />}
           <Field label="Name">
             <Input value={d.name} maxLength={80} placeholder="Scribe out sick" onChange={(e) => set("name", e.target.value)} />
           </Field>

@@ -31,7 +31,8 @@ export const users = sqliteTable(
     /** Set when a manager is removed from the team: they can no longer sign in. Rows stay for history. */
     removedAt: text("removed_at"),
     /** Managers: the page Roster opens on, "calendar" or "today" (MET1, docs/adr/0031). Null = calendar. */
-    startPage: text("start_page", { enum: ["calendar", "today"] }),
+    /** The page Roster opens on (EVE10, docs/adr/0043): a nav item id such as "today" or "coverage"; null = Calendar. */
+    startPage: text("start_page"),
     /** Client logins (role "client", docs/adr/0036): the Client whose metrics they see. Null for everyone else; a Client login whose Client was deleted can't sign in. */
     clientId: text("client_id").references((): AnySQLiteColumn => clients.id, { onDelete: "set null" }),
     createdAt: createdAt(),
@@ -2533,6 +2534,34 @@ export const emailRuleQueue = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [index("email_rule_queue_due_idx").on(t.dueAt), uniqueIndex("email_rule_queue_once").on(t.ruleId, t.shiftId, t.trigger, t.dueAt)],
+);
+
+/**
+ * "Report a problem" (EVE5, docs/adr/0043): a manager's bug report or idea from any page. It is
+ * filed as a GitHub issue in the change inbox when GitHub is reachable, else as a Task. The
+ * optional screenshot stays here (the repository is public), linked from the issue for managers.
+ */
+export const problemReports = sqliteTable(
+  "problem_reports",
+  {
+    id: id(),
+    orgId: orgId(),
+    userId: text("user_id").references(() => users.id, { onDelete: "set null" }),
+    kind: text("kind", { enum: ["bug", "idea"] }).notNull(),
+    text: text("text").notNull(),
+    /** Path and search of the page it was sent from, e.g. "/coverage?from=2026-12-01". */
+    page: text("page").notNull(),
+    /** "Android phone, 390×844, Chrome 131". */
+    device: text("device").notNull(),
+    /** A JPEG data URL, at most ~900 KB; null = none attached. */
+    screenshot: text("screenshot"),
+    issueNumber: integer("issue_number"),
+    issueUrl: text("issue_url"),
+    /** Set when GitHub couldn't be reached and a Task was made instead. */
+    taskId: text("task_id").references(() => tasks.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("problem_reports_org_idx").on(t.orgId, t.createdAt)],
 );
 
 // ---------------------------------------------------------------------------
