@@ -1,5 +1,5 @@
 /**
- * The wall, server side (docs/adr/0035, generalized in docs/adr/0055). Rules live in
+ * The wall, server side (docs/adr/0035, generalized in docs/adr/0056). Rules live in
  * @scribe-ops/shared/client-wall; this file loads the facts (which wall group each Site, Division
  * and Scribe belongs to) and answers "may this person see that Site / Scribe" for routes, chat and
  * notifications.

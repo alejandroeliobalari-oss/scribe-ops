@@ -81,7 +81,7 @@ export const clientRoutes = new Hono<AppEnv>()
       const known = await d.select({ id: divisions.id }).from(divisions).where(and(eq(divisions.orgId, u.orgId), inArray(divisions.id, ids)));
       if (known.length !== ids.length) return c.json({ error: "not_found" }, 404);
     }
-    // Divisions are Nodes of the org structure (docs/adr/0055): ones left out leave this Client,
+    // Divisions are Nodes of the org structure (docs/adr/0056): ones left out leave this Client,
     // ones added move in (keeping any group they already sit in inside it).
     const now = await d.select({ id: divisions.id, clientId: divisions.clientId }).from(divisions).where(eq(divisions.orgId, u.orgId));
     const leaving = now.filter((v) => v.clientId === client.id && !ids.includes(v.id)).map((v) => v.id);

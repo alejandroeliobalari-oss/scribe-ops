@@ -24,7 +24,7 @@ _Avoid_: Division lead, supervisor
 A group of a Client's Providers run by one or more Chief Scribes. A Provider's Shifts belong to their Division at whatever Site they happen; a Client's Sites are shared by its Divisions. A Division belongs to one Client at most.
 
 **Level**:
-One layer of a company's org structure, e.g. Client, Region, Division (docs/adr/0055). The Division level is always the lowest; a company can add its own Levels above it. One Level may be the **wall**: workers in different Groups there never meet.
+One layer of a company's org structure, e.g. Client, Region, Division (docs/adr/0056). The Division level is always the lowest; a company can add its own Levels above it. One Level may be the **wall**: workers in different Groups there never meet.
 _Avoid_: tier, layer
 
 **Group** (structure):

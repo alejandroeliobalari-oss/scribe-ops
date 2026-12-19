@@ -1,5 +1,5 @@
 /**
- * Org structure (docs/adr/0055): the company's own Levels and a tree of Nodes, with Sites and
+ * Org structure (docs/adr/0056): the company's own Levels and a tree of Nodes, with Sites and
  * managers attached to Nodes. The tree is the source of truth; these older tables are kept in
  * step from it by `syncDerived`, so the code that reads them didn't change:
  * - clients and divisions: one row per Node at the Client and Division Levels (same id, same name);

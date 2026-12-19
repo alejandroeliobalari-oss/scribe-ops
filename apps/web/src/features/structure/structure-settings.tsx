@@ -1,5 +1,5 @@
 /**
- * Settings > Structure (docs/adr/0055). Each company builds its own shape: its Levels (Client >
+ * Settings > Structure (docs/adr/0056). Each company builds its own shape: its Levels (Client >
  * Region > Division...), the groups at each, which Level walls workers apart, where Sites belong
  * and who is assigned where. Changes apply at once (no Save bar), so the cards are marked
  * data-no-dirty. The tree uses the kit Tree (React Bits Pro list-12 styles).

@@ -1,4 +1,4 @@
--- Custom org structure (docs/adr/0055): each company's own Levels and a tree of Nodes, which
+-- Custom org structure (docs/adr/0056): each company's own Levels and a tree of Nodes, which
 -- Sites and managers attach to. Additive: an org gets its Levels (Client > Division, walled by
 -- Client) and Nodes from its clients and divisions the first time Roster needs them
 -- (structure/service.ts ensureStructure), so nothing changes until someone edits the structure.

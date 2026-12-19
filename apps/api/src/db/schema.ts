@@ -1962,7 +1962,7 @@ export const chatChannels = sqliteTable(
     divisionId: text("division_id").references(() => divisions.id, { onDelete: "cascade" }),
     /** A Client's home chat, or a topic channel kept to one Client (docs/adr/0035). */
     clientId: text("client_id").references((): AnySQLiteColumn => clients.id, { onDelete: "cascade" }),
-    /** A home chat for a group at the wall Level when the wall isn't at Clients (docs/adr/0055). */
+    /** A home chat for a group at the wall Level when the wall isn't at Clients (docs/adr/0056). */
     nodeId: text("node_id").references((): AnySQLiteColumn => orgNodes.id, { onDelete: "cascade" }),
     /** Topic channels: only managers post. */
     managersOnly: integer("managers_only", { mode: "boolean" }).notNull().default(false),
@@ -2264,7 +2264,7 @@ export const clients = sqliteTable("clients", {
 });
 
 /**
- * Org structure (docs/adr/0055): the company's own Levels (top first) and a tree of Nodes. The
+ * Org structure (docs/adr/0056): the company's own Levels (top first) and a tree of Nodes. The
  * Client and Division Levels are anchored: their Nodes are the rows of `clients` and `divisions`
  * (same id). divisions.client_id, client_sites, manager_divisions and manager_clients are kept in
  * step from this tree by structure/service.ts, so code that reads them is unchanged.

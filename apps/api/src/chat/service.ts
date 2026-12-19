@@ -52,7 +52,7 @@ export const ANNOUNCEMENTS_DESCRIPTION = "News from the managers";
 
 export const CLIENT_CHAT_DESCRIPTION = "Home chat: open shifts, pickups and call-outs";
 
-/** The home chat of a wall group: a Client's home chat, a Division's channel, or a home chat for a group at the company's own Level (docs/adr/0055). */
+/** The home chat of a wall group: a Client's home chat, a Division's channel, or a home chat for a group at the company's own Level (docs/adr/0056). */
 export function homeChatKey(wall: Pick<Wall, "anchor">, group: string): string {
   return wall.anchor === "client" ? `client:${group}` : wall.anchor === "division" ? `division:${group}` : `group:${group}`;
 }

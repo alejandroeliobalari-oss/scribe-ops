@@ -1,6 +1,6 @@
 # Custom org structure: each company's own levels, and the wall at any level
 
-Readiness WS1, 2026-12-19. Ale decided (planning thread "Plan how to sell Roster", Q9, Q10, Q17) that customers build any org structure, with their own levels, and pick which level walls workers apart, or no wall. ScribeAmerica runs on the same code path and must see no change (Q3). Migration 0060.
+Readiness WS1, 2026-12-19. Ale decided (planning thread "Plan how to sell Roster", Q9, Q10, Q17) that customers build any org structure, with their own levels, and pick which level walls workers apart, or no wall. ScribeAmerica runs on the same code path and must see no change (Q3). Migration 0061.
 
 ## Shape
 

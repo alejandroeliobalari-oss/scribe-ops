@@ -1,5 +1,5 @@
 /**
- * Org structure (docs/adr/0055). Each company builds its own shape: an ordered list of Levels
+ * Org structure (docs/adr/0056). Each company builds its own shape: an ordered list of Levels
  * (top first, e.g. Client > Region > Division) and a tree of Nodes, one per named group at a
  * Level. Ale, 2026-12-19: customers build any org structure, with their own levels, and pick
  * which level walls workers apart, or no wall.

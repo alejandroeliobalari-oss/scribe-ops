@@ -93,7 +93,7 @@ export async function runHandover(env: Bindings, me: SessionUser, input: Handove
   ops.push(
     d.insert(schema.managerHandovers).values({ id, orgId: me.orgId, fromUserId: r.from.id, fromName: r.from.name, toUserId: r.to.id, toName: r.to.name, byName: me.name, moved }),
   );
-  // The Divisions move in the org structure (docs/adr/0055), which keeps manager_divisions in step.
+  // The Divisions move in the org structure (docs/adr/0056), which keeps manager_divisions in step.
   // Senior roles already see every Division and keep no Division links.
   if (divIds.length) {
     await clearManagerNodes(d, me.orgId, r.from.id, divIds);

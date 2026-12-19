@@ -8,7 +8,7 @@ import { testD1 } from "../test/d1";
 import type { StructurePage } from "@scribe-ops/shared";
 
 /**
- * Custom org structure (docs/adr/0055). One Client, University of Miami, with three Divisions.
+ * Custom org structure (docs/adr/0056). One Client, University of Miami, with three Divisions.
  * The company adds a Region Level (East, West) and moves the wall there: scribes in the East
  * no longer see the West's shifts, people or chats, though they're all one Client.
  */

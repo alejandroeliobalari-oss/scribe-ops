@@ -49,7 +49,7 @@ async function ownDivisionIds(d: DB, orgId: string, ids: string[]): Promise<stri
 
 /**
  * Senior roles see every Division, so only Chief Scribes keep Division links. The links live in
- * the org structure (docs/adr/0055): this replaces the manager's Division Nodes and keeps any
+ * the org structure (docs/adr/0056): this replaces the manager's Division Nodes and keeps any
  * other Nodes they're assigned to (a Region...); manager_divisions follows.
  */
 async function setDivisions(d: DB, orgId: string, userId: string, role: ManagerRole, divisionIds: string[]) {
@@ -178,7 +178,7 @@ export const teamRoutes = new Hono<AppEnv>()
     }
     if (from === "account_manager" && me.role !== "account_manager") return forbidden(c, "Only a Senior Account Manager can edit a Senior Account Manager.");
     if (input.name || input.role) await d.update(users).set({ ...(input.name ? { name: input.name } : {}), role: to }).where(eq(users.id, id));
-    // A Senior role keeps no Division links; other Nodes they're assigned to stay (docs/adr/0055).
+    // A Senior role keeps no Division links; other Nodes they're assigned to stay (docs/adr/0056).
     if (input.divisionIds) await setDivisions(d, me.orgId, id, to, await ownDivisionIds(d, me.orgId, input.divisionIds));
     else if (input.role && input.role !== from) {
       if (seesAllDivisions(to)) await setManagerNodes(d, me.orgId, id, [], "division");

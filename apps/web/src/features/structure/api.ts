@@ -1,4 +1,4 @@
-/** Org structure (docs/adr/0055): Settings > Structure. */
+/** Org structure (docs/adr/0056): Settings > Structure. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { LevelInput, LevelPatch, NodeInput, NodePatch, StructurePage } from "@scribe-ops/shared";
 import { api, del, get, patch, post } from "@/lib/api";

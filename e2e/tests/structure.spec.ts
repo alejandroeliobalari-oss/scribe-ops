@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { ADMIN, expectAccessible, signIn } from "./helpers";
 
-/** Settings > Structure (docs/adr/0055). Screenshots for the PR go to SHOTS when set. */
+/** Settings > Structure (docs/adr/0056). Screenshots for the PR go to SHOTS when set. */
 const shot = async (page: Page, name: string) => {
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true });
 };

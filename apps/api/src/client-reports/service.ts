@@ -45,7 +45,7 @@ export async function listClients(d: DB, orgId: string) {
 
 /**
  * Creates or updates a Client; its Sites move here from any other Client, and Sites left out
- * leave it. Clients are Nodes of the org structure (docs/adr/0055), which keeps client_sites in
+ * leave it. Clients are Nodes of the org structure (docs/adr/0056), which keeps client_sites in
  * step. Returns null for unknown ids.
  */
 export async function saveClient(d: DB, orgId: string, input: ClientInput, clientId?: string): Promise<string | null> {
