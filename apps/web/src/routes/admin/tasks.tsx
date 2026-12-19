@@ -12,7 +12,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { MENTION_HINT, useMentionPicker } from "@/features/manager-ai/mention-picker";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { AlarmClock, ArrowUpNarrowWide, CalendarClock, Check, CheckSquare, ExternalLink, Hand, Hourglass, Mail, Pencil, UserRoundCheck, MessageCircle, MessageSquarePlus, MessagesSquare, RotateCcw, Trash2, X, Zap } from "lucide-react";
+import { AlarmClock, ArrowUpNarrowWide, CalendarClock, Check, CheckSquare, ExternalLink, Hand, Hourglass, Mail, Pencil, UserRoundCheck, MessageCircle, MessageSquarePlus, MessagesSquare, MessageSquareText, RotateCcw, Sparkles, ThumbsUp, Trash2, X, Zap } from "lucide-react";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { useConfirm } from "@/components/confirm";
 import { useToast } from "@/components/toast";
@@ -185,6 +185,7 @@ function SourceTag({ t }: { t: TaskView }) {
     : t.source === "change_request" ? [MessageSquarePlus, `Change request${t.createdByName ? ` from ${t.createdByName}` : ""}`]
     : t.source === "feedback" ? [MessagesSquare, `Feedback${t.scribeName ? ` from ${t.scribeName}` : " from a scribe"}`]
     : t.source === "rule" ? [Zap, "From your rule"]
+    : t.source === "chat" ? [MessageSquareText, `From chat${t.scribeName ? ` with ${t.scribeName}` : ""}`]
     : [Hand, t.createdByName ? `Added by ${t.createdByName}` : "Added by hand"];
   return (
     <Badge variant="outline">
@@ -278,6 +279,9 @@ function TaskRow({ t, now }: { t: TaskView; now: number }) {
     onSuccess: () => toast("Task snoozed until tomorrow."),
   });
   const remove = useMutation({ mutationFn: () => del(`/api/tasks/${t.id}`), onSuccess: () => toast("Task deleted.") });
+  // A task AI wrote waits for a person to keep it or dismiss it.
+  const keep = useMutation({ mutationFn: () => patch(`/api/tasks/${t.id}`, { aiReview: false }), onSuccess: () => toast("Task kept.") });
+  const review = t.status === "open" && !!t.aiReview;
   const me = useMe();
   const [editing, setEditing] = useState(false);
   const due = t.status === "open" ? deadlineBadge(t, now) : null;
@@ -288,7 +292,7 @@ function TaskRow({ t, now }: { t: TaskView; now: number }) {
   const age = t.status === "open" ? ageChip(t, now) : null;
   const took = t.status === "done" && t.completedAt ? durationLabel(Date.parse(t.completedAt) - Date.parse(t.createdAt)) : null;
   const links = [t.providerName, t.scribeName].filter(Boolean).join(" · ");
-  const busy = update.isPending || snooze.isPending;
+  const busy = update.isPending || snooze.isPending || keep.isPending;
   const givenToMe = !!t.assignedBy && t.assignedTo === me.userId && t.assignedBy !== me.userId;
 
   return (
@@ -310,6 +314,11 @@ function TaskRow({ t, now }: { t: TaskView; now: number }) {
         </div>
         <div className="mt-1 flex flex-wrap items-center gap-inner">
           <SourceTag t={t} />
+          {review && (
+            <Badge variant="brand" title="AI made this task. Keep it or dismiss it.">
+              <Sparkles aria-hidden /> AI: keep or dismiss
+            </Badge>
+          )}
           {assigned && (
             <Badge variant="brand">
               <UserRoundCheck aria-hidden /> {assigned}
@@ -330,8 +339,23 @@ function TaskRow({ t, now }: { t: TaskView; now: number }) {
             Open email <ExternalLink className="size-3" />
           </a>
         )}
+        {t.chatChannelId && (
+          <Link className="text-link mt-0.5 inline-flex items-center gap-inner text-xs hover:underline" to={`/chat/${t.chatChannelId}`}>
+            Open in chat <MessageSquareText className="size-3" />
+          </Link>
+        )}
       </div>
       <div className="flex shrink-0 flex-wrap gap-inner">
+        {review && (
+          <>
+            <Button size="sm" disabled={busy} loading={keep.isPending} onClick={() => keep.mutate()} aria-label={`Keep: ${t.title}`}>
+              <ThumbsUp /> Keep
+            </Button>
+            <Button size="sm" variant="outline" disabled={busy} loading={update.isPending && update.variables === "dismissed"} onClick={() => update.mutate("dismissed")} aria-label={`Dismiss: ${t.title}`}>
+              <X /> Dismiss
+            </Button>
+          </>
+        )}
         {t.status === "open" ? (
           <>
             <Button size="sm" variant="outline" disabled={busy} loading={update.isPending && update.variables === "done"} onClick={() => update.mutate("done")} aria-label={`Done: ${t.title}`}>
@@ -346,9 +370,11 @@ function TaskRow({ t, now }: { t: TaskView; now: number }) {
             <Button size="icon-sm" variant="ghost" disabled={busy} aria-expanded={editing} aria-label={`Change deadline: ${t.title}`} title="Change deadline or who it's for" onClick={() => setEditing((v) => !v)}>
               <Pencil />
             </Button>
-            <Button size="icon-sm" variant="ghost" disabled={busy} aria-label={`Dismiss ${t.title}`} onClick={() => update.mutate("dismissed")}>
-              <X />
-            </Button>
+            {!review && (
+              <Button size="icon-sm" variant="ghost" disabled={busy} aria-label={`Dismiss ${t.title}`} onClick={() => update.mutate("dismissed")}>
+                <X />
+              </Button>
+            )}
           </>
         ) : (
           <>
@@ -376,12 +402,13 @@ export function TasksPage() {
   const [oldestFirst, setOldestFirst] = useState(false);
   const me = useMe();
   const senior = seesAllDivisions(me.role);
-  const [show, setShow] = useState<"all" | "mine" | "assigned">("all");
+  const [show, setShow] = useState<"all" | "mine" | "assigned" | "ai">("all");
   const sorted = useMemo(() => {
     let list = tasks.data;
     // "For me": given to me, or mine and not given to anyone. "I assigned": given to someone by me.
     if (list && show === "mine") list = list.filter((t) => t.assignedTo === me.userId || (!t.assignedTo && t.createdBy === me.userId));
     if (list && show === "assigned") list = list.filter((t) => t.assignedBy === me.userId && t.assignedTo !== me.userId);
+    if (list && show === "ai") list = list.filter((t) => t.aiReview);
     return tab === "open" && oldestFirst && list ? [...list].sort((a, b) => a.createdAt.localeCompare(b.createdAt)) : list;
   }, [tab, oldestFirst, tasks.data, show, me.userId]);
   const rows = useLeaving(sorted, (t) => t.id, { resetKey: tab });
@@ -389,6 +416,7 @@ export function TasksPage() {
   const late = levels.filter((l) => l === 2).length;
   const missed = (open.data ?? []).filter((t) => deadlineBadge(t, now)?.level === 2).length;
   const warn = levels.filter((l) => l === 1).length;
+  const toReview = (open.data ?? []).filter((t) => t.aiReview).length;
 
   return (
     <div className="space-y-4">
@@ -438,6 +466,11 @@ export function TasksPage() {
               {ageSummary(late, warn)}
             </p>
           )}
+          {toReview > 0 && show !== "ai" && (
+            <Button size="sm" variant="ghost" onClick={() => setShow("ai")}>
+              <Sparkles /> {toReview} AI task{toReview === 1 ? "" : "s"} to review
+            </Button>
+          )}
           <Button size="sm" variant={oldestFirst ? "secondary" : "ghost"} aria-pressed={oldestFirst} onClick={() => setOldestFirst((v) => !v)}>
             <ArrowUpNarrowWide /> Oldest first
           </Button>
@@ -447,6 +480,7 @@ export function TasksPage() {
               <NativeSelectOption value="all">All tasks</NativeSelectOption>
               <NativeSelectOption value="mine">For me</NativeSelectOption>
               {senior && <NativeSelectOption value="assigned">I assigned</NativeSelectOption>}
+              <NativeSelectOption value="ai">AI to review</NativeSelectOption>
             </NativeSelect>
           </div>
         </div>

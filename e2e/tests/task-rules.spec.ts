@@ -68,11 +68,18 @@ test("Your rules are yours, and your Gmail is in Settings", async ({ page }) => 
   await signIn(page, ADMIN);
   await page.goto("/tasks/rules");
   await expect(page.getByText("No rules yet")).toBeVisible();
-  // One switch lets AI watch the inbox; it shows up as a rule, after your own.
-  await page.getByRole("switch", { name: "AI watches my inbox", exact: true }).click();
-  await expect(page.getByRole("list", { name: "Your rules" })).toContainText("AI reads email from scribes, providers and leadership");
-  await page.getByRole("switch", { name: "AI watches my inbox", exact: true }).click();
-  await expect(page.getByRole("switch", { name: "AI watches my inbox", exact: true })).not.toBeChecked();
+  // One switch lets AI watch the inbox and chat; each shows up as a rule, after your own.
+  const watch = page.getByRole("switch", { name: "AI watches my inbox and chat", exact: true });
+  await watch.click();
+  const yours = page.getByRole("list", { name: "Your rules" });
+  await expect(yours).toContainText("AI reads email from scribes, providers and leadership");
+  await expect(yours).toContainText("AI reads direct messages to you and chat messages that @mention you");
+  // A box turns chat off on its own.
+  await page.getByRole("checkbox", { name: /^Chat/ }).uncheck();
+  await expect(page.getByRole("checkbox", { name: /^Chat/ })).not.toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Email" })).toBeChecked();
+  await watch.click();
+  await expect(watch).not.toBeChecked();
   await page.goto("/settings?page=you");
   const card = page.locator("[data-slot=card]").filter({ hasText: "Your Gmail" });
   await expect(card.getByRole("link", { name: "Connect Gmail" })).toHaveAttribute("href", /\/api\/task-rules\/google\/connect$/);

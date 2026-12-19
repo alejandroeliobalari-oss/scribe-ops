@@ -11,16 +11,21 @@ import { z } from "zod";
 import { RULE_TRIGGERS, RULE_TRIGGER_LABELS, type RuleTrigger } from "./automation";
 import { blocks, checkPatientInfo, patientSafe } from "./patient-info";
 
-export const TASK_RULE_TRIGGERS = ["email_received", ...RULE_TRIGGERS] as const;
+export const TASK_RULE_TRIGGERS = ["email_received", "chat_message", ...RULE_TRIGGERS] as const;
 export const TaskRuleTrigger = z.enum(TASK_RULE_TRIGGERS);
 export type TaskRuleTrigger = z.infer<typeof TaskRuleTrigger>;
 
 export const TASK_RULE_TRIGGER_LABELS: Record<TaskRuleTrigger, string> = {
   email_received: "An email arrives",
+  chat_message: "A chat message to me arrives",
   ...RULE_TRIGGER_LABELS,
 };
 
 export const isEmailTrigger = (t: TaskRuleTrigger): t is "email_received" => t === "email_received";
+/** A direct message to the rule's owner, or a chat message that @mentions them (docs/adr/0038). */
+export const isChatTrigger = (t: TaskRuleTrigger): t is "chat_message" => t === "chat_message";
+/** Email and chat rules match a message's sender and words; the rest are Roster events. */
+export const isMessageTrigger = (t: TaskRuleTrigger) => isEmailTrigger(t) || isChatTrigger(t);
 
 /** Who an email must come from. */
 export const EMAIL_FROM = ["anyone", "in_roster", "any_scribe", "any_provider", "scribes", "providers", "addresses"] as const;
@@ -99,12 +104,12 @@ export const TaskRuleInput = z
   })
   .superRefine((r, ctx) => {
     const c = r.conditions;
-    if (isEmailTrigger(r.trigger)) {
+    if (isMessageTrigger(r.trigger)) {
       if (c.from === "scribes" && !c.scribeIds.length) ctx.addIssue({ code: "custom", message: "Choose at least 1 scribe.", path: ["conditions", "scribeIds"] });
       if (c.from === "providers" && !c.providerIds.length) ctx.addIssue({ code: "custom", message: "Choose at least 1 provider.", path: ["conditions", "providerIds"] });
       if (c.from === "addresses" && !c.addresses.length) ctx.addIssue({ code: "custom", message: "Add at least 1 email address.", path: ["conditions", "addresses"] });
       // "Any email from anyone" would turn the whole inbox into tasks.
-      if (c.from === "anyone" && !c.subjectWords.length && !c.bodyWords.length && !c.aiAsk)
+      if (isEmailTrigger(r.trigger) && c.from === "anyone" && !c.subjectWords.length && !c.bodyWords.length && !c.aiAsk)
         ctx.addIssue({ code: "custom", message: "Choose who it's from, or add words to look for, so not every email becomes a task.", path: ["conditions", "from"] });
     }
   });
@@ -147,7 +152,7 @@ export interface TaskRuleActivity {
 export interface TaskRuleView extends TaskRule {
   id: string;
   /** "ai_watch": the rule behind the "AI watches my inbox" switch. */
-  kind: "rule" | "ai_watch";
+  kind: "rule" | "ai_watch" | "ai_watch_chat";
   /** Rules run in this order; for one email, only the first that matches adds a task. */
   position: number;
   assignToName: string | null;
@@ -295,7 +300,7 @@ export function fillTaskTitle(template: string, vars: { sender?: string; subject
 }
 
 export function defaultTaskTitle(trigger: TaskRuleTrigger): string {
-  return isEmailTrigger(trigger) ? "Email from {sender}: {subject}" : "Follow up: {event}";
+  return isEmailTrigger(trigger) ? "Email from {sender}: {subject}" : isChatTrigger(trigger) ? "Chat from {sender}" : "Follow up: {event}";
 }
 
 const quoteList = (words: readonly string[], mode: "any" | "all") =>
@@ -313,18 +318,20 @@ export function taskRuleSentence(r: Pick<TaskRule, "trigger" | "conditions" | "t
   const forWho = r.task.assignTo ? ` for ${names(r.task.assignTo) ?? "a chief"}` : "";
   const due = r.task.dueInDays === null ? "" : r.task.dueInDays === 0 ? " due the same day" : ` due in ${r.task.dueInDays} day${r.task.dueInDays === 1 ? "" : "s"}`;
   const then = `add a task${forWho}${due}${r.task.notify ? " and notify me" : ""}`;
-  if (isEmailTrigger(r.trigger)) {
+  if (isMessageTrigger(r.trigger)) {
+    const chat = isChatTrigger(r.trigger);
+    const what = chat ? "a chat message to me" : "an email";
     const from =
-      c.from === "anyone" ? "an email"
-      : c.from === "any_scribe" ? "an email from a scribe"
-      : c.from === "in_roster" ? "an email from a scribe, provider or leader"
-      : c.from === "any_provider" ? "an email from a provider"
-      : c.from === "scribes" ? `an email from ${named(c.scribeIds, "scribe")}`
-      : c.from === "providers" ? `an email from ${named(c.providerIds, "provider")}`
-      : `an email from ${nameList(c.addresses)}`;
+      c.from === "anyone" ? what
+      : c.from === "any_scribe" ? `${what} from a scribe`
+      : c.from === "in_roster" ? `${what} from a scribe, provider or leader`
+      : c.from === "any_provider" ? `${what} from a provider`
+      : c.from === "scribes" ? `${what} from ${named(c.scribeIds, "scribe")}`
+      : c.from === "providers" ? `${what} from ${named(c.providerIds, "provider")}`
+      : `${what} from ${nameList(c.addresses)}`;
     const parts: string[] = [];
-    if (c.subjectWords.length) parts.push(`${quoteList(c.subjectWords, c.wordsMatch)} in the subject`);
-    if (c.bodyWords.length) parts.push(`${quoteList(c.bodyWords, c.wordsMatch)} in the body`);
+    if (c.subjectWords.length && !chat) parts.push(`${quoteList(c.subjectWords, c.wordsMatch)} in the subject`);
+    if (c.bodyWords.length) parts.push(`${quoteList(c.bodyWords, c.wordsMatch)}${chat ? "" : " in the body"}`);
     const words = parts.length ? ` with ${parts.join(c.wordsMatch === "all" ? " and " : " or ")}` : "";
     const unless = c.skipWords.length ? `, unless it has ${quoteList(c.skipWords, "any")}` : "";
     const ai = c.aiAsk ? ` and AI says it's about “${c.aiAsk}”` : "";
@@ -355,6 +362,20 @@ export function aiWatchRule(leaders: string[] = []): TaskRuleInput {
     // Announcements often come through lists, so automatic mail isn't skipped here: only known senders get this far.
     conditions: { from: "in_roster", addresses: leaders, aiAsk: AI_WATCH_ASK, oncePerConversation: true, skipAutomatic: false },
     task: { title: "Follow up with {sender}", dueInDays: 1, notify: false },
+  };
+}
+
+/** What AI looks for in chat for "AI watches my inbox and chat". */
+export const AI_WATCH_CHAT_ASK =
+  "a message that asks this manager to do something, answer a question, approve or fix something, or tells them about a problem, a call-out, running late, time off or a schedule change";
+
+/** The rule behind the switch's Chat box (task_rules.kind "ai_watch_chat"): direct messages and @mentions, from anyone. */
+export function aiWatchChatRule(): TaskRuleInput {
+  return {
+    name: "AI watches my chat",
+    trigger: "chat_message",
+    conditions: { from: "anyone", aiAsk: AI_WATCH_CHAT_ASK, oncePerConversation: true, skipAutomatic: false },
+    task: { title: "Reply to {sender}", dueInDays: 1, notify: false },
   };
 }
 
