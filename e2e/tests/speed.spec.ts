@@ -3,7 +3,8 @@ import { ADMIN, SCRIBE, signIn } from "./helpers";
 import budget from "../speed-budget.json" with { type: "json" };
 
 /**
- * PRF7: a speed budget (UI round 3, W11). Today (admin) and the portal Schedule are timed on a
+ * PRF7: a speed budget (UI round 3, W11; targets in docs/performance.md). Today, the Calendar and
+ * Open Shifts (admin) and the portal Schedule are timed on a
  * mid-range Android profile: a phone screen, CPU slowed 4x and a fast 3G-like connection. The run
  * fails when a page takes longer than its budget in e2e/speed-budget.json, so a change that makes
  * them slower shows up in the checks instead of on Ale's phone.
@@ -50,6 +51,24 @@ test("Today stays inside its speed budget on a mid-range phone", async ({ page }
   expect(r.shown, `Today took ${r.shown}ms (budget ${budget.today.shownMs}ms)`).toBeLessThanOrEqual(budget.today.shownMs);
   expect(r.blocked, `Today blocked the main thread for ${r.blocked}ms (budget ${budget.today.blockedMs}ms)`).toBeLessThanOrEqual(budget.today.blockedMs);
 });
+
+for (const [name, path, key] of [
+  ["Calendar", "/", "calendar"],
+  ["Open Shifts", "/open-shifts", "openShifts"],
+] as const) {
+  test(`${name} stays inside its speed budget on a mid-range phone`, async ({ page }) => {
+    await signIn(page, ADMIN);
+    const ready = () => expect(page.locator("main").getByRole("heading", { level: 1 }).first()).toBeVisible({ timeout: 30_000 });
+    await page.goto(path);
+    await ready();
+    await slowPhone(page);
+    const r = await time(page, path, ready);
+    const b = budget[key];
+    console.log(`speed: ${name} shown in ${r.shown}ms, main thread blocked ${r.blocked}ms`);
+    expect(r.shown, `${name} took ${r.shown}ms (budget ${b.shownMs}ms)`).toBeLessThanOrEqual(b.shownMs);
+    expect(r.blocked, `${name} blocked the main thread for ${r.blocked}ms (budget ${b.blockedMs}ms)`).toBeLessThanOrEqual(b.blockedMs);
+  });
+}
 
 test("the portal schedule stays inside its speed budget on a mid-range phone", async ({ page }) => {
   await signIn(page, SCRIBE);
