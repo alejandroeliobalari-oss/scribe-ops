@@ -8,7 +8,7 @@ vi.mock("../live/hub", () => ({ emitLive: async () => undefined, hubFor: () => (
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { ChangesView, FeatureUsageView, NotificationPrefsView, SnoozeView, TodayView } from "@scribe-ops/shared";
+import type { ChangesView, FeatureUsageView, RoleUsageView, NotificationPrefsView, SnoozeView, TodayView } from "@scribe-ops/shared";
 import { sha256Hex } from "../auth/session";
 import { app } from "../index";
 import type { Bindings } from "../env";
@@ -166,5 +166,17 @@ describe("Feature usage (TRU2)", () => {
     expect(r.json.activeByRole.senior_chief).toBe(1);
     expect((await call("GET", "/api/admin-health/feature-usage", undefined, CHIEF)).status).toBe(403);
     expect((await call("POST", "/api/follow-up/usage/view", { area: "admin", page: "../etc" })).status).toBe(400);
+  });
+
+  it("tells the menu which pages a role opened, once there are 30 days of views (EVE1)", async () => {
+    const mine = await call<RoleUsageView>("GET", "/api/follow-up/usage/mine", undefined, CHIEF);
+    expect(mine.status).toBe(200);
+    expect(mine.json.pages.sort()).toEqual(["calendar", "tasks"]);
+    expect(mine.json.ready).toBe(false);
+    await t.DB.prepare("INSERT INTO page_views (org_id, user_id, role, area, page, day) VALUES ('org_demo', 'usr_chief', 'chief_scribe', 'admin', 'sites', ?)").bind(new Date(Date.now() - 40 * 86_400_000).toISOString().slice(0, 10)).run();
+    const later = await call<RoleUsageView>("GET", "/api/follow-up/usage/mine", undefined, CHIEF);
+    expect(later.json.ready).toBe(true);
+    // Too old to count.
+    expect(later.json.pages).not.toContain("sites");
   });
 });

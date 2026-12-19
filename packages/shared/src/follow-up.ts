@@ -201,3 +201,10 @@ export interface FeatureUsageView {
   /** People per role who opened anything in the period, to read "3 of 4 chiefs". */
   activeByRole: Record<string, number>;
 }
+
+/** EVE1: the admin pages the caller's role opened in the last USAGE_DAYS days (GET /api/follow-up/usage/mine). */
+export interface RoleUsageView {
+  /** False until Roster has USAGE_DAYS days of views; the menu folds nothing until then. */
+  ready: boolean;
+  pages: string[];
+}

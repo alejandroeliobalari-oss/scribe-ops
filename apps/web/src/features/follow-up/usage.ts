@@ -2,10 +2,11 @@
  * Feature usage (TRU2, docs/adr/0044): the shells tell Roster which page is open, once per page
  * per day per device. Nothing else is sent and nothing goes to a third party.
  */
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { useLocation } from "react-router";
-import { orgToday, type UsageArea } from "@scribe-ops/shared";
-import { post } from "@/lib/api";
+import { useQuery } from "@tanstack/react-query";
+import { orgToday, type RoleUsageView, type UsageArea } from "@scribe-ops/shared";
+import { get, post } from "@/lib/api";
 
 const sent = new Set<string>();
 
@@ -36,4 +37,13 @@ export function usePageViews(area: UsageArea, pageOf: (pathname: string, search:
     // pageOf is a module-level function in every shell.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [area, pathname, search]);
+}
+
+/**
+ * EVE1: the admin pages people in my role opened in the last 30 days, or null while Roster has
+ * less than 30 days of views (then the menu folds nothing). Refreshed every few hours.
+ */
+export function useRoleUsage(): ReadonlySet<string> | null {
+  const q = useQuery({ queryKey: ["follow-up", "usage", "mine"], queryFn: () => get<RoleUsageView>("/api/follow-up/usage/mine"), staleTime: 3 * 3_600_000 });
+  return useMemo(() => (q.data?.ready ? new Set(q.data.pages) : null), [q.data]);
 }
