@@ -43,6 +43,7 @@ export const AREAS: Area[] = [
   { area: "portal", label: "Scribe portal", table: t.portalSettings as never, paths: [/^\/api\/scribe-portal\/settings$/], keys: [], ignore: ["updatedAt"], live: "scribe" },
   { area: "people", label: "People", table: t.peopleSettings as never, paths: [/^\/api\/talent\/settings$/], keys: [], ignore: [], live: "scribe" },
   { area: "assistant", label: "Assistant", table: t.assistantSettings as never, paths: [/^\/api\/assistant\/settings$/], keys: [], ignore: ["inboxCursor", "lastInboxRunAt", "lastInboxError", "updatedAt"], live: "suggestion" },
+  { area: "chief_ops", label: "Chief daily operations", table: t.chiefOpsSettings as never, paths: [/^\/api\/chief-ops\/settings$/], keys: [], ignore: [], live: "coverage" },
   { area: "division", label: "Division settings", table: t.divisionSettings as never, paths: [/^\/api\/admin-tools\/division-settings\/(?<divisionId>[^/]+)$/], keys: ["divisionId"], ignore: ["updatedAt"], live: "division" },
 ];
 

@@ -10,6 +10,7 @@ import type { AppEnv, SessionUser } from "../env";
 import { deviceName } from "@scribe-ops/shared";
 import { getSecuritySettings } from "../ops/settings";
 import { initialsOf, liveActor } from "../live/actor";
+import { coveringAsBackup } from "../chief-ops/backup";
 
 /** lastSeenAt is written at most this often, so most requests stay read-only (docs/adr/0016). */
 export const TOUCH_EVERY_MS = 5 * 60 * 1000;
@@ -179,6 +180,9 @@ async function withCover(c: Context<AppEnv>, u: SessionUser): Promise<SessionUse
     .from(schema.delegations)
     .innerJoin(schema.users, eq(schema.users.id, schema.delegations.fromUserId))
     .where(and(eq(schema.delegations.toUserId, u.userId), lte(schema.delegations.startsOn, today), gte(schema.delegations.endsOn, today)));
+  // Chief backup on days off (SEN5, docs/adr/0047): cover starts by itself while they're off.
+  const backups = await coveringAsBackup(db(c.env.DB), u.orgId, u.userId, today).catch(() => []);
+  for (const b of backups) if (!rows.some((r) => r.fromUserId === b.userId)) rows.push({ fromUserId: b.userId, name: b.name });
   if (!rows.length) return u;
   const coveringFor = rows.map((r) => ({ userId: r.fromUserId, name: r.name }));
   if (u.divisionIds === null) return { ...u, coveringFor };

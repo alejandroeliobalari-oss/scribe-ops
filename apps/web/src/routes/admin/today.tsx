@@ -29,6 +29,7 @@ import { useMe } from "@/lib/auth";
 import { TODAY_CARD_TITLE, todaySentence, useTodayLayout, type TodayCardId } from "@/features/manager-ai/today-layout";
 import { CustomizeTodayDialog } from "@/features/manager-ai/today-customize";
 import { ApprovalsCard, OpenSoonRows } from "@/features/manager-ai/today-actions";
+import { OnCallCard, TomorrowRisksCard } from "@/features/chief-ops/today-cards";
 import { TomorrowCard, useAfternoon } from "@/features/manager-ai/today-tomorrow";
 import { WallDisplay } from "@/features/manager-ai/today-wall";
 import { browserTimeZone } from "@/features/calendar/lib";
@@ -240,7 +241,11 @@ export function TodayPage() {
   const show = (id: (typeof layout.hiddenSections)[number]) => !layout.hiddenSections.includes(id);
   const metrics = show("metrics") && <MetricsSnapshot overview={overview.data} />;
   const left = [show("tasks") && <MyTasksCard key="tasks" overview={overview.data} />, show("ahead") && <OpenAheadCard key="ahead" overview={overview.data} />].filter(Boolean);
-  const right = [show("schedule") && <ScheduleCard key="schedule" schedule={schedule.data} isError={schedule.isError} />, show("coming") && <ComingUpCard key="coming" overview={overview.data} />].filter(Boolean);
+  const right = [
+    show("oncall") && <OnCallCard key="oncall" />,
+    show("schedule") && <ScheduleCard key="schedule" schedule={schedule.data} isError={schedule.isError} />,
+    show("coming") && <ComingUpCard key="coming" overview={overview.data} />,
+  ].filter(Boolean);
   const plan = (left.length > 0 || right.length > 0) && (
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-group lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       {left.length > 0 && <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-group">{left}</div>}
@@ -357,6 +362,7 @@ export function TodayPage() {
       {plan}
       {!senior && metrics}
 
+      {show("risks") && <TomorrowRisksCard division={division} />}
       {afternoon && t && <TomorrowCard today={t.date} />}
 
       <p className="text-muted-foreground text-sm">
