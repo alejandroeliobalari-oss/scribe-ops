@@ -1,5 +1,6 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import { chip, chipCount, segment, segmentedTrack, typeLabel } from "./pro";
 
 /**
  * shadcn-style Tabs without Radix. Controlled: pass value and onValueChange.
@@ -121,7 +122,7 @@ function TabsList({
         className={cn(
           "flex max-w-full items-center overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
           variant === "underline" && "w-full gap-1 border-b",
-          variant === "segmented" && "bg-muted text-muted-foreground h-9 w-fit gap-0.5 rounded-lg p-[3px] pointer-coarse:h-11",
+          variant === "segmented" && cn(segmentedTrack, "h-9 pointer-coarse:h-11"),
           variant === "pills" && "w-fit gap-1.5",
           fade,
           className,
@@ -149,13 +150,14 @@ function TabsTrigger({ value, className, ...props }: React.ComponentProps<"butto
       data-state={active ? "active" : "inactive"}
       onClick={() => tabs.onValueChange(value)}
       className={cn(
-        "inline-flex shrink-0 items-center justify-center gap-1.5 text-sm font-medium whitespace-nowrap transition-colors disabled:opacity-50 [&_svg]:size-4",
+        cn(typeLabel, "inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap transition-colors disabled:opacity-50 [&_svg]:size-4"),
         variant === "underline" &&
           "text-muted-foreground hover:text-foreground -mb-px h-10 border-b-2 border-transparent px-3 pointer-coarse:h-11 data-[state=active]:border-brand data-[state=active]:text-foreground",
         variant === "segmented" &&
-          "text-foreground/70 hover:text-foreground h-full flex-1 rounded-md px-3 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-raised dark:data-[state=active]:bg-popover",
+          // React Bits Pro App UI segmented control (docs/adr/0054); it marks the choice with aria-checked, tabs with data-state.
+          cn(segment, "h-full flex-1 data-[state=active]:bg-white data-[state=active]:text-neutral-900 data-[state=active]:shadow-[0_1px_2px_rgb(0_0_0/0.1)] dark:data-[state=active]:bg-neutral-800 dark:data-[state=active]:text-neutral-100"),
         variant === "pills" &&
-          "text-muted-foreground hover:bg-accent hover:text-foreground h-8 rounded-pill border px-3 pointer-coarse:h-11 data-[state=active]:selected-pill data-[state=active]:border-transparent",
+          cn(chip, "h-8 rounded-pill px-3 pointer-coarse:h-11 data-[state=active]:selected-pill data-[state=active]:border-transparent data-[state=active]:shadow-none"),
         className,
       )}
       {...props}
@@ -186,7 +188,7 @@ function TabsContent({ value, className, ...props }: React.ComponentProps<"div">
 
 /** A small count after a tab label, e.g. "Pending 3". */
 function TabsCount({ children }: { children: React.ReactNode }) {
-  return <span className="text-muted-foreground bg-foreground/5 rounded px-1 text-xs tabular-nums">{children}</span>;
+  return <span className={cn(chipCount, "bg-neutral-900/5 dark:bg-neutral-100/5 rounded-[var(--rb-r-xs,4px)] px-1")}>{children}</span>;
 }
 
 export { Tabs, TabsList, TabsTrigger, TabsContent, TabsCount };

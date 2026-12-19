@@ -78,6 +78,23 @@ export const tableHead = pro.tableHead;
 export const tableRow = pro.tableRow;
 export const tableCell = pro.tableCell;
 
+// Shell (batch 2). The current page keeps Roster's own teal `selected` mark, so Pro's is dropped.
+export const navItem = strip(pro.navItem).split(" ").filter((t) => !t.includes("aria-[current=page]")).join(" ");
+export const navGroupLabel = pro.navGroupLabel;
+export const sidebarSurface = pro.sidebarSurface;
+export const hoverFill = pro.hoverFill;
+
+export const commandInput = pro.commandInput;
+export const chip = strip(pro.chip, ["whitespace-nowrap"]);
+export const chipCount = pro.chipCount;
+
+// Filters and notifications (batch 3).
+export const chipRemove = strip(pro.chipRemove);
+export const itemRowInteractive = pro.itemRowInteractive;
+
+// Dashboards (batch 4).
+export const frameTitle = pro.frameTitle;
+
 export const segmentedTrack = pro.segmentedTrack;
 export const segment = strip(pro.segment);
 export const statLabel = pro.statLabel;

@@ -28,6 +28,10 @@ hairline borders over shadows, blue `primary` for actions and links, teal `brand
 React Bits Pro items are listed in `apps/web/pro.json` and downloaded at build time into the git-ignored
 `src/pro/` (`pnpm --filter @scribe-ops/web fetch:pro`, needs `REACTBITS_LICENSE_KEY`). Never commit them, and use them only
 through the kit files in `src/components/ui` (docs/adr/0053).
+Before you create any new component, check that React Bits does not already have it: search the Pro registry
+(`https://pro.reactbits.dev/api/r/pro/registry.json`, with the key as a Bearer token) and the starter registry. If one fits,
+add it to `pro.json` (`items`, or `styles` for App UI class strings, docs/adr/0054) and wrap it in a kit file. Build your own
+only when nothing fits, and say in the PR what you checked.
 The rules (type scale, spacing steps, layers, widths, status colors, density) are in `docs/design/foundations.md`:
 no one-off font sizes, raw palette colors, hex codes or bare z-index numbers.
 

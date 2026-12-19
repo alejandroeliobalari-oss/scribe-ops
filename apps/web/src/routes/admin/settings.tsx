@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { useCan } from "@/lib/auth";
 import { cn } from "@/lib/utils";
+import { navItem } from "@/components/ui/pro";
 import { EmailSettingsSection } from "@/components/email/email-settings";
 import { AssistantSettingsCard } from "@/components/assistant/assistant-settings-card";
 import { ScheduleSettingsCard } from "@/features/availability/schedule-settings-card";
@@ -186,9 +187,11 @@ export function SettingsPage() {
                       go(p.id);
                     }}
                     className={cn(
-                      "rounded-control hover:bg-accent flex min-h-9 items-center px-3 text-sm pointer-coarse:min-h-touch",
-                      p.id === current.id && "selected font-medium",
-                      p.id === "danger" && "text-destructive",
+                      // React Bits Pro App UI settings nav (app-shell-10), with Roster's teal mark on the current page.
+                      navItem,
+                      "rounded-control h-auto min-h-9 px-3 pointer-coarse:min-h-touch",
+                      p.id === current.id && "selected text-foreground dark:text-foreground font-medium",
+                      p.id === "danger" && "text-destructive dark:text-destructive hover:text-destructive",
                     )}
                   >
                     {p.label}
@@ -411,10 +414,11 @@ function SaveBar({ unsaved }: { unsaved: ReturnType<typeof useUnsaved> }) {
     <div
       role="region"
       aria-label="Unsaved changes"
-      className="bg-background/95 supports-[backdrop-filter]:bg-background/85 shadow-raised z-sticky sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] -mx-4 flex flex-wrap items-center justify-between gap-stack border-t px-4 py-2.5 backdrop-blur md:bottom-0 md:-mx-8 md:px-8"
+      // React Bits Pro App UI save bar surface (docs/adr/0054).
+      className="bg-white/95 supports-[backdrop-filter]:bg-white/85 dark:bg-neutral-900/95 dark:supports-[backdrop-filter]:bg-neutral-900/85 border-neutral-900/8 dark:border-neutral-100/8 shadow-[0_-12px_24px_-12px_rgb(0_0_0/0.2)] dark:shadow-[0_-12px_24px_-12px_rgb(0_0_0/0.6)] z-sticky sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] -mx-4 flex flex-wrap items-center justify-between gap-stack border-t px-4 py-2.5 backdrop-blur md:bottom-0 md:-mx-8 md:px-8"
     >
-      <p className="text-sm" role="status">
-        <span className="font-medium">Unsaved changes</span> in {unsaved.titles.join(" and ")}
+      <p className="text-[14px]/[20px]" role="status">
+        <span className="font-[450]">Unsaved changes</span> in {unsaved.titles.join(" and ")}
       </p>
       <Button onClick={unsaved.saveAll}>Save</Button>
     </div>
