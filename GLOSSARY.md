@@ -677,6 +677,21 @@ _Avoid_: Duty manager, standby chief
 **On-call Rota**:
 Who is the On-call Chief for each Division on each date; a date covers that evening and the night after. Coverage, On call.
 
+**Check-in Pack**:
+One Chief Scribe's last 7 days on one page for their weekly check-in with the Senior Chief Scribe: fill rate, time to fill, call-outs, late corrections, approvals waiting, overdue Tasks, Division Goals, wins and topics to raise. Leadership, Check-in pack (docs/adr/0048).
+
+**Division Goal**:
+A target for one Division on fill rate, time to fill, late time card corrections or call-outs, per week or per month. Shown on Leadership, Metrics, Today and in the Check-in Pack (docs/adr/0048).
+
+**Regular Scribe** / **Backup Scribe**:
+A Provider's Regular Scribe is the one on most of their current Weekly Patterns. The Backup Scribe is named on the regular scribe board and asked first when the regular is out; it changes nothing on the schedule (docs/adr/0048).
+
+**End-of-day Summary**:
+A Chief Scribe's short note about their day, drafted by Roster at the end of Office Hours from call-outs, gaps, check-out issues and client concerns, edited and sent to the Senior Chief Scribe (docs/adr/0048).
+
+**New Scribe Check-in**:
+A Task for the Scribe's Chief Scribe on day 1, week 1, day 30 and day 90 after their first solo Shift; its note is saved to Manager Notes (docs/adr/0048).
+
 **Backup**:
 The manager who covers a Chief Scribe automatically on their days off (a marked day off, or approved time off on their own scribe record): notifications, Call-outs, requests and the chief's Divisions. Cover When Away for set dates still works alongside it (docs/adr/0047).
 
@@ -701,3 +716,4 @@ A Scribe saying in Roster that they'll be at an upcoming Shift. It lapses if the
 - A **Scribe** belongs to the **Clients** of their **Home Divisions**, trained **Sites** and assigned **Providers**, and only meets **Scribes** of those **Clients**
 - A **Business Review** and a **Coverage Commitment** can cover a **Client**
 - A **Client** has **Client Concerns**, **Client Meetings**, a **Provider Pipeline** and **Staffing Risks**, which together with its coverage make its **Client Health**
+- A **Chief Scribe** sends an **End-of-day Summary** and meets the **Senior Chief Scribe** with a **Check-in Pack**; their **Divisions** have **Division Goals**

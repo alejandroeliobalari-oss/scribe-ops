@@ -174,6 +174,16 @@ export function PrepCardView({ hero, heroShiftId, shifts }: { hero?: ReactNode; 
               ))}
           </dl>
         )}
+        {p.preferencePoints && p.preferencePoints.length > 0 && (
+          <div className="space-y-1">
+            <div className="text-xs font-medium">{t("Key preferences")}</div>
+            <ul className="list-disc space-y-0.5 pl-5 text-sm" aria-label={t("Key preferences")}>
+              {p.preferencePoints.map((x, i) => (
+                <li key={i}>{x}</li>
+              ))}
+            </ul>
+          </div>
+        )}
         {p.documents.length > 0 && (
           <div className="space-y-1">
             <div className="text-xs font-medium">{t("Provider preferences")}</div>

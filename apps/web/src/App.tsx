@@ -44,6 +44,7 @@ const OrganizationPage = lazy(() => import("@/routes/admin/organization").then((
 const MeetingsPage = lazy(() => import("@/routes/admin/meetings").then((m) => ({ default: m.MeetingsPage })));
 const TemplatesPage = lazy(() => import("@/routes/admin/templates").then((m) => ({ default: m.TemplatesPage })));
 const MetricsPage = lazy(() => import("@/routes/admin/metrics").then((m) => ({ default: m.MetricsPage })));
+const LeadershipPage = lazy(() => import("@/routes/admin/leadership").then((m) => ({ default: m.LeadershipPage })));
 const SettingsPage = lazy(() => import("@/routes/admin/settings").then((m) => ({ default: m.SettingsPage })));
 const ActivityPage = lazy(() => import("@/routes/admin/activity").then((m) => ({ default: m.ActivityPage })));
 const TimeOffPage = lazy(() => import("@/routes/admin/time-off").then((m) => ({ default: m.TimeOffPage })));
@@ -227,6 +228,7 @@ function AppRoutes() {
                 <Route path="chat" element={<ChatPage variant="admin" />} />
                 <Route path="chat/:channelId" element={<ChatPage variant="admin" />} />
                 <Route path="metrics" element={<MetricsPage />} />
+                <Route path="leadership" element={<LeadershipPage />} />
                 <Route path="reports" element={<ReportsPage />} />
                 <Route path="activity" element={<ActivityPage />} />
                 <Route path="time-off" element={<TimeOffPage />} />

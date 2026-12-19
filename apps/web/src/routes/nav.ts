@@ -1,7 +1,7 @@
 import {
   GraduationCap, HeartPulse, Timer, UserCheck, GitPullRequestArrow, FileChartColumn, Network, Repeat,
   Sun, ArrowLeftRight, BadgeCheck, BarChart3, Smartphone, MessageCircle, Clock, Building2, Radio, LifeBuoy, CalendarX, History, CalendarDays, CalendarClock, Mail, Settings, Stethoscope, Users, Megaphone, Inbox, CheckSquare, FileSpreadsheet,
-  Hospital, type LucideIcon,
+  Hospital, Flag, type LucideIcon,
 } from "lucide-react";
 import type { FeatureFlagKey, Permission } from "@scribe-ops/shared";
 
@@ -88,6 +88,8 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
     label: "Reports",
     items: [
       { id: "metrics", to: "/metrics", label: "Metrics", icon: BarChart3 },
+      // Senior Chief and leadership (docs/adr/0048): check-in packs, regular scribes, goals, end of day.
+      { id: "leadership", to: "/leadership", label: "Leadership", short: "Lead", icon: Flag },
       { id: "reports", to: "/reports", label: "Reports", icon: FileChartColumn },
       { id: "activity", to: "/activity", label: "Activity", icon: History, permission: "team" },
       { id: "system", to: "/system", label: "System health", short: "System", icon: HeartPulse, permission: "settings" },

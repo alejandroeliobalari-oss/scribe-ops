@@ -225,6 +225,7 @@ export const NOTIFICATION_KIND_GROUP: Record<NotificationKind, NotificationGroup
   confirm_shifts: "Shifts and coverage",
   snooze_ended: "Tasks, chat and mentions",
   client_followup: "Tasks, chat and mentions",
+  day_summary: "Tasks, chat and mentions",
 };
 
 /** Labels for the kinds a user can mute, grouped for the settings screen. */
@@ -300,6 +301,7 @@ export const NOTIFICATION_KIND_LABELS: Partial<Record<NotificationKind, string>>
   client_followup: "Client concerns overdue, renewals and business reviews coming up",
   tomorrow_risks: "Tomorrow's risk check (3 pm)",
   confirm_shifts: "Confirm my upcoming shifts",
+  day_summary: "End-of-day summaries",
   system_alert: "System alerts",
   automation_rule: "My automation rules ran",
   task_rule: "My task rules added a task",
@@ -351,6 +353,7 @@ export const MANAGER_KINDS: NotificationKind[] = [
   "mention",
   "client_followup",
   "tomorrow_risks",
+  "day_summary",
   "system_alert",
   "automation_rule",
   "task_rule",

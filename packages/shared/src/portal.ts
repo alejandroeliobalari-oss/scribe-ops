@@ -146,6 +146,8 @@ export const PrepCard = z.object({
   site: SiteInfo,
   /** updated: changed since my last shift with this Provider (PRO3, provider_tools flag). */
   documents: z.array(z.object({ id, fileName: z.string(), sizeBytes: z.number(), updated: z.boolean().optional() })),
+  /** The Provider's preference sheet in 5 points, once a chief approved it (CHF5, docs/adr/0048). */
+  preferencePoints: z.array(z.string()).optional(),
 });
 export type PrepCard = z.infer<typeof PrepCard>;
 

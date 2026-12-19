@@ -28,6 +28,7 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { del, get, patch, post } from "@/lib/api";
 import { liveKey } from "@/lib/live";
+import { PreferenceSummaryPanel } from "@/features/leadership/preference-summary";
 import { DocumentList, DocumentUpload } from "@/features/directory/documents";
 import { Field, SearchInput, SiteChecklist, errorMessage, useSites } from "@/features/directory/shared";
 import { EmptyState, QueryError } from "@/components/empty-state";
@@ -496,6 +497,9 @@ function ProviderForm({ provider, variant, onDone }: { provider?: DirectoryProvi
         {docs.isPending ? <Skeleton className="h-6" /> : <DocumentList documents={docs.data ?? []} canDelete={canEdit} />}
         {canEdit && <DocumentUpload providerId={provider.id} />}
       </div>
+      <Separator className="my-4" />
+      {/* Preference sheet summary (CHF5, docs/adr/0048): 5 points scribes see once a chief approves them. */}
+      <PreferenceSummaryPanel providerId={provider.id} documents={docs.data ?? []} canEdit={canEdit} />
     </>
   );
   const actions = canEdit && (
