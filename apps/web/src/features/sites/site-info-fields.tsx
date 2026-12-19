@@ -1,5 +1,5 @@
 /**
- * Site info for Scribes (POR9, workstream 5): entrance, parking, clinic contact and EHR,
+ * Site info for Scribes (POR9, workstream 5): entrance, parking, badge (SCR4), clinic contact and EHR,
  * written once per Site and shown on the portal's prep card. Used by the Sites editor.
  */
 import type { Site } from "@scribe-ops/shared";
@@ -15,18 +15,20 @@ export type SiteInfoForm = Record<Field, string>;
 const PLACEHOLDER: Record<Field, string> = {
   entrance: "e.g. Staff door on the east side, badge in at security",
   parking: "e.g. Garage B, levels 3–4; validate at the front desk",
+  badge: "e.g. Pick up a visitor badge at security on your first day",
   clinicContact: "e.g. Front desk, 555-0100",
   ehr: "e.g. Epic",
 };
 
 export function siteInfoForm(site: Partial<Record<Field, string | null>>): SiteInfoForm {
-  return { entrance: site.entrance ?? "", parking: site.parking ?? "", clinicContact: site.clinicContact ?? "", ehr: site.ehr ?? "" };
+  return { entrance: site.entrance ?? "", parking: site.parking ?? "", badge: site.badge ?? "", clinicContact: site.clinicContact ?? "", ehr: site.ehr ?? "" };
 }
 
 export function siteInfoPayload(f: SiteInfoForm): Pick<Site, Field> {
   return {
     entrance: f.entrance.trim() || null,
     parking: f.parking.trim() || null,
+    badge: f.badge.trim() || null,
     clinicContact: f.clinicContact.trim() || null,
     ehr: f.ehr.trim() || null,
   };

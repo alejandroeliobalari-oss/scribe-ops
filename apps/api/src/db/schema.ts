@@ -82,6 +82,8 @@ export const sites = sqliteTable("sites", {
   parking: text("parking"),
   clinicContact: text("clinic_contact"),
   ehr: text("ehr"),
+  /** Badge notes (SCR4): where to get or show a badge. */
+  badge: text("badge"),
   /** Where the Site is, for clock-in location checks (docs/adr/0019); null = not set. */
   latitude: real("latitude"),
   longitude: real("longitude"),
@@ -174,6 +176,11 @@ export const scribes = sqliteTable(
     weeklyEmailOff: integer("weekly_email_off", { mode: "boolean" }).notNull().default(false),
     /** When the profile photo last changed (POR11); null = no photo. The image is in scribe_photos. */
     photoUpdatedAt: text("photo_updated_at"),
+    /**
+     * I want more hours (SCR2, docs/adr/0049): set by the Scribe in the portal; null = off.
+     * from/until bound it (null = open-ended); maxExtraHours is extra hours a week they'd take.
+     */
+    moreHours: text("more_hours", { mode: "json" }).$type<{ from: string | null; until: string | null; maxExtraHours: number | null; since: string }>(),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("scribes_work_email_uq").on(t.workEmail), uniqueIndex("scribes_calendar_feed_uq").on(t.calendarFeedToken)],
@@ -1132,9 +1139,33 @@ export const kudos = sqliteTable(
     fromUserId: text("from_user_id").references(() => users.id, { onDelete: "set null" }),
     fromName: text("from_name").notNull(),
     message: text("message").notNull(),
+    /** Peer shout-out (SCR5, docs/adr/0049): the Scribe who sent it; null = from a manager. */
+    fromScribeId: text("from_scribe_id").references(() => scribes.id, { onDelete: "set null" }),
+    /** A manager hid it (SCR5): no longer shown to the Scribe or on the profile. */
+    hiddenAt: text("hidden_at"),
+    hiddenBy: text("hidden_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
   (t) => [index("kudos_scribe_idx").on(t.scribeId, t.createdAt)],
+);
+
+/**
+ * End-of-shift check-out (SCR3, docs/adr/0049): after a Shift, the Scribe taps what went wrong
+ * (or "All good"). One per Shift and Scribe. Never patient information.
+ */
+export const shiftCheckOuts = sqliteTable(
+  "shift_check_outs",
+  {
+    id: id(),
+    orgId: orgId(),
+    shiftId: text("shift_id").notNull().references(() => shifts.id, { onDelete: "cascade" }),
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    /** Issue keys (CHECK_OUT_ISSUES); empty = all good. */
+    issues: text("issues", { mode: "json" }).$type<string[]>().notNull().default([]),
+    note: text("note"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("shift_check_outs_uq").on(t.shiftId, t.scribeId), index("shift_check_outs_org_idx").on(t.orgId, t.createdAt)],
 );
 
 // ---------------------------------------------------------------------------

@@ -26,6 +26,7 @@ import { Hono, type Context } from "hono";
 import { and, asc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import {
   BLOCKING_WARNINGS,
+  forYou,
   LOA_MESSAGE,
   pickupBlock,
   siteInClientScope,
@@ -58,6 +59,7 @@ import type { AppEnv } from "../env";
 import { clientScopeOf, loadWall } from "../clients/wall";
 import { published } from "../shifts/published";
 import { commuteMiles } from "../shift-tools/commute";
+import { forYouFacts } from "../portal/for-you";
 
 const { shifts, shiftRequests: reqs, sites, providers, scribes, users, timeOffRequests: tor } = schema;
 type C = Context<AppEnv>;
@@ -101,6 +103,9 @@ export const portalRoutes = new Hono<AppEnv>()
         siteName: sites.name,
         siteId: shifts.siteId,
         siteTimezone: sites.timezone,
+        siteAddress: sites.address,
+        siteParking: sites.parking,
+        siteBadge: sites.badge,
         startsAt: shifts.startsAt,
         endsAt: shifts.endsAt,
         status: shifts.status,
@@ -206,12 +211,14 @@ export const portalRoutes = new Hono<AppEnv>()
           .orderBy(asc(reqs.createdAt))
       : [];
     const myReq = new Map(mine.map((r) => [r.shiftId, { id: r.id, status: r.status }]));
-    const [warnings, holds, follows, milesTo] = await Promise.all([
+    const [warnings, holds, follows, milesTo, fit] = await Promise.all([
       warningsForScribe(c.env, c.var.user.orgId, scribeId, ids),
       holdsFor(c.env, c.var.user.orgId, ids),
       myFollows(c.env, c.var.user.orgId, scribeId),
       // PRT7: distance from the Scribe's home ZIP centre (only when they saved one).
       commuteMiles(c.env, c.var.user.orgId, [...new Set(rows.map((r) => r.siteId))]),
+      // SCR1 Shifts for you: my preferences and past work with each Provider.
+      forYouFacts(c.env, c.var.user.orgId, scribeId, [...new Set(rows.map((r) => r.providerId))]),
     ]);
     // Pickup Waitlist (OPE6): while a reopened Shift is held for the waitlisted, only they see it.
     const visible = rows.filter((r) => {
@@ -229,6 +236,16 @@ export const portalRoutes = new Hono<AppEnv>()
       firstChanceUntil: holds.get(r.id)?.until ?? null,
       followed: follows.providers.has(r.providerId) || follows.sites.has(r.siteId),
       commuteMiles: r.remote ? null : milesTo(scribeId, r.siteId),
+      forYou: forYou({
+        followedProvider: follows.providers.has(r.providerId),
+        followedSite: follows.sites.has(r.siteId),
+        pastWithProvider: fit.pastWith.get(r.providerId) ?? 0,
+        providerName: r.providerName,
+        preferenceFit: fit.fit(r),
+        commuteMiles: r.remote ? null : milesTo(scribeId, r.siteId),
+        heldForMe: !!holds.get(r.id),
+        conflict: (warnings.get(r.id) ?? []).some((w) => BLOCKING_WARNINGS.includes(w.kind)),
+      }),
     }));
     return c.json({ blocked: null, soloFrom, shifts: out } satisfies PortalPickups);
   })

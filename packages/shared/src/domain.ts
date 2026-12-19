@@ -61,6 +61,8 @@ export const SiteInput = z.object({
   /** Site info for Scribes (POR9). Never patient information. */
   entrance: z.string().trim().max(300).nullable().optional(),
   parking: z.string().trim().max(300).nullable().optional(),
+  /** Badge notes (SCR4): where to get or show a badge. */
+  badge: z.string().trim().max(300).nullable().optional(),
   clinicContact: z.string().trim().max(200).nullable().optional(),
   ehr: z.string().trim().max(60).nullable().optional(),
 });

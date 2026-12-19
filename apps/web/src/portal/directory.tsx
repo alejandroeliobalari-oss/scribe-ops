@@ -1,7 +1,8 @@
 /**
  * Scribe portal: Scribes (docs/adr/0023, scribe_profiles flag). Active colleagues with their
  * Divisions, trained Sites, languages, work email and phone (unless they hid it under Me), so
- * scribes know who covers where. Never personal email, LDA or probation.
+ * scribes know who covers where. Never personal email, LDA or probation. "Say thanks" sends a
+ * shout-out (SCR5, docs/adr/0049).
  */
 import { useMemo, useState } from "react";
 import { Mail, Phone, Search, Users } from "lucide-react";
@@ -15,6 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/lib/i18n";
 import { usePortalDirectory } from "./api";
 import { ScribeAvatar } from "@/components/scribe-avatar";
+import { ShoutOutButton } from "./round3";
 
 export function DirectoryPage() {
   const t = useT();
@@ -93,6 +95,8 @@ export function DirectoryPage() {
                       <a className="text-link inline-flex w-fit max-w-full items-center gap-inner text-sm [overflow-wrap:anywhere] hover:underline" href={`mailto:${r.workEmail}`}>
                         <Mail className="size-3.5" aria-hidden /> {r.workEmail}
                       </a>
+                      {/* SCR5: thank a colleague (the client wall already limits this list). */}
+                      <ShoutOutButton scribeId={r.id} name={r.name} />
                     </div>
                   )}
                   </div>

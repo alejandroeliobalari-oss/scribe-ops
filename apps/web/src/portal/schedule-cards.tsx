@@ -5,8 +5,8 @@
  * and site info (POR2, POR9).
  */
 import { useState, type ReactNode } from "react";
-import { CalendarPlus, Car, DoorOpen, FileText, GraduationCap, MapPin, Monitor, Navigation, Phone, Users } from "lucide-react";
-import { GENDER_PREFERENCE_LABEL, type PortalShift } from "@scribe-ops/shared";
+import { CalendarPlus, Car, DoorOpen, FileText, GraduationCap, IdCard, MapPin, Monitor, Navigation, Phone, Users } from "lucide-react";
+import { directionsUrl, GENDER_PREFERENCE_LABEL, type PortalShift } from "@scribe-ops/shared";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -114,6 +114,7 @@ export function PrepCardView({ hero, heroShiftId, shifts }: { hero?: ReactNode; 
     [MapPin, t("Address"), p.site.address],
     [DoorOpen, t("Entrance"), p.site.entrance],
     [Car, t("Parking"), p.site.parking],
+    [IdCard, "Badge", p.site.badge ?? null],
     [Phone, t("Clinic contact"), p.site.clinicContact],
     [Monitor, t("Health record (EHR)"), p.site.ehr],
   ];
@@ -154,7 +155,7 @@ export function PrepCardView({ hero, heroShiftId, shifts }: { hero?: ReactNode; 
           </Button>
           {!p.remote && p.site.address && (
             <Button size="sm" variant="outline" asChild>
-              <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(p.site.address)}`} target="_blank" rel="noreferrer">
+              <a href={directionsUrl(p.site.address, navigator.userAgent)} target="_blank" rel="noreferrer">
                 <Navigation /> Directions
               </a>
             </Button>

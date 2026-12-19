@@ -1,3 +1,4 @@
+import { portalRound3Routes, scribeInsightRoutes } from "./routes/portal-round3";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
@@ -172,6 +173,7 @@ const api = new Hono<AppEnv>()
   .route("/portal/training", portalTrainingRoutes)
   // Scribe portal round two (workstream 3, docs/adr/0027)
   .route("/portal/hub", portalHubRoutes)
+  .route("/portal/extra", portalRound3Routes)
   .route("/portal", portalRoutes)
   .route("/team", teamRoutes)
   .route("/activity", activityRoutes)
@@ -179,6 +181,7 @@ const api = new Hono<AppEnv>()
   .route("/time-off", timeOffRoutes)
   .route("/time-cards", timeCardRoutes)
   .route("/kudos", kudosRoutes)
+  .route("/scribe-insights", scribeInsightRoutes)
   // Private calendar feeds (POR1): no sign-in, the token in the URL is the secret.
   .route("/feeds", feedRoutes)
   .route("/schedule", scheduleRoutes)

@@ -34,6 +34,7 @@ import { ExitSurveyCard, PulseCard } from "./check-ins";
 import { ClockCard, ClockHero, useHeroClock } from "./clock";
 import { EmergencyBanner, RunningLate } from "./shift-tools";
 import { PickupList } from "./pickup";
+import { CheckOutCard, DirectionsLink } from "./round3";
 
 function useOnline(): boolean {
   const [online, setOnline] = useState(() => navigator.onLine);
@@ -92,6 +93,7 @@ export function SchedulePage() {
         <>
           <PrepCardView hero={hero ? <ClockHero s={hero} /> : null} heroShiftId={hero?.shiftId ?? null} shifts={list} />
           <ClockCard heroId={hero?.shiftId} />
+          <CheckOutCard />
           <ConfirmShiftsCard />
           <PortalCoverageCards />
           <ExitSurveyCard />
@@ -297,6 +299,8 @@ function ShiftRow({ shift: s }: { shift: PortalShift }) {
         </div>
       )}
 
+      {/* SCR4: directions, parking and badge notes on every shift card (not for remote shifts). */}
+      {!cancelled && !s.remote && <DirectionsLink address={s.siteAddress} parking={s.siteParking} badge={s.siteBadge} />}
       {error && (
         <Alert variant="destructive">
           <AlertDescription>{t(error)}</AlertDescription>

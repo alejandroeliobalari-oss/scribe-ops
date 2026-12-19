@@ -30,6 +30,7 @@ import { ScribePeoplePanel } from "@/features/people/scribe-panel";
 import { useChangeRequests, useScribeProfile } from "@/features/scribe-profiles/api";
 import { ChangeRequestCard } from "@/features/scribe-profiles/change-requests";
 import { CoachingSection, QualitySection, TrainingSection } from "@/features/talent/profile-sections";
+import { ShoutOutsSection } from "@/features/portal-round3/manager";
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -237,6 +238,7 @@ function Profile({ p }: { p: ScribeProfileView }) {
         <div className="space-y-4">
           <CoachingSection scribeId={p.id} />
           <TrainingSection scribeId={p.id} canEdit={p.canEdit} />
+          <ShoutOutsSection scribeId={p.id} />
         </div>
       </div>
 
