@@ -9,6 +9,7 @@
  */
 import { and, asc, desc, eq, gt, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import {
+  isOutsideLogin,
   CHAT_PAGE_SIZE,
   siteInClientScope,
   chatAccess,
@@ -391,7 +392,7 @@ export async function readersOf(d: DB, orgId: string, channel: ChannelRow): Prom
     .leftJoin(schema.scribes, eq(schema.scribes.userId, u.id))
     .where(and(eq(u.orgId, orgId), isNull(u.removedAt)));
   // Client logins (docs/adr/0036) never use chat.
-  const all = people.filter((p) => p.role !== "client" && (p.role !== "scribe" || p.scribeActive !== false));
+  const all = people.filter((p) => !isOutsideLogin(p.role) && (p.role !== "scribe" || p.scribeActive !== false));
   // The client wall (docs/adr/0035): a channel kept to one Client only reaches that Client's people.
   const wall = await loadWall(d, orgId);
   const client = channelClient(channel, wall);
@@ -540,7 +541,7 @@ export async function people(d: DB, u: SessionUser, q: string) {
     )
     .orderBy(asc(users.name))
     .limit(200);
-  const ok = await meetable(d, u, rows.filter((r) => r.role !== "client" && (r.role !== "scribe" || r.active !== false)));
+  const ok = await meetable(d, u, rows.filter((r) => !isOutsideLogin(r.role) && (r.role !== "scribe" || r.active !== false)));
   return ok.slice(0, 40).map((r) => ({ userId: r.userId, name: r.name, role: ROLE_LABELS[r.role as Role] }));
 }
 

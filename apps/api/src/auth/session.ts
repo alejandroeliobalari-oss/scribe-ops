@@ -5,7 +5,7 @@ import { dateIn } from "../assistant/util";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import type { Context, MiddlewareHandler } from "hono";
 import { db, schema } from "../db/client";
-import { ROLES, can, isManager, seesAllDivisions, type Permission } from "@scribe-ops/shared";
+import { ROLES, can, isManager, isOutsideLogin, seesAllDivisions, type Permission } from "@scribe-ops/shared";
 import type { AppEnv, SessionUser } from "../env";
 import { deviceName } from "@scribe-ops/shared";
 import { getSecuritySettings } from "../ops/settings";
@@ -203,13 +203,14 @@ export async function idleLimitMs(c: Context<AppEnv>, u: SessionUser): Promise<n
  * Requires a signed-in user; optionally restricts to roles. Sets c.var.user.
  * With no roles it admits managers and Scribes but never a Client login (docs/adr/0036): a
  * Client only reaches routes that name "client" (or requireSignedIn), so a new route can't
- * leak Scribe or schedule data to a Client by default.
+ * leak Scribe or schedule data to a Client by default. Provider logins (docs/adr/0051) likewise
+ * only reach routes that name "provider".
  */
 export function requireUser(...roles: SessionUser["role"][]): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const user = await loadUser(c);
     if (!user) return c.json({ error: "unauthenticated" }, 401);
-    if (roles.length ? !roles.includes(user.role) : user.role === "client") return c.json({ error: "forbidden" }, 403);
+    if (roles.length ? !roles.includes(user.role) : isOutsideLogin(user.role)) return c.json({ error: "forbidden" }, 403);
     c.set("user", user);
     await liveActor.run({ id: user.userId, initials: initialsOf(user.name) }, next);
   };

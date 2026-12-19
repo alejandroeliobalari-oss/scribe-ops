@@ -12,7 +12,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { MENTION_HINT, useMentionPicker } from "@/features/manager-ai/mention-picker";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { ArrowUpNarrowWide, CalendarClock, Check, CheckSquare, ExternalLink, Hand, Hourglass, Mail, Pencil, UserRoundCheck, MessageCircle, MessageSquarePlus, MessagesSquare, MessageSquareText, RotateCcw, Sparkles, ThumbsUp, Trash2, X, Zap } from "lucide-react";
+import { ArrowUpNarrowWide, CalendarClock, Check, CheckSquare, ExternalLink, Hand, Hourglass, Mail, Pencil, UserRoundCheck, MessageCircle, MessageSquarePlus, MessagesSquare, MessageSquareText, RotateCcw, Sparkles, Stethoscope, ThumbsUp, Trash2, X, Zap } from "lucide-react";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { useConfirm } from "@/components/confirm";
 import { useToast } from "@/components/toast";
@@ -190,6 +190,7 @@ function SourceTag({ t }: { t: TaskView }) {
     : t.source === "feedback" ? [MessagesSquare, `Feedback${t.scribeName ? ` from ${t.scribeName}` : " from a scribe"}`]
     : t.source === "rule" ? [Zap, "From your rule"]
     : t.source === "chat" ? [MessageSquareText, `From chat${t.scribeName ? ` with ${t.scribeName}` : ""}`]
+    : t.source === "provider_portal" ? [Stethoscope, `From ${t.providerName ? `${t.providerName}'s team` : "a provider's team"}`]
     : [Hand, t.createdByName ? `Added by ${t.createdByName}` : "Added by hand"];
   return (
     <Badge variant="outline">
