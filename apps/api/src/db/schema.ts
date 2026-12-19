@@ -2936,3 +2936,104 @@ export const clientSatisfaction = sqliteTable(
   },
   (t) => [uniqueIndex("client_satisfaction_user_quarter_uq").on(t.userId, t.quarter), index("client_satisfaction_client_idx").on(t.orgId, t.clientId, t.createdAt)],
 );
+
+// ---- Senior Chief and leadership (round-three ideas WS7, docs/adr/0048) --------------------------
+
+/** Division goals (SEN3): a target on one existing metric, per week or per month. One per Division and metric. */
+export const divisionGoals = sqliteTable(
+  "division_goals",
+  {
+    id: id(),
+    orgId: orgId(),
+    divisionId: text("division_id").notNull().references(() => divisions.id, { onDelete: "cascade" }),
+    metric: text("metric", { enum: ["fill_rate", "time_to_fill", "late_corrections", "call_outs"] }).notNull(),
+    /** Fill rate as a share (0.95); time to fill in hours; the others as counts per period. */
+    target: real("target").notNull(),
+    period: text("period", { enum: ["week", "month"] }).notNull().default("week"),
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("division_goal_uq").on(t.divisionId, t.metric), index("division_goals_org_idx").on(t.orgId)],
+);
+
+/** Topics a senior manager wants to raise at a chief's weekly check-in (SEN1). Done ones drop off the pack. */
+export const checkInTopics = sqliteTable(
+  "check_in_topics",
+  {
+    id: id(),
+    orgId: orgId(),
+    chiefUserId: text("chief_user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    text: text("text").notNull(),
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdByName: text("created_by_name").notNull(),
+    doneAt: text("done_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("check_in_topics_chief_idx").on(t.chiefUserId, t.doneAt)],
+);
+
+/** A Provider's named backup scribe (SEN2). The regular scribe is the one on their Weekly Patterns. */
+export const providerBackups = sqliteTable("provider_backups", {
+  providerId: text("provider_id").primaryKey().references(() => providers.id, { onDelete: "cascade" }),
+  orgId: orgId(),
+  scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+  setBy: text("set_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: text("updated_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+});
+
+/** End-of-day summaries (SEN4): drafted from the day's activity, edited and sent by the chief to the Senior Chief. */
+export const daySummaries = sqliteTable(
+  "day_summaries",
+  {
+    id: id(),
+    orgId: orgId(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    /** The chief's working day, organization time. */
+    date: text("date").notNull(),
+    /** Never patient information (docs/adr/0004). */
+    body: text("body").notNull(),
+    /** The counts and names the draft was made from (DaySummaryFacts). */
+    facts: text("facts", { mode: "json" }).$type<Record<string, unknown>>().notNull(),
+    status: text("status", { enum: ["draft", "sent"] }).notNull().default("draft"),
+    sentAt: text("sent_at"),
+    updatedAt: text("updated_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("day_summary_uq").on(t.userId, t.date), index("day_summaries_org_date_idx").on(t.orgId, t.date)],
+);
+
+/** New scribe check-ins (CHF4): day 1, week 1, day 30 and day 90 after the first solo shift, each a Task for the chief. */
+export const scribeCheckIns = sqliteTable(
+  "scribe_check_ins",
+  {
+    id: id(),
+    orgId: orgId(),
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    milestone: text("milestone", { enum: ["day1", "week1", "day30", "day90"] }).notNull(),
+    dueDate: text("due_date").notNull(),
+    taskId: text("task_id").references(() => tasks.id, { onDelete: "set null" }),
+    assignedTo: text("assigned_to").references(() => users.id, { onDelete: "set null" }),
+    /** The Manager Note the check-in's note was saved as. */
+    noteId: text("note_id"),
+    doneAt: text("done_at"),
+    doneBy: text("done_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("scribe_check_in_uq").on(t.scribeId, t.milestone), index("scribe_check_ins_org_idx").on(t.orgId, t.doneAt)],
+);
+
+/** Preference sheet summary (CHF5): 5 points a chief approves before Scribes see them on the Prep Card. One per Provider. */
+export const preferenceSummaries = sqliteTable("preference_summaries", {
+  providerId: text("provider_id").primaryKey().references(() => providers.id, { onDelete: "cascade" }),
+  orgId: orgId(),
+  points: text("points", { mode: "json" }).$type<string[]>().notNull(),
+  status: text("status", { enum: ["draft", "approved"] }).notNull().default("draft"),
+  source: text("source", { enum: ["file", "text"] }).notNull(),
+  documentId: text("document_id").references(() => preferenceDocuments.id, { onDelete: "set null" }),
+  fileName: text("file_name"),
+  byAi: integer("by_ai", { mode: "boolean" }).notNull().default(false),
+  approvedBy: text("approved_by").references(() => users.id, { onDelete: "set null" }),
+  approvedByName: text("approved_by_name"),
+  approvedAt: text("approved_at"),
+  updatedAt: text("updated_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+});

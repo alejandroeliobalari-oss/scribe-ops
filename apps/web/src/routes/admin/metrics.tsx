@@ -19,6 +19,7 @@ import { PageHeader } from "@/components/placeholder-page";
 import { QueryError } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { NumberField } from "@/components/ui/field";
+import { GoalsCard } from "@/features/leadership/today-cards";
 import { PageTabs, usePageTab } from "@/components/ui/page-tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Stat } from "@/components/ui/stat";
@@ -153,6 +154,8 @@ export function MetricsPage() {
           </TabsContent>
 
           <TabsContent value="divisions" className="space-y-4 pt-4">
+            {/* Division goals (SEN3, docs/adr/0048): weekly progress; set them on Leadership. */}
+            <GoalsCard division={null} />
             <DivisionsCard r={r} />
             <LeadTimeCard range={range} />
             <div className="grid items-start gap-group lg:grid-cols-2">

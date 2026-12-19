@@ -57,6 +57,7 @@ import { portalDirectory, portalOnFile } from "../scribe-profiles/service";
 import { getTimeOffRules, listBlackouts } from "./rules";
 import type { AppEnv } from "../env";
 import { visibleScribeIds, visibleSiteIds } from "../clients/wall";
+import { approvedPoints } from "../leadership/preferences";
 import { published } from "../shifts/published";
 
 const { scribes, shifts, sites, providers, preferenceDocuments: docs, kudos, recurringUnavailability: ru, timeOffRequests: tor, shiftRequests: reqs } = schema;
@@ -249,6 +250,8 @@ export const portalExtraRoutes = new Hono<AppEnv>()
       siteTimezone: next.siteTimezone,
       site: { address: next.address, entrance: next.entrance, parking: next.parking, badge: next.badge, clinicContact: next.clinicContact, ehr: next.ehr },
       documents,
+      // Preference sheet summary (CHF5, docs/adr/0048): only once a chief approved it.
+      preferencePoints: await approvedPoints(d, c.var.user.orgId, next.providerId),
     };
     return c.json(out);
   })

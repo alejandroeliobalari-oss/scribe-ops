@@ -54,7 +54,7 @@ test("a senior role gives a chief a task with a deadline, and it warns as it pas
   await page.getByPlaceholder(/Add a task/).fill(title);
   await page.getByLabel("Due", { exact: true }).fill(inDays(1));
   await page.getByLabel("by", { exact: true }).first().fill("15:00");
-  await page.getByLabel("For").selectOption({ label: "Demo Chief Scribe" });
+  await page.getByLabel("For", { exact: true }).selectOption({ label: "Demo Chief Scribe" });
   await page.getByRole("button", { name: "Add task" }).click();
   await expect(page.getByText("Assigned to Demo Chief Scribe").first()).toBeVisible();
   await expect(page.getByText(/Due (tomorrow|\w+day) 3:00\sPM/).first()).toBeVisible();
@@ -76,7 +76,7 @@ test("a senior role gives a chief a task with a deadline, and it warns as it pas
   // The chief moves the deadline, which needs a reason; only senior roles choose who it's for.
   await expect(page.getByRole("button", { name: `Snooze until tomorrow: ${title}` })).toHaveCount(0);
   await page.getByRole("button", { name: `Change deadline: ${title}` }).click();
-  await expect(page.getByLabel("For")).toHaveCount(0);
+  await expect(page.getByLabel("For", { exact: true })).toHaveCount(0);
   await page.getByLabel("Due", { exact: true }).last().fill(inDays(4));
   await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
   await page.getByLabel("Why are you moving the deadline?").fill("Waiting on the badge office to reopen");

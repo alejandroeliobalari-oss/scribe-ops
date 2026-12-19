@@ -63,6 +63,8 @@ export const LIVE_ENTITIES = [
   "onboarding",
   /** Snoozed Tasks and approvals (docs/adr/0044): id is the user who snoozed; their lists refetch. */
   "snooze",
+  /** Senior Chief and leadership tools (docs/adr/0048): goals, check-in topics, day summaries, check-ins, preference summaries. */
+  "leadership",
 ] as const;
 export const LiveEntity = z.enum(LIVE_ENTITIES);
 export type LiveEntity = z.infer<typeof LiveEntity>;

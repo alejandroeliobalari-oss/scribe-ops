@@ -26,6 +26,18 @@ export const ACTIONS: Record<string, Action> = {
   // Ideas round three, WS2: everyday ease of use (docs/adr/0043)
   "POST /api/problem-reports": ["problem.report", "other", "Reported a problem"],
   "POST /api/help/ask": ["help.ask", "other", "Asked the help drawer a question"],
+  // Senior Chief and leadership (round-three ideas WS7, docs/adr/0048)
+  "PUT /api/leadership/goals": ["leadership.goal", "settings", "Set a division goal"],
+  "DELETE /api/leadership/goals/:id": ["leadership.goal_delete", "settings", "Removed a division goal"],
+  "POST /api/leadership/topics": ["leadership.topic", "other", "Added a check-in topic"],
+  "POST /api/leadership/topics/:id/done": ["leadership.topic_done", "other", "Marked a check-in topic done"],
+  "PUT /api/leadership/board/:providerId/regular": ["leadership.regular", "pattern", "Changed a provider's regular scribe"],
+  "PUT /api/leadership/board/:providerId/backup": ["leadership.backup", "provider", "Changed a provider's backup scribe"],
+  "PUT /api/leadership/day-summaries/mine": ["leadership.day_summary", "other", "Saved their end-of-day summary"],
+  "POST /api/leadership/check-ins/:id/done": ["leadership.check_in", "scribe", "Did a new scribe check-in"],
+  "POST /api/leadership/providers/:id/preference-summary": ["leadership.preference_summary", "provider", "Made a preference sheet summary"],
+  "PUT /api/leadership/providers/:id/preference-summary": ["leadership.preference_summary_edit", "provider", "Edited a preference sheet summary"],
+  "DELETE /api/leadership/providers/:id/preference-summary": ["leadership.preference_summary_delete", "provider", "Removed a preference sheet summary"],
   // Chief daily operations (round-three ideas WS6, docs/adr/0047)
   "PUT /api/chief-ops/settings": ["chief_ops.settings", "settings", "Changed office hours, the risk check or shift confirmations"],
   "PUT /api/chief-ops/on-call": ["chief_ops.on_call", "settings", "Changed the on-call rota"],

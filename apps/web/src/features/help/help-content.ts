@@ -295,6 +295,15 @@ export const HELP: Record<string, HelpTopic> = {
     summary: "See how well shifts are covered, how fast open shifts fill, and how much admin time automation saves.",
     points: [{ q: "Where do these numbers come from?", a: "Roster's own records. The assistant only words summaries; it never makes up a number." }],
   },
+  "/leadership": {
+    title: "Leadership",
+    summary: "Run the weekly check-in with each Chief Scribe, see every provider's regular scribe and backup, set division goals and read end-of-day summaries.",
+    points: [
+      { q: "Where do the check-in pack's numbers come from?", a: "Roster's own records for the last 7 days. The AI only words the short summary at the top." },
+      { q: "What happens when I change a regular scribe?", a: "Every regular schedule for that provider moves to the new scribe. Future shifts update and both scribes get the usual schedule change notice." },
+      { q: "When do chiefs get their end-of-day summary?", a: "At the end of office hours (Settings, Filling shifts), Roster drafts it from the day's call-outs, open shifts, check-out issues and client concerns. The chief edits it and sends it to the Senior Chief." },
+    ],
+  },
   "/reports": {
     title: "Reports",
     summary: "Build and save your own reports, review each division weekly and monthly, and print a quarterly business review for each client.",

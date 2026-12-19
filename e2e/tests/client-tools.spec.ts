@@ -135,5 +135,12 @@ test("client login: welcome, month report, next two weeks, requests; account man
     await signIn(page, ADMIN);
     const ids = await page.evaluate(async () => ((await (await fetch("/api/client-reports/clients")).json()) as { id: string }[]).map((c) => c.id));
     for (const id of ids) await page.evaluate(async (i) => (await fetch(`/api/client-reports/clients/${i}`, { method: "DELETE" })).status, id);
+    // The coverage request made a Task for the account manager; remove it so later Task specs start clean.
+    await page.evaluate(async () => {
+      for (const status of ["open", "done", "dismissed"]) {
+        const tasks = (await (await fetch(`/api/tasks?status=${status}`)).json()) as { id: string; title: string }[];
+        for (const t of tasks.filter((x) => x.title.startsWith("University of Miami"))) await fetch(`/api/tasks/${t.id}`, { method: "DELETE" });
+      }
+    });
   }
 });

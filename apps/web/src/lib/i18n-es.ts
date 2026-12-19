@@ -35,6 +35,7 @@ export const ES: Record<string, string> = {
   "Remote": "Remoto",
   "Speaks {language}": "Habla {language}",
   "Provider preferences": "Preferencias del proveedor",
+  "Key preferences": "Preferencias clave",
   "Couldn't open that document. Try again.": "No se pudo abrir el documento. Inténtalo de nuevo.",
   "{from} to {to}": "del {from} al {to}",
   "Time off": "Días libres",
