@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CountBadge } from "@/components/ui/status-badge";
 import { cn } from "@/lib/utils";
+import { chipRemove, typeLabel } from "./pro";
 
 /**
  * PHO "bottom sheet for filters": a Filters button that opens one sheet with every filter, Apply
@@ -91,12 +92,12 @@ export function FilterChips({ chips }: { chips: FilterChip[] }) {
   return (
     <ul className="contents" aria-label="Filters on">
       {chips.map((c) => (
-        <li key={c.key} className="selected-pill rounded-pill inline-flex h-8 items-center gap-0.5 pr-0.5 pl-3 text-sm pointer-coarse:h-9">
+        <li key={c.key} className={cn(typeLabel, "selected-pill rounded-pill inline-flex h-8 items-center gap-0.5 pr-0.5 pl-3 pointer-coarse:h-9")}>
           <span>{c.label}</span>
           <button
             type="button"
             onClick={c.onRemove}
-            className="hover:bg-foreground/10 inline-flex size-7 items-center justify-center rounded-full pointer-coarse:size-8"
+            className={cn(chipRemove, "me-0 size-7 rounded-full text-current hover:bg-foreground/10 hover:text-current dark:text-current dark:hover:bg-foreground/10 pointer-coarse:size-8")}
           >
             <X className="size-3.5" aria-hidden />
             <span className="sr-only">Remove filter: {typeof c.label === "string" ? c.label : c.key}</span>

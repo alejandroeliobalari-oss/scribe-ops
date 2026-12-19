@@ -88,6 +88,10 @@ export const commandInput = pro.commandInput;
 export const chip = strip(pro.chip, ["whitespace-nowrap"]);
 export const chipCount = pro.chipCount;
 
+// Filters and notifications (batch 3).
+export const chipRemove = strip(pro.chipRemove);
+export const itemRowInteractive = pro.itemRowInteractive;
+
 export const segmentedTrack = pro.segmentedTrack;
 export const segment = strip(pro.segment);
 export const statLabel = pro.statLabel;

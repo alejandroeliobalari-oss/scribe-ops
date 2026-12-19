@@ -20,6 +20,7 @@ import { useToast } from "@/components/toast";
 import { ApiError, get, post } from "@/lib/api";
 import { liveKey } from "@/lib/live";
 import { cn } from "@/lib/utils";
+import { itemRowInteractive, menuLabel, text1, text2, text3, typeBodySm, typeCaption } from "@/components/ui/pro";
 import { formatDate } from "@/lib/format";
 import { Tabs, TabsContent, TabsCount, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { onShellOpen } from "@/layouts/shell-events";
@@ -129,7 +130,7 @@ function NotificationPanel({ items, unread, onClose, onSettings }: { items: Noti
       <div className="-mx-2 max-h-[55svh] overflow-y-auto" tabIndex={0} role="region" aria-label="Notifications list">
         {days.map((d) => (
           <section key={d.label} aria-label={d.label}>
-            <h3 className="text-muted-foreground bg-popover sticky top-0 px-2 pt-2 pb-1 text-xs font-medium">{d.label}</h3>
+            <h3 className={cn(menuLabel, "bg-white dark:bg-neutral-900 sticky top-0 px-2")}>{d.label}</h3>
             <ul className="divide-y">
               {d.rows.map((n) => (
                 <li key={n.id}>
@@ -137,16 +138,16 @@ function NotificationPanel({ items, unread, onClose, onSettings }: { items: Noti
                   <button
                     type="button"
                     onClick={() => open(n)}
-                    className="hover:bg-muted/60 focus-visible:bg-muted/60 flex w-full gap-stack rounded-control px-2 py-2.5 text-left"
+                    className={cn(itemRowInteractive, "focus-visible:bg-neutral-900/5 dark:focus-visible:bg-neutral-100/5 flex w-full gap-stack rounded-control px-2 py-2.5 text-left")}
                   >
                     <span className={cn("mt-1.5 size-2 shrink-0 rounded-pill", n.readAt ? "bg-transparent" : "bg-primary")} aria-hidden />
                     <span className="min-w-0 flex-1">
-                      <span className={cn("block text-sm", !n.readAt && "font-medium")}>
+                      <span className={cn("block text-[14px]/[20px]", text1, !n.readAt && "font-[450]")}>
                         {n.urgent && <span className="text-warning-foreground mr-1 text-xs font-semibold">Urgent</span>}
                         {n.title}
                       </span>
-                      {n.body && <span className="text-muted-foreground block text-sm">{n.body}</span>}
-                      <span className="text-muted-foreground block text-xs">{timeAgo(n.createdAt)}</span>
+                      {n.body && <span className={cn(typeBodySm, text2, "block")}>{n.body}</span>}
+                      <span className={cn(typeCaption, text3, "block")}>{timeAgo(n.createdAt)}</span>
                     </span>
                     {!n.readAt && <span className="sr-only">Unread</span>}
                   </button>
