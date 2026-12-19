@@ -77,7 +77,8 @@ export function useLiveSync(enabled: boolean, myUserId?: string) {
         clearInterval(ping);
         if (stopped) return;
         setStatus(false);
-        timer = setTimeout(connect, Math.min(30_000, 1000 * 2 ** retry++));
+        // Random spread, so a publish that drops every screen at once doesn't bring them all back in the same second.
+        timer = setTimeout(connect, Math.min(30_000, 1000 * 2 ** retry++) * (0.5 + Math.random()));
       };
     };
     let timer: ReturnType<typeof setTimeout> | undefined;

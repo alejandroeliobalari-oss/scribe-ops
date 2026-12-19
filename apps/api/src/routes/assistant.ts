@@ -18,6 +18,7 @@ import { findDue, logLdaRequest, sendDueLdaRequests } from "../assistant/lda";
 import { getSettings, updateSettings } from "../assistant/settings";
 import { shiftLabel } from "../assistant/util";
 import type { AiRunner } from "../assistant/extract";
+import { reviewScope } from "../assistant/review-scope";
 
 const t = schema.suggestions;
 
@@ -107,14 +108,16 @@ export const assistantRoutes = new Hono<AppEnv>()
       .where(and(eq(t.orgId, orgId), eq(t.status, status)))
       .orderBy(desc(status === "pending" ? t.createdAt : t.decidedAt))
       .limit(200);
-    return c.json(await toViews(c.env, orgId, rows));
+    const visible = await reviewScope(c, rows);
+    return c.json(await toViews(c.env, orgId, rows.filter(visible)));
   })
   .get("/suggestions/count", requireManager("edit_directory"), async (c) => {
     const rows = await db(c.env.DB)
-      .select({ id: t.id })
+      .select({ id: t.id, scribeId: t.scribeId, providerId: t.providerId, payload: t.payload })
       .from(t)
       .where(and(eq(t.orgId, c.var.user.orgId), eq(t.status, "pending")));
-    return c.json({ pending: rows.length });
+    const visible = await reviewScope(c, rows);
+    return c.json({ pending: rows.filter(visible).length });
   })
   .post("/suggestions/:id/approve", requireManager("edit_directory"), async (c) => {
     const input = ApproveSuggestionInput.parse(await c.req.json().catch(() => ({})));
@@ -122,7 +125,8 @@ export const assistantRoutes = new Hono<AppEnv>()
     const { orgId, userId } = c.var.user;
     const d = db(c.env.DB);
     const row = await d.select().from(t).where(and(eq(t.id, id), eq(t.orgId, orgId))).get();
-    if (!row) return c.json({ error: "not_found" }, 404);
+    // Out-of-scope suggestions answer 404, like every other scoped record (docs/adr/0053).
+    if (!row || !(await reviewScope(c, [row]))(row)) return c.json({ error: "not_found" }, 404);
     if (row.status !== "pending") return c.json({ error: "already_decided", status: row.status }, 409);
 
     const original = SuggestionPayload.parse(row.payload);
@@ -163,6 +167,8 @@ export const assistantRoutes = new Hono<AppEnv>()
   .post("/suggestions/:id/reject", requireManager("edit_directory"), async (c) => {
     const id = c.req.param("id");
     const { orgId, userId } = c.var.user;
+    const row = await db(c.env.DB).select().from(t).where(and(eq(t.id, id), eq(t.orgId, orgId))).get();
+    if (!row || !(await reviewScope(c, [row]))(row)) return c.json({ error: "not_found_or_decided" }, 404);
     const res = await db(c.env.DB)
       .update(t)
       .set({ status: "rejected", decidedBy: userId, decidedAt: nowIso() })
