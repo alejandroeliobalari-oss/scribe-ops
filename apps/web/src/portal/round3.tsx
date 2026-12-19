@@ -243,7 +243,7 @@ export function ShoutOutButton({ scribeId, name }: { scribeId: string; name: str
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button size="sm" variant="ghost" onClick={() => setOpen(true)} aria-label={`Thank ${name}`}>
+      <Button size="sm" variant="ghost" onClick={() => setOpen(true)} aria-label={`Say thanks to ${name}`}>
         <Heart /> Say thanks
       </Button>
       {open && <ShoutOutDialog scribeId={scribeId} name={name} onClose={() => setOpen(false)} />}

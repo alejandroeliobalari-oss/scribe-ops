@@ -62,7 +62,7 @@ test("a scribe checks out of a shift and thanks a colleague @phone", async ({ pa
 
   // SCR5: thank a colleague from the Scribes page.
   await page.goto("/scribes");
-  await page.getByRole("button", { name: "Thank Quinn Foster" }).click();
+  await page.getByRole("button", { name: "Say thanks to Quinn Foster" }).click();
   const dialog = page.getByRole("dialog", { name: "Thank Quinn Foster" });
   await dialog.getByLabel("Your message").fill("Thanks for covering my Friday clinic!");
   await expectAccessible(page);
