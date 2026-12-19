@@ -8,6 +8,8 @@ const api = process.env.ROSTER_API_ORIGIN ?? "http://localhost:8787";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // No source maps in the live build: they would publish React Bits Pro source (docs/adr/0053).
+  build: { sourcemap: false },
   resolve: { alias: { "@": path.resolve(import.meta.dirname, "./src") } },
   server: {
     port: Number(process.env.ROSTER_WEB_PORT ?? 5173),

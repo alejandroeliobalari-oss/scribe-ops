@@ -1,0 +1,4 @@
+{
+  "$comment": "React Bits Pro items Roster uses. Downloaded into src/pro/ at build time, never committed (docs/adr/0053). Names as in the registry, e.g. \"data-table-1\" (Pro) or \"@reactbits-starter/animated-list-tw\".",
+  "items": []
+}
