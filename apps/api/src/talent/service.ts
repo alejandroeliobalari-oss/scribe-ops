@@ -43,6 +43,7 @@ import {
   type TraineeSignoffSummary,
   type TrainerView,
 } from "@scribe-ops/shared";
+import { signoffFor, signoffsFor } from "../training-steps/service";
 import { db, newId, nowIso, schema, type DB } from "../db/client";
 import type { Bindings, SessionUser } from "../env";
 import { ORG_TIMEZONE, dateIn } from "../assistant/util";
@@ -331,7 +332,8 @@ export async function signoffViews(d: DB, orgId: string, o: { trainerId?: string
     .limit(100);
   const ids = [...new Set(rows.flatMap((r) => [r.traineeScribeId, r.trainerScribeId]))];
   const names = new Map(ids.length ? (await d.select({ id: trainer.id, name: trainer.name }).from(trainer).where(inArray(trainer.id, ids))).map((x) => [x.id, x.name]) : []);
-  const items = (await getPeopleSettings(d, orgId)).signoffItems;
+  // Each trainee's checklist comes from the sign-off step of their training path (docs/adr/0057).
+  const signoffs = await signoffsFor(d, orgId, [...new Set(rows.map((r) => r.traineeScribeId))]);
   return rows.map((r) => ({
     shiftId: r.shiftId,
     traineeScribeId: r.traineeScribeId,
@@ -343,7 +345,7 @@ export async function signoffViews(d: DB, orgId: string, o: { trainerId?: string
     timezone: r.timezone || ORG_TIMEZONE,
     providerName: r.providerName,
     siteName: r.siteName,
-    items: r.s ? r.s.items : items.map((label) => ({ label, checked: false })),
+    items: r.s ? r.s.items : (signoffs.get(r.traineeScribeId)?.items ?? []).map((label) => ({ label, checked: false })),
     note: r.s?.note ?? null,
     signedAt: r.s?.signedAt ?? null,
     signedByName: r.s?.signedByName ?? null,
@@ -360,7 +362,7 @@ export async function trainingShiftOf(d: DB, orgId: string, shiftId: string) {
 }
 
 export async function saveSignoff(d: DB, orgId: string, t: { shiftId: string; traineeScribeId: string }, checked: number[], note: string | undefined, by: SessionUser): Promise<void> {
-  const labels = (await getPeopleSettings(d, orgId)).signoffItems;
+  const labels = (await signoffFor(d, orgId, t.traineeScribeId)).items;
   const items = labels.map((label, i) => ({ label, checked: checked.includes(i) }));
   const values = { items, note: note || null, signedByUserId: by.userId, signedByName: by.name, signedAt: nowIso() };
   await d
@@ -371,7 +373,6 @@ export async function saveSignoff(d: DB, orgId: string, t: { shiftId: string; tr
 
 /** Each trainee's sign-offs and a Solo From suggestion once enough are complete. */
 export async function traineeSignoffs(d: DB, orgId: string, today: string): Promise<TraineeSignoffSummary[]> {
-  const settings = await getPeopleSettings(d, orgId);
   const rows = await d
     .select({ trainee: ts.traineeScribeId, name: scribes.name, soloFrom: scribes.soloFrom, startsAt: shifts.startsAt, endsAt: shifts.endsAt, tz: sites.timezone, s: so })
     .from(ts)
@@ -383,6 +384,7 @@ export async function traineeSignoffs(d: DB, orgId: string, today: string): Prom
   const by = new Map<string, typeof rows>();
   for (const r of rows) by.set(r.trainee, [...(by.get(r.trainee) ?? []), r]);
   const now = nowIso();
+  const needs = await signoffsFor(d, orgId, [...by.keys()]);
   return [...by.entries()]
     .map(([id, rs]) => {
       const signed = rs.filter((r) => r.s);
@@ -396,8 +398,8 @@ export async function traineeSignoffs(d: DB, orgId: string, today: string): Prom
         signed: signed.length,
         complete: list.filter((x) => x.items.every((i) => i.checked)).length,
         waiting: rs.filter((r) => !r.s && r.endsAt <= now).length,
-        needed: settings.signoffsForSolo,
-        suggestedSoloFrom: suggestSoloFrom(list, settings.signoffsForSolo, soloFrom, today),
+        needed: needs.get(id)!.needed,
+        suggestedSoloFrom: suggestSoloFrom(list, needs.get(id)!.needed, soloFrom, today),
       };
     })
     .filter((x): x is TraineeSignoffSummary => !!x && (!x.soloFrom || x.soloFrom > today || x.waiting > 0))

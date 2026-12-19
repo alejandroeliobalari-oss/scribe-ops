@@ -32,6 +32,7 @@ import { shiftCommentRoutes } from "./routes/shift-comments";
 import { chatRoutes } from "./routes/chat";
 import { portalRoutes } from "./routes/portal";
 import { onboardingRoutes, portalOnboardingRoutes } from "./routes/onboarding";
+import { trainingStepRoutes } from "./routes/training-steps";
 import { teamRoutes } from "./routes/team";
 import { activityRoutes } from "./routes/activity";
 import { notificationRoutes } from "./routes/notifications";
@@ -218,6 +219,7 @@ const api = new Hono<AppEnv>()
   .route("/portal", portalRoutes)
   .route("/team", teamRoutes)
   .route("/onboarding", onboardingRoutes)
+  .route("/training-steps", trainingStepRoutes)
   .route("/activity", activityRoutes)
   .route("/notifications", notificationRoutes)
   .route("/time-off", timeOffRoutes)

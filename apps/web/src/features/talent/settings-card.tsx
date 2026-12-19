@@ -2,9 +2,9 @@
  * Settings > People (workstream 5, docs/adr/0029): chart quality scale and target (PEO3), hiring
  * numbers (PEO2), trainer sign-off checklist (PEO5) and departed scribe data cleanup (ADM6).
  */
+import { Link } from "react-router";
 import { useEffect, useState } from "react";
 import { DEFAULT_PEOPLE_SETTINGS, QUALITY_SCALES, QUALITY_SCALE_LABELS, type PeopleSettings } from "@scribe-ops/shared";
-import { NoPatientInfo } from "@/components/no-patient-info";
 import { useToast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,7 +12,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Textarea } from "@/components/ui/textarea";
 import { formatDay } from "@/features/calendar/lib";
 import { post } from "@/lib/api";
 import { useCan } from "@/lib/auth";
@@ -100,14 +99,15 @@ export function PeopleSettingsSection() {
               <Num id="ps-train" label="Weeks of training" value={form.trainingWeeks} min={0} max={26} onChange={(n) => set("trainingWeeks", n)} hint="Start to solo." />
               <Num id="ps-recruit" label="Weeks to recruit" value={form.recruitingWeeks} min={0} max={26} onChange={(n) => set("recruitingWeeks", n)} hint="Offer to start." />
             </fieldset>
-            <fieldset className="space-y-3">
+            <fieldset className="space-y-1">
               <legend className="mb-2 text-sm font-medium">Trainer sign-off</legend>
-              <Num id="ps-signoffs" label="Full sign-offs before Solo From is suggested" value={form.signoffsForSolo} min={1} max={20} onChange={(n) => set("signoffsForSolo", n)} />
-              <div className="max-w-form space-y-1">
-                <Label htmlFor="ps-items">Checklist, one item per line</Label>
-                <NoPatientInfo value={items} />
-                <Textarea id="ps-items" rows={5} value={items} onChange={(e) => setItems(e.target.value)} />
-              </div>
+              <p className="text-muted-foreground max-w-reading text-sm">
+                The sign-off checklist and how many full sign-offs come before Solo From are now a step of each training path, in{" "}
+                <Link className="text-link hover:underline" to="/settings?page=training">
+                  Settings, Training steps
+                </Link>
+                .
+              </p>
             </fieldset>
             <fieldset className="space-y-1">
               <legend className="mb-2 text-sm font-medium">Departed scribes</legend>

@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   ConfirmDetailsInput,
   DetailsStatusRow,
-  FirstWeekItem,
   FirstWeekView,
   InviteSendInput,
   InviteSendResult,
@@ -72,7 +71,16 @@ export const useScribeOnboarding = (scribeId: string) =>
 
 export function useStartFirstWeek(scribeId: string) {
   const refresh = useRefresh();
-  return useMutation({ mutationFn: () => post<FirstWeekView>(`/api/onboarding/scribes/${scribeId}/first-week`), onSuccess: refresh });
+  return useMutation({ mutationFn: (pathId?: string) => post<FirstWeekView>(`/api/onboarding/scribes/${scribeId}/first-week`, pathId ? { pathId } : {}), onSuccess: refresh });
+}
+
+/** A manager ticks (or unticks) any of a Scribe's training steps (docs/adr/0057). */
+export function useTickStepFor(scribeId: string) {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: (v: { item: string; done: boolean }) => api<FirstWeekView>(`/api/onboarding/scribes/${scribeId}/first-week`, { method: "PUT", body: JSON.stringify(v) }),
+    onSuccess: refresh,
+  });
 }
 
 // ---- Portal ----------------------------------------------------------------
@@ -82,14 +90,15 @@ export const useMyFirstWeek = () => useQuery({ queryKey: liveKey("scribe", "firs
 export function useTickFirstWeek() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (v: { item: FirstWeekItem; done: boolean }) => api<FirstWeekView>("/api/portal/onboarding/first-week", { method: "PUT", body: JSON.stringify(v) }),
+    mutationFn: (v: { item: string; done: boolean }) => api<FirstWeekView>("/api/portal/onboarding/first-week", { method: "PUT", body: JSON.stringify(v) }),
     // Tick at once; the answer from the API (or the refetch after an error) settles it.
     onMutate: (v) => {
       const key = liveKey("scribe", "first-week");
       const cur = qc.getQueryData<FirstWeekView | null>(key);
       if (!cur) return;
       const items = cur.items.map((i) => (i.key === v.item ? { ...i, done: v.done || i.auto, doneAt: v.done ? new Date().toISOString() : null } : i));
-      qc.setQueryData(key, { ...cur, items, done: items.filter((i) => i.done).length });
+      const worker = items.filter((i) => i.who === "worker");
+      qc.setQueryData(key, { ...cur, items, done: items.filter((i) => i.done).length, worker: { done: worker.filter((i) => i.done).length, total: worker.length } });
     },
     onSuccess: (data) => qc.setQueryData(liveKey("scribe", "first-week"), data),
     onError: () => void qc.invalidateQueries({ queryKey: liveKey("scribe", "first-week") }),

@@ -1,14 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canRetry, detailsDue, detailsDueOn, firstWeekItems, inviteStage, portalInviteEmail, runOutcome, starterViews } from "./onboarding";
-
-describe("first-week items", () => {
-  it("ticks what Roster can tell and keeps the scribe's own ticks", () => {
-    const items = firstWeekItems({ handbook: "2026-12-19T10:00:00Z" }, { installed: true, pushOn: false, hasPhone: false, metChief: false });
-    expect(items.find((i) => i.key === "install")).toMatchObject({ done: true, auto: true });
-    expect(items.find((i) => i.key === "handbook")).toMatchObject({ done: true, auto: false });
-    expect(items.filter((i) => i.done)).toHaveLength(2);
-  });
-});
+import { canRetry, detailsDue, detailsDueOn, inviteStage, portalInviteEmail, runOutcome, starterViews } from "./onboarding";
 
 describe("details check", () => {
   it("is due when never confirmed or after six months", () => {

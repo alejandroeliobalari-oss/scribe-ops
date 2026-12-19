@@ -15,12 +15,9 @@ import {
   chiefWelcomeEmail,
   detailsDue,
   detailsDueOn,
-  firstWeekItems,
   portalInviteEmail,
   starterViews,
   type DetailsStatusRow,
-  type FirstWeekItem,
-  type FirstWeekView,
   type InviteSendResult,
   type InviteStatusRow,
   type MyDetails,
@@ -36,9 +33,10 @@ import { emitLive } from "../live/hub";
 import { createBookingLink } from "../routes/booking";
 import { bookTrainingShifts } from "../attendance/training";
 import { ownDivisions, ownSiteIds, replaceDivisions } from "../scribe-profiles/service";
+import { progressView, startPath, tickStep } from "../training-steps/service";
 import type { Bindings } from "../env";
 
-const { scribes, users, divisions, scribeDivisions, onboardingRuns: runs, firstWeekChecklists: fw } = schema;
+const { scribes, users, divisions, scribeDivisions, onboardingRuns: runs } = schema;
 type Ctx = { waitUntil(p: Promise<unknown>): void };
 type Actor = { userId: string; name: string };
 type ScribeRow = typeof scribes.$inferSelect;
@@ -148,8 +146,10 @@ async function newHireStep(env: Bindings, ctx: Ctx, orgId: string, actor: Actor,
       return emailStep(key, res, res.to);
     }
     case "checklist": {
-      await d.insert(fw).values({ scribeId: s.id, orgId }).onConflictDoNothing();
-      return step(key, "done", "Shows in their portal until every item is ticked.");
+      const res = await startPath(d, orgId, s.id, input.pathId);
+      if (res === "not_found") return step(key, "failed", "That training path no longer exists. Start one from their profile.");
+      if (res === "unpublished") return step(key, "failed", "That training path isn't published yet. Publish it in Settings > Training steps.");
+      return step(key, "done", "Their training steps show in their portal until every scribe step is ticked.");
     }
     default:
       return step(key, "skipped");
@@ -295,44 +295,15 @@ async function pushUsers(d: DB, userIds: string[]): Promise<Set<string>> {
   return new Set(rows.map((r) => r.id));
 }
 
-export async function firstWeekView(d: DB, orgId: string, scribeId: string): Promise<FirstWeekView | null> {
-  const row = await d.select().from(fw).where(and(eq(fw.scribeId, scribeId), eq(fw.orgId, orgId))).get();
-  if (!row) return null;
-  const s = await d.select().from(scribes).where(eq(scribes.id, scribeId)).get();
-  if (!s) return null;
-  const [push, meeting] = await Promise.all([
-    pushUsers(d, s.userId ? [s.userId] : []),
-    d
-      .select({ id: schema.introMeetings.id })
-      .from(schema.introMeetings)
-      .where(and(eq(schema.introMeetings.orgId, orgId), eq(schema.introMeetings.scribeId, scribeId), inArray(schema.introMeetings.status, ["booked", "done"])))
-      .get(),
-  ]);
-  const items = firstWeekItems(row.ticks ?? {}, { installed: !!s.appInstalledAt, pushOn: push.size > 0, hasPhone: !!s.phone, metChief: !!meeting });
-  const done = items.filter((i) => i.done).length;
-  let completedAt = row.completedAt;
-  if (!completedAt && done === items.length) {
-    completedAt = nowIso();
-    await d.update(fw).set({ completedAt }).where(eq(fw.scribeId, scribeId));
-  }
-  return { scribeId, startedAt: row.startedAt, completedAt, done, total: items.length, items };
+/** A Scribe's training steps on the version they started (docs/adr/0057). */
+export const firstWeekView = progressView;
+
+export async function tickFirstWeek(d: DB, orgId: string, scribeId: string, item: string, done: boolean, as: "worker" | "manager" = "worker") {
+  return tickStep(d, orgId, scribeId, item, done, as);
 }
 
-export async function tickFirstWeek(d: DB, orgId: string, scribeId: string, item: FirstWeekItem, done: boolean): Promise<boolean> {
-  const row = await d.select().from(fw).where(and(eq(fw.scribeId, scribeId), eq(fw.orgId, orgId))).get();
-  if (!row) return false;
-  const ticks = { ...(row.ticks ?? {}) };
-  if (done) ticks[item] ??= nowIso();
-  else delete ticks[item];
-  await d
-    .update(fw)
-    .set({ ticks, ...(done ? {} : { completedAt: null }) })
-    .where(eq(fw.scribeId, scribeId));
-  return true;
-}
-
-export async function startFirstWeek(d: DB, orgId: string, scribeId: string): Promise<void> {
-  await d.insert(fw).values({ scribeId, orgId }).onConflictDoUpdate({ target: fw.scribeId, set: { ticks: {}, completedAt: null, startedAt: nowIso() } });
+export async function startFirstWeek(d: DB, orgId: string, scribeId: string, pathId?: string) {
+  return startPath(d, orgId, scribeId, pathId);
 }
 
 // ---------------------------------------------------------------------------

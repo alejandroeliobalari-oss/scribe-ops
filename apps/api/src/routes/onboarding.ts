@@ -8,7 +8,8 @@
  *   POST /invites/send                { scribeIds? | divisionId?, onlyNotInvited } at most 40 per call
  *   GET  /details?divisionId          who confirmed their details and who is overdue (TRU1)
  *   GET  /scribes/:id                 first week, invite and details for a Scribe's profile
- *   POST /scribes/:id/first-week      start (or restart) a Scribe's first-week checklist (ONB4)
+ *   POST /scribes/:id/first-week      { pathId? } start (or restart) a Scribe on a training path (ONB4, docs/adr/0057)
+ *   PUT  /scribes/:id/first-week      { item, done } tick any step for them (managers)
  *
  * Scribes, mounted at /api/portal/onboarding:
  *   GET  /first-week                  my checklist, or null
@@ -22,7 +23,7 @@
 import { Hono, type Context } from "hono";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { FirstWeekTickInput, InviteSendInput, NEW_CHIEF_STEPS, NEW_HIRE_STEPS, NewChiefInput, can, type OnboardingStepKey } from "@scribe-ops/shared";
+import { FirstWeekTickInput, InviteSendInput, NEW_CHIEF_STEPS, NEW_HIRE_STEPS, NewChiefInput, StartPathInput, can, type OnboardingStepKey } from "@scribe-ops/shared";
 import { requireManager, requireUser } from "../auth/session";
 import { db, nowIso, schema } from "../db/client";
 import { emitLive } from "../live/hub";
@@ -113,10 +114,24 @@ export const onboardingRoutes = new Hono<AppEnv>()
     const d = db(c.env.DB);
     const s = await d.select({ id: schema.scribes.id }).from(schema.scribes).where(and(eq(schema.scribes.id, id), eq(schema.scribes.orgId, c.var.user.orgId))).get();
     if (!s) return c.json({ error: "not_found" }, 404);
-    await startFirstWeek(d, c.var.user.orgId, id);
+    const { pathId } = StartPathInput.parse(await c.req.json().catch(() => ({})));
+    const res = await startFirstWeek(d, c.var.user.orgId, id, pathId);
+    if (res === "not_found") return c.json({ error: "not_found", message: "That training path wasn't found." }, 404);
+    if (res === "unpublished") return c.json({ error: "unpublished", message: "Publish that training path first, in Settings > Training steps." }, 409);
     setActivity(c, { entityId: id });
     c.executionCtx.waitUntil(emitLive(c.env, c.var.user.orgId, { entity: "scribe", id, op: "update" }));
     return c.json(await firstWeekView(d, c.var.user.orgId, id), 201);
+  })
+  .put("/scribes/:id/first-week", async (c) => {
+    const id = c.req.param("id");
+    if (!inScope(await scope(c), id)) return c.json({ error: "not_found" }, 404);
+    const { item, done } = FirstWeekTickInput.parse(await c.req.json());
+    const d = db(c.env.DB);
+    const res = await tickFirstWeek(d, c.var.user.orgId, id, item, done, "manager");
+    if (res !== "ok") return c.json({ error: res }, res === "forbidden" ? 403 : 404);
+    setActivity(c, { entityId: id });
+    c.executionCtx.waitUntil(emitLive(c.env, c.var.user.orgId, { entity: "scribe", id, op: "update" }));
+    return c.json(await firstWeekView(d, c.var.user.orgId, id));
   });
 
 export const portalOnboardingRoutes = new Hono<AppEnv>()
@@ -131,7 +146,8 @@ export const portalOnboardingRoutes = new Hono<AppEnv>()
     if (!scribeId) return c.json({ error: "not_found" }, 404);
     const { item, done } = FirstWeekTickInput.parse(await c.req.json());
     const d = db(c.env.DB);
-    if (!(await tickFirstWeek(d, c.var.user.orgId, scribeId, item, done))) return c.json({ error: "not_found" }, 404);
+    const res = await tickFirstWeek(d, c.var.user.orgId, scribeId, item, done, "worker");
+    if (res !== "ok") return c.json({ error: res, message: res === "forbidden" ? "Your chief or trainer ticks that one." : undefined }, res === "forbidden" ? 403 : 404);
     c.executionCtx.waitUntil(emitLive(c.env, c.var.user.orgId, { entity: "scribe", id: scribeId, op: "update" }));
     return c.json(await firstWeekView(d, c.var.user.orgId, scribeId));
   })

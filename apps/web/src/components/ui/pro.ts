@@ -101,3 +101,12 @@ export const statLabel = pro.statLabel;
 export const statValue = pro.statValue;
 export const progressTrack = pro.progressTrack;
 export const progressFill = pro.progressFill;
+
+// Lists of steps (Settings > Training steps, the profile's training steps): list-4's reorderable
+// rows and onboarding-3's checklist rows (docs/adr/0057).
+export const rowsRuled = pro.rowsRuled;
+export const itemRow = pro.itemRow;
+export const itemContent = pro.itemContent;
+export const itemTitle = pro.itemTitle;
+export const itemMeta = pro.itemMeta;
+export const itemDescription = pro.itemDescription;

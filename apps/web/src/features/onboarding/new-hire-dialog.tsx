@@ -26,6 +26,7 @@ import { useDivisions } from "@/features/team/team-settings";
 import { useTrainerShifts } from "@/features/attendance/api";
 import { onboardingError, useNewHire } from "./api";
 import { RunSteps } from "./run-steps";
+import { useTrainingPaths } from "@/features/training-steps/api";
 
 const EMAIL = /^\S+@\S+\.\S+$/;
 
@@ -75,6 +76,8 @@ function NewHireForm({ onDone, onCancel }: { onDone: (r: OnboardingRunView) => v
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [sendBookingLink, setSendBookingLink] = useState(true);
   const [sendInvite, setSendInvite] = useState(true);
+  const paths = (useTrainingPaths().data ?? []).filter((p) => p.published);
+  const [pathId, setPathId] = useState("");
   const [tried, setTried] = useState(false);
   const divisions = useDivisions();
   const sites = useSites();
@@ -105,6 +108,7 @@ function NewHireForm({ onDone, onCancel }: { onDone: (r: OnboardingRunView) => v
         trainerShiftIds: trainer ? [...picked] : [],
         sendBookingLink,
         sendInvite,
+        pathId: pathId || undefined,
       },
       { onSuccess: onDone },
     );
@@ -201,6 +205,18 @@ function NewHireForm({ onDone, onCancel }: { onDone: (r: OnboardingRunView) => v
               </fieldset>
             ))}
         </fieldset>
+
+        {paths.length > 1 && (
+          <Field label="Training steps" hint="The steps they work through. Change them in Settings > Training steps.">
+            <NativeSelect value={pathId || paths.find((p) => p.isDefault)?.id || ""} onChange={(e) => setPathId(e.target.value)}>
+              {paths.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+        )}
 
         <fieldset className="grid gap-inner">
           <legend className="mb-2 text-sm font-semibold">Emails</legend>

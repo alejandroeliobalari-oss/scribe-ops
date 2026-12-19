@@ -2622,8 +2622,49 @@ export const firstWeekChecklists = sqliteTable(
     ticks: text("ticks", { mode: "json" }).$type<Record<string, string>>().notNull().default({}),
     startedAt: createdAt(),
     completedAt: text("completed_at"),
+    /** The training path and the version they started on (docs/adr/0057); null = the org's first default version. */
+    pathId: text("path_id"),
+    versionId: text("version_id"),
   },
-  (t) => [index("first_week_org_idx").on(t.orgId)],
+  (t) => [index("first_week_org_idx").on(t.orgId), index("first_week_version_idx").on(t.versionId)],
+);
+
+/**
+ * Training path (readiness WS4, docs/adr/0057): a named, ordered list of onboarding steps a
+ * company edits in Settings > Training steps. One path is the default for new hires.
+ */
+export const trainingPaths = sqliteTable(
+  "training_paths",
+  {
+    id: id(),
+    orgId: orgId(),
+    name: text("name").notNull(),
+    isDefault: integer("is_default", { mode: "boolean" }).notNull().default(false),
+    createdAt: createdAt(),
+    archivedAt: text("archived_at"),
+  },
+  (t) => [index("training_paths_org_idx").on(t.orgId)],
+);
+
+/** A version of a path's steps: at most one draft per path, one published, the rest retired (still used by people who started on them). */
+export const trainingPathVersions = sqliteTable(
+  "training_path_versions",
+  {
+    id: id(),
+    orgId: orgId(),
+    pathId: text("path_id")
+      .notNull()
+      .references(() => trainingPaths.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    status: text("status", { enum: ["draft", "published", "retired"] }).notNull(),
+    steps: text("steps", { mode: "json" }).$type<Record<string, unknown>[]>().notNull(),
+    publishedAt: text("published_at"),
+    publishedBy: text("published_by").references(() => users.id, { onDelete: "set null" }),
+    publishedByName: text("published_by_name"),
+    createdAt: createdAt(),
+    updatedAt: text("updated_at"),
+  },
+  (t) => [uniqueIndex("training_path_version_uq").on(t.pathId, t.number), index("training_path_versions_org_idx").on(t.orgId, t.pathId, t.status)],
 );
 
 /**

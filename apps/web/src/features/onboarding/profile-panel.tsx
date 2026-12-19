@@ -1,25 +1,24 @@
 /**
- * On a Scribe's profile (docs/adr/0042): first-week checklist progress (ONB4), where they are with the
+ * On a Scribe's profile (docs/adr/0042): their training steps (ONB4, docs/adr/0057), where they are with the
  * portal invite (SEC2), when they last confirmed their details and their emergency contact (TRU1),
  * and the Chief Scribe account of a Scribe who became one (ONB5).
  */
 import { useState } from "react";
-import { Check, Circle, ListChecks, Phone, ShieldCheck, UserCog } from "lucide-react";
+import { Phone, ShieldCheck, UserCog } from "lucide-react";
 import { INVITE_STAGE_LABELS, inviteStage } from "@scribe-ops/shared";
 import { useToast } from "@/components/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCan } from "@/lib/auth";
 import { formatDate } from "@/features/directory/shared";
-import { onboardingError, useScribeOnboarding, useSendInvites, useStartFirstWeek } from "./api";
+import { onboardingError, useScribeOnboarding, useSendInvites } from "./api";
+import { TrainingStepsCard } from "./training-steps-card";
 import { NewChiefDialog } from "./new-chief-dialog";
 
 export function OnboardingSection({ scribeId }: { scribeId: string }) {
   const q = useScribeOnboarding(scribeId);
-  const start = useStartFirstWeek(scribeId);
   const send = useSendInvites();
   const toast = useToast();
   const canTeam = useCan("team");
@@ -29,34 +28,7 @@ export function OnboardingSection({ scribeId }: { scribeId: string }) {
   const { firstWeek, invite, details, managerAccount } = q.data;
   return (
     <div className="grid items-start gap-group lg:grid-cols-2" data-testid="onboarding-section">
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-stack">
-            <ListChecks className="size-4" aria-hidden /> First week
-          </CardTitle>
-          <CardDescription>{firstWeek ? (firstWeek.completedAt ? `Finished ${formatDate(firstWeek.completedAt.slice(0, 10))}.` : `${firstWeek.done} of ${firstWeek.total} done.`) : "No first-week checklist for this scribe."}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {firstWeek ? (
-            <>
-              <Progress value={(firstWeek.done / firstWeek.total) * 100} aria-label={`First week: ${firstWeek.done} of ${firstWeek.total} done`} />
-              <ul className="space-y-1 text-sm">
-                {firstWeek.items.map((i) => (
-                  <li key={i.key} className="flex items-center gap-stack">
-                    {i.done ? <Check className="text-success size-4" aria-hidden /> : <Circle className="text-muted-foreground size-4" aria-hidden />}
-                    <span className={i.done ? "" : "text-muted-foreground"}>{i.label}</span>
-                    <span className="sr-only">{i.done ? "done" : "not done"}</span>
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : (
-            <Button size="sm" variant="outline" loading={start.isPending} onClick={() => start.mutate(undefined, { onSuccess: () => toast("It's on their portal now."), onError: (e) => toast(onboardingError(e)) })}>
-              Start first-week checklist
-            </Button>
-          )}
-        </CardContent>
-      </Card>
+      <TrainingStepsCard scribeId={scribeId} firstWeek={firstWeek} />
 
       <Card>
         <CardHeader>

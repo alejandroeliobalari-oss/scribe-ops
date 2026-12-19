@@ -4,6 +4,7 @@
  * Confirm my details (TRU1). Pure rules and shapes, shared by the API, the web app and tests.
  */
 import { z } from "zod";
+import type { PathProgressView, StepProgress } from "./training-steps";
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD");
 const optionalText = (max: number) =>
@@ -90,6 +91,8 @@ export const NewHireInput = z.object({
   divisionIds: z.array(z.string().min(1)).max(20).default([]),
   /** Sites the new hire will train at. */
   trainingSiteIds: z.array(z.string().min(1)).max(20).default([]),
+  /** The training path they start on (Settings > Training steps); the default path when left out. */
+  pathId: z.string().min(1).optional(),
   /** Book Training Shifts shadowing this trainer on these of the trainer's Shifts. */
   trainerScribeId: z.string().min(1).optional(),
   trainerShiftIds: z.array(z.string().min(1)).max(40).default([]),
@@ -128,59 +131,13 @@ export function starterViews(sites: { id: string; name: string }[]): { name: str
 }
 
 // ---------------------------------------------------------------------------
-// ONB4 First-week checklist.
+// ONB4 First-week checklist. Its items are now the steps of the person's training path
+// (training-steps.ts, docs/adr/0057); these names stay for the routes that show it.
 
-export const FIRST_WEEK_ITEMS = ["install", "push", "phone", "handbook", "training", "meet_chief"] as const;
-export type FirstWeekItem = (typeof FIRST_WEEK_ITEMS)[number];
+export type FirstWeekItemView = StepProgress;
+export type FirstWeekView = PathProgressView;
 
-export const FIRST_WEEK_LABELS: Record<FirstWeekItem, { label: string; hint: string; link: string | null }> = {
-  install: { label: "Put Roster on your phone", hint: "Add it to your home screen so it opens like an app.", link: "/install" },
-  push: { label: "Turn on notifications", hint: "Hear about schedule changes and answers from your chief.", link: null },
-  phone: { label: "Add your phone number", hint: "So your chief can reach you on shift days.", link: "/me" },
-  handbook: { label: "Read the handbook", hint: "In your documents under Me.", link: "/library" },
-  training: { label: "See your training shifts", hint: "They're on your schedule, marked Training.", link: "/" },
-  meet_chief: { label: "Meet your chief", hint: "Book the intro meeting from the link in your email.", link: null },
-};
-
-/** What Roster can tell by itself; the rest the Scribe ticks. */
-export interface FirstWeekFacts {
-  installed: boolean;
-  pushOn: boolean;
-  hasPhone: boolean;
-  /** The intro meeting is booked or done. */
-  metChief: boolean;
-}
-
-export interface FirstWeekItemView {
-  key: FirstWeekItem;
-  label: string;
-  hint: string;
-  link: string | null;
-  done: boolean;
-  /** Ticked by Roster rather than the Scribe. */
-  auto: boolean;
-  doneAt: string | null;
-}
-
-export interface FirstWeekView {
-  scribeId: string;
-  startedAt: string;
-  completedAt: string | null;
-  done: number;
-  total: number;
-  items: FirstWeekItemView[];
-}
-
-export function firstWeekItems(ticks: Record<string, string>, facts: FirstWeekFacts): FirstWeekItemView[] {
-  const auto: Partial<Record<FirstWeekItem, boolean>> = { install: facts.installed, push: facts.pushOn, phone: facts.hasPhone, meet_chief: facts.metChief };
-  return FIRST_WEEK_ITEMS.map((key) => {
-    const ticked = ticks[key] ?? null;
-    const byRoster = !!auto[key];
-    return { key, ...FIRST_WEEK_LABELS[key], done: byRoster || !!ticked, auto: byRoster && !ticked, doneAt: ticked };
-  });
-}
-
-export const FirstWeekTickInput = z.object({ item: z.enum(FIRST_WEEK_ITEMS), done: z.boolean().default(true) });
+export const FirstWeekTickInput = z.object({ item: z.string().min(1).max(40), done: z.boolean().default(true) });
 
 // ---------------------------------------------------------------------------
 // SEC2 Portal invite campaign.
