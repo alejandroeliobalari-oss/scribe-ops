@@ -7,7 +7,7 @@ import { Link, useLocation } from "react-router";
 import { cn } from "@/lib/utils";
 import { prefetchProps } from "@/routes/prefetch";
 import { menuCount, menuLabel, navItemFor, type NavItem } from "@/routes/nav";
-import type { NavCounts } from "./nav-counts";
+import { COUNT_WORDS, type NavCounts } from "./nav-counts";
 
 export function MenuSections({ entry, counts, hrefFor }: { entry: NavItem; counts: NavCounts; hrefFor: (i: NavItem) => string }) {
   const { pathname, search } = useLocation();
@@ -35,9 +35,9 @@ export function MenuSections({ entry, counts, hrefFor }: { entry: NavItem; count
                 <p.icon className={cn("size-4", active && "text-brand")} aria-hidden />
                 {p.label}
                 {n > 0 && (
-                  <span className="bg-warning/15 text-warning-foreground rounded-pill px-1.5 text-xs tabular-nums">
+                  <span className="bg-warning/15 text-warning-foreground rounded-pill px-1.5 text-xs tabular-nums" title={`${n} ${p.count ? COUNT_WORDS[p.count] : "waiting"}`}>
                     {n > 99 ? "99+" : n}
-                    <span className="sr-only"> waiting</span>
+                    <span className="sr-only"> {p.count ? COUNT_WORDS[p.count] : "waiting"}</span>
                   </span>
                 )}
               </Link>

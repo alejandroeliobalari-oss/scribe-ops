@@ -6,6 +6,7 @@
  * One card at a time: the details check waits until the first week is done.
  */
 import { useState } from "react";
+import { Missing } from "@/components/ui/text";
 import { Link } from "react-router";
 import { BellRing, Check, ContactRound, ListChecks } from "lucide-react";
 import type { FirstWeekItemView } from "@scribe-ops/shared";
@@ -99,7 +100,7 @@ function ConfirmDetailsCard() {
   const done = { onSuccess: () => toast("Thanks, your details are up to date."), onError: (e: unknown) => toast(onboardingError(e)) };
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const complete = !!(d.phone && d.personalEmail && d.emergencyContactName && d.emergencyContactPhone);
-  const missing = <span className="text-warning-foreground">Not on file</span>;
+  const missing = <Missing>Not on file</Missing>;
   return (
     <Card data-testid="confirm-details" aria-labelledby="confirm-details-title">
       <CardHeader>

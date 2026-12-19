@@ -3,6 +3,7 @@
  * Owned by workstream: Directories, documents and metrics.
  */
 import { useMemo, useState } from "react";
+import { Missing } from "@/components/ui/text";
 import { useSearchParams } from "react-router";
 import { useRememberRecord } from "@/features/ease/records";
 import { useUrlSelection } from "@/features/admin-tools/use-url-selection";
@@ -136,7 +137,7 @@ export function ProvidersPage() {
       sortValue: (p) => regulars.get(p.id)?.regular ?? null,
       cell: (p) => {
         const r = regulars.get(p.id);
-        if (!r?.regular) return <span className="text-warning-foreground">None</span>;
+        if (!r?.regular) return <Missing>None</Missing>;
         return (
           <span className="grid gap-0.5">
             <span>{r.regular}</span>

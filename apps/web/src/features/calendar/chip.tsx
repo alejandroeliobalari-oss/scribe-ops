@@ -206,7 +206,8 @@ export function ShiftChip({ shift, actions, compact, row }: { shift: ShiftView; 
           </span>
         ) : (
           <>
-            <span className={cn("flex min-w-0 items-center gap-inner font-medium tabular-nums", cancelled && "line-through")}>
+            {/* Critique R7: in a narrow column the provider drops under the time instead of being cut to "P.". */}
+            <span className={cn("flex min-w-0 flex-wrap items-center gap-x-inner font-medium tabular-nums", cancelled && "line-through")}>
               <span className="whitespace-nowrap">{shortRange(shift)}</span>
               {compact !== "site" && <span className="min-w-0 truncate font-normal">{both(lastName(shift.providerName), shift.providerName)}</span>}
               {perkIcons}

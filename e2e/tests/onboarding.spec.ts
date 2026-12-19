@@ -10,7 +10,8 @@ const tag = () => test.info().project.name;
 test("add a new hire in one step and see each step's outcome @phone", async ({ page }) => {
   await signIn(page, ADMIN);
   await page.goto("/scribes");
-  await page.getByRole("button", { name: "Add new hire" }).click();
+  await page.getByRole("button", { name: "Add scribe" }).click();
+  await page.getByRole("menuitem", { name: /New hire/ }).click();
   const dialog = page.getByRole("dialog", { name: "Add a new hire" });
   await dialog.getByLabel("Name").fill(`Dana Reyes ${tag()}`);
   await dialog.getByLabel("Work email (sign-in)").fill(`dana.${tag()}@scribeamerica.com`);

@@ -63,3 +63,15 @@ export async function expectAccessible(page: Page) {
 export function inDays(days: number): string {
   return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 }
+
+/**
+ * Opens a page section tab. Past 6 sections the later ones sit under "More" (design critique R5),
+ * so this opens that menu when the tab isn't in the row.
+ */
+export async function openPageTab(page: Page, name: string) {
+  const tab = page.getByRole("tab", { name, exact: true });
+  if (await tab.isVisible()) return tab.click();
+  await page.getByRole("button", { name: /^More sections/ }).click();
+  await page.getByRole("menuitem", { name }).click();
+  await expect(tab).toHaveAttribute("aria-selected", "true");
+}

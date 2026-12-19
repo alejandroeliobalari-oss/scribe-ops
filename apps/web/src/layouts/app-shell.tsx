@@ -4,7 +4,7 @@
  * (TAB2). Also hosts the overlays every page shares: the command bar, the account menu, the
  * shortcuts sheet, the manager tour and "Customize menu".
  */
-import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate, useNavigationType } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronLeft, Menu, Pin, Search } from "lucide-react";
@@ -34,6 +34,7 @@ import { RETURN_TO, useReturnTo } from "@/routes/login";
 import { AccountMenu, Avatar, useStartChoice } from "./account-menu";
 import { CustomizeNav } from "./customize-nav";
 import { MenuSections } from "./menu-sections";
+import { PageChromeContext } from "./page-chrome";
 import { COUNT_WORDS, useNavCounts, type NavCounts } from "./nav-counts";
 import { addRecent, rememberFilters, setNavPrefsUser, toggleCollapsed, useNavPrefs } from "./nav-prefs";
 import { onShellOpen } from "./shell-events";
@@ -57,7 +58,11 @@ function hrefFor(item: NavItem, filters: Record<string, string>): string {
 function CountBadge({ n, what, className }: { n: number; what: string; className?: string }) {
   if (!n) return null;
   return (
-    <span className={cn("bg-warning/15 text-warning-foreground inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-pill px-1.5 text-xs leading-none font-medium tabular-nums", className)}>
+    // Critique R3: hovering says what the number counts ("1 open in the next 48 hours").
+    <span
+      title={what ? `${n} ${what}` : undefined}
+      className={cn("bg-warning/15 text-warning-foreground inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-pill px-1.5 text-xs leading-none font-medium tabular-nums", className)}
+    >
       {n > 99 ? "99+" : n}
       <span className="sr-only"> {what}</span>
     </span>
@@ -544,6 +549,15 @@ export function AppShell() {
 
   useScrollMemory();
 
+  // Critique R2: the page links row goes under the page's heading when a PageHeader claims it.
+  const [claims, setClaims] = useState(0);
+  const claim = useCallback(() => {
+    setClaims((n) => n + 1);
+    return () => setClaims((n) => n - 1);
+  }, []);
+  const sectionsRow = useMemo(() => (entry ? <MenuSections entry={entry} counts={counts} hrefFor={(i) => hrefFor(i, prefs.filters)} /> : null), [entry, counts, prefs.filters]);
+  const chrome = useMemo(() => ({ sections: sectionsRow, claim }), [sectionsRow, claim]);
+
   // NAV8: a detail page (a scribe's profile) gets a way back to its list.
   const parent = current && location.pathname !== current.to.split("?")[0] && !location.pathname.startsWith("/chat") ? current : null;
 
@@ -563,6 +577,7 @@ export function AppShell() {
         <main
           id="main"
           tabIndex={-1}
+          data-title-in-header
           className={cn(
             "mx-auto w-full max-w-page flex-1 p-4 has-[[data-wide]]:xl:max-w-none md:p-6 lg:p-8",
             // PHO14: the last row never sits under the phone tab bar.
@@ -579,9 +594,10 @@ export function AppShell() {
               </Link>
             </nav>
           )}
-          {entry && <MenuSections entry={entry} counts={counts} hrefFor={(i) => hrefFor(i, prefs.filters)} />}
+          {entry && claims === 0 && sectionsRow}
           <ErrorBoundary key={location.pathname}>
             <Suspense fallback={<PageLoading />}>
+              <PageChromeContext.Provider value={chrome}>
               <HelpProvider>
                 {/* PHO8: pull down to refresh on phones. Chat scrolls its own way, so it's left out. */}
                 {location.pathname.startsWith("/chat") ? (
@@ -592,6 +608,7 @@ export function AppShell() {
                   </PullToRefresh>
                 )}
               </HelpProvider>
+              </PageChromeContext.Provider>
             </Suspense>
           </ErrorBoundary>
         </main>
