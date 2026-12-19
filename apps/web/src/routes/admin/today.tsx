@@ -19,6 +19,8 @@ import { QueryError } from "@/components/empty-state";
 import { timeAgo } from "@/components/assistant/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { frameTitle, text2, typeBodySm } from "@/components/ui/pro";
+import { cn } from "@/lib/utils";
 import { CountBadge } from "@/components/ui/status-badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -94,9 +96,9 @@ function Section({ id, title, icon: Icon, count, to, children }: { id: string; t
   return (
     <Card aria-labelledby={id} role="region">
       <CardHeader className="pb-0">
-        <CardTitle className="flex items-center gap-stack text-sm">
+        <CardTitle className="flex items-center gap-stack">
           <Icon className="text-muted-foreground size-4" aria-hidden />
-          <h2 id={id} className="font-semibold">
+          <h2 id={id} className={frameTitle}>
             {to ? (
               <Link to={to} className="group inline-flex items-center gap-inner hover:underline">
                 {title}
@@ -116,17 +118,17 @@ function Section({ id, title, icon: Icon, count, to, children }: { id: string; t
 
 function Rows({ rows, label }: { rows: TodayRow[]; label: string }) {
   return (
-    <ul className="divide-y text-sm" aria-label={label}>
+    <ul className="divide-y divide-neutral-900/8 dark:divide-neutral-100/8 text-[14px]/[20px]" aria-label={label}>
       {rows.map((r) => (
         <li key={r.id} className="py-row first:pt-0 last:pb-0">
           {r.link ? (
-            <Link to={r.link} className="font-medium hover:underline">
+            <Link to={r.link} className="font-[450] hover:underline">
               {r.title}
             </Link>
           ) : (
-            <span className="font-medium">{r.title}</span>
+            <span className="font-[450]">{r.title}</span>
           )}
-          {r.detail && <p className="text-muted-foreground text-xs break-words">{r.detail}</p>}
+          {r.detail && <p className={cn(typeBodySm, text2, "break-words")}>{r.detail}</p>}
         </li>
       ))}
     </ul>
@@ -146,13 +148,13 @@ function CardBody({ id, t, onDismiss }: { id: TodayCardId; t: TodayView; onDismi
       return <ApprovalsCard kinds={t.approvals} label={label} division={t.division} />;
     case "stale":
       return (
-        <ul className="divide-y text-sm" aria-label={label}>
+        <ul className="divide-y divide-neutral-900/8 dark:divide-neutral-100/8 text-[14px]/[20px]" aria-label={label}>
           {t.stale.map((s) => (
             <li key={s.key} className="py-row first:pt-0 last:pb-0">
               <Link to={s.link} className="font-medium hover:underline">
                 {s.title}
               </Link>
-              <p className="text-muted-foreground text-xs">
+              <p className={cn(typeBodySm, text2)}>
                 Waiting {s.waited}
                 {s.stage === 2 ? " · senior managers told" : ""}
               </p>
@@ -164,14 +166,14 @@ function CardBody({ id, t, onDismiss }: { id: TodayCardId; t: TodayView; onDismi
       return <Rows rows={t.dayNotes} label={label} />;
     case "unusual":
       return (
-        <ul className="divide-y text-sm" aria-label={label}>
+        <ul className="divide-y divide-neutral-900/8 dark:divide-neutral-100/8 text-[14px]/[20px]" aria-label={label}>
           {t.unusual.map((u) => (
             <li key={u.id} className="flex items-start gap-stack py-row first:pt-0 last:pb-0">
               <div className="min-w-0 flex-1">
                 <Link to={u.link} className="font-medium hover:underline">
                   {u.subjectName}
                 </Link>
-                <p className="text-muted-foreground text-xs">{u.sentence}</p>
+                <p className={cn(typeBodySm, text2)}>{u.sentence}</p>
               </div>
               <Button type="button" variant="ghost" size="icon-sm" aria-label={`Dismiss: ${u.sentence}`} onClick={() => onDismiss(u.id)}>
                 <X />
@@ -182,13 +184,13 @@ function CardBody({ id, t, onDismiss }: { id: TodayCardId; t: TodayView; onDismi
       );
     case "mentions":
       return (
-        <ul className="divide-y text-sm" aria-label={label}>
+        <ul className="divide-y divide-neutral-900/8 dark:divide-neutral-100/8 text-[14px]/[20px]" aria-label={label}>
           {t.mentions.map((m) => (
             <li key={m.id} className="py-row first:pt-0 last:pb-0">
               <Link to={m.link} className="font-medium hover:underline">
                 {m.byName} · {m.where === "chat" ? "Chat" : m.where === "task" ? "Task" : "Shift comment"}
               </Link>
-              <p className="text-muted-foreground text-xs break-words">
+              <p className={cn(typeBodySm, text2, "break-words")}>
                 {m.excerpt} · {timeAgo(m.createdAt)}
               </p>
             </li>

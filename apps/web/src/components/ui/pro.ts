@@ -92,6 +92,9 @@ export const chipCount = pro.chipCount;
 export const chipRemove = strip(pro.chipRemove);
 export const itemRowInteractive = pro.itemRowInteractive;
 
+// Dashboards (batch 4).
+export const frameTitle = pro.frameTitle;
+
 export const segmentedTrack = pro.segmentedTrack;
 export const segment = strip(pro.segment);
 export const statLabel = pro.statLabel;

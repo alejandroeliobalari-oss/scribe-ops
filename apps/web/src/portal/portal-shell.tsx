@@ -25,6 +25,7 @@ import { useSignOut } from "@/lib/sign-out";
 import { useMe } from "@/lib/auth";
 import { getLocale, setLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { segment, segmentedTrack } from "@/components/ui/pro";
 import { useReturnTo } from "@/routes/login";
 import { PortalTour } from "./tour";
 import { FeedbackDialog } from "./feedback";
@@ -114,11 +115,11 @@ export function PortalShell() {
           aria-current={active ? "page" : undefined}
           {...prefetchProps(x.to)}
           className={cn(
-            "text-muted-foreground relative flex min-w-0 flex-1 flex-col items-center justify-center font-medium whitespace-nowrap",
+            "text-neutral-900/66 dark:text-neutral-100/66 relative flex min-w-0 flex-1 flex-col items-center justify-center font-[450] whitespace-nowrap",
             place === "bottom"
               ? "min-h-14 gap-0.5 py-1.5 text-xs"
               : "flex-row gap-inner border-b-2 border-transparent px-2 py-2.5 text-sm",
-            active && (place === "bottom" ? "text-brand" : "border-brand text-foreground"),
+            active && (place === "bottom" ? "text-brand dark:text-brand" : "border-brand text-foreground dark:text-foreground"),
           )}
         >
           <span className="relative">
@@ -138,7 +139,7 @@ export function PortalShell() {
 
   return (
     <div className="flex min-h-svh flex-col">
-      <header data-vt-static="header" className="bg-card/95 supports-[backdrop-filter]:bg-card/80 sticky top-0 z-panel border-b scroll-line pt-[env(safe-area-inset-top)] backdrop-blur">
+      <header data-vt-static="header" className="bg-white/95 supports-[backdrop-filter]:bg-white/80 dark:bg-neutral-900/95 dark:supports-[backdrop-filter]:bg-neutral-900/80 border-neutral-900/8 dark:border-neutral-100/8 sticky top-0 z-panel border-b scroll-line pt-[env(safe-area-inset-top)] backdrop-blur">
         <div className={cn("mx-auto flex min-h-14 flex-wrap items-center justify-between gap-x-stack px-4", wide ? "max-w-form lg:max-w-page" : "max-w-form")}>
           <BrandMark className="text-2xl" />
           <div className="flex min-w-0 items-center gap-inner">
@@ -200,7 +201,7 @@ export function PortalShell() {
         )}
       >
         {sub && (
-          <nav aria-label={`${tab!.label} pages`} data-vt-scope data-print="hide" className="mb-4 flex gap-inner rounded-control border p-1">
+          <nav aria-label={`${tab!.label} pages`} data-vt-scope data-print="hide" className={cn(segmentedTrack, "mb-4 flex w-full gap-inner")}>
             {sub.map((s) => (
               <NavLink
                 key={s.to}
@@ -209,8 +210,10 @@ export function PortalShell() {
                 {...prefetchProps(s.to)}
                 className={({ isActive }) =>
                   cn(
-                    "text-muted-foreground flex min-h-9 flex-1 items-center justify-center rounded-sm px-3 text-sm font-medium pointer-coarse:min-h-11",
-                    isActive ? "selected-pill text-foreground" : "hover:bg-accent",
+                    // React Bits Pro App UI segmented control (docs/adr/0054); the current page keeps the teal pill.
+                    segment,
+                    "min-h-9 flex-1 pointer-coarse:min-h-11",
+                    isActive && "selected-pill text-foreground dark:text-foreground",
                   )
                 }
               >
@@ -230,7 +233,7 @@ export function PortalShell() {
         aria-label="Main"
         data-vt-static="tabbar"
         data-vt-scope
-        className="bg-card/95 supports-[backdrop-filter]:bg-card/85 fixed inset-x-0 bottom-0 z-tabbar flex border-t pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden"
+        className="bg-white/95 supports-[backdrop-filter]:bg-white/85 dark:bg-neutral-900/95 dark:supports-[backdrop-filter]:bg-neutral-900/85 border-neutral-900/8 dark:border-neutral-100/8 fixed inset-x-0 bottom-0 z-tabbar flex border-t pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden"
       >
         {tabLinks("bottom")}
       </nav>
