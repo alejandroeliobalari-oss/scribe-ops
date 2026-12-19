@@ -11,6 +11,7 @@ import {
   rankCandidates,
   shiftWarnings,
   sundayOf,
+  wantsMoreHoursOn,
   zonedParts,
   type Candidate,
   type CandidateFacts,
@@ -68,7 +69,7 @@ export async function loadRanker(env: Bindings, orgId: string, targets: TargetSh
 
   const [people, assigned, off, limits, trainings, pairs, homes, standby, prefs, requests] = await Promise.all([
     d
-      .select({ id: scribes.id, name: scribes.name, active: scribes.active, soloFrom: scribes.soloFrom, onProbation: scribes.onProbation, lda: scribes.lastDayAvailable, isFloat: scribes.isFloat })
+      .select({ id: scribes.id, name: scribes.name, active: scribes.active, soloFrom: scribes.soloFrom, onProbation: scribes.onProbation, lda: scribes.lastDayAvailable, isFloat: scribes.isFloat, moreHours: scribes.moreHours })
       .from(scribes)
       .where(and(eq(scribes.orgId, orgId), eq(scribes.active, true))),
     d
@@ -170,6 +171,7 @@ export async function loadRanker(env: Bindings, orgId: string, targets: TargetSh
             requested: asked.has(`${t.id}|${p.id}`),
             isFloat: p.isFloat,
             commuteMiles: milesTo(p.id, t.siteId),
+            wantsMoreHours: wantsMoreHoursOn(p.moreHours, day),
           };
         });
       const sameDay = Date.parse(t.startsAt) - Date.now() <= COMMUTE_SAME_DAY_HOURS * 3_600_000;

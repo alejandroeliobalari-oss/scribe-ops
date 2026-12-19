@@ -4,11 +4,13 @@
  * for Site and day. Shifts I can't take (an overlap, or a provider need I don't meet) fold into
  * "Not available to you" at the end (POR8). The action sits at the bottom right of every card
  * (POR9), Follow and "Take part of this shift" say what they do (PRT6), and once I've asked, the
- * card shows what happens next (PRT8).
+ * card shows what happens next (PRT8). "For you" (SCR1, docs/adr/0049) orders the list by what I
+ * follow, prefer, worked before and live near, with up to three reason chips; "Soonest" by date.
  */
 import { useMemo, useState } from "react";
-import { Car, ChevronDown, GraduationCap, Heart, Inbox, Lock, Zap } from "lucide-react";
-import { preferenceFit, type PortalPickup, type ScribePreferences } from "@scribe-ops/shared";
+import { Car, ChevronDown, GraduationCap, Heart, Inbox, Lock, Sparkles, Zap } from "lucide-react";
+import { byForYou, preferenceFit, type PortalPickup, type ScribePreferences } from "@scribe-ops/shared";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { PageHeader } from "@/components/placeholder-page";
 import { ShiftWarnings } from "@/features/shifts/warnings";
@@ -28,6 +30,30 @@ import { cn } from "@/lib/utils";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { portalError, usePickups, usePortalActions, useProfile } from "./api";
 import { FollowProviderButton, PartialPickupButton, PickupBadges } from "./shift-tools";
+
+/** SCR1: the Pick up order, kept on this device. */
+type Order = "for_you" | "soonest";
+const ORDER_KEY = "roster.portal.pickupOrder";
+function useOrder(): [Order, (o: Order) => void] {
+  const [order, setOrder] = useState<Order>(() => {
+    try {
+      return localStorage.getItem(ORDER_KEY) === "soonest" ? "soonest" : "for_you";
+    } catch {
+      return "for_you";
+    }
+  });
+  return [
+    order,
+    (o) => {
+      setOrder(o);
+      try {
+        localStorage.setItem(ORDER_KEY, o);
+      } catch {
+        /* storage blocked */
+      }
+    },
+  ];
+}
 
 /** Overlaps and unmet provider needs (language, gender) can't be picked up here. */
 const blocked = (s: PortalPickup) => s.warnings.some((w) => w.kind === "conflict" || w.kind === "needs");
@@ -53,11 +79,14 @@ export function PickupList({ compact }: { compact?: boolean }) {
   const [site, setSite] = useState("");
   const [day, setDay] = useState("");
   const [draft, setDraft] = useState({ site: "", day: "" });
+  const [order, setOrder] = useOrder();
   const error = portalError(actions.claim.error ?? actions.request.error ?? actions.withdrawRequest.error);
   const all = pickups.data?.shifts ?? [];
   const sites = useMemo(() => [...new Map(all.map((s) => [s.siteId, s.siteName])).entries()].sort((a, b) => a[1].localeCompare(b[1])), [all]);
   const days = useMemo(() => [...new Set(all.map(shiftDate))].sort(), [all]);
   const shown = all.filter((s) => (!site || s.siteId === site) && (!day || shiftDate(s) === day));
+  // The API sends soonest first; For you sorts by score, then soonest (the compact column too).
+  if (order === "for_you") shown.sort(byForYou);
   const open = shown.filter((s) => !blocked(s));
   const unavailable = shown.filter(blocked);
   const dayLabel = (d: string) => fmtDay(locale, d, { weekday: "short", month: "short", day: "numeric" });
@@ -65,6 +94,16 @@ export function PickupList({ compact }: { compact?: boolean }) {
 
   return (
     <div className="space-y-3">
+      {!compact && all.length > 1 && (
+        <ToggleGroup aria-label="Order shifts">
+          <ToggleGroupItem pressed={order === "for_you"} onClick={() => setOrder("for_you")}>
+            <Sparkles aria-hidden /> For you
+          </ToggleGroupItem>
+          <ToggleGroupItem pressed={order === "soonest"} onClick={() => setOrder("soonest")}>
+            Soonest
+          </ToggleGroupItem>
+        </ToggleGroup>
+      )}
       {!compact && all.length > 1 && (
         <FilterSheet
           onOpen={() => setDraft({ site, day })}
@@ -176,7 +215,7 @@ function Row({ shift: s, actions, prefs, compact }: { shift: PortalPickup; actio
             )
           )}
           <PickupBadges shift={s} />
-          {fit?.stated && fit.score === 1 && (
+          {fit?.stated && fit.score === 1 && !s.forYou?.reasons.includes("Fits your days and hours") && (
             <Badge variant="success" title={t("Matches the days, sites and hours you prefer")}>
               <Heart /> {t("Fits your preferences")}
             </Badge>
@@ -187,7 +226,8 @@ function Row({ shift: s, actions, prefs, compact }: { shift: PortalPickup; actio
         </div>
         <div className="mt-1.5 flex flex-wrap gap-inner empty:hidden">
           <ShiftPerks s={s} personalFrom={s.postedBy?.name} />
-          {s.commuteMiles != null && (
+          {!no && <ForYouChips reasons={s.forYou?.reasons ?? []} />}
+          {s.commuteMiles != null && !s.forYou?.reasons.some((r) => r.endsWith("mi from home")) && (
             <Badge variant="outline" title="Straight-line distance from your home ZIP code">
               <Car /> {Math.max(1, Math.round(s.commuteMiles))} mi from home
             </Badge>
@@ -210,6 +250,22 @@ function Row({ shift: s, actions, prefs, compact }: { shift: PortalPickup; actio
         </div>
       )}
     </div>
+  );
+}
+
+/** SCR1: why a shift is near the top of For you, as short chips. */
+function ForYouChips({ reasons }: { reasons: string[] }) {
+  if (!reasons.length) return null;
+  return (
+    <ul aria-label="Why it's for you" className="contents">
+      {reasons.map((r) => (
+        <li key={r}>
+          <Badge variant="outline" className="border-brand/40 text-brand">
+            <Sparkles aria-hidden /> {r}
+          </Badge>
+        </li>
+      ))}
+    </ul>
   );
 }
 

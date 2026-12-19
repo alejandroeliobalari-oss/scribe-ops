@@ -113,13 +113,16 @@ export const SiteInfo = z.object({
   clinicContact: z.string().nullable(),
   /** The EHR used there, e.g. "Epic". */
   ehr: z.string().nullable(),
+  /** Badge notes (SCR4): where to get or show a badge. */
+  badge: z.string().nullable().optional(),
 });
 export type SiteInfo = z.infer<typeof SiteInfo>;
-export const SITE_INFO_FIELDS = ["entrance", "parking", "clinicContact", "ehr"] as const;
+export const SITE_INFO_FIELDS = ["entrance", "parking", "badge", "clinicContact", "ehr"] as const;
 export const SITE_INFO_LABEL: Record<(typeof SITE_INFO_FIELDS)[number] | "address", string> = {
   address: "Address",
   entrance: "Entrance",
   parking: "Parking",
+  badge: "Badge",
   clinicContact: "Clinic contact",
   ehr: "Electronic health record (EHR)",
 };
@@ -206,6 +209,8 @@ export const KudosView = z.object({
   message: z.string(),
   shiftLabel: z.string().nullable(),
   createdAt: z.string(),
+  /** A colleague's shout-out (SCR5) rather than a manager's thank-you. */
+  peer: z.boolean().optional(),
 });
 export type KudosView = z.infer<typeof KudosView>;
 

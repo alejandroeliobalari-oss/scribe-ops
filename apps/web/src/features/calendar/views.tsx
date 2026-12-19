@@ -241,10 +241,22 @@ export function WeekView({
     const col = firstRef.current?.querySelector<HTMLElement>(`[data-day-column="${today}"]`);
     if (!col || col.getBoundingClientRect().top <= window.innerHeight - 160) return;
     col.scrollIntoView({ block: "start" });
-    // And never leave the toolbar half under the header: tuck it fully out of sight.
-    const bar = document.querySelector<HTMLElement>('[role="toolbar"][aria-label="Calendar"]');
-    const r = bar?.getBoundingClientRect();
-    if (r && r.bottom > 0 && r.top < 64) window.scrollBy(0, r.bottom);
+    // And never leave the toolbar half under the header (or a sliver of it at the top of the screen): tuck it fully out of sight.
+    // Again once the page settles, because shifts and banners that load just after can nudge it back into a thin strip.
+    let y = -1;
+    const tuck = () => {
+      if (window.scrollY < y - 40) return; // they scrolled back up themselves: leave the page where they put it
+      const r = document.querySelector<HTMLElement>('[role="toolbar"][aria-label="Calendar"]')?.getBoundingClientRect();
+      if (r && r.bottom > 0 && r.top < 64) {
+        // A short week can't scroll that far (the page bottoms out with a sliver showing): bring the whole toolbar back in view instead.
+        const room = document.documentElement.scrollHeight - window.innerHeight - window.scrollY;
+        window.scrollBy(0, r.bottom <= room ? r.bottom : r.top - 64);
+      }
+      y = window.scrollY;
+    };
+    tuck();
+    const timers = [150, 500, 1200].map((ms) => window.setTimeout(tuck, ms));
+    return () => timers.forEach((t) => window.clearTimeout(t));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [weekStart]);
   const pastShifts = past.reduce((n, d) => n + (grouped.get(d)?.length ?? 0), 0);

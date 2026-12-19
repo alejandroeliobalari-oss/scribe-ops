@@ -79,6 +79,7 @@ export const HELP: Record<string, HelpTopic> = {
     title: "Coverage",
     summary: "Fill every shift that still needs a scribe in the dates you choose, and decide call-outs and shift swaps.",
     points: [
+      { q: "Who are the scribes who want more hours?", a: "Scribes who turned on I want more hours in the portal. They are listed on Gaps with this week's hours, and Smart assign puts them first unless that would put them into overtime." },
       { q: "What does the Changed mark mean?", a: "Someone else changed it since you last opened this page. The line under the title counts the changes; press Show for the list and tap one to jump to it. Your own changes are never marked." },
       { q: "How do I find someone?", a: "Use Smart assign: it ranks eligible scribes by training, hours, standby and distance. You still choose." },
       { q: "What happens when I approve a call-out?", a: "That day's shifts are posted for cover and the right scribes are told." },
@@ -198,6 +199,7 @@ export const HELP: Record<string, HelpTopic> = {
     title: "Scribes",
     summary: "Find and edit scribes: contact details, home division, training, status and last day available (LDA).",
     points: [
+      { q: "Can I hide a thank-you on a profile?", a: "Yes. Open the scribe's profile; under Thank-yous press Hide. The scribe stops seeing it, and you can show it again." },
       { q: "Can I edit any scribe?", a: "You can edit the scribes in your divisions. For anyone else, make the edit and Roster sends it to their Chief Scribe as a profile change." },
       { q: "What do In training and On probation mean?", a: "Stages before a scribe works alone. A trainer sign-off after each training shift suggests a solo date." },
       { q: "What does Add new hire do?", a: "One form adds the scribe, sets their home division and sites to train at, books training shifts with a trainer, sends the intro meeting link and the portal invite with a welcome email, and starts their first-week checklist. Each step then shows as done or failed, with Try again." },
@@ -241,6 +243,7 @@ export const HELP: Record<string, HelpTopic> = {
     title: "Sites",
     summary: "Keep each clinic's address, map pin, time zone, site info and clinic contacts up to date.",
     points: [
+      { q: "Where do scribes see parking and badge notes?", a: "On every shift card in the portal, under Directions, and on their next-shift card." },
       { q: "Why add a map pin?", a: "Clock-in checks the scribe is near the site, and commute-aware suggestions use it." },
       { q: "What is site training?", a: "A scribe needs it before working at a site alone. Assigning without it shows a warning." },
     ],
@@ -290,7 +293,10 @@ export const HELP: Record<string, HelpTopic> = {
   "/reports": {
     title: "Reports",
     summary: "Build and save your own reports, review each division weekly and monthly, and print a quarterly business review for each client.",
-    points: [{ q: "Can a report go to Google Sheets?", a: "Yes: open it in Google Sheets, or choose a live sheet that refreshes every night." }],
+    points: [
+      { q: "What are check-out issues?", a: "After each shift the portal asks scribes how it went. Problems they flag (provider late, EHR down, left early, something else) go to the shift's chief and are counted under Check-out issues." },
+      { q: "Can a report go to Google Sheets?", a: "Yes: open it in Google Sheets, or choose a live sheet that refreshes every night." },
+    ],
   },
   "/activity": {
     title: "Activity",

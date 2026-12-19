@@ -87,6 +87,8 @@ export interface CandidateFacts {
   isFloat?: boolean;
   /** Miles from home ZIP centre to the Site (PRO7); null = unknown. */
   commuteMiles?: number | null;
+  /** Turned on "I want more hours" for the Shift's date (SCR2, docs/adr/0049). */
+  wantsMoreHours?: boolean;
 }
 
 /** What Smart assign knows about the Shift being filled. */
@@ -112,10 +114,15 @@ export const Candidate = z.object({
   onStandby: z.boolean(),
   /** From a Division other than the Shift's Provider (cross-division borrowing). */
   otherDivision: z.boolean(),
+  /** Asked for more hours in the portal (SCR2): shown first, with a badge. */
+  wantsMoreHours: z.boolean().optional(),
 });
 export type Candidate = z.infer<typeof Candidate>;
 
 const BLOCK_TEXT = { in_training: "In training", on_probation: "On probation", inactive: "Inactive" } as const;
+
+/** Smart Assign points for a Scribe who asked for more hours (SCR2): enough to lead an otherwise even list. */
+export const MORE_HOURS_BOOST = 25;
 
 /** Score one Scribe for a Shift. Higher is better; ineligible Scribes still get a score so the list can show them last. */
 export function scoreCandidate(f: CandidateFacts, ctx: RankContext): Candidate {
@@ -141,6 +148,8 @@ export function scoreCandidate(f: CandidateFacts, ctx: RankContext): Candidate {
   const commute = commutePoints(f.commuteMiles, !!ctx.sameDay);
   if (commute) reasons.push(commute);
   if (f.isFloat) reasons.push([0, "Float scribe"]);
+  // SCR2: chiefs see Scribes who asked for more hours first, unless it would mean overtime.
+  if (f.wantsMoreHours && !overtime) reasons.push([MORE_HOURS_BOOST, "Wants more hours"]);
   const score = reasons.reduce((s, [n]) => s + n, 0);
   return {
     scribeId: f.scribeId,
@@ -154,6 +163,7 @@ export function scoreCandidate(f: CandidateFacts, ctx: RankContext): Candidate {
     pairCount: f.pairCount,
     onStandby: f.onStandby,
     otherDivision,
+    wantsMoreHours: !!f.wantsMoreHours,
   };
 }
 
