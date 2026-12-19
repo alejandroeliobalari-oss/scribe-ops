@@ -26,6 +26,16 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    id: "2026-12-19.3",
+    title: "Notifications your way, snooze and what changed",
+    items: [
+      { for: "everyone", text: "My notifications: a phone, email and text switch for every kind of notification, quiet hours, and one email a day if you prefer. Managers: Settings > You. Scribes: Me > My notifications." },
+      { for: "managers", text: "Snooze a task, an approval or a profile change until later today, tomorrow, next week or a time you pick. It leaves your list and counts, then comes back with a notification." },
+      { for: "managers", text: "Calendar, Coverage, Open shifts, Tasks and Approvals mark what other people changed since you last looked, with a list to jump to each change." },
+      { for: "managers", text: "System health > Feature usage shows which pages each role opens." },
+    ],
+  },
+  {
     id: "2026-12-18.2",
     title: "Task rules",
     items: [

@@ -26,7 +26,8 @@ test.describe("one today (TDY3)", () => {
 test("Today: one sentence, act from a card, customize the cards", async ({ page }) => {
   await signIn(page, ADMIN);
   await page.goto("/today");
-  await expect(page.getByText(/needs you|Nothing needs you right now\./).first()).toBeVisible();
+  // One sentence: "Nothing needs you", one item, or several joined with "and".
+  await expect(page.getByText(/needs you|waiting for approval\.|clocked in\.|open in the next 48 hours\.|call-outs? today\.|waited over 2 days\./).first()).toBeVisible();
   // Customize: hide Mentions, then reset.
   await page.getByRole("button", { name: "Customize" }).click();
   const dialog = page.getByRole("dialog", { name: "Customize Today" });

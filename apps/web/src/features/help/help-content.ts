@@ -19,6 +19,7 @@ export const HELP: Record<string, HelpTopic> = {
     title: "Calendar",
     summary: "Add, move and publish shifts for the sites you look after. Draft shifts stay hidden from scribes until you publish them.",
     points: [
+      { q: "What does the Changed mark mean?", a: "Someone else changed it since you last opened this page. The line under the title counts the changes; press Show for the list and tap one to jump to it. Your own changes are never marked." },
       { q: "How do I add or change a shift?", a: "Tap an empty slot to add one, or open a shift to change its scribe, times or notes. On a computer you can drag it to another day." },
       { q: "Why can't scribes see my changes?", a: "Draft shifts reach scribes only after you publish. The pre-publish check lists double bookings, time off, untrained sites and overtime first." },
       { q: "What do the warning icons mean?", a: "A clash, time off, overtime, missing site training or a do-not-pair. You can still save; the warning is recorded." },
@@ -46,6 +47,7 @@ export const HELP: Record<string, HelpTopic> = {
     title: "Open shifts",
     summary: "Choose who gets each shift without a scribe, decide scribes' requests, and announce shifts on WhatsApp.",
     points: [
+      { q: "What does the Changed mark mean?", a: "Someone else changed it since you last opened this page. The line under the title counts the changes; press Show for the list and tap one to jump to it. Your own changes are never marked." },
       { q: "Who gets an open shift?", a: "It depends on its fill mode. First to claim: the first eligible scribe who claims it gets it. Scribes ask: you choose from the scribes who ask." },
       { q: "How do I approve a shift request?", a: "Press Assign next to the scribe here, on Approvals, or straight from the notification on your phone." },
       { q: "How do I get the word out?", a: "Tick shifts and press Announce to send a WhatsApp announcement, or add a bonus to the shift." },
@@ -61,6 +63,8 @@ export const HELP: Record<string, HelpTopic> = {
     title: "Approvals",
     summary: "Say yes or no to scribes' requests: pickups, swaps, time card corrections, short-notice time off, call-outs and overtime. Notifications about scribes' requests open here.",
     points: [
+      { q: "How do I snooze something?", a: "Press Snooze and pick later today, tomorrow morning, next week or a time. It leaves your list and your counts (nobody else's) and comes back with a notification. Snoozed ones are listed at the bottom; Wake now brings one back." },
+      { q: "What does the Changed mark mean?", a: "Someone else changed it since you last opened this page. The line under the title counts the changes; press Show for the list and tap one to jump to it. Your own changes are never marked." },
       { q: "How do I approve quickly?", a: "Swipe a row right to approve or left to decline. You have four seconds to undo before it's sent." },
       { q: "Can I approve several at once?", a: "Tick them (or Tick all) and press Approve. Rows with shift warnings are left out of Tick all so you look at them first." },
       { q: "What does OK mean on time off?", a: "Short-notice time off doesn't need approval: the scribe keeps looking for cover. OK records that you saw it; Deny refuses it." },
@@ -74,6 +78,7 @@ export const HELP: Record<string, HelpTopic> = {
     summary: "Fill every shift that still needs a scribe in the dates you choose, and decide call-outs and shift swaps.",
     points: [
       { q: "Who are the scribes who want more hours?", a: "Scribes who turned on I want more hours in the portal. They are listed on Gaps with this week's hours, and Smart assign puts them first unless it would mean overtime." },
+      { q: "What does the Changed mark mean?", a: "Someone else changed it since you last opened this page. The line under the title counts the changes; press Show for the list and tap one to jump to it. Your own changes are never marked." },
       { q: "How do I find someone?", a: "Use Smart assign: it ranks eligible scribes by training, hours, standby and distance. You still choose." },
       { q: "What happens when I approve a call-out?", a: "That day's shifts are posted for cover and the right scribes are told." },
       { q: "What is standby?", a: "Days a scribe said they can be called in at short notice. They're ranked first for same-day gaps." },
@@ -127,6 +132,8 @@ export const HELP: Record<string, HelpTopic> = {
     title: "Tasks",
     summary: "Work through your to-dos. Each task says what created it: a rule, a WhatsApp message, feedback, or a person.",
     points: [
+      { q: "How do I snooze something?", a: "Press Snooze and pick later today, tomorrow morning, next week or a time. The task moves to the Snoozed tab, its deadline stays the same, and it comes back with a notification. Only your list changes." },
+      { q: "What does the Changed mark mean?", a: "Someone else changed it since you last opened this page. The line under the title counts the changes; press Show for the list and tap one to jump to it. Your own changes are never marked." },
       { q: "Where do automatic tasks come from?", a: "Your own task rules, automation rules (in Settings), shift requests shared from WhatsApp, and emails the assistant read once you approve them in Suggested changes." },
       { q: "What about change requests?", a: "A Chief Scribe's request for something only a senior role can change arrives as a task. If you're a Chief Scribe, the ones you sent show here too." },
       { q: "How do I hand one over?", a: "Change its owner. If you're away, choose someone to cover for you and they get your notifications." },
@@ -183,6 +190,7 @@ export const HELP: Record<string, HelpTopic> = {
     title: "Profile changes",
     summary: "Approve or decline the edits other chiefs want to make to scribes in your divisions.",
     points: [
+      { q: "How do I snooze something?", a: "Press Snooze and pick later today, tomorrow morning, next week or a time. It leaves your list and your counts (nobody else's) and comes back with a notification. Snoozed ones are listed at the bottom; Wake now brings one back." },
       { q: "What happens when I approve?", a: "The change is made to the scribe's profile and the person who asked is told." },
       { q: "How is this different from Approvals?", a: "Approvals holds requests from scribes. This page holds edits from other managers." },
     ],
@@ -276,6 +284,7 @@ export const HELP: Record<string, HelpTopic> = {
     title: "System health",
     summary: "Fix missing data, check background jobs and free-plan limits, see who changed which setting, and review who has manager access.",
     points: [
+      { q: "What is Feature usage?", a: "Which pages each role opened in the last 30 days, counted inside Roster once per person per page per day. Pages nobody opened are flagged, to help simplify the menu." },
       { q: "What is the quarterly access review?", a: "Every quarter you confirm each manager's role and divisions, or remove them." },
       { q: "Can I undo a settings change?", a: "Yes: Settings history shows who changed what, with Revert." },
     ],
@@ -294,6 +303,7 @@ export const HELP: Record<string, HelpTopic> = {
     title: "Settings",
     summary: "Set up divisions and managers, time off and attendance rules, notifications, your Google connection, and switches for emails and paid services.",
     points: [
+      { q: "Where do I choose my notifications?", a: "Settings, You, My notifications: a phone, email and text switch for every kind, quiet hours and one email a day. Urgent ones like call-outs can't be switched off on your phone." },
       { q: "Who can change settings?", a: "Senior Chief Scribes and the Senior Account Manager. If you're a Chief Scribe, you see the parts for your own divisions." },
       { q: "Why is a switch off?", a: "Anything that emails people or needs a paid service (texts, backups) starts off until you turn it on." },
     ],

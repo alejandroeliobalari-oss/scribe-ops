@@ -1,8 +1,9 @@
 /**
  * System health (round two workstream 8, docs/adr/0032): data health, background jobs and
  * free-plan limits, settings history, the quarterly access review and manager handover.
- * Senior roles only. Tabs follow the URL hash (#data, #jobs, #limits, #history, #access,
- * #handover) so notifications can link straight to one.
+ * Senior roles only. Tabs follow the URL hash (#data, #jobs, #limits, #history, #usage, #access,
+ * #handover) so notifications can link straight to one. Feature usage (TRU2, docs/adr/0044) shows
+ * which pages each role opens.
  */
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
@@ -10,12 +11,14 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/placeholder-page";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCan } from "@/lib/auth";
+import { FeatureUsageSection } from "@/features/admin-health/feature-usage";
 import { AccessReviewSection, DataHealthSection, HandoverSection, JobsSection, LimitsSection, SettingsHistorySection } from "@/features/admin-health/sections";
 
 const TABS = [
   { value: "data", label: "Data health", team: false },
   { value: "jobs", label: "Jobs and limits", team: false },
   { value: "history", label: "Settings history", team: false },
+  { value: "usage", label: "Feature usage", team: false },
   { value: "access", label: "Access review", team: true },
   { value: "handover", label: "Handover", team: true },
 ] as const;
@@ -63,6 +66,9 @@ export function SystemPage() {
         </TabsContent>
         <TabsContent value="history">
           <SettingsHistorySection />
+        </TabsContent>
+        <TabsContent value="usage">
+          <FeatureUsageSection />
         </TabsContent>
         {team && (
           <TabsContent value="access">

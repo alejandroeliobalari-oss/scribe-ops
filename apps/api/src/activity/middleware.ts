@@ -243,6 +243,12 @@ const SKIP = new Set([
   "DELETE /api/calendar/views/:id",
   "POST /api/import/preview",
   "POST /api/notifications/:id/handled",
+  // Notifications and follow-up (docs/adr/0044): personal bookkeeping, not changes to the schedule.
+  "POST /api/follow-up/seen/:page",
+  "POST /api/follow-up/usage/view",
+  "PUT /api/follow-up/snoozes",
+  "DELETE /api/follow-up/snoozes/:type/:id",
+  "PUT /api/notifications/prefs",
   // Drafts only; nothing changes.
   "POST /api/messages/segments/preview",
   "POST /api/whatsapp/tasks/:id/reply",

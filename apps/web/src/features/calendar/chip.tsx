@@ -4,6 +4,7 @@
  * a hover card with the scribe's phone, the provider's specialty and notes (CAL5); long-press or
  * right-click for quick actions (PHO10); ended shifts dimmed (CLV10); drafts hatched (CLV15).
  */
+import { useChangedIds } from "@/features/follow-up/changes";
 import { useCallback, useEffect, useRef } from "react";
 import { BadgeDollarSign, Check, FileCheck2, House, Repeat } from "lucide-react";
 import { describeIncentive, type ShiftView } from "@scribe-ops/shared";
@@ -99,6 +100,8 @@ export function ShiftChip({ shift, actions, compact, row }: { shift: ShiftView; 
   const dense = actions.density === "compact";
   const dot = actions.siteColor?.get(shift.siteId);
   const hover = useHoverCard();
+  // Changed since I last looked at the Calendar (EVE3): a small dot in the corner.
+  const changed = useChangedIds().has(shift.id);
   const long = useLongPress((p) => actions.onMenu?.(shift, p));
   const extra = actions.details?.(shift);
   const who = open ? "Open" : cancelled ? "Cancelled" : lastName(shift.scribeName);
@@ -217,6 +220,11 @@ export function ShiftChip({ shift, actions, compact, row }: { shift: ShiftView; 
           </>
         )}
         <span className="sr-only">: {shiftDetails(shift)}</span>
+        {changed && !isSelected && (
+          <span className="bg-primary absolute -top-1 -right-1 size-2.5 rounded-pill ring-2 ring-background" title="Changed since you last looked">
+            <span className="sr-only">, changed since you last looked</span>
+          </span>
+        )}
       </button>
       <div ref={hover.card} id={`${shift.id}-card`} role="tooltip" popover="manual" className="bg-popover text-popover-foreground shadow-raised inset-auto m-0 w-64 rounded-md border p-3 text-xs">
         <p className="font-semibold tabular-nums">

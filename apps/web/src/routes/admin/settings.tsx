@@ -60,7 +60,7 @@ const PAGES: SettingsPage[] = [
     label: "You",
     description: "Settings about you: how Roster looks on this device, your notifications, your Gmail, who covers for you, and where you're signed in.",
     perm: null,
-    terms: ["Your Gmail", "Connect Gmail", "Task rules", "Row spacing", "Density", "Compact", "Comfortable", "Your notifications", "Push", "Email me", "Text me", "Cover when away", "Your devices", "Sign out"],
+    terms: ["Your Gmail", "Connect Gmail", "Task rules", "Row spacing", "Density", "Compact", "Comfortable", "My notifications", "Your notifications", "Push", "Email me", "Text me", "Quiet hours", "One email a day", "Daily email", "Cover when away", "Your devices", "Sign out"],
     render: () => <PersonalSettingsPanel />,
   },
   {
