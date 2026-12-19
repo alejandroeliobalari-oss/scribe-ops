@@ -290,6 +290,8 @@ export const HELP: Record<string, HelpTopic> = {
     points: [
       { q: "Who can change settings?", a: "Senior Chief Scribes and the Senior Account Manager. If you're a Chief Scribe, you see the parts for your own divisions." },
       { q: "Why is a switch off?", a: "Anything that emails people or needs a paid service (texts, backups) starts off until you turn it on." },
+      { q: "How do I find a setting?", a: "Type part of its name in Search settings, or press Ctrl K on any page and type it there. Roster opens the right page and marks the setting." },
+      { q: "Where do I report a problem or ask for a change?", a: "Open your name at the bottom of the menu and choose Report a problem or idea. It goes to the change inbox with the page you were on." },
     ],
   },
 };
