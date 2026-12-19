@@ -108,12 +108,14 @@ export const StartPathInput = z.object({ pathId: z.string().min(1).optional() })
 /** A new step id from its title, unique among the others. */
 export function stepIdFor(title: string, taken: Iterable<string>): string {
   const have = new Set(taken);
+  // Words joined by "_", without a trailing-underscore regex (slow on long runs of "_").
   const base =
-    title
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "_")
-      .replace(/^_+|_+$/g, "")
-      .slice(0, 32) || "step";
+    (title.toLowerCase().match(/[a-z0-9]+/g) ?? [])
+      .join("_")
+      .slice(0, 32)
+      .split("_")
+      .filter(Boolean)
+      .join("_") || "step";
   let id = base;
   for (let n = 2; have.has(id); n++) id = `${base}_${n}`;
   return id;
