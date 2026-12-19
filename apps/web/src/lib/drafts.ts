@@ -62,3 +62,83 @@ export function useDraft(key: string, value: string, { delay = 600 }: { delay?: 
   const dismiss = useCallback(() => setSaved(null), []);
   return { saved, clear, dismiss };
 }
+
+// ---- Whole forms (EVE7, docs/adr/0043) --------------------------------------------------------
+
+const FORM_PREFIX = "roster.draft.form.";
+
+function readForm<T>(key: string): T | null {
+  try {
+    const raw = localStorage.getItem(FORM_PREFIX + key);
+    if (!raw) return null;
+    const { value, at } = JSON.parse(raw) as { value: T; at: number };
+    if (Date.now() - at > TTL) {
+      localStorage.removeItem(FORM_PREFIX + key);
+      return null;
+    }
+    return value;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * EVE7: never lose a half-filled form. Keeps a long form's fields in this browser while it's
+ * open and offers them back the next time it opens, until it's sent.
+ *
+ *   const draft = useFormDraft("new-shift", form, { enabled: open });
+ *   {draft.saved && <DraftRestore what="new shift" onRestore={() => setForm(draft.restore())} onDiscard={draft.discard} />}
+ *   …after saving: draft.clear()
+ *
+ * Only what the person changed is kept: the form as it opened is the starting point. Drafts stay
+ * on this device and expire after 7 days. Don't use it for passwords or anything that must not stay in the browser.
+ */
+export function useFormDraft<T>(key: string, value: T | null | undefined, { enabled = true, delay = 600 }: { enabled?: boolean; delay?: number } = {}) {
+  const [saved, setSaved] = useState<T | null>(null);
+  const baseline = useRef<string | null>(null);
+  const savedRef = useRef<T | null>(null);
+
+  // Opening: look for a draft from before; the form as it opens is the baseline.
+  useEffect(() => {
+    baseline.current = null;
+    const found = enabled ? readForm<T>(key) : null;
+    savedRef.current = found;
+    setSaved(found);
+  }, [key, enabled]);
+
+  useEffect(() => {
+    if (!enabled || value == null) return;
+    const json = JSON.stringify(value);
+    if (baseline.current === null) {
+      baseline.current = json;
+      return;
+    }
+    const t = window.setTimeout(() => {
+      try {
+        // Nothing changed after all: keep any earlier draft rather than an empty one.
+        if (json === baseline.current) return;
+        localStorage.setItem(FORM_PREFIX + key, JSON.stringify({ value, at: Date.now() }));
+      } catch {
+        /* storage full or private mode */
+      }
+    }, delay);
+    return () => window.clearTimeout(t);
+  }, [key, value, enabled, delay]);
+
+  const clear = useCallback(() => {
+    setSaved(null);
+    savedRef.current = null;
+    try {
+      localStorage.removeItem(FORM_PREFIX + key);
+    } catch {
+      /* ignore */
+    }
+  }, [key]);
+  /** The saved fields, once; the banner goes away. */
+  const restore = useCallback((): T => {
+    const v = savedRef.current as T;
+    setSaved(null);
+    return v;
+  }, []);
+  return { saved, restore, clear, discard: clear };
+}

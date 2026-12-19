@@ -3,7 +3,7 @@
  *   GET  /today                 the Today page for the signed-in manager (MET1)
  *   GET  /today/overview        dashboard: glance, my tasks, coming up, open shifts ahead, metrics (docs/adr/0038)
  *   GET  /today/schedule        dashboard: today's Google Calendar and Roster events (docs/adr/0038)
- *   PUT  /start-page            { startPage: "calendar" | "today" }
+ *   PUT  /start-page            { startPage: a nav item id, e.g. "today" or "coverage" }
  *   POST /ask                   { question } -> AskAnswer (AI2, read-only)
  *   GET  /shifts/:id/explain    Explain this shift (AI6)
  *   GET  /mentionable           managers anyone can @mention (COM5)
@@ -50,7 +50,7 @@ export const managerAiRoutes = new Hono<AppEnv>()
       .update(schema.users)
       .set({ startPage })
       .where(and(eq(schema.users.id, u.userId), eq(schema.users.orgId, u.orgId)));
-    setActivity(c, { summary: startPage === "today" ? "Made Today their start page" : "Made the Calendar their start page" });
+    setActivity(c, { summary: startPage === "today" ? "Made Today their start page" : startPage === "calendar" ? "Made the Calendar their start page" : `Made ${startPage} their start page` });
     return c.json({ startPage });
   })
   .post("/ask", requireManager(), async (c) => {

@@ -6,7 +6,22 @@
  */
 import { useSyncExternalStore } from "react";
 
-export type StartPageChoice = "today" | "calendar" | "coverage";
+/** A nav item id, e.g. "today", "calendar", "coverage", "tasks" (EVE10: any page in the menu). */
+export type StartPageChoice = string;
+
+/** EVE4: the kinds of record kept in Recent and pinnable to the menu. */
+export type RecordKind = "scribe" | "provider" | "shift" | "client";
+
+/** One scribe, provider, shift or client opened recently or pinned (EVE4). */
+export interface RecordRef {
+  kind: RecordKind;
+  id: string;
+  /** "Sam Rivera", "Dr. Lee", "Mon, Dec 22 8:00 AM · Northside". */
+  title: string;
+  /** Where it opens, e.g. "/scribes/scr_1" or "/providers?id=prv_1". */
+  to: string;
+  at: number;
+}
 
 export interface Recent {
   /** Path and search, e.g. "/scribes/abc". */
@@ -25,9 +40,13 @@ export interface NavPrefs {
   recents: Recent[];
   /** Last search string per path, e.g. { "/coverage": "?from=2026-12-01&to=2026-12-14" }. */
   filters: Record<string, string>;
+  /** EVE4: the last 10 scribes, providers, shifts and clients opened, newest first. */
+  records: RecordRef[];
+  /** EVE4: records pinned to the top of the menu, in the order pinned. */
+  pinnedRecords: RecordRef[];
 }
 
-const EMPTY: NavPrefs = { pinned: [], collapsed: [], tabs: null, start: null, recents: [], filters: {} };
+const EMPTY: NavPrefs = { pinned: [], collapsed: [], tabs: null, start: null, recents: [], filters: {}, records: [], pinnedRecords: [] };
 const listeners = new Set<() => void>();
 let userKey = "roster.nav";
 let cache: NavPrefs | null = null;
@@ -108,4 +127,47 @@ export function rememberFilters(path: string, search: string) {
     else delete filters[path];
     return { filters };
   });
+}
+
+// ---- Recent and pinned records (EVE4) ---------------------------------------------------------
+
+export const RECORDS_KEPT = 10;
+export const recordKey = (r: Pick<RecordRef, "kind" | "id">) => `${r.kind}:${r.id}`;
+
+/** Remembers that a record was opened; keeps the last 10 distinct ones and refreshes a pin's title. */
+export function addRecord(r: Omit<RecordRef, "at">) {
+  const key = recordKey(r);
+  updateNavPrefs((p) => ({
+    records: [{ ...r, at: Date.now() }, ...p.records.filter((x) => recordKey(x) !== key)].slice(0, RECORDS_KEPT),
+    pinnedRecords: p.pinnedRecords.map((x) => (recordKey(x) === key ? { ...x, title: r.title, to: r.to } : x)),
+  }));
+}
+
+export const isRecordPinned = (p: NavPrefs, r: Pick<RecordRef, "kind" | "id">) => p.pinnedRecords.some((x) => recordKey(x) === recordKey(r));
+
+export function togglePinnedRecord(r: Omit<RecordRef, "at">) {
+  const key = recordKey(r);
+  updateNavPrefs((p) => ({
+    pinnedRecords: p.pinnedRecords.some((x) => recordKey(x) === key) ? p.pinnedRecords.filter((x) => recordKey(x) !== key) : [...p.pinnedRecords, { ...r, at: Date.now() }],
+  }));
+}
+
+export const forgetRecords = () => updateNavPrefs(() => ({ records: [] }));
+
+// The record on screen now, so the command bar can offer "Pin Sam Rivera to the menu".
+let current: Omit<RecordRef, "at"> | null = null;
+const currentListeners = new Set<() => void>();
+export function setCurrentRecord(r: Omit<RecordRef, "at"> | null) {
+  current = r;
+  currentListeners.forEach((l) => l());
+}
+export function useCurrentRecord(): Omit<RecordRef, "at"> | null {
+  return useSyncExternalStore(
+    (cb) => {
+      currentListeners.add(cb);
+      return () => currentListeners.delete(cb);
+    },
+    () => current,
+    () => null,
+  );
 }

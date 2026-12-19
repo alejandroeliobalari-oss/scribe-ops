@@ -47,6 +47,7 @@ import { useDivisions } from "@/features/team/team-settings";
 import { useCanEditScribe, useChangeRequests } from "@/features/scribe-profiles/api";
 import { BulkBar } from "@/features/talent/bulk-bar";
 import { FloatBadge, useScribeCoverage } from "@/features/open-shifts/shift-tools";
+import { Peek } from "@/features/ease/peek-card";
 
 type Quick = "probation" | "training" | "noLda" | "noPhone" | "leaving60" | "inactive";
 interface Filters {
@@ -151,7 +152,9 @@ export function ScribesPage() {
         <span className="flex min-w-0 items-center gap-stack">
           <ScribeAvatar name={s.name} photoUrl={null} size="sm" />
           <span className="grid min-w-0 gap-0.5">
-            <NameText className="font-medium">{s.name}</NameText>
+            <Peek kind="scribe" id={s.id} name={s.name}>
+              <NameText className="font-medium">{s.name}</NameText>
+            </Peek>
             <span className="text-muted-foreground truncate text-xs" title={s.workEmail}>
               {s.workEmail}
             </span>

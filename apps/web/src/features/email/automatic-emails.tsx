@@ -48,6 +48,8 @@ import { formatRelative } from "@/lib/format";
 import { liveKey } from "@/lib/live";
 import { useSites } from "@/features/directory/shared";
 import { useDivisions } from "@/features/team/team-settings";
+import { DraftRestore } from "@/components/ui/draft-restore";
+import { useFormDraft } from "@/lib/drafts";
 
 const RULES_KEY = liveKey("email", "rules");
 const hourLabel = (h: number) => new Intl.DateTimeFormat(undefined, { hour: "numeric" }).format(new Date(2027, 0, 1, h));
@@ -250,6 +252,8 @@ function RuleEditor({ rule, templates, onClose, onSaved }: { rule: EmailRule | n
     return rest;
   });
   const [extra, setExtra] = useState(form.extraEmails.join(", "));
+  // EVE7: a half-written new email rule is kept on this device.
+  const draft = useFormDraft<{ form: EmailRuleInput; extra: string }>("email-rule", { form, extra }, { enabled: !rule });
   const set = <K extends keyof EmailRuleInput>(k: K, v: EmailRuleInput[K]) => setForm((f) => ({ ...f, [k]: v }));
   const setC = <K extends keyof EmailRuleInput["conditions"]>(k: K, v: EmailRuleInput["conditions"][K]) => setForm((f) => ({ ...f, conditions: { ...f.conditions, [k]: v } }));
   const extraList = [...new Set(extra.split(/[\s,;]+/).map((e) => e.trim().toLowerCase()).filter(Boolean))];
@@ -264,7 +268,10 @@ function RuleEditor({ rule, templates, onClose, onSaved }: { rule: EmailRule | n
   ].filter(Boolean) as string[];
   const save = useMutation({
     mutationFn: () => (rule ? patch<EmailRule>(`/api/email/rules/${rule.id}`, input) : post<EmailRule>("/api/email/rules", input)),
-    onSuccess: onSaved,
+    onSuccess: (r) => {
+      if (!rule) draft.clear();
+      onSaved(r);
+    },
   });
   const days = form.trigger === "days_before";
   const id = useId();
@@ -278,6 +285,17 @@ function RuleEditor({ rule, templates, onClose, onSaved }: { rule: EmailRule | n
         <DialogDescription>{emailRuleSentence(input, templates.find((t) => t.id === input.templateId)?.name, names)}</DialogDescription>
       </DialogHeader>
       <DialogBody>
+        {!rule && draft.saved && (
+          <DraftRestore
+            what="email rule"
+            onRestore={() => {
+              const d = draft.restore();
+              setForm(d.form);
+              setExtra(d.extra);
+            }}
+            onDiscard={draft.discard}
+          />
+        )}
         <form
           id={`${id}-form`}
           className="grid gap-group"

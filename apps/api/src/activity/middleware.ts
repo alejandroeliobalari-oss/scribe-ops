@@ -23,6 +23,9 @@ export const ACTIONS: Record<string, Action> = {
   "PUT /api/portal/onboarding/first-week": ["portal.first_week", "scribe", "Ticked a first-week item"],
   "POST /api/portal/onboarding/installed": ["portal.installed", "scribe", "Put Roster on their phone"],
   "POST /api/portal/onboarding/details/confirm": ["portal.details_confirm", "scribe", "Confirmed their details"],
+  // Ideas round three, WS2: everyday ease of use (docs/adr/0043)
+  "POST /api/problem-reports": ["problem.report", "other", "Reported a problem"],
+  "POST /api/help/ask": ["help.ask", "other", "Asked the help drawer a question"],
   // Chief daily operations (round-three ideas WS6, docs/adr/0047)
   "PUT /api/chief-ops/settings": ["chief_ops.settings", "settings", "Changed office hours, the risk check or shift confirmations"],
   "PUT /api/chief-ops/on-call": ["chief_ops.on_call", "settings", "Changed the on-call rota"],

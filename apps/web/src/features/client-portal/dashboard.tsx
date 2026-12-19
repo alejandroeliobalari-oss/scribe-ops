@@ -8,6 +8,7 @@
  */
 import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useRememberRecord } from "@/features/ease/records";
 import { Download, Printer } from "lucide-react";
 import { CLIENT_RANGE_LABELS, CLIENT_RANGE_PRESETS, toCsv, type ClientDashboard, type ClientPoint, type ClientRangePreset, type ClientTotals, type ExportTable } from "@scribe-ops/shared";
 import { PageHeader } from "@/components/placeholder-page";
@@ -303,6 +304,8 @@ export function ClientDashboardView({ clientId, preview }: { clientId?: string; 
   const [preset, setPreset] = useState<ClientRangePreset>("last_3_months");
   const [custom, setCustom] = useState<{ from: string; to: string }>({ from: "", to: "" });
   const q = useClientDashboard({ clientId, preset, ...custom });
+  // EVE4: managers previewing a Client's dashboard get it in Recent and can pin it.
+  useRememberRecord(preview && q.data ? { kind: "client", id: q.data.client.id, title: q.data.client.name, to: `/clients/${q.data.client.id}/dashboard` } : null);
   const d = q.data;
   const notFound = q.error instanceof ApiError && q.error.status === 404;
 

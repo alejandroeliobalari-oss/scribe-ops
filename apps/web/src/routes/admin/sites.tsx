@@ -27,6 +27,7 @@ import { useCan } from "@/lib/auth";
 import { SuggestChangeButton } from "@/features/team/change-request";
 import { SiteInfoFields, siteInfoForm, siteInfoPayload } from "@/features/sites/site-info-fields";
 import { SiteChecklistCard } from "@/features/client-reports/site-checklist";
+import { Peek } from "@/features/ease/peek-card";
 
 
 export function SitesPage() {
@@ -116,7 +117,7 @@ export function SitesPage() {
               <div key={s.id} className="flex items-center justify-between gap-group px-4 py-2.5">
                 <div className="min-w-0">
                   <div className="flex items-center gap-stack font-medium">
-                    {s.name}
+                    <Peek kind="site" id={s.id} name={s.name} />
                     {notInSheet.data?.has(s.id) && <NotInSheetBadge />}
                   </div>
                   <div className="text-muted-foreground truncate text-xs">

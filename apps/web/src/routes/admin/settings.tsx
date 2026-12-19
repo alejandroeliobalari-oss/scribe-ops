@@ -41,172 +41,55 @@ import { useSettingsHistory } from "@/features/admin-health/api";
 import { formatDateTime } from "@/features/directory/shared";
 import { DangerZone } from "@/features/settings/danger-zone";
 import { PersonalSettingsPanel } from "@/features/settings/personal";
+import { SETTINGS_INDEX, searchSettings, type SettingsIndexEntry } from "@/features/settings/settings-index";
 
-type Perm = "settings" | "team" | null;
-interface SettingsPage {
-  id: string;
-  label: string;
-  description: string;
-  perm: Perm;
-  /** Settings history areas shown at the bottom (SET8). */
-  areas?: string[];
-  /** Setting names on this page, for search (SET2). */
-  terms: string[];
-  render: () => React.ReactNode;
-}
+type SettingsPage = SettingsIndexEntry & { render: () => React.ReactNode };
 
-const PAGES: SettingsPage[] = [
-  {
-    id: "you",
-    label: "You",
-    description: "Settings about you: how Roster looks on this device, your notifications, your Gmail, who covers for you, and where you're signed in.",
-    perm: null,
-    terms: ["Your Gmail", "Connect Gmail", "Task rules", "Row spacing", "Density", "Compact", "Comfortable", "My notifications", "Your notifications", "Push", "Email me", "Text me", "Quiet hours", "One email a day", "Daily email", "Cover when away", "Your devices", "Sign out"],
-    render: () => <PersonalSettingsPanel />,
-  },
-  {
-    id: "team",
-    label: "Team",
-    description: "Divisions, managers, and the limits and WhatsApp group each division uses.",
-    perm: "team",
-    areas: ["division"],
-    terms: ["Divisions", "Add division", "Managers", "Add manager", "Make Chief Scribe", "Resend invite", "Settings by division", "WhatsApp group"],
-    render: () => (
-      <>
-        <TeamSettings />
-        <DivisionSettingsCard />
-      </>
-    ),
-  },
-  {
-    id: "schedule",
-    label: "Schedule",
-    description: "Overtime limits, how far ahead scribes see shifts, and travel time between sites.",
-    perm: "settings",
-    areas: ["schedule"],
-    terms: ["Overtime warnings", "Hours per week", "Hours per day", "Publish through", "Travel time between sites", "Calendar"],
-    render: () => (
-      <>
-        <ScheduleSettingsCard />
-        <CalendarSettingsCard />
-      </>
-    ),
-  },
-  {
-    id: "filling",
-    label: "Filling shifts",
-    description: "How Roster chases open shifts, handles call-outs, keeps bonus shifts fair, and when the on-call chief, risk check and shift confirmations kick in.",
-    perm: "settings",
-    areas: ["coverage", "chief_ops"],
-    terms: ["Escalation", "Re-announce", "Alert the chief", "Call-outs", "Pickup waitlist", "Fair share of first to claim", "Standby list", "Shift swaps", "Morning open-shift email", "Office hours", "On call", "On-call chief", "Tomorrow's risk check", "Shift confirmations", "Confirm shifts"],
-    render: () => (
-      <>
-        <CoverageSettingsCard />
-        <ChiefOpsSettingsCard />
-      </>
-    ),
-  },
-  {
-    id: "time-off",
-    label: "Time off",
-    description: "When time off is approved at once, pay holidays, attendance points and leaves.",
-    perm: "settings",
-    areas: ["time_off", "time_cards"],
-    terms: ["Time off rules", "Approved at once", "Pay period", "Leaves of absence", "Workday leave steps", "Advance deadline", "Time card reminders"],
-    render: () => (
-      <>
-        <TimeOffRulesCard />
-        <TimeOffPlanningCard />
-        <TimeCardRemindersCard />
-      </>
-    ),
-  },
-  {
-    id: "attendance",
-    label: "Attendance",
-    description: "Clock in and out, attendance points, pay holidays, clock-in types, site locations and scribe requirements.",
-    perm: "settings",
-    areas: ["attendance"],
-    terms: ["Clock in and out", "Early clock-ins", "Attendance points", "Pay holidays", "Late after", "Can clock in early", "Clock-in types", "Workday code", "Site locations", "Scribe requirements", "Probation review", "Onboarding stalled"],
-    render: () => <AttendanceSettingsSection />,
-  },
-  {
-    id: "people",
-    label: "People",
-    description: "Chart quality scores, the hiring planner, trainer sign-off and departed scribes' data.",
-    perm: "settings",
-    areas: ["people"],
-    terms: ["QAA eval scores", "Quality assurance audit", "Hiring planner", "Weeks of training", "Trainer sign-off", "Departed scribes", "Departed scribe data"],
-    render: () => <PeopleSettingsSection />,
-  },
-  {
-    id: "email",
-    label: "Email and Google",
-    description: "Your Google connection, which emails go out on their own, and booking link hours.",
-    perm: "settings",
-    areas: ["email"],
-    terms: ["Google account", "Connect Google", "Automatic emails", "Provider notices", "Shift reminders", "Pickup emails", "Booking links", "Intro meetings", "Meeting length", "Time zone"],
-    render: () => <EmailSettingsSection />,
-  },
-  {
-    id: "messaging",
-    label: "Notifications and texts",
-    description: "Phone notifications, the provider weekly preview, clinic emails, texts and WhatsApp.",
-    perm: "settings",
-    areas: ["messaging"],
-    terms: ["Phone notifications", "Provider weekly preview", "Clinic coverage emails", "Text messages", "WhatsApp Business number"],
-    render: () => <MessagingSettingsCard />,
-  },
-  {
-    id: "portal",
-    label: "Scribe portal",
-    description: "The Sunday schedule email, the monthly pulse, the exit survey and payday.",
-    perm: "settings",
-    areas: ["portal"],
-    terms: ["Sunday schedule email", "Monthly pulse", "Exit survey", "Payday"],
-    render: () => <PortalSettingsCard />,
-  },
-  {
-    id: "reports",
-    label: "Report emails",
-    description: "The Monday briefing, the monthly leadership report and the provider pulse.",
-    perm: "settings",
-    areas: ["reports"],
-    terms: ["Monday briefing", "Monthly leadership report", "Monthly provider pulse", "Scribe intros to providers", "Preview"],
-    render: () => <ReportSettingsCard />,
-  },
-  {
-    id: "automation",
-    label: "Automation",
-    description: "Rules that notify someone or add a task when something happens, and the assistant's last day available (LDA) requests.",
-    perm: "settings",
-    areas: ["assistant"],
-    terms: ["Automation rules", "When this happens", "Ready-made templates", "Assistant", "LDA request schedule"],
-    render: () => (
-      <>
-        <RulesCard />
-        <AssistantSettingsCard />
-      </>
-    ),
-  },
-  {
-    id: "security",
-    label: "Security",
-    description: "Idle sign-out, error alerts, backups and the activity log export.",
-    perm: "settings",
-    areas: ["security"],
-    terms: ["Idle sign-out", "Sign people out when idle", "Keep records for", "Error alerts", "Backups", "Export the activity log"],
-    render: () => <SecuritySettingsSection />,
-  },
-  {
-    id: "danger",
-    label: "Danger zone",
-    description: "Actions that can't be undone.",
-    perm: "team",
-    terms: ["Delete a division", "Remove a manager", "Remove access"],
-    render: () => <DangerZone />,
-  },
-];
+/** What each page shows; names and search terms come from SETTINGS_INDEX (EVE6). */
+const RENDER: Record<string, () => React.ReactNode> = {
+  you: () => <PersonalSettingsPanel />,
+  team: () => (
+    <>
+      <TeamSettings />
+      <DivisionSettingsCard />
+    </>
+  ),
+  schedule: () => (
+    <>
+      <ScheduleSettingsCard />
+      <CalendarSettingsCard />
+    </>
+  ),
+  filling: () => (
+    <>
+      <CoverageSettingsCard />
+      <ChiefOpsSettingsCard />
+    </>
+  ),
+  "time-off": () => (
+    <>
+      <TimeOffRulesCard />
+      <TimeOffPlanningCard />
+      <TimeCardRemindersCard />
+    </>
+  ),
+  attendance: () => <AttendanceSettingsSection />,
+  people: () => <PeopleSettingsSection />,
+  email: () => <EmailSettingsSection />,
+  messaging: () => <MessagingSettingsCard />,
+  portal: () => <PortalSettingsCard />,
+  reports: () => <ReportSettingsCard />,
+  automation: () => (
+    <>
+      <RulesCard />
+      <AssistantSettingsCard />
+    </>
+  ),
+  security: () => <SecuritySettingsSection />,
+  danger: () => <DangerZone />,
+};
+
+const PAGES: SettingsPage[] = SETTINGS_INDEX.map((e) => ({ ...e, render: RENDER[e.id] ?? (() => null) }));
 
 /** Old links (#people, #schedule…) open the matching page. */
 const OLD_HASH: Record<string, string> = { display: "you", people: "people", schedule: "schedule", automation: "automation", security: "security", messaging: "messaging", "scribe-portal": "portal", reports: "reports", assistant: "automation", "time-card-reminders": "time-off" };
@@ -228,6 +111,21 @@ export function SettingsPage() {
     const t = window.setTimeout(() => document.getElementById(decodeURIComponent(h))?.scrollIntoView({ block: "start" }), 300);
     return () => window.clearTimeout(t);
   }, [current.id]);
+
+  // EVE6: the command bar links here with ?find=<setting>; highlight it once the page is drawn.
+  const find = params.get("find");
+  React.useEffect(() => {
+    if (!find) return;
+    const t = window.setTimeout(() => {
+      highlight(root.current, find);
+      const next = new URLSearchParams(params);
+      next.delete("find");
+      setParams(next, { replace: true });
+    }, 350);
+    return () => window.clearTimeout(t);
+    // Only when a new setting is asked for.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [find, current.id]);
 
   const go = async (id: string, term?: string) => {
     if (id !== current.id && unsaved.cards.length && !(await unsaved.confirmLeave(confirm))) return;
@@ -314,12 +212,7 @@ function SettingsSearch({ pages, onPick }: { pages: SettingsPage[]; onPick: (pag
   const [q, setQ] = React.useState("");
   const id = React.useId();
   const needle = q.trim().toLowerCase();
-  const hits = needle
-    ? pages.flatMap((p) => [
-        ...(p.label.toLowerCase().includes(needle) ? [{ page: p, term: undefined as string | undefined }] : []),
-        ...p.terms.filter((t) => t.toLowerCase().includes(needle)).map((t) => ({ page: p, term: t })),
-      ]).slice(0, 8)
-    : [];
+  const hits = searchSettings(pages, q);
   return (
     <div className="relative">
       <label htmlFor={id} className="sr-only">

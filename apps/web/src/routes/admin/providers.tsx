@@ -4,6 +4,7 @@
  */
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
+import { useRememberRecord } from "@/features/ease/records";
 import { useUrlSelection } from "@/features/admin-tools/use-url-selection";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Paperclip, Plus, Stethoscope, Trash2, X } from "lucide-react";
@@ -39,6 +40,7 @@ import { ProviderIntrosPanel } from "@/features/client-reports/provider-intros";
 import { useCan } from "@/lib/auth";
 import { SuggestChangeButton } from "@/features/team/change-request";
 import { useDivisions } from "@/features/team/team-settings";
+import { Peek } from "@/features/ease/peek-card";
 
 type Selection = { mode: "new" } | { mode: "edit"; id: string } | null;
 
@@ -97,6 +99,7 @@ export function ProvidersPage() {
     );
   }, [providers.data, q, filters, regulars]);
   const selected = selection?.mode === "edit" ? providers.data?.find((p) => p.id === selection.id) : undefined;
+  useRememberRecord(selected ? { kind: "provider", id: selected.id, title: selected.name, to: `/providers?id=${selected.id}` } : null);
   const siteList = (p: DirectoryProvider) => p.siteIds.map((id) => sites.data?.find((s) => s.id === id)?.name).filter((n): n is string => !!n);
   const anyFilter = JSON.stringify(filters) !== JSON.stringify(NO_FILTERS);
   const chips = [
@@ -116,7 +119,7 @@ export function ProvidersPage() {
           <ScribeAvatar name={p.name.replace(/^dr\.?\s+/i, "")} photoUrl={null} size="sm" />
           <span className="grid min-w-0 gap-0.5">
             <span className="flex flex-wrap items-center gap-inner font-medium">
-              {p.name}
+              <Peek kind="provider" id={p.id} name={p.name} />
               {notInSheet.data?.has(p.id) && <NotInSheetBadge />}
             </span>
             <span className="text-muted-foreground text-xs">
