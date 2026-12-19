@@ -49,9 +49,9 @@ const Raw = z.object({
 
 export function buildAiPrompt(ask: string, email: AiEmail): { system: string; user: string } {
   const system = [
-    "You help a manager of medical scribes keep a to-do list from their email.",
+    "You help a manager of medical scribes keep a to-do list from their email and chat messages.",
     `The manager wants a task only for emails about: ${ask}`,
-    "Decide if this email clearly is about that. If unsure, fits is false.",
+    "Decide if this message clearly is about that. If unsure, fits is false.",
     ...(email.kind === "leadership" && ask.includes("leadership") ? ["This email is from leadership, so fits is true."] : []),
     "fyi is true when it is a general announcement to read (news, a reminder sent to many people), not something this manager has to do.",
     "If it fits, write a task: a title under 90 characters that says what the manager should do (start with a verb), and details in one or two short sentences.",

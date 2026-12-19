@@ -1,13 +1,14 @@
 /**
  * Owned by workstream: Email automation and intro meetings; redesigned in UI round 3 (W7).
- * Email Templates: list with on/off and use (CHT9), create, edit, duplicate, delete. Placeholders
+ * Automatic emails (default tab): one row per shift situation, see features/email/automatic-emails.tsx.
+ * Templates tab: list with on/off and use (CHT9), create, edit, duplicate, delete. Placeholders
  * show as chips you insert from a list (CHT8), and the preview fills them from a real shift.
  * The Compose tab sends a template to Providers and Scribes.
  */
 import { useConfirm } from "@/components/confirm";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Copy, Mail, Plus, RotateCcw, Send, Trash2 } from "lucide-react";
+import { Copy, Plus, RotateCcw, Send, Trash2 } from "lucide-react";
 import {
   DEFAULT_SYSTEM_TEMPLATES,
   PLACEHOLDERS,
@@ -36,32 +37,49 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TabsContent } from "@/components/ui/tabs";
+import { PageTabs, usePageTab } from "@/components/ui/page-tabs";
+import { AutomaticEmails } from "@/features/email/automatic-emails";
 import { del, get, patch, post } from "@/lib/api";
 import { liveKey } from "@/lib/live";
 
 export function TemplatesPage() {
-  const [tab, setTab] = useState("templates");
+  const [tab, setTab] = usePageTab(["automatic", "templates", "compose"] as const, "automatic");
   const [composeTemplateId, setComposeTemplateId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const templates = useQuery({ queryKey: liveKey("email_template"), queryFn: () => get<EmailTemplate[]>("/api/email/templates") });
+  const stats = useTemplateStats();
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Templates" description="Write emails you reuse, and change the wording of the ones Roster sends on its own." />
+      <PageHeader title="Automatic emails" description="Choose which emails Roster sends on its own when shifts change, and write the emails you reuse." />
       <GoogleStatusBanner />
-      <Tabs value={tab} onValueChange={setTab}>
-        <TabsList>
-          <TabsTrigger value="templates">
-            <Mail /> Templates
-          </TabsTrigger>
-          <TabsTrigger value="compose">
-            <Send /> Compose
-          </TabsTrigger>
-        </TabsList>
+      <PageTabs
+        label="Email sections"
+        value={tab}
+        onValueChange={setTab}
+        items={[
+          { value: "automatic", label: "Automatic" },
+          { value: "templates", label: "Templates" },
+          { value: "compose", label: "Compose" },
+        ]}
+      >
+        <TabsContent value="automatic">
+          <AutomaticEmails
+            templates={templates.data}
+            stats={stats.data}
+            onEdit={(id) => {
+              setSelectedId(id);
+              setTab("templates");
+            }}
+          />
+        </TabsContent>
         <TabsContent value="templates">
           <TemplatesEditor
             templates={templates.data}
             loading={templates.isPending}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
             onUse={(id) => {
               setComposeTemplateId(id);
               setTab("compose");
@@ -71,7 +89,7 @@ export function TemplatesPage() {
         <TabsContent value="compose">
           <ComposePanel templates={templates.data ?? []} initialTemplateId={composeTemplateId} />
         </TabsContent>
-      </Tabs>
+      </PageTabs>
     </div>
   );
 }
@@ -79,7 +97,7 @@ export function TemplatesPage() {
 const LABELS: Record<string, string> = Object.fromEntries(PLACEHOLDERS.map((p) => [p.key, p.label]));
 /** Placeholders a real shift and its people can fill; the rest show sample text in the preview. */
 const FROM_SHIFT = new Set(["provider.name", "scribe.name", "scribe.first_name", "shift.date", "shift.time", "site.name", "admin.name", "scribe.lda"]);
-const PROVIDER_TEMPLATES = new Set(["provider_notice", "provider_unfilled", "provider_weekly_preview"]);
+const PROVIDER_TEMPLATES = new Set(["provider_notice", "provider_unfilled", "provider_weekly_preview", "provider_coverage_found", "provider_still_open"]);
 
 interface ShiftOption {
   id: string;
@@ -116,13 +134,16 @@ function TemplateStatus({ template, stats }: { template: EmailTemplate; stats?: 
 function TemplatesEditor({
   templates,
   loading,
+  selectedId,
+  onSelect: setSelectedId,
   onUse,
 }: {
   templates: EmailTemplate[] | undefined;
   loading: boolean;
+  selectedId: string | null;
+  onSelect: (id: string | null) => void;
   onUse: (id: string) => void;
 }) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const stats = useTemplateStats();
   const create = useMutation({
     mutationFn: () => post<EmailTemplate>("/api/email/templates", { name: "New template", subject: "Subject", body: "Hi {{scribe.first_name}},\n\n" }),

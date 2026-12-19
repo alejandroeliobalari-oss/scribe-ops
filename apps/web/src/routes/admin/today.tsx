@@ -5,12 +5,15 @@
  * full list (TDY6), cards each person can hide and reorder (TDY7), Division chips (TDY8), Tomorrow
  * after 3 pm (TDY9), a wall display (TAB9) and a skeleton per card (PRF8). The date follows the
  * organization's time zone, like the Calendar (TDY3).
+ * Home dashboard (docs/adr/0038): today at a glance, my tasks, today's schedule, coming up, open
+ * shifts over 14 days and a metrics snapshot sit around the cards. Senior roles see the metrics
+ * higher; chiefs see their tasks and open shifts first.
  */
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ArrowRight, AtSign, CalendarX, CheckCircle2, Clock, Hourglass, Inbox, Megaphone, Monitor, NotebookPen, SlidersHorizontal, TrendingUp, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { orgZoneNote, type TodayRow, type TodayView } from "@scribe-ops/shared";
+import { orgZoneNote, seesAllDivisions, type TodayRow, type TodayView } from "@scribe-ops/shared";
 import { PageHeader } from "@/components/placeholder-page";
 import { QueryError } from "@/components/empty-state";
 import { timeAgo } from "@/components/assistant/api";
@@ -20,7 +23,9 @@ import { CountBadge } from "@/components/ui/status-badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { AskRoster } from "@/features/manager-ai/ask-roster";
-import { useDismissUnusual, useToday } from "@/features/manager-ai/api";
+import { useDismissUnusual, useToday, useTodayOverview, useTodaySchedule } from "@/features/manager-ai/api";
+import { ComingUpCard, GlanceStrip, MetricsSnapshot, MyTasksCard, OpenAheadCard, ScheduleCard } from "@/features/manager-ai/today-dashboard";
+import { useMe } from "@/lib/auth";
 import { TODAY_CARD_TITLE, todaySentence, useTodayLayout, type TodayCardId } from "@/features/manager-ai/today-layout";
 import { CustomizeTodayDialog } from "@/features/manager-ai/today-customize";
 import { ApprovalsCard, OpenSoonRows } from "@/features/manager-ai/today-actions";
@@ -196,6 +201,10 @@ export function TodayPage() {
   const division = params.get("division");
   const wall = params.get("wall") === "1";
   const today = useToday(division, wall ? 30_000 : 60_000);
+  const overview = useTodayOverview(division);
+  const schedule = useTodaySchedule(division);
+  const me = useMe();
+  const senior = seesAllDivisions(me.role);
   const dismiss = useDismissUnusual();
   const [layout, setLayout] = useTodayLayout();
   const [customizing, setCustomizing] = useState(false);
@@ -228,6 +237,17 @@ export function TodayPage() {
       })
     : null;
 
+  const show = (id: (typeof layout.hiddenSections)[number]) => !layout.hiddenSections.includes(id);
+  const metrics = show("metrics") && <MetricsSnapshot overview={overview.data} />;
+  const left = [show("tasks") && <MyTasksCard key="tasks" overview={overview.data} />, show("ahead") && <OpenAheadCard key="ahead" overview={overview.data} />].filter(Boolean);
+  const right = [show("schedule") && <ScheduleCard key="schedule" schedule={schedule.data} isError={schedule.isError} />, show("coming") && <ComingUpCard key="coming" overview={overview.data} />].filter(Boolean);
+  const plan = (left.length > 0 || right.length > 0) && (
+    <div className="grid items-start gap-group lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      {left.length > 0 && <div className="grid gap-group">{left}</div>}
+      {right.length > 0 && <div className="grid gap-group">{right}</div>}
+    </div>
+  );
+
   if (wall) return <WallDisplay today={today.data} sentence={sentence} zoneNote={zoneNote} onExit={() => setParam("wall", null)} />;
 
   return (
@@ -236,7 +256,7 @@ export function TodayPage() {
         title="Today"
         description={
           <>
-            {t ? `${t.dateLabel}. ` : ""}What needs you, for the divisions you look after.
+            {t ? `${t.dateLabel}. ` : ""}What's going on today, for the divisions you look after.
             {zoneNote && <span className="text-muted-foreground block text-xs">{zoneNote}</span>}
           </>
         }
@@ -272,6 +292,9 @@ export function TodayPage() {
       ) : (
         !today.isError && <Skeleton className="h-7 w-2/3" />
       )}
+
+      {show("glance") && <GlanceStrip overview={overview.data} callOuts={t ? t.callOuts.length : null} notClockedIn={t ? t.notClockedIn.length : null} date={t?.date ?? null} />}
+      {overview.isError && <QueryError onRetry={() => overview.refetch()} />}
 
       <AskRoster />
 
@@ -328,6 +351,11 @@ export function TodayPage() {
           )}
         </>
       )}
+
+      {/* Senior roles look at the numbers first; chiefs at their tasks and open shifts. */}
+      {senior && metrics}
+      {plan}
+      {!senior && metrics}
 
       {afternoon && t && <TomorrowCard today={t.date} />}
 

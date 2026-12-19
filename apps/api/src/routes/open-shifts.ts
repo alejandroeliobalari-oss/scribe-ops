@@ -346,7 +346,7 @@ export const openShiftRoutes = new Hono<AppEnv>()
 /** After a Shift is filled from an Open Shift: domain events for Provider Notices, and live updates. */
 function afterFilled(c: C, shiftId: string, scribeId: string, fromScribeId: string | null) {
   const ev = { env: c.env, orgId: c.var.user.orgId };
-  publish(c.executionCtx, ev, { type: "shift.scribe_changed", shiftId, fromScribeId, toScribeId: scribeId });
+  publish(c.executionCtx, ev, { type: "shift.scribe_changed", shiftId, fromScribeId, toScribeId: scribeId, via: "pickup" });
   if (!fromScribeId) publish(c.executionCtx, ev, { type: "shift.filled", shiftId, scribeId });
   // The Scribe asked for this Shift: confirmation to them, and a note to whoever Posted it.
   publish(c.executionCtx, ev, { type: "shift.picked_up", shiftId, scribeId, fromScribeId });

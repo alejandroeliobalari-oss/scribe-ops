@@ -569,6 +569,7 @@ const sendsOnEnter = () => typeof window !== "undefined" && !window.matchMedia?.
 
 function Composer({ channel }: { channel: ChatChannelView }) {
   const t = useT();
+  const me = useMe();
   const actions = useChatActions(channel.id);
   const [text, setText] = useState("");
   const [share, setShare] = useState(false);
@@ -616,6 +617,8 @@ function Composer({ channel }: { channel: ChatChannelView }) {
       <p className="text-muted-foreground flex items-center gap-inner text-xs">
         <ShieldAlert className="size-3.5 shrink-0" aria-hidden />
         {t("No patient information in chat.")}
+        {/* Chat tasks (ADR 0041): a manager's AI may read messages sent to them; scribe-to-scribe chats are never read. */}
+        {me.role === "scribe" && <span className="hidden sm:inline"> {t("Managers' AI may turn messages to them into tasks. Chats between scribes stay private.")}</span>}
       </p>
       {findings.length > 0 && <NoPatientInfo value={text} />}
       {error && (

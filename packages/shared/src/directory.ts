@@ -51,6 +51,8 @@ export interface DirectoryProvider {
   id: string;
   name: string;
   email: string | null;
+  /** Copied on every provider email (Automatic emails). */
+  teamEmails: string[];
   phone: string | null;
   specialty: string | null;
   siteIds: string[];

@@ -10,12 +10,15 @@ import { and, desc, eq, inArray, isNull, max, ne, sql } from "drizzle-orm";
 import {
   TaskRuleInput,
   eventMatches,
-  isEmailTrigger,
+  isChatTrigger,
+  isMessageTrigger,
   taskRuleSentence,
   type RuleTrigger,
   seesAllDivisions,
   aiWatchRule,
+  aiWatchChatRule,
   AI_WATCH_ASK,
+  AI_WATCH_CHAT_ASK,
   TASK_RULE_AI_PER_DAY,
   type TaskRuleActivity,
   type TaskRuleInboxView,
@@ -33,7 +36,8 @@ import { setActivity } from "../activity/middleware";
 import { googleClient } from "../google/token";
 import { findMatches } from "../automation/rules";
 import { visibleScribeIds } from "../clients/wall";
-import { activeAssignee, aiEmail, emailTaskTitle, matchEmail, senderDirectory, type AskAi, type LoadedRule } from "../task-rules/engine";
+import { batches as chatBatches, isTrivial, messagesFor as chatMessagesFor, senders as chatSenders } from "../task-rules/chat";
+import { activeAssignee, aiEmail, matchMessage, emailTaskTitle, matchEmail, senderDirectory, type AskAi, type LoadedRule } from "../task-rules/engine";
 import { askAi } from "../task-rules/ai";
 
 const TEST_AI_READS = 5;
@@ -120,7 +124,9 @@ export const taskRuleRoutes = new Hono<AppEnv>()
         sentence:
           row.kind === "ai_watch" && rule.conditions.aiAsk === AI_WATCH_ASK
             ? `AI reads email from scribes, providers and leadership${rule.conditions.addresses.length ? ` (also ${rule.conditions.addresses.join(", ")})` : ""} and adds a task when something needs you. Announcements become FYI tasks.`
-            : taskRuleSentence(rule, (id) => nm.get(id)),
+            : row.kind === "ai_watch_chat" && rule.conditions.aiAsk === AI_WATCH_CHAT_ASK
+              ? "AI reads direct messages to you and chat messages that @mention you, and adds a task when something needs you."
+              : taskRuleSentence(rule, (id) => nm.get(id)),
         fired: Number(by.get(row.id)?.n ?? 0),
         lastFiredAt: by.get(row.id)?.last ?? null,
         createdAt: row.createdAt,
@@ -167,7 +173,8 @@ export const taskRuleRoutes = new Hono<AppEnv>()
     const opts = { httpOnly: true, secure: c.env.API_URL.startsWith("https"), sameSite: "Lax" as const, path: "/", maxAge: 600 };
     setCookie(c, "so_gconnect_state", state, opts);
     setCookie(c, "so_gconnect_verifier", verifier, opts);
-    setCookie(c, INBOX_PURPOSE_COOKIE, c.req.query("from") === "signin" ? "task_rules_signin" : "task_rules", opts);
+    const from = c.req.query("from");
+    setCookie(c, INBOX_PURPOSE_COOKIE, from === "signin" ? "task_rules_signin" : from === "today" ? "task_rules_today" : "task_rules", opts);
     return c.redirect(url.toString());
   })
   .delete("/google", requireAdmin(), async (c) => {
@@ -182,7 +189,28 @@ export const taskRuleRoutes = new Hono<AppEnv>()
     const now = new Date();
     const rule: LoadedRule = { ...input, id: "test", position: 0, ownerUserId: userId, ownerRole: role, primedAt: null, createdAt: new Date(now.getTime() - 7 * 86_400_000).toISOString() };
     const res: TaskRuleTestResult = { checked: 0, matches: [], note: null };
-    if (!isEmailTrigger(input.trigger)) {
+    if (isChatTrigger(input.trigger)) {
+      // The last 7 days of direct messages and @mentions to this person.
+      const rows = await chatMessagesFor(c.env, orgId, userId, rule.createdAt);
+      const who = await chatSenders(c.env, orgId, [...new Set(rows.map((r) => r.authorUserId))]);
+      let aiReads = 0;
+      const ask: AskAi = async (r, f) => (aiReads++ < TEST_AI_READS ? askAi(c.env.AI, r.conditions.aiAsk!, { ...aiEmail(f, r), subject: "Chat message" }) : "limit");
+      for (const batch of chatBatches(rows)) {
+        const first = batch[0]!;
+        const text = batch.map((r) => r.body).join("\n");
+        res.checked++;
+        if (isTrivial(text)) continue;
+        const s = who.get(first.authorUserId);
+        const facts = { fromEmail: s?.email ?? null, fromName: first.authorName, sender: s?.sender ?? null, subject: "", body: text, automatic: false };
+        for (const v of await matchMessage([rule], facts, first.createdAt, async () => text, ask))
+          if (v.outcome === "match") res.matches.push({ key: first.id, title: v.written?.title ?? fillTaskTitle(input.task.title, { sender: first.authorName }), when: first.createdAt });
+        if (res.matches.length >= 10) break;
+      }
+      if (input.conditions.aiAsk && aiReads > TEST_AI_READS) res.note = `AI read the first ${TEST_AI_READS} conversations that passed your other checks.`;
+      if (!res.matches.length) res.note = `None of your last ${res.checked} conversations match.${res.note ? ` ${res.note}` : ""}`;
+      return c.json(res);
+    }
+    if (!isMessageTrigger(input.trigger)) {
       const scope = await providerScope(c);
       const matches = await findMatches(c.env, orgId, input.trigger as RuleTrigger, now);
       const shiftIds = matches.flatMap((m) => (m.shiftId ? [m.shiftId] : []));
@@ -241,39 +269,55 @@ export const taskRuleRoutes = new Hono<AppEnv>()
     c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "task_rule", id, op: "create" }));
     return c.json({ id }, 201);
   })
-  /** "AI watches my inbox": one switch for a rule that lets AI read email from scribes and providers and add tasks. */
+  /**
+   * "AI watches my inbox and chat": one switch with an Email box and a Chat box (docs/adr/0037, 0038).
+   * Each box is one rule of the person's own (kind ai_watch / ai_watch_chat), run after their other rules.
+   */
   .get("/ai-watch", requireAdmin(), async (c) => {
     const { orgId, userId } = c.var.user;
-    const row = await db(c.env.DB).select({ id: t.id, enabled: t.enabled, conditions: t.conditions }).from(t).where(and(eq(t.orgId, orgId), eq(t.ownerUserId, userId), eq(t.kind, "ai_watch"))).get();
-    const leaders = (row?.conditions as { addresses?: string[] } | undefined)?.addresses ?? [];
-    return c.json({ enabled: row?.enabled ?? false, ruleId: row?.id ?? null, leaders, perDay: TASK_RULE_AI_PER_DAY });
+    const rows = await db(c.env.DB).select({ id: t.id, kind: t.kind, enabled: t.enabled, conditions: t.conditions }).from(t).where(and(eq(t.orgId, orgId), eq(t.ownerUserId, userId), inArray(t.kind, ["ai_watch", "ai_watch_chat"])));
+    const mail = rows.find((r) => r.kind === "ai_watch");
+    const chat = rows.find((r) => r.kind === "ai_watch_chat");
+    const leaders = (mail?.conditions as { addresses?: string[] } | undefined)?.addresses ?? [];
+    return c.json({ enabled: !!mail?.enabled || !!chat?.enabled, email: !!mail?.enabled, chat: !!chat?.enabled, ruleId: mail?.id ?? null, chatRuleId: chat?.id ?? null, leaders, perDay: TASK_RULE_AI_PER_DAY });
   })
   .put("/ai-watch", requireAdmin(), async (c) => {
     const { orgId, userId } = c.var.user;
-    const body = (await c.req.json()) as { enabled?: unknown; leaders?: unknown };
-    const { enabled } = body;
-    if (typeof enabled !== "boolean") return c.json({ error: "invalid_input" }, 400);
+    const body = (await c.req.json()) as { enabled?: unknown; email?: unknown; chat?: unknown; leaders?: unknown };
+    const flag = (v: unknown) => (typeof v === "boolean" ? v : undefined);
+    // "enabled" turns both boxes on or off; "email" and "chat" set one each.
+    const wantEmail = flag(body.email) ?? flag(body.enabled);
+    const wantChat = flag(body.chat) ?? flag(body.enabled);
+    if (wantEmail === undefined && wantChat === undefined && !Array.isArray(body.leaders)) return c.json({ error: "invalid_input" }, 400);
     const d = db(c.env.DB);
-    const row = await d.select({ id: t.id, conditions: t.conditions }).from(t).where(and(eq(t.orgId, orgId), eq(t.ownerUserId, userId), eq(t.kind, "ai_watch"))).get();
-    const before = (row?.conditions as { addresses?: string[] } | undefined)?.addresses ?? [];
+    const rows = await d.select({ id: t.id, kind: t.kind, enabled: t.enabled, conditions: t.conditions }).from(t).where(and(eq(t.orgId, orgId), eq(t.ownerUserId, userId), inArray(t.kind, ["ai_watch", "ai_watch_chat"])));
+    const mail = rows.find((r) => r.kind === "ai_watch");
+    const chat = rows.find((r) => r.kind === "ai_watch_chat");
+    const before = (mail?.conditions as { addresses?: string[] } | undefined)?.addresses ?? [];
     // Leadership addresses and @domains, beyond managers on the Roster team. Checked like any rule's addresses.
     const parsed = TaskRuleInput.safeParse(aiWatchRule(Array.isArray(body.leaders) ? body.leaders.filter((x): x is string => typeof x === "string") : before));
     if (!parsed.success) return c.json({ error: "invalid_input", message: parsed.error.issues[0]?.message ?? "Check the addresses." }, 400);
     const leaders = parsed.data.conditions.addresses;
-    let id = row?.id;
-    if (id) await d.update(t).set({ enabled, conditions: { ...(row!.conditions as object), addresses: leaders }, updatedAt: nowIso() }).where(eq(t.id, id));
-    else if (enabled) {
-      const input = parsed.data;
-      id = newId("trl");
+    const upsert = async (kind: "ai_watch" | "ai_watch_chat", row: typeof mail, want: boolean | undefined, input: ReturnType<typeof TaskRuleInput.parse>, set: object = {}) => {
+      if (row) {
+        await d.update(t).set({ ...(want === undefined ? {} : { enabled: want }), ...set, updatedAt: nowIso() }).where(eq(t.id, row.id));
+        return { id: row.id, on: want ?? row.enabled };
+      }
+      if (!want) return { id: null, on: false };
+      const id = newId("trl");
       // Runs after the person's own rules, so a specific rule still wins.
       const last = await d.select({ p: max(t.position) }).from(t).where(and(eq(t.orgId, orgId), eq(t.ownerUserId, userId))).get();
-      await d.insert(t).values({ id, orgId, ownerUserId: userId, kind: "ai_watch", name: input.name, trigger: input.trigger, conditions: input.conditions, task: input.task, enabled: true, position: last?.p == null ? 0 : Number(last.p) + 1 });
+      await d.insert(t).values({ id, orgId, ownerUserId: userId, kind, name: input.name, trigger: input.trigger, conditions: input.conditions, task: input.task, enabled: true, position: last?.p == null ? 0 : Number(last.p) + 1 });
+      return { id, on: true };
+    };
+    const e = await upsert("ai_watch", mail, wantEmail, parsed.data, mail ? { conditions: { ...(mail.conditions as object), addresses: leaders } } : {});
+    const ch = await upsert("ai_watch_chat", chat, wantChat, TaskRuleInput.parse(aiWatchChatRule()));
+    const any = e.id ?? ch.id;
+    if (any) {
+      setActivity(c, { entityId: any, subject: `AI watches my inbox and chat: email ${e.on ? "on" : "off"}, chat ${ch.on ? "on" : "off"}` });
+      c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "task_rule", id: any, op: "update" }));
     }
-    if (id) {
-      setActivity(c, { entityId: id, subject: enabled ? "AI watches my inbox: on" : "AI watches my inbox: off" });
-      c.executionCtx.waitUntil(emitLive(c.env, orgId, { entity: "task_rule", id, op: "update" }));
-    }
-    return c.json({ enabled, ruleId: id ?? null, leaders, perDay: TASK_RULE_AI_PER_DAY });
+    return c.json({ enabled: e.on || ch.on, email: e.on, chat: ch.on, ruleId: e.id, chatRuleId: ch.id, leaders, perDay: TASK_RULE_AI_PER_DAY });
   })
   /** Sets the order rules run in: for one email, only the first rule that matches adds a task. */
   .post("/reorder", requireAdmin(), async (c) => {
@@ -348,5 +392,8 @@ export const taskRuleRoutes = new Hono<AppEnv>()
 
 /** Used by the shared Google callback: true when this Google consent connects one person's Gmail for Task rules. */
 export const isTaskRulesConnect = (c: Parameters<typeof getCookie>[0]) => getCookie(c, INBOX_PURPOSE_COOKIE)?.startsWith("task_rules") ?? false;
-/** Where Google sends people back: the app after sign-in, else Settings > You. */
-export const taskRulesReturnPath = (c: Parameters<typeof getCookie>[0]) => (getCookie(c, INBOX_PURPOSE_COOKIE) === "task_rules_signin" ? "/" : "/settings?page=you&");
+/** Where Google sends people back: the app after sign-in, Today when asked from its schedule, else Settings > You. */
+export const taskRulesReturnPath = (c: Parameters<typeof getCookie>[0]) => {
+  const purpose = getCookie(c, INBOX_PURPOSE_COOKIE);
+  return purpose === "task_rules_signin" ? "/" : purpose === "task_rules_today" ? "/today?" : "/settings?page=you&";
+};

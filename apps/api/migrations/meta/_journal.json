@@ -299,8 +299,22 @@
     {
       "idx": 42,
       "version": "6",
-      "when": 1797632946980,
-      "tag": "0046_provider_cancellations",
+      "when": 1797633655708,
+      "tag": "0046_automatic_emails",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "6",
+      "when": 1797638872492,
+      "tag": "0047_task_rules_chat",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "6",
+      "when": 1797639956143,
+      "tag": "0048_provider_cancellations",
       "breakpoints": true
     }
   ]

@@ -108,7 +108,7 @@ A day or days when no Shifts are made: a holiday (the whole org or one Site), a 
 _Avoid_: Blackout (that is a Blackout Date, when time off can't be planned), exception day
 
 **Provider Cancellation**:
-A Provider cancelling their clinic, so the Shifts are cancelled. Recorded with when the Provider told us; the Notice is Same day (told on the Shift's own Site-local day, or after it started), Prior day (the day before) or Advance (two or more days ahead). Reports, Provider cancellations counts them per Provider (docs/adr/0038).
+A Provider cancelling their clinic, so the Shifts are cancelled. Recorded with when the Provider told us; the Notice is Same day (told on the Shift's own Site-local day, or after it started), Prior day (the day before) or Advance (two or more days ahead). Reports, Provider cancellations counts them per Provider (docs/adr/0039).
 _Avoid_: No-show (that is a Scribe), call-out (that is a Scribe), Provider out of office (planned; a Closure without a notice time)
 
 **Draft Shift**:

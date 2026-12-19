@@ -32,10 +32,13 @@ export const HELP: Record<string, HelpTopic> = {
   },
   "/today": {
     title: "Today",
-    summary: "See what needs you today: call-outs, scribes who haven't clocked in, open shifts starting soon and approvals waiting. Everything that's fine stays out of the way.",
+    summary: "Your home page: today at a glance, what needs you, your tasks and meetings, what's coming up this week, open shifts over the next two weeks and how this pay period compares with the last. Everything that's fine stays out of the way.",
     points: [
+      { q: "Where do my meetings come from?", a: "Your own Google Calendar, read only, plus Roster's trainings and intro meetings. If it isn't connected yet, press Connect Google Calendar on the schedule card." },
+      { q: "What counts as my tasks?", a: "Open tasks given to you, and tasks you made that aren't given to anyone else. Overdue ones come first." },
+      { q: "Which pay period do the numbers cover?", a: "The current pay period, compared with the one before it. Pay periods are set in Settings, Time off." },
       { q: "Can Roster open on this page?", a: "Yes. Open your name at the bottom of the menu, then choose Start on: Today." },
-      { q: "Can I change which cards show?", a: "Press Customize to hide cards or change their order. It's saved on this device." },
+      { q: "Can I change which cards show?", a: "Press Customize to hide sections and cards, or change the order of the cards. It's saved on this device." },
       { q: "How do I ask a question about the schedule?", a: "Press Ctrl K (or the search icon) and type it, for example “who works tomorrow at Northside?”." },
     ],
   },
@@ -131,11 +134,12 @@ export const HELP: Record<string, HelpTopic> = {
   },
   "/tasks/rules": {
     title: "Task rules",
-    summary: "Add tasks for yourself when an email or an event comes in. Your rules are yours: nobody else sees them.",
+    summary: "Add tasks for yourself when an email, a chat message to you or an event comes in. Your rules are yours: nobody else sees them.",
     points: [
       { q: "Which emails does a rule read?", a: "New email in your own Gmail, connected when you first signed in or in Settings > You. Only email that arrives after you make the rule counts." },
       { q: "Does Roster keep my email?", a: "No. It reads the sender and subject, and the body only when a rule looks for words in it. It keeps the message id so it never adds the same task twice." },
-      { q: "Can AI just watch my inbox?", a: "Yes. Turn on AI watches my inbox at the top of Task rules. AI reads new email from scribes, providers and leadership and adds a task when something needs you. Email from leadership always becomes a task, and general announcements become FYI tasks with no due date. Your own rules go first." },
+      { q: "Can AI just watch my inbox?", a: "Yes. Turn on AI watches my inbox and chat at the top of Task rules. AI reads new email from scribes, providers and leadership and adds a task when something needs you. Email from leadership always becomes a task, and general announcements become FYI tasks with no due date. Your own rules go first." },
+      { q: "Does AI read chat?", a: "Only messages sent to you: direct messages to you and chat messages that @mention you, once the Chat box is on under AI watches my inbox and chat. It never reads chats between scribes or other channel messages. Tasks AI makes are marked AI on the Tasks page: Keep them, or Dismiss them. Show AI to review lists them all." },
       { q: "What does Let AI decide do?", a: "Describe the emails you care about in your own words. After the sender and word checks, AI reads the email, decides if it fits, and writes the task's title, details and due date. Patient details are hidden from it first, and the email isn't kept. AI reads up to 100 emails a day for the whole team." },
       { q: "What if several rules match one email?", a: "Rules run top to bottom, and only the first one that matches adds a task. Use the arrows to change the order." },
       { q: "Why didn't a rule add a task?", a: "Open its activity under the rule. Replies in the same conversation, automatic emails like out-of-office replies, and emails with your skip words add nothing. A rule also stops after 20 tasks in an hour and tells you." },
@@ -221,9 +225,13 @@ export const HELP: Record<string, HelpTopic> = {
     points: [{ q: "How do scribes book?", a: "Send them your booking link. It shows the hours you set in Settings and adds the meeting to your Google Calendar." }],
   },
   "/templates": {
-    title: "Email templates",
-    summary: "Write emails you reuse, and change the wording of the ones Roster sends on its own.",
-    points: [{ q: "Which emails go out on their own?", a: "The ones marked Automatic. Turn each on or off in Settings, under Email." }],
+    title: "Automatic emails",
+    summary: "Choose which emails Roster sends on its own when shifts change, change their wording, and write emails you reuse.",
+    points: [
+      { q: "Which emails go out on their own?", a: "The email rules on the Automatic tab, plus shift reminders. Each rule says when it fires, for which shifts, which email it sends and to whom. Edit, copy, turn off or delete any of them, or add your own with New rule." },
+      { q: "How do I check a rule before it goes live?", a: "Open the rule and use Test rule with a shift. It shows who would get what, or why it wouldn't send. Nothing is sent." },
+      { q: "How do I copy a provider's office staff?", a: "Add their addresses under Team emails on the provider's page, and leave Copy the provider's team on." },
+    ],
   },
   "/chat": {
     title: "Chat",

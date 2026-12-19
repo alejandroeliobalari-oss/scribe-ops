@@ -9,7 +9,7 @@ import { BadgeDollarSign, Check, FileCheck2, House, Repeat } from "lucide-react"
 import { describeIncentive, type ShiftView } from "@scribe-ops/shared";
 import { hidePopover, placeFloating, showPopover, useLongPress } from "@/lib/floating";
 import { cn } from "@/lib/utils";
-import { cancelledText, formatRange, lastName, shiftDate, shortRange, siteCode } from "./lib";
+import { formatRange, lastName, shiftDate, shortRange, siteCode } from "./lib";
 
 export const DRAG_TYPE = "application/x-roster-shift";
 
@@ -48,7 +48,7 @@ export interface ShiftActions {
 
 /** The parts of a shift that the short chip text leaves out, read after it (WCAG 2.5.3: the name keeps the visible text). */
 export function shiftDetails(s: ShiftView) {
-  const who = s.status === "open" ? "open, no scribe" : s.status === "cancelled" ? cancelledText(s).toLowerCase() : `scribe ${s.scribeName}`;
+  const who = s.status === "open" ? "open, no scribe" : s.status === "cancelled" ? "cancelled" : `scribe ${s.scribeName}`;
   const perks = [s.incentiveCents ? describeIncentive(s) : null, s.precharted ? "precharted" : null, s.remote ? "remote" : null, s.draft ? "not published" : null]
     .filter(Boolean)
     .join(", ");
@@ -57,7 +57,7 @@ export function shiftDetails(s: ShiftView) {
 
 /** A plain-text summary of one shift (menus, announcements). */
 export function shiftLabel(s: ShiftView) {
-  const who = s.status === "open" ? "open, no scribe" : s.status === "cancelled" ? cancelledText(s).toLowerCase() : `scribe ${s.scribeName}`;
+  const who = s.status === "open" ? "open, no scribe" : s.status === "cancelled" ? "cancelled" : `scribe ${s.scribeName}`;
   const perks = [s.incentiveCents ? describeIncentive(s) : null, s.precharted ? "precharted" : null, s.remote ? "remote" : null, s.draft ? "draft, not published" : null]
     .filter(Boolean)
     .join(", ");
@@ -101,9 +101,9 @@ export function ShiftChip({ shift, actions, compact, row }: { shift: ShiftView; 
   const hover = useHoverCard();
   const long = useLongPress((p) => actions.onMenu?.(shift, p));
   const extra = actions.details?.(shift);
-  const who = open ? "Open" : cancelled ? cancelledText(shift, true) : lastName(shift.scribeName);
+  const who = open ? "Open" : cancelled ? "Cancelled" : lastName(shift.scribeName);
   // Wide chips (phones, day columns with room) show full names; narrow ones the short forms (CAL1).
-  const fullWho = open ? "Open" : cancelled ? (shift.cancelReason === "provider_cancelled" ? "Provider cancelled" : "Cancelled") : (shift.scribeName ?? "");
+  const fullWho = open ? "Open" : cancelled ? "Cancelled" : (shift.scribeName ?? "");
   const both = (short: string, full: string) => (
     <>
       <span className="@min-[14rem]:hidden">{short}</span>
@@ -179,8 +179,8 @@ export function ShiftChip({ shift, actions, compact, row }: { shift: ShiftView; 
           cancelled && "bg-muted/60 border-l-muted-foreground/40 border-dashed text-muted-foreground",
           shift.draft && !cancelled && cn(DRAFT_HATCH, "border-dashed border-status-draft-foreground/60"),
           posted && "border-info/50 border-l-info bg-info/5",
-          // Ended: drop the status fill and grey the text, never opacity, which fails text contrast (WCAG 1.4.3).
-          ended && !isSelected && !highlighted && "bg-card border-border border-l-muted-foreground/40 text-muted-foreground",
+          // Dimmed with muted colors, not opacity: half-faded text fails contrast (axe, WCAG 1.4.3).
+          ended && !isSelected && !highlighted && "bg-muted/60 border-l-muted-foreground/40 text-muted-foreground [&_*]:text-muted-foreground",
           isSelected && "selected border-brand",
           highlighted && !isSelected && "ring-warning ring-2 ring-offset-1 ring-offset-background z-sticky",
           picked && "ring-brand ring-2 ring-offset-1 ring-offset-background z-sticky",
@@ -227,7 +227,7 @@ export function ShiftChip({ shift, actions, compact, row }: { shift: ShiftView; 
           {extra?.providerSpecialty ? <span className="text-muted-foreground">, {extra.providerSpecialty}</span> : null}
         </p>
         <p className="mt-0.5">
-          {open ? "Open, no scribe yet" : cancelled ? cancelledText(shift) : shift.scribeName}
+          {open ? "Open, no scribe yet" : cancelled ? "Cancelled" : shift.scribeName}
           {!open && !cancelled && extra?.scribePhone ? <span className="text-muted-foreground tabular-nums"> · {extra.scribePhone}</span> : null}
         </p>
         {shift.notes && <p className="text-muted-foreground mt-1.5 line-clamp-3 border-t pt-1.5">{shift.notes}</p>}

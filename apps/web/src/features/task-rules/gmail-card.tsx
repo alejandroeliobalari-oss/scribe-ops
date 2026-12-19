@@ -51,8 +51,8 @@ export function YourGmailCard() {
       <CardHeader>
         <CardTitle>Your Gmail</CardTitle>
         <CardDescription>
-          Your <Link className="text-primary underline underline-offset-4" to="/tasks/rules">task rules</Link> read new email here to add tasks. Roster only reads it and never
-          keeps the email itself.
+          Your <Link className="text-primary underline underline-offset-4" to="/tasks/rules">task rules</Link> read new email here to add tasks, and Today shows your meetings
+          from its calendar. Roster only reads them and never keeps the email or meetings themselves.
         </CardDescription>
       </CardHeader>
       <CardContent>

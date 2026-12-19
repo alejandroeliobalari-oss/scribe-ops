@@ -1,6 +1,8 @@
 /**
  * AI, automation and manager messaging (round two, workstream 7, docs/adr/0031). Mounted at /api/ai:
  *   GET  /today                 the Today page for the signed-in manager (MET1)
+ *   GET  /today/overview        dashboard: glance, my tasks, coming up, open shifts ahead, metrics (docs/adr/0038)
+ *   GET  /today/schedule        dashboard: today's Google Calendar and Roster events (docs/adr/0038)
  *   PUT  /start-page            { startPage: "calendar" | "today" }
  *   POST /ask                   { question } -> AskAnswer (AI2, read-only)
  *   GET  /shifts/:id/explain    Explain this shift (AI6)
@@ -17,7 +19,9 @@ import { db, nowIso, schema } from "../db/client";
 import type { AppEnv } from "../env";
 import type { AiRunner } from "../assistant/extract";
 import { setActivity } from "../activity/middleware";
-import { buildToday } from "../manager-ai/today";
+import { buildToday, narrowToDivision } from "../manager-ai/today";
+import { buildOverview } from "../manager-ai/dashboard";
+import { buildSchedule } from "../manager-ai/schedule";
 import { ask } from "../manager-ai/ask";
 import { explainShift } from "../manager-ai/explain";
 import { mentionables } from "../manager-ai/mentions";
@@ -29,6 +33,14 @@ export const managerAiRoutes = new Hono<AppEnv>()
   .get("/today", requireManager(), async (c) => {
     const v = await viewerOf(c);
     return c.json(await buildToday(db(c.env.DB), v, new Date(), c.req.query("division") || null));
+  })
+  .get("/today/overview", requireManager(), async (c) => {
+    const { viewer, division } = await narrowToDivision(db(c.env.DB), await viewerOf(c), c.req.query("division") || null);
+    return c.json(await buildOverview(c.env, c.var.user, viewer, division, new Date()));
+  })
+  .get("/today/schedule", requireManager(), async (c) => {
+    const { viewer } = await narrowToDivision(db(c.env.DB), await viewerOf(c), c.req.query("division") || null);
+    return c.json(await buildSchedule(c.env, c.var.user, viewer, new Date()));
   })
   .put("/start-page", requireManager(), async (c) => {
     const { startPage } = z.object({ startPage: StartPage }).parse(await c.req.json());

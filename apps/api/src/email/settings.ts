@@ -21,7 +21,7 @@ export const DEFAULT_EMAIL_SETTINGS: EmailSettingsInput = {
 export async function getEmailSettings(env: Bindings, orgId: string): Promise<EmailSettingsInput> {
   const row = await db(env.DB).select().from(schema.emailSettings).where(eq(schema.emailSettings.orgId, orgId)).get();
   if (!row) return DEFAULT_EMAIL_SETTINGS;
-  const { orgId: _o, updatedAt: _u, ...settings } = row;
+  const { orgId: _o, updatedAt: _u, rulesSeededAt: _r, ...settings } = row;
   return settings;
 }
 

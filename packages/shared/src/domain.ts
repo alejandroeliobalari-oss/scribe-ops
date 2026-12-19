@@ -70,6 +70,8 @@ export type Site = z.infer<typeof Site>;
 export const ProviderInput = z.object({
   name: z.string().min(1),
   email: z.string().email().optional(),
+  /** The provider's team (office manager, MAs): they get a copy of every provider email. */
+  teamEmails: z.array(z.string().trim().email()).max(10).optional(),
   phone: z.string().optional(),
   specialty: z.string().optional(),
   siteIds: z.array(id).default([]),
@@ -238,7 +240,7 @@ export type Me = z.infer<typeof Me>;
  * Email Templates the app sends automatically. provider_notice and provider_unfilled are both
  * Provider Notices (scribe changed / shift unfilled).
  */
-export const EMAIL_TEMPLATE_SYSTEM_KEYS = ["provider_notice", "provider_unfilled", "shift_reminder", "booking_invite", "lda_request", "pickup_confirmation", "posted_shift_taken", "provider_weekly_preview"] as const;
+export const EMAIL_TEMPLATE_SYSTEM_KEYS = ["provider_notice", "provider_unfilled", "shift_reminder", "booking_invite", "lda_request", "pickup_confirmation", "posted_shift_taken", "provider_weekly_preview", "provider_coverage_found", "provider_still_open", "assigned_confirmation", "scribe_released"] as const;
 export const EmailTemplateSystemKey = z.enum(EMAIL_TEMPLATE_SYSTEM_KEYS);
 export type EmailTemplateSystemKey = z.infer<typeof EmailTemplateSystemKey>;
 
@@ -273,7 +275,7 @@ export const Task = TaskInput.extend({
   id,
   orgId: id,
   status: z.enum(["open", "done", "dismissed"]),
-  source: z.enum(["manual", "email", "whatsapp", "change_request", "feedback", "rule"]),
+  source: z.enum(["manual", "email", "whatsapp", "change_request", "feedback", "rule", "chat"]),
   createdBy: id.nullable(),
   /** Who assigned it (a senior role). */
   assignedBy: id.nullable(),
@@ -282,6 +284,10 @@ export const Task = TaskInput.extend({
   deadlineMovedBy: id.nullable(),
   deadlineMovedAt: isoDateTime.nullable(),
   gmailMessageId: z.string().nullable(),
+  /** The chat message an AI-made Task came from (docs/adr/0038). */
+  chatMessageId: id.nullable().optional(),
+  /** Made by AI and not yet looked at: shows the AI tag with Keep and Dismiss. */
+  aiReview: z.boolean().optional(),
   completedAt: isoDateTime.nullable(),
   createdAt: isoDateTime,
 });
