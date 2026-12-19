@@ -8,6 +8,13 @@ import { liveActor } from "./actor";
  * idle sockets cost nothing); the API POSTs LiveEvents to /broadcast after writes.
  */
 export class LiveHub extends DurableObject<Bindings> {
+  constructor(ctx: DurableObjectState, env: Bindings) {
+    super(ctx, env);
+    // Keep-alive pings are answered by Cloudflare without waking the hub, so they cost nothing
+    // (audit 2026-12-19, docs/adr/0054). webSocketMessage stays as a fallback.
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+  }
+
   override async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
     if (url.pathname === "/broadcast" && req.method === "POST") {
