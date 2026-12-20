@@ -9,18 +9,18 @@ import type { Bindings } from "../env";
 import { dateIn } from "../assistant/util";
 import { notify } from "../notifications/notify";
 import { runCleanup } from "./service";
+import { orgsForRun } from "../ops/org-batch";
 
 const HOUR_MS = 3_600_000;
 
-async function orgIds(env: Bindings): Promise<string[]> {
-  return (await db(env.DB).select({ id: schema.orgs.id }).from(schema.orgs)).map((o) => o.id);
-}
+/** This run's companies for one loop (ops/org-batch.ts, docs/adr/0069). */
+const orgIds = (env: Bindings, loop: string): Promise<string[]> => orgsForRun(env, `talent:${loop}`);
 
 /** Hourly: ask the trainer to sign off a Training Shift that ended in the last day (PEO5). */
 export async function runTalentHourly(env: Bindings, now = new Date()): Promise<void> {
   const d = db(env.DB);
   const { trainingShifts: ts, shifts, trainingSignoffs: so, scribes } = schema;
-  for (const orgId of await orgIds(env)) {
+  for (const orgId of await orgIds(env, "runTalentHourly")) {
     const rows = await d
       .select({ shiftId: ts.shiftId, trainerId: ts.trainerScribeId, trainee: scribes.name })
       .from(ts)
@@ -48,7 +48,7 @@ export async function runTalentDaily(env: Bindings, now = new Date()): Promise<v
   const today = dateIn(now);
   const d = db(env.DB);
   const g = schema.coachingGoals;
-  for (const orgId of await orgIds(env)) {
+  for (const orgId of await orgIds(env, "runTalentDaily")) {
     const due = await d
       .select({ id: g.id, goal: g.goal, owner: g.ownerUserId, followUpOn: g.followUpOn, scribe: schema.scribes.name })
       .from(g)

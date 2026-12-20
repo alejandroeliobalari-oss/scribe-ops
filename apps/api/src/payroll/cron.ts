@@ -13,12 +13,12 @@ import { getTimeOffRules } from "../portal/rules";
 import { markLeaveShifts, openLeaveShifts } from "../time-off/service";
 import { emitLive } from "../live/hub";
 import { closeChecklist, getAttendancePolicy, listPayHolidays, pointsBoard } from "./service";
+import { orgsForRun } from "../ops/org-batch";
 
 const { shifts, sites, providers, attendanceRecords: ar, timeOffRequests: tor } = schema;
 
-async function orgIds(env: Bindings): Promise<string[]> {
-  return (await db(env.DB).select({ id: schema.orgs.id }).from(schema.orgs)).map((o) => o.id);
-}
+/** This run's companies for one loop (ops/org-batch.ts, docs/adr/0069). */
+const orgIds = (env: Bindings, loop: string): Promise<string[]> => orgsForRun(env, `payroll:${loop}`);
 
 // ---- Every 5 minutes: missing clock-out nudge (TIM2) ------------------------------
 
@@ -61,7 +61,7 @@ export async function runPayPeriodClose(env: Bindings, now = new Date()): Promis
   const hour = Number(dateFormat("en-US", { timeZone: ORG_TIMEZONE, hour: "2-digit", hourCycle: "h23" }).format(now));
   if (hour < 8) return 0;
   let sent = 0;
-  for (const orgId of await orgIds(env)) {
+  for (const orgId of await orgIds(env, "runPayPeriodClose")) {
     const d = db(env.DB);
     const rules = await getTimeOffRules(d, orgId);
     // Cheap check before any heavy query: only the last two days of a period.
@@ -96,7 +96,7 @@ export async function runPayPeriodClose(env: Bindings, now = new Date()): Promis
 
 export async function runPayrollDaily(env: Bindings, now = new Date()): Promise<void> {
   const today = dateIn(now);
-  for (const orgId of await orgIds(env)) {
+  for (const orgId of await orgIds(env, "runPayrollDaily")) {
     const d = db(env.DB);
     await advanceReminders(env, d, orgId, today);
     await syncLeaves(env, d, orgId, today);

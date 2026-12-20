@@ -13,21 +13,21 @@ import { onCallForDivision } from "./on-call";
 import { risksOn } from "./risks";
 import { scribesToRemind } from "./confirmations";
 import { getChiefOpsSettings } from "./settings";
+import { orgsForRun } from "../ops/org-batch";
 
 const { callOuts, shifts, providers, users, managerDivisions } = schema;
 const MIN = 60_000;
 /** Shift confirmation reminders go out at this hour, organization time. */
 export const CONFIRM_REMINDER_HOUR = 10;
 
-async function orgIds(env: Bindings): Promise<string[]> {
-  return (await db(env.DB).select({ id: schema.orgs.id }).from(schema.orgs)).map((o) => o.id);
-}
+/** This run's companies for one loop (ops/org-batch.ts, docs/adr/0069). */
+const orgIds = (env: Bindings, loop: string): Promise<string[]> => orgsForRun(env, `chief-ops:${loop}`);
 
 /** Every 5 minutes: escalate unanswered off-hours call-outs from the on-call chief to the Division's chiefs. */
 export async function runOnCallEscalation(env: Bindings, now = new Date()): Promise<number> {
   const d = db(env.DB);
   let sent = 0;
-  for (const orgId of await orgIds(env)) {
+  for (const orgId of await orgIds(env, "runOnCallEscalation")) {
     const s = await getChiefOpsSettings(d, orgId);
     const waiting = await d
       .select({ id: callOuts.id, shiftId: callOuts.shiftId, createdAt: callOuts.createdAt, divisionId: providers.divisionId })
@@ -76,7 +76,7 @@ export async function runTomorrowRiskCheck(env: Bindings, now = new Date()): Pro
   const hour = orgHour(now);
   const tomorrow = addDays(orgToday(now), 1);
   let sent = 0;
-  for (const orgId of await orgIds(env)) {
+  for (const orgId of await orgIds(env, "runTomorrowRiskCheck")) {
     const s = await getChiefOpsSettings(d, orgId);
     if (!s.riskCheckOn || hour !== s.riskCheckHour) continue;
     const chiefs = await d
@@ -113,7 +113,7 @@ export async function runConfirmationReminders(env: Bindings, now = new Date()):
   const d = db(env.DB);
   const today = orgToday(now);
   let sent = 0;
-  for (const orgId of await orgIds(env)) {
+  for (const orgId of await orgIds(env, "runConfirmationReminders")) {
     const s = await getChiefOpsSettings(d, orgId);
     if (!s.confirmationsOn) continue;
     const list = await scribesToRemind(d, orgId, now);

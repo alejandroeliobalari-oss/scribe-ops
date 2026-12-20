@@ -13,6 +13,7 @@ import { db, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { notify } from "../notifications/notify";
 import { errorMessage } from "./errors";
+import { orgRowsForRun } from "./org-batch";
 
 export const utcDay = (d = new Date()) => d.toISOString().slice(0, 10);
 const ACCOUNT = "";
@@ -115,7 +116,7 @@ export async function usageView(env: Bindings, orgId: string, now = new Date()):
 
 /** Hourly: refresh Cloudflare numbers, then warn about anything at 80% or more (once per metric per day). */
 export async function runLimitsWatch(env: Bindings, now = new Date()): Promise<void> {
-  const orgs = await db(env.DB).select({ id: schema.orgs.id }).from(schema.orgs).limit(20);
+  const orgs = await orgRowsForRun(env, "limits-watch");
   const watching = orgs.map((o) => o.id);
   await refreshCloudflareUsage(env, now);
   for (const orgId of watching) {

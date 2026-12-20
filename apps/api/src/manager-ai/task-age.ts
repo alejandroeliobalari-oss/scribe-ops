@@ -16,6 +16,7 @@ import { db, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { notify, recipients, SENIOR_MANAGERS } from "../notifications/notify";
 import { chiefDirectory, ownersOf, type StaleCandidate } from "./stale";
+import { orgRowsForRun } from "../ops/org-batch";
 
 const { tasks, shifts, users } = schema;
 
@@ -33,7 +34,7 @@ export async function runTaskAgeReminders(env: Bindings, now = new Date()): Prom
   const hour = (h: number) => new Date(now.getTime() - h * 3_600_000).toISOString();
   const today = now.toISOString().slice(0, 10);
   let sent = 0;
-  const orgs = await d.select({ id: schema.orgs.id }).from(schema.orgs);
+  const orgs = await orgRowsForRun(env, "task-age");
   for (const { id: orgId } of orgs) {
     const rows = (
       await d
@@ -100,7 +101,7 @@ export async function runTaskDeadlineReminders(env: Bindings, now = new Date()):
   const hourNow = orgHour(now);
   const day = (offset: number) => new Date(Date.parse(`${today}T12:00:00Z`) + offset * 86_400_000).toISOString().slice(0, 10);
   let sent = 0;
-  const orgs = await d.select({ id: schema.orgs.id }).from(schema.orgs);
+  const orgs = await orgRowsForRun(env, "task-deadlines");
   for (const { id: orgId } of orgs) {
     const rows = await d
       .select({
