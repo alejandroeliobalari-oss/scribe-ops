@@ -422,12 +422,8 @@ export function ScribesPage() {
               selection={{ selected: ticked, onChange: setTicked, label: (s) => `Select ${s.name}`, always: true }}
               defaultSort={{ id: "name", dir: "asc" }}
               cardRow={{
-                title: (s) => (
-                  <span className="flex min-w-0 items-center gap-stack">
-                    <ScribeAvatar name={s.name} photoUrl={null} size="sm" />
-                    <NameText className="truncate font-medium">{s.name}</NameText>
-                  </span>
-                ),
+                avatar: (s) => <ScribeAvatar name={s.name} photoUrl={null} size="sm" />,
+                title: (s) => <NameText className="truncate font-medium">{s.name}</NameText>,
                 line: (s) =>
                   [
                     divisionsOf(s).join(", ") || "No division",

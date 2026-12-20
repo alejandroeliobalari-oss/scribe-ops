@@ -89,7 +89,7 @@ export function DataTable<T>({
   defaultSort?: { id: string; dir: "asc" | "desc" };
   cardBelow?: number;
   /** F3: compact phone rows. `title` replaces the first column's content, `line` is the one summary line under it. */
-  cardRow?: { title?: (row: T) => React.ReactNode; line: (row: T) => React.ReactNode };
+  cardRow?: { avatar?: (row: T) => React.ReactNode; title?: (row: T) => React.ReactNode; line: (row: T) => React.ReactNode };
   stickyHeader?: boolean;
   pinFirstColumn?: boolean;
   className?: string;
@@ -252,6 +252,7 @@ export function DataTable<T>({
                 className={cn("selectable relative flex min-h-14 items-center gap-3 px-4 py-2", clickable && "active:bg-accent", on && "selected", sorted.length > LONG_LIST && "offscreen-skip [--row-estimate:3.5rem]")}
               >
                 {sel && <Checkbox aria-label={sel.label(r)} className="relative z-[1]" checked={sel.selected.has(id)} onChange={() => toggle(id)} />}
+                {cardRow!.avatar?.(r)}
                 <div className="grid min-w-0 flex-1 gap-0.5">
                   <div className="min-w-0 font-medium">{first(r, true, cardRow!.title ? cardRow!.title(r) : undefined)}</div>
                   <div className="text-muted-foreground truncate text-sm">{cardRow!.line(r)}</div>
