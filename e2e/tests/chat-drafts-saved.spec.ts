@@ -25,6 +25,8 @@ test("formats a message, saves it for later, and keeps a draft across devices @p
   if (phone) await page.getByRole("button", { name: "Formatting" }).click();
   await page.getByRole("toolbar", { name: "Formatting" }).getByRole("button", { name: "Bold" }).click();
   await expect(box).toHaveValue(`**Need** cover ${tag}`);
+  // The bar puts the selection back on the next frame; wait for it, or it lands after End below.
+  await expect.poll(() => box.evaluate((el: HTMLTextAreaElement) => [el.selectionStart, el.selectionEnd])).toEqual([2, 6]);
   await box.press("End");
   await box.press("Shift+Enter");
   await box.pressSequentially("- Tuesday");
