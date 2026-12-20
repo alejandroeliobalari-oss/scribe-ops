@@ -12,7 +12,7 @@ import type { ClientsPage as ClientsPageData, DirectoryProvider, DirectoryScribe
 import { PageHeader } from "@/components/placeholder-page";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { Card, CardContent } from "@/components/ui/card";
-import { Stat, StatGrid } from "@/components/ui/stat";
+import { Stat, StatStrip } from "@/components/ui/stat";
 import { Skeleton } from "@/components/ui/skeleton";
 import { get } from "@/lib/api";
 import { useCan } from "@/lib/auth";
@@ -60,13 +60,13 @@ export function OrganizationPage() {
         </Card>
       ) : (
         <>
-          <StatGrid>
+          <StatStrip>
             <Stat label="Clients" value={data.clients.length} to="/clients" />
             <Stat label="Divisions" value={divisions.data?.length ?? 0} to={divisionLink} />
             <Stat label="Sites" value={sites.data?.length ?? 0} to="/sites" />
             <Stat label="Providers" value={providers.data?.length ?? "–"} to="/providers" />
             <Stat label="Active scribes" value={scribes.data ? counts.activeScribes : "–"} to="/scribes" />
-          </StatGrid>
+          </StatStrip>
 
           {!data.clients.length && !(divisions.data ?? []).length && !(sites.data ?? []).length ? (
             <Card>

@@ -3,7 +3,7 @@
  * no-shows, the payroll timesheet per pay period, hours to review, and overtime approvals.
  */
 import { useMemo, useState } from "react";
-import { AlertTriangle, Check, Clock, MapPin, X } from "lucide-react";
+import { AlertTriangle, Check, ChevronLeft, ChevronRight, Clock, MapPin, X } from "lucide-react";
 import {
   ATTENDANCE_STATUS_LABELS,
   ORG_TIMEZONE,
@@ -31,7 +31,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { TabsContent } from "@/components/ui/tabs";
 import { PageTabs } from "@/components/ui/page-tabs";
 import { DataTable } from "@/components/ui/data-table";
-import { Stat, StatGrid } from "@/components/ui/stat";
+import { Stat, StatStrip } from "@/components/ui/stat";
 import { StatusBadge, type Status } from "@/components/ui/status-badge";
 import { useSectionTab } from "@/features/people/section-tab";
 import { cn } from "@/lib/utils";
@@ -140,9 +140,18 @@ function DayView() {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-end gap-stack">
+        {/* References review F1: step a day at a time like the Calendar's "‹ Today ›", or pick one. */}
         <div className="space-y-1">
           <Label htmlFor="att-day">Day</Label>
-          <Input id="att-day" type="date" value={date} onChange={(e) => e.target.value && (setDate(e.target.value), setTile(null))} className="w-44" />
+          <div className="flex items-center gap-1">
+            <Button variant="outline" size="icon" aria-label="Previous day" onClick={() => (setDate(addDaysIso(date, -1)), setTile(null))}>
+              <ChevronLeft />
+            </Button>
+            <Input id="att-day" type="date" value={date} onChange={(e) => e.target.value && (setDate(e.target.value), setTile(null))} className="w-44" />
+            <Button variant="outline" size="icon" aria-label="Next day" onClick={() => (setDate(addDaysIso(date, 1)), setTile(null))}>
+              <ChevronRight />
+            </Button>
+          </div>
         </div>
         {date !== todayIso() && (
           <Button variant="ghost" size="sm" onClick={() => setDate(todayIso())}>
@@ -151,7 +160,7 @@ function DayView() {
         )}
       </div>
       {q.data && rows.length > 0 && (
-        <StatGrid role="group" aria-label="Filter by attendance">
+        <StatStrip role="group" aria-label="Filter by attendance">
           {TILES.map((t) => (
             <Stat
               key={t.key}
@@ -162,7 +171,7 @@ function DayView() {
               hint={tile === t.key ? "Showing only these. Tap again for all." : undefined}
             />
           ))}
-        </StatGrid>
+        </StatStrip>
       )}
       {q.isPending ? (
         <Skeleton className="h-40" />

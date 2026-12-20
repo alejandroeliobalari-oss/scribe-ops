@@ -26,7 +26,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Stat } from "@/components/ui/stat";
+import { Stat, statStrip } from "@/components/ui/stat";
 import { useToast } from "@/components/toast";
 import { API_URL, patch } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -87,14 +87,15 @@ export function GlanceStrip({ overview, callOuts, notClockedIn, date }: { overvi
   return (
     // Critique R9: two rows of three on phones, all six showing, instead of a row that runs off the edge.
     <section aria-label="Today at a glance">
-      <ul className="grid grid-cols-3 gap-stack md:grid-cols-6">
+      {/* References review D1: one status strip, not six boxes that read like form fields. */}
+      <ul className={cn(statStrip, "grid-cols-3 md:grid-cols-6")}>
         {tiles.map((t) => (
           <li key={t.key} className="min-w-0">
             <Stat
               label={t.label}
               value={t.value === null ? <Skeleton className="h-6 w-8" /> : t.value}
               to={t.to}
-              className={cn("h-full p-3", t.warn && "border-warning/60 bg-warning/5")}
+              className={cn("h-full", t.warn && "bg-warning/10 shadow-[inset_0_3px_0_var(--warning)]")}
             />
           </li>
         ))}

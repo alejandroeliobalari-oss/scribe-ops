@@ -98,6 +98,8 @@ Smaller `max-w-xs` to `max-w-md` are fine for single fields and chips; they are 
 - `Input` picks the phone keyboard and autofill from `type` (number, tel, email, search) unless told otherwise.
 - A disabled primary button is grey, so it reads as unavailable rather than as a lighter blue.
 - Icons: 16px (`size-4`) in controls, 20px (`size-5`) in navigation and tab bars, one stroke width.
+- Date and time inputs (`Input type="date" | "time" | "datetime-local"`) show the value the way the rest of the app writes it ("Sat, Dec 19", "9:00 AM", or "Pick a date") over the browser's own format, and a click opens the browser picker. The native field still does the typing, so keyboard entry, labels and tests are unchanged. A disabled field shows the browser's own text.
+- Counts on a page use one `StatStrip` (a single bordered band split by hairlines), not a row of separate tiles. Labels are 13px muted above a 24px number. `StatGrid` stays for cards that hold more than a number.
 
 ## Density
 

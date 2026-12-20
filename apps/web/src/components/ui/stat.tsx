@@ -2,7 +2,7 @@ import * as React from "react";
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 import { Link } from "react-router";
 import { cn } from "@/lib/utils";
-import { statLabel, typeHeadingSm } from "./pro";
+import { statValue } from "./pro";
 
 /**
  * CMP16: one stat tile (Metrics, portal hours, Leaving soon, Today). A label, a big number with
@@ -33,9 +33,10 @@ export function Stat({
   const Arrow = change?.direction === "up" ? ArrowUpRight : change?.direction === "down" ? ArrowDownRight : Minus;
   const body = (
     <>
-      <span className={statLabel}>{label}</span>
+      {/* References review D1: the number leads, the label is a quiet caption above it (Dock, Fingerprint). */}
+      <span className="text-muted-foreground text-[13px]/[16px] font-medium">{label}</span>
       <span className="flex items-baseline gap-1">
-        <span className={cn(typeHeadingSm, "tabular-nums")}>{value}</span>
+        <span data-stat-value className={cn(statValue, "text-[28px]/[32px] font-semibold tracking-[-0.02em]")}>{value}</span>
         {unit && <span className="text-muted-foreground text-sm">{unit}</span>}
       </span>
       {change && (
@@ -57,6 +58,21 @@ export function Stat({
   if (to) return <Link to={to} data-slot="stat" className={cn(cls, interactive)}>{body}</Link>;
   if (onClick) return <button type="button" data-slot="stat" onClick={onClick} className={cn(cls, interactive)}>{body}</button>;
   return <div data-slot="stat" className={cls}>{body}</div>;
+}
+
+/**
+ * References review D1: a row of counts that are often 0 (Today's six, Organization's five) as ONE
+ * card with hairlines between them, so it reads as a status line and not a row of form fields
+ * (Fingerprint's status strip). The tiles inside lose their own border and corners.
+ */
+export const statStrip = cn(
+  "bg-border grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-px overflow-hidden rounded-[var(--rb-r-lg,10px)] border",
+  "[&>*]:bg-card [&>*]:min-w-0 [&_[data-slot=stat]]:h-full [&_[data-slot=stat]]:rounded-none [&_[data-slot=stat]]:border-0 [&_[data-slot=stat]]:px-4 [&_[data-slot=stat]]:py-3",
+  "[&_[data-stat-value]]:text-[24px]/[28px]",
+);
+
+export function StatStrip({ className, ...props }: React.ComponentProps<"div">) {
+  return <div data-slot="stat-strip" className={cn(statStrip, className)} {...props} />;
 }
 
 /** A row of stat tiles that wraps by the space it has, not the screen width. */
