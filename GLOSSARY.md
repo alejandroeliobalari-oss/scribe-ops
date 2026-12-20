@@ -169,6 +169,10 @@ _Avoid_: Unfilled shift, vacancy, gap
 How an Open Shift gets filled: **Request** (Scribes ask, the Admin picks) or **First Claim** (first trained Scribe to claim gets it). First Claim goes to the first eligible Scribe (not In Training or On Probation).
 _Avoid_: Claim type
 
+**Shift Rule**:
+Something a person must have before working a Shift: a current Credential, a finished training path, Site Training, or the Provider's language and gender preference. Covers every Shift, one group of the org structure (and everything under it) or one Site. Each is a **Hard block** (nobody can be given the Shift, managers included) or **Pickups only** (the person can't pick it up in the Scribe Portal; a manager can still assign it and sees a warning). Kept in versions in Settings > Shift rules: edit a draft, preview, publish (docs/adr/0064).
+_Avoid_: Eligibility rule, requirement rule, policy
+
 **Posted Shift**:
 A Shift its Scribe has offered in the Scribe Portal for another Scribe to take. The poster keeps it until the Admin approves someone else.
 _Avoid_: Trade, swap board, giveaway

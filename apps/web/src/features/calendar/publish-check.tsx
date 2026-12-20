@@ -12,7 +12,7 @@ import { liveKey } from "@/lib/live";
 import { cn } from "@/lib/utils";
 
 /** Worst first. */
-const ORDER: PrePublishKind[] = ["conflict", "avoid", "time_off", "after_last_day", "closed", "untrained", "overtime_week", "overtime_day", "needs", "unavailable", "travel"];
+const ORDER: PrePublishKind[] = ["conflict", "rule_block", "avoid", "time_off", "after_last_day", "closed", "untrained", "overtime_week", "overtime_day", "needs", "rule_warn", "unavailable", "travel"];
 const SERIOUS = new Set<PrePublishKind>(["conflict", "avoid", "time_off", "after_last_day", "closed"]);
 
 export function PrePublishCheck({ through, onGo }: { through: string; onGo: () => void }) {

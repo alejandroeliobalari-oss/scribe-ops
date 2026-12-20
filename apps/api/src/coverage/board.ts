@@ -4,7 +4,7 @@
  * done to fill it (OPE9), a suggested bonus (OPE8) and the best candidate (SCH8).
  */
 import { and, desc, eq, gte, inArray, isNotNull, lte, or, sql, type SQL } from "drizzle-orm";
-import { COVERAGE_RANGE, coverageWindow, localDate, suggestIncentive, urgency, type CoverageBoard, type CoverageGap, type FilledShift } from "@scribe-ops/shared";
+import { COVERAGE_RANGE, coverageWindow, effectiveNeeds, localDate, suggestIncentive, urgency, type CoverageBoard, type CoverageGap, type FilledShift } from "@scribe-ops/shared";
 import { db, newId, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { ORG_TIMEZONE, addDays, dateIn } from "../assistant/util";
@@ -61,6 +61,11 @@ export async function loadGapRows(env: Bindings, orgId: string, scope: SQL | und
       status: shifts.status,
       holder: shifts.scribeId,
       holderName: scribes.name,
+      remote: shifts.remote,
+      language: shifts.language,
+      genderPreference: shifts.genderPreference,
+      pLanguage: providers.language,
+      pGender: providers.genderPreference,
     })
     .from(shifts)
     .innerJoin(providers, eq(providers.id, shifts.providerId))
@@ -83,6 +88,8 @@ export const toTarget = (g: GapRow): TargetShift => ({
   endsAt: g.endsAt,
   timezone: g.siteTimezone || ORG_TIMEZONE,
   holderScribeId: g.status === "assigned" ? g.holder : null,
+  remote: g.remote,
+  needs: effectiveNeeds(g, { language: g.pLanguage, genderPreference: g.pGender }),
 });
 
 export async function fillHistory(env: Bindings, orgId: string): Promise<FilledShift[]> {

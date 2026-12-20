@@ -3,8 +3,9 @@
  * proposals a manager approves row by row or all at once (docs/adr/0006, 0013). Proposals never
  * double-book: each pick counts as one of that Scribe's Shifts for the picks after it.
  */
+import { hardBlocked } from "../shift-rules/service";
 import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm";
-import type { DraftRow, WarningShift } from "@scribe-ops/shared";
+import { effectiveNeeds, type DraftRow, type WarningShift } from "@scribe-ops/shared";
 import { db, newId, nowIso, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { ORG_TIMEZONE, addDays } from "../assistant/util";
@@ -28,6 +29,11 @@ export async function autoDraft(env: Bindings, orgId: string, weekStart: string,
       startsAt: shifts.startsAt,
       endsAt: shifts.endsAt,
       tz: sites.timezone,
+      remote: shifts.remote,
+      language: shifts.language,
+      genderPreference: shifts.genderPreference,
+      pLanguage: providers.language,
+      pGender: providers.genderPreference,
     })
     .from(shifts)
     .innerJoin(providers, eq(providers.id, shifts.providerId))
@@ -35,7 +41,12 @@ export async function autoDraft(env: Bindings, orgId: string, weekStart: string,
     .where(and(eq(shifts.orgId, orgId), eq(shifts.status, "open"), published(), notOver, sql`julianday(${shifts.startsAt}) >= julianday(${from})`, sql`julianday(${shifts.startsAt}) < julianday(${to})`, scope))
     .orderBy(sql`julianday(${shifts.startsAt})`)
     .limit(150);
-  const targets: TargetShift[] = rows.map(({ tz, ...r }) => ({ ...r, timezone: tz || ORG_TIMEZONE, holderScribeId: null }));
+  const targets: TargetShift[] = rows.map(({ tz, language, genderPreference, pLanguage, pGender, ...r }) => ({
+    ...r,
+    timezone: tz || ORG_TIMEZONE,
+    holderScribeId: null,
+    needs: effectiveNeeds({ language, genderPreference }, { language: pLanguage, genderPreference: pGender }),
+  }));
   if (!targets.length) return { proposed: 0, unmatched: 0 };
 
   // A new draft replaces earlier proposals for the same Shifts.
@@ -100,6 +111,12 @@ export async function decideDrafts(env: Bindings, orgId: string, ids: string[], 
   const assigned: { shiftId: string; scribeId: string }[] = [];
   let stale = 0;
   for (const r of rows) {
+    // A hard-block shift rule published since the proposal (docs/adr/0064): skip it, like a stale one.
+    if (await hardBlocked(d, orgId, r.scribeId, r.shiftId)) {
+      await d.update(drafts).set({ status: "stale", decidedAt: now }).where(eq(drafts.id, r.id));
+      stale++;
+      continue;
+    }
     const res = await d
       .update(shifts)
       .set({ scribeId: r.scribeId, status: "assigned", filledAt: now })

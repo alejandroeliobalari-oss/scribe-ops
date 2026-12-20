@@ -51,6 +51,8 @@ export const PRE_PUBLISH_LABELS: Record<PrePublishKind, string> = {
   closed: "Closed days",
   unavailable: "Usually unavailable",
   needs: "Language or gender preference",
+  rule_warn: "Shift rules",
+  rule_block: "Shift rules (hard block)",
   untrained: "Not trained at the site",
   avoid: "Do-not-pair",
 };
@@ -100,6 +102,8 @@ export interface PrePublishInput {
   avoid: Set<string>;
   closures: ClosureLike[];
   limits: ScheduleSettings;
+  /** Shift rules each assigned draft breaks (docs/adr/0064), by Shift id. */
+  rules?: Map<string, ShiftWarning[]>;
 }
 
 /**
@@ -130,6 +134,7 @@ export function prePublishCheck(input: PrePublishInput): PrePublishReport {
       limits: input.limits,
     });
     for (const w of warnings) add(w.kind, w.message);
+    for (const w of input.rules?.get(s.id) ?? []) add(w.kind, w.message);
     if (!s.remote && !input.trained.has(`${s.scribeId}|${s.siteId}`)) add("untrained", `${s.scribeName ?? "The scribe"} has no site training for ${s.siteName}`);
     if (input.avoid.has(`${s.providerId}|${s.scribeId}`)) add("avoid", `${s.providerName} asked not to work with ${s.scribeName ?? "this scribe"}`);
   }

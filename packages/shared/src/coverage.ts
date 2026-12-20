@@ -58,7 +58,7 @@ export const DEFAULT_COVERAGE_SETTINGS: CoverageSettings = {
 // Smart assign (SCH8): rank who to put on a Shift.
 
 /** Warnings that rule a Scribe out of a suggestion (a manager can still assign by hand). */
-export const EXCLUDING_WARNINGS: readonly ShiftWarningKind[] = ["conflict", "time_off", "after_last_day", "closed"];
+export const EXCLUDING_WARNINGS: readonly ShiftWarningKind[] = ["conflict", "time_off", "after_last_day", "closed", "rule_block"];
 
 export const PairPref = z.enum(["preferred", "avoid"]);
 export type PairPref = z.infer<typeof PairPref>;

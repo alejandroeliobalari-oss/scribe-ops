@@ -4,6 +4,7 @@
  */
 import { and, asc, eq, gte, isNull, lt, type SQL } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
+import { assertNoHardBlock } from "../shift-rules/service";
 import { localDate, type DomainEvent, type ShiftPatch, type ShiftQuery, type ShiftView } from "@scribe-ops/shared";
 import { nowIso, schema, type DB } from "../db/client";
 import { publishedThroughOf } from "./generate";
@@ -144,6 +145,11 @@ export async function updateShift(
     isException: before.patternId ? true : before.isException,
     patternStartsAt: before.patternId ? (before.patternStartsAt ?? before.startsAt) : before.patternStartsAt,
   };
+  // Hard-block shift rules (docs/adr/0064) stop giving the Shift to someone who doesn't meet them,
+  // and moving an assigned Shift somewhere (or to a day) its person doesn't meet them.
+  if (scribeId && status === "assigned" && (scribeId !== before.scribeId || set.siteId !== before.siteId || startsAt !== before.startsAt || set.providerId !== before.providerId || set.remote !== before.remote || set.language !== before.language || set.genderPreference !== before.genderPreference)) {
+    await assertNoHardBlock(d, orgId, scribeId, { id, siteId: set.siteId!, startsAt, remote: set.remote, providerId: set.providerId, language: set.language, genderPreference: set.genderPreference });
+  }
   if (status === "open" && before.status !== "open") set.openedAt = now;
   if (status === "assigned" && before.status !== "assigned") set.filledAt = now;
   // A Posted Shift stops being posted once someone else holds it (or nobody does).
