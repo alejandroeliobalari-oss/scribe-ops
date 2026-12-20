@@ -50,10 +50,11 @@ export function PersonalLinks({ activeId }: { activeId?: string }) {
     </NavLink>
   );
   return (
-    <div className="border-b py-1">
+    // Its own list, outside Conversations, so the chats keep their order there.
+    <nav aria-label={t("Drafts and saved")} className="bg-card -mx-4 shrink-0 border-y py-1 sm:mx-0 sm:rounded-card sm:border">
       {row("/chat/drafts", activeId === "drafts", SquarePen, t("Drafts and sent"), drafts)}
       {row("/chat/saved", activeId === "saved", Bookmark, t("Saved"), saved)}
-    </div>
+    </nav>
   );
 }
 

@@ -180,6 +180,7 @@ function ChannelList({ variant, activeId }: { variant: Variant; activeId?: strin
           </Button>
         </div>
       </div>
+      <PersonalLinks activeId={activeId} />
       <nav aria-label={t("Conversations")} className="bg-card -mx-4 border-y sm:mx-0 sm:rounded-card sm:border min-[600px]:min-h-0 min-[600px]:flex-1 min-[600px]:overflow-y-auto">
         {channels.isPending && (
           <div className="space-y-2 p-3">
@@ -189,7 +190,6 @@ function ChannelList({ variant, activeId }: { variant: Variant; activeId?: strin
           </div>
         )}
         {channels.isError && <QueryError message={t("Couldn't load chat.")} onRetry={() => channels.refetch()} />}
-        <PersonalLinks activeId={activeId} />
         {unread.length > 0 && (
           <>
             <SectionLabel>{t("Unread")}</SectionLabel>
