@@ -47,7 +47,7 @@ export function matchRank(name: string, q: string): number | null {
 
 // ---- View as (ADM5) ----------------------------------------------------
 
-/** Header the web app sends while a senior manager views Roster as someone else. Read-only. */
+/** Header the web app sends while a senior manager acts as someone else in Roster. */
 export const VIEW_AS_HEADER = "x-roster-view-as";
 
 export interface ViewAsTarget {

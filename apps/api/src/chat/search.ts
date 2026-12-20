@@ -41,6 +41,7 @@ interface Row {
   id: string;
   channel_id: string;
   seq: number | null;
+  parent_id: string | null;
   author_name: string;
   created_at: string;
   snip: string;
@@ -86,13 +87,13 @@ export async function searchChat(d1: DB, raw: D1Database, u: SessionUser, q: str
     binds.push(fts);
     // Newest first: index numbers grow with time, and FTS5 walks its own rowids backwards cheaply.
     sqlText =
-      `SELECT m.id, m.channel_id, m.seq, m.author_name, m.created_at, snippet(chat_messages_fts, 0, char(2), char(3), '…', 16) AS snip ` +
+      `SELECT m.id, m.channel_id, m.seq, m.parent_id, m.author_name, m.created_at, snippet(chat_messages_fts, 0, char(2), char(3), '…', 16) AS snip ` +
       `FROM chat_messages_fts JOIN chat_search_keys k ON k.n = chat_messages_fts.rowid JOIN chat_messages m ON m.id = k.message_id ` +
       `WHERE chat_messages_fts MATCH ?${binds.length} AND ${scope} ORDER BY chat_messages_fts.rowid DESC LIMIT ${SEARCH_LIMIT + 1}`;
   } else {
     // Only filters (e.g. from:@sam in:#main-chat): that person's latest words there.
     sqlText =
-      `SELECT m.id, m.channel_id, m.seq, m.author_name, m.created_at, substr(m.body, 1, 160) AS snip FROM chat_messages m ` +
+      `SELECT m.id, m.channel_id, m.seq, m.parent_id, m.author_name, m.created_at, substr(m.body, 1, 160) AS snip FROM chat_messages m ` +
       `WHERE ${scope} AND m.body IS NOT NULL AND m.body <> '' ORDER BY m.created_at DESC LIMIT ${SEARCH_LIMIT + 1}`;
   }
   const { results } = await raw
@@ -102,7 +103,7 @@ export async function searchChat(d1: DB, raw: D1Database, u: SessionUser, q: str
   const hits: ChatSearchHit[] = results.slice(0, SEARCH_LIMIT).flatMap((r) => {
     const c = byId.get(r.channel_id);
     if (!c || r.seq == null) return [];
-    return [{ messageId: r.id, channelId: c.id, channelName: c.name, channelKind: c.kind, seq: r.seq, authorName: r.author_name, createdAt: r.created_at, snippet: r.snip.replace(/\s+/g, " ").trim() }];
+    return [{ messageId: r.id, channelId: c.id, channelName: c.name, channelKind: c.kind, seq: r.seq, parentId: r.parent_id, authorName: r.author_name, createdAt: r.created_at, snippet: r.snip.replace(/\s+/g, " ").trim() }];
   });
   return { q, hits, more: results.length > SEARCH_LIMIT, inChannel, unknown: null };
 }

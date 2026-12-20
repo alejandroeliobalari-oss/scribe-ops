@@ -11,6 +11,7 @@ import { Link, NavLink, useNavigate, useParams, useSearchParams } from "react-ro
 import {
   ArrowDown,
   ArrowLeft,
+  AtSign,
   Bell,
   BellOff,
   CalendarPlus,
@@ -20,6 +21,7 @@ import {
   Megaphone,
   MessageCircle,
   MessagesSquare,
+  MessageSquareReply,
   Pin,
   Plus,
   Search,
@@ -48,7 +50,9 @@ import { patientInfoMessage } from "@/lib/patient-info";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { cn } from "@/lib/utils";
 import { ApiError, get } from "@/lib/api";
-import { flatMessages, useChannels, useChatActions, useChatBase, useChatMentionable, useMessages } from "./api";
+import { flatMessages, useChannels, useChatActions, useChatBase, useChatMentionable, useMessages, useThreads } from "./api";
+import { ThreadPanel } from "./thread-panel";
+import { MentionsView, ThreadsView } from "./views";
 import { deliver, removeFromOutbox, useOutbox, useOutboxFlusher } from "./outbox";
 import { setOpenChannel, useOnline, useTyping } from "@/lib/chat-live";
 import { liveSend } from "@/lib/live";
@@ -64,6 +68,9 @@ type Variant = "portal" | "admin";
 
 export function ChatPage({ variant }: { variant: Variant }) {
   const { channelId } = useParams();
+  // An open thread needs the room: on a laptop the list steps aside, and comes back on very wide screens.
+  const [search] = useSearchParams();
+  const threadOpen = !!channelId && !!search.get("thread");
   const t = useT();
   useDocumentTitle(t("Chat"));
   useOpenDirect();
@@ -85,13 +92,20 @@ export function ChatPage({ variant }: { variant: Variant }) {
           "min-w-0 min-[600px]:min-h-0 min-[600px]:flex-col",
                     // TAB3: list and conversation side by side from 600px (tablets, unfolded foldables).
           twoPane ? "min-[600px]:w-[min(var(--panel-width,360px),40%)] min-[600px]:flex-none" : "min-[600px]:flex-1",
-          !channelId ? "min-[600px]:flex" : twoPane ? "hidden min-[600px]:flex" : "hidden",
+          !channelId ? "min-[600px]:flex" : twoPane ? (threadOpen ? "hidden min-[600px]:max-lg:flex 2xl:flex" : "hidden min-[600px]:flex") : "hidden",
         )}
       >
         {searching ? <MessageSearch activeId={channelId} /> : <ChannelList variant={variant} activeId={channelId} />}
       </aside>
       {channelId === "saved" || channelId === "drafts" ? (
         <PersonalView key={channelId} view={channelId} wide={wide} />
+      ) : channelId === "threads" || channelId === "mentions" ? (
+        // Threads and Mentions (docs/adr/0061): in the conversation's place.
+        channelId === "threads" ? (
+          <ThreadsView back={!twoPane || !wide} />
+        ) : (
+          <MentionsView back={!twoPane || !wide} />
+        )
       ) : channelId ? (
         <Conversation key={channelId} channelId={channelId} variant={variant} wide={wide} />
       ) : (
@@ -327,6 +341,24 @@ function useAround(channelId: string, at: number | null, enabled: boolean) {
 
 function Conversation({ channelId, variant, wide }: { channelId: string; variant: Variant; wide: boolean }) {
   const t = useT();
+  // ?thread=<message id> opens that thread (docs/adr/0061); links from alerts use it too.
+  const [params, setParams] = useSearchParams();
+  const threadId = params.get("thread");
+  const openThread = (m: ChatMessageView) =>
+    setParams((p) => {
+      const next = new URLSearchParams(p);
+      next.set("thread", m.id);
+      return next;
+    });
+  const closeThread = () =>
+    setParams(
+      (p) => {
+        const next = new URLSearchParams(p);
+        next.delete("thread");
+        return next;
+      },
+      { replace: true },
+    );
   const locale = useLocale();
   const me = useMe();
   const channels = useChannels();
@@ -338,12 +370,12 @@ function Conversation({ channelId, variant, wide }: { channelId: string; variant
   const live = useMemo(() => flatMessages(messages.data), [messages.data]);
   // ?at=<number>: opened from a search result (docs/adr/0062). A recent message is already loaded;
   // an older one loads with the messages around it, until "Jump to latest".
-  const [params, setParams] = useSearchParams();
   const at = Number(params.get("at")) || null;
   const atLoaded = at !== null && live.some((m) => m.seq === at);
   const around = useAround(channelId, at, messages.isSuccess && at !== null && !atLoaded);
   const older = at !== null && !atLoaded && !!around.data;
-  const list = older ? around.data!.messages : live;
+  // Catch-up pages carry thread replies too; they belong in their thread, not here.
+  const list = older ? around.data!.messages.filter((m) => !m.parentId) : live;
   const leaveOlder = () =>
     setParams(
       (p) => {
@@ -467,7 +499,9 @@ function Conversation({ channelId, variant, wide }: { channelId: string; variant
   const [detailsOpen, setDetailsOpen] = useDetailsOpen();
   // The third pane only fits on a laptop and up; tablets get the list and the conversation (TAB3).
   const large = useMediaQuery("(min-width: 64rem)");
-  const details = variant === "admin" && channel && wide && large && detailsOpen;
+  // A thread takes the third pane on a laptop; elsewhere it's its own layer over the conversation.
+  const threadPanel = wide && large;
+  const details = variant === "admin" && channel && wide && large && detailsOpen && !threadId;
   return (
     <div className={cn("min-w-0 min-[600px]:flex min-[600px]:min-h-0 min-[600px]:flex-1 min-[600px]:gap-group", !wide && "contents")}>
       <section aria-label={title || t("Conversation")} className={frame} style={layer}>
@@ -592,7 +626,7 @@ function Conversation({ channelId, variant, wide }: { channelId: string; variant
                       {t("New")}
                     </p>
                   )}
-                  <Message m={m} channel={channel} showAuthor={showAuthor} scribe={scribe} />
+                  <Message m={m} channel={channel} showAuthor={showAuthor} scribe={scribe} onOpenThread={openThread} />
                 </div>
               );
             })}
@@ -614,6 +648,11 @@ function Conversation({ channelId, variant, wide }: { channelId: string; variant
                 removedBy: null,
                 seq: 0,
                 sendKey: w.sendKey,
+                parentId: null,
+                replyCount: 0,
+                lastReplyAt: null,
+                editedAt: null,
+                reactions: [],
               };
               return (
                 <div key={w.sendKey}>
@@ -642,6 +681,7 @@ function Conversation({ channelId, variant, wide }: { channelId: string; variant
         {channel && <Composer channel={channel} />}
       </section>
       {details && <ConversationDetails channel={channel} list={list} />}
+      {channel && threadId && <ThreadPanel key={threadId} channel={channel} rootId={threadId} panel={threadPanel} onClose={closeThread} />}
       {channel && pinnedOpen && <PinnedDialog channel={channel} open={pinnedOpen} onOpenChange={setPinnedOpen} />}
       {channel && snoozeOpen && <SnoozeDialog channel={channel} open={snoozeOpen} onOpenChange={setSnoozeOpen} />}
       {channel && settingsOpen && <ChannelDialog channel={channel} open={settingsOpen} onOpenChange={setSettingsOpen} />}
@@ -762,7 +802,8 @@ function Typing({ channelId }: { channelId: string }) {
 /** Coarse pointers (phones) get Enter for a new line, like most phone messaging apps; keyboards send on Enter. */
 const sendsOnEnter = () => typeof window !== "undefined" && !window.matchMedia?.("(pointer: coarse)").matches;
 
-function Composer({ channel }: { channel: ChatChannelView }) {
+/** The message box. With parentId it replies in that thread (docs/adr/0061): words only, no shift cards. */
+export function Composer({ channel, parentId }: { channel: ChatChannelView; parentId?: string }) {
   const t = useT();
   const me = useMe();
   const actions = useChatActions(channel.id);
@@ -772,8 +813,8 @@ function Composer({ channel }: { channel: ChatChannelView }) {
   const [text, setTextState] = useState("");
   const [share, setShare] = useState(false);
   // FRM15 + docs/adr/0063: a half-written message survives a reload or a call, and follows me to
-  // my other devices. The server's copy can arrive a moment after the chat opens.
-  const draft = useComposerDraft(channel.id);
+  // my other devices (a thread's stays on this one, docs/adr/0061). The server's copy can arrive a moment after the chat opens.
+  const draft = useComposerDraft(channel.id, parentId ?? null);
   const touched = useRef(false);
   useEffect(() => {
     if (touched.current || !draft.start) return;
@@ -789,7 +830,13 @@ function Composer({ channel }: { channel: ChatChannelView }) {
   // Mentions (COM5, docs/adr/0031): "@" opens a list of everyone in this chat, Scribes included
   // (inbox #53). A mention alerts them even while they've snoozed the chat.
   const field = useRef<HTMLTextAreaElement>(null);
-  const people = useChatMentionable(channel.id, text.includes("@"));
+  const mentionable = useChatMentionable(channel.id, text.includes("@"));
+  // Managers can @channel (or @here) to alert everyone reading it, snoozed or not (docs/adr/0061).
+  const everyone = me.role !== "scribe" && channel.kind !== "direct" && !parentId;
+  const people = useMemo(
+    () => ({ data: mentionable.data && everyone ? [{ userId: "@channel", name: "channel" }, { userId: "@here", name: "here" }, ...mentionable.data] : mentionable.data }),
+    [mentionable.data, everyone],
+  );
   const mention = useMentionPicker(text, setText, field, "textarea", people);
   const findings = useMemo(() => checkPatientInfo(text), [text]);
   const blocked = findings.some((f) => f.severity === "block");
@@ -837,7 +884,7 @@ function Composer({ channel }: { channel: ChatChannelView }) {
     const body = text.trim();
     if (!body || blocked) return;
     typedAt.current = 0;
-    send.mutate({ body });
+    send.mutate({ body, ...(parentId ? { parentId } : {}) });
     sent();
   };
   return (
@@ -897,7 +944,7 @@ function Composer({ channel }: { channel: ChatChannelView }) {
           rows={1}
           maxLength={2000}
           aria-label={t("Message")}
-          placeholder={t("Message {name}", { name: channelName(t, channel) })}
+          placeholder={parentId ? t("Reply…") : t("Message {name}", { name: channelName(t, channel) })}
           aria-invalid={blocked || undefined}
           enterKeyHint={keyboard ? "send" : "enter"}
           autoComplete="off"
@@ -917,9 +964,11 @@ function Composer({ channel }: { channel: ChatChannelView }) {
           >
             <Type />
           </Button>
-          <Button type="button" variant="ghost" size="sm" className="whitespace-nowrap" onClick={() => setShare(true)} aria-haspopup="dialog">
-            <CalendarPlus /> {t("Share a shift")}
-          </Button>
+          {!parentId && (
+            <Button type="button" variant="ghost" size="sm" className="whitespace-nowrap" onClick={() => setShare(true)} aria-haspopup="dialog">
+              <CalendarPlus /> {t("Share a shift")}
+            </Button>
+          )}
           {keyboard && <span className="text-muted-foreground ml-auto hidden truncate text-xs @md:inline">{t("Enter to send, shift+Enter for a new line")}</span>}
           <Button type="submit" size="sm" className={cn("ml-auto rounded-pill whitespace-nowrap", keyboard && "@md:ml-0")} disabled={blocked}>
             <SendHorizontal /> {t("Send")}

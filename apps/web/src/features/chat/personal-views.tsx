@@ -4,7 +4,7 @@
  * (Mobbin), in Roster's light look: rows in the chat list, a plain list on the right.
  */
 import { Link, NavLink } from "react-router";
-import { ArrowLeft, Bookmark, BookmarkX, MessageSquareText, SendHorizontal, SquarePen, Trash2 } from "lucide-react";
+import { ArrowLeft, AtSign, Bookmark, BookmarkX, MessageSquareReply, MessageSquareText, SendHorizontal, SquarePen, Trash2 } from "lucide-react";
 import { chatPreview, dateFormat, type ChatChannelKind, type ChatMessageView, type ChatPlace } from "@scribe-ops/shared";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,7 @@ import { PageTabs, usePageTab } from "@/components/ui/page-tabs";
 import { intlLocale, useLocale, useT } from "@/lib/i18n";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { cn } from "@/lib/utils";
-import { useChannels, useChatActions, useSaved, useSent } from "./api";
+import { useChannels, useChatActions, useSaved, useSent, useThreads } from "./api";
 import { useChatDrafts, useDiscardDraft } from "./drafts";
 import { ChatText } from "./format";
 
@@ -32,26 +32,39 @@ function placeName(t: ReturnType<typeof useT>, p: { name: string; kind: ChatChan
   return `#${p.name}`;
 }
 
-/** The two rows at the top of the chat list. */
+/**
+ * The rows at the top of the chat list: Threads and Mentions (docs/adr/0061), then Drafts and sent
+ * and Saved (docs/adr/0063).
+ */
 export function PersonalLinks({ activeId }: { activeId?: string }) {
   const t = useT();
   const drafts = useChatDrafts().size;
   const saved = useSaved().data?.length ?? 0;
-  const row = (to: string, active: boolean, Icon: typeof Bookmark, label: string, count: number) => (
+  const newReplies = useThreads().data?.unreadThreads ?? 0;
+  const row = (to: string, active: boolean, Icon: typeof Bookmark, label: string, count: number, unread?: string) => (
     <NavLink
       to={to}
-      className={cn("selectable hover:bg-accent/60 flex items-center gap-stack px-4 py-2 text-sm focus-visible:bg-accent", active && "bg-accent font-medium")}
+      className={cn("selectable hover:bg-accent/60 flex items-center gap-stack px-4 py-2 text-sm focus-visible:bg-accent", active && "bg-accent font-medium", unread && "font-semibold")}
       aria-current={active ? "page" : undefined}
       data-selected={active || undefined}
     >
       <Icon className="text-muted-foreground size-4 shrink-0" aria-hidden />
       <span className="flex-1 truncate">{label}</span>
-      {count > 0 && <span className="text-muted-foreground text-xs tabular-nums">{count}</span>}
+      {count > 0 &&
+        (unread ? (
+          <span className="bg-brand text-brand-foreground inline-flex h-5 min-w-5 items-center justify-center rounded-pill px-1.5 text-xs font-semibold tabular-nums" aria-label={unread}>
+            {count}
+          </span>
+        ) : (
+          <span className="text-muted-foreground text-xs tabular-nums">{count}</span>
+        ))}
     </NavLink>
   );
   return (
     // Its own list, outside Conversations, so the chats keep their order there.
-    <nav aria-label={t("Drafts and saved")} className="bg-card -mx-4 shrink-0 border-y py-1 sm:mx-0 sm:rounded-card sm:border">
+    <nav aria-label={t("Threads, mentions and saved")} className="bg-card -mx-4 shrink-0 border-y py-1 sm:mx-0 sm:rounded-card sm:border">
+      {row("/chat/threads", activeId === "threads", MessageSquareReply, t("Threads"), newReplies, t("{n} threads with new replies", { n: newReplies }))}
+      {row("/chat/mentions", activeId === "mentions", AtSign, t("Mentions"), 0)}
       {row("/chat/drafts", activeId === "drafts", SquarePen, t("Drafts and sent"), drafts)}
       {row("/chat/saved", activeId === "saved", Bookmark, t("Saved"), saved)}
     </nav>

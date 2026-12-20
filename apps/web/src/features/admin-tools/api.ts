@@ -6,13 +6,31 @@ import { liveKey } from "@/lib/live";
 
 export const searchRoster = (q: string) => get<SearchResults>(`/api/admin-tools/search?q=${encodeURIComponent(q)}`);
 
+/** Sent as the signed-in person, so the list still loads while viewing as someone (the user type switcher). */
 export const useViewAsTargets = (enabled: boolean) =>
-  useQuery({ queryKey: ["view-as-targets"], queryFn: () => get<ViewAsTarget[]>("/api/admin-tools/view-as/targets"), enabled });
+  useQuery({ queryKey: ["view-as-targets"], queryFn: () => api<ViewAsTarget[]>("/api/admin-tools/view-as/targets", { asMe: true }), enabled, staleTime: 5 * 60_000 });
 
-/** Logs the start in the Activity Log, then reloads the app as that user (read-only, this tab only). */
-export async function startViewAs(userId: string) {
-  await post(`/api/admin-tools/view-as/${encodeURIComponent(userId)}`);
+const LAST_BY_TYPE = "roster.viewAs.lastByType";
+/** The person last viewed as for each user type, so switching type is one click (this browser only). */
+export function lastViewedByType(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(LAST_BY_TYPE) ?? "{}") as Record<string, string>;
+  } catch {
+    return {};
+  }
+}
+
+/** Logs the start in the Activity Log, then reloads the app as that user (this tab only). */
+export async function startViewAs(userId: string, role?: string) {
+  await api(`/api/admin-tools/view-as/${encodeURIComponent(userId)}`, { method: "POST", asMe: true });
   sessionStorage.setItem(VIEW_AS_KEY, userId);
+  if (role) {
+    try {
+      localStorage.setItem(LAST_BY_TYPE, JSON.stringify({ ...lastViewedByType(), [role]: userId }));
+    } catch {
+      // Private mode: the switcher just picks the first person next time.
+    }
+  }
   window.location.assign("/");
 }
 

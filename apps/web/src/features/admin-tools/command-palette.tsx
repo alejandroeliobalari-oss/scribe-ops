@@ -17,7 +17,7 @@ import { Link, useLocation, useNavigate } from "react-router";
 import {
   ArrowRight, Building2, CalendarDays, CalendarPlus, CheckSquare, Clock, Eye, Hash, Megaphone, MessageCircle, MessagesSquare, TextSearch, MessageCircleQuestion, MessageSquareWarning, Moon, Pin, PinOff, Plus, Search, Settings, Stethoscope, Sun, UserRoundCog, Users, type LucideIcon,
 } from "lucide-react";
-import { dateFormat, matchRank, normalizeSearch, seesAllDivisions, type AskAnswer, type SearchHit, type SearchKind } from "@scribe-ops/shared";
+import { dateFormat, matchRank, normalizeSearch, type AskAnswer, type SearchHit, type SearchKind } from "@scribe-ops/shared";
 import { Dialog, isDialogOpen } from "@/components/ui/dialog";
 import { useToast } from "@/components/toast";
 import { useAsk, useMentionable } from "@/features/manager-ai/api";
@@ -33,6 +33,9 @@ import { openShell } from "@/layouts/shell-events";
 import { RECORD_ICON, RECORD_KIND_LABEL } from "@/features/ease/records";
 import { SETTINGS_INDEX, searchSettings, settingsHref } from "@/features/settings/settings-index";
 import { searchRoster, startViewAs, useViewAsTargets } from "./api";
+import { USER_TYPES } from "./user-type-switcher";
+
+const typeOrder = (role: string) => USER_TYPES.findIndex((t) => t.role === role);
 import { CoverDialog } from "./cover-when-away";
 import { useChannels } from "@/features/chat/api";
 import { hitHref, hitPlace, searchable, Snippet, useChatSearch } from "@/features/chat/search";
@@ -141,7 +144,7 @@ export function CommandPalette({
   const location = useLocation();
   const toast = useToast();
   const prefs = useNavPrefs();
-  const viewAsOn = useFlag("view_as") && seesAllDivisions(me.role);
+  const viewAsOn = !!me.userSwitcher;
   const coverOn = useFlag("cover_when_away");
   const [q, setQ] = useState("");
   const [mode, setMode] = useState<"main" | "view-as">("main");
@@ -235,7 +238,8 @@ export function CommandPalette({
     if (mode === "view-as") {
       return (targets.data ?? [])
         .filter((t) => !q.trim() || matchRank(t.name, q) !== null)
-        .map((t) => ({ id: `va-${t.userId}`, group: "View Roster as", label: t.name, mark: true, detail: t.roleLabel, icon: Eye, run: () => void startViewAs(t.userId) }));
+        .sort((a, b) => typeOrder(a.role) - typeOrder(b.role))
+        .map((t) => ({ id: `va-${t.userId}`, group: t.roleLabel, label: t.name, mark: true, icon: Eye, run: () => void startViewAs(t.userId, t.role) }));
     }
     const query = q.trim();
     const pageItems: Item[] = pages

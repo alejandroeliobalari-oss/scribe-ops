@@ -1,10 +1,11 @@
-/** View as (ADM5): a bar across the top while a senior manager looks at Roster as someone else. */
+/** View as (ADM5): a bar across the top while a senior manager acts as someone else, with the user type switcher. */
 import { useEffect, useRef } from "react";
 import { Eye } from "lucide-react";
 import { ROLE_LABELS } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
 import { useMe } from "@/lib/auth";
 import { stopViewAs } from "./api";
+import { UserTypeSwitcher } from "./user-type-switcher";
 
 export function ViewAsBanner() {
   const me = useMe();
@@ -23,14 +24,24 @@ export function ViewAsBanner() {
   }, [me.viewAsBy]);
   if (!me.viewAsBy) return null;
   return (
-    <div ref={ref} role="status" className="bg-warning/15 text-warning-foreground sticky top-0 z-tabbar flex flex-wrap items-center justify-center gap-x-stack gap-y-inner border-b px-4 py-2 text-sm">
-      <Eye className="size-4" aria-hidden />
-      <span>
-        Viewing as <strong>{me.name}</strong> ({ROLE_LABELS[me.role]}). Read-only: changes are blocked.
-      </span>
-      <Button size="sm" variant="outline" onClick={stopViewAs}>
-        Stop viewing
-      </Button>
+    // Opaque backing so the page doesn't show through the tinted bar as it scrolls under it.
+    <div ref={ref} role="status" className="bg-background sticky top-0 z-tabbar border-b text-sm">
+      <div className="bg-warning/15 text-warning-foreground flex flex-wrap items-center justify-center gap-x-stack gap-y-inner px-4 py-2">
+        <span className="flex min-w-0 items-center gap-inner">
+          <Eye className="size-4 shrink-0" aria-hidden />
+          <span>
+            Acting as <strong>{me.name}</strong>
+            <span className="hidden sm:inline"> ({ROLE_LABELS[me.role]}). Changes save as them.</span>
+            
+          </span>
+        </span>
+        <div className="flex w-full items-center justify-center gap-inner sm:w-auto">
+          <UserTypeSwitcher role={me.role} userId={me.userId} className="min-w-0 flex-1 flex-nowrap sm:flex-none sm:flex-wrap" />
+          <Button size="sm" variant="outline" className="shrink-0" onClick={stopViewAs}>
+            Back to my account
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }
