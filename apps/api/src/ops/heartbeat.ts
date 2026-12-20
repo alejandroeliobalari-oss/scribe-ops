@@ -34,6 +34,7 @@ export const JOB_LABELS: Record<string, string> = {
   "cron payroll daily": "Time off reminders, leave sync and points alerts",
   "cron job heartbeat": "Missed-job check",
   "cron admin health": "Free-plan limits watch and access review reminder",
+  "cron feedback board": "Report a problem: retry sending to the feedback board",
   "cron weekly schedule email": "Sunday schedule email to scribes",
   "cron portal nudges": "Monthly pulse and exit survey reminders",
   "cron stale nudges": "Reminders about requests waiting over 2 days",

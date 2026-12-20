@@ -69,7 +69,7 @@ export async function scribeMaySeeShift(d: ReturnType<typeof db>, orgId: string,
   const row = await d.select({ siteId: schema.shifts.siteId }).from(schema.shifts).where(and(eq(schema.shifts.id, shiftId), eq(schema.shifts.orgId, orgId))).get();
   if (!row) return false;
   const wall = await loadWall(d, orgId);
-  const site = wall.siteClient.get(row.siteId);
+  const site = wall.siteGroup.get(row.siteId);
   if (!wall.on || !site) return true;
   return ((await clientsOfScribes(d, orgId, wall, [scribeId])).get(scribeId) ?? []).includes(site);
 }

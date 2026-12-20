@@ -49,10 +49,13 @@
       "vars": {
         "APP_URL": "https://roster.alejandro6032.workers.dev",
         "API_URL": "https://roster.alejandro6032.workers.dev",
-        "ALLOWED_EMAIL_DOMAIN": "scribeamerica.com"
+        "ALLOWED_EMAIL_DOMAIN": "scribeamerica.com",
+        // Report a problem → public feedback board intake (roster-hq, docs/adr/0055).
+        "FEEDBACK_INTAKE_URL": "https://hq.alejandro6032.workers.dev/api/intake/reports"
       }
       // Set with `wrangler secret put <NAME> --env production`:
-      // GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, TOKEN_ENCRYPTION_KEY, FIRST_ADMIN_EMAIL. Never set DEV_LOGIN.
+      // GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, TOKEN_ENCRYPTION_KEY, FIRST_ADMIN_EMAIL, FEEDBACK_INTAKE_SECRET
+      // (the same value as roster-hq's). Never set DEV_LOGIN.
     },
 
     // Staging (PLA2, docs/runbooks/staging.md): a second Worker and database to try a change on

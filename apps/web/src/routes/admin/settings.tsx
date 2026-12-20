@@ -30,6 +30,7 @@ import { TimeOffRulesCard } from "@/features/availability/time-off-admin";
 import { TimeCardRemindersCard, TimeOffPlanningCard } from "@/features/payroll/settings";
 import { CalendarSettingsCard } from "@/features/calendar/publish";
 import { TeamSettings } from "@/features/team/team-settings";
+import { StructureSettings } from "@/features/structure/structure-settings";
 import { MessagingSettingsCard } from "@/features/notifications/messaging-settings-card";
 import { SecuritySettingsSection } from "@/features/platform/security-settings";
 import { ReportSettingsCard } from "@/features/reports/report-settings-card";
@@ -58,6 +59,7 @@ const RENDER: Record<string, () => React.ReactNode> = {
       <TunableCards page="team" />
     </>
   ),
+  structure: () => <StructureSettings />,
   schedule: () => (
     <>
       <ScheduleSettingsCard />

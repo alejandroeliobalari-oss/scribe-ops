@@ -6,6 +6,7 @@
  */
 import { and, desc, eq, gte, inArray } from "drizzle-orm";
 import { ROLE_LABELS, isManager, seesAllDivisions, type HandoverInput, type HandoverPreview, type HandoverResult, type HandoverView } from "@scribe-ops/shared";
+import { addManagerNodes, clearManagerNodes } from "../structure/service";
 import { db, newId, schema, type DB } from "../db/client";
 import type { Bindings, SessionUser } from "../env";
 
@@ -77,11 +78,6 @@ export async function runHandover(env: Bindings, me: SessionUser, input: Handove
   if (!r) return null;
   const divIds = r.wanted.map((x) => x.id);
   const ops = [];
-  if (divIds.length) {
-    ops.push(d.delete(md).where(and(eq(md.userId, r.from.id), inArray(md.divisionId, divIds))));
-    // Senior roles already see every Division and keep no Division links (routes/team.ts setDivisions).
-    if (!seesAllDivisions(r.to.role)) ops.push(d.insert(md).values(divIds.map((divisionId) => ({ userId: r.to.id, divisionId }))).onConflictDoNothing());
-  }
   if (r.openTasks.length) ops.push(d.update(tasks).set({ createdBy: r.to.id }).where(inArray(tasks.id, r.openTasks.map((x) => x.id))));
   if (r.rules.length) ops.push(d.update(automationRules).set({ targetUserId: r.to.id }).where(inArray(automationRules.id, r.rules.map((x) => x.id))));
   if (r.covers.length) {
@@ -97,6 +93,12 @@ export async function runHandover(env: Bindings, me: SessionUser, input: Handove
   ops.push(
     d.insert(schema.managerHandovers).values({ id, orgId: me.orgId, fromUserId: r.from.id, fromName: r.from.name, toUserId: r.to.id, toName: r.to.name, byName: me.name, moved }),
   );
+  // The Divisions move in the org structure (docs/adr/0056), which keeps manager_divisions in step.
+  // Senior roles already see every Division and keep no Division links.
+  if (divIds.length) {
+    await clearManagerNodes(d, me.orgId, r.from.id, divIds);
+    if (!seesAllDivisions(r.to.role)) await addManagerNodes(d, me.orgId, r.to.id, divIds);
+  }
   await d.batch(ops as [(typeof ops)[number], ...(typeof ops)[number][]]);
   return { id, moved };
 }

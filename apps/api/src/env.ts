@@ -39,9 +39,9 @@ export interface Bindings {
   /** Free-plan limits watch (OPS2, docs/adr/0032), optional secrets: a Cloudflare API token with Account Analytics: Read, and the account id. */
   CLOUDFLARE_API_TOKEN?: string;
   CLOUDFLARE_ACCOUNT_ID?: string;
-  /** Report a problem (EVE5, docs/adr/0043), optional: a GitHub token with Issues: write, and owner/name of the repository (default the change inbox). */
-  GITHUB_INBOX_TOKEN?: string;
-  GITHUB_INBOX_REPO?: string;
+  /** Report a problem → public feedback board (docs/adr/0055): the intake's full address (a var) and the shared signing secret. Unset = reports wait in Roster. */
+  FEEDBACK_INTAKE_URL?: string;
+  FEEDBACK_INTAKE_SECRET?: string;
 }
 
 export interface SessionUser {

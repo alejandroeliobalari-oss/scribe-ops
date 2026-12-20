@@ -52,47 +52,41 @@ export type ProblemReportInput = z.infer<typeof ProblemReportInput>;
 
 export interface ProblemReportResult {
   id: string;
-  /** Where it went: the change inbox on GitHub, or a Task when GitHub couldn't be reached. */
-  filedAs: "issue" | "task";
-  issueNumber: number | null;
-  issueUrl: string | null;
-  taskId: string | null;
+  /** True once the feedback board's intake has it; false = saved in Roster and retried every hour. */
+  sent: boolean;
 }
 
 /**
- * The GitHub issue for a report. The repository is public, so the body carries only what the
- * manager typed, the page's path and the device; the screenshot stays in Roster behind sign-in.
+ * The AI scoped version shown under the original text on the public feedback board
+ * (docs/adr/0055). Names are taken out. Null when the AI couldn't write it: Ale writes it in his portal.
  */
-export function problemIssue(r: { kind: "bug" | "idea"; text: string; page: string; device: string; reporter: string; screenshotUrl: string | null; reportId: string }): {
-  title: string;
-  body: string;
-} {
-  const first = r.text.split(/\n/)[0]!.trim();
-  const short = first.length > 70 ? `${first.slice(0, 67).trimEnd()}…` : first;
-  const title = `[Change] ${short}`;
-  const lines = [
-    `### What's wrong or missing?`,
-    r.kind === "bug" ? r.text : "_No response_",
-    ``,
-    `### What do you want instead?`,
-    r.kind === "idea" ? r.text : "_Not said: see above._",
-    ``,
-    `### Where in Roster?`,
-    `Admin app`,
-    ``,
-    `### Screenshots`,
-    r.screenshotUrl ? `Saved in Roster (managers sign in to see it): ${r.screenshotUrl}` : "_No response_",
-    ``,
-    `### How soon?`,
-    `Whenever`,
-    ``,
-    `---`,
-    `Sent from Roster's "Report a problem" by ${r.reporter}.`,
-    `Page: \`${r.page}\``,
-    `Device: ${r.device}`,
-    `Report: ${r.reportId}`,
-  ];
-  return { title, body: lines.join("\n") };
+export const ProblemScoped = z.object({
+  title: z.string().trim().min(1).max(120),
+  problem: z.string().trim().min(1).max(500),
+  change: z.string().trim().min(1).max(800),
+  notIncluded: z.string().trim().max(500),
+});
+export type ProblemScoped = z.infer<typeof ProblemScoped>;
+
+/**
+ * What Roster sends to the feedback board's intake (contract agreed with roster-hq, docs/adr/0055).
+ * Never the reporter's name, email or user id, and never the screenshot.
+ */
+export interface FeedbackIntakePayload {
+  version: 1;
+  /** Roster's problem_reports id; the intake's idempotency key. */
+  reportId: string;
+  /** Shown only in the owner portal, never on the public board. */
+  company: { id: string; name: string };
+  kind: "bug" | "idea";
+  /** Exactly as typed. */
+  original: string;
+  scoped: ProblemScoped | null;
+  /** Owner portal only. */
+  page: string;
+  /** Owner portal only. */
+  device: string;
+  sentAt: string;
 }
 
 // ---- Ask the help drawer (ONB7) -----------------------------------------------------------------

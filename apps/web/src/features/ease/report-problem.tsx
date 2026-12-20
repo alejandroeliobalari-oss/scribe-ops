@@ -1,9 +1,9 @@
 /**
- * Report a problem from any page (EVE5, docs/adr/0043). Opened from the account menu or the
+ * Report a problem from any page (EVE5, docs/adr/0043, 0055). Opened from the account menu or the
  * command bar. Sends a bug or idea with the page, the device and, if ticked, a screenshot of the
- * page taken in the browser (html-to-image, loaded only when needed). The API files it as a
- * GitHub issue in the change inbox, or keeps it as a Task when GitHub can't be reached.
- * The repository is public: the screenshot is kept in Roster, never posted to GitHub.
+ * page taken in the browser (html-to-image, loaded only when needed). The API sends the text to
+ * the public feedback board (docs/adr/0055), where it is posted once Ale reviews it. The reporter's
+ * name is never sent, and the screenshot stays in Roster for managers only.
  */
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router";
@@ -95,7 +95,7 @@ export function ReportProblemDialog({ open, onOpenChange }: { open: boolean; onO
     setSending(true);
     setError(null);
     try {
-      const r = await post<ProblemReportResult>("/api/problem-reports", {
+      await post<ProblemReportResult>("/api/problem-reports", {
         kind,
         text: text.trim(),
         page: location.pathname + location.search,
@@ -104,7 +104,7 @@ export function ReportProblemDialog({ open, onOpenChange }: { open: boolean; onO
       });
       onOpenChange(false);
       reset();
-      toast(r.filedAs === "issue" ? `Sent. It's change request #${r.issueNumber} in the inbox.` : "Sent. It's saved as a task, because GitHub couldn't be reached.");
+      toast("Sent. It'll appear on the feedback board once it's reviewed.");
     } catch (e) {
       const body = e instanceof ApiError ? (e.body as { message?: string } | null) : null;
       setError(patientInfoMessage(e) ?? body?.message ?? "That didn't work. Check your connection and try again.");
@@ -117,7 +117,7 @@ export function ReportProblemDialog({ open, onOpenChange }: { open: boolean; onO
     <Dialog open={open} onOpenChange={onOpenChange} aria-labelledby="report-title" className="sm:max-w-lg">
       <DialogHeader>
         <DialogTitle id="report-title">Report a problem or idea</DialogTitle>
-        <DialogDescription>It goes to the change inbox with this page's address and your device, so it can be fixed or built.</DialogDescription>
+        <DialogDescription>It's posted on a public feedback board once it's reviewed, without your name. The page and your device are sent too, but only the reviewer sees them.</DialogDescription>
       </DialogHeader>
       <DialogBody>
         <div className="grid gap-inner">
@@ -133,14 +133,14 @@ export function ReportProblemDialog({ open, onOpenChange }: { open: boolean; onO
           </ToggleGroup>
         </div>
         <NoPatientInfo value={text} />
-        <Field label={kind === "bug" ? "What happened?" : "What would you like?"} hint="Names of scribes and providers are fine. No patient information." error={error ?? undefined}>
+        <Field label={kind === "bug" ? "What happened?" : "What would you like?"} hint="Anyone can read the board, so leave out names of scribes, providers, sites and patients." error={error ?? undefined}>
           <Textarea rows={5} value={text} onChange={(e) => setText(e.target.value)} placeholder={kind === "bug" ? "The site names are cut off on my phone…" : "It would help if…"} />
         </Field>
         <label className="flex items-start gap-stack text-sm">
           <Checkbox checked={withShot} onChange={(e) => setWithShot(e.target.checked)} className="mt-0.5" />
           <span>
             Include a screenshot of this page
-            <span className="text-muted-foreground block text-xs">Kept in Roster for managers only; the inbox gets a link to it.</span>
+            <span className="text-muted-foreground block text-xs">Kept in Roster for managers only. It's never sent to the board.</span>
           </span>
         </label>
         {withShot && (

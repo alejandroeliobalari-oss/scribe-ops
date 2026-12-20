@@ -5,6 +5,7 @@ import { SETTINGS_INDEX, searchSettings, settingsHref } from "./settings-index";
 const SOURCES = import.meta.glob(
   [
     "../team/team-settings.tsx",
+    "../structure/structure-settings.tsx",
     "../availability/schedule-settings-card.tsx",
     "../open-shifts/coverage-settings-card.tsx",
     "../chief-ops/settings-card.tsx",
@@ -25,7 +26,7 @@ const SOURCES = import.meta.glob(
 describe("settings search index", () => {
   it("lists every card title on a Settings page", () => {
     const all = new Set(SETTINGS_INDEX.flatMap((p) => p.terms));
-    expect(Object.keys(SOURCES)).toHaveLength(14);
+    expect(Object.keys(SOURCES)).toHaveLength(15);
     const missing: string[] = [];
     for (const [file, src] of Object.entries(SOURCES)) {
       for (const m of src.matchAll(/<CardTitle[^>]*>\s*([^<{]+?)\s*<\/CardTitle>/g)) {
