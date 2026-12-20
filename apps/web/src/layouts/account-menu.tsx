@@ -119,7 +119,7 @@ export function AccountMenu({ open, onOpenChange }: { open: boolean; onOpenChang
               {me.name}
             </DialogTitle>
             <DialogDescription className="break-words">
-              {ROLE_LABELS[me.role]} · {me.email}
+              {me.roleName ?? ROLE_LABELS[me.role]} · {me.email}
             </DialogDescription>
           </div>
         </div>

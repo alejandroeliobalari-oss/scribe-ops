@@ -75,7 +75,6 @@ export interface ApprovalItem {
   fileUrl?: string;
 }
 
-const isSenior = (role: string) => role === "senior_chief" || role === "account_manager";
 
 /** Time card corrections still waiting (the Time cards page shares this cache entry). */
 const useTimeCards = () =>
@@ -308,7 +307,7 @@ export function useApprovals() {
   const swaps = useManagerSwaps();
   const timeOff = useTimeOff();
   const callOuts = useManagerCallOuts();
-  const senior = isSenior(me.role);
+  const senior = me.permissions.includes("approve_overtime");
   const overtime = useOvertime(senior && !!me.flags?.overtime_approval);
   const reviewer = useCan("edit_directory");
   const suggestions = useSuggestions(reviewer);

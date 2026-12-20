@@ -34,7 +34,7 @@ import { Hono, type Context } from "hono";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import {
-  BulkScribeEdit,
+  allowed, BulkScribeEdit,
   ChartAuditInput,
   CoachingGoalInput,
   CoachingUpdateInput,
@@ -43,7 +43,6 @@ import {
   SignoffInput,
   TrainerInput,
   addDaysIso,
-  can,
   canEditScribe,
   qualitySummary,
   qaaTotal,
@@ -94,7 +93,7 @@ const ownScribe = (d: DB, orgId: string, id: string) => d.select().from(scribes)
 /** Senior roles always; a Chief Scribe for the Scribes of their Divisions (docs/adr/0023). */
 async function mayEdit(c: C, scribeId: string): Promise<boolean> {
   const u = c.var.user;
-  if (can(u.role, "edit_directory")) return true;
+  if (allowed(u, "edit_directory")) return true;
   return canEditScribe(u.role, u.divisionIds, await divisionIdsOf(db(c.env.DB), scribeId));
 }
 const forbidden = (c: C, message = "Only the scribe's Chief Scribe or a senior manager can change this.") => c.json({ error: "forbidden", message }, 403);
@@ -178,7 +177,7 @@ export const talentRoutes = new Hono<AppEnv>()
     const a = schema.chartAudits;
     const row = await d.select().from(a).where(and(eq(a.id, c.req.param("id")), eq(a.orgId, c.var.user.orgId))).get();
     if (!row) return c.json({ error: "not_found" }, 404);
-    if (row.auditorUserId !== c.var.user.userId && !can(c.var.user.role, "edit_directory")) return forbidden(c, "Only who logged it or a senior manager can delete it.");
+    if (row.auditorUserId !== c.var.user.userId && !allowed(c.var.user, "edit_directory")) return forbidden(c, "Only who logged it or a senior manager can delete it.");
     await d.delete(a).where(eq(a.id, row.id));
     live(c, "scribe", row.scribeId);
     return c.body(null, 204);
@@ -280,7 +279,7 @@ export const talentRoutes = new Hono<AppEnv>()
     const g = schema.coachingGoals;
     const row = await d.select().from(g).where(and(eq(g.id, c.req.param("id")), eq(g.orgId, c.var.user.orgId))).get();
     if (!row) return c.json({ error: "not_found" }, 404);
-    if (row.ownerUserId !== c.var.user.userId && !can(c.var.user.role, "edit_directory")) return forbidden(c, "Only who set the goal or a senior manager can delete it.");
+    if (row.ownerUserId !== c.var.user.userId && !allowed(c.var.user, "edit_directory")) return forbidden(c, "Only who set the goal or a senior manager can delete it.");
     await d.delete(g).where(eq(g.id, row.id));
     live(c, "scribe", row.scribeId);
     return c.body(null, 204);

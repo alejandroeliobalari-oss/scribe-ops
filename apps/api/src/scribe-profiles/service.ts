@@ -6,8 +6,7 @@
 import { and, asc, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import type { Context } from "hono";
 import {
-  can,
-  canDecideScribeChange,
+  allowed, canDecideScribeChange,
   canEditScribe,
   canSetScribeDivision,
   photoUrl,
@@ -35,7 +34,7 @@ type ScribeRow = typeof scribes.$inferSelect;
 /** May the signed-in user edit this Scribe directly? Senior roles always; with the flag on, a Chief Scribe for Scribes in their Divisions. */
 export async function mayEditScribe(c: C, scribeDivisionIds: string[]): Promise<boolean> {
   const u = c.var.user;
-  if (can(u.role, "edit_directory")) return true;
+  if (allowed(u, "edit_directory")) return true;
   if (!(await flagOn(c, "scribe_profiles"))) return false;
   return canEditScribe(u.role, u.divisionIds, scribeDivisionIds);
 }

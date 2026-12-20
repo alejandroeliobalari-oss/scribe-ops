@@ -1,4 +1,4 @@
-import type { Role } from "@scribe-ops/shared";
+import type { Permission, Role } from "@scribe-ops/shared";
 import type { LiveHub } from "./live/hub";
 
 export interface Bindings {
@@ -52,6 +52,14 @@ export interface SessionUser {
   email: string;
   name: string;
   role: Role;
+  /**
+   * What this user may do, from their role (custom or built-in, docs/adr/0065). Empty for
+   * Scribes and outside logins. Check with allowed(user, permission) from @scribe-ops/shared.
+   */
+  permissions: Permission[];
+  /** Their role's id (a built-in kind or rol_...) and name; null for Scribes and outside logins. */
+  roleId: string | null;
+  roleName: string | null;
   scribeId: string | null;
   /** Divisions a Chief Scribe manages; null = all (senior roles) or not applicable (Scribes). */
   divisionIds: string[] | null;

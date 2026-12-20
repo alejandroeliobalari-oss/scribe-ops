@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { isManager, permissionsOf, seesAllDivisions, type Me } from "@scribe-ops/shared";
+import { allowed, isManager, type Me } from "@scribe-ops/shared";
 import { idleLimitMs, requireSignedIn, userSwitcherOn } from "../auth/session";
 import { flagsFor } from "../ops/flags";
 import type { AppEnv } from "../env";
@@ -16,13 +16,14 @@ export const meRoutes = new Hono<AppEnv>().get("/", requireSignedIn(), async (c)
     name: u.name,
     role: u.role,
     scribeId: u.scribeId,
-    permissions: permissionsOf(u.role),
+    permissions: u.permissions,
+    ...(u.roleName && u.roleId ? { roleName: u.roleName, roleId: u.roleId } : {}),
     divisionIds: u.divisionIds,
     flags: await flagsFor(c),
     idleTimeoutMinutes: await idleLimitMs(c, u).then((ms) => (ms === null ? null : ms / 60_000)),
     ...(u.viewAsBy ? { viewAsBy: u.viewAsBy } : {}),
     // User type switcher: local and staging only, for the senior roles (or whoever is acting as someone).
-    ...(userSwitcherOn(c.env) && (u.viewAsBy || seesAllDivisions(u.role)) ? { userSwitcher: true } : {}),
+    ...(userSwitcherOn(c.env) && (u.viewAsBy || allowed(u, "view_as")) ? { userSwitcher: true } : {}),
     ...(u.coveringFor?.length ? { coveringFor: u.coveringFor } : {}),
   };
   // The page a manager opens on (MET1, docs/adr/0031).

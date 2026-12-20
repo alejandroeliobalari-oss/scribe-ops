@@ -4,6 +4,7 @@
  */
 import { patientSafe } from "./patient-info";
 import { z } from "zod";
+import { Permission } from "./access";
 
 /**
  * Who a user is in Roster. Scribes only use the scribe portal (docs/adr/0009); the three
@@ -222,7 +223,11 @@ export const Me = z.object({
   role: Role,
   scribeId: id.nullable(),
   /** What this user may do in the admin app (access.ts). Empty for Scribes. */
-  permissions: z.array(z.enum(["schedule", "edit_directory", "settings", "team"])),
+  permissions: z.array(Permission),
+  /** Their role's name (custom roles, docs/adr/0065); absent for Scribes and outside logins. */
+  roleName: z.string().optional(),
+  /** Their role's id: a built-in kind or rol_...; absent for Scribes and outside logins. */
+  roleId: z.string().optional(),
   /** Divisions a Chief Scribe manages; null = every Division (senior roles). */
   divisionIds: z.array(id).nullable(),
   /** Feature flags resolved for this user (flags.ts). */

@@ -37,6 +37,8 @@ export const users = sqliteTable(
     clientId: text("client_id").references((): AnySQLiteColumn => clients.id, { onDelete: "set null" }),
     /** New chief setup (ONB5, docs/adr/0042): the Scribe record of a manager who was a Scribe. It stays active and linked. */
     scribeRecordId: text("scribe_record_id"),
+    /** Custom roles (docs/adr/0065): the custom role this manager has; null = the built-in role for `role`. */
+    roleId: text("role_id").references((): AnySQLiteColumn => orgRoles.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("users_email_uq").on(t.email), index("users_client_idx").on(t.clientId)],
@@ -3331,6 +3333,28 @@ export const providerRequests = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [index("provider_requests_provider_idx").on(t.orgId, t.providerId, t.createdAt)],
+);
+
+/**
+ * Roles as org data (readiness WS2, docs/adr/0065). No rows = the three built-in manager roles with
+ * ScribeAmerica's grants (access.ts). A row with `builtin` overrides that role's name, description
+ * and permissions; rows without it are custom roles. Permissions is a JSON array of Permission.
+ */
+export const orgRoles = sqliteTable(
+  "org_roles",
+  {
+    id: id(),
+    orgId: orgId(),
+    builtin: text("builtin", { enum: ["account_manager", "senior_chief", "chief_scribe"] }),
+    name: text("name").notNull(),
+    description: text("description").notNull().default(""),
+    permissions: text("permissions", { mode: "json" }).$type<string[]>().notNull().default([]),
+    reach: text("reach", { enum: ["all", "assigned"] }).notNull().default("assigned"),
+    updatedBy: text("updated_by").references((): AnySQLiteColumn => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: text("updated_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+  },
+  (t) => [index("org_roles_org_idx").on(t.orgId), uniqueIndex("org_roles_builtin_uq").on(t.orgId, t.builtin)],
 );
 
 /**

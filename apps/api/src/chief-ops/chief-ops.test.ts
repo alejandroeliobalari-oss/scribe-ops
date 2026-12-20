@@ -15,7 +15,7 @@ import { callList, recordOutcome } from "./call-list";
 
 // Monday Jan 4, 2027 in New York (UTC-5).
 const at = (local: string) => new Date(`${local}-05:00`);
-const chief = (userId: string): SessionUser => ({ userId, orgId: "org_a", email: `${userId}@w.test`, name: userId, role: "chief_scribe", scribeId: null, divisionIds: ["div_1"], clientIds: null });
+const chief = (userId: string): SessionUser => ({ userId, orgId: "org_a", email: `${userId}@w.test`, name: userId, role: "chief_scribe", permissions: ["schedule"], roleId: "chief_scribe", roleName: "Chief Scribe", scribeId: null, divisionIds: ["div_1"], clientIds: null });
 
 describe("chief daily operations", () => {
   let t: Awaited<ReturnType<typeof testD1>>;

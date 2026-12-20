@@ -84,6 +84,7 @@ import { runAttendanceHourly, runPeopleDaily } from "./attendance/cron";
 import { clientReportRoutes } from "./routes/client-reports";
 import { clientRoutes } from "./routes/clients";
 import { structureRoutes } from "./routes/structure";
+import { rolesRoutes } from "./routes/roles";
 import { clientPortalRoutes } from "./routes/client-portal";
 import { providerPortalRoutes } from "./routes/provider-portal";
 import { clientSuccessRoutes } from "./routes/client-success";
@@ -261,6 +262,7 @@ const api = new Hono<AppEnv>()
   .route("/client-reports", clientReportRoutes)
   .route("/clients", clientRoutes)
   .route("/structure", structureRoutes)
+  .route("/roles", rolesRoutes)
   .route("/client-portal", clientPortalRoutes)
   .route("/provider-portal", providerPortalRoutes)
   .route("/client-success", clientSuccessRoutes)

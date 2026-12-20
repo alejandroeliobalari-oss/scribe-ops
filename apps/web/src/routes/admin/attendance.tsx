@@ -539,7 +539,7 @@ function OvertimeView() {
   const q = useOvertime();
   const me = useMe();
   const toast = useToast();
-  const senior = me.role === "account_manager" || me.role === "senior_chief";
+  const senior = me.permissions.includes("approve_overtime");
   const decide = useAct(({ id, approve }: { id: string; approve: boolean }) => post(`/api/attendance/overtime/${id}/${approve ? "approve" : "deny"}`));
   if (q.isPending) return <Skeleton className="h-32" />;
   if (q.isError)

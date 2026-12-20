@@ -31,7 +31,7 @@ import { navFor, navItemFor, navPages } from "@/routes/nav";
 import { isRecordPinned, recordKey, togglePinned, togglePinnedRecord, useCurrentRecord, useNavPrefs } from "@/layouts/nav-prefs";
 import { openShell } from "@/layouts/shell-events";
 import { RECORD_ICON, RECORD_KIND_LABEL } from "@/features/ease/records";
-import { SETTINGS_INDEX, searchSettings, settingsHref } from "@/features/settings/settings-index";
+import { SETTINGS_INDEX, canSeeSettingsPage, searchSettings, settingsHref } from "@/features/settings/settings-index";
 import { searchRoster, startViewAs, useViewAsTargets } from "./api";
 import { typeOrder } from "./user-type-switcher";
 import { CoverDialog } from "./cover-when-away";
@@ -264,7 +264,7 @@ export function CommandPalette({
     const settingItems: Item[] =
       query.length >= 2
         ? searchSettings(
-            SETTINGS_INDEX.filter((p) => !p.perm || me.permissions.includes(p.perm)),
+            SETTINGS_INDEX.filter((p) => canSeeSettingsPage(p, me.permissions)),
             query,
             4,
           ).map((h) => ({ id: `set-${h.page.id}-${h.term ?? ""}`, group: "Settings", label: h.term ?? `${h.page.label} settings`, mark: true, detail: h.term ? `Settings, ${h.page.label}` : null, icon: Settings, run: () => go(settingsHref(h.page.id, h.term)) }))

@@ -154,8 +154,8 @@ export function navFor(permissions: readonly Permission[], flags: Partial<Record
     return { ...first, menuLabel: e.menuLabel ?? e.label, menuShort: e.menuShort ?? e.short, icon: e.icon, sections: rest };
   };
   const groups = ADMIN_NAV_GROUPS.map((g) => ({ ...g, items: g.items.map(entry).filter((i): i is NavItem => !!i) })).filter((g) => g.items.length);
-  // Settings holds Team too, so show it to anyone who can manage either.
-  const settings = ok(ADMIN_SETTINGS) || permissions.includes("team") ? ADMIN_SETTINGS : null;
+  // Settings holds Team, Structure and Roles too, so show it to anyone who can manage any of them.
+  const settings = ok(ADMIN_SETTINGS) || (["team", "structure", "manage_roles"] as const).some((p) => permissions.includes(p)) ? ADMIN_SETTINGS : null;
   return { groups, settings };
 }
 

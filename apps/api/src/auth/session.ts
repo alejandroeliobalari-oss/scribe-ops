@@ -5,7 +5,8 @@ import { dateIn } from "../assistant/util";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import type { Context, MiddlewareHandler } from "hono";
 import { db, schema } from "../db/client";
-import { ROLES, can, isManager, isOutsideLogin, seesAllDivisions, type Permission } from "@scribe-ops/shared";
+import { ROLES, allowed, isManager, isOutsideLogin, seesAllDivisions, type Permission } from "@scribe-ops/shared";
+import { builtinRole, customRole, roleFromRows, roleJoins, type ResolvedRole } from "../roles/service";
 import type { AppEnv, SessionUser } from "../env";
 import { deviceName } from "@scribe-ops/shared";
 import { getSecuritySettings } from "../ops/settings";
@@ -79,14 +80,19 @@ export async function loadUser(c: Context<AppEnv>): Promise<SessionUser | null> 
       email: schema.users.email,
       name: schema.users.name,
       role: schema.users.role,
+      roleId: schema.users.roleId,
       clientId: schema.users.clientId,
       removedAt: schema.users.removedAt,
       expiresAt: schema.sessions.expiresAt,
       sessionId: schema.sessions.id,
       lastSeenAt: schema.sessions.lastSeenAt,
+      customRole,
+      builtinRole,
     })
     .from(schema.sessions)
     .innerJoin(schema.users, eq(schema.sessions.userId, schema.users.id))
+    .leftJoin(customRole, roleJoins.custom)
+    .leftJoin(builtinRole, roleJoins.builtin)
     .where(eq(schema.sessions.id, await sha256Hex(token)))
     .get();
   if (!row || row.expiresAt < Date.now() || row.removedAt) return null;
@@ -106,8 +112,9 @@ export async function loadUser(c: Context<AppEnv>): Promise<SessionUser | null> 
     divisionIds = rows.map((r) => r.id);
   }
   const clientIds = await assignedClients(d, row.role, row.userId);
-  const { expiresAt: _e, removedAt: _r, sessionId, lastSeenAt, ...user } = row;
-  const base: SessionUser = { ...user, scribeId: scribe?.id ?? null, divisionIds, clientIds };
+  const role = roleFromRows(row.role, row.roleId, row.customRole, row.builtinRole);
+  const { expiresAt: _e, removedAt: _r, sessionId, lastSeenAt, roleId: _ri, customRole: _cr, builtinRole: _br, ...user } = row;
+  const base: SessionUser = { ...user, ...roleFields(role), scribeId: scribe?.id ?? null, divisionIds, clientIds };
   const result = await withCover(c, base);
   // Session controls: refresh "last seen" now and then, and end sessions idle past the limit.
   const now = Date.now();
@@ -136,7 +143,7 @@ export async function loadUser(c: Context<AppEnv>): Promise<SessionUser | null> 
 export const userSwitcherOn = (env: AppEnv["Bindings"]): boolean => env.USER_SWITCHER === "1";
 
 async function viewAsUser(c: Context<AppEnv>, real: SessionUser, targetId: string): Promise<SessionUser> {
-  if (!seesAllDivisions(real.role)) {
+  if (!allowed(real, "view_as")) {
     throw new HTTPException(403, { res: Response.json({ error: "forbidden" }, { status: 403 }) });
   }
   const target = await sessionUserFor(c, real.orgId, targetId);
@@ -148,8 +155,10 @@ async function viewAsUser(c: Context<AppEnv>, real: SessionUser, targetId: strin
 export async function sessionUserFor(c: Context<AppEnv>, orgId: string, userId: string): Promise<SessionUser | null> {
   const d = db(c.env.DB);
   const u = await d
-    .select({ userId: schema.users.id, orgId: schema.users.orgId, email: schema.users.email, name: schema.users.name, role: schema.users.role, clientId: schema.users.clientId, removedAt: schema.users.removedAt })
+    .select({ userId: schema.users.id, orgId: schema.users.orgId, email: schema.users.email, name: schema.users.name, role: schema.users.role, roleId: schema.users.roleId, clientId: schema.users.clientId, removedAt: schema.users.removedAt, customRole, builtinRole })
     .from(schema.users)
+    .leftJoin(customRole, roleJoins.custom)
+    .leftJoin(builtinRole, roleJoins.builtin)
     .where(and(eq(schema.users.id, userId), eq(schema.users.orgId, orgId)))
     .get();
   if (!u || u.removedAt) return null;
@@ -159,8 +168,14 @@ export async function sessionUserFor(c: Context<AppEnv>, orgId: string, userId: 
     divisionIds = (await d.select({ id: schema.managerDivisions.divisionId }).from(schema.managerDivisions).where(eq(schema.managerDivisions.userId, u.userId))).map((r) => r.id);
   }
   const clientIds = await assignedClients(d, u.role, u.userId);
-  const { removedAt: _r, ...rest } = u;
-  return withCover(c, { ...rest, scribeId: scribe?.id ?? null, divisionIds, clientIds });
+  const role = roleFromRows(u.role, u.roleId, u.customRole, u.builtinRole);
+  const { removedAt: _r, roleId: _ri, customRole: _cr, builtinRole: _br, ...rest } = u;
+  return withCover(c, { ...rest, ...roleFields(role), scribeId: scribe?.id ?? null, divisionIds, clientIds });
+}
+
+/** A user's permissions and role name (docs/adr/0065); nothing for Scribes and outside logins. */
+function roleFields(role: ResolvedRole | null): Pick<SessionUser, "permissions" | "roleId" | "roleName"> {
+  return role ? { permissions: role.permissions, roleId: role.id, roleName: role.name } : { permissions: [], roleId: null, roleName: null };
 }
 
 /** A Senior Chief Scribe's assigned Clients (docs/adr/0035); null when none are set or for other roles. */
@@ -222,15 +237,15 @@ export function requireUser(...roles: SessionUser["role"][]): MiddlewareHandler<
 export const requireSignedIn = () => requireUser(...ROLES);
 
 /**
- * Requires a manager (Senior Account Manager, Senior Chief Scribe or Chief Scribe) with
- * `permission` (packages/shared/src/access.ts). Chief Scribes are further limited to their
+ * Requires a manager whose role (built-in or custom, docs/adr/0065) has `permission`
+ * (packages/shared/src/access.ts). Chief Scribes are further limited to their
  * Divisions' Sites by the helpers in auth/scope.ts.
  */
 export function requireManager(permission: Permission = "schedule"): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const user = await loadUser(c);
     if (!user) return c.json({ error: "unauthenticated" }, 401);
-    if (!isManager(user.role) || !can(user.role, permission)) return c.json({ error: "forbidden" }, 403);
+    if (!isManager(user.role) || !allowed(user, permission)) return c.json({ error: "forbidden" }, 403);
     c.set("user", user);
     await liveActor.run({ id: user.userId, initials: initialsOf(user.name) }, next);
   };

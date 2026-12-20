@@ -20,7 +20,7 @@
 import { Hono, type Context } from "hono";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import {
-  LevelInput,
+  allowed, LevelInput,
   LevelOrderInput,
   LevelPatch,
   MANAGER_ROLES,
@@ -29,11 +29,11 @@ import {
   NodePatch,
   SiteNodeInput,
   WallInput,
-  can,
   seesAllDivisions,
   type StructurePage,
 } from "@scribe-ops/shared";
 import { requireAdmin, requireManager } from "../auth/session";
+import { roleLabeller } from "../roles/service";
 import { db, schema } from "../db/client";
 import { emitLive } from "../live/hub";
 import { setActivity } from "../activity/middleware";
@@ -85,12 +85,13 @@ export const structureRoutes = new Hono<AppEnv>()
       d.select({ id: sites.id, name: sites.name }).from(sites).where(eq(sites.orgId, u.orgId)).orderBy(asc(sites.name)),
       d.select({ divisionId: providers.divisionId }).from(providers).where(eq(providers.orgId, u.orgId)),
       d
-        .select({ userId: users.id, name: users.name, role: users.role })
+        .select({ userId: users.id, name: users.name, role: users.role, roleId: users.roleId })
         .from(users)
         .where(and(eq(users.orgId, u.orgId), inArray(users.role, [...MANAGER_ROLES]), isNull(users.removedAt)))
         .orderBy(asc(users.name)),
       clientScopeOf(d, u),
     ]);
+    const label = await roleLabeller(d, u.orgId);
     const siteNode = new Map(s.siteNodes.map((x) => [x.siteId, x.nodeId]));
     const page: StructurePage = {
       levels: s.levels,
@@ -102,14 +103,15 @@ export const structureRoutes = new Hono<AppEnv>()
         }))
         .sort((a, b) => a.name.localeCompare(b.name)),
       sites: siteRows.map((x) => ({ ...x, nodeId: siteNode.get(x.id) ?? null })),
-      managers: managerRows.map((m) => ({ ...m, nodeIds: s.managerNodes.filter((x) => x.userId === m.userId).map((x) => x.nodeId) })),
-      canEdit: can(u.role, "team") && scope === "all",
-      canMoveWall: can(u.role, "team") && scope === "all" && seesAllDivisions(u.role),
-      isAccountManager: u.role === "account_manager",
+      managers: managerRows.map(({ roleId, ...m }) => ({ ...m, roleName: label({ role: m.role, roleId }), nodeIds: s.managerNodes.filter((x) => x.userId === m.userId).map((x) => x.nodeId) })),
+      canEdit: allowed(u, "structure") && scope === "all",
+      canAssign: allowed(u, "team") && scope === "all",
+      canMoveWall: allowed(u, "structure") && scope === "all" && seesAllDivisions(u.role),
+      isAccountManager: allowed(u, "top_access"),
     };
     return c.json(page);
   })
-  .post("/levels", requireManager("team"), async (c) => {
+  .post("/levels", requireManager("structure"), async (c) => {
     const input = LevelInput.parse(await c.req.json());
     let id = "";
     const bad = await run(c, async () => (id = await addLevel(db(c.env.DB), c.var.user.orgId, input)));
@@ -118,7 +120,7 @@ export const structureRoutes = new Hono<AppEnv>()
     changed(c);
     return c.json({ id }, 201);
   })
-  .put("/levels/order", requireManager("team"), async (c) => {
+  .put("/levels/order", requireManager("structure"), async (c) => {
     const { levelIds } = LevelOrderInput.parse(await c.req.json());
     const bad = await run(c, () => reorderLevels(db(c.env.DB), c.var.user.orgId, levelIds));
     if (bad) return bad;
@@ -126,7 +128,7 @@ export const structureRoutes = new Hono<AppEnv>()
     changed(c);
     return c.json({ ok: true });
   })
-  .patch("/levels/:id", requireManager("team"), async (c) => {
+  .patch("/levels/:id", requireManager("structure"), async (c) => {
     const input = LevelPatch.parse(await c.req.json());
     const bad = await run(c, () => patchLevel(db(c.env.DB), c.var.user.orgId, c.req.param("id"), input));
     if (bad) return bad;
@@ -134,7 +136,7 @@ export const structureRoutes = new Hono<AppEnv>()
     changed(c);
     return c.json({ ok: true });
   })
-  .delete("/levels/:id", requireManager("team"), async (c) => {
+  .delete("/levels/:id", requireManager("structure"), async (c) => {
     const bad = await run(c, () => deleteLevel(db(c.env.DB), c.var.user.orgId, c.req.param("id")));
     if (bad) return bad;
     await ensureOrgChannels(db(c.env.DB), c.var.user.orgId);
@@ -142,7 +144,7 @@ export const structureRoutes = new Hono<AppEnv>()
     changed(c);
     return c.body(null, 204);
   })
-  .put("/wall", requireManager("team"), async (c) => {
+  .put("/wall", requireManager("structure"), async (c) => {
     if (!seesAllDivisions(c.var.user.role)) return c.json({ error: "forbidden", message: "Only senior managers move the wall." }, 403);
     const { levelId } = WallInput.parse(await c.req.json());
     const d = db(c.env.DB);
@@ -155,7 +157,7 @@ export const structureRoutes = new Hono<AppEnv>()
     c.executionCtx.waitUntil(emitLive(c.env, c.var.user.orgId, { entity: "chat", id: "channels", op: "update" }));
     return c.json({ ok: true });
   })
-  .post("/nodes", requireManager("team"), async (c) => {
+  .post("/nodes", requireManager("structure"), async (c) => {
     const input = NodeInput.parse(await c.req.json());
     const d = db(c.env.DB);
     let id = "";
@@ -166,7 +168,7 @@ export const structureRoutes = new Hono<AppEnv>()
     changed(c);
     return c.json({ id }, 201);
   })
-  .patch("/nodes/:id", requireManager("team"), async (c) => {
+  .patch("/nodes/:id", requireManager("structure"), async (c) => {
     const input = NodePatch.parse(await c.req.json());
     const d = db(c.env.DB);
     const bad = await run(c, () => patchNode(d, c.var.user.orgId, c.req.param("id"), input));
@@ -176,7 +178,7 @@ export const structureRoutes = new Hono<AppEnv>()
     changed(c);
     return c.json({ ok: true });
   })
-  .delete("/nodes/:id", requireManager("team"), async (c) => {
+  .delete("/nodes/:id", requireManager("structure"), async (c) => {
     const d = db(c.env.DB);
     const bad = await run(c, () => deleteNode(d, c.var.user.orgId, c.req.param("id")));
     if (bad) return bad;
@@ -185,7 +187,7 @@ export const structureRoutes = new Hono<AppEnv>()
     changed(c);
     return c.body(null, 204);
   })
-  .put("/sites/:id", requireManager("team"), async (c) => {
+  .put("/sites/:id", requireManager("structure"), async (c) => {
     const { nodeId } = SiteNodeInput.parse(await c.req.json());
     const bad = await run(c, () => setSiteNodes(db(c.env.DB), c.var.user.orgId, [c.req.param("id")], nodeId));
     if (bad) return bad;
@@ -202,7 +204,7 @@ export const structureRoutes = new Hono<AppEnv>()
       .where(and(eq(users.id, c.req.param("userId")), eq(users.orgId, me.orgId), isNull(users.removedAt)))
       .get();
     if (!who || !(MANAGER_ROLES as readonly string[]).includes(who.role)) return c.json({ error: "not_found" }, 404);
-    if (who.role === "senior_chief" && me.role !== "account_manager") return c.json({ error: "forbidden", message: "Only the Senior Account Manager assigns Senior Chief Scribes." }, 403);
+    if (who.role === "senior_chief" && !allowed(me, "top_access")) return c.json({ error: "forbidden", message: "Only someone with top access assigns senior managers." }, 403);
     if (who.role === "account_manager") return c.json({ error: "invalid", message: "Senior Account Managers see everything, so they aren't assigned groups." }, 400);
     const { nodeIds } = ManagerNodesInput.parse(await c.req.json());
     const bad = await run(c, () => setManagerNodes(d, me.orgId, who.id, nodeIds));
