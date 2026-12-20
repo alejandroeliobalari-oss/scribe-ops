@@ -28,7 +28,7 @@ async function call(who: keyof typeof WHO, method: string, path: string, body?: 
   const text = await res.text();
   return { status: res.status, text, json: text && (text.startsWith("{") || text.startsWith("[")) ? JSON.parse(text) : null };
 }
-const today = dateIn(new Date());
+const today = dateIn(new Date(), "America/New_York");
 /** Noon UTC `n` days from today: the same local day in Miami. */
 const at = (n: number, h = 14) => `${addDays(today, n)}T${String(h).padStart(2, "0")}:00:00.000Z`;
 const lastMonth = previousMonth(today);
@@ -206,7 +206,7 @@ describe("monthly client email (CLI2)", () => {
     // UM already has last month's email; JH gets one, sent without review.
     expect(await runClientMonthlyEmails(env, second)).toBe(1);
     const jh = (await call("am", "GET", "/client-tools/clients/cli_jh/email")).json;
-    expect(jh.emails[0]).toMatchObject({ month: previousMonth(dateIn(second)), status: "sent", sentBy: "Sent automatically" });
+    expect(jh.emails[0]).toMatchObject({ month: previousMonth(dateIn(second, "America/New_York")), status: "sent", sentBy: "Sent automatically" });
     expect(await runClientMonthlyEmails(env, second)).toBe(0);
   });
 

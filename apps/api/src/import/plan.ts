@@ -23,10 +23,11 @@ import { TableImportInput as Input } from "@scribe-ops/shared";
 import type { BatchItem } from "drizzle-orm/batch";
 import { db, newId, nowIso, schema, type DB } from "../db/client";
 import { matchName, readEmployees, readShifts } from "./read";
+import { orgZone } from "../org-zone";
 
 const { scribes, sites, providers, providerSites, siteTrainings, shifts, requirementTypes, scribeRequirements } = schema;
 
-type Parsed = ReturnType<typeof Input.parse>;
+type Parsed = ReturnType<typeof Input.parse> & { timezone: string };
 
 interface SiteRef { id: string; name: string; timezone: string; isNew?: boolean }
 interface ProviderRef { id: string; name: string; isNew?: boolean }
@@ -74,7 +75,9 @@ function siteResolver(orgId: string, existing: SiteRef[], input: Parsed, writes:
 }
 
 export async function planImport(d: DB, orgId: string, raw: RawInput, today: string): Promise<PlanResult> {
-  const input = Input.parse(raw);
+  const parsed = Input.parse(raw);
+  // New Sites take the zone picked on the import page, or the company's (docs/adr/0068).
+  const input: Parsed = { ...parsed, timezone: parsed.timezone ?? (await orgZone(d, orgId)) };
   const writes: Writes = { sites: [], providers: [], providerSites: [], scribes: [], scribeUpdates: [], trainings: [], shifts: [], credentials: [] };
   const siteRows = await d.select({ id: sites.id, name: sites.name, timezone: sites.timezone }).from(sites).where(eq(sites.orgId, orgId));
   const newSites: SiteRef[] = [];

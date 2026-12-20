@@ -5,7 +5,6 @@
  * (apps/api/src/manager-ai/task-age.ts); the 48-hour reminder is the stale nudge (AI1).
  */
 
-import { ORG_TIMEZONE } from "./org-today";
 import { zonedTimeToUtc } from "./schedule";
 
 export const TASK_WARN_HOURS = 24;
@@ -56,7 +55,7 @@ export const DEADLINE_SOON_HOURS = 2;
 export const DEADLINE_MORNING_HOUR = 8;
 
 /** The deadline instant (ms): dueDate at dueTime, or the end of dueDate, in `timeZone`. */
-export function taskDeadline(dueDate: string, dueTime: string | null | undefined, timeZone = ORG_TIMEZONE): number {
+export function taskDeadline(dueDate: string, dueTime: string | null | undefined, timeZone: string): number {
   if (dueTime) return Date.parse(zonedTimeToUtc(dueDate, dueTime, timeZone));
   return Date.parse(zonedTimeToUtc(dueDate, "23:59", timeZone)) + 59_999;
 }
@@ -76,8 +75,8 @@ const dayDiff = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z
  * The deadline chip: "Overdue 3 h", "Overdue 2 days", "Due today", "Due 3:00 PM · in 2 h",
  * "Due tomorrow 9:00 AM", "Due Friday", "Due Dec 30". `today` is the org's date.
  */
-export function deadlineChip(dueDate: string, dueTime: string | null | undefined, now: Date, today: string): { label: string; level: DeadlineLevel } {
-  const at = taskDeadline(dueDate, dueTime);
+export function deadlineChip(dueDate: string, dueTime: string | null | undefined, now: Date, today: string, timeZone: string): { label: string; level: DeadlineLevel } {
+  const at = taskDeadline(dueDate, dueTime, timeZone);
   const left = at - now.getTime();
   const time = dueTime ? ` ${clock12(dueTime)}` : "";
   if (left < 0) {
@@ -101,8 +100,8 @@ export function deadlineChip(dueDate: string, dueTime: string | null | undefined
  * 8 AM on the day of a date-only one), 2 = overdue (within a day of passing; older ones were
  * missed and aren't sent late), 0 = none. `orgHourNow` is the hour in the org's time zone.
  */
-export function deadlineReminder(dueDate: string, dueTime: string | null | undefined, now: Date, today: string, orgHourNow: number): 0 | 1 | 2 {
-  const left = taskDeadline(dueDate, dueTime) - now.getTime();
+export function deadlineReminder(dueDate: string, dueTime: string | null | undefined, now: Date, today: string, orgHourNow: number, timeZone: string): 0 | 1 | 2 {
+  const left = taskDeadline(dueDate, dueTime, timeZone) - now.getTime();
   if (left < 0) return -left <= 24 * 3_600_000 ? 2 : 0;
   if (dueTime) return left <= DEADLINE_SOON_HOURS * 3_600_000 ? 1 : 0;
   return dueDate === today && orgHourNow >= DEADLINE_MORNING_HOUR ? 1 : 0;

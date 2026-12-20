@@ -14,6 +14,7 @@ import { emitLive } from "../live/hub";
 import { fanOut } from "./channels";
 import { daysOffOf } from "../chief-ops/backup";
 import { onCallForShift } from "../chief-ops/on-call";
+import { orgZone } from "../org-zone";
 
 export type Recipients =
   /** Everyone in the org with one of these roles (managers). */
@@ -86,8 +87,9 @@ export async function recipients(env: Bindings, orgId: string, to: Recipients): 
  * notification too. Scribes never delegate, so this only adds rows for managers.
  */
 export async function withCovers(env: Bindings, orgId: string, userIds: string[]): Promise<string[]> {
+  const zone = await orgZone(db(env.DB), orgId);
   if (!userIds.length) return userIds;
-  const today = dateIn(new Date());
+  const today = dateIn(new Date(), zone);
   const d = db(env.DB);
   // D1 caps bound parameters per statement: ask in chunks. One query per chunk for both kinds of
   // cover: dated delegations, and each person's named backup (SEN5, docs/adr/0047), which only

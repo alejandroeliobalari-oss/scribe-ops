@@ -8,6 +8,7 @@ import type { DepartingScribe, Departures } from "@scribe-ops/shared";
 import { db, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { addDays, dateIn, daysBetween } from "./util";
+import { orgZone } from "../org-zone";
 
 export type { DepartingScribe, Departures };
 
@@ -58,8 +59,9 @@ export function buildDepartures(
 }
 
 export async function getDepartures(env: Bindings, orgId: string, days: number, now = new Date()): Promise<Departures> {
+  const zone = await orgZone(db(env.DB), orgId);
   const d = db(env.DB);
-  const asOf = dateIn(now);
+  const asOf = dateIn(now, zone);
   const sc = schema.scribes;
   const scribes = await d
     .select({ id: sc.id, name: sc.name, lastDayAvailable: sc.lastDayAvailable, ldaConfirmedAt: sc.ldaConfirmedAt })

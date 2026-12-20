@@ -5,6 +5,7 @@ import { dateIn } from "../assistant/util";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import type { Context, MiddlewareHandler } from "hono";
 import { db, schema } from "../db/client";
+import { orgZone } from "../org-zone";
 import { ROLES, allowed, isManager, isOutsideLogin, seesAllDivisions, type Permission } from "@scribe-ops/shared";
 import { builtinRole, customRole, roleFromRows, roleJoins, type ResolvedRole } from "../roles/service";
 import type { AppEnv, SessionUser } from "../env";
@@ -191,7 +192,7 @@ async function assignedClients(d: ReturnType<typeof db>, role: SessionUser["role
  */
 async function withCover(c: Context<AppEnv>, u: SessionUser): Promise<SessionUser> {
   if (!isManager(u.role)) return u;
-  const today = dateIn(new Date());
+  const today = dateIn(new Date(), await orgZone(db(c.env.DB), u.orgId));
   const rows = await db(c.env.DB)
     .select({ fromUserId: schema.delegations.fromUserId, name: schema.users.name })
     .from(schema.delegations)

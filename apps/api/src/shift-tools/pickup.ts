@@ -27,6 +27,7 @@ import { pickupProblem, recordClaim } from "../coverage/pickup-rules";
 import { dateIn } from "../assistant/util";
 import { published } from "../shifts/published";
 import { holdBlocks } from "./waitlist";
+import { orgZone } from "../org-zone";
 
 const { shifts, shiftRequests: reqs, scribes } = schema;
 
@@ -54,13 +55,14 @@ function ruleProblem(warnings: ShiftWarning[]): TakeError | null {
 
 /** Why a Scribe can't pick up shifts right now (In Training, On Probation, inactive), or null. */
 export async function blockOf(env: Bindings, orgId: string, scribeId: string) {
+  const zone = await orgZone(db(env.DB), orgId);
   const s = await db(env.DB)
     .select({ active: scribes.active, soloFrom: scribes.soloFrom, onProbation: scribes.onProbation })
     .from(scribes)
     .where(and(eq(scribes.id, scribeId), eq(scribes.orgId, orgId)))
     .get();
   if (!s) return { block: "inactive" as const, soloFrom: null };
-  return { block: pickupBlock(s, dateIn(new Date())), soloFrom: s.soloFrom };
+  return { block: pickupBlock(s, dateIn(new Date(), zone)), soloFrom: s.soloFrom };
 }
 
 /** Overlaps with my other Shifts for a Partial Pickup's part only (the rest of the Shift isn't mine). */

@@ -6,11 +6,9 @@ import { useMemo, useState } from "react";
 import { AlertTriangle, Check, ChevronLeft, ChevronRight, Clock, MapPin, X } from "lucide-react";
 import {
   ATTENDANCE_STATUS_LABELS,
-  ORG_TIMEZONE,
   HOURS_SOURCE_LABELS,
   TIMESHEET_COLUMNS,
   addDaysIso,
-  orgToday,
   reconcile,
   timesheetRows,
   zonedInstant,
@@ -43,6 +41,7 @@ import { ApiError } from "@/lib/api";
 import { RunningLateList } from "@/features/open-shifts/shift-tools";
 import { PayPeriodCloseView, PointsView } from "@/features/payroll/attendance-tabs";
 import { post, useAct, useAttendance, useAttendanceSettings, useFreeClocks, useOvertime, useReliability, useTimesheet } from "@/features/attendance/api";
+import { orgToday, orgZone } from "@/lib/org-zone";
 
 const STATE_VARIANT: Record<AttendanceRow["state"], "success" | "secondary" | "info" | "outline"> = {
   present: "success",
@@ -56,11 +55,11 @@ const STATE_VARIANT: Record<AttendanceRow["state"], "success" | "secondary" | "i
 /** Attendance states that have a status color (TOK11). */
 const STATUS_OF: Partial<Record<AttendanceRow["state"], Status>> = { late: "late", no_show: "callout", missing: "open", present: "done", excused: "cancelled" };
 
-// Critique R8 / TDY3: the day is Eastern (the org's day), like Today and the Calendar, not this
+// Critique R8 / TDY3: the day is the company's (its own zone, docs/adr/0068), like Today and the Calendar, not this
 // device's. On a device in another zone, the device's midnight pulled in yesterday's late shifts
-// as "Not in" while Today, using Eastern, said nobody was missing.
+// as "Not in" while Today, using the company zone, said nobody was missing.
 const todayIso = () => orgToday();
-const dayStart = (date: string) => zonedInstant(date, 0, ORG_TIMEZONE).toISOString();
+const dayStart = (date: string) => zonedInstant(date, 0, orgZone()).toISOString();
 const errText = (e: unknown) => ((e instanceof ApiError ? (e.body as { message?: string } | null)?.message : null) ?? "That didn't work. Check your connection and try again.");
 
 const TABS = ["today", "timesheet", "review", "reliability", "close", "points", "overtime"] as const;

@@ -3,12 +3,13 @@
  * regular schedules that end soon (SCH15). Owned by workstream 3: Calendar and scheduling.
  */
 import { and, eq, gte, inArray, isNotNull, isNull, lte, or } from "drizzle-orm";
-import { PATTERN_EXPIRY_NOTICE_DAYS, addDays, describeRepeat, shortDay } from "@scribe-ops/shared";
-import { db, schema } from "../db/client";
+import { DEFAULT_TIMEZONE, PATTERN_EXPIRY_NOTICE_DAYS, addDays, describeRepeat, shortDay } from "@scribe-ops/shared";
+import { db, schema, type DB } from "../db/client";
 import type { Bindings } from "../env";
 import { dateIn } from "../assistant/util";
 import { notify } from "../notifications/notify";
 import { generateAll } from "./generate";
+import { orgsWithZones } from "../org-zone";
 
 export async function runGeneratorCron(env: Bindings, now = new Date()): Promise<void> {
   await generateAll(db(env.DB), undefined, now);
@@ -23,18 +24,35 @@ export const PROVIDER_ENDING_NOTICE_DAYS = 14;
  * Provider end dates (PRO5, docs/adr/0025): the regular Scribes of a Provider whose last day is
  * within 14 days get one notice. One query for every org, one notify per Provider; deduped.
  */
+/** Each company's today, from one read of every company's zone. */
+async function todayByOrg(d: DB, now: Date): Promise<(orgId: string) => string> {
+  const zones = new Map((await orgsWithZones(d)).map((o) => [o.id, o.tz]));
+  return (orgId) => dateIn(now, zones.get(orgId) ?? DEFAULT_TIMEZONE);
+}
+
+/** A date window that holds "today .. today + days" for every zone (UTC date ± 1 day). */
+function widened(now: Date, days: number): { from: string; to: string } {
+  const utc = now.toISOString().slice(0, 10);
+  return { from: addDays(utc, -1), to: addDays(utc, days + 1) };
+}
+
 export async function tellScribesProviderEnding(env: Bindings, now = new Date()): Promise<number> {
   const d = db(env.DB);
-  const today = dateIn(now);
+  // One query for every company over a window a day wider each side, then each row is checked
+  // against its own company's today (docs/adr/0068).
+  const todayOf = await todayByOrg(d, now);
+  const { from, to } = widened(now, PROVIDER_ENDING_NOTICE_DAYS);
   const p = schema.weeklyPatterns;
   const pr = schema.providers;
   const rows = await d
-    .select({ orgId: pr.orgId, providerId: pr.id, provider: pr.name, endDate: pr.endDate, scribeId: p.scribeId })
+    .select({ orgId: pr.orgId, providerId: pr.id, provider: pr.name, endDate: pr.endDate, scribeId: p.scribeId, validUntil: p.validUntil })
     .from(pr)
     .innerJoin(p, eq(p.providerId, pr.id))
-    .where(and(gte(pr.endDate, today), lte(pr.endDate, addDays(today, PROVIDER_ENDING_NOTICE_DAYS)), isNotNull(p.scribeId), or(isNull(p.validUntil), gte(p.validUntil, today))));
+    .where(and(gte(pr.endDate, from), lte(pr.endDate, to), isNotNull(p.scribeId), or(isNull(p.validUntil), gte(p.validUntil, from))));
   const byProvider = new Map<string, { orgId: string; provider: string; endDate: string; scribeIds: Set<string> }>();
   for (const r of rows) {
+    const today = todayOf(r.orgId);
+    if (r.endDate! < today || r.endDate! > addDays(today, PROVIDER_ENDING_NOTICE_DAYS) || (r.validUntil && r.validUntil < today)) continue;
     const g = byProvider.get(r.providerId) ?? { orgId: r.orgId, provider: r.provider, endDate: r.endDate!, scribeIds: new Set<string>() };
     g.scribeIds.add(r.scribeId!);
     byProvider.set(r.providerId, g);
@@ -60,7 +78,8 @@ export async function tellScribesProviderEnding(env: Bindings, now = new Date())
  */
 export async function remindEndingPatterns(env: Bindings, now = new Date()): Promise<number> {
   const d = db(env.DB);
-  const today = dateIn(now);
+  const todayOf = await todayByOrg(d, now);
+  const { from, to } = widened(now, PATTERN_EXPIRY_NOTICE_DAYS);
   const p = schema.weeklyPatterns;
   const ending = await d
     .select({
@@ -78,9 +97,11 @@ export async function remindEndingPatterns(env: Bindings, now = new Date()): Pro
     .from(p)
     .innerJoin(schema.providers, eq(schema.providers.id, p.providerId))
     .innerJoin(schema.sites, eq(schema.sites.id, p.siteId))
-    .where(and(gte(p.validUntil, today), lte(p.validUntil, addDays(today, PATTERN_EXPIRY_NOTICE_DAYS))));
+    .where(and(gte(p.validUntil, from), lte(p.validUntil, to)));
   let sent = 0;
   for (const row of ending) {
+    const today = todayOf(row.orgId);
+    if (!row.validUntil || row.validUntil < today || row.validUntil > addDays(today, PATTERN_EXPIRY_NOTICE_DAYS)) continue;
     const seniors = await d
       .select({ id: schema.users.id })
       .from(schema.users)

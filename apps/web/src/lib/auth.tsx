@@ -2,6 +2,7 @@ import { createContext, useContext, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Me, Permission } from "@scribe-ops/shared";
 import { API_URL, ApiError, get } from "./api";
+import { setOrgZone } from "./org-zone";
 
 /**
  * index.html starts the first "who am I" request before the app's code has loaded. Use that
@@ -42,6 +43,8 @@ export function useMeQuery() {
 }
 
 export function MeProvider({ me, children }: { me: Me; children: ReactNode }) {
+  // Before children render, so every date helper uses the company's zone (docs/adr/0068).
+  setOrgZone(me.orgTimezone);
   return <MeContext.Provider value={me}>{children}</MeContext.Provider>;
 }
 
@@ -50,6 +53,11 @@ export function useMe(): Me {
   const me = useContext(MeContext);
   if (!me) throw new Error("useMe outside MeProvider");
   return me;
+}
+
+/** The company's time zone, for components that show or depend on it. */
+export function useOrgZone(): string {
+  return useMe().orgTimezone;
 }
 
 /** Whether the signed-in manager has a permission (packages/shared/src/access.ts). The API enforces it too. */

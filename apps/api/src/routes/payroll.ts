@@ -33,6 +33,7 @@ import {
   signOff,
 } from "../payroll/service";
 import type { AppEnv } from "../env";
+import { todayOf } from "../org-zone";
 
 const isoDate = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -48,7 +49,7 @@ export const payrollRoutes = new Hono<AppEnv>()
 
   // ---- Pay holidays (TIM4) ----------------------------------------------------
   .get("/holidays", async (c) => {
-    const year = Number(c.req.query("year")) || Number(dateIn(new Date()).slice(0, 4));
+    const year = Number(c.req.query("year")) || Number((await todayOf(c)).slice(0, 4));
     return c.json(await listPayHolidays(db(c.env.DB), c.var.user.orgId, `${year}-01-01`, `${year + 1}-12-31`));
   })
   .post("/holidays", requireManager("settings"), async (c) => {
@@ -75,13 +76,13 @@ export const payrollRoutes = new Hono<AppEnv>()
     const d = db(c.env.DB);
     const policy = await getAttendancePolicy(d, c.var.user.orgId);
     if (!policy.pointsEnabled) return c.json({ enabled: false, policy, scribes: [] });
-    return c.json({ enabled: true, policy, scribes: await pointsBoard(d, c.var.user.orgId, dateIn(new Date()), policy) });
+    return c.json({ enabled: true, policy, scribes: await pointsBoard(d, c.var.user.orgId, (await todayOf(c)), policy) });
   })
 
   // ---- Pay period close checklist (TIM3) ----------------------------------------
   .get("/close", async (c) => {
     const date = c.req.query("date");
-    const day = date && isoDate.test(date) ? date : dateIn(new Date());
+    const day = date && isoDate.test(date) ? date : (await todayOf(c));
     const d = db(c.env.DB);
     const u = c.var.user;
     const chief = u.divisionIds !== null;

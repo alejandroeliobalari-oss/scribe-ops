@@ -11,6 +11,7 @@ import { db, newId, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { emitLive } from "../live/hub";
 import { readShiftRequests, type AssignedShiftRef, type DatedShiftRef, type WhatsAppContext } from "./read";
+import { orgZone } from "../org-zone";
 
 const HORIZON_DAYS = 60;
 
@@ -22,6 +23,7 @@ export interface WhatsAppResult {
 }
 
 async function loadContext(env: Bindings, orgId: string, now: Date, fromScribeId?: string | null): Promise<WhatsAppContext> {
+  const zone = await orgZone(db(env.DB), orgId);
   const d = db(env.DB);
   const sh = schema.shifts;
   const scribes = await d
@@ -51,9 +53,9 @@ async function loadContext(env: Bindings, orgId: string, now: Date, fromScribeId
     )
     .orderBy(sh.startsAt)
     .limit(200);
-  const ref = (r: (typeof rows)[number]): DatedShiftRef => ({ id: r.id, label: shiftLabel(r), date: dateIn(new Date(r.startsAt), r.timezone || undefined) });
+  const ref = (r: (typeof rows)[number]): DatedShiftRef => ({ id: r.id, label: shiftLabel(r), date: dateIn(new Date(r.startsAt), r.timezone) });
   return {
-    today: dateIn(now),
+    today: dateIn(now, zone),
     scribes,
     openShifts: rows.filter((r) => r.status === "open").slice(0, 40).map(ref),
     assignedShifts: rows

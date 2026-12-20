@@ -9,6 +9,7 @@ import type { Bindings } from "../env";
 import { dateIn } from "../assistant/util";
 import { notify } from "../notifications/notify";
 import { runCleanup } from "./service";
+import { orgZone } from "../org-zone";
 
 const HOUR_MS = 3_600_000;
 
@@ -45,10 +46,10 @@ export async function runTalentHourly(env: Bindings, now = new Date()): Promise<
 
 /** Daily: coaching follow-ups due today or overdue go to their owner (PEO8); departed data cleanup (ADM6). */
 export async function runTalentDaily(env: Bindings, now = new Date()): Promise<void> {
-  const today = dateIn(now);
   const d = db(env.DB);
   const g = schema.coachingGoals;
   for (const orgId of await orgIds(env)) {
+    const today = dateIn(now, await orgZone(d, orgId));
     const due = await d
       .select({ id: g.id, goal: g.goal, owner: g.ownerUserId, followUpOn: g.followUpOn, scribe: schema.scribes.name })
       .from(g)

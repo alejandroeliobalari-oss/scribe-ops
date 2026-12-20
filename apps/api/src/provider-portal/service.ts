@@ -22,12 +22,13 @@ import {
 } from "@scribe-ops/shared";
 import { db, newId, nowIso, schema, type DB } from "../db/client";
 import type { Bindings } from "../env";
-import { ORG_TIMEZONE, addDays, dateIn } from "../assistant/util";
+import { addDays, dateIn } from "../assistant/util";
 import { notify } from "../notifications/notify";
 import { deliver } from "../email/outbox";
 import { newToken, sha256Hex } from "../auth/session";
 import { raiseClientConcern } from "../client-success/service";
 import { loadScribes, type LinkedProvider } from "./load";
+import { orgZone } from "../org-zone";
 
 const { users, providers, providerLogins, providerRequests, tasks, managerDivisions, divisions, shifts, sites, signInLinks, kudos, sessions } = schema;
 
@@ -58,6 +59,7 @@ async function chiefsOf(d: DB, orgId: string, divisionId: string | null): Promis
 
 /** Lines about the Provider's Shifts on those days, for an "I'm off" Task. */
 async function shiftsOnDays(d: DB, orgId: string, providerId: string, from: string, to: string): Promise<string[]> {
+  const zone = await orgZone(d, orgId);
   const rows = await d
     .select({ id: shifts.id, startsAt: shifts.startsAt, status: shifts.status, tz: sites.timezone, site: sites.name })
     .from(shifts)
@@ -75,10 +77,10 @@ async function shiftsOnDays(d: DB, orgId: string, providerId: string, from: stri
     .limit(60);
   return rows
     .filter((r) => {
-      const day = dateIn(new Date(r.startsAt), r.tz || ORG_TIMEZONE);
+      const day = dateIn(new Date(r.startsAt), r.tz || zone);
       return day >= from && day <= to && r.status !== "cancelled";
     })
-    .map((r) => `- ${fmtDate(dateIn(new Date(r.startsAt), r.tz || ORG_TIMEZONE))} at ${r.site}`);
+    .map((r) => `- ${fmtDate(dateIn(new Date(r.startsAt), r.tz || zone))} at ${r.site}`);
 }
 
 interface Sender {
@@ -89,7 +91,7 @@ interface Sender {
 
 export async function addRequest(env: Bindings, who: Sender, provider: LinkedProvider, input: ProviderRequestInput, now = new Date()): Promise<string> {
   const d = db(env.DB);
-  const today = dateIn(now);
+  const today = dateIn(now, await orgZone(d, who.orgId));
   const label = providerItemLabel(input.kind);
   const dates = when(input.fromDate, input.toDate);
   const chiefs = await chiefsOf(d, who.orgId, provider.divisionId);
@@ -142,7 +144,7 @@ export async function addRequest(env: Bindings, who: Sender, provider: LinkedPro
 
 export async function addFeedback(env: Bindings, who: Sender, provider: LinkedProvider, input: ProviderFeedbackInput, now = new Date()): Promise<string> {
   const d = db(env.DB);
-  const today = dateIn(now);
+  const today = dateIn(now, await orgZone(d, who.orgId));
   const id = newId("prq");
   let concernId: string | null = null;
   let kudosId: string | null = null;

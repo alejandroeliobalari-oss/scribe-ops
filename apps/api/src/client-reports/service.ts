@@ -19,7 +19,7 @@ import {
 import { db, newId, nowIso, schema, type DB } from "../db/client";
 import { addNode, deleteNode, ensureStructure, patchNode, setSiteNodes } from "../structure/service";
 import type { Bindings } from "../env";
-import { ORG_TIMEZONE, addDays, dateIn } from "../assistant/util";
+import { addDays, dateIn } from "../assistant/util";
 import { localDay, orgOffsetMinutes } from "../metrics/reports";
 import { deliver } from "../email/outbox";
 import { getReportSettings } from "../metrics/settings";
@@ -29,6 +29,7 @@ import { updateIds } from "../shifts/publishing";
 import { GoogleApiError, GoogleNotConnectedError, googleFetch } from "../google/token";
 import { exportToSheets } from "../export/sheets";
 import { commitmentStatuses, runReport, type Scope } from "./load";
+import { orgZone } from "../org-zone";
 
 const { clients, clientSites, sites, shifts, providers, scribes, scribeIntros, savedReports, liveSheetReports } = schema;
 
@@ -83,8 +84,9 @@ export async function deleteClient(d: DB, orgId: string, clientId: string): Prom
 // New site checklist (PRO6).
 
 export async function siteChecklists(d: DB, orgId: string, now = new Date()): Promise<SiteChecklistView[]> {
-  const off = orgOffsetMinutes(ORG_TIMEZONE, now);
-  const today = dateIn(now);
+  const zone = await orgZone(d, orgId);
+  const off = orgOffsetMinutes(zone, now);
+  const today = dateIn(now, zone);
   const [rows, firsts, contacts] = await Promise.all([
     d.select({ id: sites.id, name: sites.name, checklist: sites.checklist, parking: sites.parking, clinicContact: sites.clinicContact }).from(sites).where(eq(sites.orgId, orgId)).orderBy(asc(sites.name)),
     d
@@ -104,10 +106,11 @@ export async function siteChecklists(d: DB, orgId: string, now = new Date()): Pr
 }
 
 export async function tickSiteChecklist(d: DB, orgId: string, siteId: string, key: string, done: boolean, now = new Date()): Promise<boolean> {
+  const zone = await orgZone(d, orgId);
   const s = await d.select({ checklist: sites.checklist }).from(sites).where(and(eq(sites.id, siteId), eq(sites.orgId, orgId))).get();
   if (!s) return false;
   const next = { ...(s.checklist ?? {}) };
-  if (done) next[key] = dateIn(now);
+  if (done) next[key] = dateIn(now, zone);
   else delete next[key];
   await d.update(sites).set({ checklist: next }).where(and(eq(sites.id, siteId), eq(sites.orgId, orgId)));
   return true;
@@ -138,9 +141,10 @@ interface IntroCandidate {
  * comes before any Shift they've worked with them. One intro per Provider and Scribe, ever.
  */
 export async function introCandidates(d: DB, orgId: string, opts: { providerId?: string; scope?: Scope } = {}, now = new Date()): Promise<IntroCandidate[]> {
-  const today = dateIn(now);
+  const zone = await orgZone(d, orgId);
+  const today = dateIn(now, zone);
   const nowStr = now.toISOString();
-  const off = orgOffsetMinutes(ORG_TIMEZONE, now);
+  const off = orgOffsetMinutes(zone, now);
   const pats = await d
     .select({
       id: schema.weeklyPatterns.id,
@@ -231,7 +235,8 @@ export async function sendIntro(env: Bindings, orgId: string, c: IntroCandidate,
 }
 
 export async function providerIntros(d: DB, orgId: string, providerId: string, now = new Date()): Promise<ScribeIntroView[]> {
-  const today = dateIn(now);
+  const zone = await orgZone(d, orgId);
+  const today = dateIn(now, zone);
   const [done, upcoming, p] = await Promise.all([
     d
       .select({ scribeId: scribeIntros.scribeId, scribeName: scribes.name, firstShift: scribeIntros.firstShift, status: scribeIntros.status, sentAt: scribeIntros.sentAt, createdAt: scribeIntros.createdAt })
@@ -352,8 +357,8 @@ async function managersOfProvider(env: Bindings, orgId: string, providerId: stri
 
 export async function runClientReportsDaily(env: Bindings, now = new Date()): Promise<void> {
   const d = db(env.DB);
-  const today = dateIn(now);
   for (const { id: orgId } of await d.select({ id: schema.orgs.id }).from(schema.orgs)) {
+    const today = dateIn(now, await orgZone(d, orgId));
     // Coverage commitments tracking below target: at most one alert a week per commitment.
     const week = Math.ceil(Number(today.slice(8, 10)) / 7);
     for (const c of (await commitmentStatuses(d, orgId, "all", now)).filter((x) => x.state === "at_risk").slice(0, 20)) {

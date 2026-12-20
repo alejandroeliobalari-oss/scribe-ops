@@ -12,7 +12,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CalendarOff, CalendarPlus, Check, ChevronDown, ChevronRight, Plus, StickyNote } from "lucide-react";
 import type { ClosureView, ShiftView } from "@scribe-ops/shared";
-import { addDays, closureCovers, describeClosure, localTime, ORG_TIMEZONE } from "@scribe-ops/shared";
+import { addDays, closureCovers, describeClosure, localTime } from "@scribe-ops/shared";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Menu, MenuItem } from "@/components/ui/menu";
@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { formatDay, formatRange, shiftDate, todayLocal } from "./lib";
 import { StatusBadge } from "./parts";
 import { DRAFT_HATCH, DRAG_TYPE, ShiftChip, shiftDetails, type ShiftActions } from "./chip";
+import { orgZone } from "@/lib/org-zone";
 
 export { shiftLabel, type ShiftActions } from "./chip";
 
@@ -506,7 +507,7 @@ const roundHours = (h: number) => Math.round(h * 10) / 10;
 
 /** Fraction of today gone, for the now line in today's column (CLV10). */
 function dayFraction(nowMs: number) {
-  const [h, m] = localTime(new Date(nowMs), ORG_TIMEZONE).split(":").map(Number) as [number, number];
+  const [h, m] = localTime(new Date(nowMs), orgZone()).split(":").map(Number) as [number, number];
   return (h * 60 + m) / (24 * 60);
 }
 

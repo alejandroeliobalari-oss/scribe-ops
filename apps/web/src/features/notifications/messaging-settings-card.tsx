@@ -16,6 +16,7 @@ import { Switch } from "@/components/ui/switch";
 import { api, get } from "@/lib/api";
 import { SendTestButton } from "@/features/settings/kit";
 import { liveKey } from "@/lib/live";
+import { orgZoneShort } from "@/lib/org-zone";
 
 const hourLabel = (h: number) => new Date(2000, 0, 1, h).toLocaleTimeString("en-US", { hour: "numeric" });
 
@@ -90,7 +91,7 @@ export function MessagingSettingsCard() {
                   <NativeSelectOption key={h} value={String(h)}>{hourLabel(h)}</NativeSelectOption>
                 ))}
               </NativeSelect>
-              <span>Eastern</span>
+              <span>{orgZoneShort()}</span>
             </div>
           )}
         </Row>

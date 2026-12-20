@@ -1,10 +1,11 @@
 /** Calendar helpers. Owned by workstream: Shift calendar and weekly patterns. */
 import { patientInfoMessage } from "@/lib/patient-info";
 import { useQuery } from "@tanstack/react-query";
-import { addDays, CANCEL_REASON_LABELS, describeNotice, localDate, noticeOf, localTime, orgToday, zonedTimeToUtc, type CalendarLookups, type ShiftView, dateFormat } from "@scribe-ops/shared";
+import { addDays, CANCEL_REASON_LABELS, describeNotice, localDate, noticeOf, localTime, zonedTimeToUtc, type CalendarLookups, type ShiftView, dateFormat } from "@scribe-ops/shared";
 import { get } from "@/lib/api";
 import { liveKey } from "@/lib/live";
 import { formatTimeRange, getTimeStyle } from "@/lib/format";
+import { orgToday } from "@/lib/org-zone";
 
 export const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 /** Today in the organization's time zone: the same date Today and the portal use (TDY3). */

@@ -6,21 +6,21 @@ const at = (local: string) => new Date(`${local}-05:00`);
 
 describe("onCallDateAt", () => {
   it("is null in office hours on an office day", () => {
-    expect(onCallDateAt(at("2027-01-04T09:00:00"), S)).toBeNull();
-    expect(onCallDateAt(at("2027-01-04T16:59:00"), S)).toBeNull();
+    expect(onCallDateAt(at("2027-01-04T09:00:00"), S, "America/New_York")).toBeNull();
+    expect(onCallDateAt(at("2027-01-04T16:59:00"), S, "America/New_York")).toBeNull();
   });
   it("belongs to that evening after closing", () => {
-    expect(onCallDateAt(at("2027-01-04T17:00:00"), S)).toBe("2027-01-04");
-    expect(onCallDateAt(at("2027-01-04T23:30:00"), S)).toBe("2027-01-04");
+    expect(onCallDateAt(at("2027-01-04T17:00:00"), S, "America/New_York")).toBe("2027-01-04");
+    expect(onCallDateAt(at("2027-01-04T23:30:00"), S, "America/New_York")).toBe("2027-01-04");
   });
   it("belongs to the evening before, before opening", () => {
-    expect(onCallDateAt(at("2027-01-05T02:00:00"), S)).toBe("2027-01-04");
-    expect(onCallDateAt(at("2027-01-05T07:59:00"), S)).toBe("2027-01-04");
+    expect(onCallDateAt(at("2027-01-05T02:00:00"), S, "America/New_York")).toBe("2027-01-04");
+    expect(onCallDateAt(at("2027-01-05T07:59:00"), S, "America/New_York")).toBe("2027-01-04");
   });
   it("covers weekends all day", () => {
-    expect(onCallDateAt(at("2027-01-09T12:00:00"), S)).toBe("2027-01-09"); // Saturday noon
-    expect(onCallDateAt(at("2027-01-10T06:00:00"), S)).toBe("2027-01-09"); // Sunday 6 am: Saturday's night
-    expect(onCallDateAt(at("2027-01-10T10:00:00"), S)).toBe("2027-01-10"); // Sunday daytime
+    expect(onCallDateAt(at("2027-01-09T12:00:00"), S, "America/New_York")).toBe("2027-01-09"); // Saturday noon
+    expect(onCallDateAt(at("2027-01-10T06:00:00"), S, "America/New_York")).toBe("2027-01-09"); // Sunday 6 am: Saturday's night
+    expect(onCallDateAt(at("2027-01-10T10:00:00"), S, "America/New_York")).toBe("2027-01-10"); // Sunday daytime
   });
 });
 

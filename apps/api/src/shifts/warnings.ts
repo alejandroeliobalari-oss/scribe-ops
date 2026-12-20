@@ -19,11 +19,12 @@ import {
 } from "@scribe-ops/shared";
 import { db, schema, type DB } from "../db/client";
 import type { Bindings } from "../env";
-import { ORG_TIMEZONE } from "../assistant/util";
+
 import { shiftWhen } from "../activity/record";
 import { listClosures } from "./closures";
 import { orgFlagOn } from "../ops/flags";
 import { ruleWarningsFor } from "../shift-rules/service";
+import { orgZone } from "../org-zone";
 
 const { shifts, sites, providers, scribes, timeOffRequests: tor } = schema;
 const DAY_MS = 86_400_000;
@@ -77,6 +78,7 @@ export async function getScheduleSettings(d: DB, orgId: string): Promise<Schedul
 
 /** Shifts by id with their Site timezone, as WarningShifts. */
 async function loadShifts(d: DB, orgId: string, ids: string[]): Promise<Candidate[]> {
+  const zone = await orgZone(d, orgId);
   if (!ids.length) return [];
   const rows = await d
     .select({
@@ -100,7 +102,7 @@ async function loadShifts(d: DB, orgId: string, ids: string[]): Promise<Candidat
     id: r.id,
     startsAt: r.startsAt,
     endsAt: r.endsAt,
-    timezone: r.tz || ORG_TIMEZONE,
+    timezone: r.tz || zone,
     siteId: r.siteId,
     remote: r.remote,
     providerId: r.providerId,
@@ -129,6 +131,7 @@ export async function warningsForCandidates(
   scribeId: string,
   candidates: Candidate[],
 ): Promise<Map<string, ShiftWarning[]>> {
+  const zone = await orgZone(db(env.DB), orgId);
   const d = db(env.DB);
   const out = new Map<string, ShiftWarning[]>();
   if (!candidates.length) return out;
@@ -166,7 +169,7 @@ export async function warningsForCandidates(
       .where(and(eq(schema.recurringUnavailability.orgId, orgId), eq(schema.recurringUnavailability.scribeId, scribeId))),
   ]);
   const otherShifts = mine.map((s) => {
-    const timezone = s.tz || ORG_TIMEZONE;
+    const timezone = s.tz || zone;
     return { id: s.id, startsAt: s.startsAt, endsAt: s.endsAt, timezone, label: `${s.provider}, ${shiftWhen(s.startsAt, timezone)}`, siteId: s.siteId, siteName: s.siteName, remote: s.remote };
   });
   const divisionLimits = await divisionLimitsFor(env, orgId, candidates, limits);

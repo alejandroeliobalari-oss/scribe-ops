@@ -7,9 +7,10 @@ import { and, desc, eq, gte, inArray, isNotNull, lte, or, sql, type SQL } from "
 import { COVERAGE_RANGE, coverageWindow, effectiveNeeds, localDate, suggestIncentive, urgency, type CoverageBoard, type CoverageGap, type FilledShift } from "@scribe-ops/shared";
 import { db, newId, schema } from "../db/client";
 import type { Bindings } from "../env";
-import { ORG_TIMEZONE, addDays, dateIn } from "../assistant/util";
+import { addDays, dateIn } from "../assistant/util";
 import { loadRanker, type TargetShift } from "./facts";
 import { published } from "../shifts/published";
+import { orgZone } from "../org-zone";
 
 const { shifts, sites, providers, scribes, divisions, coverageLog, users } = schema;
 const DAY = 86_400_000;
@@ -86,7 +87,7 @@ export const toTarget = (g: GapRow): TargetShift => ({
   siteId: g.siteId,
   startsAt: g.startsAt,
   endsAt: g.endsAt,
-  timezone: g.siteTimezone || ORG_TIMEZONE,
+  timezone: g.siteTimezone,
   holderScribeId: g.status === "assigned" ? g.holder : null,
   remote: g.remote,
   needs: effectiveNeeds(g, { language: g.pLanguage, genderPreference: g.pGender }),
@@ -109,16 +110,17 @@ export async function buildBoard(
   scope: SQL | undefined,
   query: { days?: unknown; from?: unknown; to?: unknown } = {},
 ): Promise<CoverageBoard> {
+  const zone = await orgZone(db(env.DB), orgId);
   const d = db(env.DB);
   const now = Date.now();
-  const today = dateIn(new Date());
+  const today = dateIn(new Date(), zone);
   const { from, to, days } = coverageWindow(query, today);
   const range = days == null ? { from, to } : undefined;
   let fetched = await loadGapRows(env, orgId, scope, days ?? BOARD_DAYS, BOARD_LIMIT + 1, range);
   const truncated = fetched.length > BOARD_LIMIT;
   if (range) {
     fetched = fetched.filter((r) => {
-      const day = localDate(r.startsAt, r.siteTimezone || ORG_TIMEZONE);
+      const day = localDate(r.startsAt, r.siteTimezone || zone);
       return day >= from && day <= to;
     });
   }

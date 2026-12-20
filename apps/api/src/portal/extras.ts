@@ -48,7 +48,7 @@ import {
 import { db, newId, schema, type DB } from "../db/client";
 import { emitLive } from "../live/hub";
 import { newToken } from "../auth/session";
-import { dateIn, ORG_TIMEZONE } from "../assistant/util";
+import { dateIn} from "../assistant/util";
 import { setActivity } from "../activity/middleware";
 import { shiftLabel } from "../activity/record";
 import { getScheduleSettings } from "../shifts/warnings";
@@ -59,6 +59,7 @@ import type { AppEnv } from "../env";
 import { visibleScribeIds, visibleSiteIds } from "../clients/wall";
 import { approvedPoints } from "../leadership/preferences";
 import { published } from "../shifts/published";
+import { orgZone } from "../org-zone";
 
 const { scribes, shifts, sites, providers, preferenceDocuments: docs, kudos, recurringUnavailability: ru, timeOffRequests: tor, shiftRequests: reqs } = schema;
 type C = Context<AppEnv>;
@@ -93,6 +94,7 @@ async function profile(c: C, scribeId: string): Promise<PortalProfile | null> {
 
 /** My assigned Shifts whose Site-local date falls in [from, to]. */
 async function myShiftsBetween(d: DB, orgId: string, scribeId: string, from: string, to: string) {
+  const zone = await orgZone(d, orgId);
   const rows = await d
     .select({ id: shifts.id, startsAt: shifts.startsAt, endsAt: shifts.endsAt, tz: sites.timezone })
     .from(shifts)
@@ -108,7 +110,7 @@ async function myShiftsBetween(d: DB, orgId: string, scribeId: string, from: str
       ),
     );
   return rows.filter((r) => {
-    const day = zonedParts(r.startsAt, r.tz || ORG_TIMEZONE).date;
+    const day = zonedParts(r.startsAt, r.tz || zone).date;
     return day >= from && day <= to;
   });
 }
@@ -289,7 +291,8 @@ export const portalExtraRoutes = new Hono<AppEnv>()
     if (!scribeId) return notFound(c);
     const { orgId } = c.var.user;
     const d = db(c.env.DB);
-    const today = dateIn(new Date());
+    const zone = await orgZone(d, orgId);
+    const today = dateIn(new Date(), zone);
     const [rules, limits] = await Promise.all([getTimeOffRules(d, orgId), getScheduleSettings(d, orgId)]);
     const week = { start: sundayOf(today), end: addDays(sundayOf(today), 6) };
     const period = payPeriodOf(today, rules.payPeriodAnchor, rules.payPeriodDays);
@@ -301,7 +304,7 @@ export const portalExtraRoutes = new Hono<AppEnv>()
       round1(
         mine
           .filter((s) => {
-            const day = zonedParts(s.startsAt, s.tz || ORG_TIMEZONE).date;
+            const day = zonedParts(s.startsAt, s.tz || zone).date;
             return day >= a && day <= b && (!onlyWorked || Date.parse(s.endsAt) <= now);
           })
           .reduce((h, s) => h + hoursOf(s), 0),
@@ -319,9 +322,10 @@ export const portalExtraRoutes = new Hono<AppEnv>()
     if (!scribeId) return notFound(c);
     const { orgId } = c.var.user;
     const d = db(c.env.DB);
+    const zone = await orgZone(d, orgId);
     const s = await d.select({ soloFrom: scribes.soloFrom }).from(scribes).where(and(eq(scribes.id, scribeId), eq(scribes.orgId, orgId))).get();
     if (!s) return notFound(c);
-    const today = dateIn(new Date());
+    const today = dateIn(new Date(), zone);
     const trained = await d
       .select({ name: sites.name })
       .from(schema.siteTrainings)
@@ -470,7 +474,7 @@ export const portalExtraRoutes = new Hono<AppEnv>()
     const { orgId } = c.var.user;
     const [rules, blackouts, steps] = await Promise.all([
       getTimeOffRules(db(c.env.DB), orgId),
-      listBlackouts(c.env.DB, orgId, dateIn(new Date()), "9999-12-31"),
+      listBlackouts(c.env.DB, orgId, dateIn(new Date(), await orgZone(db(c.env.DB), orgId)), "9999-12-31"),
       leaveSteps(db(c.env.DB), orgId),
     ]);
     return c.json({ advanceNoticeMonths: rules.advanceNoticeMonths, callOutDays: rules.callOutDays, blackouts, leaveSteps: steps });

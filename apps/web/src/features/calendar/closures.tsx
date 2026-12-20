@@ -5,7 +5,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { CalendarOff, Trash2 } from "lucide-react";
-import { CLOSURE_KIND_LABELS, ORG_TIMEZONE, describeClosure, localDate, localTime, zonedTimeToUtc, type CalendarLookups, type ClosureKind, type ClosureResult, type ClosureView } from "@scribe-ops/shared";
+import { CLOSURE_KIND_LABELS, describeClosure, localDate, localTime, zonedTimeToUtc, type CalendarLookups, type ClosureKind, type ClosureResult, type ClosureView } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -18,6 +18,7 @@ import { del, post } from "@/lib/api";
 import { errorMessage, formatDay, todayLocal } from "./lib";
 import { useClosures, useRefreshShifts } from "./api";
 import { Field } from "./shift-dialog";
+import { orgZone } from "@/lib/org-zone";
 
 const range = (c: Pick<ClosureView, "startDate" | "endDate">) =>
   c.startDate === c.endDate
@@ -56,8 +57,8 @@ export function ClosuresDialog({ state, lookups, onClose }: { state: ClosuresDia
     providerId: state?.providerId ?? "",
     affected: "cancel",
     cancelledClinic: false,
-    toldDate: localDate(new Date(), ORG_TIMEZONE),
-    toldTime: localTime(new Date().toISOString(), ORG_TIMEZONE),
+    toldDate: localDate(new Date(), orgZone()),
+    toldTime: localTime(new Date().toISOString(), orgZone()),
   });
   const [form, setForm] = useState<Form>(blank);
   const [error, setError] = useState<string | null>(null);
@@ -77,7 +78,7 @@ export function ClosuresDialog({ state, lookups, onClose }: { state: ClosuresDia
     siteId: form.kind === "provider_out" ? null : form.siteId || null,
     providerId: form.kind === "provider_out" ? form.providerId || null : null,
     affected: form.affected,
-    noticeAt: form.kind === "provider_out" && form.cancelledClinic && form.toldDate && form.toldTime ? zonedTimeToUtc(form.toldDate, form.toldTime, ORG_TIMEZONE) : null,
+    noticeAt: form.kind === "provider_out" && form.cancelledClinic && form.toldDate && form.toldTime ? zonedTimeToUtc(form.toldDate, form.toldTime, orgZone()) : null,
   };
   const ready = !!body.name && (form.kind !== "provider_out" || !!form.providerId) && (form.kind !== "site_closure" || !!form.siteId);
   const preview = useQuery({

@@ -8,14 +8,16 @@ import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { effectiveNeeds, type DraftRow, type WarningShift } from "@scribe-ops/shared";
 import { db, newId, nowIso, schema } from "../db/client";
 import type { Bindings } from "../env";
-import { ORG_TIMEZONE, addDays } from "../assistant/util";
+import { addDays } from "../assistant/util";
 import { loadRanker, type TargetShift } from "./facts";
 import { notOver } from "./board";
 import { published } from "../shifts/published";
+import { orgZone } from "../org-zone";
 
 const { shifts, sites, providers, scribes, coverageDrafts: drafts } = schema;
 
 export async function autoDraft(env: Bindings, orgId: string, weekStart: string, scope: SQL | undefined, userId: string): Promise<{ proposed: number; unmatched: number }> {
+  const zone = await orgZone(db(env.DB), orgId);
   const d = db(env.DB);
   const from = `${weekStart}T00:00:00Z`;
   const to = `${addDays(weekStart, 7)}T12:00:00Z`;
@@ -43,7 +45,7 @@ export async function autoDraft(env: Bindings, orgId: string, weekStart: string,
     .limit(150);
   const targets: TargetShift[] = rows.map(({ tz, language, genderPreference, pLanguage, pGender, ...r }) => ({
     ...r,
-    timezone: tz || ORG_TIMEZONE,
+    timezone: tz || zone,
     holderScribeId: null,
     needs: effectiveNeeds({ language, genderPreference }, { language: pLanguage, genderPreference: pGender }),
   }));
@@ -66,6 +68,7 @@ export async function autoDraft(env: Bindings, orgId: string, weekStart: string,
 }
 
 export async function listDrafts(env: Bindings, orgId: string, scope: SQL | undefined): Promise<DraftRow[]> {
+  const zone = await orgZone(db(env.DB), orgId);
   const rows = await db(env.DB)
     .select({
       id: drafts.id,
@@ -89,7 +92,7 @@ export async function listDrafts(env: Bindings, orgId: string, scope: SQL | unde
     .where(and(eq(drafts.orgId, orgId), eq(drafts.status, "proposed"), eq(shifts.status, "open"), notOver, scope))
     .orderBy(asc(shifts.startsAt))
     .limit(300);
-  return rows.map((r) => ({ ...r, siteTimezone: r.siteTimezone || ORG_TIMEZONE }));
+  return rows.map((r) => ({ ...r, siteTimezone: r.siteTimezone || zone }));
 }
 
 /**

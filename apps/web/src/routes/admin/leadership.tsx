@@ -7,7 +7,7 @@
  * New scribe check-ins (CHF4) are on Today; preference sheet summaries (CHF5) on each provider.
  */
 import { useSearchParams } from "react-router";
-import { orgToday, seesAllDivisions } from "@scribe-ops/shared";
+import { seesAllDivisions } from "@scribe-ops/shared";
 import { PageHeader } from "@/components/placeholder-page";
 import { PageTabs, usePageTab } from "@/components/ui/page-tabs";
 import { TabsContent } from "@/components/ui/tabs";
@@ -18,6 +18,7 @@ import { BoardTab } from "@/features/leadership/board";
 import { GoalsTab } from "@/features/leadership/goals";
 import { DayTab } from "@/features/leadership/day";
 import { useBoard } from "@/features/leadership/api";
+import { orgToday } from "@/lib/org-zone";
 
 const TABS = ["pack", "board", "goals", "day"] as const;
 

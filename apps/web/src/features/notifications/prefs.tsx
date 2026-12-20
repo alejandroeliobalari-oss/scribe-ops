@@ -32,6 +32,8 @@ import { useToast } from "@/components/toast";
 import { ApiError, get, post, api } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { disablePush, enablePush, pushState, type PushState } from "./push";
+import { orgZone } from "@/lib/org-zone";
+import { tzLabel } from "@/lib/timezones";
 
 const PUSH_HELP: Record<PushState, string> = {
   unsupported: "This browser can't show notifications. Try Chrome, Edge, Firefox or Safari.",
@@ -263,7 +265,7 @@ export function NotificationPrefsPanel({ embedded = false }: { embedded?: boolea
           <Moon className="text-muted-foreground mt-0.5 size-4 shrink-0" />
           <div className="min-w-0 flex-1">
             <h3 id="np-quiet" className="text-title-card font-semibold">Quiet hours</h3>
-            <p className="text-sm">Phone notifications wait until quiet hours end. Urgent ones still come through. Eastern time.</p>
+            <p className="text-sm">Phone notifications wait until quiet hours end. Urgent ones still come through. {tzLabel(orgZone())}.</p>
           </div>
           <Switch
             checked={quietOn}

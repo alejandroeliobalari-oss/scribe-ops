@@ -12,7 +12,7 @@ import { and, desc, eq, gte, inArray, isNull, lte, or, type SQL } from "drizzle-
 import { zonedParts, type CallOutView, type TimeOffInput } from "@scribe-ops/shared";
 import { db, newId, nowIso, schema } from "../db/client";
 import type { Bindings } from "../env";
-import { ORG_TIMEZONE, addDays, dateIn } from "../assistant/util";
+import { addDays, dateIn } from "../assistant/util";
 import { shiftLabel } from "../activity/record";
 import { createTimeOff, partialHeld, shiftsInRange } from "../time-off/service";
 import { getTimeOffRules } from "../portal/rules";
@@ -21,6 +21,7 @@ import { notifyOpenShift } from "../notifications/subscribers";
 import { logCoverage } from "./board";
 import { pingStandby } from "./alerts";
 import { getCoverageSettings } from "./settings";
+import { orgZone } from "../org-zone";
 
 const { callOuts, shifts, sites, providers, scribes, users } = schema;
 type Row = typeof callOuts.$inferSelect;
@@ -43,6 +44,7 @@ export async function requestCallOut(
 ): Promise<{ ok: true; id: string } | { ok: false; error: CallOutError }> {
   const d = db(env.DB);
   const { orgId } = actor;
+  const zone = await orgZone(d, orgId);
   const s = await d
     .select({ scribeId: shifts.scribeId, status: shifts.status, startsAt: shifts.startsAt, endsAt: shifts.endsAt, tz: sites.timezone })
     .from(shifts)
@@ -50,7 +52,7 @@ export async function requestCallOut(
     .where(and(eq(shifts.id, shiftId), eq(shifts.orgId, orgId)))
     .get();
   if (!s || s.scribeId !== scribeId || s.status !== "assigned" || Date.parse(s.endsAt) <= Date.now()) return { ok: false, error: "not_your_shift" };
-  const tz = s.tz || ORG_TIMEZONE;
+  const tz = s.tz || zone;
   const date = zonedParts(s.startsAt, tz).date;
   const { callOutDays } = await getTimeOffRules(d, orgId);
   if (date > addDays(dateIn(new Date(), tz), callOutDays)) return { ok: false, error: "too_far_ahead" };
@@ -110,11 +112,12 @@ export async function callOutsFromTimeOff(
 ): Promise<{ ok: true; ids: string[]; shiftIds: string[] } | { ok: false; error: CallOutError } | null> {
   const d = db(env.DB);
   if (!(await getCoverageSettings(d, actor.orgId)).callOutsOn) return null;
+  const zone = await orgZone(d, actor.orgId);
   const held = partialHeld(await shiftsInRange(d, actor.orgId, scribeId, input.startDate, input.endDate), input);
   if (!held.length) return null;
   const firstPerDay = new Map<string, string>();
   for (const s of held) {
-    const day = dateIn(new Date(s.startsAt), s.tz || ORG_TIMEZONE);
+    const day = dateIn(new Date(s.startsAt), s.tz || zone);
     if (!firstPerDay.has(day)) firstPerDay.set(day, s.id);
   }
   const ids: string[] = [];
@@ -267,8 +270,9 @@ const viewColumns = {
 
 /** Call-outs as views. Managers: waiting ones in scope plus today's decided ones. Scribes: their own recent ones. */
 export async function listCallOuts(env: Bindings, orgId: string, opts: { scope?: SQL; scribeId?: string }): Promise<CallOutView[]> {
+  const zone = await orgZone(db(env.DB), orgId);
   const d = db(env.DB);
-  const today = dateIn(new Date());
+  const today = dateIn(new Date(), zone);
   const minutes = (await getCoverageSettings(d, orgId)).callOutPromptMinutes;
   const rows = await d
     .select(viewColumns)
@@ -289,7 +293,7 @@ export async function listCallOuts(env: Bindings, orgId: string, opts: { scope?:
     .limit(50);
   return rows.map((r) => ({
     ...r,
-    siteTimezone: r.siteTimezone || ORG_TIMEZONE,
+    siteTimezone: r.siteTimezone || zone,
     decidedBy: r.decidedBy ?? null,
     attestFrom: new Date(Date.parse(r.createdAt) + minutes * 60_000).toISOString(),
   }));

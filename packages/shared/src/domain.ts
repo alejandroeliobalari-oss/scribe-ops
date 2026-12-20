@@ -4,6 +4,7 @@
  */
 import { patientSafe } from "./patient-info";
 import { z } from "zod";
+import { isTimeZone } from "./time-zone";
 import { Permission } from "./access";
 
 /**
@@ -60,7 +61,8 @@ const isoDateTime = z.string().datetime({ offset: true });
 export const SiteInput = z.object({
   name: z.string().min(1),
   address: z.string().optional(),
-  timezone: z.string().default("America/New_York"),
+  /** IANA zone; left out, a new Site takes the company's zone (docs/adr/0068). */
+  timezone: z.string().refine(isTimeZone, "Pick a time zone from the list.").optional(),
   /** Site info for Scribes (POR9). Never patient information. */
   entrance: z.string().trim().max(300).nullable().optional(),
   parking: z.string().trim().max(300).nullable().optional(),
@@ -69,7 +71,7 @@ export const SiteInput = z.object({
   clinicContact: z.string().trim().max(200).nullable().optional(),
   ehr: z.string().trim().max(60).nullable().optional(),
 });
-export const Site = SiteInput.extend({ id, orgId: id });
+export const Site = SiteInput.extend({ id, orgId: id, timezone: z.string() });
 export type Site = z.infer<typeof Site>;
 
 export const ProviderInput = z.object({
@@ -230,6 +232,8 @@ export const Me = z.object({
   roleId: z.string().optional(),
   /** Divisions a Chief Scribe manages; null = every Division (senior roles). */
   divisionIds: z.array(id).nullable(),
+  /** The company's time zone (orgs.timezone, docs/adr/0068): "today", hours and times follow it. */
+  orgTimezone: z.string(),
   /** Feature flags resolved for this user (flags.ts). */
   flags: z.record(z.string(), z.boolean()),
   /** Minutes of inactivity before sign-out, or null when Idle sign-out is off (docs/adr/0016). */

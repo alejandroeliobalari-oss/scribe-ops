@@ -14,6 +14,7 @@ import { Switch } from "@/components/ui/switch";
 import { errorMessage } from "@/features/directory/shared";
 import { DependsOn, HourSelect } from "@/features/settings/kit";
 import { fetchBriefingPreview, fetchMonthlyPreview, useReportSettings, useSaveReportSettings } from "./api";
+import { orgZoneShort } from "@/lib/org-zone";
 
 
 export function ReportSettingsCard() {
@@ -55,7 +56,7 @@ export function ReportSettingsCard() {
           <p className="text-muted-foreground text-xs">Gaps this week, expected gaps for 4 weeks, departures, overtime risk and what's waiting. Chief Scribes get only their own divisions.</p>
           <DependsOn on={v.briefingOn}>
             <div className="flex flex-wrap items-center gap-stack">
-              <Label htmlFor="rep-hour" className="font-normal">Sends Mondays at (Eastern)</Label>
+              <Label htmlFor="rep-hour" className="font-normal">Sends Mondays at ({orgZoneShort()})</Label>
               <HourSelect id="rep-hour" value={v.briefingHour} onValueChange={(briefingHour) => set({ briefingHour })} />
             </div>
           </DependsOn>

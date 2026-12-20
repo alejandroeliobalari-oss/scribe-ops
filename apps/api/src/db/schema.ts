@@ -16,6 +16,8 @@ const createdAt = () => text("created_at").notNull().default(sql`(strftime('%Y-%
 export const orgs = sqliteTable("orgs", {
   id: id(),
   name: text("name").notNull(),
+  /** IANA time zone; "today", reminder hours and org-wide dates follow it (docs/adr/0068). */
+  timezone: text("timezone").notNull().default("America/New_York"),
   createdAt: createdAt(),
 });
 

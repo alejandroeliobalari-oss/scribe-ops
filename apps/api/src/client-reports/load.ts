@@ -16,9 +16,10 @@ import {
   type ReportSpec,
 } from "@scribe-ops/shared";
 import { schema, type DB } from "../db/client";
-import { ORG_TIMEZONE, addDays, dateIn } from "../assistant/util";
+import { addDays, dateIn } from "../assistant/util";
 import { localDay, orgOffsetMinutes } from "../metrics/reports";
 import { buildReport, commitmentFigures, coverageBy, leadTime, reviewTotals, utilisation, workload, type Fact, type Names } from "./compute";
+import { orgZone } from "../org-zone";
 
 const { shifts, providers, sites, scribes, divisions, callOuts, clients, clientSites } = schema;
 
@@ -45,7 +46,8 @@ const shiftCols = {
 
 /** Shifts on org-local dates from..to (inclusive), with their local date. */
 export async function shiftFacts(d: DB, orgId: string, scope: Scope, range: { from: string; to: string }, extra?: SQL, now = new Date()) {
-  const off = orgOffsetMinutes(ORG_TIMEZONE, now);
+  const zone = await orgZone(d, orgId);
+  const off = orgOffsetMinutes(zone, now);
   const rows = await d
     .select(shiftCols)
     .from(shifts)
@@ -83,7 +85,8 @@ export async function loadNames(d: DB, orgId: string): Promise<Names> {
 // Report builder (MET3) with year over year (MET7).
 
 export async function runReport(d: DB, orgId: string, scope: Scope, spec: ReportSpec, title: string, now = new Date()): Promise<ReportResult> {
-  const today = dateIn(now);
+  const zone = await orgZone(d, orgId);
+  const today = dateIn(now, zone);
   const range = resolveRange(spec.range.preset, today, spec.range);
   const load = (r: { from: string; to: string }) => (spec.dataset === "call_outs" ? callOutFacts(d, orgId, scope, r) : shiftFacts(d, orgId, scope, r, undefined, now));
   const ly = spec.compareYearAgo ? yearAgoRange(range) : null;
@@ -95,6 +98,7 @@ export async function runReport(d: DB, orgId: string, scope: Scope, spec: Report
 // Business review pack (PRO3).
 
 export async function loadReview(d: DB, orgId: string, scope: Scope, clientId: string, quarter: string, now = new Date()): Promise<BusinessReview | null> {
+  const zone = await orgZone(d, orgId);
   const client = await d.select({ id: clients.id, name: clients.name }).from(clients).where(and(eq(clients.id, clientId), eq(clients.orgId, orgId))).get();
   if (!client) return null;
   const siteRows = await d
@@ -141,7 +145,7 @@ export async function loadReview(d: DB, orgId: string, scope: Scope, clientId: s
       .from(shifts)
       .where(and(eq(shifts.orgId, orgId), eq(shifts.status, "assigned"), atSites, inArray(shifts.scribeId, worked.slice(i, i + CHUNK))))
       .groupBy(shifts.scribeId);
-    const off = orgOffsetMinutes(ORG_TIMEZONE, now);
+    const off = orgOffsetMinutes(zone, now);
     for (const f of firsts) {
       const day = localDay(f.first, off);
       if (f.scribeId && day >= range.from && day <= range.to) {
@@ -179,7 +183,7 @@ export async function loadReview(d: DB, orgId: string, scope: Scope, clientId: s
     client,
     quarter,
     range,
-    generatedOn: dateIn(now),
+    generatedOn: dateIn(now, zone),
     sites: siteRows,
     totals: reviewTotals(facts, outs.length),
     previous: reviewTotals(prevFacts, prevOuts.length),
@@ -201,7 +205,8 @@ export async function loadReview(d: DB, orgId: string, scope: Scope, clientId: s
 // Coverage commitments (PRO4).
 
 export async function commitmentStatuses(d: DB, orgId: string, scope: Scope, now = new Date()) {
-  const month = dateIn(now).slice(0, 7);
+  const zone = await orgZone(d, orgId);
+  const month = dateIn(now, zone).slice(0, 7);
   const range = { from: `${month}-01`, to: addDays(`${addDays(`${month}-01`, 32).slice(0, 7)}-01`, -1) };
   const [rows, names, facts] = await Promise.all([
     d.select().from(schema.coverageCommitments).where(eq(schema.coverageCommitments.orgId, orgId)),
@@ -237,7 +242,8 @@ export async function loadUtilisation(d: DB, orgId: string, range: { from: strin
 }
 
 export async function loadWorkload(d: DB, orgId: string, range: { from: string; to: string }, now = new Date()) {
-  const today = dateIn(now);
+  const zone = await orgZone(d, orgId);
+  const today = dateIn(now, zone);
   const [users, md, log, open, names] = await Promise.all([
     d
       .select({ id: schema.users.id, name: schema.users.name, role: schema.users.role })

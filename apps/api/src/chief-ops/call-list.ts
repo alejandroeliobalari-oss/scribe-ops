@@ -9,14 +9,15 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import type { CallList, CallListEntry, CallOutcomeInput } from "@scribe-ops/shared";
 import { db, newId, schema, type DB } from "../db/client";
 import type { Bindings } from "../env";
-import { ORG_TIMEZONE } from "../assistant/util";
+
 import { loadRanker, loadTarget } from "../coverage/facts";
+import { orgZone } from "../org-zone";
 
 const { shifts, providers, sites, scribes, users, callListOutcomes } = schema;
 
 /** "Thu, Dec 18, 8:00 AM to 4:00 PM, Dr. Okafor at Central Clinic": friendly enough to text. */
-export function textLabel(s: { startsAt: string; endsAt: string; timezone: string | null; providerName: string; siteName: string }): string {
-  const tz = s.timezone || ORG_TIMEZONE;
+export function textLabel(s: { startsAt: string; endsAt: string; timezone: string | null; providerName: string; siteName: string }, orgZone: string): string {
+  const tz = s.timezone || orgZone;
   const day = dateFormat("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric" }).format(new Date(s.startsAt));
   const t = (iso: string) => dateFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }).format(new Date(iso));
   return `${day}, ${t(s.startsAt)} to ${t(s.endsAt)}, ${s.providerName} at ${s.siteName}`;
@@ -52,7 +53,7 @@ export async function callList(env: Bindings, orgId: string, shiftId: string): P
     phone: phones.get(c.scribeId) ?? null,
     last: last.get(c.scribeId) ?? null,
   }));
-  return { shiftId, label: textLabel(s), status: s.status, entries };
+  return { shiftId, label: textLabel(s, await orgZone(db(env.DB), orgId)), status: s.status, entries };
 }
 
 async function latestOutcomes(d: DB, orgId: string, shiftId: string) {

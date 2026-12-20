@@ -5,12 +5,13 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { ArrowRight, Sunrise } from "lucide-react";
-import { addDays, orgHour } from "@scribe-ops/shared";
+import { addDays } from "@scribe-ops/shared";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CountBadge } from "@/components/ui/status-badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { overlayFor, useTimeOffOverlay } from "@/features/availability/calendar-overlay";
 import { formatRange, useShifts } from "@/features/calendar/lib";
+import { orgHour } from "@/lib/org-zone";
 
 /** True from 3 pm (organization time) until midnight; checked every minute. */
 export function useAfternoon(): boolean {

@@ -35,9 +35,10 @@ import {
   type ShiftWarning,
 } from "@scribe-ops/shared";
 import { newId, nowIso, schema, type DB } from "../db/client";
-import { ORG_TIMEZONE } from "../assistant/util";
+
 import { ensureStructure } from "../structure/service";
 import { defaultPathId, ensurePaths } from "../training-steps/service";
+import { orgZone } from "../org-zone";
 
 const { shiftRuleVersions: versions, scribes, shifts, sites, providers } = schema;
 type VersionRow = typeof versions.$inferSelect;
@@ -181,7 +182,7 @@ export interface RuleCandidate {
 }
 
 export function ruleShift(ctx: RuleContext, c: RuleCandidate): RuleShift {
-  return { siteId: c.siteId, nodeIds: ctx.nodesOf(c.siteId), date: localDate(c.startsAt, c.timezone || ORG_TIMEZONE), needs: c.needs, remote: c.remote };
+  return { siteId: c.siteId, nodeIds: ctx.nodesOf(c.siteId), date: localDate(c.startsAt, c.timezone), needs: c.needs, remote: c.remote };
 }
 
 /** Shift-rule warnings for one person and some Shifts, by Shift id. */
@@ -197,6 +198,7 @@ export async function ruleWarningsFor(d: DB, orgId: string, scribeId: string, ca
 
 /** Saved Shifts as RuleCandidates (with their own or their Provider's language and gender). */
 export async function ruleCandidates(d: DB, orgId: string, shiftIds: string[]): Promise<RuleCandidate[]> {
+  const zone = await orgZone(d, orgId);
   if (!shiftIds.length) return [];
   const rows = await d
     .select({
@@ -214,7 +216,7 @@ export async function ruleCandidates(d: DB, orgId: string, shiftIds: string[]): 
     .innerJoin(sites, eq(sites.id, shifts.siteId))
     .innerJoin(providers, eq(providers.id, shifts.providerId))
     .where(and(eq(shifts.orgId, orgId), inArray(shifts.id, shiftIds)));
-  return rows.map((r) => ({ id: r.id, siteId: r.siteId, startsAt: r.startsAt, timezone: r.tz || ORG_TIMEZONE, remote: r.remote, needs: effectiveNeeds(r, { language: r.pLanguage, genderPreference: r.pGender }) }));
+  return rows.map((r) => ({ id: r.id, siteId: r.siteId, startsAt: r.startsAt, timezone: r.tz || zone, remote: r.remote, needs: effectiveNeeds(r, { language: r.pLanguage, genderPreference: r.pGender }) }));
 }
 
 /**
@@ -227,6 +229,7 @@ export async function assertNoHardBlock(
   scribeId: string | null | undefined,
   shift: string | { id: string; siteId: string; startsAt: string; remote?: boolean; providerId?: string; language?: string | null; genderPreference?: "female" | "male" | null },
 ): Promise<void> {
+  const zone = await orgZone(d, orgId);
   if (!scribeId) return;
   const rules = (await publishedRules(d, orgId)).filter((r) => r.mode === "block");
   if (!rules.length) return;
@@ -241,7 +244,7 @@ export async function assertNoHardBlock(
       id: shift.id,
       siteId: shift.siteId,
       startsAt: shift.startsAt,
-      timezone: site?.tz || ORG_TIMEZONE,
+      timezone: site?.tz || zone,
       remote: shift.remote,
       needs: effectiveNeeds({ language: shift.language ?? null, genderPreference: shift.genderPreference ?? null }, p ?? {}),
     };
@@ -365,6 +368,7 @@ const NAMES = 12;
  * meet it today.
  */
 export async function previewRules(d: DB, orgId: string): Promise<ShiftRulesPreview | "no_draft"> {
+  const zone = await orgZone(d, orgId);
   const all = await versionsOf(d, orgId);
   const draftRow = all.find((v) => v.status === "draft");
   if (!draftRow) return "no_draft";
@@ -402,7 +406,7 @@ export async function previewRules(d: DB, orgId: string): Promise<ShiftRulesPrev
   ]);
   const names = new Map(people.map((p) => [p.id, p.name]));
   const shiftOf = (s: (typeof upcoming)[number]) =>
-    ruleShift(ctx, { id: s.id, siteId: s.siteId, startsAt: s.startsAt, timezone: s.tz || ORG_TIMEZONE, remote: s.remote, needs: effectiveNeeds(s, { language: s.pLanguage, genderPreference: s.pGender }) });
+    ruleShift(ctx, { id: s.id, siteId: s.siteId, startsAt: s.startsAt, timezone: s.tz || zone, remote: s.remote, needs: effectiveNeeds(s, { language: s.pLanguage, genderPreference: s.pGender }) });
 
   const assignedBlocked: ShiftRulesPreview["assignedBlocked"] = [];
   let assignedWarnedCount = 0;
@@ -414,7 +418,7 @@ export async function previewRules(d: DB, orgId: string): Promise<ShiftRulesPrev
     const was = ruleMisses(before, f, rs, ctx.names);
     const will = ruleMisses(after, f, rs, ctx.names);
     const newBlock = will.find((m) => m.mode === "block" && !was.some((w) => w.mode === "block" && w.message === m.message));
-    if (newBlock) assignedBlocked.push({ shiftId: s.id, when: shiftWhen(s.startsAt, s.tz || ORG_TIMEZONE), providerName: s.providerName, scribeName: names.get(s.scribeId)!, reason: newBlock.message });
+    if (newBlock) assignedBlocked.push({ shiftId: s.id, when: shiftWhen(s.startsAt, s.tz || zone), providerName: s.providerName, scribeName: names.get(s.scribeId)!, reason: newBlock.message });
     else if (will.length > was.length) assignedWarnedCount++;
   }
   // Open Shifts: who loses (or gains) at least one they could pick up before.
@@ -433,7 +437,7 @@ export async function previewRules(d: DB, orgId: string): Promise<ShiftRulesPrev
   }
   // Per rule: people who don't meet it today. Credentials and training don't depend on the Shift;
   // site training and provider preferences do, so those show no count.
-  const today = localDate(new Date(now).toISOString(), ORG_TIMEZONE);
+  const today = localDate(new Date(now).toISOString(), zone);
   const perRule = after.map((r) => {
     const personal = r.kind === "credential" || r.kind === "training";
     const missing = personal ? people.filter((p) => ruleMisses([{ ...r, scope: { kind: "all" } }], ctx.factsOf(p.id), { siteId: "", nodeIds: [], date: today }).length > 0) : [];

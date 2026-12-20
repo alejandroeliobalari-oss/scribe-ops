@@ -5,7 +5,7 @@
  */
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, CalendarOff, Moon, Repeat2, X } from "lucide-react";
-import { addDays, formatShiftDay, onCallDateAt, orgToday, startOfWeek, type BackupRow, type ChiefOpsSettings, type OnCallWeek } from "@scribe-ops/shared";
+import { addDays, formatShiftDay, onCallDateAt, startOfWeek, type BackupRow, type ChiefOpsSettings, type OnCallWeek } from "@scribe-ops/shared";
 import { SectionHeader } from "@/components/placeholder-page";
 import { QueryError } from "@/components/empty-state";
 import { useToast } from "@/components/toast";
@@ -23,6 +23,7 @@ import { useMe } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { seesAllDivisions } from "@scribe-ops/shared";
 import { chiefOpsError, useBackups, useChiefOpsActions, useChiefOpsSettings, useOnCallWeek } from "./api";
+import { orgToday, orgZone } from "@/lib/org-zone";
 
 const MIXED = "__mixed";
 const dayName = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
@@ -84,7 +85,7 @@ function RotaGrid({ data, settings }: { data: OnCallWeek; settings: ChiefOpsSett
   const [same, setSame] = useState(data.divisions.length > 1 && data.divisions.length <= 3);
   const [repeatOpen, setRepeatOpen] = useState(false);
   const days = Array.from({ length: 7 }, (_, i) => addDays(data.weekStart, i));
-  const tonight = onCallDateAt(new Date(), settings) ?? orgToday();
+  const tonight = onCallDateAt(new Date(), settings, orgZone()) ?? orgToday();
   const cell = (date: string, divisionId: string) => data.entries.find((e) => e.date === date && e.divisionId === divisionId);
   const canCover = (divisionIds: string[]) => data.people.filter((p) => p.senior || divisionIds.every((id) => p.divisionIds.includes(id)));
   const save = (date: string, divisionIds: string[], userId: string) =>
@@ -122,7 +123,7 @@ function RotaGrid({ data, settings }: { data: OnCallWeek; settings: ChiefOpsSett
                 <span>{shortDay(date)}</span>
                 {now && (
                   <Badge variant="brand">
-                    <Moon /> {onCallDateAt(new Date(), settings) ? "Now" : "Tonight"}
+                    <Moon /> {onCallDateAt(new Date(), settings, orgZone()) ? "Now" : "Tonight"}
                   </Badge>
                 )}
               </div>

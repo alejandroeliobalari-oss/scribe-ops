@@ -125,8 +125,8 @@ export const TableImportInput = z.object({
   dryRun: z.boolean().default(true),
   /** Create Sites (and for Shifts, Providers) that Roster doesn't have yet; otherwise those rows are skipped. */
   createMissing: z.boolean().default(true),
-  /** Time zone for new Sites. */
-  timezone: z.string().min(1).default("America/New_York"),
+  /** Time zone for new Sites; left out, the company's zone (docs/adr/0068). */
+  timezone: z.string().min(1).optional(),
   /** Shifts: only import Shifts on or after this date (default: today). */
   from: isoDate.optional(),
 });

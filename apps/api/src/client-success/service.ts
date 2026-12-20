@@ -29,6 +29,7 @@ import { addDays, daysBetween, dateIn } from "../assistant/util";
 import { notify } from "../notifications/notify";
 import { managerClientScopes, loadWall } from "../clients/wall";
 import { getTunables } from "../tunables/service";
+import { orgZone } from "../org-zone";
 
 const { clients, clientConcerns, clientMeetings, clientPipeline, providers, sites, divisions, users, tasks } = schema;
 
@@ -131,7 +132,8 @@ export async function addConcern(d: DB, orgId: string, clientId: string, input: 
  * A client login raises a concern (CLI4, workstream 5): it goes to the Client's account manager,
  * due in a week, and they're told. Returns the new concern's id.
  */
-export async function raiseClientConcern(env: Bindings, orgId: string, clientId: string, input: ClientConcernInput, byUserId: string, today = dateIn(new Date())): Promise<string> {
+export async function raiseClientConcern(env: Bindings, orgId: string, clientId: string, input: ClientConcernInput, byUserId: string, todayIn?: string): Promise<string> {
+  const today = todayIn ?? dateIn(new Date(), await orgZone(db(env.DB), orgId));
   const d = db(env.DB);
   if (input.providerId && !(await providerInOrg(d, orgId, input.providerId))) throw new InputError("unknown_provider", "That provider no longer exists.");
   const owners = await accountManagersOf(d, orgId, clientId);
@@ -379,8 +381,8 @@ export async function setClientDates(d: DB, orgId: string, clientId: string, inp
 
 export async function runClientSuccessDaily(env: Bindings, now = new Date()): Promise<void> {
   const d = db(env.DB);
-  const today = dateIn(now);
   for (const { id: orgId } of await d.select({ id: schema.orgs.id }).from(schema.orgs)) {
+    const today = dateIn(now, await orgZone(d, orgId));
     const t = await getTunables(d, orgId);
     // Overdue concerns: tell the owner the day it goes overdue, then once a week.
     const overdue = await d

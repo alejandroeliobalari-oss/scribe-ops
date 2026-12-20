@@ -33,10 +33,11 @@ import {
   type WorkHistory,
 } from "@scribe-ops/shared";
 import { db, newId, nowIso, schema, type DB } from "../db/client";
-import { ORG_TIMEZONE, dateIn } from "../assistant/util";
+import { dateIn } from "../assistant/util";
 import { getTimeOffRules } from "../portal/rules";
 import { published } from "../shifts/published";
 import { divisionIdsOf } from "../scribe-profiles/service";
+import { orgZone } from "../org-zone";
 
 const { shifts, providers, sites, scribes, handoffNotes: notes, portalDocuments: docs, pulseQuestions, pulseTallies, pulseResponders, exitSurveys, scribePhotos, attendanceRecords, divisions } = schema;
 
@@ -58,6 +59,7 @@ export async function savePortalSettings(d: DB, orgId: string, s: PortalSettings
 
 /** Providers this Scribe worked with in the last HANDOFF_WORKED_DAYS days or is scheduled with, and the last day worked. */
 export async function myProviders(d: DB, orgId: string, scribeId: string, now = new Date()): Promise<Map<string, { name: string; lastWorked: string | null }>> {
+  const zone = await orgZone(d, orgId);
   const since = new Date(now.getTime() - HANDOFF_WORKED_DAYS * 86_400_000).toISOString();
   const rows = await d
     .select({ providerId: shifts.providerId, name: providers.name, startsAt: shifts.startsAt, endsAt: shifts.endsAt })
@@ -70,7 +72,7 @@ export async function myProviders(d: DB, orgId: string, scribeId: string, now = 
   for (const r of rows) {
     const cur = out.get(r.providerId) ?? { name: r.name, lastWorked: null };
     if (r.endsAt <= nowIsoStr) {
-      const day = dateIn(new Date(r.startsAt));
+      const day = dateIn(new Date(r.startsAt), zone);
       if (!cur.lastWorked || day > cur.lastWorked) cur.lastWorked = day;
     }
     out.set(r.providerId, cur);
@@ -216,7 +218,8 @@ export function documentValues(input: PortalDocumentInput) {
 
 /** This month's question, made from the settings the first time anyone needs it. */
 export async function currentQuestion(d: DB, orgId: string, settings: PortalSettings, now = new Date()): Promise<{ id: string; period: string; question: string }> {
-  const period = pulsePeriodOf(dateIn(now));
+  const zone = await orgZone(d, orgId);
+  const period = pulsePeriodOf(dateIn(now, zone));
   const found = await d.select().from(pulseQuestions).where(and(eq(pulseQuestions.orgId, orgId), eq(pulseQuestions.period, period))).get();
   if (found) return found;
   await d.insert(pulseQuestions).values({ id: newId("plq"), orgId, period, question: settings.pulseQuestion }).onConflictDoNothing();
@@ -273,11 +276,12 @@ export async function pulseResults(d: DB, orgId: string, divisionScope: string[]
 // ---- POR8 Exit survey -------------------------------------------------------
 
 export async function myExitSurvey(d: DB, orgId: string, scribeId: string, now = new Date()): Promise<MyExitSurvey> {
+  const zone = await orgZone(d, orgId);
   const settings = await getPortalSettings(d, orgId);
   const s = await d.select({ lastDayAvailable: scribes.lastDayAvailable, ldaConfirmedAt: scribes.ldaConfirmedAt }).from(scribes).where(and(eq(scribes.orgId, orgId), eq(scribes.id, scribeId))).get();
   if (!s || !settings.exitSurveyOn) return { due: false, lastDayAvailable: null };
   const answered = (await d.select({ lda: exitSurveys.lastDayAvailable }).from(exitSurveys).where(eq(exitSurveys.scribeId, scribeId))).map((r) => r.lda);
-  return { due: exitSurveyDue(s, dateIn(now), answered), lastDayAvailable: s.lastDayAvailable };
+  return { due: exitSurveyDue(s, dateIn(now, zone), answered), lastDayAvailable: s.lastDayAvailable };
 }
 
 export async function saveExitSurvey(d: DB, orgId: string, scribeId: string, lda: string, input: ExitSurveyInput): Promise<boolean> {
@@ -424,7 +428,8 @@ export async function getPhoto(d: DB, orgId: string, scribeId: string): Promise<
 // ---- POR12 Pay calendar -------------------------------------------------------
 
 export async function payCalendarFor(d: DB, orgId: string, now = new Date()): Promise<PayCalendar> {
+  const zone = await orgZone(d, orgId);
   const [rules, settings] = await Promise.all([getTimeOffRules(d, orgId), getPortalSettings(d, orgId)]);
-  const today = dateIn(now);
-  return { periods: payCalendar(today, rules, settings.payDayOffset, 6, (end) => cutoffAt(end, ORG_TIMEZONE)), payDayOffset: settings.payDayOffset };
+  const today = dateIn(now, zone);
+  return { periods: payCalendar(today, rules, settings.payDayOffset, 6, (end) => cutoffAt(end, zone)), payDayOffset: settings.payDayOffset };
 }

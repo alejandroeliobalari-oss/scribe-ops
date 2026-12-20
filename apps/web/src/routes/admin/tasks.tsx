@@ -20,7 +20,7 @@ import { useConfirm } from "@/components/confirm";
 import { useToast } from "@/components/toast";
 import { Tabs, TabsCount, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Label } from "@/components/ui/label";
-import { deadlineChip, durationLabel, orgToday, taskAge, TASK_LATE_HOURS, TASK_WARN_HOURS, type TaskView } from "@scribe-ops/shared";
+import { deadlineChip, durationLabel, taskAge, TASK_LATE_HOURS, TASK_WARN_HOURS, type TaskView } from "@scribe-ops/shared";
 import { PageHeader } from "@/components/placeholder-page";
 import { NoPatientInfo } from "@/components/no-patient-info";
 import { Badge } from "@/components/ui/badge";
@@ -40,6 +40,7 @@ import { useMentionable } from "@/features/manager-ai/api";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { ChangedMark, ChangedProvider, ChangesSince } from "@/features/follow-up/changes";
 import { SnoozeButton, SnoozedNote, useSnoozedKeys } from "@/features/follow-up/snooze";
+import { orgToday, orgZone } from "@/lib/org-zone";
 
 const TABS = ["open", "snoozed", "done", "dismissed"] as const;
 type Tab = (typeof TABS)[number];
@@ -81,7 +82,7 @@ export function ageSummary(late: number, warn: number) {
 /** The deadline chip: amber on the day (or within a day of a timed deadline), red once it passes. */
 export function deadlineBadge(t: Pick<TaskView, "dueDate" | "dueTime">, now: number) {
   if (!t.dueDate) return null;
-  const c = deadlineChip(t.dueDate, t.dueTime, new Date(now), orgToday(new Date(now)));
+  const c = deadlineChip(t.dueDate, t.dueTime, new Date(now), orgToday(new Date(now)), orgZone());
   return { ...c, variant: c.level === 2 ? ("callout" as const) : c.level === 1 ? ("attention" as const) : ("outline" as const) };
 }
 

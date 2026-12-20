@@ -8,8 +8,9 @@ import { fairClaimMessage, overFairClaim, weekOf, zonedParts } from "@scribe-ops
 import { clientsOfScribes, loadWall } from "../clients/wall";
 import { db, schema } from "../db/client";
 import type { Bindings } from "../env";
-import { ORG_TIMEZONE } from "../assistant/util";
+
 import { getCoverageSettings } from "./settings";
+import { orgZone } from "../org-zone";
 
 export interface PickupProblem {
   status: 403 | 404 | 409;
@@ -35,6 +36,7 @@ async function shiftFacts(env: Bindings, orgId: string, shiftId: string) {
 
 /** Why this Scribe may not ask for or claim this Shift, or null. */
 export async function pickupProblem(env: Bindings, orgId: string, scribeId: string, shiftId: string, how: "request" | "claim"): Promise<PickupProblem | null> {
+  const zone = await orgZone(db(env.DB), orgId);
   const d = db(env.DB);
   const s = await shiftFacts(env, orgId, shiftId);
   if (!s) return null;
@@ -47,7 +49,7 @@ export async function pickupProblem(env: Bindings, orgId: string, scribeId: stri
   if (avoid) return { status: 403, error: "do_not_pair", message: "This provider's shifts go to other scribes. Ask your chief scribe if you think that's a mistake." };
   if (how !== "claim" || s.status !== "open") return null;
   const set = await getCoverageSettings(d, orgId);
-  const week = weekOf(zonedParts(s.startsAt, s.tz || ORG_TIMEZONE).date);
+  const week = weekOf(zonedParts(s.startsAt, s.tz || zone).date);
   const claims = await d
     .select({ hadIncentive: schema.claimLog.hadIncentive })
     .from(schema.claimLog)
@@ -58,9 +60,10 @@ export async function pickupProblem(env: Bindings, orgId: string, scribeId: stri
 
 /** Records a successful First Claim of an Open Shift, for the weekly cap. */
 export async function recordClaim(env: Bindings, orgId: string, scribeId: string, shiftId: string): Promise<void> {
+  const zone = await orgZone(db(env.DB), orgId);
   const s = await shiftFacts(env, orgId, shiftId);
   if (!s || s.timeOffRequestId) return;
-  const weekOfShift = weekOf(zonedParts(s.startsAt, s.tz || ORG_TIMEZONE).date);
+  const weekOfShift = weekOf(zonedParts(s.startsAt, s.tz || zone).date);
   await db(env.DB).insert(schema.claimLog).values({ orgId, shiftId, scribeId, weekOf: weekOfShift, hadIncentive: !!s.incentiveCents }).onConflictDoNothing();
 }
 

@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import type { EmailSettingsInput } from "@scribe-ops/shared";
 import { db, schema } from "../db/client";
 import type { Bindings } from "../env";
+import { orgZone } from "../org-zone";
 
 export const DEFAULT_EMAIL_SETTINGS: EmailSettingsInput = {
   providerNoticesOn: true,
@@ -20,7 +21,8 @@ export const DEFAULT_EMAIL_SETTINGS: EmailSettingsInput = {
 
 export async function getEmailSettings(env: Bindings, orgId: string): Promise<EmailSettingsInput> {
   const row = await db(env.DB).select().from(schema.emailSettings).where(eq(schema.emailSettings.orgId, orgId)).get();
-  if (!row) return DEFAULT_EMAIL_SETTINGS;
+  // Booking hours start out in the company's own zone (docs/adr/0068).
+  if (!row) return { ...DEFAULT_EMAIL_SETTINGS, bookingTimezone: await orgZone(db(env.DB), orgId) };
   const { orgId: _o, updatedAt: _u, rulesSeededAt: _r, ...settings } = row;
   return settings;
 }

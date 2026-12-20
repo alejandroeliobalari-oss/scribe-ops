@@ -8,12 +8,12 @@ import { storyFacts, type ShiftStory, dateFormat } from "@scribe-ops/shared";
 import { schema, type DB } from "../db/client";
 import { AI_MODEL, type AiRunner } from "../assistant/extract";
 import { cleanOutput } from "../assistant/scrub";
-import { shiftLabel, ORG_TIMEZONE } from "../assistant/util";
+import { shiftLabel} from "../assistant/util";
 import { timed } from "./ask";
 
 const { shifts, providers, sites, scribes, activityLog } = schema;
 
-const clock = (iso: string) => dateFormat("en-US", { timeZone: ORG_TIMEZONE, hour: "numeric", minute: "2-digit" }).format(new Date(iso));
+const clock = (iso: string, zone: string) => dateFormat("en-US", { timeZone: zone, hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 
 export async function shiftEvents(d: DB, orgId: string, shiftId: string) {
   const s = await d
@@ -45,8 +45,8 @@ export async function shiftEvents(d: DB, orgId: string, shiftId: string) {
     ...outs.map((o) => ({ at: o.at, who: o.who, what: `called out${o.status === "denied" ? " (denied)" : o.status === "withdrawn" ? " (withdrawn)" : ""}` })),
     ...late.map((l) => ({ at: l.at, who: l.who, what: `said they were running ${l.minutes >= 30 ? "30+" : l.minutes} minutes late` })),
     ...att.flatMap((a) => [
-      ...(a.in ? [{ at: a.in, who: a.who, what: `clocked in at ${clock(a.in)}${a.late ? `, ${a.late} minutes late` : ""}` }] : a.status === "no_show" ? [{ at: s.startsAt, who: a.who, what: "was marked a no-show" }] : []),
-      ...(a.out ? [{ at: a.out, who: a.who, what: `clocked out at ${clock(a.out)}` }] : []),
+      ...(a.in ? [{ at: a.in, who: a.who, what: `clocked in at ${clock(a.in, s.timezone)}${a.late ? `, ${a.late} minutes late` : ""}` }] : a.status === "no_show" ? [{ at: s.startsAt, who: a.who, what: "was marked a no-show" }] : []),
+      ...(a.out ? [{ at: a.out, who: a.who, what: `clocked out at ${clock(a.out, s.timezone)}` }] : []),
     ]),
   ].sort((a, b) => a.at.localeCompare(b.at));
   return { shift: s, label: shiftLabel(s), events };

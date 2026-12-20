@@ -11,6 +11,7 @@ import { db, newId, schema } from "../db/client";
 import { emitLive } from "../live/hub";
 import type { AppEnv } from "../env";
 import { visibleSiteIds } from "../clients/wall";
+import { zoneOf } from "../org-zone";
 
 const t = schema.sites;
 
@@ -23,7 +24,7 @@ export const siteRoutes = new Hono<AppEnv>()
   })
   .post("/", requireManager("edit_directory"), async (c) => {
     const input = SiteInput.parse(await c.req.json());
-    const row = { id: newId("site"), orgId: c.var.user.orgId, ...input };
+    const row = { id: newId("site"), orgId: c.var.user.orgId, ...input, timezone: input.timezone ?? (await zoneOf(c)) };
     await db(c.env.DB).insert(t).values(row);
     c.executionCtx.waitUntil(emitLive(c.env, row.orgId, { entity: "site", id: row.id, op: "create" }));
     return c.json(row, 201);

@@ -9,15 +9,16 @@ import { db, schema, type DB } from "../db/client";
 import type { Bindings } from "../env";
 import { deliver } from "../email/outbox";
 import { published } from "../shifts/published";
-import { ORG_TIMEZONE, addDays, dateIn, shiftLabel } from "./util";
+import { addDays, dateIn, shiftLabel } from "./util";
 import { loadForecast, loadReports, loadRoi, type Scope } from "../metrics/load";
 import { getReportSettings } from "../metrics/settings";
 import { firstName } from "../email/context";
+import { orgZone, orgsWithZones } from "../org-zone";
 
 const { users, managerDivisions, providers, shifts, sites, scribes } = schema;
 
-const hourIn = (at: Date) => Number(dateFormat("en-US", { timeZone: ORG_TIMEZONE, hour: "numeric", hourCycle: "h23" }).format(at));
-const weekdayIn = (at: Date) => new Date(`${dateIn(at)}T00:00:00Z`).getUTCDay();
+const hourIn = (at: Date, zone: string) => Number(dateFormat("en-US", { timeZone: zone, hour: "numeric", hourCycle: "h23" }).format(at));
+const weekdayIn = (at: Date, zone: string) => new Date(`${dateIn(at, zone)}T00:00:00Z`).getUTCDay();
 const pct = (n: number | null) => (n === null ? "n/a" : `${Math.round(n * 100)}%`);
 const dollars = (cents: number) => `$${(cents / 100).toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
 
@@ -46,14 +47,15 @@ const googleConnected = async (d: DB, orgId: string) =>
 /** Hourly: Monday briefing at the set hour, monthly report on the 1st an hour later. */
 export async function runReportEmails(env: Bindings, at = new Date()): Promise<{ briefings: number; reports: number }> {
   const d = db(env.DB);
-  const orgs = await d.select({ id: schema.orgs.id }).from(schema.orgs);
+  const orgs = await orgsWithZones(d);
   let briefings = 0;
   let reports = 0;
-  for (const { id: orgId } of orgs) {
+  for (const { id: orgId, tz: zone } of orgs) {
+    // Each company's own hour and weekday (docs/adr/0068).
     const set = await getReportSettings(d, orgId);
-    const hour = hourIn(at);
-    const isMonday = weekdayIn(at) === 1;
-    const isFirst = dateIn(at).endsWith("-01");
+    const hour = hourIn(at, zone);
+    const isMonday = weekdayIn(at, zone) === 1;
+    const isFirst = dateIn(at, zone).endsWith("-01");
     if (!(set.briefingOn && isMonday && hour === set.briefingHour) && !(set.monthlyReportOn && isFirst && hour === (set.briefingHour + 1) % 24)) continue;
     // Without Google every email would wait in the outbox to be sent by hand: skip.
     if (!(await googleConnected(d, orgId))) continue;
@@ -75,8 +77,9 @@ export async function runReportEmails(env: Bindings, at = new Date()): Promise<{
 
 /** The facts behind one manager's briefing. Exported for the preview route and tests. */
 export async function briefingFacts(env: Bindings, orgId: string, scope: Scope, at = new Date()) {
+  const zone = await orgZone(db(env.DB), orgId);
   const d = db(env.DB);
-  const today = dateIn(at);
+  const today = dateIn(at, zone);
   const inScope = scope === "all" ? undefined : inArray(shifts.providerId, scope.length ? scope : ["-"]);
   const weekEnd = `${addDays(today, 8)}T00:00:00.000Z`;
   const [open, forecast, leaving, pickups, callOutsWaiting, tasksOpen, suggestions, timeOff, reports] = await Promise.all([
@@ -167,7 +170,8 @@ export function lastMonth(today: string): { from: string; to: string; label: str
 }
 
 export async function monthlyReportText(env: Bindings, orgId: string, at = new Date()) {
-  const range = lastMonth(dateIn(at));
+  const zone = await orgZone(db(env.DB), orgId);
+  const range = lastMonth(dateIn(at, zone));
   const [r, roi] = await Promise.all([loadReports(env, orgId, range, "all", at), loadRoi(env, orgId, at)]);
   const total = r.divisions.reduce((s, x) => s + x.total, 0);
   const assigned = r.divisions.reduce((s, x) => s + x.assigned, 0);

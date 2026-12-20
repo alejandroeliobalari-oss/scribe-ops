@@ -10,6 +10,7 @@ import { addDays, isManager, onCallDateAt, orgToday, seesAllDivisions, startOfWe
 import { db, newId, schema, type DB } from "../db/client";
 import type { Bindings, SessionUser } from "../env";
 import { divisionsFor, getChiefOpsSettings } from "./settings";
+import { orgZone } from "../org-zone";
 
 const { onCallShifts, users, managerDivisions, notificationPrefs, divisions } = schema;
 
@@ -109,9 +110,10 @@ export async function repeatOnCall(d: DB, u: SessionUser, input: OnCallRepeatInp
 
 /** Who is on call now (outside office hours) or tonight (in them), per Division the manager sees. */
 export async function onCallNow(d: DB, u: SessionUser, now = new Date()): Promise<OnCallNow> {
+  const zone = await orgZone(d, u.orgId);
   const s = await getChiefOpsSettings(d, u.orgId);
-  const current = onCallDateAt(now, s);
-  const date = current ?? orgToday(now);
+  const current = onCallDateAt(now, s, zone);
+  const date = current ?? orgToday(zone, now);
   const divs = await divisionsFor(d, u);
   const list = await entries(d, u.orgId, date, date, divs.map((x) => x.id));
   return {
@@ -127,7 +129,7 @@ export async function onCallNow(d: DB, u: SessionUser, now = new Date()): Promis
 /** The on-call chief for a Division right now, or null in office hours or when nobody is set. */
 export async function onCallForDivision(d: DB, orgId: string, divisionId: string | null, now = new Date()): Promise<{ userId: string; name: string; phone: string | null } | null> {
   if (!divisionId) return null;
-  const date = onCallDateAt(now, await getChiefOpsSettings(d, orgId));
+  const date = onCallDateAt(now, await getChiefOpsSettings(d, orgId), await orgZone(d, orgId));
   if (!date) return null;
   const [e] = await entries(d, orgId, date, date, [divisionId]);
   return e ? { userId: e.userId, name: e.name, phone: e.phone } : null;

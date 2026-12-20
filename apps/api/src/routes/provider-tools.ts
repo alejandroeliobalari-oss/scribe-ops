@@ -28,6 +28,7 @@ import { setActivity } from "../activity/middleware";
 import { dateIn } from "../assistant/util";
 import type { AppEnv } from "../env";
 import { answerPulse, createShareLink, providerTools, publicPulse, publicSchedule, sendPulse } from "../attendance/providers";
+import { todayOf } from "../org-zone";
 
 type C = Context<AppEnv>;
 const { providers } = schema;
@@ -58,7 +59,7 @@ export const providerToolRoutes = new Hono<AppEnv>()
     const p = await d.select({ onboarding: providers.onboarding }).from(providers).where(and(eq(providers.id, c.req.param("providerId")), eq(providers.orgId, c.var.user.orgId))).get();
     if (!p) return c.json({ error: "not_found" }, 404);
     const next = { ...(p.onboarding ?? {}) };
-    if (done) next[key] = dateIn(new Date());
+    if (done) next[key] = (await todayOf(c));
     else delete next[key];
     await d.update(providers).set({ onboarding: next }).where(eq(providers.id, c.req.param("providerId")));
     live(c, c.req.param("providerId"));

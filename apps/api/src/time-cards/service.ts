@@ -24,13 +24,14 @@ import {
   type TimeCardShift,
   type TimeOffRules, dateFormat } from "@scribe-ops/shared";
 import { db, newId, nowIso, schema, type DB } from "../db/client";
-import { addDays, dateIn, ORG_TIMEZONE } from "../assistant/util";
+import { addDays, dateIn} from "../assistant/util";
 import { getTimeOffRules } from "../portal/rules";
 import { notify } from "../notifications/notify";
 import { approvalActions } from "../notifications/actions";
 import { emitLive } from "../live/hub";
 import { published } from "../shifts/published";
 import type { Bindings } from "../env";
+import { orgZone, orgsWithZones } from "../org-zone";
 
 const { shifts, providers, sites, scribes, timeCardCorrections: tcc } = schema;
 type CorrectionInput = { shiftId: string; clockIn: string; clockOut: string; breakMinutes: number; reason: TimeCardReason; note?: string };
@@ -54,9 +55,10 @@ export async function saveTimeCardSettings(d: DB, orgId: string, s: TimeCardSett
 }
 
 /** The pay period containing `date`, with its cutoff instant. */
-export function periodFor(date: string, rules: Pick<TimeOffRules, "payPeriodAnchor" | "payPeriodDays">): PayPeriodCutoff {
+export function periodFor(date: string, rules: Pick<TimeOffRules, "payPeriodAnchor" | "payPeriodDays">, zone: string): PayPeriodCutoff {
   const p = payPeriodOf(date, rules.payPeriodAnchor, rules.payPeriodDays);
-  return { ...p, cutoffAt: cutoffAt(p.end, ORG_TIMEZONE) };
+  // The cutoff is 11:59 pm on the last day in the company's zone (docs/adr/0068).
+  return { ...p, cutoffAt: cutoffAt(p.end, zone) };
 }
 
 // ---------------------------------------------------------------------------
@@ -119,8 +121,9 @@ export async function listCorrections(
 
 /** The Scribe's Shifts that have started, in this pay period and the two before it. */
 export async function correctableShifts(d: DB, orgId: string, scribeId: string, rules: TimeOffRules, now = new Date()): Promise<TimeCardShift[]> {
-  const today = dateIn(now);
-  const current = periodFor(today, rules);
+  const zone = await orgZone(d, orgId);
+  const today = dateIn(now, zone);
+  const current = periodFor(today, rules, zone);
   const from = addDays(current.start, -2 * rules.payPeriodDays);
   const rows = await d
     .select({
@@ -159,9 +162,9 @@ export async function correctableShifts(d: DB, orgId: string, scribeId: string, 
   const byShift = new Map(open.map((o) => [o.shiftId, o.id]));
   return rows
     .map((r) => {
-      const tz = r.tz || ORG_TIMEZONE;
+      const tz = r.tz || zone;
       const workDate = dateIn(new Date(r.startsAt), tz);
-      const p = periodFor(workDate, rules);
+      const p = periodFor(workDate, rules, zone);
       return {
         id: r.id,
         providerName: r.providerName,
@@ -198,6 +201,7 @@ export async function createCorrection(
 ): Promise<CreateCorrectionResult> {
   const d = db(env.DB);
   const { orgId } = actor;
+  const zone = await orgZone(d, orgId);
   const problem = checkCorrection(input);
   if (problem) return { ok: false, error: problem };
   const shift = await d
@@ -210,10 +214,10 @@ export async function createCorrection(
   if (!shift) return { ok: false, error: "unknown_shift" };
   if (Date.parse(shift.startsAt) > now.getTime()) return { ok: false, error: "not_started" };
   const rules = await getTimeOffRules(d, orgId);
-  const tz = shift.tz || ORG_TIMEZONE;
+  const tz = shift.tz || zone;
   const workDate = dateIn(new Date(shift.startsAt), tz);
   // Same window the form offers: this pay period and the two before it.
-  if (workDate < addDays(periodFor(dateIn(now), rules).start, -2 * rules.payPeriodDays)) return { ok: false, error: "too_old" };
+  if (workDate < addDays(periodFor(dateIn(now, zone), rules, zone).start, -2 * rules.payPeriodDays)) return { ok: false, error: "too_old" };
   const dup = await d
     .select({ id: tcc.id })
     .from(tcc)
@@ -221,7 +225,7 @@ export async function createCorrection(
     .get();
   if (dup) return { ok: false, error: "already_sent" };
 
-  const period = periodFor(workDate, rules);
+  const period = periodFor(workDate, rules, zone);
   const late = now.getTime() > Date.parse(period.cutoffAt);
   const id = newId("tcc");
   await d.insert(tcc).values({
@@ -314,13 +318,14 @@ export async function decideCorrection(
  */
 export async function runTimeCardReminders(env: Bindings, now = new Date()): Promise<number> {
   const d = db(env.DB);
-  const today = dateIn(now);
-  const hour = Number(dateFormat("en-US", { timeZone: ORG_TIMEZONE, hour: "2-digit", hourCycle: "h23" }).format(now));
   let sent = 0;
-  const orgs = await d.select({ id: schema.orgs.id }).from(schema.orgs);
+  const orgs = await orgsWithZones(d);
   for (const org of orgs) {
+    const zone = org.tz;
+    const today = dateIn(now, zone);
+    const hour = Number(dateFormat("en-US", { timeZone: zone, hour: "2-digit", hourCycle: "h23" }).format(now));
     const rules = await getTimeOffRules(d, org.id);
-    const period = periodFor(today, rules);
+    const period = periodFor(today, rules, zone);
     const settings = await getTimeCardSettings(d, org.id);
     const days = reminderDue(today, hour, period.end, settings);
     if (days === null) continue;

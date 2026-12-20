@@ -19,9 +19,10 @@ import {
   type ScribePoints,
 } from "@scribe-ops/shared";
 import { db, newId, nowIso, schema, type DB } from "../db/client";
-import { ORG_TIMEZONE } from "../assistant/util";
+
 import { periodFor as cutoffPeriod } from "../time-cards/service";
 import { getTimeOffRules } from "../portal/rules";
+import { orgZone } from "../org-zone";
 
 const { shifts, sites, providers, scribes, users, attendanceRecords: ar, payHolidays: ph } = schema;
 const DAY_MS = 86_400_000;
@@ -78,6 +79,7 @@ export async function deletePayHoliday(d: DB, orgId: string, id: string): Promis
 
 /** Lateness, no-shows and call-outs since `since` (Site-local dates), per Scribe. */
 async function occurrences(d: DB, orgId: string, since: string, scribeId?: string): Promise<Map<string, { name: string; list: PointOccurrence[] }>> {
+  const zone = await orgZone(d, orgId);
   const from = new Date(Date.parse(`${since}T00:00:00Z`) - DAY_MS).toISOString();
   const [marks, calls] = await Promise.all([
     d
@@ -111,7 +113,7 @@ async function occurrences(d: DB, orgId: string, since: string, scribeId?: strin
     out.set(id, x);
   };
   for (const m of marks) {
-    const date = localDate(m.startsAt, m.tz || ORG_TIMEZONE);
+    const date = localDate(m.startsAt, m.tz || zone);
     if (date >= since) add(m.scribeId, m.name, { kind: m.status === "late" ? "late" : "no_show", date, label: `${m.provider} · ${m.site}` });
   }
   for (const c of calls) add(c.scribeId, c.name, { kind: "call_out", date: c.date, label: c.provider ? `${c.provider} · ${c.site ?? ""}` : "Call-out" });
@@ -134,11 +136,12 @@ export async function pointsBoard(d: DB, orgId: string, today: string, policy?: 
 
 /** The pay period containing `date` (or today), with its cutoff instant. */
 export async function closePeriod(d: DB, orgId: string, date: string) {
-  return cutoffPeriod(date, await getTimeOffRules(d, orgId));
+  return cutoffPeriod(date, await getTimeOffRules(d, orgId), await orgZone(d, orgId));
 }
 
 /** Past Shifts in the period with no clock-in, or clocked in but never out. */
 export async function missingPunches(d: DB, orgId: string, period: { start: string; end: string }, now = Date.now()): Promise<(MissingPunch & { providerId: string })[]> {
+  const zone = await orgZone(d, orgId);
   const from = new Date(Date.parse(`${period.start}T00:00:00Z`) - DAY_MS).toISOString();
   const to = new Date(Math.min(Date.parse(`${period.end}T00:00:00Z`) + 2 * DAY_MS, now)).toISOString();
   const rows = await d
@@ -164,7 +167,7 @@ export async function missingPunches(d: DB, orgId: string, period: { start: stri
     .orderBy(asc(shifts.startsAt));
   const out: (MissingPunch & { providerId: string })[] = [];
   for (const r of rows) {
-    const tz = r.tz || ORG_TIMEZONE;
+    const tz = r.tz || zone;
     const date = localDate(r.startsAt, tz);
     if (date < period.start || date > period.end) continue;
     if (r.status === "no_show" || r.status === "excused") continue;

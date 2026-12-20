@@ -13,7 +13,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ArrowRight, AtSign, CalendarX, CheckCircle2, Clock, Hourglass, Inbox, Megaphone, Monitor, NotebookPen, SlidersHorizontal, TrendingUp, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { orgZoneNote, seesAllDivisions, type TodayRow, type TodayView } from "@scribe-ops/shared";
+import { seesAllDivisions, type TodayRow, type TodayView } from "@scribe-ops/shared";
 import { PageHeader } from "@/components/placeholder-page";
 import { QueryError } from "@/components/empty-state";
 import { timeAgo } from "@/components/assistant/api";
@@ -36,6 +36,7 @@ import { CheckInsCard, GoalsCard } from "@/features/leadership/today-cards";
 import { TomorrowCard, useAfternoon } from "@/features/manager-ai/today-tomorrow";
 import { WallDisplay } from "@/features/manager-ai/today-wall";
 import { browserTimeZone } from "@/features/calendar/lib";
+import { orgZoneNote } from "@/lib/org-zone";
 
 const ICON: Record<TodayCardId, LucideIcon> = {
   callouts: CalendarX,

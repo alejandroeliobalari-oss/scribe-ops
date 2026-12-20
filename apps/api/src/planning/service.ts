@@ -29,11 +29,12 @@ import {
 } from "@scribe-ops/shared";
 import { db, newId, schema, type DB } from "../db/client";
 import type { Bindings } from "../env";
-import { ORG_TIMEZONE, dateIn } from "../assistant/util";
+import { dateIn } from "../assistant/util";
 import { shiftWhen } from "../activity/record";
 import { getScheduleSettings } from "../shifts/warnings";
 import { loadClosures, syncPattern, type SyncOutcome } from "../shifts/generate";
 import { loadRanker, type TargetShift } from "../coverage/facts";
+import { orgZone } from "../org-zone";
 
 const { shifts, sites, providers, scribes, weeklyPatterns: wp, timeOffRequests: tor } = schema;
 const DAY_MS = 86_400_000;
@@ -63,6 +64,7 @@ async function trainedSet(d: DB, orgId: string): Promise<Set<string>> {
 
 /** Every draft Shift on or before `through` (Site-local date) in the user's scope, checked. */
 export async function prePublishReport(env: Bindings, orgId: string, through: string, scope?: SQL): Promise<PrePublishReport> {
+  const zone = await orgZone(db(env.DB), orgId);
   const d = db(env.DB);
   const rows = await d
     .select({
@@ -85,7 +87,7 @@ export async function prePublishReport(env: Bindings, orgId: string, through: st
     .where(and(eq(shifts.orgId, orgId), eq(shifts.draft, true), ne(shifts.status, "cancelled"), lte(shifts.startsAt, `${addDays(through, 2)}T00:00:00.000Z`), scope))
     .orderBy(asc(shifts.startsAt));
   const drafts: CheckShift[] = rows
-    .map((r) => ({ ...r, timezone: r.tz || ORG_TIMEZONE, label: `${r.providerName}, ${shiftWhen(r.startsAt, r.tz || ORG_TIMEZONE)}` }))
+    .map((r) => ({ ...r, timezone: r.tz || zone, label: `${r.providerName}, ${shiftWhen(r.startsAt, r.tz || zone)}` }))
     .filter((r) => localDate(r.startsAt, r.timezone) <= through);
   if (!drafts.length) return prePublishCheck({ through, drafts, assigned: [], timeOff: new Map(), lastDay: new Map(), trained: new Set(), avoid: new Set(), closures: [], limits: { weeklyHoursLimit: 40, dailyHoursLimit: null } });
 
@@ -126,7 +128,7 @@ export async function prePublishReport(env: Bindings, orgId: string, through: st
     drafts,
     assigned: assigned
       .filter((s) => involved.has(s.scribeId!))
-      .map((s) => ({ id: s.id, scribeId: s.scribeId!, startsAt: s.startsAt, endsAt: s.endsAt, timezone: s.tz || ORG_TIMEZONE, label: `${s.provider}, ${shiftWhen(s.startsAt, s.tz || ORG_TIMEZONE)}` })),
+      .map((s) => ({ id: s.id, scribeId: s.scribeId!, startsAt: s.startsAt, endsAt: s.endsAt, timezone: s.tz || zone, label: `${s.provider}, ${shiftWhen(s.startsAt, s.tz || zone)}` })),
     timeOff,
     lastDay: new Map(lda.map((s) => [s.id, s.lda])),
     trained,
@@ -172,8 +174,9 @@ async function patternRows(d: DB, orgId: string, scope?: SQL) {
 // SCH4 Regular schedule health (+ PRO5)
 
 export async function healthReport(env: Bindings, orgId: string, scope?: { patterns?: SQL; providers?: SQL }, now = new Date()): Promise<HealthIssue[]> {
+  const zone = await orgZone(db(env.DB), orgId);
   const d = db(env.DB);
-  const today = dateIn(now);
+  const today = dateIn(now, zone);
   const [patterns, people, trained, timeOff, provs, trainedPerProvider] = await Promise.all([
     patternRows(d, orgId, scope?.patterns),
     d.select({ id: scribes.id, name: scribes.name, lda: scribes.lastDayAvailable, confirmed: scribes.ldaConfirmedAt }).from(scribes).where(eq(scribes.orgId, orgId)),
@@ -209,8 +212,9 @@ export async function healthReport(env: Bindings, orgId: string, scope?: { patte
 
 /** Scribes with a Last Day Available ahead and the regular schedules they hold after it, each with a proposed replacement. */
 export async function departurePlans(env: Bindings, orgId: string, scope?: SQL, now = new Date()): Promise<DeparturePlan[]> {
+  const zone = await orgZone(db(env.DB), orgId);
   const d = db(env.DB);
-  const today = dateIn(now);
+  const today = dateIn(now, zone);
   const leaving = await d
     .select({ id: scribes.id, name: scribes.name, lda: scribes.lastDayAvailable, confirmed: scribes.ldaConfirmedAt })
     .from(scribes)
@@ -226,7 +230,7 @@ export async function departurePlans(env: Bindings, orgId: string, scope?: SQL, 
   const targets: (TargetShift & { patternId: string; from: string; date: string | null })[] = patterns.map((p) => {
     const from = addDays(leaving.find((s) => s.id === p.scribeId)!.lda!, 1);
     const date = patternDates(p, from, addDays(from, 365))[0] ?? null;
-    const tz = p.tz || ORG_TIMEZONE;
+    const tz = p.tz || zone;
     const day = date ?? from;
     const startsAt = new Date(`${day}T12:00:00Z`).toISOString();
     return {
@@ -296,8 +300,9 @@ export async function applyReplacement(d: DB, orgId: string, pattern: PatternRow
 
 /** One-off Shifts from 6 weeks back to 8 weeks ahead, checked for weekly repeats. */
 export async function patternSuggestions(env: Bindings, orgId: string, scope?: { shifts?: SQL; patterns?: SQL }, now = new Date()): Promise<PatternSuggestion[]> {
+  const zone = await orgZone(db(env.DB), orgId);
   const d = db(env.DB);
-  const today = dateIn(now);
+  const today = dateIn(now, zone);
   const from = `${addDays(today, -43)}T00:00:00.000Z`;
   const to = `${addDays(today, 57)}T00:00:00.000Z`;
   const [rows, patterns, dismissed] = await Promise.all([
@@ -327,7 +332,7 @@ export async function patternSuggestions(env: Bindings, orgId: string, scope?: {
     d.select({ key: schema.patternSuggestionDismissals.key }).from(schema.patternSuggestionDismissals).where(eq(schema.patternSuggestionDismissals.orgId, orgId)),
   ]);
   return suggestPatterns(
-    rows.map((r) => ({ ...r, tz: r.tz || ORG_TIMEZONE })),
+    rows.map((r) => ({ ...r, tz: r.tz || zone })),
     patterns,
     today,
     new Set(dismissed.map((x) => x.key)),

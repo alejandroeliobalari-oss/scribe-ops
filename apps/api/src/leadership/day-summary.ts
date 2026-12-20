@@ -6,12 +6,13 @@
  * on one page. Names and counts only; never patient information.
  */
 import { and, eq, gte, inArray, isNotNull, lt, sql } from "drizzle-orm";
-import { addDays, CHECK_OUT_ISSUE_LABEL, draftDaySummary, localDate, orgHour, orgToday, ORG_TIMEZONE, weekdayOf, type CheckOutIssue, type DaySummary, type DaySummaryFacts } from "@scribe-ops/shared";
+import { addDays, CHECK_OUT_ISSUE_LABEL, draftDaySummary, localDate, orgHour, orgToday, weekdayOf, type CheckOutIssue, type DaySummary, type DaySummaryFacts } from "@scribe-ops/shared";
 import { db, newId, schema, type DB } from "../db/client";
 import type { Bindings } from "../env";
 import { notify } from "../notifications/notify";
 import { getChiefOpsSettings } from "../chief-ops/settings";
 import { chiefsWithDivisions } from "./numbers";
+import { orgZone, orgsWithZones } from "../org-zone";
 
 const { callOuts, shifts, providers, sites, scribes, shiftCheckOuts, clientConcerns, clients, divisions, daySummaries, users } = schema;
 const HOUR = 3_600_000;
@@ -20,6 +21,7 @@ const HOUR = 3_600_000;
 const around = (date: string) => ({ lo: new Date(Date.parse(`${date}T00:00:00Z`) - 14 * HOUR).toISOString(), hi: new Date(Date.parse(`${date}T00:00:00Z`) + 38 * HOUR).toISOString() });
 
 export async function dayFacts(d: DB, orgId: string, divisionIds: string[], date: string): Promise<DaySummaryFacts> {
+  const zone = await orgZone(d, orgId);
   if (!divisionIds.length) return { callOuts: [], filled: 0, stillOpen: 0, openSoon: 0, checkOutIssues: [], concerns: [] };
   const inDivs = inArray(providers.divisionId, divisionIds);
   const { lo, hi } = around(date);
@@ -63,13 +65,13 @@ export async function dayFacts(d: DB, orgId: string, divisionIds: string[], date
         ),
       ),
   ]);
-  const openDates = open.map((o) => localDate(o.startsAt, o.tz || ORG_TIMEZONE));
+  const openDates = open.map((o) => localDate(o.startsAt, o.tz || zone));
   return {
     callOuts: outs,
-    filled: filled.filter((f) => f.filledAt && localDate(f.filledAt, ORG_TIMEZONE) === date).length,
+    filled: filled.filter((f) => f.filledAt && localDate(f.filledAt, zone) === date).length,
     stillOpen: openDates.filter((x) => x === date).length,
     openSoon: openDates.filter((x) => x > date && x <= addDays(date, 2)).length,
-    checkOutIssues: checkOuts.filter((c) => localDate(c.createdAt, ORG_TIMEZONE) === date).map((c) => ({ scribe: c.scribe, provider: c.provider, issues: c.issues, note: c.note })),
+    checkOutIssues: checkOuts.filter((c) => localDate(c.createdAt, zone) === date).map((c) => ({ scribe: c.scribe, provider: c.provider, issues: c.issues, note: c.note })),
     concerns,
   };
 }
@@ -155,11 +157,11 @@ export async function summariesFor(d: DB, orgId: string, date: string, divisionI
 /** Hourly: at the end of office hours on office days, each Chief Scribe's draft is saved and they're told it's ready. */
 export async function runDaySummaryDrafts(env: Bindings, now = new Date()): Promise<number> {
   const d = db(env.DB);
-  const today = orgToday(now);
   let made = 0;
-  for (const { id: orgId } of await d.select({ id: schema.orgs.id }).from(schema.orgs)) {
+  for (const { id: orgId, tz: zone } of await orgsWithZones(d)) {
+    const today = orgToday(zone, now);
     const s = await getChiefOpsSettings(d, orgId);
-    if (!s.officeDays.includes(weekdayOf(today)) || orgHour(now) !== Number(s.officeEnd.slice(0, 2))) continue;
+    if (!s.officeDays.includes(weekdayOf(today)) || orgHour(zone, now) !== Number(s.officeEnd.slice(0, 2))) continue;
     for (const chief of await chiefsWithDivisions(d, orgId)) {
       const has = await d.select({ id: daySummaries.id }).from(daySummaries).where(and(eq(daySummaries.userId, chief.userId), eq(daySummaries.date, today))).get();
       if (has) continue;

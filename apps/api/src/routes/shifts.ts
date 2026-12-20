@@ -2,6 +2,7 @@
  * Owned by workstream: Shift calendar and weekly patterns. Shifts CRUD, My Shifts.
  * Publishes shift.scribe_changed / shift.opened / shift.filled via events/bus when a Shift's Scribe changes.
  */
+import { zoneOf } from "../org-zone";
 import { Hono } from "hono";
 import { rememberDeleted } from "../admin/restore";
 import { and, asc, eq } from "drizzle-orm";
@@ -13,7 +14,6 @@ import { startsAsDraft } from "../shifts/published";
 import { setActivity } from "../activity/middleware";
 import { shiftLabel } from "../activity/record";
 import { closureWarnings, needsOf, warningsForCandidates } from "../shifts/warnings";
-import { ORG_TIMEZONE } from "../assistant/util";
 import { requireAdmin } from "../auth/session";
 import { assertProvider, assertShift, providerFilter } from "../auth/scope";
 import { db, newId, nowIso, schema } from "../db/client";
@@ -88,7 +88,7 @@ export const shiftRoutes = new Hono<AppEnv>()
           .get()
       : undefined;
     const needs = await needsOf(db(c.env.DB), orgId, q.providerId, own ?? {});
-    const candidate = { id, startsAt: toUtcIso(q.startsAt), endsAt: toUtcIso(q.endsAt), timezone: site.tz || ORG_TIMEZONE, siteId: q.siteId, needs, providerId: q.providerId, remote: q.remote === "1" };
+    const candidate = { id, startsAt: toUtcIso(q.startsAt), endsAt: toUtcIso(q.endsAt), timezone: site.tz || (await zoneOf(c)), siteId: q.siteId, needs, providerId: q.providerId, remote: q.remote === "1" };
     const res = await warningsForCandidates(c.env, orgId, q.scribeId, [candidate]);
     return c.json([...(res.get(id) ?? []), ...(await closureWarnings(db(c.env.DB), orgId, { ...candidate, providerId: q.providerId }))]);
   })
@@ -116,7 +116,7 @@ export const shiftRoutes = new Hono<AppEnv>()
       id: newId("shf"),
       orgId,
       ...input,
-      draft: startsAsDraft(localDate(input.startsAt, site?.tz || ORG_TIMEZONE), through),
+      draft: startsAsDraft(localDate(input.startsAt, site?.tz || (await zoneOf(c))), through),
       notes: input.notes ?? null,
       incentiveCents: input.incentiveCents ?? null,
       incentiveNote: input.incentiveNote || null,
@@ -151,7 +151,7 @@ export const shiftRoutes = new Hono<AppEnv>()
     const r = res.row;
     if (before && before.status !== "cancelled" && patch.cancelReason && r.scribeId && !r.draft && r.startsAt > nowIso()) {
       const site = await db(c.env.DB).select({ tz: schema.sites.timezone }).from(schema.sites).where(eq(schema.sites.id, r.siteId)).get();
-      const tz = site?.tz ?? ORG_TIMEZONE;
+      const tz = site?.tz || (await zoneOf(c));
       const today = localDate(new Date(), tz) === localDate(r.startsAt, tz);
       const when = dateFormat("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz }).format(new Date(r.startsAt));
       c.executionCtx.waitUntil(

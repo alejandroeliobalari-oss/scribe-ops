@@ -16,12 +16,13 @@ import {
   groupComingUp,
   metricChange,
   openLevel,
-  orgToday,
   taskAge,
   type ComingUpKind,
   type MyTaskRow,
   type TodayOverview,
-  type TodaySchedule, dateFormat } from "@scribe-ops/shared";
+  type TodaySchedule,
+  dateFormat,
+} from "@scribe-ops/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -31,6 +32,7 @@ import { useToast } from "@/components/toast";
 import { API_URL, patch } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { todayKey } from "./api";
+import { orgToday, orgZone } from "@/lib/org-zone";
 
 export function DashCard({ id, title, icon: Icon, to, action, children, className }: { id: string; title: string; icon: LucideIcon; to?: string | null; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
@@ -125,7 +127,7 @@ function TaskLine({ row, now, today }: { row: MyTaskRow; now: Date; today: strin
     },
   });
   if (gone) return null;
-  const chip = row.dueDate ? deadlineChip(row.dueDate, row.dueTime, now, today) : null;
+  const chip = row.dueDate ? deadlineChip(row.dueDate, row.dueTime, now, today, orgZone()) : null;
   const age = taskAge(row.createdAt, now, row.dueDate, today);
   return (
     <li className="flex items-start gap-stack py-row first:pt-0 last:pb-0">

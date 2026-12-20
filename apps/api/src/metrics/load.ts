@@ -7,7 +7,7 @@ import { and, eq, gte, inArray, isNotNull, lt, ne, sql, type SQL } from "drizzle
 import { AutomationKind } from "@scribe-ops/shared";
 import { db, schema, type DB } from "../db/client";
 import type { Bindings } from "../env";
-import { ORG_TIMEZONE, addDays, dateIn } from "../assistant/util";
+import { addDays, dateIn } from "../assistant/util";
 import { getScheduleSettings } from "../shifts/warnings";
 import { published } from "../shifts/published";
 import {
@@ -20,6 +20,7 @@ import {
   type Lookup,
   type ReportShift,
 } from "./reports";
+import { orgZone } from "../org-zone";
 
 const { shifts, providers, sites, scribes, divisions, callOuts, timeOffRequests, automationLog } = schema;
 
@@ -73,6 +74,7 @@ function scopedLookup(lookup: Lookup, scope: Scope): Lookup {
 }
 
 export async function loadReports(env: Bindings, orgId: string, range: { from: string; to: string }, scope: Scope, now = new Date()) {
+  const zone = await orgZone(db(env.DB), orgId);
   const d = db(env.DB);
   // Whole Sunday-to-Saturday weeks around the range, padded a day for time zones, so overtime adds up right.
   const lo = `${addDays(sundayOf(range.from), -1)}T00:00:00.000Z`;
@@ -107,12 +109,13 @@ export async function loadReports(env: Bindings, orgId: string, range: { from: s
     scribes: scribeRows,
     lookup: scopedLookup(lookup, scope),
     weeklyHoursLimit: limits.weeklyHoursLimit,
-    offsetMin: orgOffsetMinutes(ORG_TIMEZONE, now),
-    today: dateIn(now),
+    offsetMin: orgOffsetMinutes(zone, now),
+    today: dateIn(now, zone),
   });
 }
 
 export async function loadRoi(env: Bindings, orgId: string, now = new Date()) {
+  const zone = await orgZone(db(env.DB), orgId);
   const rows = await db(env.DB)
     .select({ kind: automationLog.kind, createdAt: automationLog.createdAt })
     .from(automationLog)
@@ -121,12 +124,13 @@ export async function loadRoi(env: Bindings, orgId: string, now = new Date()) {
     const k = AutomationKind.safeParse(r.kind);
     return k.success ? [{ kind: k.data, createdAt: r.createdAt }] : [];
   });
-  return computeRoi(log, dateIn(now));
+  return computeRoi(log, dateIn(now, zone));
 }
 
 export async function loadForecast(env: Bindings, orgId: string, weeks: number, scope: Scope, now = new Date()) {
+  const zone = await orgZone(db(env.DB), orgId);
   const d = db(env.DB);
-  const today = dateIn(now);
+  const today = dateIn(now, zone);
   const to = `${addDays(today, weeks * 7 + 8)}T00:00:00.000Z`;
   const [rows, people, off] = await Promise.all([
     shiftsBetween(d, orgId, scope, `${addDays(today, -1)}T00:00:00.000Z`, to, and(published(), ne(shifts.status, "cancelled"))),
@@ -136,11 +140,12 @@ export async function loadForecast(env: Bindings, orgId: string, weeks: number, 
       .from(timeOffRequests)
       .where(and(eq(timeOffRequests.orgId, orgId), inArray(timeOffRequests.status, ["approved", "finding_coverage"]), gte(timeOffRequests.endDate, today))),
   ]);
-  return computeForecast({ today, weeks, shifts: rows, scribes: people, timeOff: off, offsetMin: orgOffsetMinutes(ORG_TIMEZONE, now) });
+  return computeForecast({ today, weeks, shifts: rows, scribes: people, timeOff: off, offsetMin: orgOffsetMinutes(zone, now) });
 }
 
 /** Open Shifts in the next `days` days ranked by how likely they are to stay unfilled (AI6). */
 export async function loadUnfilledRisk(env: Bindings, orgId: string, days: number, scope: Scope, now = new Date()) {
+  const zone = await orgZone(db(env.DB), orgId);
   const d = db(env.DB);
   const nowIso = now.toISOString();
   const [history, upcoming, lookup] = await Promise.all([
@@ -148,5 +153,5 @@ export async function loadUnfilledRisk(env: Bindings, orgId: string, days: numbe
     shiftsBetween(d, orgId, scope, nowIso, new Date(now.getTime() + days * 86_400_000).toISOString(), and(eq(shifts.status, "open"), published())),
     loadLookup(d, orgId),
   ]);
-  return computeUnfilledRisk({ now: now.getTime(), history, upcoming, lookup, offsetMin: orgOffsetMinutes(ORG_TIMEZONE, now) });
+  return computeUnfilledRisk({ now: now.getTime(), history, upcoming, lookup, offsetMin: orgOffsetMinutes(zone, now) });
 }

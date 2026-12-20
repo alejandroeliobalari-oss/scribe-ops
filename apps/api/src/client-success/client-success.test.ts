@@ -28,7 +28,7 @@ async function call(who: keyof typeof WHO, method: string, path: string, body?: 
   return { status: res.status, text, json: text && (text.startsWith("{") || text.startsWith("[")) ? JSON.parse(text) : null };
 }
 const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
-const today = dateIn(new Date());
+const today = dateIn(new Date(), "America/New_York");
 
 beforeAll(async () => {
   t = await testD1();

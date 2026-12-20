@@ -12,6 +12,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { DefaultNote, HourSelect, hourLabel } from "@/features/settings/kit";
 import { useCan } from "@/lib/auth";
 import { tunablesError, useSaveTunables, useTunablesQuery } from "./api";
+import { orgZoneShort } from "@/lib/org-zone";
 
 type Values = Record<string, number | string>;
 
@@ -76,7 +77,7 @@ export function TunableCard({ card }: { card: string }) {
                 </>
               );
               return (
-                <Field key={f.key} id={id(f.key)} label={f.label} hint={note}>
+                <Field key={f.key} id={id(f.key)} label={f.kind === "hour" ? `${f.label} (${orgZoneShort()})` : f.label} hint={note}>
                   {f.kind === "hour" ? (
                     <HourSelect id={id(f.key)} value={Number(v[f.key])} onValueChange={set} />
                   ) : f.kind === "choice" ? (

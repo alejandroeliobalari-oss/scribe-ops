@@ -4,8 +4,9 @@
  * for any part of it (numbersFrom), so a goal's 6-week trend is one set of queries.
  */
 import { and, eq, gte, inArray, lt, lte, ne, sql } from "drizzle-orm";
-import { localDate, ORG_TIMEZONE, type DivisionNumbers } from "@scribe-ops/shared";
+import { localDate, type DivisionNumbers } from "@scribe-ops/shared";
 import { schema, type DB } from "../db/client";
+import { orgZone } from "../org-zone";
 
 const { shifts, providers, sites, callOuts, timeCardCorrections, divisions, managerDivisions, users } = schema;
 const HOUR = 3_600_000;
@@ -22,6 +23,7 @@ export type DivisionSet = "all" | string[];
 const inDivisions = (set: DivisionSet) => (set === "all" ? undefined : set.length ? inArray(providers.divisionId, set) : sql`0`);
 
 export async function loadFacts(d: DB, orgId: string, set: DivisionSet, from: string, to: string): Promise<Facts> {
+  const zone = await orgZone(d, orgId);
   const lo = new Date(Date.parse(`${from}T00:00:00Z`) - 14 * HOUR).toISOString();
   const hi = new Date(Date.parse(`${to}T00:00:00Z`) + 38 * HOUR).toISOString();
   const [rows, outs, late] = await Promise.all([
@@ -45,7 +47,7 @@ export async function loadFacts(d: DB, orgId: string, set: DivisionSet, from: st
   ]);
   return {
     shifts: rows.flatMap((r) => {
-      const date = localDate(r.startsAt, r.tz || ORG_TIMEZONE);
+      const date = localDate(r.startsAt, r.tz || zone);
       if (date < from || date > to) return [];
       const assigned = r.status === "assigned" && !!r.scribeId;
       const hoursToFill = assigned && r.openedAt && r.filledAt && r.filledAt >= r.openedAt ? (Date.parse(r.filledAt) - Date.parse(r.openedAt)) / HOUR : null;

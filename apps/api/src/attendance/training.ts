@@ -7,10 +7,11 @@ import { localDate, type TrainingPlanInput } from "@scribe-ops/shared";
 import { db, newId, nowIso, schema } from "../db/client";
 import { emitLive } from "../live/hub";
 import { publish } from "../events/bus";
-import { ORG_TIMEZONE } from "../assistant/util";
+
 import { startsAsDraft } from "../shifts/published";
 import { publishedThroughOf } from "../shifts/generate";
 import type { Bindings } from "../env";
+import { orgZone } from "../org-zone";
 
 const { scribes, shifts } = schema;
 
@@ -21,6 +22,7 @@ export async function bookTrainingShifts(
   actorUserId: string,
   input: Pick<TrainingPlanInput, "traineeScribeId" | "trainerScribeId" | "trainerShiftIds"> & { kind: "shadow" | "reverse_shadow" },
 ): Promise<{ created: string[] } | "not_found"> {
+  const zone = await orgZone(db(env.DB), orgId);
     const d = db(env.DB);
     const people = await d.select({ id: scribes.id }).from(scribes).where(and(eq(scribes.orgId, orgId), inArray(scribes.id, [input.traineeScribeId, input.trainerScribeId])));
     if (people.length !== 2) return "not_found";
@@ -34,7 +36,7 @@ export async function bookTrainingShifts(
     const created: string[] = [];
     for (const { s, tz } of source) {
       const id = newId("shf");
-      const draft = startsAsDraft(localDate(s.startsAt, tz || ORG_TIMEZONE), through);
+      const draft = startsAsDraft(localDate(s.startsAt, tz || zone), through);
       await d.insert(shifts).values({
         id,
         orgId,

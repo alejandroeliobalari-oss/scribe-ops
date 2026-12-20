@@ -12,6 +12,7 @@ import { Field, NumberField } from "@/components/ui/field";
 import { useEmailStatus } from "@/components/email/google-status";
 import { DefaultNote, DependsOn, Effect, HourSelect, Needs, SettingSwitch, SubHeading, hourLabel } from "@/features/settings/kit";
 import { coverageError, useCoverageActions, useCoverageSettings } from "./coverage-api";
+import { orgZoneShort } from "@/lib/org-zone";
 
 /** "Tuesday at 9:00 AM" style: when a Monday 9:00 AM opening plus `h` hours lands. */
 function afterHours(h: number) {
@@ -113,7 +114,7 @@ export function CoverageSettingsCard() {
             )}
             <DependsOn on={s.digestOn}>
               <div className="flex flex-wrap gap-x-group gap-y-stack">
-                <Field id="cv-dh" label="Send at (Eastern)" hint={def("digestHour", "o'clock")}>
+                <Field id="cv-dh" label={`Send at (${orgZoneShort()})`} hint={def("digestHour", "o'clock")}>
                   <HourSelect value={s.digestHour} onValueChange={(h) => setS({ ...s, digestHour: h })} />
                 </Field>
                 {hours("cv-dd", "digestDays", "Days ahead to list", "days", 1, 14)}

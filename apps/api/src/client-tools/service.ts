@@ -39,6 +39,7 @@ import { InputError, accountManagersOf, addPipeline } from "../client-success/se
 import { loadClientDashboard } from "../client-portal/load";
 import { clientPickLists, clientReach } from "./load";
 import { getTunables } from "../tunables/service";
+import { orgZone } from "../org-zone";
 
 const { clients, users, clientLoginPrefs, clientCoverageAsks, clientSatisfaction, clientMonthlyEmails, clientPipeline, clientConcerns, providers, sites, tasks } = schema;
 
@@ -387,11 +388,11 @@ export async function clientToolsDetail(d: DB, orgId: string, clientId: string):
  * Light: a few Clients per org, each one dashboard read.
  */
 export async function runClientMonthlyEmails(env: Bindings, now = new Date()): Promise<number> {
-  const today = dateIn(now);
-  const month = previousMonth(today);
   const d = db(env.DB);
   let made = 0;
   for (const { id: orgId } of await d.select({ id: schema.orgs.id }).from(schema.orgs)) {
+    const today = dateIn(now, await orgZone(d, orgId));
+    const month = previousMonth(today);
     // The day comes from Settings > Clients (default the 2nd).
     if (Number(today.slice(8, 10)) !== (await getTunables(d, orgId))["client.monthlyEmailDay"]) continue;
     const withLogins = await d

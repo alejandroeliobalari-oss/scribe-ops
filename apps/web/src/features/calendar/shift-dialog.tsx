@@ -29,6 +29,7 @@ import { useToast } from "@/components/toast";
 import { del, patch, post } from "@/lib/api";
 import { cancelledText, errorMessage, formatDay, fromLocalFields, lengthLabel, shortHm, toLocalFields, usualTimes } from "./lib";
 import { ScribeOptions, StatusBadge } from "./parts";
+import { orgZone } from "@/lib/org-zone";
 
 export type ShiftDialogState =
   | { mode: "edit"; shift: ShiftView }
@@ -161,7 +162,7 @@ export function ShiftDialog({
   // EVE7: a half-filled New shift is kept on this device and offered back next time.
   const draft = useFormDraft<Form>("new-shift", form, { enabled: state?.mode === "create" });
 
-  const tz = lookups.sites.find((s) => s.id === form?.siteId)?.timezone ?? "America/New_York";
+  const tz = lookups.sites.find((s) => s.id === form?.siteId)?.timezone ?? orgZone();
   // FRM12: the pickers narrow each other. A provider limits Site to where they work; a site puts its
   // providers first (the rest stay reachable below, since a provider can start at a new site).
   const provider = lookups.providers.find((p) => p.id === form?.providerId);

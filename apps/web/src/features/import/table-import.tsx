@@ -22,6 +22,7 @@ import { post } from "@/lib/api";
 import { tzLabel, tzOptions } from "@/lib/timezones";
 import { errorMessage, todayLocal } from "@/features/directory/shared";
 import { MappingEditor, SourcePicker, TabPicker, useTableMapping } from "./file-mapping";
+import { orgZone } from "@/lib/org-zone";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -70,7 +71,7 @@ function ImportFlow({ kind }: { kind: ImportKind }) {
   const toast = useToast();
   const confirm = useConfirm();
   const [createMissing, setCreateMissing] = useState(true);
-  const [timezone, setTimezone] = useState("America/New_York");
+  const [timezone, setTimezone] = useState(orgZone);
   const [from, setFrom] = useState(todayLocal());
   const [plan, setPlan] = useState<ImportPlan | null>(null);
   const [done, setDone] = useState<ImportPlan | null>(null);

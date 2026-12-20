@@ -16,6 +16,7 @@ import { db, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { notify, recipients, SENIOR_MANAGERS } from "../notifications/notify";
 import { chiefDirectory, ownersOf, type StaleCandidate } from "./stale";
+import { orgsWithZones } from "../org-zone";
 
 const { tasks, shifts, users } = schema;
 
@@ -96,12 +97,13 @@ export function deadlineText(items: { title: string; due: string }[], overdue: b
 
 export async function runTaskDeadlineReminders(env: Bindings, now = new Date()): Promise<number> {
   const d = db(env.DB);
-  const today = orgToday(now);
-  const hourNow = orgHour(now);
-  const day = (offset: number) => new Date(Date.parse(`${today}T12:00:00Z`) + offset * 86_400_000).toISOString().slice(0, 10);
   let sent = 0;
-  const orgs = await d.select({ id: schema.orgs.id }).from(schema.orgs);
-  for (const { id: orgId } of orgs) {
+  const orgs = await orgsWithZones(d);
+  for (const { id: orgId, tz: zone } of orgs) {
+    // The company's own day and hour (docs/adr/0068).
+    const today = orgToday(zone, now);
+    const hourNow = orgHour(zone, now);
+    const day = (offset: number) => new Date(Date.parse(`${today}T12:00:00Z`) + offset * 86_400_000).toISOString().slice(0, 10);
     const rows = await d
       .select({
         id: tasks.id,
@@ -120,7 +122,7 @@ export async function runTaskDeadlineReminders(env: Bindings, now = new Date()):
       .where(and(eq(tasks.orgId, orgId), eq(tasks.status, "open"), gte(tasks.dueDate, day(-2)), lte(tasks.dueDate, day(1))))
       .limit(300);
     const due = rows.flatMap((r) => {
-      const stage = r.dueDate ? deadlineReminder(r.dueDate, r.dueTime, now, today, hourNow) : 0;
+      const stage = r.dueDate ? deadlineReminder(r.dueDate, r.dueTime, now, today, hourNow, zone) : 0;
       return stage ? [{ ...r, stage, key: `taskdue:${r.id}:${r.dueDate}T${r.dueTime ?? "eod"}` }] : [];
     });
     if (!due.length) continue;

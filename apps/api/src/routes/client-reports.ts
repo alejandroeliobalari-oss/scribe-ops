@@ -57,14 +57,15 @@ import {
   startLiveSheet,
   tickSiteChecklist,
 } from "../client-reports/service";
+import { todayOf } from "../org-zone";
 
 type C = Context<AppEnv>;
 const { savedReports, liveSheetReports, coverageCommitments } = schema;
 const live = (c: C, entity: "site" | "provider" | "shift", id: string) => c.executionCtx.waitUntil(emitLive(c.env, c.var.user.orgId, { entity, id, op: "update" }));
 const notFound = (c: C) => c.json({ error: "not_found" }, 404);
 
-function rangeOf(c: C, backDays = 27) {
-  const today = dateIn(new Date());
+async function rangeOf(c: C, backDays = 27) {
+  const today = (await todayOf(c));
   const from = c.req.query("from") ?? new Date(Date.parse(`${today}T00:00:00Z`) - backDays * 86_400_000).toISOString().slice(0, 10);
   const r = MetricsQuery.parse({ from, to: c.req.query("to") ?? today });
   if (r.from > r.to || Date.parse(r.to) - Date.parse(r.from) > 732 * 86_400_000) return null;
@@ -133,7 +134,7 @@ export const clientReportRoutes = new Hono<AppEnv>()
     return c.body(null, 204);
   })
   .get("/clients/:id/review", async (c) => {
-    const q = quarterKey.safeParse(c.req.query("quarter") ?? quarterOf(dateIn(new Date())));
+    const q = quarterKey.safeParse(c.req.query("quarter") ?? quarterOf((await todayOf(c))));
     if (!q.success) return c.json({ error: "invalid_quarter" }, 400);
     const review = await loadReview(db(c.env.DB), c.var.user.orgId, await providerScope(c), c.req.param("id"), q.data);
     return review ? c.json(review) : notFound(c);
@@ -248,16 +249,16 @@ export const clientReportRoutes = new Hono<AppEnv>()
   })
   // ---- Team metrics (MET4-6)
   .get("/team/utilisation", async (c) => {
-    const r = rangeOf(c);
+    const r = await rangeOf(c);
     return r ? c.json(await loadUtilisation(db(c.env.DB), c.var.user.orgId, r)) : c.json({ error: "invalid_range" }, 400);
   })
   .get("/team/workload", async (c) => {
     // Comparing managers is for the senior roles who balance the Divisions.
     if (!seesAllDivisions(c.var.user.role)) return notFound(c);
-    const r = rangeOf(c);
+    const r = await rangeOf(c);
     return r ? c.json(await loadWorkload(db(c.env.DB), c.var.user.orgId, r)) : c.json({ error: "invalid_range" }, 400);
   })
   .get("/team/lead-time", async (c) => {
-    const r = rangeOf(c, 89);
+    const r = await rangeOf(c, 89);
     return r ? c.json(await loadLeadTime(db(c.env.DB), c.var.user.orgId, await providerScope(c), r)) : c.json({ error: "invalid_range" }, 400);
   });

@@ -38,6 +38,7 @@ import { backupRows, setBackup, setDaysOff } from "../chief-ops/backup";
 import { risksOn } from "../chief-ops/risks";
 import { confirmShifts, portalConfirmations, unconfirmedSoon } from "../chief-ops/confirmations";
 import { callList, recordOutcome } from "../chief-ops/call-list";
+import { todayOf } from "../org-zone";
 
 type C = Context<AppEnv>;
 const live = (c: C, entity: "coverage" | "shift", id: string) => c.executionCtx.waitUntil(emitLive(c.env, c.var.user.orgId, { entity, id, op: "update" }));
@@ -64,7 +65,7 @@ export const chiefOpsRoutes = new Hono<AppEnv>()
   })
 
   // ---- On-call chief rota (CHF1) ----
-  .get("/on-call", requireManager(), async (c) => c.json(await onCallWeek(db(c.env.DB), c.var.user, c.req.query("week") || orgToday())))
+  .get("/on-call", requireManager(), async (c) => c.json(await onCallWeek(db(c.env.DB), c.var.user, c.req.query("week") || (await todayOf(c)))))
   .get("/on-call/now", requireManager(), async (c) => c.json(await onCallNow(db(c.env.DB), c.var.user)))
   .put("/on-call", requireManager(), async (c) => {
     const input = OnCallSetInput.parse(await c.req.json());
@@ -84,7 +85,7 @@ export const chiefOpsRoutes = new Hono<AppEnv>()
   })
 
   // ---- Chief backup on days off (SEN5) ----
-  .get("/backups", requireManager(), async (c) => c.json(await backupRows(db(c.env.DB), c.var.user, orgToday())))
+  .get("/backups", requireManager(), async (c) => c.json(await backupRows(db(c.env.DB), c.var.user, (await todayOf(c)))))
   .put("/backups", requireManager(), async (c) => {
     const input = BackupInput.parse(await c.req.json());
     const res = await setBackup(db(c.env.DB), c.var.user, input.userId ?? c.var.user.userId, input.backupUserId);
@@ -95,7 +96,7 @@ export const chiefOpsRoutes = new Hono<AppEnv>()
   })
   .put("/days-off", requireManager(), async (c) => {
     const input = DayOffInput.parse(await c.req.json());
-    const today = orgToday();
+    const today = (await todayOf(c));
     if (input.off && input.dates.some((x) => x < today || x > addDays(today, 365))) return c.json({ error: "invalid_input", message: "Pick days from today to a year ahead." }, 400);
     const res = await setDaysOff(db(c.env.DB), c.var.user, input.userId ?? c.var.user.userId, input.dates, input.off);
     if (!res.ok) return fail(c, res.error);
@@ -106,7 +107,7 @@ export const chiefOpsRoutes = new Hono<AppEnv>()
 
   // ---- Tomorrow risk check (CHF2) and unconfirmed shifts (SEC3) ----
   .get("/tomorrow", requireManager(), async (c) => {
-    const date = c.req.query("date") || addDays(orgToday(), 1);
+    const date = c.req.query("date") || addDays((await todayOf(c)), 1);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return c.json({ error: "invalid_input" }, 400);
     const division = c.req.query("division");
     const res = await risksOn(db(c.env.DB), c.var.user.orgId, date, await providerScope(c));

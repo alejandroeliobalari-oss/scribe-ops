@@ -42,7 +42,7 @@ import { filesOfType } from "../credentials/service";
 import { db, newId, nowIso, schema, type DB } from "../db/client";
 import { emitLive } from "../live/hub";
 import { setActivity } from "../activity/middleware";
-import { dateIn, ORG_TIMEZONE } from "../assistant/util";
+import { dateIn } from "../assistant/util";
 import type { AppEnv } from "../env";
 import {
   listRequirementTypes,
@@ -58,6 +58,7 @@ import {
 } from "../attendance/people";
 import { getAttendanceSettings } from "../attendance/service";
 import { bookTrainingShifts } from "../attendance/training";
+import { todayOf, zoneOf } from "../org-zone";
 
 type C = Context<AppEnv>;
 const { scribes, shifts } = schema;
@@ -94,7 +95,7 @@ export const peopleRoutes = new Hono<AppEnv>()
     if (!s) return c.json({ error: "not_found" }, 404);
     const settings = await getAttendanceSettings(d, orgId);
     // A review date always exists, so probation can't last forever (PEO8).
-    const reviewOn = input.onProbation ? input.reviewOn || s.probationReviewOn || addDaysIso(dateIn(new Date()), settings.probationDays) : null;
+    const reviewOn = input.onProbation ? input.reviewOn || s.probationReviewOn || addDaysIso((await todayOf(c)), settings.probationDays) : null;
     await d
       .update(scribes)
       .set({ onProbation: input.onProbation, probationReason: input.onProbation ? (input.reason ?? s.probationReason ?? null) : null, probationReviewOn: reviewOn })
@@ -140,10 +141,10 @@ export const peopleRoutes = new Hono<AppEnv>()
     live(c, row.scribeId);
     return c.body(null, 204);
   })
-  .get("/onboarding", async (c) => c.json(await onboardingBoard(db(c.env.DB), c.var.user.orgId, dateIn(new Date()))))
+  .get("/onboarding", async (c) => c.json(await onboardingBoard(db(c.env.DB), c.var.user.orgId, (await todayOf(c)))))
   .get("/requirements", async (c) => {
     const d = db(c.env.DB);
-    const [types, due] = await Promise.all([listRequirementTypes(d, c.var.user.orgId), requirementsDue(d, c.var.user.orgId, dateIn(new Date()))]);
+    const [types, due] = await Promise.all([listRequirementTypes(d, c.var.user.orgId), requirementsDue(d, c.var.user.orgId, (await todayOf(c)))]);
     return c.json({ types, due });
   })
   .post("/requirement-types", requireManager("settings"), async (c) => {
@@ -179,7 +180,7 @@ export const peopleRoutes = new Hono<AppEnv>()
   .get("/retention", async (c) => c.json(await retentionRows(db(c.env.DB), c.var.user.orgId)))
   .get("/training", async (c) => {
     const d = db(c.env.DB);
-    const today = dateIn(new Date());
+    const today = (await todayOf(c));
     const [list, upcoming] = await Promise.all([trainees(d, c.var.user.orgId, today), trainingShiftViews(d, c.var.user.orgId, new Date(Date.now() - 7 * 86_400_000).toISOString())]);
     return c.json({ trainees: list, shifts: upcoming });
   })
@@ -201,7 +202,8 @@ export const peopleRoutes = new Hono<AppEnv>()
       .where(and(eq(shifts.orgId, c.var.user.orgId), eq(shifts.scribeId, trainerId), eq(shifts.status, "assigned"), gte(shifts.startsAt, new Date().toISOString())))
       .orderBy(asc(shifts.startsAt))
       .limit(60);
-    return c.json(rows.map((r) => ({ ...r, timezone: r.timezone || ORG_TIMEZONE })));
+    const zone = await zoneOf(c);
+    return c.json(rows.map((r) => ({ ...r, timezone: r.timezone || zone })));
   })
   .post("/training", async (c) => {
     if (!allowed(c.var.user, "edit_directory") && c.var.user.role !== "chief_scribe") return forbidden(c);

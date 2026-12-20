@@ -24,7 +24,7 @@ import {
   type TimeOffView,
 } from "@scribe-ops/shared";
 import { db, newId, nowIso, schema, type DB } from "../db/client";
-import { addDays, dateIn, ORG_TIMEZONE } from "../assistant/util";
+import { addDays, dateIn} from "../assistant/util";
 import { notify, SENIOR_MANAGERS } from "../notifications/notify";
 import { approvalActions } from "../notifications/actions";
 import { shiftLabel } from "../activity/record";
@@ -34,6 +34,7 @@ import { getTimeOffRules } from "../portal/rules";
 import { coverageFor } from "./impact";
 import { published } from "../shifts/published";
 import { splitShift } from "../shifts/split";
+import { orgZone } from "../org-zone";
 
 const { shifts, providers, sites, scribes, users, timeOffRequests: tor } = schema;
 
@@ -72,6 +73,7 @@ export function shiftDetails<T extends DetailRow>(row: T): Omit<T, keyof DetailR
 
 /** The Scribe's assigned Shifts whose Site-local date falls in [startDate, endDate] and haven't ended. */
 export async function shiftsInRange(d: DB, orgId: string, scribeId: string, startDate: string, endDate: string) {
+  const zone = await orgZone(d, orgId);
   const rows = await d
     .select({ id: shifts.id, startsAt: shifts.startsAt, endsAt: shifts.endsAt, providerId: shifts.providerId, tz: sites.timezone })
     .from(shifts)
@@ -91,7 +93,7 @@ export async function shiftsInRange(d: DB, orgId: string, scribeId: string, star
     .orderBy(asc(shifts.startsAt));
   const now = Date.now();
   return rows.filter((r) => {
-    const day = dateIn(new Date(r.startsAt), r.tz || ORG_TIMEZONE);
+    const day = dateIn(new Date(r.startsAt), r.tz || zone);
     return day >= startDate && day <= endDate && Date.parse(r.endsAt) > now;
   });
 }
@@ -100,7 +102,7 @@ type Held = Awaited<ReturnType<typeof shiftsInRange>>[number];
 
 /** The Site-local window of a partial-day request (OFF2) on a Shift's day. */
 function windowFor(h: Held, opts: { startTime?: string | null; endTime?: string | null }) {
-  const tz = h.tz || ORG_TIMEZONE;
+  const tz = h.tz;
   const day = dateIn(new Date(h.startsAt), tz);
   return { startsAt: zonedTimeToUtc(day, opts.startTime!, tz), endsAt: zonedTimeToUtc(day, opts.endTime!, tz) };
 }
@@ -180,8 +182,9 @@ export async function previewTimeOff(
   endDate: string,
   opts: { startTime?: string | null; endTime?: string | null; leave?: boolean } = {},
 ): Promise<TimeOffImpact> {
+  const zone = await orgZone(db(env.DB), orgId);
   const d = db(env.DB);
-  const today = dateIn(new Date());
+  const today = dateIn(new Date(), zone);
   const rules = await getTimeOffRules(d, orgId);
   const kind = opts.leave ? "leave" : timeOffKind(startDate, today, rules);
   const problem = checkTimeOff({ startDate, endDate, ...opts }, today);
@@ -211,8 +214,9 @@ export async function createTimeOff(
   input: TimeOffInput,
 ): Promise<CreateResult & { opened?: string[] }> {
   const d = db(env.DB);
+  const zone = await orgZone(d, actor.orgId);
   const { orgId } = actor;
-  const today = dateIn(new Date());
+  const today = dateIn(new Date(), zone);
   const problem = checkTimeOff(input, today);
   if (problem) return { ok: false, error: problem };
 
@@ -521,8 +525,9 @@ export async function createLeave(
   input: TimeOffInput,
 ): Promise<{ ok: true; id: string; shiftIds: string[] } | { ok: false; error: TimeOffProblem | "overlaps_time_off" }> {
   const d = db(env.DB);
+  const zone = await orgZone(d, actor.orgId);
   const { orgId } = actor;
-  const problem = checkTimeOff({ ...input, leave: true }, dateIn(new Date()));
+  const problem = checkTimeOff({ ...input, leave: true }, dateIn(new Date(), zone));
   if (problem) return { ok: false, error: problem };
   const overlap = await d
     .select({ id: tor.id })

@@ -31,6 +31,7 @@ import { SuggestChangeButton } from "@/features/team/change-request";
 import { SiteInfoFields, siteInfoForm, siteInfoPayload } from "@/features/sites/site-info-fields";
 import { SiteChecklistCard } from "@/features/client-reports/site-checklist";
 import { Peek } from "@/features/ease/peek-card";
+import { orgZone } from "@/lib/org-zone";
 
 
 export function SitesPage() {
@@ -138,7 +139,8 @@ export function SitesPage() {
 
 /** F2: name, address and time zone in one step, so a new site doesn't need a second visit to the pencil. */
 function AddSiteDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const blank = { name: "", address: "", timezone: "America/New_York" };
+  // A new Site starts in the company's own zone (docs/adr/0068).
+  const blank = { name: "", address: "", timezone: orgZone() };
   const [form, setForm] = useState(blank);
   const toast = useToast();
   const create = useMutation({

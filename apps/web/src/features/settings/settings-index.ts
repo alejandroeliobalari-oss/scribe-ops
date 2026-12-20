@@ -32,6 +32,13 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
     terms: ["Your Gmail", "Connect Gmail", "Task rules", "Row spacing", "Density", "Compact", "Comfortable", "My notifications", "Your notifications", "Push", "Email me", "Text me", "Quiet hours", "One email a day", "Daily email", "Cover when away", "Your devices", "Sign out", "Display on this device"],
   },
   {
+    id: "company",
+    label: "Company",
+    description: "Your company's time zone: \"today\", reminder hours and dates across Roster follow it.",
+    perm: "settings",
+    terms: ["Time zone", "Company time zone", "Timezone", "Eastern", "Central", "Mountain", "Pacific", "Arizona", "Alaska", "Hawaii"],
+  },
+  {
     id: "team",
     label: "Team",
     description: "Divisions, managers, and the limits and WhatsApp group each division uses.",
@@ -67,7 +74,7 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
     description: "How Roster chases open shifts, handles call-outs, keeps bonus shifts fair, and when the on-call chief, risk check and shift confirmations kick in.",
     perm: "settings",
     areas: ["coverage", "chief_ops"],
-    terms: ["Escalation", "Re-announce", "Alert the chief", "Call-outs", "Pickup waitlist", "Fair share of first to claim", "Standby list", "Shift swaps", "Morning open-shift email", "Filling open shifts", "Most first-to-claim pickups per scribe a week", "Send at (Eastern)", "Office hours", "On call", "On-call chief", "Tomorrow's risk check", "Shift confirmations", "Confirm shifts", "Chief daily operations"],
+    terms: ["Escalation", "Re-announce", "Alert the chief", "Call-outs", "Pickup waitlist", "Fair share of first to claim", "Standby list", "Shift swaps", "Morning open-shift email", "Filling open shifts", "Most first-to-claim pickups per scribe a week", "Send at", "Office hours", "On call", "On-call chief", "Tomorrow's risk check", "Shift confirmations", "Confirm shifts", "Chief daily operations"],
   },
   {
     id: "time-off",
@@ -145,7 +152,7 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
     description: "The Monday briefing, the monthly leadership report and the provider pulse.",
     perm: "settings",
     areas: ["reports"],
-    terms: ["Monday briefing", "Monthly leadership report", "Monthly provider pulse", "Scribe intros to providers", "Preview", "Report emails", "Monday briefing to every manager", "Sends Mondays at (Eastern)", "Monthly leadership report on the 1st", "Monthly provider pulse on the 1st", "Email preview"],
+    terms: ["Monday briefing", "Monthly leadership report", "Monthly provider pulse", "Scribe intros to providers", "Preview", "Report emails", "Monday briefing to every manager", "Sends Mondays at", "Monthly leadership report on the 1st", "Monthly provider pulse on the 1st", "Email preview"],
   },
   {
     id: "automation",

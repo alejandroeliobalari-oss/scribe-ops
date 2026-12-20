@@ -45,9 +45,10 @@ import {
 import { signoffFor, signoffsFor } from "../training-steps/service";
 import { db, newId, nowIso, schema, type DB } from "../db/client";
 import type { Bindings, SessionUser } from "../env";
-import { ORG_TIMEZONE, dateIn } from "../assistant/util";
+import { dateIn } from "../assistant/util";
 import { sha256Hex } from "../auth/session";
 import { recordActivity, SYSTEM } from "../activity/record";
+import { orgZone } from "../org-zone";
 
 const { scribes, shifts, providers, sites, trainingShifts: ts, scribeDivisions } = schema;
 const DAY_MS = 86_400_000;
@@ -80,6 +81,7 @@ export async function savePeopleSettings(d: DB, orgId: string, patch: Partial<Pe
 // ---- PEO2 Hiring need ------------------------------------------------------------
 
 export async function hiringPlan(d: DB, orgId: string, today: string, weeks: number): Promise<HiringDivision[]> {
+  const zone = await orgZone(d, orgId);
   const settings = await getPeopleSettings(d, orgId);
   const horizonEnd = addDaysIso(mondayOfIso(today), weeks * 7);
   const wp = schema.weeklyPatterns;
@@ -106,7 +108,7 @@ export async function hiringPlan(d: DB, orgId: string, today: string, weeks: num
   for (const r of divRows) divsOf.set(r.scribeId, [...(divsOf.get(r.scribeId) ?? []), r.divisionId]);
   const openHours = new Map<string, { divisionId: string | null; weekStart: string; hours: number }>();
   for (const s of open) {
-    const w = mondayOfIso(localDate(s.startsAt, s.tz || ORG_TIMEZONE));
+    const w = mondayOfIso(localDate(s.startsAt, s.tz || zone));
     const k = `${s.divisionId ?? ""}|${w}`;
     const cur = openHours.get(k) ?? { divisionId: s.divisionId, weekStart: w, hours: 0 };
     cur.hours += (Date.parse(s.endsAt) - Date.parse(s.startsAt)) / 3_600_000;
@@ -266,7 +268,7 @@ export async function publicRateables(env: Bindings, token: string, now = Date.n
   const d = db(env.DB);
   const p = await providerByToken(d, token);
   if (!p) return null;
-  const week = ratingWeek(dateIn(new Date(now)));
+  const week = ratingWeek(dateIn(new Date(now), await orgZone(d, p.orgId)));
   const people = await rateableScribes(d, p.id, p.orgId, now);
   const given = people.length
     ? await d.select({ scribeId: psr.scribeId, rating: psr.rating }).from(psr).where(and(eq(psr.providerId, p.id), eq(psr.week, week), inArray(psr.scribeId, people.map((x) => x.id))))
@@ -285,7 +287,7 @@ export async function ratePublic(env: Bindings, token: string, ref: string, rati
   let scribeId: string | null = null;
   for (const s of people) if ((await refOf(token, s.id)) === ref) scribeId = s.id;
   if (!scribeId) return "not_found";
-  const week = ratingWeek(dateIn(new Date(now)));
+  const week = ratingWeek(dateIn(new Date(now), await orgZone(d, p.orgId)));
   await d
     .insert(psr)
     .values({ id: newId("psr"), orgId: p.orgId, providerId: p.id, scribeId, week, rating, comment: comment || null })
@@ -299,6 +301,7 @@ const so = schema.trainingSignoffs;
 
 /** Training Shifts with their sign-off. `trainerId` for the portal; `traineeId` for a profile. */
 export async function signoffViews(d: DB, orgId: string, o: { trainerId?: string; traineeId?: string; from: string; to: string; endedOnly?: boolean }): Promise<SignoffView[]> {
+  const zone = await orgZone(d, orgId);
   const trainer = schema.scribes;
   const rows = await d
     .select({
@@ -341,7 +344,7 @@ export async function signoffViews(d: DB, orgId: string, o: { trainerId?: string
     trainerName: names.get(r.trainerScribeId) ?? "",
     startsAt: r.startsAt,
     endsAt: r.endsAt,
-    timezone: r.timezone || ORG_TIMEZONE,
+    timezone: r.timezone || zone,
     providerName: r.providerName,
     siteName: r.siteName,
     items: r.s ? r.s.items : (signoffs.get(r.traineeScribeId)?.items ?? []).map((label) => ({ label, checked: false })),
@@ -372,6 +375,7 @@ export async function saveSignoff(d: DB, orgId: string, t: { shiftId: string; tr
 
 /** Each trainee's sign-offs and a Solo From suggestion once enough are complete. */
 export async function traineeSignoffs(d: DB, orgId: string, today: string): Promise<TraineeSignoffSummary[]> {
+  const zone = await orgZone(d, orgId);
   const rows = await d
     .select({ trainee: ts.traineeScribeId, name: scribes.name, soloFrom: scribes.soloFrom, startsAt: shifts.startsAt, endsAt: shifts.endsAt, tz: sites.timezone, s: so })
     .from(ts)
@@ -387,7 +391,7 @@ export async function traineeSignoffs(d: DB, orgId: string, today: string): Prom
   return [...by.entries()]
     .map(([id, rs]) => {
       const signed = rs.filter((r) => r.s);
-      const list = signed.map((r) => ({ workDate: localDate(r.startsAt, r.tz || ORG_TIMEZONE), items: r.s!.items, signedAt: r.s!.signedAt }));
+      const list = signed.map((r) => ({ workDate: localDate(r.startsAt, r.tz || zone), items: r.s!.items, signedAt: r.s!.signedAt }));
       const soloFrom = rs[0]!.soloFrom;
       if (soloFrom && soloFrom <= today && !signed.length) return null;
       return {
@@ -640,13 +644,14 @@ async function reviewBase(d: DB, orgId: string, scope: DivisionScope) {
 
 /** Shifts (not drafts) whose Site-local date falls in [from, to], with their Provider's Division. */
 async function reviewShifts(d: DB, orgId: string, from: string, to: string) {
+  const zone = await orgZone(d, orgId);
   const rows = await d
     .select({ id: shifts.id, providerId: shifts.providerId, startsAt: shifts.startsAt, status: shifts.status, divisionId: providers.divisionId, tz: sites.timezone })
     .from(shifts)
     .innerJoin(providers, eq(providers.id, shifts.providerId))
     .innerJoin(sites, eq(sites.id, shifts.siteId))
     .where(and(eq(shifts.orgId, orgId), eq(shifts.draft, false), gte(shifts.startsAt, `${addDaysIso(from, -1)}T00:00:00Z`), lt(shifts.startsAt, `${addDaysIso(to, 2)}T00:00:00Z`)));
-  return rows.map((r) => ({ ...r, date: localDate(r.startsAt, r.tz || ORG_TIMEZONE) })).filter((r) => r.date >= from && r.date <= to);
+  return rows.map((r) => ({ ...r, date: localDate(r.startsAt, r.tz || zone) })).filter((r) => r.date >= from && r.date <= to);
 }
 
 export async function monthlyReviewFor(d: DB, orgId: string, month: string, today: string, scope: DivisionScope): Promise<MonthlyReview> {

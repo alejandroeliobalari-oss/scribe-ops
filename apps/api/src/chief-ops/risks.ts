@@ -4,10 +4,11 @@
  * are shiftRisks() in packages/shared/src/chief-ops.ts; this file only gathers the facts.
  */
 import { and, eq, gte, inArray, lt, lte, ne, sql } from "drizzle-orm";
-import { addDays, countRisks, localDate, ORG_TIMEZONE, shiftRisks, weekOf, type RiskShift, type TomorrowRisks } from "@scribe-ops/shared";
+import { addDays, countRisks, localDate, shiftRisks, weekOf, type RiskShift, type TomorrowRisks } from "@scribe-ops/shared";
 import { schema, type DB } from "../db/client";
 import { getScheduleSettings } from "../shifts/warnings";
 import { getChiefOpsSettings } from "./settings";
+import { orgZone } from "../org-zone";
 
 const { shifts, providers, sites, scribes, trainingShifts, shiftConfirmations } = schema;
 const HOUR = 3_600_000;
@@ -21,6 +22,7 @@ async function chunked<T>(ids: string[], fn: (part: string[]) => Promise<T[]>): 
 
 /** Shifts on a local date, for these Providers ("all" for senior roles). Drafts and cancelled ones are left out. */
 async function shiftsOn(d: DB, orgId: string, date: string, providerIds: "all" | string[]) {
+  const zone = await orgZone(d, orgId);
   if (providerIds !== "all" && !providerIds.length) return [];
   // Wide UTC window, then each Shift's own Site-local date decides.
   const from = new Date(Date.parse(`${date}T00:00:00Z`) - 14 * HOUR).toISOString();
@@ -45,10 +47,11 @@ async function shiftsOn(d: DB, orgId: string, date: string, providerIds: "all" |
     .innerJoin(sites, eq(sites.id, shifts.siteId))
     .leftJoin(scribes, eq(scribes.id, shifts.scribeId))
     .where(and(eq(shifts.orgId, orgId), gte(shifts.startsAt, from), lt(shifts.startsAt, to), ne(shifts.status, "cancelled"), eq(shifts.draft, false)));
-  return rows.filter((r) => localDate(r.startsAt, r.timezone || ORG_TIMEZONE) === date && (providerIds === "all" || providerIds.includes(r.providerId)));
+  return rows.filter((r) => localDate(r.startsAt, r.timezone || zone) === date && (providerIds === "all" || providerIds.includes(r.providerId)));
 }
 
 export async function risksOn(d: DB, orgId: string, date: string, providerIds: "all" | string[], now = new Date()): Promise<TomorrowRisks> {
+  const zone = await orgZone(d, orgId);
   const list = await shiftsOn(d, orgId, date, providerIds);
   if (!list.length) return { date, shifts: [], counts: countRisks([]) };
   const settings = await getChiefOpsSettings(d, orgId);
@@ -93,7 +96,7 @@ export async function risksOn(d: DB, orgId: string, date: string, providerIds: "
   );
   const weekHours = new Map<string, number>();
   for (const w of weekRows) {
-    if (!w.scribeId || weekOf(localDate(w.startsAt, w.tz || ORG_TIMEZONE)) !== weekStart) continue;
+    if (!w.scribeId || weekOf(localDate(w.startsAt, w.tz || zone)) !== weekStart) continue;
     weekHours.set(w.scribeId, (weekHours.get(w.scribeId) ?? 0) + (Date.parse(w.endsAt) - Date.parse(w.startsAt)) / HOUR);
   }
 
@@ -101,7 +104,7 @@ export async function risksOn(d: DB, orgId: string, date: string, providerIds: "
   const priorBy = new Map(prior.map((r) => [r.providerId, Number(r.n)]));
   const trainingSet = new Set(training.map((r) => r.shiftId));
   const confirmedBy = new Map(confirmed.map((r) => [r.shiftId, r.scribeId]));
-  const confirmCutoff = addDays(localDate(now, ORG_TIMEZONE), settings.confirmDaysAhead);
+  const confirmCutoff = addDays(localDate(now, zone), settings.confirmDaysAhead);
 
   const out: RiskShift[] = list.map((s) => {
     const assigned = s.status === "assigned" && !!s.scribeId;
@@ -110,7 +113,7 @@ export async function risksOn(d: DB, orgId: string, date: string, providerIds: "
       id: s.id,
       startsAt: s.startsAt,
       endsAt: s.endsAt,
-      timezone: s.timezone || ORG_TIMEZONE,
+      timezone: s.timezone || zone,
       providerName: s.providerName,
       siteName: s.siteName,
       divisionId: s.divisionId,

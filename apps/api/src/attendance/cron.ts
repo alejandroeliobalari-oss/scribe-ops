@@ -8,6 +8,7 @@ import { addDaysIso } from "@scribe-ops/shared";
 import { db, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { dateIn } from "../assistant/util";
+import { orgZone } from "../org-zone";
 import { orgFlagOn } from "../ops/flags";
 import { notify, SENIOR_MANAGERS } from "../notifications/notify";
 import { missingClockIns } from "./service";
@@ -39,8 +40,8 @@ export async function runAttendanceHourly(env: Bindings, now = new Date()): Prom
 
 /** Daily: requirement expiry, probation reviews, offboarding starts, stalled onboarding, the monthly pulse. */
 export async function runPeopleDaily(env: Bindings, now = new Date()): Promise<void> {
-  const today = dateIn(now);
   for (const orgId of await orgIds(env)) {
+    const today = dateIn(now, await orgZone(db(env.DB), orgId));
     if (await orgFlagOn(env, orgId, "people_tools")) await peopleReminders(env, orgId, today);
     await runMonthlyPulse(env, orgId, now);
   }

@@ -9,12 +9,13 @@ import { and, eq, gte, inArray, isNotNull, like, lt } from "drizzle-orm";
 import { addDays, formatShiftDate, formatShiftTimeRange, pulsePeriodOf, weekAfterSunday, weeklyEmailDue, zonedParts, zonedTimeToUtc } from "@scribe-ops/shared";
 import { db, schema } from "../db/client";
 import type { Bindings } from "../env";
-import { ORG_TIMEZONE } from "../assistant/util";
+
 import { deliver } from "../email/outbox";
 import { notify } from "../notifications/notify";
 import { published } from "../shifts/published";
 import { weekRange } from "../notifications/preview";
 import { exitSurveyCandidates, getPortalSettings } from "./service";
+import { orgsWithZones } from "../org-zone";
 
 /** Emails per org per run; the rest go out the next hour (Workers cap outgoing requests). */
 export const WEEKLY_EMAILS_PER_RUN = 20;
@@ -55,10 +56,12 @@ export async function runWeeklyScheduleEmails(env: Bindings, now = new Date()): 
   const d = db(env.DB);
   const s = schema;
   const tally = { sent: 0, manual: 0 };
-  const p = zonedParts(now, ORG_TIMEZONE);
-  const hour = Number(p.time.slice(0, 2));
-  const orgs = await d.select({ id: s.orgs.id }).from(s.orgs);
+  const orgs = await orgsWithZones(d);
   for (const org of orgs) {
+    // Each company's own day and hour (docs/adr/0068).
+    const zone = org.tz;
+    const p = zonedParts(now, zone);
+    const hour = Number(p.time.slice(0, 2));
     const settings = await getPortalSettings(d, org.id);
     if (!weeklyEmailDue(p.date, hour, settings)) continue;
     const week = weekAfterSunday(p.date);
@@ -81,8 +84,8 @@ export async function runWeeklyScheduleEmails(env: Bindings, now = new Date()): 
           eq(s.shifts.status, "assigned"),
           isNotNull(s.shifts.scribeId),
           published(),
-          gte(s.shifts.startsAt, zonedTimeToUtc(week.from, "00:00", ORG_TIMEZONE)),
-          lt(s.shifts.startsAt, zonedTimeToUtc(addDays(week.to, 1), "00:00", ORG_TIMEZONE)),
+          gte(s.shifts.startsAt, zonedTimeToUtc(week.from, "00:00", zone)),
+          lt(s.shifts.startsAt, zonedTimeToUtc(addDays(week.to, 1), "00:00", zone)),
         ),
       );
     if (!rows.length) continue;
@@ -128,10 +131,10 @@ export async function runWeeklyScheduleEmails(env: Bindings, now = new Date()): 
 /** Pulse (first three days of the month) and exit survey nudges, once each thanks to dedupe keys. */
 export async function runPortalNudges(env: Bindings, now = new Date()): Promise<void> {
   const d = db(env.DB);
-  const p = zonedParts(now, ORG_TIMEZONE);
-  if (Number(p.time.slice(0, 2)) < NUDGE_HOUR) return;
-  const orgs = await d.select({ id: schema.orgs.id }).from(schema.orgs);
+  const orgs = await orgsWithZones(d);
   for (const org of orgs) {
+    const p = zonedParts(now, org.tz);
+    if (Number(p.time.slice(0, 2)) < NUDGE_HOUR) continue;
     const settings = await getPortalSettings(d, org.id);
     if (settings.pulseOn && Number(p.date.slice(8, 10)) <= 3) {
       const period = pulsePeriodOf(p.date);

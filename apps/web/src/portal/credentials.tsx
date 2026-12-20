@@ -11,7 +11,6 @@ import {
   CREDENTIAL_DOCUMENT_MAX_BYTES,
   REQUIREMENT_STATE_LABELS,
   addMonthsIso,
-  orgToday,
   type PortalCredentialView,
   type PortalCredentials,
   type RequirementState,
@@ -29,6 +28,7 @@ import { API_URL, ApiError, del, get } from "@/lib/api";
 import { liveKey } from "@/lib/live";
 import { fmtDay, useLocale } from "@/lib/i18n";
 import { patientInfoMessage } from "@/lib/patient-info";
+import { orgToday } from "@/lib/org-zone";
 
 // Same colors as the managers' view (features/people/scribe-panel.tsx), kept here so the portal doesn't load admin code.
 const REQ_VARIANT: Record<RequirementState, "success" | "warning" | "destructive" | "outline"> = { ok: "success", expiring: "warning", expired: "destructive", missing: "outline" };

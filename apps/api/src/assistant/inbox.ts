@@ -16,6 +16,7 @@ import { cleanOutput } from "./scrub";
 import { getSettings, updateSettings } from "./settings";
 import { dateIn, shiftLabel } from "./util";
 import { orgFlagOn } from "../ops/flags";
+import { orgZone } from "../org-zone";
 
 /** Upper bound per run, to keep each cron invocation short; the rest wait for the next run. */
 export const MAX_MESSAGES_PER_RUN = 20;
@@ -87,9 +88,10 @@ const DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 /** A Provider's Sites and current Regular Schedules, for "Read clinic schedule emails" (AI3). */
 async function scheduleContext(env: Bindings, orgId: string, providerId: string, now: Date): Promise<{ sites: { id: string; name: string }[]; patterns: ShiftRef[] }> {
+  const zone = await orgZone(db(env.DB), orgId);
   const d = db(env.DB);
   const wp = schema.weeklyPatterns;
-  const today = dateIn(now);
+  const today = dateIn(now, zone);
   const [sites, patterns] = await Promise.all([
     d
       .select({ id: schema.sites.id, name: schema.sites.name })
@@ -195,6 +197,7 @@ async function saveDrafts(env: Bindings, orgId: string, messageId: string, draft
 }
 
 export async function processInbox(env: Bindings, orgId: string, ai: AiRunner, now = new Date()): Promise<InboxResult> {
+  const zone = await orgZone(db(env.DB), orgId);
   const result: InboxResult = { status: "ok", read: 0, ignored: 0, suggestions: 0, errors: 0 };
   const settings = await getSettings(env, orgId);
   if (!settings.inboxEnabled) return { ...result, status: "disabled" };
@@ -244,7 +247,7 @@ export async function processInbox(env: Bindings, orgId: string, ai: AiRunner, n
         drafts = await extractSuggestions(
           ai,
           sender,
-          { subject: h.subject, body, receivedAt: h.receivedAt, today: dateIn(now) },
+          { subject: h.subject, body, receivedAt: h.receivedAt, today: dateIn(now, zone) },
           env.ALLOWED_EMAIL_DOMAIN,
         );
         outcome = drafts.length ? "suggestions" : "ignored";

@@ -41,6 +41,7 @@ import { publish } from "../events/bus";
 import { coverageFor } from "../time-off/impact";
 import { getTimeOffRules, listBlackouts } from "../portal/rules";
 import type { AppEnv } from "../env";
+import { todayOf } from "../org-zone";
 
 const { timeOffRequests: tor, scribes, blackoutDates: bo, divisions, recurringUnavailability: ru } = schema;
 const isoDate = /^\d{4}-\d{2}-\d{2}$/;
@@ -49,7 +50,7 @@ export const timeOffRoutes = new Hono<AppEnv>()
   .use("*", requireAdmin())
   .get("/", async (c) => {
     const d = db(c.env.DB);
-    const since = c.req.query("all") ? undefined : dateIn(new Date());
+    const since = c.req.query("all") ? undefined : (await todayOf(c));
     const rows = await listTimeOff(d, c.var.user.orgId, { since });
     const scope = await providerScope(c);
     if (scope === "all") return c.json(rows);
@@ -89,7 +90,7 @@ export const timeOffRoutes = new Hono<AppEnv>()
   })
 
   // ---- Blackout Dates (OFF3) --------------------------------------------------
-  .get("/blackouts", async (c) => c.json(await listBlackouts(c.env.DB, c.var.user.orgId, dateIn(new Date()), "9999-12-31")))
+  .get("/blackouts", async (c) => c.json(await listBlackouts(c.env.DB, c.var.user.orgId, (await todayOf(c)), "9999-12-31")))
   .post("/blackouts", async (c) => {
     const input = BlackoutInput.parse(await c.req.json());
     const u = c.var.user;

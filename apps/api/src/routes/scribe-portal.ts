@@ -78,6 +78,7 @@ import {
   setPhoto,
   workHistory,
 } from "../scribe-portal/service";
+import { todayOf } from "../org-zone";
 
 type C = Context<AppEnv>;
 const { handoffNotes: notes, portalDocuments: docs, scribes, divisions } = schema;
@@ -310,7 +311,7 @@ export const scribePortalAdminRoutes = new Hono<AppEnv>()
   .get("/exit-surveys", requireManager(), async (c) => {
     if (!seesAllDivisions(c.var.user.role)) return err(c, 403, "forbidden");
     const days = Math.min(730, Math.max(30, Number(c.req.query("days") ?? 365) || 365));
-    const since = `${addDays(dateIn(new Date()), -days)}T00:00:00.000Z`;
+    const since = `${addDays((await todayOf(c)), -days)}T00:00:00.000Z`;
     const d = db(c.env.DB);
     return c.json(await exitSurveySummary(d, c.var.user.orgId, since, await visibleScribeIds(d, c.var.user)));
   })
