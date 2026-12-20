@@ -26,6 +26,7 @@ const TABLES = {
   overtime: schema.overtimeApprovals,
   suggestion: schema.suggestions,
   scribe_change: schema.scribeChangeRequests,
+  credential: schema.credentialSubmissions,
 } as const satisfies Record<SnoozeItemType, unknown>;
 
 /** Still waiting for someone? (status open/pending, whatever each table calls it). */
@@ -40,6 +41,7 @@ const WAITING: Record<SnoozeItemType, string[]> = {
   overtime: ["pending"],
   suggestion: ["pending"],
   scribe_change: ["pending"],
+  credential: ["pending"],
 };
 
 async function itemStatus(env: Bindings, orgId: string, type: SnoozeItemType, id: string): Promise<string | null> {

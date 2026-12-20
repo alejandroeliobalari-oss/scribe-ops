@@ -35,7 +35,7 @@ export function SignInLinkPage() {
   return (
     <main className="flex min-h-svh flex-col items-center justify-center p-6">
       <div className="w-full max-w-sm">
-        <BrandMark className="block text-center text-5xl" />
+        <BrandMark className="flex justify-center text-5xl" />
         <div className="bg-card mt-8 space-y-4 rounded-sheet border p-6">
           <h1 className="text-base font-semibold">Sign in to Roster</h1>
           {error ? (

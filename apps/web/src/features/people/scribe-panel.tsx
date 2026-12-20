@@ -3,6 +3,7 @@
  * onboarding stage, probation with a review date, requirement dates, and private manager notes.
  * Shown under the Scribe form when the people_tools flag is on.
  */
+import { Link } from "react-router";
 import { useState } from "react";
 import { AlertTriangle, Trash2 } from "lucide-react";
 import {
@@ -25,7 +26,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDay } from "@/features/calendar/lib";
-import { ApiError, api, del, patch } from "@/lib/api";
+import { API_URL, ApiError, api, del, patch } from "@/lib/api";
 import { useCan, useMe } from "@/lib/auth";
 import { useFlag } from "@/lib/flags";
 import { patientInfoMessage } from "@/lib/patient-info";
@@ -203,14 +204,20 @@ function Probation({ scribeId, on, reason, reviewOn }: { scribeId: string; on: b
   );
 }
 
-function Requirements({ scribeId, rows }: { scribeId: string; rows: { typeId: string; name: string; completedOn: string | null; expiresOn: string | null; state: RequirementState }[] }) {
+function Requirements({
+  scribeId,
+  rows,
+}: {
+  scribeId: string;
+  rows: { typeId: string; name: string; completedOn: string | null; expiresOn: string | null; state: RequirementState; hasDocument?: boolean; pendingSubmissionId?: string | null }[];
+}) {
   const canEdit = useCan("edit_directory");
   const toast = useToast();
   const save = useAct((body: { typeId: string; completedOn: string | null; expiresOn?: string | null }) => put(`/api/people/scribes/${scribeId}/requirements`, body), ["scribe"]);
   return (
     <section className="space-y-2">
-      <div className="text-sm font-medium">Requirements</div>
-      <p className="text-muted-foreground text-xs">Dates only. Never results or health details.</p>
+      <div className="text-sm font-medium">Credentials</div>
+      <p className="text-muted-foreground text-xs">Dates and documents only. Never results or health details.</p>
       <div className="divide-y rounded-control border">
         {rows.map((r) => (
           <div key={r.typeId} className="flex flex-wrap items-center gap-stack px-3 py-2">
@@ -228,6 +235,16 @@ function Requirements({ scribeId, rows }: { scribeId: string; rows: { typeId: st
               onChange={(e) => save.mutate({ typeId: r.typeId, completedOn: e.target.value || null }, { onError: (err) => toast(errText(err)) })}
             />
             <span className="text-muted-foreground w-28 text-xs tabular-nums">{r.expiresOn ? `expires ${r.expiresOn}` : r.completedOn ? "no expiry" : ""}</span>
+            {r.hasDocument && (
+              <a className="text-primary text-xs underline-offset-2 hover:underline" href={`${API_URL}/api/credentials/scribes/${scribeId}/${r.typeId}/file?inline=1`} target="_blank" rel="noreferrer">
+                Document<span className="sr-only"> for {r.name}</span>
+              </a>
+            )}
+            {r.pendingSubmissionId && (
+              <Link to="/approvals" className="text-xs">
+                <Badge variant="attention">New one to approve</Badge>
+              </Link>
+            )}
           </div>
         ))}
       </div>

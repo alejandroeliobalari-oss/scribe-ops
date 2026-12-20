@@ -48,8 +48,8 @@ export function TableImport() {
         <CardHeader>
           <CardTitle>Import scribes and shifts</CardTitle>
           <CardDescription>
-            From a CSV file, an Excel workbook or a Google Sheet. Import scribes first, then shifts. You see everything that would change before anything does, and
-            details already in Roster are never overwritten.
+            From a CSV file, an Excel workbook or a Google Sheet. Import scribes first, then shifts. A scribe list can bring credential dates too (badges,
+            trainings, screenings). You see everything that would change before anything does, and details already in Roster are never overwritten.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -151,7 +151,7 @@ function ImportFlow({ kind }: { kind: ImportKind }) {
           <CardContent className="space-y-4">
             <TabPicker t={csv} onChange={() => setPlan(null)} />
             {csv.error && <p role="alert" className="text-destructive text-sm">{csv.error}</p>}
-            {csv.ready && <MappingEditor kind={kind} table={csv.table} mapping={csv.mapping} onChange={(k, c) => (csv.set(k, c), setPlan(null))} />}
+            {csv.ready && <MappingEditor kind={kind} table={csv.table} mapping={csv.mapping} credentialTypes={csv.credentialTypes} onChange={(k, c) => (csv.set(k, c), setPlan(null))} />}
             <div className="flex flex-wrap items-end gap-group border-t pt-4">
               {kind === "shifts" && (
                 <div className="grid gap-inner">

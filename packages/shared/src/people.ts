@@ -70,26 +70,41 @@ export const OnboardingMoveInput = z.object({ stage: OnboardingStage.nullable() 
 // ---------------------------------------------------------------------------
 // Requirement expiry (PEO3)
 
-export const RequirementTypeInput = z.object({
+const requirementTypeFields = {
   name: patientSafe(z.string().trim().min(1).max(60)),
   /** Months until it must be renewed; null = never expires (e.g. a background check). */
   renewalMonths: z.number().int().min(1).max(120).nullable(),
+  /** Warning days: reminders start this many days before it expires. */
   remindDaysBefore: z.number().int().min(1).max(180),
   /** Must be done before a Scribe starts (shows on the onboarding board). */
   requiredForStart: z.boolean(),
+  /** A worker's own entry needs a document (photo or PDF) attached (docs/adr/0058). */
+  uploadRequired: z.boolean(),
+  /** Who may enter it: false = managers only; true = the worker too, in the portal, counted once a manager approves. */
+  workerMayAdd: z.boolean(),
+};
+
+/** A Credential Type (was "Requirement Type"). Creating one: the two newer switches default off, as before. */
+export const RequirementTypeInput = z.object({
+  ...requirementTypeFields,
+  uploadRequired: requirementTypeFields.uploadRequired.default(false),
+  workerMayAdd: requirementTypeFields.workerMayAdd.default(false),
 });
 export type RequirementTypeInput = z.infer<typeof RequirementTypeInput>;
+/** Editing one: only the fields sent change (no defaults, so a rename never resets a switch). */
+export const RequirementTypePatch = z.object(requirementTypeFields).partial();
+export type RequirementTypePatch = z.infer<typeof RequirementTypePatch>;
 export interface RequirementType extends RequirementTypeInput {
   id: string;
 }
 
-/** Starter list (Ale can rename or delete them in Settings > People). */
+/** Starter list (Ale can rename or delete them in Settings > People). ScribeAmerica's entry rules stay as they were: managers only. */
 export const STARTER_REQUIREMENTS: RequirementTypeInput[] = [
-  { name: "Site badge", renewalMonths: 12, remindDaysBefore: 30, requiredForStart: true },
-  { name: "HIPAA training", renewalMonths: 12, remindDaysBefore: 30, requiredForStart: true },
-  { name: "Flu shot", renewalMonths: 12, remindDaysBefore: 30, requiredForStart: false },
-  { name: "TB test", renewalMonths: 12, remindDaysBefore: 30, requiredForStart: true },
-  { name: "Background check", renewalMonths: null, remindDaysBefore: 30, requiredForStart: true },
+  { name: "Site badge", renewalMonths: 12, remindDaysBefore: 30, requiredForStart: true, uploadRequired: false, workerMayAdd: false },
+  { name: "HIPAA training", renewalMonths: 12, remindDaysBefore: 30, requiredForStart: true, uploadRequired: false, workerMayAdd: false },
+  { name: "Flu shot", renewalMonths: 12, remindDaysBefore: 30, requiredForStart: false, uploadRequired: false, workerMayAdd: false },
+  { name: "TB test", renewalMonths: 12, remindDaysBefore: 30, requiredForStart: true, uploadRequired: false, workerMayAdd: false },
+  { name: "Background check", renewalMonths: null, remindDaysBefore: 30, requiredForStart: true, uploadRequired: false, workerMayAdd: false },
 ];
 
 export const ScribeRequirementInput = z.object({
@@ -121,6 +136,10 @@ export interface ScribeRequirementView {
   completedOn: string | null;
   expiresOn: string | null;
   state: RequirementState;
+  /** A document is on file with the approved entry (docs/adr/0058). */
+  hasDocument?: boolean;
+  /** The worker sent a newer entry that waits for a manager (it doesn't count yet). */
+  pendingSubmissionId?: string | null;
 }
 
 export interface RequirementDueRow extends ScribeRequirementView {

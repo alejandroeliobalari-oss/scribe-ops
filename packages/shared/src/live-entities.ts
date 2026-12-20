@@ -66,6 +66,8 @@ export const LIVE_ENTITIES = [
   "snooze",
   /** Senior Chief and leadership tools (docs/adr/0048): goals, check-in topics, day summaries, check-ins, preference summaries. */
   "leadership",
+  /** Credential submissions and the credentials on file (docs/adr/0058). */
+  "credential",
 ] as const;
 
 type Entity = (typeof LIVE_ENTITIES)[number];

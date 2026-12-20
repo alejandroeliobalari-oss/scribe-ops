@@ -30,9 +30,9 @@
   --card-foreground: oklch(21% 0.006 285.885);
   --popover: oklch(100% 0 0);             /* raised surface: menus, dialogs, sheets */
   --popover-foreground: oklch(21% 0.006 285.885);
-  --primary: oklch(0.53 0.2324 260);      /* action blue: buttons and links. Passes 4.5:1 with white text */
+  --primary: oklch(50% 0.09 195);         /* main buttons in the brand's deep teal (Ale, 2026-12-20, design review N2). 5.7:1 with white text */
   --primary-foreground: oklch(98.5% 0 0);
-  --link: var(--primary);                 /* link and blue text on any surface */
+  --link: oklch(0.53 0.2324 260);         /* links and info stay blue, so a link never reads as a button */
   --primary-hover: color-mix(in oklch, var(--primary), black 12%); /* darker on hover, so white text keeps 4.5:1 */
   --secondary: oklch(97% 0 0);            /* kumo-tint */
   --secondary-foreground: oklch(21% 0.006 285.885);
@@ -120,7 +120,7 @@
   --card-foreground: oklch(97% 0 0);
   --popover: oklch(22% 0 0);              /* COL7: dialogs and menus lift off the cards */
   --popover-foreground: oklch(97% 0 0);
-  --primary: color-mix(in oklch, oklch(0.5772 0.2324 260), black 10%);
+  --primary: oklch(48% 0.09 195);         /* deep teal fill in dark mode; white text keeps 4.5:1 */
   --primary-foreground: oklch(98.5% 0 0);
   --link: oklch(78% 0.12 255);            /* the dark fill is too dark as text: a lighter step for links (8:1 on the dark card) */
   --secondary: oklch(26.9% 0 0);

@@ -73,7 +73,7 @@ function TipList({ notes }: { notes: HandoffNoteView[] }) {
           <p className="text-muted-foreground mt-0.5 text-xs">
             {n.mine ? "You" : n.authorName}
             {n.hidden && (
-              <Badge variant="secondary" className="ml-2">
+              <Badge variant="secondary" className="ml-2 max-w-full whitespace-normal text-left">
                 Hidden by your Chief Scribe
               </Badge>
             )}

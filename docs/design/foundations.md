@@ -96,8 +96,10 @@ Smaller `max-w-xs` to `max-w-md` are fine for single fields and chips; they are 
 - Buttons use minimum heights, so a long label wraps at large text sizes instead of running off the screen.
 - On touch, inputs are 16px so phones don't zoom on focus, checkboxes are 20px, switches are larger, and a row that holds a switch or checkbox is at least 44px tall. Pair a switch with `<Label htmlFor>` so the whole label is tappable.
 - `Input` picks the phone keyboard and autofill from `type` (number, tel, email, search) unless told otherwise.
-- A disabled primary button is grey, so it reads as unavailable rather than as a lighter blue.
+- A disabled primary button is grey, so it reads as unavailable rather than as a lighter teal.
 - Icons: 16px (`size-4`) in controls, 20px (`size-5`) in navigation and tab bars, one stroke width.
+- Date and time inputs (`Input type="date" | "time" | "datetime-local"`) show the value the way the rest of the app writes it ("Sat, Dec 19", "9:00 AM", or "Pick a date") over the browser's own format, and a click opens the browser picker. The native field still does the typing, so keyboard entry, labels and tests are unchanged. A disabled field shows the browser's own text.
+- Counts on a page use one `StatStrip` (a single bordered band split by hairlines), not a row of separate tiles. Labels are 13px muted above a 24px number. `StatGrid` stays for cards that hold more than a number.
 
 ## Density
 
@@ -109,7 +111,8 @@ Kumo's neutrals, plus:
 
 | Token | Light | Use |
 | --- | --- | --- |
-| `primary` | action blue | buttons, links, the focus ring |
+| `primary` | deep teal (same as `brand`) | main buttons, checked boxes. Since 2026-12-20 (design review N2): one color says "the main thing" |
+| `link` | action blue | links only, so a link never reads as a button |
 | `brand` | deep teal `#007373` (lighter teal in dark mode) | the wordmark, the app icon, selected items |
 | `info` | slate blue | neutral information; far from the action blue so it doesn't read as a link |
 | `success` | green | approved, saved, on track |

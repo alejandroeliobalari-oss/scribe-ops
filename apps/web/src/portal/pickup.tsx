@@ -320,9 +320,9 @@ export function PickupAction({ shift: s, actions }: { shift: PortalPickup; actio
       {t("Not picked")}
     </Badge>
   ) : (
+    // P4: the main action on each open shift is the filled button; Follow and Take part stay quiet beside it.
     <Button
       size="sm"
-      variant="outline"
       disabled={conflict}
       loading={actions.request.isPending && actions.request.variables === s.id}
       onClick={() => actions.request.mutate(s.id, { onSuccess: () => toast("Requested. Your Chief Scribe decides, and you're told by email.") })}

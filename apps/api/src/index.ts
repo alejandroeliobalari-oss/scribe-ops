@@ -1,4 +1,5 @@
 import { portalRound3Routes, scribeInsightRoutes } from "./routes/portal-round3";
+import { credentialRoutes, portalCredentialRoutes } from "./routes/credentials";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
@@ -217,6 +218,7 @@ const api = new Hono<AppEnv>()
   // Scribe portal round two (workstream 3, docs/adr/0027)
   .route("/portal/hub", portalHubRoutes)
   .route("/portal/onboarding", portalOnboardingRoutes)
+  .route("/portal/credentials", portalCredentialRoutes)
   .route("/portal/extra", portalRound3Routes)
   .route("/portal", portalRoutes)
   .route("/team", teamRoutes)
@@ -243,6 +245,7 @@ const api = new Hono<AppEnv>()
   .route("/attendance", attendanceRoutes)
   .route("/payroll", payrollRoutes)
   .route("/people", peopleRoutes)
+  .route("/credentials", credentialRoutes)
   .route("/provider-tools", providerToolRoutes)
   .route("/shift-tools", shiftToolRoutes)
   .route("/public/emergency", publicEmergencyRoutes)
