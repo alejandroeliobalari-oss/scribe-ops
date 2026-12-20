@@ -197,6 +197,9 @@ export function PortalShell() {
       </header>
       <main
         id="main"
+        // The page switch (Chat | Scribes, Time off | Time card) names the page on phones, so the page's own
+        // h1 is for screen readers only there, as under the admin top bar (index.css).
+        data-title-in-header={sub ? "" : undefined}
         className={cn(
           "mx-auto w-full flex-1 p-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:pb-[calc(2rem+env(safe-area-inset-bottom))]",
           wide ? "max-w-form lg:max-w-page" : "max-w-form",
