@@ -103,3 +103,16 @@ describe("command bar", () => {
     expect(looksLikeQuestion("Sam Rivera")).toBe(false);
   });
 });
+
+describe("menu words (docs/adr/0066)", () => {
+  it("names directory pages with the company's words, keeping ids and addresses", async () => {
+    const { kitWords, PERMISSIONS } = await import("@scribe-ops/shared");
+    const { groups } = navFor([...PERMISSIONS], {}, kitWords("medical_assistants"));
+    const pages = navPages(groups);
+    const byId = (id: string) => pages.find((p) => p.id === id)!;
+    expect(byId("scribes")).toMatchObject({ label: "Medical assistants", to: "/scribes" });
+    expect(byId("sites").label).toBe("Clinics");
+    expect(byId("scribe-portal").label).toBe("Medical assistant portal");
+    expect(navFor([...PERMISSIONS], {}).groups.flatMap((g) => g.items).find((i) => i.id === "scribes")!.label).toBe("Scribes");
+  });
+});

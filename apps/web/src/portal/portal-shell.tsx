@@ -32,6 +32,7 @@ import { PortalTour } from "./tour";
 import { FeedbackDialog } from "./feedback";
 import { NextStepPrompts } from "./prompts";
 import { reportInstalled } from "@/features/onboarding/api";
+import { useWords } from "@/lib/words";
 
 interface Tab {
   to: string;
@@ -84,6 +85,7 @@ export const portalPageId = (pathname: string) => pathname.split("/")[1] || "sch
 
 export function PortalShell() {
   const me = useMe();
+  const w = useWords();
   usePageViews("portal", portalPageId);
   const signOut = useSignOut();
   const online = useOnline();
@@ -223,7 +225,7 @@ export function PortalShell() {
                   )
                 }
               >
-                {s.label}
+                {s.to === "/scribes" ? w.Workers : s.label}
               </NavLink>
             ))}
           </nav>

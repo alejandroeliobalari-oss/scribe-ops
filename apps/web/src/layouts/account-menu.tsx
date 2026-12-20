@@ -7,7 +7,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { Bell, ChevronRight, Download, Keyboard, LayoutGrid, LogOut, Mail, Map as MapIcon, MessageSquareWarning, Monitor, Moon, Sun, UserRound } from "lucide-react";
-import { ROLE_LABELS } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -15,6 +14,7 @@ import { useEmailStatus } from "@/components/email/google-status";
 import { useToast } from "@/components/toast";
 import { useStartPage } from "@/features/manager-ai/api";
 import { useMe } from "@/lib/auth";
+import { useWords } from "@/lib/words";
 import { useDensity } from "@/lib/density";
 import { useSignOut } from "@/lib/sign-out";
 import { canInstall, isInstalled, onInstallChange, promptInstall } from "@/lib/sw-register";
@@ -83,6 +83,7 @@ function Setting({ label, id, children }: { label: string; id: string; children:
 
 export function AccountMenu({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const me = useMe();
+  const words = useWords();
   const toast = useToast();
   const signOut = useSignOut();
   const [theme, setTheme] = useTheme();
@@ -101,7 +102,7 @@ export function AccountMenu({ open, onOpenChange }: { open: boolean; onOpenChang
   };
 
   // EVE10: any page in the menu can be the start page, saved to the account so every device follows.
-  const { groups, settings } = navFor(me.permissions, me.flags ?? {});
+  const { groups, settings } = navFor(me.permissions, me.flags ?? {}, words.words);
   const pages = navPages(groups, settings);
   const pickStart = (v: StartPageChoice) => {
     updateNavPrefs(() => ({ start: v }));
@@ -119,7 +120,7 @@ export function AccountMenu({ open, onOpenChange }: { open: boolean; onOpenChang
               {me.name}
             </DialogTitle>
             <DialogDescription className="break-words">
-              {me.roleName ?? ROLE_LABELS[me.role]} · {me.email}
+              {me.roleName ?? words.role(me.role)} · {me.email}
             </DialogDescription>
           </div>
         </div>

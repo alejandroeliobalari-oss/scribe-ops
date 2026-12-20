@@ -8,7 +8,6 @@ import { Fragment, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, u
 import { Link, Outlet, useLocation, useNavigate, useNavigationType } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronLeft, Menu, Pin, Search } from "lucide-react";
-import { ROLE_LABELS } from "@scribe-ops/shared";
 import { BrandMark } from "@/components/brand";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
@@ -16,6 +15,7 @@ import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PullToRefresh } from "@/components/ui/pull-to-refresh";
 import { useLinkTransitions } from "@/lib/view-transition";
 import { useMe } from "@/lib/auth";
+import { useWords } from "@/lib/words";
 import { useSignOut } from "@/lib/sign-out";
 import { setTitleCount, usePageTitle } from "@/lib/use-document-title";
 import { cn } from "@/lib/utils";
@@ -29,7 +29,7 @@ import { ConnectionStatus, UpdatePrompt } from "@/features/platform/status";
 import { ShortcutsSheet, useGlobalShortcuts } from "@/features/platform/shortcuts";
 import { AdminTour } from "@/features/platform/admin-tour";
 import { usePageViews, useRoleUsage } from "@/features/follow-up/usage";
-import { foldLessUsed, isMenuActive, isNavActive, menuCount, menuEntryFor, menuLabel, menuShort, navFor, navItemFor, navPages, phoneTabs, type NavGroup, type NavItem } from "@/routes/nav";
+import { foldLessUsed, isMenuActive, isNavActive, menuCount, menuEntryFor, menuLabel, menuShort, navFor, navItemFor, navPages, phoneTabs, withWords, type NavGroup, type NavItem } from "@/routes/nav";
 import { prefetchProps } from "@/routes/prefetch";
 import { RETURN_TO, useReturnTo } from "@/routes/login";
 import { AccountMenu, Avatar, useStartChoice } from "./account-menu";
@@ -187,6 +187,7 @@ function useScrollEdges() {
 
 function Sidebar({ groups, settings, pinned, counts, countOf, onSearch, onAccount }: { groups: NavGroup[]; settings: NavItem | null; pinned: NavItem[]; counts: NavCounts; countOf: (i: NavItem) => number; onSearch: () => void; onAccount: () => void }) {
   const me = useMe();
+  const words = useWords();
   const { pinnedRecords } = useNavPrefs();
   const [navRef, edges] = useScrollEdges();
   const first = me.name.split(/\s+/)[0] ?? me.name;
@@ -245,7 +246,7 @@ function Sidebar({ groups, settings, pinned, counts, countOf, onSearch, onAccoun
           <Avatar name={me.name} />
           <span className="min-w-0 flex-1 md:max-lg:sr-only">
             <span className="block truncate text-sm font-medium">{first}</span>
-            <span className="text-muted-foreground block truncate text-xs">{me.roleName ?? ROLE_LABELS[me.role]}</span>
+            <span className="text-muted-foreground block truncate text-xs">{me.roleName ?? words.role(me.role)}</span>
           </span>
           <span className="sr-only">, your account and sign out</span>
         </button>
@@ -475,6 +476,7 @@ export const adminPageId = (pathname: string, search: string) => navItemFor(path
 
 export function AppShell() {
   const me = useMe();
+  const words = useWords();
   usePageViews("admin", adminPageId);
   // Settings > Schedule, "Time format" (issue #56, docs/adr/0052).
   useTimeStyleSync(true);
@@ -485,13 +487,13 @@ export function AppShell() {
   const navigate = useNavigate();
   // Only managers get this shell; Scribes get the scribe portal (portal/portal-shell.tsx).
   // Each manager sees the pages their role allows (docs/adr/0011).
-  const { groups: navAllowed, settings } = navFor(me.permissions, me.flags ?? {});
+  const { groups: navAllowed, settings } = navFor(me.permissions, me.flags ?? {}, words.words);
   // Every page this person can open: menu entries and the pages under them (EVE1).
   const all = navPages(navAllowed, settings);
   const tabs = phoneTabs(all, prefs.tabs);
   const pinned = prefs.pinned.map((id) => all.find((i) => i.id === id)).filter((i): i is NavItem => !!i);
   const counts = useNavCounts(me.permissions.includes("edit_directory"));
-  const current = navItemFor(location.pathname, location.search);
+  const current = withWords(navItemFor(location.pathname, location.search), words.words);
   // EVE1: entries nobody in this role opened for a while (Settings > Team, default 30 days) go to "Less used" at the bottom.
   const used = useRoleUsage();
   const groups = foldLessUsed(navAllowed, used, new Set([...prefs.pinned, ...(current ? [current.id] : [])]));

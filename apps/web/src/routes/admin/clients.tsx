@@ -28,17 +28,19 @@ import { del, get, patch, post } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { liveKey } from "@/lib/live";
 import { BASE, errText, put, useAct } from "@/features/client-reports/api";
+import { useWords } from "@/lib/words";
 
 const OVERVIEW = liveKey("site", "clients-overview");
 const KEYS: unknown[][] = [[...OVERVIEW], [...liveKey("site", "clients")], [...liveKey("site")], ["chat"]];
 
 export function ClientsPage() {
+  const w = useWords();
   const [tab, setTab] = usePageTab(["overview", "setup"] as const, "overview");
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Clients"
-        description="How each health system you staff is doing, and how they're set up. Scribes of one client never see another client's shifts, people or chats."
+        title={w.Clients}
+        description={`How each health system you staff is doing, and how they're set up. ${w.Workers} of one ${w.client} never see another ${w.client}'s shifts, people or chats.`}
         actions={
           <Button variant="outline" asChild>
             <Link to="/organization">
