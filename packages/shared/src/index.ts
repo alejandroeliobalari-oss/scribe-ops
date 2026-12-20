@@ -65,3 +65,4 @@ export * from "./leadership";
 export * from "./tunables";
 export * from "./provider-portal";
 export * from "./shift-rules";
+export * from "./company";

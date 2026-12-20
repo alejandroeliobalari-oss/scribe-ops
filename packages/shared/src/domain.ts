@@ -246,6 +246,8 @@ export const Me = z.object({
   client: z.object({ id, name: z.string() }).optional(),
   /** Provider logins (docs/adr/0051): the Providers they are linked to. */
   providers: z.array(z.object({ id, name: z.string() })).optional(),
+  /** Their company (docs/adr/0067): name, address and logo, shown in the app's header. */
+  company: z.object({ id, name: z.string(), slug: z.string().nullable(), logoUrl: z.string().nullable(), brandColor: z.string().nullable() }).optional(),
 });
 export type Me = z.infer<typeof Me>;
 

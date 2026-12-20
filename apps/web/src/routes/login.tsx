@@ -15,12 +15,16 @@ import { Label } from "@/components/ui/label";
 import { API_URL, ApiError, post } from "@/lib/api";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { EmailLinkForm } from "@/features/provider-portal/sign-in-link";
+import { CompanyMark, useAddressInfo } from "@/features/company/company";
 
 const ERRORS: Record<string, string> = {
   not_invited: "This Google account hasn't been invited to Roster.",
   unverified: "Google says this account's email isn't verified. Verify it with Google, then try again.",
   state: "The sign-in took too long and expired. Sign in again.",
   idle: "You were signed out because Roster wasn't used for a while. Sign in to go back to where you were.",
+  wrong_domain: "Your company only lets its own work email addresses sign in. Pick your work Google account.",
+  suspended: "Your company's Roster is paused. Ask your manager.",
+  unknown_company: "No company uses this address. Check the link you were sent.",
 };
 
 /** sessionStorage key for the page to return to after signing in again (PUB2). */
@@ -65,6 +69,11 @@ export function LoginPage() {
   const [devError, setDevError] = useState<string | null>(null);
   const [devBusy, setDevBusy] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  // On a company's own address (docs/adr/0067): its name and logo, and a notice when paused or unknown.
+  const address = useAddressInfo().data;
+  const company = address?.company ?? null;
+  const notice = address?.mode === "unknown" ? "unknown_company" : address?.status ? "suspended" : null;
+  const shownError = error ?? notice;
 
   const devLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -84,22 +93,22 @@ export function LoginPage() {
     <main className="flex min-h-svh flex-col items-center justify-center p-6">
       <div className="w-full max-w-sm">
         {/* L1: wordmark and tagline centered together over the card (Workable, Productboard). */}
-        <BrandMark className="flex justify-center text-5xl" />
+        {company?.logoUrl ? <CompanyMark company={company} className="flex justify-center text-5xl" /> : <BrandMark className="flex justify-center text-5xl" />}
         <p className="mt-2 text-center text-sm">Shifts, open shifts and scribes, in one place.</p>
 
         <div className="bg-card mt-8 space-y-4 rounded-sheet border p-6">
-          <h1 className="text-lg font-semibold">Sign in to Roster</h1>
+          <h1 className="text-lg font-semibold">{company ? `Sign in to ${company.name}` : "Sign in to Roster"}</h1>
           {error === "idle" ? (
             <p role="status" className="bg-muted flex gap-stack rounded-control p-3 text-sm">
               <Clock className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden />
               {minutes ? `Signed out after ${minutes} minutes idle. Sign in to go back to where you were.` : ERRORS.idle}
             </p>
           ) : (
-            error && (
+            shownError && (
               <div role="alert" className="text-destructive flex gap-stack text-sm">
                 <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
                 <div className="space-y-1">
-                  <p>{ERRORS[error] ?? "Sign-in didn't finish. Try again."}</p>
+                  <p>{ERRORS[shownError] ?? "Sign-in didn't finish. Try again."}</p>
                   {tried && (
                     <p className="text-foreground">
                       You tried <span className="font-medium break-all">{tried}</span>.

@@ -6,6 +6,7 @@ import type { AppEnv } from "../env";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "../db/client";
 import { linkedProviders } from "../provider-portal/load";
+import { brandOf, companyById } from "../company/address";
 
 export const meRoutes = new Hono<AppEnv>().get("/", requireSignedIn(), async (c) => {
   const u = c.var.user;
@@ -41,5 +42,8 @@ export const meRoutes = new Hono<AppEnv>().get("/", requireSignedIn(), async (c)
     const ps = await linkedProviders(db(c.env.DB), u.orgId, u.userId);
     me.providers = ps.map((p) => ({ id: p.id, name: p.name }));
   }
+  // Their company (docs/adr/0067), for the header.
+  const org = await companyById(c.env.DB, u.orgId);
+  if (org) me.company = brandOf(org);
   return c.json(me);
 });

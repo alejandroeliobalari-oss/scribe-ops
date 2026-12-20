@@ -119,7 +119,8 @@ export function AccountMenu({ open, onOpenChange }: { open: boolean; onOpenChang
               {me.name}
             </DialogTitle>
             <DialogDescription className="break-words">
-              {me.roleName ?? ROLE_LABELS[me.role]} · {me.email}
+              {me.roleName ?? ROLE_LABELS[me.role]}
+              {me.company ? ` at ${me.company.name}` : ""} · {me.email}
             </DialogDescription>
           </div>
         </div>

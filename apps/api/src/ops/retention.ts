@@ -2,6 +2,7 @@
  * Data retention (SEC4, docs/adr/0016): deletes old records nightly, per org, by the days in
  * Settings > Security. Preference Documents are never deleted here (managers remove them).
  */
+import { purgeHandoffs } from "../company/handoff";
 import { and, eq, isNotNull, lt } from "drizzle-orm";
 import type { RetentionKind } from "@scribe-ops/shared";
 import { db, schema } from "../db/client";
@@ -35,5 +36,7 @@ export async function runRetention(env: Bindings, now = new Date()): Promise<Rec
   }
   // Expired public-page counters (ops/rate-limit.ts).
   await d.delete(schema.rateLimits).where(lt(schema.rateLimits.expiresAt, now.getTime()));
+  // Spent sign-in handoff and pick codes (docs/adr/0067).
+  await purgeHandoffs(env.DB, now.getTime());
   return out;
 }

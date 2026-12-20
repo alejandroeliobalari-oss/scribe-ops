@@ -4,12 +4,12 @@
  * (TAB2). Also hosts the overlays every page shares: the command bar, the account menu, the
  * shortcuts sheet, the manager tour and "Customize menu".
  */
+import { CompanyMark } from "@/features/company/company";
 import { Fragment, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate, useNavigationType } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronLeft, Menu, Pin, Search } from "lucide-react";
 import { ROLE_LABELS } from "@scribe-ops/shared";
-import { BrandMark } from "@/components/brand";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -200,7 +200,7 @@ function Sidebar({ groups, settings, pinned, counts, countOf, onSearch, onAccoun
       )}
     >
       <div className="flex h-14 shrink-0 items-center justify-between pr-3 pl-5 md:max-lg:justify-center md:max-lg:px-0">
-        <BrandMark className="text-3xl md:max-lg:hidden" />
+        <CompanyMark company={me.company} className="text-3xl md:max-lg:hidden" />
         <img src="/icon-192.png" alt="" aria-hidden className="hidden size-8 rounded-control md:max-lg:block" />
         <NotificationBell className="md:max-lg:hidden" />
       </div>

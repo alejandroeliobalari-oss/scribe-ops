@@ -76,12 +76,12 @@ export const clientPortalRoutes = new Hono<AppEnv>()
     const input = ClientLoginInput.parse(await c.req.json());
     const me = c.var.user;
     const d = db(c.env.DB);
-    const taken = await d.select({ id: users.id, orgId: users.orgId, role: users.role, removedAt: users.removedAt, clientId: users.clientId }).from(users).where(eq(users.email, input.email)).get();
+    const taken = await d.select({ id: users.id, orgId: users.orgId, role: users.role, removedAt: users.removedAt, clientId: users.clientId }).from(users).where(and(eq(users.orgId, me.orgId), eq(users.email, input.email))).get();
     // A removed Client login, or one whose Client was deleted, can be brought back (for this or another Client); anyone else keeps their account.
     if (taken && !((taken.removedAt || !taken.clientId) && taken.orgId === me.orgId && taken.role === "client")) {
       return c.json({ error: "email_taken", message: "Someone already signs in to Roster with that email. Use their work email at the client." }, 409);
     }
-    const scribe = await d.select({ id: schema.scribes.id }).from(schema.scribes).where(eq(schema.scribes.workEmail, input.email)).get();
+    const scribe = await d.select({ id: schema.scribes.id }).from(schema.scribes).where(and(eq(schema.scribes.orgId, me.orgId), eq(schema.scribes.workEmail, input.email))).get();
     if (scribe) return c.json({ error: "email_taken", message: "That email belongs to a Scribe. Use the client contact's own email." }, 409);
     const userId = taken?.id ?? newId("usr");
     if (taken) await d.update(users).set({ name: input.name, clientId: client.id, removedAt: null }).where(eq(users.id, userId));

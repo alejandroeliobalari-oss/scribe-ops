@@ -21,6 +21,9 @@
     "API_URL": "http://localhost:8787",
     "ALLOWED_EMAIL_DOMAIN": "scribeamerica.com",
     "FIRST_ADMIN_EMAIL": "",
+    // Multi-company addresses (docs/adr/0067): set to the Roster domain (e.g. "rosterapp.com") once it
+    // routes *.<domain> to this Worker. Unset = one address for everything, as today.
+    "ROSTER_DOMAIN": "",
     "GOOGLE_CLIENT_ID": "",
     // User type switcher (docs/adr/0021): act as any user type without signing out. Local and
     // staging only; the live site never sets it, so there the switcher doesn't exist at all.

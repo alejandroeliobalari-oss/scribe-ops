@@ -9,6 +9,7 @@ import { TitleTooltips } from "@/components/ui/tooltip";
 import { MeProvider, useMeQuery } from "@/lib/auth";
 import { useLiveSync } from "@/lib/live";
 import { LoginPage } from "@/routes/login";
+import { PickCompanyPage } from "@/routes/pick-company";
 import { IdleSignOut } from "@/features/platform/idle-sign-out";
 import { ErrorBoundary } from "@/features/platform/error-boundary";
 import { SignInAgain } from "@/features/platform/sign-in-again";
@@ -108,7 +109,8 @@ function AppRoutes() {
   useEffect(() => {
     if (!signedOut) return;
     clearPersistedCache();
-    qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" });
+    // Sign-in pages keep their own (which company this address is, Pick your company: docs/adr/0067).
+    qc.removeQueries({ predicate: (q) => !["me", "address-info", "pick-company"].includes(String(q.queryKey[0])) });
   }, [signedOut, qc]);
   // Client logins (docs/adr/0036) get no live updates: their dashboard refreshes on its own.
   useLiveSync(!!me.data && me.data.role !== "client", me.data?.userId);
@@ -129,6 +131,8 @@ function AppRoutes() {
   if (emergencyLink) return <Suspense fallback={null}><EmergencyPage token={decodeURIComponent(emergencyLink[1]!)} /></Suspense>;
   // Email sign-in link (docs/adr/0051): the person presses Sign in, then lands on /provider.
   if (window.location.pathname === "/sign-in/link") return <Suspense fallback={null}><SignInLinkPage /></Suspense>;
+  // Pick your company (docs/adr/0067): one Google account in several companies, before any session exists.
+  if (window.location.pathname === "/pick-company") return <PickCompanyPage />;
   const providerLink = window.location.pathname.match(/^\/(p|pulse)\/([^/]+)\/?$/);
   if (providerLink) {
     const token = decodeURIComponent(providerLink[2]!);
