@@ -6,7 +6,7 @@
  *   PATCH  /channels/:id                 managers: rename or change a topic channel
  *   DELETE /channels/:id                 managers: archive a topic channel
  *   GET    /channels/:id/messages        ?before= for older; oldest first
- *   POST   /channels/:id/messages        { body?, shiftId? }
+ *   POST   /channels/:id/messages        { body?, shiftId?, sendKey?, parentId? } (parentId: reply in that thread)
  *   GET    /channels/:id/messages?after= newer than a message number, for catching up (docs/adr/0060)
  *   POST   /channels/:id/read            { seq? } I've read up to there (default: the newest)
  *   POST   /channels/:id/unread          { seq } mark unread from that message on
@@ -18,6 +18,13 @@
  *   GET    /channels/:id/shareable       shifts I may post as a card here
  *   PUT    /messages/:id/pin             managers who look after the channel: { pinned }
  *   DELETE /messages/:id                 remove my message, or (managers) anyone's in channels they look after
+ *   PATCH  /messages/:id                 my own message: { body } (shows "edited", docs/adr/0061)
+ *   POST   /messages/:id/react           { emoji, on } add or take away my reaction
+ *   GET    /messages/:id/thread          a thread: its first message and replies
+ *   POST   /messages/:id/thread/read     { seq? } I've read the thread up to there
+ *   PUT    /messages/:id/thread/follow   { following }
+ *   GET    /threads                      threads I follow, newest reply first, with unread counts
+ *   GET    /mentions                     chat messages that @mentioned me
  *   GET    /people?q=                    who I can message directly
  *   POST   /direct                       { userId } -> the direct channel with them
  *
@@ -29,7 +36,12 @@ import { and, eq } from "drizzle-orm";
 import {
   ChatChannelInput,
   ChatDirectInput,
+  ChatEditInput,
+  ChatFollowInput,
   ChatMessageInput,
+  ChatReactInput,
+  CHAT_REACTIONS_PER_MESSAGE,
+  chatPreview,
   ChatMuteInput,
   ChatPinInput,
   ChatReadInput,
@@ -38,6 +50,7 @@ import {
   isManager,
   snoozeFields,
   type ChatMessagesPage,
+  type ChatThreadPage,
 } from "@scribe-ops/shared";
 import { requireUser } from "../auth/session";
 import { providerScope } from "../auth/scope";
@@ -63,8 +76,10 @@ import {
   people,
   pinnedMessages,
   postMessage,
+  readableNames,
   shareableShifts,
 } from "../chat/service";
+import { chatMentions, emitPatch, follow, followedThreads, markThreadRead, reactionPatch, refreshPreview, setReaction, threadLink, threadReplies, threadState } from "../chat/threads";
 
 type C = Context<AppEnv>;
 const ch = schema.chatChannels;
@@ -161,12 +176,15 @@ export const chatRoutes = new Hono<AppEnv>()
     if (!found.access.post) return forbidden(c);
     const input = ChatMessageInput.parse(await c.req.json());
     assertNoPatientInfo(input.body);
+    // A thread reply (docs/adr/0061): the first message must be in this channel, and threads are one level.
+    const root = input.parentId ? await d.select().from(msg).where(and(eq(msg.id, input.parentId), eq(msg.channelId, found.channel.id), eq(msg.orgId, u.orgId))).get() : null;
+    if (input.parentId && (!root || root.parentId)) return notFound(c);
     if (input.shiftId) {
       const ok = await shareableShifts(d, u, found.channel, isManager(u.role) ? await providerScope(c) : "all", input.shiftId);
       if (!ok.length) return c.json({ error: "shift_unavailable", message: "That shift can't be shared here any more." }, 409);
     }
     const author = { userId: u.userId, name: u.name, role: isManager(u.role) ? ("manager" as const) : ("scribe" as const) };
-    const row = await postMessage(c.env, c.executionCtx, u.orgId, found.channel, author, input);
+    const row = await postMessage(c.env, c.executionCtx, u.orgId, found.channel, author, { ...input, root });
     // Mentions (COM5, docs/adr/0031; anyone reading the channel since inbox #53). A mention alerts
     // even while the chat is snoozed, unless that person turned "Still alert me" off.
     if (row && input.body?.includes("@")) {
@@ -181,10 +199,10 @@ export const chatRoutes = new Hono<AppEnv>()
           entityId: channel.id,
           sourceId: row.id,
           text: input.body,
-          link: `/chat/${channel.id}`,
+          link: root ? threadLink(channel.id, root.id) : `/chat/${channel.id}`,
           place: channel.kind === "direct" ? "a direct message" : `#${channel.name}`,
           canSee: async (ids) => new Set(ids.filter((id) => !quiet.has(id) && people.some((p) => p.userId === id))),
-        }),
+        }).then((ids) => (root && ids.length ? follow(d, root.id, channel.id, ids) : undefined)),
       );
     }
     const [view] = await messageViews(d, u, row ? [row] : []);
@@ -306,14 +324,115 @@ export const chatRoutes = new Hono<AppEnv>()
       .update(msg)
       .set({ body: null, shiftId: null, pinnedAt: null, pinnedBy: null, removedAt: nowIso(), removedBy: own ? "author" : "manager" })
       .where(eq(msg.id, m.id));
-    if (found.channel.lastMessageAt === m.createdAt) await d.update(ch).set({ lastMessagePreview: "Message removed" }).where(eq(ch.id, m.channelId));
+    await refreshPreview(d, found.channel, m, "Message removed");
+    await d.delete(schema.chatReactions).where(eq(schema.chatReactions.messageId, m.id));
     setActivity(c, {
       entityType: "message",
       entityId: m.id,
       summary: own ? `Removed their own message in ${found.channel.name}` : `Removed ${m.authorName}'s message in ${found.channel.name}`,
     });
-    liveIn(c, m.channelId);
+    // A pinned message or a shift card changes more than its own line: the channel refetches.
+    if (m.pinnedAt || m.shiftId) liveIn(c, m.channelId);
+    else c.executionCtx.waitUntil(emitPatch(c.env, u.orgId, found.channel, m.id, { body: null, editedAt: null, removedBy: own ? "author" : "manager", reactions: [] }));
     return c.body(null, 204);
+  })
+  .patch("/messages/:id", async (c) => {
+    const u = c.var.user;
+    const d = db(c.env.DB);
+    const m = await d.select().from(msg).where(and(eq(msg.id, c.req.param("id")), eq(msg.orgId, u.orgId))).get();
+    if (!m) return notFound(c);
+    const found = await channelFor(d, u, m.channelId);
+    if (!found) return notFound(c);
+    // Only your own words, and only while you can still post here.
+    if (m.authorUserId !== u.userId || u.viewAsBy || m.removedAt || !found.access.post) return forbidden(c);
+    const { body } = ChatEditInput.parse(await c.req.json());
+    assertNoPatientInfo(body);
+    if (body === m.body) return c.json({ ok: true });
+    const editedAt = nowIso();
+    await d.update(msg).set({ body, editedAt }).where(eq(msg.id, m.id));
+    await refreshPreview(d, found.channel, m, chatPreview(body, !!m.shiftId));
+    c.executionCtx.waitUntil(emitPatch(c.env, u.orgId, found.channel, m.id, { body, editedAt }));
+    // Someone newly @mentioned by the edit is told; people already told aren't told again.
+    if (body.includes("@")) {
+      const channel = found.channel;
+      const { people, quiet } = await chatMentionables(d, u.orgId, channel);
+      c.executionCtx.waitUntil(
+        recordMentions(c.env, {
+          people,
+          orgId: u.orgId,
+          by: { userId: u.userId, name: u.name },
+          where: "chat",
+          entityId: channel.id,
+          sourceId: m.id,
+          text: body,
+          link: m.parentId ? threadLink(channel.id, m.parentId) : `/chat/${channel.id}`,
+          place: channel.kind === "direct" ? "a direct message" : `#${channel.name}`,
+          canSee: async (ids) => new Set(ids.filter((id) => !quiet.has(id) && people.some((p) => p.userId === id))),
+        }),
+      );
+    }
+    return c.json({ ok: true, editedAt });
+  })
+  .post("/messages/:id/react", async (c) => {
+    const u = c.var.user;
+    if (u.viewAsBy) return forbidden(c);
+    const d = db(c.env.DB);
+    const m = await d.select().from(msg).where(and(eq(msg.id, c.req.param("id")), eq(msg.orgId, u.orgId))).get();
+    if (!m) return notFound(c);
+    const found = await channelFor(d, u, m.channelId);
+    if (!found) return notFound(c);
+    // Reading a channel is enough to react (Announcements too); removed messages can't be.
+    if (m.removedAt) return forbidden(c);
+    const { emoji, on } = ChatReactInput.parse(await c.req.json());
+    if (!(await setReaction(d, m.id, u.userId, emoji, on, CHAT_REACTIONS_PER_MESSAGE))) return c.json({ error: "too_many", message: "This message has all the reactions it can take." }, 409);
+    const p = await reactionPatch(d, m.id);
+    c.executionCtx.waitUntil(emitPatch(c.env, u.orgId, found.channel, m.id, p));
+    return c.json(p);
+  })
+  .get("/messages/:id/thread", async (c) => {
+    const u = c.var.user;
+    const d = db(c.env.DB);
+    const root = await d.select().from(msg).where(and(eq(msg.id, c.req.param("id")), eq(msg.orgId, u.orgId))).get();
+    if (!root || root.parentId) return notFound(c);
+    if (!(await channelFor(d, u, root.channelId))) return notFound(c);
+    const [replies, state] = await Promise.all([threadReplies(d, u.orgId, root.id), threadState(d, root.id, u.userId)]);
+    const views = await messageViews(d, u, [root, ...replies]);
+    return c.json({ root: views[0]!, replies: views.slice(1), ...state } satisfies ChatThreadPage);
+  })
+  .post("/messages/:id/thread/read", async (c) => {
+    const u = c.var.user;
+    if (u.viewAsBy) return c.json({ ok: true });
+    const d = db(c.env.DB);
+    const root = await d.select().from(msg).where(and(eq(msg.id, c.req.param("id")), eq(msg.orgId, u.orgId))).get();
+    if (!root || root.parentId || !(await channelFor(d, u, root.channelId))) return notFound(c);
+    const { seq } = ChatReadInput.parse(await c.req.json().catch(() => ({})));
+    await markThreadRead(d, root, u.userId, seq);
+    return c.json({ ok: true });
+  })
+  .put("/messages/:id/thread/follow", async (c) => {
+    const u = c.var.user;
+    if (u.viewAsBy) return forbidden(c);
+    const d = db(c.env.DB);
+    const root = await d.select().from(msg).where(and(eq(msg.id, c.req.param("id")), eq(msg.orgId, u.orgId))).get();
+    if (!root || root.parentId || !(await channelFor(d, u, root.channelId))) return notFound(c);
+    const { following } = ChatFollowInput.parse(await c.req.json());
+    if (following) await follow(d, root.id, root.channelId, [u.userId]);
+    else
+      await d
+        .insert(schema.chatThreadFollows)
+        .values({ rootId: root.id, userId: u.userId, channelId: root.channelId, following: false })
+        .onConflictDoUpdate({ target: [schema.chatThreadFollows.rootId, schema.chatThreadFollows.userId], set: { following: false, alertPending: false } });
+    return c.json({ ok: true, following });
+  })
+  .get("/threads", async (c) => {
+    const u = c.var.user;
+    const d = db(c.env.DB);
+    return c.json(await followedThreads(d, u, await readableNames(d, u), (rows) => messageViews(d, u, rows)));
+  })
+  .get("/mentions", async (c) => {
+    const u = c.var.user;
+    const d = db(c.env.DB);
+    return c.json(await chatMentions(d, u, await readableNames(d, u)));
   })
   .get("/people", async (c) => c.json(await people(db(c.env.DB), c.var.user, (c.req.query("q") ?? "").trim().slice(0, 40))))
   .post("/direct", async (c) => {

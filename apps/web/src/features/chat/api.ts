@@ -7,8 +7,12 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import type {
   ChatChannelInput,
   ChatChannelView,
+  ChatMentionView,
   ChatMessagesPage,
   ChatMessageView,
+  ChatReaction,
+  ChatThreadPage,
+  ChatThreadView,
   ChatPerson,
   ChatShareableShift,
   ChatSnooze,
@@ -16,7 +20,7 @@ import type {
 import { useEffect } from "react";
 import { api, del, get, patch, post } from "@/lib/api";
 import { useMe } from "@/lib/auth";
-import { setChatBase } from "@/lib/chat-live";
+import { setChatBase, updateMessage } from "@/lib/chat-live";
 import { queueSend } from "./outbox";
 
 export function useChatBase(): string {
@@ -32,7 +36,42 @@ export const chatKeys = {
   channels: ["chat", "channels"] as const,
   messages: (id: string) => ["chat", "messages", id] as const,
   pinned: (id: string) => ["chat", "pinned", id] as const,
+  thread: (rootId: string) => ["chat", "thread", rootId] as const,
+  threads: ["chat", "threads"] as const,
+  mentions: ["chat", "mentions"] as const,
 };
+
+/** A thread: its first message and every reply (docs/adr/0061). */
+export function useThread(rootId: string | null) {
+  const base = useChatBase();
+  return useQuery({ queryKey: chatKeys.thread(rootId ?? "-"), queryFn: () => get<ChatThreadPage>(`${base}/messages/${rootId}/thread`), enabled: !!rootId });
+}
+
+/** Threads I follow, with how many have new replies. Kept current by the live socket. */
+export function useThreads(enabled = true) {
+  const base = useChatBase();
+  return useQuery({ queryKey: chatKeys.threads, queryFn: () => get<{ threads: ChatThreadView[]; unreadThreads: number }>(`${base}/threads`), enabled, staleTime: 60_000 });
+}
+
+export function useMentions(enabled = true) {
+  const base = useChatBase();
+  return useQuery({ queryKey: chatKeys.mentions, queryFn: () => get<ChatMentionView[]>(`${base}/mentions`), enabled, staleTime: 30_000 });
+}
+
+/** My reaction, toggled on the screen at once (the server's answer, or a live patch, settles it). */
+function toggled(list: ChatReaction[], emoji: string, on: boolean, me: string, myName: string): ChatReaction[] {
+  const at = list.findIndex((r) => r.emoji === emoji);
+  if (on) {
+    if (at >= 0 && list[at]!.mine) return list;
+    if (at < 0) return [...list, { emoji, count: 1, userIds: [me], names: [myName], mine: true }];
+    const r = list[at]!;
+    return list.map((x, i) => (i === at ? { ...r, count: r.count + 1, userIds: [...r.userIds, me], names: [...r.names, myName], mine: true } : x));
+  }
+  if (at < 0 || !list[at]!.mine) return list;
+  const r = list[at]!;
+  if (r.count <= 1) return list.filter((_, i) => i !== at);
+  return list.map((x, i) => (i === at ? { ...r, count: r.count - 1, userIds: r.userIds.filter((u) => u !== me), names: r.names.filter((n) => n !== myName), mine: false } : x));
+}
 
 export function useChannels(enabled = true) {
   const base = useChatBase();
@@ -109,7 +148,39 @@ export function useChatActions(channelId?: string) {
      * is swapped for the server's copy. Rejects only when the server refuses it.
      */
     send: useMutation({
-      mutationFn: (v: { body?: string; shiftId?: string }) => queueSend(qc, base, { userId: me.userId, channelId: channelId!, ...v }),
+      mutationFn: (v: { body?: string; shiftId?: string; parentId?: string }) => queueSend(qc, base, { userId: me.userId, channelId: channelId!, ...v }),
+    }),
+    /** React to a message (docs/adr/0061): shows at once. */
+    react: useMutation({
+      mutationFn: (v: { message: ChatMessageView; emoji: string; on: boolean }) => post(`${base}/messages/${v.message.id}/react`, { emoji: v.emoji, on: v.on }),
+      onMutate: (v) => updateMessage(qc, v.message.channelId, v.message.id, (m) => ({ ...m, reactions: toggled(m.reactions, v.emoji, v.on, me.userId, me.name) })),
+      onError: (_e, v) => void qc.invalidateQueries({ queryKey: v.message.parentId ? chatKeys.thread(v.message.parentId) : chatKeys.messages(v.message.channelId) }),
+    }),
+    /** Change my own words; shows at once, marked edited. */
+    edit: useMutation({
+      mutationFn: (v: { message: ChatMessageView; body: string }) => patch<{ ok: true; editedAt?: string }>(`${base}/messages/${v.message.id}`, { body: v.body }),
+      onMutate: (v) => {
+        const before = { body: v.message.body, editedAt: v.message.editedAt };
+        updateMessage(qc, v.message.channelId, v.message.id, (m) => ({ ...m, body: v.body, editedAt: m.editedAt ?? new Date().toISOString() }));
+        return before;
+      },
+      onError: (_e, v, before) => before && updateMessage(qc, v.message.channelId, v.message.id, (m) => ({ ...m, ...before })),
+    }),
+    /** Mark a thread read up to a reply number (default: all of it). */
+    readThread: useMutation({
+      mutationFn: (v: { rootId: string; seq?: number }) => post(`${base}/messages/${v.rootId}/thread/read`, v.seq === undefined ? {} : { seq: v.seq }),
+      onMutate: (v) => {
+        qc.setQueryData<{ threads: ChatThreadView[]; unreadThreads: number }>(chatKeys.threads, (d) => {
+          if (!d) return d;
+          const was = d.threads.find((t) => t.root.id === v.rootId)?.unread ?? 0;
+          return { threads: d.threads.map((t) => (t.root.id === v.rootId ? { ...t, unread: 0 } : t)), unreadThreads: Math.max(0, d.unreadThreads - (was > 0 ? 1 : 0)) };
+        });
+      },
+    }),
+    follow: useMutation({
+      mutationFn: (v: { rootId: string; following: boolean }) => api(`${base}/messages/${v.rootId}/thread/follow`, { method: "PUT", body: JSON.stringify({ following: v.following }) }),
+      onMutate: (v) => qc.setQueryData<ChatThreadPage>(chatKeys.thread(v.rootId), (t) => (t ? { ...t, following: v.following } : t)),
+      onSuccess: () => qc.invalidateQueries({ queryKey: chatKeys.threads }),
     }),
     read: useMutation({
       mutationFn: (v: { id: string; seq?: number }) => post(`${base}/channels/${v.id}/read`, v.seq === undefined ? {} : { seq: v.seq }),
@@ -140,7 +211,12 @@ export function useChatActions(channelId?: string) {
       mutationFn: (v: { id: string; pinned: boolean }) => api(`${base}/messages/${v.id}/pin`, { method: "PUT", body: JSON.stringify({ pinned: v.pinned }) }),
       onSuccess: refresh,
     }),
-    remove: useMutation({ mutationFn: (id: string) => del(`${base}/messages/${id}`), onSuccess: refresh }),
+    /** Remove a message: the placeholder shows at once. */
+    remove: useMutation({
+      mutationFn: (m: ChatMessageView) => del(`${base}/messages/${m.id}`),
+      onMutate: (m) => updateMessage(qc, m.channelId, m.id, (x) => ({ ...x, body: null, shift: null, pinnedAt: null, reactions: [], editedAt: null, removedBy: x.mine ? "author" : "manager" })),
+      onSettled: refresh,
+    }),
     direct: useMutation({ mutationFn: (userId: string) => post<{ id: string }>(`${base}/direct`, { userId }), onSuccess: refresh }),
     createChannel: useMutation({ mutationFn: (v: ChatChannelInput) => post<{ id: string }>(`${base}/channels`, v), onSuccess: refresh }),
     editChannel: useMutation({ mutationFn: (v: ChatChannelInput & { id: string }) => patch(`${base}/channels/${v.id}`, v), onSuccess: refresh }),

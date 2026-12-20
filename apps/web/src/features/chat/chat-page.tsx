@@ -11,6 +11,7 @@ import { Link, NavLink, useNavigate, useParams, useSearchParams } from "react-ro
 import {
   ArrowDown,
   ArrowLeft,
+  AtSign,
   Bell,
   BellOff,
   CalendarPlus,
@@ -20,6 +21,7 @@ import {
   Megaphone,
   MessageCircle,
   MessagesSquare,
+  MessageSquareReply,
   Pin,
   Plus,
   SendHorizontal,
@@ -42,7 +44,9 @@ import { patientInfoMessage } from "@/lib/patient-info";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { cn } from "@/lib/utils";
 import { ApiError } from "@/lib/api";
-import { flatMessages, useChannels, useChatActions, useChatBase, useChatMentionable, useMessages } from "./api";
+import { flatMessages, useChannels, useChatActions, useChatBase, useChatMentionable, useMessages, useThreads } from "./api";
+import { ThreadPanel } from "./thread-panel";
+import { MentionsView, ThreadsView } from "./views";
 import { deliver, removeFromOutbox, useOutbox, useOutboxFlusher } from "./outbox";
 import { setOpenChannel, useTyping } from "@/lib/chat-live";
 import { liveSend } from "@/lib/live";
@@ -57,6 +61,9 @@ type Variant = "portal" | "admin";
 
 export function ChatPage({ variant }: { variant: Variant }) {
   const { channelId } = useParams();
+  // An open thread needs the room: on a laptop the list steps aside, and comes back on very wide screens.
+  const [search] = useSearchParams();
+  const threadOpen = !!channelId && !!search.get("thread");
   const t = useT();
   useDocumentTitle(t("Chat"));
   useOpenDirect();
@@ -76,12 +83,19 @@ export function ChatPage({ variant }: { variant: Variant }) {
           "min-w-0 min-[600px]:min-h-0 min-[600px]:flex-col",
                     // TAB3: list and conversation side by side from 600px (tablets, unfolded foldables).
           twoPane ? "min-[600px]:w-[min(var(--panel-width,360px),40%)] min-[600px]:flex-none" : "min-[600px]:flex-1",
-          !channelId ? "min-[600px]:flex" : twoPane ? "hidden min-[600px]:flex" : "hidden",
+          !channelId ? "min-[600px]:flex" : twoPane ? (threadOpen ? "hidden min-[600px]:max-lg:flex 2xl:flex" : "hidden min-[600px]:flex") : "hidden",
         )}
       >
         <ChannelList variant={variant} activeId={channelId} />
       </aside>
-      {channelId ? (
+      {channelId === "threads" || channelId === "mentions" ? (
+        // Threads and Mentions (docs/adr/0061): in the conversation's place.
+        channelId === "threads" ? (
+          <ThreadsView back={!twoPane || !wide} />
+        ) : (
+          <MentionsView back={!twoPane || !wide} />
+        )
+      ) : channelId ? (
         <Conversation key={channelId} channelId={channelId} variant={variant} wide={wide} />
       ) : (
         twoPane && (
@@ -183,6 +197,7 @@ function ChannelList({ variant, activeId }: { variant: Variant; activeId?: strin
           </div>
         )}
         {channels.isError && <QueryError message={t("Couldn't load chat.")} onRetry={() => channels.refetch()} />}
+        {all.length > 0 && <ThreadsAndMentions activeId={activeId} />}
         {unread.length > 0 && (
           <>
             <SectionLabel>{t("Unread")}</SectionLabel>
@@ -210,6 +225,39 @@ function ChannelList({ variant, activeId }: { variant: Variant; activeId?: strin
       {snoozeAll && <SnoozeAllDialog channels={all} open={snoozeAll} onOpenChange={setSnoozeAll} />}
       {manager && newChannel && <ChannelDialog open={newChannel} onOpenChange={setNewChannel} />}
     </div>
+  );
+}
+
+/** Threads and Mentions at the top of the list, like Slack (docs/adr/0061). */
+function ThreadsAndMentions({ activeId }: { activeId?: string }) {
+  const t = useT();
+  const threads = useThreads();
+  const n = threads.data?.unreadThreads ?? 0;
+  const row = (id: string, label: string, Icon: typeof AtSign, count = 0) => (
+    <li>
+      <NavLink
+        to={`/chat/${id}`}
+        className={cn("selectable hover:bg-accent/60 flex items-center gap-stack px-4 py-2 text-sm focus-visible:bg-accent", activeId === id && "bg-accent")}
+        aria-current={activeId === id ? "page" : undefined}
+        data-selected={activeId === id || undefined}
+      >
+        <span aria-hidden className="bg-muted text-muted-foreground inline-flex size-9 shrink-0 items-center justify-center rounded-pill">
+          <Icon className="size-4" />
+        </span>
+        <span className={cn("flex-1 truncate", count ? "font-semibold" : "font-medium")}>{label}</span>
+        {count > 0 && (
+          <Badge className="bg-brand text-brand-foreground h-5 min-w-5 justify-center rounded-pill px-1.5 tabular-nums" aria-label={t("{n} threads with new replies", { n: count })}>
+            {count}
+          </Badge>
+        )}
+      </NavLink>
+    </li>
+  );
+  return (
+    <ul className="divide-y border-b">
+      {row("threads", t("Threads"), MessageSquareReply, n)}
+      {row("mentions", t("Mentions"), AtSign)}
+    </ul>
   );
 }
 
@@ -287,6 +335,24 @@ const NEAR_BOTTOM = 240;
 
 function Conversation({ channelId, variant, wide }: { channelId: string; variant: Variant; wide: boolean }) {
   const t = useT();
+  // ?thread=<message id> opens that thread (docs/adr/0061); links from alerts use it too.
+  const [params, setParams] = useSearchParams();
+  const threadId = params.get("thread");
+  const openThread = (m: ChatMessageView) =>
+    setParams((p) => {
+      const next = new URLSearchParams(p);
+      next.set("thread", m.id);
+      return next;
+    });
+  const closeThread = () =>
+    setParams(
+      (p) => {
+        const next = new URLSearchParams(p);
+        next.delete("thread");
+        return next;
+      },
+      { replace: true },
+    );
   const locale = useLocale();
   const me = useMe();
   const channels = useChannels();
@@ -393,7 +459,9 @@ function Conversation({ channelId, variant, wide }: { channelId: string; variant
   const [detailsOpen, setDetailsOpen] = useDetailsOpen();
   // The third pane only fits on a laptop and up; tablets get the list and the conversation (TAB3).
   const large = useMediaQuery("(min-width: 64rem)");
-  const details = variant === "admin" && channel && wide && large && detailsOpen;
+  // A thread takes the third pane on a laptop; elsewhere it's its own layer over the conversation.
+  const threadPanel = wide && large;
+  const details = variant === "admin" && channel && wide && large && detailsOpen && !threadId;
   return (
     <div className={cn("min-w-0 min-[600px]:flex min-[600px]:min-h-0 min-[600px]:flex-1 min-[600px]:gap-group", !wide && "contents")}>
       <section aria-label={title || t("Conversation")} className={frame} style={layer}>
@@ -512,7 +580,7 @@ function Conversation({ channelId, variant, wide }: { channelId: string; variant
                       {t("New")}
                     </p>
                   )}
-                  <Message m={m} channel={channel} showAuthor={showAuthor} scribe={scribe} />
+                  <Message m={m} channel={channel} showAuthor={showAuthor} scribe={scribe} onOpenThread={openThread} />
                 </div>
               );
             })}
@@ -533,6 +601,11 @@ function Conversation({ channelId, variant, wide }: { channelId: string; variant
                 removedBy: null,
                 seq: 0,
                 sendKey: w.sendKey,
+                parentId: null,
+                replyCount: 0,
+                lastReplyAt: null,
+                editedAt: null,
+                reactions: [],
               };
               return (
                 <div key={w.sendKey}>
@@ -561,6 +634,7 @@ function Conversation({ channelId, variant, wide }: { channelId: string; variant
         {channel && <Composer channel={channel} />}
       </section>
       {details && <ConversationDetails channel={channel} list={list} />}
+      {channel && threadId && <ThreadPanel key={threadId} channel={channel} rootId={threadId} panel={threadPanel} onClose={closeThread} />}
       {channel && pinnedOpen && <PinnedDialog channel={channel} open={pinnedOpen} onOpenChange={setPinnedOpen} />}
       {channel && snoozeOpen && <SnoozeDialog channel={channel} open={snoozeOpen} onOpenChange={setSnoozeOpen} />}
       {channel && settingsOpen && <ChannelDialog channel={channel} open={settingsOpen} onOpenChange={setSettingsOpen} />}
@@ -668,14 +742,15 @@ function Typing({ channelId }: { channelId: string }) {
 /** Coarse pointers (phones) get Enter for a new line, like most phone messaging apps; keyboards send on Enter. */
 const sendsOnEnter = () => typeof window !== "undefined" && !window.matchMedia?.("(pointer: coarse)").matches;
 
-function Composer({ channel }: { channel: ChatChannelView }) {
+/** The message box. With parentId it replies in that thread (docs/adr/0061): words only, no shift cards. */
+export function Composer({ channel, parentId }: { channel: ChatChannelView; parentId?: string }) {
   const t = useT();
   const me = useMe();
   const actions = useChatActions(channel.id);
   const [text, setText] = useState("");
   const [share, setShare] = useState(false);
-  // FRM15: a half-written message survives a reload or a call, per chat.
-  const draft = useDraft(`chat:${channel.id}`, text);
+  // FRM15: a half-written message survives a reload or a call, per chat (and per thread).
+  const draft = useDraft(parentId ? `chat:${channel.id}:${parentId}` : `chat:${channel.id}`, text);
   const restored = useRef(false);
   useEffect(() => {
     if (restored.current || !draft.saved) return;
@@ -686,7 +761,13 @@ function Composer({ channel }: { channel: ChatChannelView }) {
   // Mentions (COM5, docs/adr/0031): "@" opens a list of everyone in this chat, Scribes included
   // (inbox #53). A mention alerts them even while they've snoozed the chat.
   const field = useRef<HTMLTextAreaElement>(null);
-  const people = useChatMentionable(channel.id, text.includes("@"));
+  const mentionable = useChatMentionable(channel.id, text.includes("@"));
+  // Managers can @channel (or @here) to alert everyone reading it, snoozed or not (docs/adr/0061).
+  const everyone = me.role !== "scribe" && channel.kind !== "direct" && !parentId;
+  const people = useMemo(
+    () => ({ data: mentionable.data && everyone ? [{ userId: "@channel", name: "channel" }, { userId: "@here", name: "here" }, ...mentionable.data] : mentionable.data }),
+    [mentionable.data, everyone],
+  );
   const mention = useMentionPicker(text, setText, field, "textarea", people);
   const findings = useMemo(() => checkPatientInfo(text), [text]);
   const blocked = findings.some((f) => f.severity === "block");
@@ -720,7 +801,7 @@ function Composer({ channel }: { channel: ChatChannelView }) {
     const body = text.trim();
     if (!body || blocked) return;
     typedAt.current = 0;
-    send.mutate({ body });
+    send.mutate({ body, ...(parentId ? { parentId } : {}) });
     sent();
   };
   return (
@@ -765,7 +846,7 @@ function Composer({ channel }: { channel: ChatChannelView }) {
           rows={1}
           maxLength={2000}
           aria-label={t("Message")}
-          placeholder={t("Message {name}", { name: channelName(t, channel) })}
+          placeholder={parentId ? t("Reply…") : t("Message {name}", { name: channelName(t, channel) })}
           aria-invalid={blocked || undefined}
           enterKeyHint={keyboard ? "send" : "enter"}
           autoComplete="off"
@@ -773,9 +854,11 @@ function Composer({ channel }: { channel: ChatChannelView }) {
           className="placeholder:text-muted-foreground field-sizing-content block max-h-[calc(5lh+1rem)] min-h-11 w-full resize-none bg-transparent px-3.5 py-2.5 text-base outline-none md:text-sm"
         />
         <div className="flex items-center gap-inner px-1.5 pb-1.5">
-          <Button type="button" variant="ghost" size="sm" className="whitespace-nowrap" onClick={() => setShare(true)} aria-haspopup="dialog">
-            <CalendarPlus /> {t("Share a shift")}
-          </Button>
+          {!parentId && (
+            <Button type="button" variant="ghost" size="sm" className="whitespace-nowrap" onClick={() => setShare(true)} aria-haspopup="dialog">
+              <CalendarPlus /> {t("Share a shift")}
+            </Button>
+          )}
           {keyboard && <span className="text-muted-foreground ml-auto hidden truncate text-xs @md:inline">{t("Enter to send, shift+Enter for a new line")}</span>}
           <Button type="submit" size="sm" className={cn("ml-auto rounded-pill whitespace-nowrap", keyboard && "@md:ml-0")} disabled={blocked}>
             <SendHorizontal /> {t("Send")}

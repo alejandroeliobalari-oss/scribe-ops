@@ -62,8 +62,9 @@ test("managers post and share shifts, scribes chat and pick up from a card @phon
   await page.getByRole("button", { name: "Add channel" }).click();
   await expect(page.getByRole("heading", { name: channel })).toBeVisible();
   await send(page, "If Epic logs you out, clear the cache and sign in again.");
-  await page.getByRole("button", { name: "Message options" }).first().click();
-  await page.getByRole("button", { name: "Pin", exact: true }).click();
+  // The message's toolbar (docs/adr/0061): More has Pin.
+  await page.getByRole("button", { name: "More actions for this message" }).first().click();
+  await page.getByRole("menuitem", { name: "Pin", exact: true }).click();
   await expect(page.getByRole("button", { name: "1 pinned message" })).toBeVisible();
 
   await page.goto("/chat");

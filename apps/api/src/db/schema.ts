@@ -2034,14 +2034,53 @@ export const chatMessages = sqliteTable(
     seq: integer("seq"),
     /** Made on the sender's device, so a retried send returns the first copy instead of a second. */
     sendKey: text("send_key"),
+    /** A thread reply: the channel message it answers (docs/adr/0061). One level only. */
+    parentId: text("parent_id"),
+    /** On a thread's first message: how many replies, and when the last one came. */
+    replyCount: integer("reply_count").notNull().default(0),
+    lastReplyAt: text("last_reply_at"),
+    /** The author changed the words; the old words are not kept. */
+    editedAt: text("edited_at"),
     createdAt: createdAt(),
   },
   (t) => [
     index("chat_messages_channel_idx").on(t.channelId, t.createdAt),
+    index("chat_messages_parent_idx").on(t.parentId, t.seq),
     uniqueIndex("chat_messages_dedupe_uq").on(t.orgId, t.dedupeKey),
     uniqueIndex("chat_messages_seq_uq").on(t.channelId, t.seq),
     uniqueIndex("chat_messages_send_key_uq").on(t.channelId, t.authorUserId, t.sendKey),
   ],
+);
+
+/** One person's reaction to a chat message (docs/adr/0061). The emoji is one of CHAT_REACTIONS. */
+export const chatReactions = sqliteTable(
+  "chat_reactions",
+  {
+    messageId: text("message_id").notNull().references(() => chatMessages.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    emoji: text("emoji").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.messageId, t.userId, t.emoji] })],
+);
+
+/**
+ * People who follow a chat thread (docs/adr/0061): who started it, replied or was mentioned in it.
+ * Replies alert them (once until they open it) and the thread is in their Threads view.
+ */
+export const chatThreadFollows = sqliteTable(
+  "chat_thread_follows",
+  {
+    rootId: text("root_id").notNull().references(() => chatMessages.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    channelId: text("channel_id").notNull().references(() => chatChannels.id, { onDelete: "cascade" }),
+    following: integer("following", { mode: "boolean" }).notNull().default(true),
+    /** Read replies up to this message number. */
+    lastReadSeq: integer("last_read_seq").notNull().default(0),
+    alertPending: integer("alert_pending", { mode: "boolean" }).notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.rootId, t.userId] }), index("chat_thread_follows_user_idx").on(t.userId, t.following)],
 );
 
 // ---- Admin and reliability (round two, workstream 8, docs/adr/0032) ----------
