@@ -18,6 +18,7 @@ import {
   isSnoozed,
   chatPreview,
   isManager,
+  mentionsChannel,
   ROLE_LABELS,
   seesAllDivisions,
   sortChannels,
@@ -33,6 +34,7 @@ import { emitChat } from "../live/hub";
 import { notify } from "../notifications/notify";
 import { savedIds } from "./personal";
 import { clientsOfScribes, loadWall, managerClientScopes, meetable, wallScopeOf, type Wall } from "../clients/wall";
+import { afterReply, alertThread, reactionsOf } from "./threads";
 
 const ch = schema.chatChannels;
 const msg = schema.chatMessages;
@@ -205,6 +207,29 @@ export async function liveChannelIds(d: DB, u: SessionUser): Promise<string[]> {
   return (await visibleChannels(d, u)).visible.map((v) => v.row.id);
 }
 
+/** Names of the channels a user can read, by id, without unread counts (Threads and Mentions views). */
+export async function readableNames(d: DB, u: SessionUser): Promise<Map<string, { name: string; kind: ChatChannelKind }>> {
+  const { visible, direct } = await visibleChannels(d, u);
+  const [divNames, others] = await Promise.all([
+    d.select({ id: schema.divisions.id, name: schema.divisions.name }).from(schema.divisions).where(eq(schema.divisions.orgId, u.orgId)),
+    direct.length
+      ? d
+          .select({ channelId: members.channelId, name: schema.users.name })
+          .from(members)
+          .innerJoin(schema.users, eq(schema.users.id, members.userId))
+          .where(and(inArray(members.channelId, direct.slice(0, 90).map((r) => r.channel.id)), sql`${members.userId} <> ${u.userId}`))
+      : [],
+  ]);
+  const divName = new Map(divNames.map((v) => [v.id, v.name]));
+  const other = new Map(others.map((o) => [o.channelId, o.name]));
+  return new Map(
+    visible.map(({ row }) => [
+      row.id,
+      { kind: row.kind, name: row.kind === "division" ? (divName.get(row.divisionId ?? "") ?? row.name) : row.kind === "direct" ? (other.get(row.id) ?? "Direct message") : row.name },
+    ]),
+  );
+}
+
 /** Every channel the user can see, with unread counts. */
 export async function listChannels(d: DB, u: SessionUser): Promise<ChatChannelView[]> {
   await ensureOrgChannels(d, u.orgId);
@@ -241,7 +266,7 @@ export async function listChannels(d: DB, u: SessionUser): Promise<ChatChannelVi
       if (!row.lastMessageAt || (after !== null && row.lastSeq <= after)) return 0;
       const where = after !== null ? sql`seq > ${after}` : sql`created_at > ${weekAgo()}`;
       const r = await d.get<{ n: number }>(
-        sql`SELECT count(*) AS n FROM (SELECT 1 FROM chat_messages WHERE channel_id = ${row.id} AND ${where} AND removed_at IS NULL AND (author_user_id IS NULL OR author_user_id <> ${u.userId}) LIMIT 100)`,
+        sql`SELECT count(*) AS n FROM (SELECT 1 FROM chat_messages WHERE channel_id = ${row.id} AND ${where} AND parent_id IS NULL AND removed_at IS NULL AND (author_user_id IS NULL OR author_user_id <> ${u.userId}) LIMIT 100)`,
       );
       return Math.min(99, Number(r?.n ?? 0));
     }),
@@ -275,7 +300,11 @@ export async function listChannels(d: DB, u: SessionUser): Promise<ChatChannelVi
 /** Builds message views, with each Open Shift card's state as the viewer sees it. */
 export async function messageViews(d: DB, u: SessionUser, rows: (typeof msg.$inferSelect)[]): Promise<ChatMessageView[]> {
   const shiftIds = [...new Set(rows.flatMap((r) => (r.shiftId && !r.removedAt ? [r.shiftId] : [])))];
-  const [cards, saved] = await Promise.all([shiftCards(d, u, shiftIds), savedIds(d, u.userId, rows.map((r) => r.id))]);
+  const [cards, reactions, saved] = await Promise.all([
+    shiftCards(d, u, shiftIds),
+    reactionsOf(d, rows.filter((r) => !r.removedAt).map((r) => r.id), u.userId),
+    savedIds(d, u.userId, rows.map((r) => r.id)),
+  ]);
   return rows.map((r) => ({
     id: r.id,
     channelId: r.channelId,
@@ -290,6 +319,11 @@ export async function messageViews(d: DB, u: SessionUser, rows: (typeof msg.$inf
     removedBy: r.removedAt ? (r.removedBy ?? "author") : null,
     seq: r.seq ?? 0,
     sendKey: r.authorUserId === u.userId ? r.sendKey : null,
+    parentId: r.parentId,
+    replyCount: r.replyCount,
+    lastReplyAt: r.lastReplyAt,
+    editedAt: r.removedAt ? null : r.editedAt,
+    reactions: r.removedAt ? [] : (reactions.get(r.id) ?? []),
     saved: saved.has(r.id),
   }));
 }
@@ -359,7 +393,7 @@ export async function messagesPage(d: DB, u: SessionUser, channelId: string, bef
   const rows = await d
     .select()
     .from(msg)
-    .where(and(eq(msg.channelId, channelId), eq(msg.orgId, u.orgId), before ? lt(msg.createdAt, before) : undefined))
+    .where(and(eq(msg.channelId, channelId), eq(msg.orgId, u.orgId), isNull(msg.parentId), before ? lt(msg.createdAt, before) : undefined))
     .orderBy(desc(msg.createdAt), desc(msg.id))
     .limit(CHAT_PAGE_SIZE + 1);
   const more = rows.length > CHAT_PAGE_SIZE;
@@ -367,7 +401,7 @@ export async function messagesPage(d: DB, u: SessionUser, channelId: string, bef
   return { messages: await messageViews(d, u, page), before: more && page[0] ? page[0].createdAt : null };
 }
 
-/** Messages newer than a number, oldest first, for a client catching up after a dropped connection. */
+/** Messages newer than a number, oldest first, for a client catching up after a dropped connection. Thread replies included. */
 export const AFTER_LIMIT = 100;
 export async function messagesAfter(d: DB, u: SessionUser, channelId: string, after: number) {
   const rows = await d
@@ -407,7 +441,7 @@ export async function postMessage(
   orgId: string,
   channel: ChannelRow,
   author: Author,
-  input: { body?: string | null; shiftId?: string | null; dedupeKey?: string | null; sendKey?: string | null },
+  input: { body?: string | null; shiftId?: string | null; dedupeKey?: string | null; sendKey?: string | null; root?: typeof msg.$inferSelect | null },
   opts: { alert?: boolean } = {},
 ) {
   const d = db(env.DB);
@@ -421,10 +455,12 @@ export async function postMessage(
   if (input.dedupeKey && (await d.select({ id: msg.id }).from(msg).where(and(eq(msg.orgId, orgId), eq(msg.dedupeKey, input.dedupeKey))).get())) return null;
   const createdAt = nowIso();
   const body = input.body?.trim() || null;
+  const root = input.root ?? null;
   // Take the next number first: one statement, so two sends at once never get the same one.
+  // A thread reply takes a number too, but leaves the channel's preview alone (docs/adr/0061).
   const bumped = await d
     .update(ch)
-    .set({ lastSeq: sql`${ch.lastSeq} + 1`, lastMessageAt: createdAt, lastMessagePreview: chatPreview(body, !!input.shiftId), lastMessageAuthor: author.name })
+    .set(root ? { lastSeq: sql`${ch.lastSeq} + 1` } : { lastSeq: sql`${ch.lastSeq} + 1`, lastMessageAt: createdAt, lastMessagePreview: chatPreview(body, !!input.shiftId), lastMessageAuthor: author.name })
     .where(eq(ch.id, channel.id))
     .returning({ seq: ch.lastSeq });
   const seq = bumped[0]?.seq ?? 0;
@@ -438,16 +474,28 @@ export async function postMessage(
       authorName: author.name,
       authorRole: author.role,
       body,
-      shiftId: input.shiftId ?? null,
+      shiftId: root ? null : (input.shiftId ?? null),
       dedupeKey: input.dedupeKey ?? null,
       seq,
       sendKey,
+      parentId: root?.id ?? null,
       createdAt,
     })
     .onConflictDoNothing()
     .returning();
   // Lost a race with the same send (a double tap from two tabs): the number is skipped, which is fine.
   if (!row) return sendKey ? ((await again()) ?? null) : null;
+  if (root) {
+    const rootNow = await afterReply(d, root, row);
+    exec.waitUntil(sendLive(env, d, orgId, channel, row, { id: root.id, ...rootNow }).catch((e) => console.error("chat live failed", e)));
+    if (opts.alert !== false)
+      exec.waitUntil(
+        channelDisplayName(d, channel)
+          .then((name) => alertThread(env, orgId, channel, name, root, author, chatPreview(body, false)))
+          .catch((e) => console.error("thread alert failed", e)),
+      );
+    return row;
+  }
   if (author.userId) await markRead(d, channel.id, author.userId, createdAt, seq);
   exec.waitUntil(sendLive(env, d, orgId, channel, row).catch((e) => console.error("chat live failed", e)));
   if (opts.alert !== false) exec.waitUntil(alert(env, orgId, channel, author, body, !!input.shiftId).catch((e) => console.error("chat alert failed", e)));
@@ -459,7 +507,14 @@ export async function postMessage(
  * different for each reader, so it goes as "refetch this channel" instead. A direct message names
  * its two people, so it reaches them even before their socket knows the channel.
  */
-async function sendLive(env: Bindings, d: DB, orgId: string, channel: ChannelRow, row: typeof msg.$inferSelect): Promise<void> {
+async function sendLive(
+  env: Bindings,
+  d: DB,
+  orgId: string,
+  channel: ChannelRow,
+  row: typeof msg.$inferSelect,
+  root?: { id: string; replyCount: number; lastReplyAt: string; followers: string[] },
+): Promise<void> {
   const users = channel.kind === "direct" ? (await d.select({ id: members.userId }).from(members).where(eq(members.channelId, channel.id))).map((r) => r.id) : undefined;
   if (row.shiftId) return emitChat(env, orgId, channel.id, { t: "chat.ch", ch: channel.id }, users);
   const m: ChatMessageView = {
@@ -476,8 +531,13 @@ async function sendLive(env: Bindings, d: DB, orgId: string, channel: ChannelRow
     removedBy: null,
     seq: row.seq ?? 0,
     sendKey: row.sendKey,
+    parentId: row.parentId,
+    replyCount: 0,
+    lastReplyAt: null,
+    editedAt: null,
+    reactions: [],
   };
-  await emitChat(env, orgId, channel.id, { t: "chat.msg", ch: channel.id, m }, users);
+  await emitChat(env, orgId, channel.id, { t: "chat.msg", ch: channel.id, m, ...(root ? { root } : {}) }, users);
 }
 
 /** Read up to a message number (default: the newest). Never moves back; "Mark unread" uses markUnread. */
@@ -557,16 +617,25 @@ async function alert(env: Bindings, orgId: string, channel: ChannelRow, author: 
   const mine = await chunked(to, (part) => d.select().from(reads).where(and(eq(reads.channelId, channel.id), inArray(reads.userId, part))));
   const now = new Date();
   const muted = new Set(mine.filter((r) => isSnoozed(r, now)).map((r) => r.userId));
-  to = to.filter((id) => !muted.has(id));
-  if (channel.kind !== "announcements") {
+  // "@channel" from a manager (docs/adr/0061): everyone, every time, even with the chat snoozed,
+  // unless they turned "Still alert me when @mentioned" off.
+  const everyone = author.role === "manager" && channel.kind !== "direct" && mentionsChannel(body);
+  if (everyone) {
+    const quiet = new Set(mine.filter((r) => isSnoozed(r, now) && !r.mentionsThrough).map((r) => r.userId));
+    to = to.filter((id) => !quiet.has(id));
+  } else {
+    to = to.filter((id) => !muted.has(id));
+  }
+  if (channel.kind !== "announcements" && !everyone) {
     const pending = new Set(mine.filter((r) => r.alertPending).map((r) => r.userId));
     to = to.filter((id) => !pending.has(id));
   }
   if (!to.length) return;
   const text = chatPreview(body, card);
-  const name = channel.kind === "division" ? ((await d.select({ n: schema.divisions.name }).from(schema.divisions).where(eq(schema.divisions.id, channel.divisionId ?? "")).get())?.n ?? channel.name) : channel.name;
-  const title =
-    channel.kind === "direct"
+  const name = await channelDisplayName(d, channel);
+  const title = everyone
+    ? `${author.name} notified everyone in ${name}`
+    : channel.kind === "direct"
       ? `Message from ${author.name}`
       : channel.kind === "announcements"
         ? `Announcement from ${author.name}`
@@ -587,6 +656,12 @@ async function alert(env: Bindings, orgId: string, channel: ChannelRow, author: 
         .onConflictDoUpdate({ target: [reads.channelId, reads.userId], set: { alertPending: true } });
     }
   }
+}
+
+/** The name people know a channel by (a Division channel follows its Division's name). */
+export async function channelDisplayName(d: DB, channel: ChannelRow): Promise<string> {
+  if (channel.kind !== "division") return channel.name;
+  return (await d.select({ n: schema.divisions.name }).from(schema.divisions).where(eq(schema.divisions.id, channel.divisionId ?? "")).get())?.n ?? channel.name;
 }
 
 /** A person's snooze as the chat list shows it. A snooze that ran out shows as off. */

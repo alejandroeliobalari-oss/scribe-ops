@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-const liveSent = vi.hoisted(() => ({ chat: [] as { ch: string; data: { t: string; m?: { seq: number; mine: boolean; body: string | null } }; users?: string[] }[], subs: [] as { user: string; channels: string[] }[] }));
+const liveSent = vi.hoisted(() => ({ chat: [] as { ch: string; data: { t: string; m?: { seq: number; mine: boolean; body: string | null; parentId?: string | null }; root?: { id: string; replyCount: number; followers: string[] }; id?: string; p?: Record<string, unknown> }; users?: string[] }[], subs: [] as { user: string; channels: string[] }[] }));
 vi.mock("../live/hub", () => ({
   emitLive: async () => undefined,
   emitChat: async (_env: unknown, _org: string, ch: string, data: never, users?: string[]) => void liveSent.chat.push({ ch, data, users }),
@@ -307,11 +307,147 @@ describe("chat", () => {
       const m = await post("sam", main.id, "Oops");
       liveSent.chat.length = 0;
       await call("sam", "DELETE", `/portal/chat/messages/${m.json.id}`);
-      expect(liveSent.chat).toEqual([{ ch: main.id, data: { t: "chat.ch", ch: main.id }, users: undefined }]);
+      // A plain removal goes as a patch to that one message (docs/adr/0061).
+      expect(liveSent.chat).toEqual([{ ch: main.id, data: { t: "chat.upd", ch: main.id, id: m.json.id, p: { body: null, editedAt: null, removedBy: "author", reactions: [] } }, users: undefined }]);
       liveSent.subs.length = 0;
       expect((await call("sam", "POST", "/portal/chat/live-sync")).status).toBe(200);
       expect(liveSent.subs[0]).toMatchObject({ user: "usr_sam" });
       expect(liveSent.subs[0]!.channels).toContain(main.id);
+    });
+  });
+
+  describe("threads, reactions and editing (docs/adr/0061)", () => {
+    const base = (who: keyof typeof WHO) => (who === "sam" || who === "kim" ? "/portal/chat" : "/chat");
+    const post = (who: keyof typeof WHO, ch: string, body: string, parentId?: string) =>
+      call(who, "POST", `${base(who)}/channels/${ch}/messages`, { body, ...(parentId ? { parentId } : {}) });
+    const main = async () => (await channels("sam", "/portal/chat")).find((c) => c.kind === "everyone")!;
+
+    it("keeps replies in the thread: out of the channel list, preview and unread count", async () => {
+      const ch = await main();
+      await call("kim", "POST", `/portal/chat/channels/${ch.id}/read`);
+      const root = (await post("sam", ch.id, "Who can cover Dr. Lin Thursday?")).json;
+      await call("kim", "POST", `/portal/chat/channels/${ch.id}/read`);
+      liveSent.chat.length = 0;
+      const reply = await post("kim", ch.id, "I can take the morning", root.id);
+      expect(reply.status).toBe(201);
+      expect(reply.json).toMatchObject({ parentId: root.id, body: "I can take the morning" });
+      // Live: the reply carries its root's new count and followers.
+      const live = liveSent.chat.find((x) => x.data.t === "chat.msg")!;
+      expect(live.data.root).toMatchObject({ id: root.id, replyCount: 1 });
+      expect(live.data.root!.followers.sort()).toEqual(["usr_kim", "usr_sam"]);
+      const page = (await call("sam", "GET", `/portal/chat/channels/${ch.id}/messages`)).json;
+      expect(page.messages.some((m: { id: string }) => m.id === reply.json.id)).toBe(false);
+      expect(page.messages.find((m: { id: string }) => m.id === root.id)).toMatchObject({ replyCount: 1 });
+      const list = (await channels("sam", "/portal/chat")).find((c) => c.id === ch.id)! as unknown as { unread: number; lastMessage: { preview: string } };
+      expect(list.lastMessage.preview).toBe("Who can cover Dr. Lin Thursday?");
+      expect(list.unread).toBe(0);
+      // Catching up by number still brings the reply, so a screen can put it in its thread.
+      const after = (await call("sam", "GET", `/portal/chat/channels/${ch.id}/messages?after=${root.seq}`)).json;
+      expect(after.messages.map((m: { id: string }) => m.id)).toContain(reply.json.id);
+      // The thread itself, and no threads inside threads.
+      const thread = (await call("sam", "GET", `/portal/chat/messages/${root.id}/thread`)).json;
+      expect(thread.replies.map((m: { body: string }) => m.body)).toEqual(["I can take the morning"]);
+      expect(thread.following).toBe(true);
+      expect((await post("sam", ch.id, "nested", reply.json.id)).status).toBe(404);
+      expect((await call("sam", "POST", `/portal/chat/channels/${ch.id}/messages`, { parentId: root.id, shiftId: "shf_open" })).status).toBe(400);
+    });
+
+    it("alerts followers once until they open the thread, and lists it in Threads", async () => {
+      const ch = await main();
+      // Sam snoozed the Main chat for good earlier; a snoozed chat's threads are quiet too.
+      await call("sam", "PUT", `/portal/chat/channels/${ch.id}/mute`, { snooze: "off" });
+      const root = (await post("sam", ch.id, "Parking at North Clinic?")).json;
+      await post("kim", ch.id, "Garage B", root.id);
+      const replyAlerts = () => chatNotes("usr_sam").then((n) => n.filter((x) => x.title === "New reply in a thread in Main chat"));
+      expect(await replyAlerts()).toHaveLength(1);
+      await post("kim", ch.id, "Level 2 is free", root.id);
+      expect(await replyAlerts()).toHaveLength(1);
+      const threads = (await call("sam", "GET", "/portal/chat/threads")).json;
+      const mine = threads.threads.find((x: { root: { id: string } }) => x.root.id === root.id);
+      expect(mine).toMatchObject({ unread: 2, channelName: "Main chat" });
+      expect(mine.latest.map((m: { body: string }) => m.body)).toEqual(["Garage B", "Level 2 is free"]);
+      expect(threads.unreadThreads).toBeGreaterThan(0);
+      await call("sam", "POST", `/portal/chat/messages/${root.id}/thread/read`);
+      expect((await call("sam", "GET", "/portal/chat/threads")).json.threads.find((x: { root: { id: string } }) => x.root.id === root.id).unread).toBe(0);
+      expect((await replyAlerts()).every((n) => n.read_at)).toBe(true);
+      await post("kim", ch.id, "Bring your badge", root.id);
+      expect(await replyAlerts()).toHaveLength(2);
+      // Stop following: no more alerts, gone from Threads.
+      await call("sam", "PUT", `/portal/chat/messages/${root.id}/thread/follow`, { following: false });
+      await call("sam", "POST", `/portal/chat/messages/${root.id}/thread/read`);
+      await post("kim", ch.id, "Thanks all", root.id);
+      expect(await replyAlerts()).toHaveLength(2);
+      expect((await call("sam", "GET", "/portal/chat/threads")).json.threads.some((x: { root: { id: string } }) => x.root.id === root.id)).toBe(false);
+      // A thread in a channel I can't read isn't mine to see.
+      const south = (await channels("senior")).find((c) => c.name === "South")!;
+      const hidden = (await post("senior", south.id, "South only")).json;
+      expect((await call("sam", "GET", `/portal/chat/messages/${hidden.id}/thread`)).status).toBe(404);
+    });
+
+    it("adds and takes away reactions, from a fixed set, and sends them live", async () => {
+      const ch = await main();
+      const m = (await post("sam", ch.id, "Shift swap done")).json;
+      liveSent.chat.length = 0;
+      expect((await call("kim", "POST", `/portal/chat/messages/${m.id}/react`, { emoji: "👍", on: true })).status).toBe(200);
+      await call("north", "POST", `/chat/messages/${m.id}/react`, { emoji: "👍", on: true });
+      await call("north", "POST", `/chat/messages/${m.id}/react`, { emoji: "🎉", on: true });
+      expect((await call("kim", "POST", `/portal/chat/messages/${m.id}/react`, { emoji: "<script>", on: true })).status).toBe(400);
+      const view = (await call("kim", "GET", `/portal/chat/channels/${ch.id}/messages`)).json.messages.find((x: { id: string }) => x.id === m.id);
+      expect(view.reactions).toEqual([
+        { emoji: "👍", count: 2, userIds: ["usr_kim", "usr_north"], names: ["Taylor Kim", "Chief North"], mine: true },
+        { emoji: "🎉", count: 1, userIds: ["usr_north"], names: ["Chief North"], mine: false },
+      ]);
+      const last = liveSent.chat.at(-1)!;
+      expect(last.data).toMatchObject({ t: "chat.upd", id: m.id });
+      expect((last.data.p!.reactions as unknown[]).length).toBe(2);
+      await call("kim", "POST", `/portal/chat/messages/${m.id}/react`, { emoji: "👍", on: false });
+      const again = (await call("kim", "GET", `/portal/chat/channels/${ch.id}/messages`)).json.messages.find((x: { id: string }) => x.id === m.id);
+      expect(again.reactions[0]).toMatchObject({ emoji: "👍", count: 1, mine: false });
+      // Scribes can react in Announcements, where they can't post.
+      const ann = (await channels("sam", "/portal/chat")).find((c) => c.kind === "announcements")!;
+      const news = (await post("north", ann.id, "Party Friday")).json;
+      expect((await call("sam", "POST", `/portal/chat/messages/${news.id}/react`, { emoji: "🎉", on: true })).status).toBe(200);
+    });
+
+    it("lets people edit only their own words, marked edited", async () => {
+      const ch = await main();
+      const m = (await post("sam", ch.id, "See you at 8")).json;
+      expect((await call("kim", "PATCH", `/portal/chat/messages/${m.id}`, { body: "hacked" })).status).toBe(403);
+      expect((await call("north", "PATCH", `/chat/messages/${m.id}`, { body: "manager edit" })).status).toBe(403);
+      expect((await call("sam", "PATCH", `/portal/chat/messages/${m.id}`, { body: "Pt John Smith DOB 01/02/1960 MRN 1234567" })).status).toBe(422);
+      liveSent.chat.length = 0;
+      const ok = await call("sam", "PATCH", `/portal/chat/messages/${m.id}`, { body: "See you at 9" });
+      expect(ok.status).toBe(200);
+      expect(liveSent.chat[0]!.data).toMatchObject({ t: "chat.upd", id: m.id, p: { body: "See you at 9" } });
+      const view = (await call("kim", "GET", `/portal/chat/channels/${ch.id}/messages`)).json.messages.find((x: { id: string }) => x.id === m.id);
+      expect(view.body).toBe("See you at 9");
+      expect(view.editedAt).toBeTruthy();
+      expect((await channels("kim")).find((c) => c.id === ch.id)!).toMatchObject({ lastMessage: { preview: "See you at 9" } });
+      await call("sam", "DELETE", `/portal/chat/messages/${m.id}`);
+      expect((await call("sam", "PATCH", `/portal/chat/messages/${m.id}`, { body: "back" })).status).toBe(403);
+    });
+
+    it("lets managers @channel everyone, snoozed or not; a scribe's @channel is just words", async () => {
+      const ch = await main();
+      await call("kim", "PUT", `/portal/chat/channels/${ch.id}/mute`, { snooze: "always" });
+      const before = (await chatNotes("usr_kim")).length;
+      await post("sam", ch.id, "@channel anyone?");
+      expect((await chatNotes("usr_kim")).length).toBe(before);
+      await post("north", ch.id, "@channel North Clinic closes at noon today");
+      const notes = await chatNotes("usr_kim");
+      expect(notes.at(-1)).toMatchObject({ title: "Chief North notified everyone in Main chat" });
+      // Turned "Still alert me when @mentioned" off: stays quiet.
+      await call("kim", "PUT", `/portal/chat/channels/${ch.id}/mute`, { mentions: false });
+      await post("north", ch.id, "@here second notice");
+      expect((await chatNotes("usr_kim")).length).toBe(notes.length);
+      await call("kim", "PUT", `/portal/chat/channels/${ch.id}/mute`, { snooze: "off", mentions: true });
+    });
+
+    it("lists chat messages that @mentioned me", async () => {
+      const ch = await main();
+      await post("north", ch.id, "@Sam Rivera can you check the schedule?");
+      const list = (await call("sam", "GET", "/portal/chat/mentions")).json;
+      expect(list[0]).toMatchObject({ byName: "Chief North", channelName: "Main chat", excerpt: "@Sam Rivera can you check the schedule?", threadId: null });
     });
   });
 });

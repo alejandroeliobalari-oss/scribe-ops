@@ -4,11 +4,32 @@
  * memory and are never stored. Kept free of zod: the web app's start-up code reads these
  * (docs/performance.md).
  */
-import type { ChatMessageView } from "./chat";
+import type { ChatMessageView, ChatReaction } from "./chat";
+
+/** A thread's root after a reply (docs/adr/0061): its new counts and who follows it (first 50). */
+export interface ChatRootUpdate {
+  id: string;
+  replyCount: number;
+  lastReplyAt: string;
+  followers: string[];
+}
+
+/**
+ * What changed in a message already sent (docs/adr/0061): edited words, reactions, a removal.
+ * Only the fields given change. Reactions come with their reactor ids; each screen works out `mine`.
+ */
+export interface ChatMessagePatch {
+  body?: string | null;
+  editedAt?: string | null;
+  removedBy?: "author" | "manager" | null;
+  reactions?: Omit<ChatReaction, "mine">[];
+}
 
 export type ChatSocketMessage =
-  /** A new message, sent only to the channel's readers. `mine` is always false: the client works it out. */
-  | { t: "chat.msg"; ch: string; m: ChatMessageView }
+  /** A new message, sent only to the channel's readers. `mine` is always false: the client works it out. A thread reply carries its root's new counts. */
+  | { t: "chat.msg"; ch: string; m: ChatMessageView; root?: ChatRootUpdate }
+  /** A message changed (docs/adr/0061). */
+  | { t: "chat.upd"; ch: string; id: string; p: ChatMessagePatch }
   /** Something else changed in a channel (a pin, a removal, a shift card): refetch it. */
   | { t: "chat.ch"; ch: string }
   /** Someone is typing in a channel I read. */
@@ -35,7 +56,33 @@ export function readChatSocket(x: unknown): ChatSocketMessage | null {
   switch (v.t) {
     case "chat.msg": {
       const m = v.m as Record<string, unknown> | null;
-      return str(v.ch) && m && typeof m === "object" && str(m.id) && m.channelId === v.ch && typeof m.seq === "number" ? { t: "chat.msg", ch: v.ch, m: m as unknown as ChatMessageView } : null;
+      if (!(str(v.ch) && m && typeof m === "object" && str(m.id) && m.channelId === v.ch && typeof m.seq === "number")) return null;
+      const r = v.root as Record<string, unknown> | undefined;
+      const root =
+        r && typeof r === "object" && str(r.id) && typeof r.replyCount === "number" && typeof r.lastReplyAt === "string" && Array.isArray(r.followers)
+          ? { id: r.id, replyCount: r.replyCount, lastReplyAt: r.lastReplyAt, followers: r.followers.filter(str).slice(0, 50) }
+          : undefined;
+      return { t: "chat.msg", ch: v.ch, m: m as unknown as ChatMessageView, ...(root ? { root } : {}) };
+    }
+    case "chat.upd": {
+      const p = v.p as Record<string, unknown> | null;
+      if (!str(v.ch) || !str(v.id) || !p || typeof p !== "object" || Array.isArray(p)) return null;
+      const out: ChatMessagePatch = {};
+      if (p.body === null || typeof p.body === "string") out.body = p.body as string | null;
+      if (p.editedAt === null || typeof p.editedAt === "string") out.editedAt = p.editedAt as string | null;
+      if (p.removedBy === null || p.removedBy === "author" || p.removedBy === "manager") out.removedBy = p.removedBy as ChatMessagePatch["removedBy"];
+      if (Array.isArray(p.reactions)) {
+        out.reactions = p.reactions
+          .filter((x): x is Record<string, unknown> => !!x && typeof x === "object" && typeof (x as Record<string, unknown>).emoji === "string" && typeof (x as Record<string, unknown>).count === "number")
+          .slice(0, 20)
+          .map((x) => ({
+            emoji: String(x.emoji).slice(0, 16),
+            count: Number(x.count),
+            userIds: Array.isArray(x.userIds) ? x.userIds.filter(str).slice(0, 50) : [],
+            names: Array.isArray(x.names) ? x.names.filter((n): n is string => typeof n === "string").slice(0, 10) : [],
+          }));
+      }
+      return { t: "chat.upd", ch: v.ch, id: v.id, p: out };
     }
     case "chat.ch":
       return str(v.ch) ? { t: "chat.ch", ch: v.ch } : null;

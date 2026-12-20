@@ -8,7 +8,7 @@
  * Local copies use the same keys as the older per-device drafts (lib/drafts.ts, "chat:<id>"), so
  * drafts written before this change are still found.
  */
-import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ChatDraftView } from "@scribe-ops/shared";
 import { api, get } from "@/lib/api";
@@ -48,6 +48,27 @@ export function writeLocal(channelId: string, text: string): void {
   }
   version++;
   window.dispatchEvent(new Event(EVENT));
+}
+
+/** Thread drafts: this device only, under their own prefix so Drafts and sent never lists them. */
+const THREAD_PREFIX = "roster.draft.chat-thread:";
+function readThreadLocal(key: string): string | null {
+  try {
+    const raw = localStorage.getItem(THREAD_PREFIX + key);
+    if (!raw) return null;
+    const { text, at } = JSON.parse(raw) as { text: string; at: number };
+    return text && Date.now() - at <= TTL ? text : null;
+  } catch {
+    return null;
+  }
+}
+function writeThreadLocal(key: string, text: string): void {
+  try {
+    if (text.trim()) localStorage.setItem(THREAD_PREFIX + key, JSON.stringify({ text, at: Date.now() }));
+    else localStorage.removeItem(THREAD_PREFIX + key);
+  } catch {
+    /* storage full or private mode */
+  }
 }
 
 let version = 0;
@@ -105,13 +126,15 @@ export function useChatDrafts(): Map<string, ChatDraft> {
 /**
  * The composer's draft for one chat. `start` is the draft to show when the chat opens (it may
  * arrive a moment later, once the server answers). Call `typed` with every change and `sent` after
- * sending.
+ * sending. A thread's draft (docs/adr/0061) stays on this device and out of Drafts and sent.
  */
-export function useComposerDraft(channelId: string) {
+export function useComposerDraft(channelId: string, thread: string | null = null) {
   const base = useChatBase();
   const qc = useQueryClient();
   const drafts = useChatDrafts();
-  const start = drafts.get(channelId)?.body ?? null;
+  const threadKey = thread ? `${channelId}/${thread}` : null;
+  const [threadStart] = useState(() => (threadKey ? readThreadLocal(threadKey) : null));
+  const start = threadKey ? threadStart : (drafts.get(channelId)?.body ?? null);
   const timer = useRef(0);
   const pending = useRef<string | null>(null);
   const synced = useRef<string | null>(null);
@@ -151,23 +174,25 @@ export function useComposerDraft(channelId: string) {
 
   const typed = useCallback(
     (text: string, blocked: boolean) => {
+      if (threadKey) return writeThreadLocal(threadKey, text);
       writeLocal(channelId, text);
       // Blocked text stays on this device; the server's copy (if any) is cleared.
       pending.current = blocked ? "" : text;
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => pending.current !== null && push(pending.current), DRAFT_SYNC_MS);
     },
-    [channelId, push],
+    [channelId, push, threadKey],
   );
 
   const sent = useCallback(() => {
+    if (threadKey) return writeThreadLocal(threadKey, "");
     window.clearTimeout(timer.current);
     pending.current = null;
     synced.current = "";
     writeLocal(channelId, "");
     // The server drops its copy when the message arrives.
     qc.setQueryData<ChatDraftView[]>(draftsKey, (list) => list?.filter((d) => d.channelId !== channelId));
-  }, [channelId, qc]);
+  }, [channelId, qc, threadKey]);
 
   return { start, typed, sent };
 }

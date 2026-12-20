@@ -17,6 +17,8 @@ export interface OutboxItem {
   channelId: string;
   body?: string;
   shiftId?: string;
+  /** A reply in this thread (docs/adr/0061). */
+  parentId?: string;
   /** When it was written (shown as its time until the server's copy replaces it). */
   at: string;
   state: "sending" | "failed";
@@ -64,14 +66,16 @@ const subscribe = (cb: () => void) => {
   return () => listeners.delete(cb);
 };
 const none: OutboxItem[] = [];
-let cache: { from: OutboxItem[]; ch: string; user: string; out: OutboxItem[] } | null = null;
-/** My messages in this channel still waiting for the server, oldest first. */
-export function useOutbox(channelId: string, userId: string): OutboxItem[] {
+const cache = new Map<string, { from: OutboxItem[]; user: string; out: OutboxItem[] }>();
+/** My messages in this channel (or, given a thread, in that thread) still waiting for the server, oldest first. */
+export function useOutbox(channelId: string, userId: string, thread: string | null = null): OutboxItem[] {
+  const where = `${channelId}:${thread ?? ""}`;
   return useSyncExternalStore(subscribe, () => {
-    if (cache && cache.from === items && cache.ch === channelId && cache.user === userId) return cache.out;
-    const out = items.filter((i) => i.channelId === channelId && i.userId === userId);
-    cache = { from: items, ch: channelId, user: userId, out: out.length ? out : none };
-    return cache.out;
+    const hit = cache.get(where);
+    if (hit && hit.from === items && hit.user === userId) return hit.out;
+    const out = items.filter((i) => i.channelId === channelId && i.userId === userId && (i.parentId ?? null) === thread);
+    cache.set(where, { from: items, user: userId, out: out.length ? out : none });
+    return cache.get(where)!.out;
   });
 }
 
@@ -85,6 +89,7 @@ export async function deliver(qc: QueryClient, base: string, key: string): Promi
       sendKey: item.sendKey,
       ...(item.body ? { body: item.body } : {}),
       ...(item.shiftId ? { shiftId: item.shiftId } : {}),
+      ...(item.parentId ? { parentId: item.parentId } : {}),
     });
     addMessage(qc, view);
     removeFromOutbox(key);

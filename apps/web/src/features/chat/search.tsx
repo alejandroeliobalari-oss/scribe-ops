@@ -73,7 +73,9 @@ export function Snippet({ text, className }: { text: string; className?: string 
 /** "#Main chat" for channels, the person's name for a direct message. */
 export const hitPlace = (h: Pick<ChatSearchHit, "channelKind" | "channelName">) => (h.channelKind === "direct" ? h.channelName : `#${h.channelName}`);
 
-export function hitHref(h: Pick<ChatSearchHit, "channelId" | "seq">, q?: string): string {
+export function hitHref(h: Pick<ChatSearchHit, "channelId" | "seq" | "parentId">, q?: string): string {
+  // A thread reply opens its thread beside the chat (docs/adr/0061).
+  if (h.parentId) return `/chat/${h.channelId}?thread=${h.parentId}`;
   return `/chat/${h.channelId}?at=${h.seq}${q ? `&q=${encodeURIComponent(q)}` : ""}`;
 }
 

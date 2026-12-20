@@ -77,6 +77,8 @@ export const ChatSearchHit = z.object({
   channelKind: z.string(),
   /** The message's number in its chat, to open the chat right there. */
   seq: z.number(),
+  /** A thread reply: the thread's first message, to open the thread (docs/adr/0061). */
+  parentId: z.string().nullable().optional(),
   authorName: z.string(),
   createdAt: z.string(),
   /** Part of the message around the match, the matched words wrapped in SNIPPET_START/END. */
