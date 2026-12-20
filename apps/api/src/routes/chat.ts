@@ -21,6 +21,11 @@
  *   GET    /search?q=                    messages in chats I can open: words, "phrases", in:#chat, from:@person (docs/adr/0062)
  *   GET    /people?q=                    who I can message directly
  *   POST   /direct                       { userId } -> the direct channel with them
+ *   GET    /drafts                       my half-written messages, for my other devices (docs/adr/0063)
+ *   PUT    /channels/:id/draft           { body } save my draft here; empty removes it
+ *   GET    /saved                        messages I saved for later
+ *   PUT    /messages/:id/save            { saved }
+ *   GET    /sent?before=                 messages I sent, newest first
  *
  * Every text is checked for patient information (docs/adr/0004). Channels a user can't see
  * answer 404, like everywhere else in Roster.
@@ -30,6 +35,8 @@ import { and, eq } from "drizzle-orm";
 import {
   ChatChannelInput,
   ChatDirectInput,
+  ChatDraftInput,
+  ChatSaveInput,
   ChatMessageInput,
   ChatMuteInput,
   ChatPinInput,
@@ -67,6 +74,7 @@ import {
   postMessage,
   shareableShifts,
 } from "../chat/service";
+import { clearDraft, listDrafts, listSaved, listSent, saveDraft, setSaved } from "../chat/personal";
 
 type C = Context<AppEnv>;
 const ch = schema.chatChannels;
@@ -169,6 +177,8 @@ export const chatRoutes = new Hono<AppEnv>()
     }
     const author = { userId: u.userId, name: u.name, role: isManager(u.role) ? ("manager" as const) : ("scribe" as const) };
     const row = await postMessage(c.env, c.executionCtx, u.orgId, found.channel, author, input);
+    // Sent: the draft my other devices kept for this chat goes too (docs/adr/0063).
+    c.executionCtx.waitUntil(clearDraft(d, u.userId, found.channel.id).catch(() => undefined));
     // Mentions (COM5, docs/adr/0031; anyone reading the channel since inbox #53). A mention alerts
     // even while the chat is snoozed, unless that person turned "Still alert me" off.
     if (row && input.body?.includes("@")) {
@@ -316,6 +326,34 @@ export const chatRoutes = new Hono<AppEnv>()
     });
     liveIn(c, m.channelId);
     return c.body(null, 204);
+  })
+  // ---- Mine only: drafts, saved, sent (docs/adr/0063) ----
+  .get("/drafts", async (c) => c.json(await listDrafts(db(c.env.DB), c.var.user)))
+  .put("/channels/:id/draft", async (c) => {
+    const u = c.var.user;
+    if (u.viewAsBy) return c.json({ ok: true, updatedAt: null });
+    const d = db(c.env.DB);
+    const found = await channelFor(d, u, c.req.param("id"));
+    if (!found) return notFound(c);
+    const { body } = ChatDraftInput.parse(await c.req.json());
+    assertNoPatientInfo(body);
+    return c.json({ ok: true, updatedAt: await saveDraft(d, u, found.channel.id, body) });
+  })
+  .get("/saved", async (c) => c.json(await listSaved(db(c.env.DB), c.var.user)))
+  .put("/messages/:id/save", async (c) => {
+    const u = c.var.user;
+    if (u.viewAsBy) return forbidden(c);
+    const d = db(c.env.DB);
+    const m = await d.select({ id: msg.id, channelId: msg.channelId }).from(msg).where(and(eq(msg.id, c.req.param("id")), eq(msg.orgId, u.orgId))).get();
+    if (!m || !(await channelFor(d, u, m.channelId))) return notFound(c);
+    const { saved } = ChatSaveInput.parse(await c.req.json());
+    await setSaved(d, u, m, saved);
+    return c.json({ ok: true });
+  })
+  .get("/sent", async (c) => {
+    const before = c.req.query("before") || null;
+    if (before && Number.isNaN(Date.parse(before))) return c.json({ error: "bad_request" }, 400);
+    return c.json(await listSent(db(c.env.DB), c.var.user, before));
   })
   .get("/search", async (c) => {
     const q = (c.req.query("q") ?? "").trim().slice(0, 200);

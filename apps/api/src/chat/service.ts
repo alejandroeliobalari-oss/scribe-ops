@@ -31,6 +31,7 @@ import { db, newId, nowIso, schema, type DB } from "../db/client";
 import type { Bindings, SessionUser } from "../env";
 import { emitChat } from "../live/hub";
 import { notify } from "../notifications/notify";
+import { savedIds } from "./personal";
 import { clientsOfScribes, loadWall, managerClientScopes, meetable, wallScopeOf, type Wall } from "../clients/wall";
 
 const ch = schema.chatChannels;
@@ -274,7 +275,7 @@ export async function listChannels(d: DB, u: SessionUser): Promise<ChatChannelVi
 /** Builds message views, with each Open Shift card's state as the viewer sees it. */
 export async function messageViews(d: DB, u: SessionUser, rows: (typeof msg.$inferSelect)[]): Promise<ChatMessageView[]> {
   const shiftIds = [...new Set(rows.flatMap((r) => (r.shiftId && !r.removedAt ? [r.shiftId] : [])))];
-  const cards = await shiftCards(d, u, shiftIds);
+  const [cards, saved] = await Promise.all([shiftCards(d, u, shiftIds), savedIds(d, u.userId, rows.map((r) => r.id))]);
   return rows.map((r) => ({
     id: r.id,
     channelId: r.channelId,
@@ -289,6 +290,7 @@ export async function messageViews(d: DB, u: SessionUser, rows: (typeof msg.$inf
     removedBy: r.removedAt ? (r.removedBy ?? "author") : null,
     seq: r.seq ?? 0,
     sendKey: r.authorUserId === u.userId ? r.sendKey : null,
+    saved: saved.has(r.id),
   }));
 }
 
