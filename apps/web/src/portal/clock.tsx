@@ -52,17 +52,23 @@ function useMinute() {
   return now;
 }
 
-/** Other clockable shifts and "Clock in for something else" (the hero shift has its own button). */
-export function ClockCard({ heroId }: { heroId?: string | null }) {
+/**
+ * Other clockable shifts and "Clock in for something else" (the hero shift has its own button).
+ * `part` splits it for the schedule page (P1): "shifts" (shift clocks and a running free clock) sits by
+ * the next shift; "free" (only the Clock in for something else form) sits in the To do stack below the week.
+ */
+export function ClockCard({ heroId, part = "all" }: { heroId?: string | null; part?: "all" | "shifts" | "free" }) {
   const on = useFlag("attendance");
   const q = usePortalClock(on);
   const t = useT();
   const card = useRef<HTMLDivElement>(null);
-  const shifts = (q.data?.shifts ?? []).filter((s) => s.shiftId !== heroId);
-  const openFree = q.data?.free.find((f) => !f.clockOutAt);
-  const freeCodes = q.data?.freeCodes ?? [];
+  const shifts = part === "free" ? [] : (q.data?.shifts ?? []).filter((s) => s.shiftId !== heroId);
+  const running = q.data?.free.find((f) => !f.clockOutAt);
+  // The "free" part shows only the form; a running free clock belongs with the shifts, at the top.
+  const openFree = part === "free" ? undefined : running;
+  const freeCodes = part === "shifts" || (part === "free" && running) ? [] : (q.data?.freeCodes ?? []);
   const shown = !!q.data && (shifts.length > 0 || freeCodes.length > 0 || !!openFree);
-  useClockShortcut(on && !!q.data, shown || !!heroId, card);
+  useClockShortcut(on && !!q.data && part !== "free", shown || !!heroId, card);
   if (!on || !q.data || !shown) return null;
   return (
     <Card ref={card} id="clock" tabIndex={-1} className="scroll-mt-20 py-0 outline-none">

@@ -49,6 +49,8 @@ import { useDocumentTitle } from "@/lib/use-document-title";
 import { fmtDay, fmtShiftWhen, useLocale, useT, type Locale } from "@/lib/i18n";
 import { portalError, useMySchedule, useMyTimeOff, usePortalActions, useTimeOffPreview, useTimeOffRules } from "./api";
 import { RangeCalendar } from "./range-calendar";
+import { StickyActions } from "@/components/ui/page-actions";
+import { cn } from "@/lib/utils";
 import { DraftRestore } from "@/components/ui/draft-restore";
 import { useFormDraft } from "@/lib/drafts";
 
@@ -415,9 +417,12 @@ function RequestForm({ schedule }: { schedule: PortalShift[] }) {
               <AlertDescription>{t(portalError(actions.timeOff.error) ?? "")}</AlertDescription>
             </Alert>
           )}
-          <Button type="submit" disabled={!start || (loa && !leave) || timesIncomplete || (!leave && !!preview.data?.blackout)} loading={actions.timeOff.isPending}>
-            {leave ? t("Send leave notice") : kind === "call_out" ? t("Call out") : t("Request time off")}
-          </Button>
+          {/* P3: once a day is picked, Send stays in reach on phones. */}
+          <StickyActions className={cn("justify-start", !start && "static mx-0 border-0 bg-transparent p-0 backdrop-blur-none")}>
+            <Button type="submit" disabled={!start || (loa && !leave) || timesIncomplete || (!leave && !!preview.data?.blackout)} loading={actions.timeOff.isPending}>
+              {leave ? t("Send leave notice") : kind === "call_out" ? t("Call out") : t("Request time off")}
+            </Button>
+          </StickyActions>
         </form>
       </CardContent>
     </Card>

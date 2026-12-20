@@ -261,6 +261,7 @@ export const ES: Record<string, string> = {
   "Finding you…": "Buscando tu ubicación…",
   "Clock in": "Registrar entrada",
   "Clock in for something else": "Registrar entrada para otra cosa",
+  "To do": "Pendientes",
   "Provider": "Proveedor",
   "Choose a provider": "Qué proveedor…",
   "No provider": "Sin proveedor",
