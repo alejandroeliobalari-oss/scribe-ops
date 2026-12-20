@@ -6,14 +6,17 @@
  *
  * Every helper takes the zone: there is no hidden default. The API loads it with orgZone()
  * (apps/api/src/org-zone.ts); the web app reads it from /api/me (apps/web/src/lib/org-zone.ts).
+ *
+ * Kept free of zod and the domain schemas (no ./open-shifts import): the web app's start-up code
+ * reads "today" through here, and the start-up size budget (docs/performance.md) counts it.
  */
-import { localDate } from "./open-shifts";
 import { dateFormat } from "./intl";
 import { tzLabel } from "./time-zone";
 
 /** YYYY-MM-DD in the company's time zone. */
 export function orgToday(timeZone: string, now: Date = new Date()): string {
-  return localDate(now, timeZone);
+  // en-CA formats as YYYY-MM-DD (same as localDate in ./open-shifts).
+  return dateFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 }
 
 /** Hour of the day (0 to 23) in the company's time zone. */
