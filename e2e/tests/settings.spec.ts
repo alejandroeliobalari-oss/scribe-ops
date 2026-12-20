@@ -2,6 +2,8 @@ import { expect, test } from "@playwright/test";
 import { ADMIN, expectAccessible, signIn } from "./helpers";
 
 test("Settings has no Features page, keeps its own switches, and pages are accessible", async ({ page }) => {
+  // Ten full axe scans in one test: on CI runners this sits right at the 30 s default, so give it room.
+  test.slow();
   await signIn(page, ADMIN);
   await page.goto("/settings");
   await expect(page.getByText("Your devices", { exact: true })).toBeVisible();
