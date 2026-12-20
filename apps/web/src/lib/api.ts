@@ -21,11 +21,15 @@ const viewAsHeader = (): Record<string, string> => {
   }
 };
 
-export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+/** True while this tab is viewing Roster as someone else: first-visit tours stay closed. */
+export const viewingAs = (): boolean => Object.keys(viewAsHeader()).length > 0;
+
+/** `asMe` sends the request as the signed-in person even while viewing as someone (the user type switcher's own calls). */
+export async function api<T>(path: string, { asMe, ...init }: RequestInit & { asMe?: boolean } = {}): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, {
     credentials: "include",
     ...init,
-    headers: { "content-type": "application/json", ...viewAsHeader(), ...init.headers },
+    headers: { "content-type": "application/json", ...(asMe ? {} : viewAsHeader()), ...init.headers },
   });
   if (!res.ok) {
     // The session ended mid-visit: the shell asks to sign in again without leaving the page (PUB5).

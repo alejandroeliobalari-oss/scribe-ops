@@ -2,7 +2,7 @@
  * Admin tools (workstream 8), each behind its Feature Flag:
  *   GET    /search?q=                    global search (ADM3, admin_search)
  *   GET    /view-as/targets              who a senior manager may view as (ADM5, view_as)
- *   POST   /view-as/:userId              logs that viewing started; the web app then sends the view-as header
+ *   POST   /view-as/:userId              logs that acting as them started; the web app then sends the view-as header
  *   GET    /delegations                  cover when away (ADM6, cover_when_away)
  *   POST   /delegations                  { fromUserId?, toUserId, startsOn, endsOn }
  *   DELETE /delegations/:id
@@ -29,7 +29,7 @@ import {
   type SearchResults,
   type ViewAsTarget,
 } from "@scribe-ops/shared";
-import { requireAdmin, requireManager } from "../auth/session";
+import { requireAdmin, requireManager, userSwitcherOn } from "../auth/session";
 import { providerFilter, providerScope } from "../auth/scope";
 import { db, newId, schema } from "../db/client";
 import { requireFlag } from "../ops/flags";
@@ -193,6 +193,7 @@ export const adminToolRoutes = new Hono<AppEnv>()
 
   // ---- View as (ADM5) ----
   .get("/view-as/targets", requireManager("team"), requireFlag("view_as"), async (c) => {
+    if (!userSwitcherOn(c.env)) return c.json({ error: "not_found" }, 404);
     if (!seesAllDivisions(c.var.user.role)) return c.json({ error: "forbidden" }, 403);
     const rows = await db(c.env.DB)
       .select({ userId: users.id, name: users.name, role: users.role })
@@ -202,6 +203,7 @@ export const adminToolRoutes = new Hono<AppEnv>()
     return c.json(rows.filter((r) => r.userId !== c.var.user.userId).map((r) => ({ ...r, roleLabel: ROLE_LABELS[r.role] })) satisfies ViewAsTarget[]);
   })
   .post("/view-as/:userId", requireManager("team"), requireFlag("view_as"), async (c) => {
+    if (!userSwitcherOn(c.env)) return c.json({ error: "not_found" }, 404);
     if (!seesAllDivisions(c.var.user.role)) return c.json({ error: "forbidden" }, 403);
     const target = await db(c.env.DB)
       .select({ name: users.name, role: users.role })
@@ -209,7 +211,7 @@ export const adminToolRoutes = new Hono<AppEnv>()
       .where(and(eq(users.id, c.req.param("userId")), eq(users.orgId, c.var.user.orgId), isNull(users.removedAt)))
       .get();
     if (!target) return c.json({ error: "not_found" }, 404);
-    setActivity(c, { summary: `Started viewing Roster as ${target.name} (read-only)`, subject: `${target.name} · ${ROLE_LABELS[target.role]}` });
+    setActivity(c, { summary: `Started acting as ${target.name} in Roster`, subject: `${target.name} · ${ROLE_LABELS[target.role]}` });
     return c.json({ ok: true });
   })
 

@@ -106,7 +106,7 @@ export const chatRoutes = new Hono<AppEnv>()
   .get("/channels", async (c) => c.json(await listChannels(db(c.env.DB), c.var.user)))
   .post("/channels", async (c) => {
     const u = c.var.user;
-    if (!isManager(u.role) || u.viewAsBy) return forbidden(c);
+    if (!isManager(u.role)) return forbidden(c);
     const input = ChatChannelInput.parse(await c.req.json());
     const clientId = await topicClient(c, input.clientId);
     if (clientId === false) return notFound(c);
@@ -164,7 +164,6 @@ export const chatRoutes = new Hono<AppEnv>()
   })
   .post("/channels/:id/messages", async (c) => {
     const u = c.var.user;
-    if (u.viewAsBy) return forbidden(c);
     const d = db(c.env.DB);
     const found = await channelFor(d, u, c.req.param("id"));
     if (!found) return notFound(c);
@@ -204,7 +203,6 @@ export const chatRoutes = new Hono<AppEnv>()
   })
   .post("/channels/:id/read", async (c) => {
     const u = c.var.user;
-    if (u.viewAsBy) return c.json({ ok: true });
     const d = db(c.env.DB);
     const found = await channelFor(d, u, c.req.param("id"));
     if (!found) return notFound(c);
@@ -222,7 +220,6 @@ export const chatRoutes = new Hono<AppEnv>()
   })
   .post("/channels/:id/unread", async (c) => {
     const u = c.var.user;
-    if (u.viewAsBy) return c.json({ ok: true });
     const d = db(c.env.DB);
     const found = await channelFor(d, u, c.req.param("id"));
     if (!found) return notFound(c);
@@ -232,7 +229,6 @@ export const chatRoutes = new Hono<AppEnv>()
   })
   .post("/live-sync", async (c) => {
     const u = c.var.user;
-    if (u.viewAsBy) return c.json({ ok: true });
     const ids = await liveChannelIds(db(c.env.DB), u);
     await syncLiveChannels(c.env, u.orgId, u.userId, ids);
     return c.json({ ok: true, channels: ids.length });
@@ -296,7 +292,7 @@ export const chatRoutes = new Hono<AppEnv>()
     if (!m) return notFound(c);
     const found = await channelFor(d, u, m.channelId);
     if (!found) return notFound(c);
-    if (!found.access.moderate || u.viewAsBy || m.removedAt) return forbidden(c);
+    if (!found.access.moderate || m.removedAt) return forbidden(c);
     const { pinned } = ChatPinInput.parse(await c.req.json());
     await d.update(msg).set(pinned ? { pinnedAt: nowIso(), pinnedBy: u.userId } : { pinnedAt: null, pinnedBy: null }).where(eq(msg.id, m.id));
     setActivity(c, { entityType: "message", entityId: m.id, summary: pinned ? `Pinned a message in ${found.channel.name}` : `Unpinned a message in ${found.channel.name}` });
@@ -311,7 +307,7 @@ export const chatRoutes = new Hono<AppEnv>()
     const found = await channelFor(d, u, m.channelId);
     if (!found) return notFound(c);
     const own = m.authorUserId === u.userId;
-    if ((!own && !found.access.moderate) || u.viewAsBy) return forbidden(c);
+    if (!own && !found.access.moderate) return forbidden(c);
     if (m.removedAt) return c.body(null, 204);
     // The words are gone for good; the row stays so the conversation still reads right.
     await d
@@ -362,7 +358,6 @@ export const chatRoutes = new Hono<AppEnv>()
   .get("/people", async (c) => c.json(await people(db(c.env.DB), c.var.user, (c.req.query("q") ?? "").trim().slice(0, 40))))
   .post("/direct", async (c) => {
     const u = c.var.user;
-    if (u.viewAsBy) return forbidden(c);
     const { userId } = ChatDirectInput.parse(await c.req.json());
     const row = await directChannel(db(c.env.DB), u.orgId, u, userId);
     if (!row) return notFound(c);
