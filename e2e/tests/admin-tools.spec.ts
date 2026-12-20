@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { ADMIN, expectAccessible, signIn } from "./helpers";
+import { ADMIN, SCRIBE, expectAccessible, signIn } from "./helpers";
 
 /** Workstream 8 admin tools, once their Feature Flags are on. */
 test("Search, view as a scribe, and restore a deleted task", async ({ page }) => {
@@ -45,4 +45,31 @@ test("Search, view as a scribe, and restore a deleted task", async ({ page }) =>
   await row.getByRole("button", { name: "Restore" }).click();
   await expect(row.getByText("Restored")).toBeVisible();
   await expectAccessible(page);
+});
+
+/** User type switcher (on View as): jump between user types from the account menu and the viewing bar. */
+test("switch between user types without signing out", async ({ page }) => {
+  // A scribe with a sign-in, so the Scribe type has someone to show.
+  await signIn(page, SCRIBE);
+  await page.context().clearCookies();
+  await signIn(page, ADMIN);
+  await page.getByRole("button", { name: /your account and sign out/ }).first().click();
+  const types = page.getByRole("group", { name: "See Roster as" });
+  await expect(types.getByRole("button", { name: "Chief Scribe" })).toBeEnabled();
+  await types.getByRole("button", { name: "Scribe", exact: true }).click();
+
+  // The scribe portal, read-only, with the switcher in the bar.
+  await expect(page.getByText("Viewing as")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My schedule" })).toBeVisible();
+  const bar = page.getByRole("status").filter({ hasText: "Viewing as" });
+  await expect(bar.getByRole("button", { name: "Scribe", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expectAccessible(page);
+
+  // One click to another type.
+  await bar.getByRole("button", { name: "Chief Scribe" }).click();
+  await expect(bar.getByText("Demo Chief Scribe")).toBeVisible();
+  await expect(bar.getByRole("button", { name: "Chief Scribe" })).toHaveAttribute("aria-pressed", "true");
+
+  await bar.getByRole("button", { name: "Stop viewing" }).click();
+  await expect(page.getByText("Viewing as")).toBeHidden();
 });

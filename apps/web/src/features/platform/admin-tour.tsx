@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { BadgeCheck, CalendarDays, LifeBuoy, Search, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle, isDialogOpen } from "@/components/ui/dialog";
+import { viewingAs } from "@/lib/api";
 
 const STEPS = [
   {
@@ -45,7 +46,8 @@ export function AdminTour({ userId, forceOpen, onClose }: { userId: string; forc
   // First visit: wait until nothing else is on screen (What's new, another dialog).
   useEffect(() => {
     // Automated test browsers skip the automatic tour so it doesn't cover the page mid-test.
-    if (navigator.webdriver) return;
+    // Nor does it open while viewing as someone else (user type switcher).
+    if (navigator.webdriver || viewingAs()) return;
     try {
       if (localStorage.getItem(key(userId))) return;
     } catch {

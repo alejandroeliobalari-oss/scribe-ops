@@ -8,6 +8,7 @@ import { CalendarX, Megaphone, Repeat } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useT } from "@/lib/i18n";
+import { viewingAs } from "@/lib/api";
 
 const KEY = "roster.portal-tour.v1";
 const EVENT = "roster:show-tour";
@@ -47,6 +48,8 @@ export function showTour(): void {
 export function PortalTour() {
   const t = useT();
   const [open, setOpen] = useState(() => {
+    // Viewing as a scribe (user type switcher) is a preview: their first-visit tour stays closed.
+    if (viewingAs()) return false;
     try {
       return !localStorage.getItem(KEY);
     } catch {

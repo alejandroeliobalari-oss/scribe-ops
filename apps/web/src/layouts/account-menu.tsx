@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { navFor, navPages } from "@/routes/nav";
 import { RecentRecords } from "@/features/ease/records";
+import { UserTypePills } from "@/features/admin-tools/user-type-switcher";
 import { openShell } from "./shell-events";
 import { updateNavPrefs, useNavPrefs, type StartPageChoice } from "./nav-prefs";
 
@@ -162,6 +163,15 @@ export function AccountMenu({ open, onOpenChange }: { open: boolean; onOpenChang
         </Setting>
       </div>
 
+      {viewAs && (
+        <div className="grid gap-inner">
+          <span id="acct-see-as" className="text-sm font-medium">
+            See Roster as
+          </span>
+          <UserTypePills />
+        </div>
+      )}
+
       <RecentRecords onNavigate={() => onOpenChange(false)} />
 
       <nav aria-label="Account" className="-mx-2 border-t pt-2">
@@ -204,7 +214,7 @@ export function AccountMenu({ open, onOpenChange }: { open: boolean; onOpenChang
         )}
         {viewAs && (
           <Row icon={Eye} onClick={then(() => openShell("view-as"))}>
-            View Roster as someone else
+            View Roster as someone specific
           </Row>
         )}
         <Row icon={Keyboard} className="pointer-coarse:hidden" onClick={then(() => openShell("shortcuts"))}>
