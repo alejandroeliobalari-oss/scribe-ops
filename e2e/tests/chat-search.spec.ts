@@ -46,7 +46,8 @@ test("finds a message and opens the chat right there @phone", async ({ page }) =
   await shot(page, "chat-search-opened");
   // Older than what's loaded: Jump to latest goes back to the newest messages.
   await page.getByRole("button", { name: "Jump to latest" }).click();
-  await expect(page.getByText(`Filler ${tag} 59`)).toBeVisible();
+  // Exact: "Filler … 5" next to its time ("9:18 PM") also reads as "Filler … 59…" between 9 and 10.
+  await expect(page.getByText(`Filler ${tag} 59`, { exact: true })).toBeVisible();
 
   // Nothing found, and a chat name that doesn't exist, say so.
   await page.goto("/chat?q=zebra%20crossing");
