@@ -212,19 +212,6 @@ function RequestForm({ schedule }: { schedule: PortalShift[] }) {
       <CardContent>
         <form onSubmit={submit} className="space-y-4">
           {formDraft.saved && <DraftRestore what="time off request" onRestore={restoreDraft} onDiscard={formDraft.discard} />}
-          {/* P3: the two dates sit above the calendar and fill as days are tapped (Remote, Gusto), one place to read them. */}
-          <div className="grid grid-cols-2 gap-stack">
-            <div className="space-y-1">
-              <Label htmlFor="to-start">{t("First day off")}</Label>
-              <Input id="to-start" type="date" min={today} value={start} onChange={(e) => setStart(e.target.value)} />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="to-end">
-                {t("Last day off")} <span className="text-muted-foreground font-normal">{t("(optional)")}</span>
-              </Label>
-              <Input id="to-end" type="date" min={start || today} value={end} onChange={(e) => setEnd(e.target.value)} />
-            </div>
-          </div>
           <RangeCalendar
             start={start}
             end={end}
@@ -242,6 +229,18 @@ function RequestForm({ schedule }: { schedule: PortalShift[] }) {
               count as a call-out.
             </p>
           )}
+          <div className="grid gap-stack sm:grid-cols-2">
+            <div className="space-y-1">
+              <Label htmlFor="to-start">{t("First day off")}</Label>
+              <Input id="to-start" type="date" min={today} value={start} onChange={(e) => setStart(e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="to-end">
+                {t("Last day off")} <span className="text-muted-foreground font-normal">{t("(optional)")}</span>
+              </Label>
+              <Input id="to-end" type="date" min={start || today} value={end} onChange={(e) => setEnd(e.target.value)} />
+            </div>
+          </div>
 
           {oneDay && (
             <div className="space-y-2">
