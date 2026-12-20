@@ -1,5 +1,6 @@
 import * as React from "react";
-import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronRight, ChevronsUpDown } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -20,6 +21,8 @@ export const InsideRowButton = React.createContext(false);
  * - Rows open with click, Enter or Space (`onRowClick`), and selection mode adds checkboxes.
  * - TAB4: give `rowHref` and the first column's content becomes a real link (new tab, long-press).
  * - Loading, error and empty rows in one place. ACC4: scrolls sideways reachable by keyboard.
+ * - F3: give `cardRow` and phone cards become one-line list rows (avatar and name, one summary line,
+ *   a chevron) that open the row; editing happens in what opens. Checkboxes wait behind "Select".
  * - PRF4: past 200 rows only the rows near the screen are drawn (lib/long-list.ts).
  */
 export interface DataColumn<T> {
@@ -53,6 +56,7 @@ export function DataTable<T>({
   empty,
   defaultSort,
   cardBelow = 600,
+  cardRow,
   stickyHeader = true,
   pinFirstColumn,
   className,
@@ -84,6 +88,8 @@ export function DataTable<T>({
   empty?: React.ReactNode;
   defaultSort?: { id: string; dir: "asc" | "desc" };
   cardBelow?: number;
+  /** F3: compact phone rows. `title` replaces the first column's content, `line` is the one summary line under it. */
+  cardRow?: { title?: (row: T) => React.ReactNode; line: (row: T) => React.ReactNode };
   stickyHeader?: boolean;
   pinFirstColumn?: boolean;
   className?: string;
@@ -127,7 +133,10 @@ export function DataTable<T>({
   // Cards on phone-sized screens only; on a laptop a narrow table drops columns instead.
   const cards = width != null && w < cardBelow && narrowScreen;
   const visible = columns.filter((c) => w >= BREAK[c.priority ?? 1]);
-  const sel = selection;
+  // F3: compact phone rows keep their checkboxes behind a "Select" button until something is ticked.
+  const [selecting, setSelecting] = React.useState(false);
+  const compact = cards && !!cardRow;
+  const sel = compact && selection && !selecting && selection.selected.size === 0 ? undefined : selection;
   const allOn = sel && sorted.length > 0 && sorted.every((r) => sel.selected.has(getRowId(r)));
   const toggle = (id: string) => {
     if (!sel) return;
@@ -148,8 +157,7 @@ export function DataTable<T>({
    * phone cards it is the card's one control, stretched over the whole card, so the card has a
    * real name and no nested buttons.
    */
-  const first = (r: T, stretch = false) => {
-    const content = columns[0]!.cell(r);
+  const first = (r: T, stretch = false, content: React.ReactNode = columns[0]!.cell(r)) => {
     const href = rowHref?.(r);
     const cover = stretch ? "after:absolute after:inset-0 after:content-['']" : "";
     if (href)
@@ -171,7 +179,7 @@ export function DataTable<T>({
     if (stretch && clickable)
       return (
         <button type="button" onClick={() => open(r)} className={cn("min-h-6 text-left", cover)}>
-          <InsideRowButton.Provider value>{columns[0]!.cell(r)}</InsideRowButton.Provider>
+          <InsideRowButton.Provider value>{content}</InsideRowButton.Provider>
         </button>
       );
     return content;
@@ -212,6 +220,49 @@ export function DataTable<T>({
     body = <QueryError message={error.message} onRetry={error.onRetry} />;
   } else if (sorted.length === 0) {
     body = empty ?? <EmptyState title="No rows to show yet" />;
+  } else if (compact) {
+    body = (
+      <>
+        {selection && (
+          <div className="flex items-center justify-between gap-stack border-b px-4 py-1.5 text-sm">
+            <span className="text-muted-foreground">
+              {selection.selected.size ? `${selection.selected.size} selected` : `${sorted.length} ${label.toLowerCase()}`}
+            </span>
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-pressed={!!sel}
+              onClick={() => {
+                if (sel) selection.onChange(new Set());
+                setSelecting(!sel);
+              }}
+            >
+              {sel ? "Done" : "Select"}
+            </Button>
+          </div>
+        )}
+        <ul aria-label={label} className="divide-y">
+          {sorted.map((r) => {
+            const id = getRowId(r);
+            const on = isRowSelected?.(r) || (!!sel && sel.selected.has(id));
+            return (
+              <li
+                key={id}
+                data-selected={on || undefined}
+                className={cn("selectable relative flex min-h-14 items-center gap-3 px-4 py-2", clickable && "active:bg-accent", on && "selected", sorted.length > LONG_LIST && "offscreen-skip [--row-estimate:3.5rem]")}
+              >
+                {sel && <Checkbox aria-label={sel.label(r)} className="relative z-[1]" checked={sel.selected.has(id)} onChange={() => toggle(id)} />}
+                <div className="grid min-w-0 flex-1 gap-0.5">
+                  <div className="min-w-0 font-medium">{first(r, true, cardRow!.title ? cardRow!.title(r) : undefined)}</div>
+                  <div className="text-muted-foreground truncate text-sm">{cardRow!.line(r)}</div>
+                </div>
+                {clickable && <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden />}
+              </li>
+            );
+          })}
+        </ul>
+      </>
+    );
   } else if (cards) {
     body = (
       <ul aria-label={label} className="divide-y">

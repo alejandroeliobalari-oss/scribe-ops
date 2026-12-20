@@ -421,6 +421,24 @@ export function ScribesPage() {
               isRowSelected={(s) => selected?.id === s.id}
               selection={{ selected: ticked, onChange: setTicked, label: (s) => `Select ${s.name}`, always: true }}
               defaultSort={{ id: "name", dir: "asc" }}
+              cardRow={{
+                title: (s) => (
+                  <span className="flex min-w-0 items-center gap-stack">
+                    <ScribeAvatar name={s.name} photoUrl={null} size="sm" />
+                    <NameText className="truncate font-medium">{s.name}</NameText>
+                  </span>
+                ),
+                line: (s) =>
+                  [
+                    divisionsOf(s).join(", ") || "No division",
+                    !s.active && "Inactive",
+                    s.onProbation && "Probation",
+                    inTraining(s) && "In training",
+                    floats.has(s.id) && "Float",
+                  ]
+                    .filter(Boolean)
+                    .join(" · "),
+              }}
               columns={columns}
             />
           </CardContent>

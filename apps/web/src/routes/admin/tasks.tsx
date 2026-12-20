@@ -14,7 +14,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { MENTION_HINT, useMentionPicker } from "@/features/manager-ai/mention-picker";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { ArrowUpNarrowWide, CalendarClock, Check, CheckSquare, ExternalLink, Hand, Hourglass, Mail, Pencil, UserRoundCheck, MessageCircle, MessageSquarePlus, MessagesSquare, MessageSquareText, RotateCcw, Sparkles, Stethoscope, ThumbsUp, Trash2, X, Zap } from "lucide-react";
+import { ArrowUpNarrowWide, CalendarClock, Check, CheckSquare, ExternalLink, Hand, Hourglass, Mail, Pencil, Plus, UserRoundCheck, MessageCircle, MessageSquarePlus, MessagesSquare, MessageSquareText, RotateCcw, Sparkles, Stethoscope, ThumbsUp, Trash2, X, Zap } from "lucide-react";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { useConfirm } from "@/components/confirm";
 import { useToast } from "@/components/toast";
@@ -217,40 +217,42 @@ function NewTaskForm() {
     mutationFn: () => post("/api/tasks", { title: title.trim(), details: details.trim() || undefined, dueDate: due || null, dueTime: due && dueTime ? dueTime : null, assignedTo: assignTo || null }),
     onSuccess: () => {
       toast("Task added.");
-      setTitle("");
-      setDetails("");
-      setDue("");
-      setDueTime("");
-      setAssignTo("");
-      setOpen(false);
+      reset();
     },
   });
+  const reset = () => {
+    setTitle("");
+    setDetails("");
+    setDue("");
+    setDueTime("");
+    setAssignTo("");
+    setOpen(false);
+  };
+  // F2: quick add is the last row of the list (Todoist style). It opens with details, the deadline and who it's for.
   return (
     <form
-      className="space-y-2"
+      aria-label="Add a task"
+      className="space-y-2 px-4 py-2.5"
       onSubmit={(e) => {
         e.preventDefault();
         if (title.trim()) create.mutate();
       }}
     >
-      <div className="flex flex-wrap items-end gap-stack">
-        <div className="grid min-w-0 flex-1 basis-60 gap-inner sm:max-w-md">
-          <Label htmlFor="task-title" className="sr-only">New task</Label>
-          <Input
-            id="task-title"
-            placeholder="Add a task, e.g. Call Dr. Patel about Friday"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            onFocus={() => setOpen(true)}
-            onKeyDown={(e) => e.key === "Escape" && !title && setOpen(false)}
-          />
-        </div>
-        <DeadlineFields idPrefix="task" date={due} time={dueTime} onDate={setDue} onTime={setDueTime} />
-        {senior && <AssigneeSelect id="task-for" value={assignTo} onChange={setAssignTo} />}
-        <Button type="submit" disabled={!title.trim()} loading={create.isPending}>Add task</Button>
+      <div className="flex items-center gap-stack">
+        <Plus className="text-muted-foreground size-4 shrink-0" aria-hidden />
+        <Label htmlFor="task-title" className="sr-only">New task</Label>
+        <Input
+          id="task-title"
+          placeholder="Add a task, e.g. Call Dr. Patel about Friday"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          onFocus={() => setOpen(true)}
+          onKeyDown={(e) => e.key === "Escape" && !title && !details && setOpen(false)}
+          className="min-w-0 flex-1"
+        />
       </div>
       {open && (
-        <div className="max-w-form space-y-2">
+        <div className="space-y-2 sm:pl-6">
           <NoPatientInfo value={`${title}\n${details}`} />
           <div className="relative">
             <Textarea
@@ -266,6 +268,14 @@ function NewTaskForm() {
             {mention.popup}
           </div>
           <p id="task-mention-hint" className="text-muted-foreground text-xs">{MENTION_HINT} They're told, and can see the task.</p>
+          <div className="flex flex-wrap items-center gap-stack">
+            <DeadlineFields idPrefix="task" date={due} time={dueTime} onDate={setDue} onTime={setDueTime} />
+            {senior && <AssigneeSelect id="task-for" value={assignTo} onChange={setAssignTo} />}
+            <div className="flex gap-inner sm:ml-auto">
+              <Button type="button" variant="ghost" onClick={reset}>Cancel</Button>
+              <Button type="submit" disabled={!title.trim()} loading={create.isPending}>Add task</Button>
+            </div>
+          </div>
         </div>
       )}
       {create.isError && <p role="alert" className="text-destructive text-sm">{patientInfoMessage(create.error) ?? "Couldn't add the task. Try again."}</p>}
@@ -455,7 +465,6 @@ function Tasks() {
       />
       <ChangesSince />
       {whatsapp && <WhatsAppImport />}
-      <NewTaskForm />
       <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
         <TabsList aria-label="Task status">
           {TABS.map((t) => (
@@ -506,7 +515,7 @@ function Tasks() {
           {tasks.isError && <QueryError message="Couldn't load tasks." onRetry={() => tasks.refetch()} />}
           {sorted?.length === 0 && (
             <EmptyState icon={CheckSquare} title={tab === "open" ? "No open tasks" : `No ${TAB_LABEL[tab].toLowerCase()} tasks`}>
-              {tab === "open" ? "Add one above, or approve a task the assistant found in Suggested changes." : tab === "snoozed" ? "Snooze a task to hide it from your list until later. It comes back with a notification." : undefined}
+              {tab === "open" ? "Add one below, or approve a task the assistant found in Suggested changes." : tab === "snoozed" ? "Snooze a task to hide it from your list until later. It comes back with a notification." : undefined}
             </EmptyState>
           )}
           {rows.slice(0, reveal.shown).map(({ item: t, leaving }) => (
@@ -515,6 +524,7 @@ function Tasks() {
             </div>
           ))}
           <RevealMore reveal={reveal} total={rows.length} noun="tasks" />
+          {tab === "open" && <NewTaskForm />}
         </CardContent>
       </Card>
     </div>
