@@ -17,21 +17,24 @@ test("Search, view as a scribe, and restore a deleted task", async ({ page }) =>
   await box.press("Enter");
   await expect(page).toHaveURL(/\/scribes/);
 
-  // View as: read-only, with a way back.
+  // View as: act as someone, with a way back.
   await page.keyboard.press("ControlOrMeta+k");
   await results.getByRole("option", { name: "View Roster as someone else…" }).click();
-  // Only people with a sign-in can be viewed as; the seed's other demo managers are enough.
-  await results.getByRole("option").first().click();
-  await expect(page.getByText("Viewing as")).toBeVisible();
-  // Read-only: the API refuses any change sent while viewing as someone.
-  const blocked = await page.evaluate(async () => {
+  // Only people with a sign-in can be acted as; the seed's demo Chief Scribe is enough.
+  await results.getByRole("option", { name: /Demo Chief Scribe/ }).click();
+  await expect(page.getByText("Acting as")).toBeVisible();
+  // Changes save as that person, and the Activity Log names the real person too.
+  const saved = await page.evaluate(async () => {
     const who = sessionStorage.getItem("roster.viewAs") ?? "";
-    const r = await fetch("/api/tasks", { method: "POST", headers: { "content-type": "application/json", "x-roster-view-as": who }, body: JSON.stringify({ title: "Should not save" }) });
+    const headers = { "content-type": "application/json", "x-roster-view-as": who };
+    const r = await fetch("/api/tasks", { method: "POST", headers, body: JSON.stringify({ title: "Saved while acting as a chief" }) });
+    const { id } = (await r.json()) as { id: string };
+    await fetch(`/api/tasks/${id}`, { method: "DELETE", headers });
     return r.status;
   });
-  expect(blocked).toBe(403);
-  await page.getByRole("button", { name: "Stop viewing" }).click();
-  await expect(page.getByText("Viewing as")).toBeHidden();
+  expect(saved).toBeLessThan(300);
+  await page.getByRole("button", { name: "Back to my account" }).click();
+  await expect(page.getByText("Acting as")).toBeHidden();
 
   // Delete a task, then restore it from Activity.
   const title = `Restore me ${Date.now()}`;
@@ -58,10 +61,10 @@ test("switch between user types without signing out", async ({ page }) => {
   await expect(types.getByRole("button", { name: "Chief Scribe" })).toBeEnabled();
   await types.getByRole("button", { name: "Scribe", exact: true }).click();
 
-  // The scribe portal, read-only, with the switcher in the bar.
-  await expect(page.getByText("Viewing as")).toBeVisible();
+  // The scribe portal, as Sam, with the switcher in the bar.
+  await expect(page.getByText("Acting as")).toBeVisible();
   await expect(page.getByRole("heading", { name: "My schedule" })).toBeVisible();
-  const bar = page.getByRole("status").filter({ hasText: "Viewing as" });
+  const bar = page.getByRole("status").filter({ hasText: "Acting as" });
   await expect(bar.getByRole("button", { name: "Scribe", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expectAccessible(page);
 
@@ -70,6 +73,6 @@ test("switch between user types without signing out", async ({ page }) => {
   await expect(bar.getByText("Demo Chief Scribe")).toBeVisible();
   await expect(bar.getByRole("button", { name: "Chief Scribe" })).toHaveAttribute("aria-pressed", "true");
 
-  await bar.getByRole("button", { name: "Stop viewing" }).click();
-  await expect(page.getByText("Viewing as")).toBeHidden();
+  await bar.getByRole("button", { name: "Back to my account" }).click();
+  await expect(page.getByText("Acting as")).toBeHidden();
 });

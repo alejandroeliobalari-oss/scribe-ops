@@ -45,7 +45,6 @@ export const managerAiRoutes = new Hono<AppEnv>()
   .put("/start-page", requireManager(), async (c) => {
     const { startPage } = z.object({ startPage: StartPage }).parse(await c.req.json());
     const u = c.var.user;
-    if (u.viewAsBy) return c.json({ error: "read_only" }, 403);
     await db(c.env.DB)
       .update(schema.users)
       .set({ startPage })

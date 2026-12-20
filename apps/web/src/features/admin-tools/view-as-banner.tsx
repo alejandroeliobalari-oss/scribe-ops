@@ -1,4 +1,4 @@
-/** View as (ADM5): a bar across the top while a senior manager looks at Roster as someone else, with the user type switcher. */
+/** View as (ADM5): a bar across the top while a senior manager acts as someone else, with the user type switcher. */
 import { useEffect, useRef } from "react";
 import { Eye } from "lucide-react";
 import { ROLE_LABELS } from "@scribe-ops/shared";
@@ -30,15 +30,15 @@ export function ViewAsBanner() {
         <span className="flex min-w-0 items-center gap-inner">
           <Eye className="size-4 shrink-0" aria-hidden />
           <span>
-            Viewing as <strong>{me.name}</strong>
-            <span className="hidden sm:inline"> ({ROLE_LABELS[me.role]}). Read-only: changes are blocked.</span>
-            <span className="sm:hidden">. Read-only.</span>
+            Acting as <strong>{me.name}</strong>
+            <span className="hidden sm:inline"> ({ROLE_LABELS[me.role]}). Changes save as them.</span>
+            
           </span>
         </span>
         <div className="flex w-full items-center justify-center gap-inner sm:w-auto">
           <UserTypeSwitcher role={me.role} userId={me.userId} className="min-w-0 flex-1 flex-nowrap sm:flex-none sm:flex-wrap" />
           <Button size="sm" variant="outline" className="shrink-0" onClick={stopViewAs}>
-            Stop viewing
+            Back to my account
           </Button>
         </div>
       </div>

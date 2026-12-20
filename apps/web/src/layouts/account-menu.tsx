@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { Bell, ChevronRight, Download, Eye, Keyboard, LayoutGrid, LogOut, Mail, Map as MapIcon, MessageSquareWarning, Monitor, Moon, Sun, UserRound } from "lucide-react";
-import { ROLE_LABELS, seesAllDivisions } from "@scribe-ops/shared";
+import { ROLE_LABELS } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -16,7 +16,6 @@ import { useToast } from "@/components/toast";
 import { useStartPage } from "@/features/manager-ai/api";
 import { useMe } from "@/lib/auth";
 import { useDensity } from "@/lib/density";
-import { useFlag } from "@/lib/flags";
 import { useSignOut } from "@/lib/sign-out";
 import { canInstall, isInstalled, onInstallChange, promptInstall } from "@/lib/sw-register";
 import { useTheme, type ThemeChoice } from "@/lib/theme";
@@ -90,7 +89,8 @@ export function AccountMenu({ open, onOpenChange }: { open: boolean; onOpenChang
   const [density, setDensity] = useDensity();
   const start = useStartChoice();
   const saveStart = useStartPage();
-  const viewAs = useFlag("view_as") && seesAllDivisions(me.role);
+  // User type switcher: local and staging only (the API says where), never on the live site.
+  const viewAs = !!me.userSwitcher;
   const google = useEmailStatus();
   const googleMissing = me.permissions.includes("settings") && !!google.data && (!google.data.google || google.data.google.missingScopes.length > 0);
   const [installable, setInstallable] = useState(() => canInstall() && !isInstalled());

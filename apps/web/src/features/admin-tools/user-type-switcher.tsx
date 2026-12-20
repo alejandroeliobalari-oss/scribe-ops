@@ -1,8 +1,8 @@
 /**
  * User type switcher (built on View as, ADM5): a Senior Chief Scribe or Senior Account Manager jumps
- * between the user types to see each one's version of Roster without signing out. Picking a type
+ * between the user types to use each one's version of Roster without signing out. Picking a type
  * views as the person last picked for it (else the first by name); a second list picks someone
- * else of that type. Still read-only, still logged, still this tab only (docs/adr/0021).
+ * else of that type. Changes save as that person; the Activity Log names you too. This tab only (docs/adr/0021).
  *
  * Checked first (standing rule): React Bits Pro has no switcher part, only whole demo screens
  * (app-shell-11 "environment switcher and banner", navbar-3 "workspace switcher"), so this uses the

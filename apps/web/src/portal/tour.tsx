@@ -48,7 +48,7 @@ export function showTour(): void {
 export function PortalTour() {
   const t = useT();
   const [open, setOpen] = useState(() => {
-    // Viewing as a scribe (user type switcher) is a preview: their first-visit tour stays closed.
+    // Acting as a scribe (user type switcher): their first-visit tour stays closed.
     if (viewingAs()) return false;
     try {
       return !localStorage.getItem(KEY);

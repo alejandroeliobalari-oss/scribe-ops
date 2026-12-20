@@ -17,7 +17,7 @@ import { Link, useLocation, useNavigate } from "react-router";
 import {
   ArrowRight, Building2, CalendarDays, CalendarPlus, CheckSquare, Clock, Eye, Hash, Megaphone, MessageCircle, MessagesSquare, TextSearch, MessageCircleQuestion, MessageSquareWarning, Moon, Pin, PinOff, Plus, Search, Settings, Stethoscope, Sun, UserRoundCog, Users, type LucideIcon,
 } from "lucide-react";
-import { dateFormat, matchRank, normalizeSearch, seesAllDivisions, type AskAnswer, type SearchHit, type SearchKind } from "@scribe-ops/shared";
+import { dateFormat, matchRank, normalizeSearch, type AskAnswer, type SearchHit, type SearchKind } from "@scribe-ops/shared";
 import { Dialog, isDialogOpen } from "@/components/ui/dialog";
 import { useToast } from "@/components/toast";
 import { useAsk, useMentionable } from "@/features/manager-ai/api";
@@ -144,7 +144,7 @@ export function CommandPalette({
   const location = useLocation();
   const toast = useToast();
   const prefs = useNavPrefs();
-  const viewAsOn = useFlag("view_as") && seesAllDivisions(me.role);
+  const viewAsOn = !!me.userSwitcher;
   const coverOn = useFlag("cover_when_away");
   const [q, setQ] = useState("");
   const [mode, setMode] = useState<"main" | "view-as">("main");

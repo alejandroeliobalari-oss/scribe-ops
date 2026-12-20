@@ -32,7 +32,7 @@ export const FEATURE_FLAGS = [
   { key: "briefing_email", label: "Monday briefing", description: "A short Monday email to each manager: gaps, departures, overtime risks and pending requests.", defaultOn: false, audience: "managers" },
   { key: "leadership_report", label: "Monthly leadership report", description: "A monthly summary email to leadership on the 1st (recipients in Settings > Reports).", defaultOn: false, audience: "managers", orgOnly: true },
   { key: "admin_search", label: "Search and command palette", description: "Find any scribe, provider, site, shift or task from one box, and press Cmd-K (Ctrl-K) to jump anywhere.", defaultOn: false, audience: "managers" },
-  { key: "view_as", label: "View as", description: "Senior managers can see Roster exactly as a scribe or chief sees it, read-only, to support them.", defaultOn: false, audience: "managers", orgOnly: true },
+  { key: "view_as", label: "View as", description: "Senior managers can use Roster exactly as a scribe, chief or client would, to try each user type out.", defaultOn: false, audience: "managers", orgOnly: true },
   { key: "cover_when_away", label: "Cover when away", description: "Hand your notifications and divisions to another manager for the dates you're off.", defaultOn: false, audience: "managers" },
   { key: "division_settings", label: "Per-division settings", description: "Overtime limits and the WhatsApp group for Announcements can differ by division.", defaultOn: false, audience: "managers", orgOnly: true },
   { key: "restore_deleted", label: "Restore deleted records", description: "Deleted shifts, providers and tasks can be brought back from Activity for 90 days.", defaultOn: false, audience: "managers", orgOnly: true },

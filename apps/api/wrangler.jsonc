@@ -21,7 +21,10 @@
     "API_URL": "http://localhost:8787",
     "ALLOWED_EMAIL_DOMAIN": "scribeamerica.com",
     "FIRST_ADMIN_EMAIL": "",
-    "GOOGLE_CLIENT_ID": ""
+    "GOOGLE_CLIENT_ID": "",
+    // User type switcher (docs/adr/0021): act as any user type without signing out. Local and
+    // staging only; the live site never sets it, so there the switcher doesn't exist at all.
+    "USER_SWITCHER": "1"
   },
   // Secrets (wrangler secret put / .dev.vars): GOOGLE_CLIENT_SECRET, TOKEN_ENCRYPTION_KEY
 
@@ -55,7 +58,7 @@
       }
       // Set with `wrangler secret put <NAME> --env production`:
       // GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, TOKEN_ENCRYPTION_KEY, FIRST_ADMIN_EMAIL, FEEDBACK_INTAKE_SECRET
-      // (the same value as roster-hq's). Never set DEV_LOGIN.
+      // (the same value as roster-hq's). Never set DEV_LOGIN or USER_SWITCHER.
     },
 
     // Staging (PLA2, docs/runbooks/staging.md): a second Worker and database to try a change on
@@ -82,7 +85,8 @@
       "vars": {
         "APP_URL": "https://roster-staging.alejandro6032.workers.dev",
         "API_URL": "https://roster-staging.alejandro6032.workers.dev",
-        "ALLOWED_EMAIL_DOMAIN": "scribeamerica.com"
+        "ALLOWED_EMAIL_DOMAIN": "scribeamerica.com",
+        "USER_SWITCHER": "1"
       }
       // Set with `wrangler secret put <NAME> --env staging` (use a NEW TOKEN_ENCRYPTION_KEY, not live's):
       // GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, TOKEN_ENCRYPTION_KEY, FIRST_ADMIN_EMAIL. Never set DEV_LOGIN.

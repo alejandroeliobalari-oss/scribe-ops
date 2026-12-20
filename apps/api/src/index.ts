@@ -160,7 +160,7 @@ app.get("/live", requireUser(), async (c) => {
   const headers = new Headers(c.req.raw.headers);
   for (const h of [LIVE_USER, LIVE_NAME, LIVE_CHANNELS]) headers.delete(h);
   let channels: string[] = [];
-  if (!u.viewAsBy) {
+  {
     channels = await liveChannelIds(db(c.env.DB), u).catch(() => []);
     headers.set(LIVE_USER, u.userId);
     headers.set(LIVE_NAME, encodeURIComponent(u.name).slice(0, 240));

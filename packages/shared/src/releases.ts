@@ -14,14 +14,6 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
-    id: "2026-12-20.1",
-    title: "Switch between user types",
-    items: [
-      { for: "managers", text: "Senior Chief Scribes and Senior Account Managers can see Roster as each user type without signing out: open your account menu and pick one under See Roster as (Senior Account Manager, Senior Chief, Chief Scribe, Scribe, Client or Provider team)." },
-      { for: "managers", text: "While you look, the bar at the top switches type in one click, or picks someone else of the same type. It stays read-only; Stop viewing takes you back." },
-    ],
-  },
-  {
     id: "2026-12-19.96",
     title: "A shorter menu",
     items: [

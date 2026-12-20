@@ -121,21 +121,23 @@ export async function loadUser(c: Context<AppEnv>): Promise<SessionUser | null> 
     await d.update(schema.sessions).set({ lastSeenAt: now }).where(eq(schema.sessions.id, sessionId));
   }
   const viewAs = c.req.header(VIEW_AS_HEADER);
-  if (viewAs && viewAs !== result.userId) return viewAsUser(c, result, viewAs);
+  // Off on the live site: the header is ignored and the request is the signed-in person's.
+  if (viewAs && viewAs !== result.userId && userSwitcherOn(c.env)) return viewAsUser(c, result, viewAs);
   return result;
 }
 
 /**
- * View as (ADM5, workstream 8): a senior manager sees Roster exactly as another user does. Only
- * reads are allowed while viewing; any write answers 403 read_only. Starting is logged in the
- * Activity Log by POST /api/admin-tools/view-as/:userId.
+ * View as (ADM5, workstream 8): a senior manager uses Roster exactly as another user does, to try
+ * each user type out (user type switcher, 2026-12-20). Writes are allowed and save as that user;
+ * the Activity Log names the real person too (actorOf). Starting is logged by
+ * POST /api/admin-tools/view-as/:userId.
  */
+/** The user type switcher (View as) exists only where USER_SWITCHER=1: local and staging, never live. */
+export const userSwitcherOn = (env: AppEnv["Bindings"]): boolean => env.USER_SWITCHER === "1";
+
 async function viewAsUser(c: Context<AppEnv>, real: SessionUser, targetId: string): Promise<SessionUser> {
   if (!seesAllDivisions(real.role)) {
     throw new HTTPException(403, { res: Response.json({ error: "forbidden" }, { status: 403 }) });
-  }
-  if (c.req.method !== "GET" && c.req.method !== "HEAD") {
-    throw new HTTPException(403, { res: Response.json({ error: "read_only", message: "You're viewing as someone else. Stop viewing to make changes." }, { status: 403 }) });
   }
   const target = await sessionUserFor(c, real.orgId, targetId);
   if (!target) throw new HTTPException(404, { res: Response.json({ error: "not_found" }, { status: 404 }) });

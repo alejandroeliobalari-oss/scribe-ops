@@ -20,7 +20,7 @@ export function lastViewedByType(): Record<string, string> {
   }
 }
 
-/** Logs the start in the Activity Log, then reloads the app as that user (read-only, this tab only). */
+/** Logs the start in the Activity Log, then reloads the app as that user (this tab only). */
 export async function startViewAs(userId: string, role?: string) {
   await api(`/api/admin-tools/view-as/${encodeURIComponent(userId)}`, { method: "POST", asMe: true });
   sessionStorage.setItem(VIEW_AS_KEY, userId);
