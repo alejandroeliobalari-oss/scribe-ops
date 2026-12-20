@@ -78,8 +78,12 @@ out.push(insert("weekly_patterns", {
 }));
 
 // A few concrete Shifts so screens have something to show before the generator exists.
+// Today's shifts run 13:00 to 22:00 UTC. Seeded late in the UTC day (the e2e suite takes about
+// 35 minutes), they would end mid-run and Sam would have no upcoming shift, Pick up no open shift
+// and Coverage no gap. So from 21:00 UTC, "today" for these shifts is tomorrow.
+const DAY_ZERO = Date.now() + (new Date().getUTCHours() >= 21 ? 86400000 : 0);
 const day = (offset: number, hh: string) => {
-  const d = new Date(Date.now() + offset * 86400000);
+  const d = new Date(DAY_ZERO + offset * 86400000);
   return `${d.toISOString().slice(0, 10)}T${hh}:00:00.000Z`;
 };
 [

@@ -3,9 +3,9 @@
  * print. Senior roles pick a chief; a chief sees their own. The summary is worded by AI from the
  * numbers below it, never more.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { Check, ClipboardList, Heart, Printer, Sparkles } from "lucide-react";
+import { Check, CheckCircle2, ClipboardList, Heart, Printer, Sparkles } from "lucide-react";
 import { formatGoalValue, type CheckInPack } from "@scribe-ops/shared";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { NoPatientInfo } from "@/components/no-patient-info";
@@ -90,6 +90,64 @@ export function PackView({ pack }: { pack: CheckInPack }) {
   const n = pack.numbers;
   const p = pack.previous;
   const waiting = pack.approvalsWaiting.reduce((s, a) => s + a.count, 0);
+  const clear: string[] = [];
+  const sections: ReactNode[] = [];
+  if (pack.approvalsWaiting.length)
+    sections.push(
+      <Section key="approvals" title={`Approvals waiting${waiting ? ` (${waiting})` : ""}`}>
+        <ul className="divide-y">
+          {pack.approvalsWaiting.map((a) => (
+            <li key={a.key} className="flex justify-between py-1.5">
+              <span>{a.label}</span>
+              <span className="tabular-nums">{a.count}</span>
+            </li>
+          ))}
+        </ul>
+      </Section>,
+    );
+  else clear.push("no approvals waiting");
+  if (pack.overdueTasks.length)
+    sections.push(
+      <Section key="overdue" title={`Overdue tasks (${pack.overdueTasks.length})`}>
+        <ul className="divide-y">
+          {pack.overdueTasks.map((t) => (
+            <li key={t.id} className="flex justify-between gap-stack py-1.5">
+              <Link to={`/tasks?task=${t.id}`} className="text-link min-w-0 hover:underline">
+                {t.title}
+              </Link>
+              <span className="text-muted-foreground shrink-0 text-xs tabular-nums">Due {formatDate(t.dueDate)}</span>
+            </li>
+          ))}
+        </ul>
+      </Section>,
+    );
+  else clear.push("no overdue tasks");
+  if (pack.goals.length)
+    sections.push(
+      <Section key="goals" title="Division goals">
+        <GoalsList goals={pack.goals} />
+      </Section>,
+    );
+  else clear.push("no division goals set (add them on the Goals tab)");
+  if (pack.wins.length)
+    sections.push(
+      <Section key="wins" title="Wins">
+        <ul className="divide-y" aria-label="Thank-yous this week">
+          {pack.wins.map((w, i) => (
+            <li key={i} className="py-1.5">
+              <span className="inline-flex items-center gap-1 font-medium">
+                <Heart className="text-brand size-3.5" aria-hidden /> {w.scribeName}
+              </span>
+              <span className="text-muted-foreground block text-xs">
+                “{w.message}”, from {w.from}
+                {w.peer ? " (a colleague)" : ""}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Section>,
+    );
+  else clear.push("no thank-yous this week");
   return (
     <article className="space-y-group" aria-labelledby="pack-title">
       <header className="flex flex-wrap items-start justify-between gap-stack">
@@ -124,60 +182,16 @@ export function PackView({ pack }: { pack: CheckInPack }) {
         <Stat label="Late corrections" value={pack.lateCorrections} hint="Time card corrections after the cutoff" change={change(n.lateCorrections, p.lateCorrections, false, (x) => String(x))} />
       </div>
 
-      <div className="grid items-start gap-group md:grid-cols-2 print:grid-cols-2">
-        <Section title={`Approvals waiting${waiting ? ` (${waiting})` : ""}`}>
-          {pack.approvalsWaiting.length ? (
-            <ul className="divide-y">
-              {pack.approvalsWaiting.map((a) => (
-                <li key={a.key} className="flex justify-between py-1.5">
-                  <span>{a.label}</span>
-                  <span className="tabular-nums">{a.count}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-muted-foreground">Nothing waiting.</p>
-          )}
-        </Section>
-        <Section title={`Overdue tasks${pack.overdueTasks.length ? ` (${pack.overdueTasks.length})` : ""}`}>
-          {pack.overdueTasks.length ? (
-            <ul className="divide-y">
-              {pack.overdueTasks.map((t) => (
-                <li key={t.id} className="flex justify-between gap-stack py-1.5">
-                  <Link to={`/tasks?task=${t.id}`} className="text-link min-w-0 hover:underline">
-                    {t.title}
-                  </Link>
-                  <span className="text-muted-foreground shrink-0 text-xs tabular-nums">Due {formatDate(t.dueDate)}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-muted-foreground">None overdue.</p>
-          )}
-        </Section>
-        <Section title="Division goals">
-          {pack.goals.length ? <GoalsList goals={pack.goals} /> : <p className="text-muted-foreground">No goals set. Add them on the Goals tab.</p>}
-        </Section>
-        <Section title="Wins">
-          {pack.wins.length ? (
-            <ul className="divide-y" aria-label="Thank-yous this week">
-              {pack.wins.map((w, i) => (
-                <li key={i} className="py-1.5">
-                  <span className="inline-flex items-center gap-1 font-medium">
-                    <Heart className="text-brand size-3.5" aria-hidden /> {w.scribeName}
-                  </span>
-                  <span className="text-muted-foreground block text-xs">
-                    “{w.message}”, from {w.from}
-                    {w.peer ? " (a colleague)" : ""}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-muted-foreground">No thank-yous this week.</p>
-          )}
-        </Section>
-      </div>
+      {/* References review D2: only sections with something in them get a card; the rest share one "All clear" line (like Today). */}
+      {clear.length > 0 && (
+        <p className="text-muted-foreground flex items-start gap-2 text-sm">
+          <CheckCircle2 className="text-success mt-0.5 size-4 shrink-0" aria-hidden />
+          <span>
+            <span className="text-foreground font-medium">All clear:</span> {clear.join(", ")}.
+          </span>
+        </p>
+      )}
+      {sections.length > 0 && <div className="grid items-start gap-group md:grid-cols-2 print:grid-cols-2">{sections}</div>}
       <Topics pack={pack} />
     </article>
   );

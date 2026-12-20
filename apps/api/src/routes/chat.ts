@@ -25,6 +25,7 @@
  *   PUT    /messages/:id/thread/follow   { following }
  *   GET    /threads                      threads I follow, newest reply first, with unread counts
  *   GET    /mentions                     chat messages that @mentioned me
+ *   GET    /search?q=                    messages in chats I can open: words, "phrases", in:#chat, from:@person (docs/adr/0062)
  *   GET    /people?q=                    who I can message directly
  *   POST   /direct                       { userId } -> the direct channel with them
  *
@@ -61,6 +62,7 @@ import { setActivity } from "../activity/middleware";
 import { assertNoPatientInfo } from "../notifications/guard";
 import { recordMentions } from "../manager-ai/mentions";
 import type { AppEnv } from "../env";
+import { searchChat } from "../chat/search";
 import { clientScopeOf } from "../clients/wall";
 import {
   channelFor,
@@ -433,6 +435,10 @@ export const chatRoutes = new Hono<AppEnv>()
     const u = c.var.user;
     const d = db(c.env.DB);
     return c.json(await chatMentions(d, u, await readableNames(d, u)));
+  })
+  .get("/search", async (c) => {
+    const q = (c.req.query("q") ?? "").trim().slice(0, 200);
+    return c.json(await searchChat(db(c.env.DB), c.env.DB, c.var.user, q));
   })
   .get("/people", async (c) => c.json(await people(db(c.env.DB), c.var.user, (c.req.query("q") ?? "").trim().slice(0, 40))))
   .post("/direct", async (c) => {

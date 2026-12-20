@@ -166,7 +166,7 @@ export function Message({
                   className={cn(
                     "rounded-sheet px-3 py-1.5 text-sm",
                     mine ? "bg-primary text-primary-foreground rounded-br-md" : "bg-muted rounded-bl-md",
-                    pending?.state === "sending" && "opacity-70",
+                    // Sending: the "Sending…" line below marks it (dimming the teal bubble dropped its text under 4.5:1).
                     pending?.state === "failed" && "ring-destructive/60 ring-2",
                     m.pinnedAt && "ring-warning/60 ring-2",
                   )}

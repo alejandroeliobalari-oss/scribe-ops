@@ -8,7 +8,8 @@ import { PROVIDER_SHIFT_STATE_LABELS, type ProviderSchedule, type ProviderShiftS
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Stat } from "@/components/ui/stat";
+import { Stat, statStrip } from "@/components/ui/stat";
+import { cn } from "@/lib/utils";
 import { StatusBadge, type Status } from "@/components/ui/status-badge";
 import { formatDate, formatDateRange, formatTimeRange } from "@/lib/format";
 import { useMySchedule } from "./api";
@@ -26,10 +27,10 @@ export function ScheduleView() {
   return (
     <div className="space-y-6" data-testid="provider-schedule">
       <div>
-        <h1 className="text-lg font-semibold">My schedule</h1>
+        <h1 className="sr-only">My schedule</h1>
         <p className="text-muted-foreground text-sm">{formatDateRange(s.from, s.to)}. Who is scribing each clinic day, and when your scribe is out.</p>
       </div>
-      <div className="grid grid-cols-3 gap-stack">
+      <div className={cn(statStrip, "grid-cols-3")}>
         <Stat label="Covered" value={count("covered")} hint="clinic days" />
         <Stat label="Finding a scribe" value={count("finding")} hint="clinic days" />
         <Stat label="Cancelled" value={count("cancelled")} hint="clinic days" />

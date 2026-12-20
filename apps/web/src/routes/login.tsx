@@ -83,11 +83,12 @@ export function LoginPage() {
   return (
     <main className="flex min-h-svh flex-col items-center justify-center p-6">
       <div className="w-full max-w-sm">
-        <BrandMark className="block text-center text-5xl" />
+        {/* L1: wordmark and tagline centered together over the card (Workable, Productboard). */}
+        <BrandMark className="flex justify-center text-5xl" />
         <p className="mt-2 text-center text-sm">Shifts, open shifts and scribes, in one place.</p>
 
         <div className="bg-card mt-8 space-y-4 rounded-sheet border p-6">
-          <h1 className="text-base font-semibold">Sign in</h1>
+          <h1 className="text-lg font-semibold">Sign in to Roster</h1>
           {error === "idle" ? (
             <p role="status" className="bg-muted flex gap-stack rounded-control p-3 text-sm">
               <Clock className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden />
@@ -123,7 +124,13 @@ export function LoginPage() {
             </ul>
           </details>
 
-          <div className="border-t pt-4">
+          {/* L1: Google is the main way in; the provider email link comes after an "or". */}
+          <div className="text-muted-foreground flex items-center gap-stack text-xs" aria-hidden>
+            <span className="h-px flex-1 bg-border" />
+            or
+            <span className="h-px flex-1 bg-border" />
+          </div>
+          <div>
             <EmailLinkForm />
           </div>
 
