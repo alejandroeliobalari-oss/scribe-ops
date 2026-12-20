@@ -73,7 +73,7 @@ function PickerInput({
   const empty = type === "time" ? "Pick a time" : "Pick a date";
   return (
     <span data-slot="picker-input" className={cn("relative grid w-full min-w-0", className)}>
-      {field("w-full [&:not(:focus):not(:disabled)]:text-transparent [&:not(:focus)]:selection:bg-transparent", {
+      {field("w-full min-w-0 pointer-coarse:[&::-webkit-calendar-picker-indicator]:hidden [&:not(:focus):not(:disabled)]:text-transparent [&:not(:focus)]:selection:bg-transparent", {
         onInput: (e) => {
           setTyped(e.currentTarget.value);
           props.onInput?.(e);

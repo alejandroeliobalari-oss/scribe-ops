@@ -49,6 +49,8 @@ import { useDocumentTitle } from "@/lib/use-document-title";
 import { fmtDay, fmtShiftWhen, useLocale, useT, type Locale } from "@/lib/i18n";
 import { portalError, useMySchedule, useMyTimeOff, usePortalActions, useTimeOffPreview, useTimeOffRules } from "./api";
 import { RangeCalendar } from "./range-calendar";
+import { StickyActions } from "@/components/ui/page-actions";
+import { cn } from "@/lib/utils";
 import { DraftRestore } from "@/components/ui/draft-restore";
 import { useFormDraft } from "@/lib/drafts";
 
@@ -210,6 +212,19 @@ function RequestForm({ schedule }: { schedule: PortalShift[] }) {
       <CardContent>
         <form onSubmit={submit} className="space-y-4">
           {formDraft.saved && <DraftRestore what="time off request" onRestore={restoreDraft} onDiscard={formDraft.discard} />}
+          {/* P3: the two dates sit above the calendar and fill as days are tapped (Remote, Gusto), one place to read them. */}
+          <div className="grid grid-cols-2 gap-stack">
+            <div className="space-y-1">
+              <Label htmlFor="to-start">{t("First day off")}</Label>
+              <Input id="to-start" type="date" min={today} value={start} onChange={(e) => setStart(e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="to-end">
+                {t("Last day off")} <span className="text-muted-foreground font-normal">{t("(optional)")}</span>
+              </Label>
+              <Input id="to-end" type="date" min={start || today} value={end} onChange={(e) => setEnd(e.target.value)} />
+            </div>
+          </div>
           <RangeCalendar
             start={start}
             end={end}
@@ -227,18 +242,6 @@ function RequestForm({ schedule }: { schedule: PortalShift[] }) {
               count as a call-out.
             </p>
           )}
-          <div className="grid gap-stack sm:grid-cols-2">
-            <div className="space-y-1">
-              <Label htmlFor="to-start">{t("First day off")}</Label>
-              <Input id="to-start" type="date" min={today} value={start} onChange={(e) => setStart(e.target.value)} />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="to-end">
-                {t("Last day off")} <span className="text-muted-foreground font-normal">{t("(optional)")}</span>
-              </Label>
-              <Input id="to-end" type="date" min={start || today} value={end} onChange={(e) => setEnd(e.target.value)} />
-            </div>
-          </div>
 
           {oneDay && (
             <div className="space-y-2">
@@ -415,9 +418,12 @@ function RequestForm({ schedule }: { schedule: PortalShift[] }) {
               <AlertDescription>{t(portalError(actions.timeOff.error) ?? "")}</AlertDescription>
             </Alert>
           )}
-          <Button type="submit" disabled={!start || (loa && !leave) || timesIncomplete || (!leave && !!preview.data?.blackout)} loading={actions.timeOff.isPending}>
-            {leave ? t("Send leave notice") : kind === "call_out" ? t("Call out") : t("Request time off")}
-          </Button>
+          {/* P3: once a day is picked, Send stays in reach on phones. */}
+          <StickyActions className={cn("justify-start", !start && "static mx-0 border-0 bg-transparent p-0 backdrop-blur-none")}>
+            <Button type="submit" disabled={!start || (loa && !leave) || timesIncomplete || (!leave && !!preview.data?.blackout)} loading={actions.timeOff.isPending}>
+              {leave ? t("Send leave notice") : kind === "call_out" ? t("Call out") : t("Request time off")}
+            </Button>
+          </StickyActions>
         </form>
       </CardContent>
     </Card>
