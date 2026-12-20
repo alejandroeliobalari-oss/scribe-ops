@@ -37,18 +37,20 @@ import { Textarea } from "@/components/ui/textarea";
 import { useCan, useMe } from "@/lib/auth";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { adminError, useExitSurveys, useHandoffNotes, usePortalAdminActions, usePortalDocuments, usePulseResults } from "@/features/scribe-portal/api";
+import { useWords } from "@/lib/words";
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 const monthLabel = (period: string) => new Date(`${period}-15T12:00:00Z`).toLocaleDateString(undefined, { month: "long", year: "numeric", timeZone: "UTC" });
 
 export function ScribePortalPage() {
-  useDocumentTitle("Scribe portal");
+  const w = useWords();
+  useDocumentTitle(`${w.Worker} portal`);
   const me = useMe();
   const senior = seesAllDivisions(me.role);
   const [tab, setTab] = useState("documents");
   return (
     <div className="space-y-4">
-      <PageHeader title="Scribe portal" description="Manage what scribes see in their app: documents, the tips they leave each other about providers, and how they're feeling." />
+      <PageHeader title={`${w.Worker} portal`} description={`Manage what ${w.workers} see in their app: documents, the tips they leave each other about ${w.providers}, and how they're feeling.`} />
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList aria-label="Scribe portal">
           <TabsTrigger value="documents">

@@ -41,6 +41,7 @@ import { AttendanceSettingsSection } from "@/features/attendance/settings-card";
 import { PeopleSettingsSection } from "@/features/talent/settings-card";
 import { TrainingStepsSettings } from "@/features/training-steps/settings-card";
 import { ShiftRulesSettings } from "@/features/shift-rules/settings-card";
+import { WordsSettings } from "@/features/words/settings-card";
 import { PortalSettingsCard } from "@/features/scribe-portal/settings-card";
 import { useSettingsHistory } from "@/features/admin-health/api";
 import { formatDateTime } from "@/features/directory/shared";
@@ -63,6 +64,7 @@ const RENDER: Record<string, () => React.ReactNode> = {
   ),
   structure: () => <StructureSettings />,
   roles: () => <RolesSettings />,
+  words: () => <WordsSettings />,
   schedule: () => (
     <>
       <ScheduleSettingsCard />

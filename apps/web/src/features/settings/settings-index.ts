@@ -54,6 +54,14 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
     terms: ["Manager roles", "Add role", "Add a role", "Edit role", "Permissions", "How far it reaches", "Every group", "Only the groups they're assigned", "Start from", "What it's for", "Back to default", "Delete role", "Custom role", "Built-in", "Top access", "Daily work", "Directory and settings", "Team and access"],
   },
   {
+    id: "words",
+    label: "Words",
+    description: "What you call the people you schedule, where they work and who they work with, and the starter kit for your kind of work.",
+    perm: "settings",
+    areas: ["words"],
+    terms: ["Words", "Your words", "Starter kit", "Medical scribes", "Medical assistants", "Terminology", "Labels", "Rename scribes", "Rename sites", "What we call", "One", "More than one", "Levels", "Manager roles"],
+  },
+  {
     id: "schedule",
     label: "Schedule",
     description: "Overtime limits, how far ahead scribes see shifts, and travel time between sites.",

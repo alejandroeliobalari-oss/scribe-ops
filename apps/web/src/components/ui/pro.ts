@@ -118,3 +118,10 @@ export const rowsRuled = pro.rowsRuled;
 export const itemContent = pro.itemContent;
 export const itemTitle = pro.itemTitle;
 export const itemDescription = pro.itemDescription;
+
+// Option tiles (Settings > Words, the starter kits, docs/adr/0066): onboarding-4's use-case picker,
+// a framed tile per choice with a radio in the corner. Selected uses Roster's selected-pill (tint,
+// outlined all round; docs/design/foundations.md) instead of Pro's grey fill.
+export const radio = strip(pro.radio);
+export const optionTile = pro.frame;
+export const optionTileHover = pro.hoverFill;

@@ -45,6 +45,7 @@ export const AREAS: Area[] = [
   { area: "assistant", label: "Assistant", table: t.assistantSettings as never, paths: [/^\/api\/assistant\/settings$/], keys: [], ignore: ["inboxCursor", "lastInboxRunAt", "lastInboxError", "updatedAt"], live: "suggestion" },
   { area: "chief_ops", label: "Chief daily operations", table: t.chiefOpsSettings as never, paths: [/^\/api\/chief-ops\/settings$/], keys: [], ignore: [], live: "coverage" },
   { area: "tunables", label: "Settings values", table: t.orgTunables as never, paths: [/^\/api\/tunables$/], keys: ["key"], ignore: [], live: "schedule_settings" },
+  { area: "words", label: "Words", table: t.orgWords as never, paths: [/^\/api\/words$/], keys: ["key"], ignore: [], live: "words" },
   { area: "division", label: "Division settings", table: t.divisionSettings as never, paths: [/^\/api\/admin-tools\/division-settings\/(?<divisionId>[^/]+)$/], keys: ["divisionId"], ignore: ["updatedAt"], live: "division" },
 ];
 

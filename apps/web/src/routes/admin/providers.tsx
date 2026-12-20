@@ -44,10 +44,12 @@ import { useCan } from "@/lib/auth";
 import { SuggestChangeButton } from "@/features/team/change-request";
 import { useDivisions } from "@/features/team/team-settings";
 import { Peek } from "@/features/ease/peek-card";
+import { useWords } from "@/lib/words";
 
 type Selection = { mode: "new" } | { mode: "edit"; id: string } | null;
 
 export function ProvidersPage() {
+  const w = useWords();
   const canEdit = useCan("edit_directory");
   const divisions = useDivisions();
   const divisionName = useMemo(() => new Map((divisions.data ?? []).map((d) => [d.id, d.name])), [divisions.data]);
@@ -195,17 +197,17 @@ export function ProvidersPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Providers"
+        title={w.Providers}
         description={
           canEdit
-            ? "Keep each clinician's details, scribes and preference documents up to date."
-            : "Find clinicians at your sites and their preference documents. If something changes, open the provider and suggest a change."
+            ? `Keep each clinician's details, ${w.workers} and preference documents up to date.`
+            : `Find clinicians at your ${w.places} and their preference documents. If something changes, open the ${w.provider} and suggest a change.`
         }
         actions={
           <div className="flex flex-wrap gap-stack">
             <ExportColumnsButton
               page="providers"
-              title="Providers"
+              title={w.Providers}
               rows={rows}
               columns={[
                 { id: "name", label: "Name", value: (p) => p.name },

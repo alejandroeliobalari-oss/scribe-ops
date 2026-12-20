@@ -28,9 +28,11 @@ import { SuggestChangeButton } from "@/features/team/change-request";
 import { SiteInfoFields, siteInfoForm, siteInfoPayload } from "@/features/sites/site-info-fields";
 import { SiteChecklistCard } from "@/features/client-reports/site-checklist";
 import { Peek } from "@/features/ease/peek-card";
+import { useWords } from "@/lib/words";
 
 
 export function SitesPage() {
+  const w = useWords();
   const sites = useQuery({ queryKey: liveKey("site"), queryFn: () => get<Site[]>("/api/sites") });
   const providers = useQuery({ queryKey: liveKey("provider"), queryFn: () => get<DirectoryProvider[]>("/api/directory/providers") });
   const scribes = useQuery({ queryKey: liveKey("scribe"), queryFn: () => get<DirectoryScribe[]>("/api/directory/scribes") });
@@ -61,11 +63,11 @@ export function SitesPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Sites"
+        title={w.Places}
         description={
           canEdit
-            ? "Keep each clinic's address, time zone and contacts up to date. Every division shares them."
-            : "Find the clinics where shifts happen. To change one, suggest a change and the Senior Chief Scribe gets a task."
+            ? `Keep each ${w.place}'s address, time zone and contacts up to date. Every ${w.division} shares them.`
+            : `Find the ${w.places} where shifts happen. To change one, suggest a change and the ${w.words.roles.senior_chief} gets a task.`
         }
         actions={
           <div className="flex gap-stack">

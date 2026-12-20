@@ -8,6 +8,8 @@ export const LIVE_ENTITIES = [
   "training_path",
   /** Settings > Shift rules: the org's rule versions (docs/adr/0064). */
   "shift_rules",
+  /** Settings > Words (docs/adr/0066): every client refetches /api/me, which carries the words. */
+  "words",
   "site",
   "provider",
   "scribe",
