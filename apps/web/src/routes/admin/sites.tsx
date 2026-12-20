@@ -17,6 +17,9 @@ import { PageHeader } from "@/components/placeholder-page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Field } from "@/components/ui/field";
+import { Fab } from "@/components/ui/page-actions";
 import { Skeleton } from "@/components/ui/skeleton";
 import { del, get, patch, post } from "@/lib/api";
 import { liveKey } from "@/lib/live";
@@ -39,20 +42,13 @@ export function SitesPage() {
   const notInSheet = useSheetFlags("sites");
   const canEdit = useCan("edit_directory");
 
-  const [name, setName] = useState("");
+  const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   // Links from Search and the Data health check open a Site with ?id=.
   useUrlSelection((id) => setEditing(id));
   // No onSuccess refetch needed: the live event from the API invalidates liveKey("site").
   const toast = useToast();
   const confirm = useConfirm();
-  const create = useMutation({
-    mutationFn: (n: string) => post<Site>("/api/sites", { name: n }),
-    onSuccess: (s) => {
-      setName("");
-      toast(`${s.name} added. Set its address and time zone with the pencil.`);
-    },
-  });
   const remove = useMutation({ mutationFn: (id: string) => del(`/api/sites/${id}`), onSuccess: () => toast("Site deleted.") });
 
   const counts = (siteId: string) => ({
@@ -73,22 +69,17 @@ export function SitesPage() {
           <div className="flex gap-stack">
             <ExportButton dataset="sites" />
             {!canEdit && <SuggestChangeButton target={{ about: "other" }} />}
+            {/* F2: adding a site works like every other list, a button top right (a round + on phones). */}
+            {canEdit && (
+              <Button className="max-md:hidden" onClick={() => setAdding(true)}>
+                <Plus /> Add site
+              </Button>
+            )}
           </div>
         }
       />
-      {canEdit && <form
-        className="flex flex-wrap gap-stack"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (name.trim()) create.mutate(name.trim());
-        }}
-      >
-        <Input aria-label="New site name" placeholder="New site name, e.g. North Clinic" value={name} onChange={(e) => setName(e.target.value)} className="min-w-0 flex-1 basis-56 sm:max-w-xs" />
-        <Button type="submit" disabled={!name.trim()} loading={create.isPending}>
-          <Plus /> Add site
-        </Button>
-      </form>}
-      {create.isError && <p role="alert" className="text-destructive text-sm">{errorMessage(create.error)}</p>}
+      {canEdit && <AddSiteDialog open={adding} onOpenChange={setAdding} />}
+      {canEdit && <Fab label="Add site" onClick={() => setAdding(true)} />}
       {/* New site checklist (round two WS6, docs/adr/0030). */}
       <SiteChecklistCard />
       {remove.isError && <p role="alert" className="text-destructive text-sm">That site still has shifts or regular schedules, so it can't be deleted. Move or delete those first.</p>}
@@ -97,7 +88,7 @@ export function SitesPage() {
           {sites.isPending && <Skeleton className="m-4 h-6" />}
           {sites.isError && <QueryError message="Couldn't load sites." onRetry={() => sites.refetch()} />}
           {sites.data?.length === 0 && (
-            <EmptyState icon={Building2} title="No sites yet">Add the first clinic or hospital above. Shifts, providers and site training all hang off a site.</EmptyState>
+            <EmptyState icon={Building2} title="No sites yet">Add the first clinic or hospital with Add site. Shifts, providers and site training all hang off a site.</EmptyState>
           )}
           {sites.data?.map((s) =>
             editing === s.id ? (
@@ -144,6 +135,58 @@ export function SitesPage() {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+/** F2: name, address and time zone in one step, so a new site doesn't need a second visit to the pencil. */
+function AddSiteDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const blank = { name: "", address: "", timezone: "America/New_York" };
+  const [form, setForm] = useState(blank);
+  const toast = useToast();
+  const create = useMutation({
+    mutationFn: () => post<Site>("/api/sites", { name: form.name.trim(), address: form.address.trim() || undefined, timezone: form.timezone }),
+    onSuccess: (s) => {
+      toast(`${s.name} added.`);
+      setForm(blank);
+      onOpenChange(false);
+    },
+  });
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange} aria-label="Add site">
+      <form
+        className="grid gap-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (form.name.trim()) create.mutate();
+        }}
+      >
+        <DialogHeader>
+          <DialogTitle>Add site</DialogTitle>
+        </DialogHeader>
+        <DialogBody>
+          <Field label="Site name" hint="Example: North Clinic">
+            <Input autoFocus required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          </Field>
+          <Field label="Address" optional>
+            <Input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
+          </Field>
+          <Field label="Time zone">
+            <NativeSelect className="w-full" value={form.timezone} onChange={(e) => setForm({ ...form, timezone: e.target.value })}>
+              {tzOptions(form.timezone).map((tz) => (
+                <option key={tz} value={tz}>
+                  {tzLabel(tz)}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+          {create.isError && <p role="alert" className="text-destructive text-sm">{errorMessage(create.error)}</p>}
+        </DialogBody>
+        <DialogFooter>
+          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button type="submit" disabled={!form.name.trim()} loading={create.isPending}>Add site</Button>
+        </DialogFooter>
+      </form>
+    </Dialog>
   );
 }
 

@@ -78,8 +78,10 @@ test("chief scribes don't see the chief workload comparison", async ({ page }) =
 test("a new site gets a checklist", async ({ page }) => {
   await signIn(page, ADMIN);
   await page.goto("/sites");
-  await page.getByLabel("New site name").fill("Lakeside Clinic");
   await page.getByRole("button", { name: "Add site" }).click();
+  const add = page.getByRole("dialog", { name: "Add site" });
+  await add.getByLabel("Site name").fill("Lakeside Clinic");
+  await add.getByRole("button", { name: "Add site" }).click();
   const section = page.getByRole("region", { name: "Lakeside Clinic" });
   await expect(section.getByText("0 of 4 done")).toBeVisible();
   await section.getByRole("checkbox", { name: "Badges arranged for scribes" }).click();

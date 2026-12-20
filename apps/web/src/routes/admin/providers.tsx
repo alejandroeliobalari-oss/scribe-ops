@@ -303,6 +303,14 @@ export function ProvidersPage() {
               rowLabel={(p) => `Edit ${p.name}`}
               isRowSelected={(p) => selected?.id === p.id}
               defaultSort={{ id: "name", dir: "asc" }}
+              cardRow={{
+                avatar: (p) => <ScribeAvatar name={p.name.replace(/^dr\.?\s+/i, "")} photoUrl={null} size="sm" />,
+                title: (p) => <span className="truncate font-medium">{p.name}</span>,
+                line: (p) =>
+                  [p.specialty, p.divisionId ? divisionName.get(p.divisionId) : null, regulars.get(p.id)?.regular ? `Regular: ${regulars.get(p.id)!.regular}` : "No regular scribe"]
+                    .filter(Boolean)
+                    .join(" · "),
+              }}
               columns={columns}
             />
           </CardContent>
