@@ -3283,6 +3283,25 @@ export const orgTunables = sqliteTable(
   (t) => [primaryKey({ columns: [t.orgId, t.key] })],
 );
 
+// ---------------------------------------------------------------------------
+// Words (readiness WS6, docs/adr/0066, packages/shared/src/words.ts).
+
+/**
+ * The company's own words: "worker.one", "worker.many", "place.one", ... and "kit" (the starter kit
+ * last applied). Only changed words have a row; the rest are Roster's defaults (ScribeAmerica's).
+ */
+export const orgWords = sqliteTable(
+  "org_words",
+  {
+    orgId: text("org_id")
+      .notNull()
+      .references(() => orgs.id),
+    key: text("key").notNull(),
+    value: text("value").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.key] })],
+);
+
 // ---- Provider portal (docs/adr/0051) ----
 
 /** Which Providers a Provider login (role "provider") may see. A clinic team member can support several. */

@@ -60,6 +60,11 @@ export function useOrgZone(): string {
   return useMe().orgTimezone;
 }
 
+/** The signed-in user when inside the signed-in app, else null (sign-in page, public pages). */
+export function useMeMaybe(): Me | null {
+  return useContext(MeContext);
+}
+
 /** Whether the signed-in manager has a permission (packages/shared/src/access.ts). The API enforces it too. */
 export function useCan(permission: Permission): boolean {
   return useMe().permissions.includes(permission);

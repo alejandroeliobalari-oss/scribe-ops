@@ -48,6 +48,7 @@ import { useCanEditScribe, useChangeRequests } from "@/features/scribe-profiles/
 import { BulkBar } from "@/features/talent/bulk-bar";
 import { FloatBadge, useScribeCoverage } from "@/features/open-shifts/shift-tools";
 import { Peek } from "@/features/ease/peek-card";
+import { useWords } from "@/lib/words";
 
 type Quick = "probation" | "training" | "noLda" | "noPhone" | "leaving60" | "inactive";
 interface Filters {
@@ -67,6 +68,7 @@ const QUICK: { key: Quick; label: string }[] = [
 const NO_FILTERS: Filters = { division: "all", site: "", quick: [] };
 
 export function ScribesPage() {
+  const w = useWords();
   const scribes = useQuery({ queryKey: liveKey("scribe"), queryFn: () => get<DirectoryScribe[]>("/api/directory/scribes") });
   const sites = useSites();
   const notInSheet = useSheetFlags("scribes");
@@ -277,17 +279,17 @@ export function ScribesPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Scribes"
+        title={w.Workers}
         description={
           canAdd
-            ? "Find and edit scribes: contact details, last day available (LDA) and site training."
-            : "Edit the scribes in your divisions. For anyone else, make the edit and Roster sends it to their Chief Scribe."
+            ? `Find and edit ${w.workers}: contact details, last day available (LDA) and site training.`
+            : `Edit the ${w.workers} in your ${w.divisions}. For anyone else, make the edit and Roster sends it to their ${w.words.roles.chief_scribe}.`
         }
         actions={
           <div className="flex flex-wrap gap-stack">
             <ExportColumnsButton
               page="scribes"
-              title="Scribes"
+              title={w.Workers}
               rows={rows}
               columns={[
                 { id: "name", label: "Name", value: (s) => s.name },
@@ -308,11 +310,11 @@ export function ScribesPage() {
             {/* Critique R4: one way in to adding someone, with the two kinds of add as choices. */}
             {canAdd && (
               <Menu
-                label="Add scribe"
+                label={`Add ${w.worker}`}
                 triggerClassName="bg-primary text-primary-foreground hover:bg-primary-hover aria-expanded:bg-primary-hover border-transparent"
                 trigger={
                   <>
-                    <Plus className="size-4" aria-hidden /> Add scribe <ChevronDown className="size-4" aria-hidden />
+                    <Plus className="size-4" aria-hidden /> Add {w.worker} <ChevronDown className="size-4" aria-hidden />
                   </>
                 }
               >
@@ -394,7 +396,7 @@ export function ScribesPage() {
         <Card className="py-0">
           <CardContent className="px-0">
             <DataTable
-              label="Scribes"
+              label={w.Workers}
               rows={rows}
               getRowId={(s) => s.id}
               loading={scribes.isPending}

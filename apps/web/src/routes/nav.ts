@@ -3,7 +3,7 @@ import {
   Sun, ArrowLeftRight, BadgeCheck, BarChart3, Smartphone, MessageCircle, Clock, Building2, Radio, LifeBuoy, CalendarX, History, CalendarDays, CalendarClock, Mail, Settings, Stethoscope, Users, Megaphone, Inbox, CheckSquare, FileSpreadsheet,
   Hospital, Flag, type LucideIcon,
 } from "lucide-react";
-import type { FeatureFlagKey, Permission } from "@scribe-ops/shared";
+import { cap, type FeatureFlagKey, type Permission, type Words } from "@scribe-ops/shared";
 
 /** Counts the shell can show beside a page (NAV3), from the Today summary. */
 export type NavCount = "approvals" | "coverage" | "time_cards" | "change_requests" | "review";
@@ -140,11 +140,30 @@ export const ALWAYS_SHOWN = new Set(["today", "calendar", "coverage", "approvals
 export const LESS_USED_LABEL = "Less used";
 
 /**
+ * Menu names that are the company's words (docs/adr/0066): "Scribes" is "Medical assistants" for a
+ * company that calls its workers that. Ids and addresses never change.
+ */
+const WORDED: Record<string, (w: Words) => { label: string; short?: string }> = {
+  scribes: (w) => ({ label: cap(w.worker.many) }),
+  providers: (w) => ({ label: cap(w.provider.many) }),
+  sites: (w) => ({ label: cap(w.place.many) }),
+  clients: (w) => ({ label: cap(w.client.many) }),
+  "scribe-portal": (w) => ({ label: `${cap(w.worker.one)} portal`, short: "Portal" }),
+};
+
+/** A nav item (and its sections) with the company's words. Without words, as written. */
+export function withWords<T extends NavItem | undefined>(item: T, words?: Words): T {
+  if (!item || !words) return item;
+  const named = WORDED[item.id]?.(words);
+  return { ...item, ...named, ...(item.sections ? { sections: item.sections.map((x) => withWords(x, words)) } : {}) };
+}
+
+/**
  * The nav a manager with these permissions sees: pages they can't use are left out, and empty
  * entries and groups too. When an entry's own page is out but one of its sections is in, the first
  * section they can use leads the entry, under the entry's menu name.
  */
-export function navFor(permissions: readonly Permission[], flags: Partial<Record<string, boolean>> = {}): { groups: NavGroup[]; settings: NavItem | null } {
+export function navFor(permissions: readonly Permission[], flags: Partial<Record<string, boolean>> = {}, words?: Words): { groups: NavGroup[]; settings: NavItem | null } {
   const ok = (i: NavItem) => permissions.includes(i.permission ?? "schedule") && (!i.flag || flags[i.flag] !== false);
   const entry = (e: NavItem): NavItem | null => {
     const sections = (e.sections ?? []).filter(ok);
@@ -153,7 +172,7 @@ export function navFor(permissions: readonly Permission[], flags: Partial<Record
     if (!first) return null;
     return { ...first, menuLabel: e.menuLabel ?? e.label, menuShort: e.menuShort ?? e.short, icon: e.icon, sections: rest };
   };
-  const groups = ADMIN_NAV_GROUPS.map((g) => ({ ...g, items: g.items.map(entry).filter((i): i is NavItem => !!i) })).filter((g) => g.items.length);
+  const groups = ADMIN_NAV_GROUPS.map((g) => ({ ...g, items: g.items.map((i) => withWords(i, words)).map(entry).filter((i): i is NavItem => !!i) })).filter((g) => g.items.length);
   // Settings holds Team, Structure and Roles too, so show it to anyone who can manage any of them.
   const settings = ok(ADMIN_SETTINGS) || (["team", "structure", "manage_roles"] as const).some((p) => permissions.includes(p)) ? ADMIN_SETTINGS : null;
   return { groups, settings };

@@ -42,6 +42,7 @@ import { cn } from "@/lib/utils";
 import { formatDate } from "@/features/directory/shared";
 import { useRequirements } from "@/features/attendance/api";
 import { useArchivePath, useCreatePath, useDiscardDraft, usePublish, usePublishPreview, useSaveDraft, useTrainingPaths, useUpdatePath } from "./api";
+import { useWords } from "@/lib/words";
 
 const errorText = (e: unknown) => {
   if (e instanceof ApiError) {
@@ -186,6 +187,7 @@ function RenamePath({ id, name }: { id: string; name: string }) {
 // ---- Steps ----------------------------------------------------------------------------------
 
 function StepsCard({ path }: { path: TrainingPathView }) {
+  const words = useWords();
   const save = useSaveDraft();
   const discard = useDiscardDraft();
   const toast = useToast();
@@ -228,7 +230,7 @@ function StepsCard({ path }: { path: TrainingPathView }) {
               </span>
               <div className={itemContent}>
                 <p className={itemTitle}>{s.title}</p>
-                <p className={itemDescription}>{summary(s, reqName)}</p>
+                <p className={itemDescription}>{summary(s, reqName, words.Worker)}</p>
               </div>
               {draft && (
                 <div className="flex items-center gap-1">
@@ -311,8 +313,8 @@ function StepsCard({ path }: { path: TrainingPathView }) {
   );
 }
 
-function summary(s: TrainingStep, reqName: (id: string | null) => string): string {
-  const parts = [STEP_KIND_LABELS[s.kind].label, STEP_WHO_LABELS[s.who]];
+function summary(s: TrainingStep, reqName: (id: string | null) => string, workerWord: string): string {
+  const parts = [STEP_KIND_LABELS[s.kind].label, s.who === "worker" ? workerWord : STEP_WHO_LABELS[s.who]];
   if (s.kind === "automatic" && s.check) parts.push(`ticks when ${AUTO_CHECK_LABELS[s.check]}`);
   if (s.kind === "upload") parts.push(`done when ${reqName(s.requirementTypeId)} is on file`);
   if (s.kind === "booked_shifts") parts.push(`${s.shiftsNeeded} training shift${s.shiftsNeeded === 1 ? "" : "s"}`);
@@ -393,6 +395,7 @@ function StepDialog({
   onClose: () => void;
   onSave: (s: TrainingStep) => void;
 }) {
+  const words = useWords();
   const [title, setTitle] = React.useState(step?.title ?? "");
   const [hint, setHint] = React.useState(step?.hint ?? "");
   const [kind, setKind] = React.useState<TrainingStep["kind"]>(step?.kind ?? "task");
@@ -473,7 +476,7 @@ function StepDialog({
               <NativeSelect value={who} onChange={(e) => setWho(e.target.value as TrainingStep["who"])}>
                 {STEP_WHO.map((w) => (
                   <NativeSelectOption key={w} value={w}>
-                    {STEP_WHO_LABELS[w]}
+                    {w === "worker" ? words.Worker : STEP_WHO_LABELS[w]}
                   </NativeSelectOption>
                 ))}
               </NativeSelect>

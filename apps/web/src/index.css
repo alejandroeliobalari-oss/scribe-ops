@@ -337,7 +337,9 @@
 }
 
 /* Critique R1: on phones the admin top bar shows the page name, so the page's own h1 stays for
-   screen readers only. Not on short landscape phones, where that top bar is hidden. */
+   screen readers only. Not on short landscape phones, where that top bar is hidden. The portal sets
+   data-title-in-header on pages under a page switch (Chat | Scribes, Time off | Time card), which
+   names the page the same way. */
 @media (width < 48rem) and (not ((orientation: landscape) and (max-height: 32rem))) {
   [data-title-in-header] h1[data-page-title] {
     position: absolute;

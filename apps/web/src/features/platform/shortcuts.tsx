@@ -11,6 +11,7 @@ import { useNavigate } from "react-router";
 import { CALENDAR_SHORTCUTS } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle, isDialogOpen } from "@/components/ui/dialog";
+import { useWords } from "@/lib/words";
 
 export const GO_TO: { key: string; to: string; label: string }[] = [
   { key: "t", to: "/today", label: "Today" },
@@ -88,6 +89,9 @@ function List({ rows }: { rows: { keys: string; does: string }[] }) {
 }
 
 export function ShortcutsSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+  const w = useWords();
+  // The company's words for the directory pages (docs/adr/0066).
+  const named: Record<string, string> = { "/scribes": w.Workers, "/providers": w.Providers };
   const general = [
     { keys: mac() ? "⌘ K" : "Ctrl K", does: "Search, go to a page or ask Roster" },
     { keys: "/", does: "Search" },
@@ -110,7 +114,7 @@ export function ShortcutsSheet({ open, onOpenChange }: { open: boolean; onOpenCh
         <h3 id="keys-go" className="text-muted-foreground text-xs font-semibold">
           Go to a page: press G, then
         </h3>
-        <List rows={GO_TO.map((g) => ({ keys: `G ${g.key === "," ? "," : g.key.toUpperCase()}`, does: g.label }))} />
+        <List rows={GO_TO.map((g) => ({ keys: `G ${g.key === "," ? "," : g.key.toUpperCase()}`, does: named[g.to] ?? g.label }))} />
       </section>
       <section aria-labelledby="keys-cal" className="space-y-2">
         <h3 id="keys-cal" className="text-muted-foreground text-xs font-semibold">

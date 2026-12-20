@@ -23,6 +23,7 @@ import { useToast } from "@/components/toast";
 import { useAsk, useMentionable } from "@/features/manager-ai/api";
 import { ApiError, post } from "@/lib/api";
 import { useMe } from "@/lib/auth";
+import { useWords, type WordForms } from "@/lib/words";
 import { useFlag } from "@/lib/flags";
 import { isDark, setTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -63,7 +64,8 @@ interface Item {
 }
 
 const KIND_ICON: Record<SearchKind, LucideIcon> = { scribe: Users, provider: Stethoscope, site: Building2, shift: CalendarDays, task: CheckSquare };
-const KIND_GROUP: Record<SearchKind, string> = { scribe: "Scribes", provider: "Providers", site: "Sites", shift: "Upcoming shifts", task: "Tasks" };
+/** Result groups, in the company's words (docs/adr/0066). */
+const kindGroup = (w: WordForms): Record<SearchKind, string> => ({ scribe: w.Workers, provider: w.Providers, site: w.Places, shift: "Upcoming shifts", task: "Tasks" });
 
 /** A query that reads like a question for Ask Roster rather than a name to find. */
 export const looksLikeQuestion = (q: string) => {
@@ -138,6 +140,7 @@ export function CommandPalette({
   mode?: "main" | "view-as";
 }) {
   const me = useMe();
+  const words = useWords();
   const navigate = useNavigate();
   const location = useLocation();
   const toast = useToast();
@@ -206,7 +209,7 @@ export function CommandPalette({
     navigate(to);
   };
 
-  const { groups, settings } = navFor(me.permissions, me.flags ?? {});
+  const { groups, settings } = navFor(me.permissions, me.flags ?? {}, words.words);
   const pages = navPages(groups, settings);
   const here = navItemFor(location.pathname, location.search, pages);
   const current = useCurrentRecord();
@@ -273,7 +276,7 @@ export function CommandPalette({
     // SHL9: actions on what was found.
     const found: Item[] = [];
     for (const h of hits) {
-      found.push({ id: `${h.kind}-${h.id}`, group: KIND_GROUP[h.kind], label: h.title, mark: true, detail: h.detail, icon: KIND_ICON[h.kind], run: () => go(h.href) });
+      found.push({ id: `${h.kind}-${h.id}`, group: kindGroup(words)[h.kind], label: h.title, mark: true, detail: h.detail, icon: KIND_ICON[h.kind], run: () => go(h.href) });
     }
     const hitActions: Item[] = [];
     const scribes = hits.filter((h) => h.kind === "scribe").slice(0, 2);
@@ -378,7 +381,7 @@ export function CommandPalette({
       ? [...typed, ...extraItems.filter((a) => a.id.startsWith("ai")), ...chatItems, ...found, ...hitActions, ...messageItems, ...pageItems.slice(0, 5), ...settingItems, ...general, ...extraItems.filter((a) => !a.id.startsWith("ai"))]
       : [...recent, ...pageItems, ...general, ...extraItems];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, targets.data, q, hits, me.permissions, extras, viewAsOn, coverOn, prefs, people.data, location.pathname, here, current, chats.data, chatHits.data, settled, chatOn]);
+  }, [mode, targets.data, q, hits, me.permissions, extras, viewAsOn, coverOn, prefs, people.data, location.pathname, here, current, chats.data, chatHits.data, settled, chatOn, words]);
 
   useEffect(() => setActive(0), [items.length, mode]);
   useEffect(() => {

@@ -18,8 +18,10 @@ import { cn } from "@/lib/utils";
 import { formatDate } from "@/features/directory/shared";
 import { useTrainingPaths } from "@/features/training-steps/api";
 import { onboardingError, useStartFirstWeek, useTickStepFor } from "./api";
+import { useWords } from "@/lib/words";
 
 export function TrainingStepsCard({ scribeId, firstWeek }: { scribeId: string; firstWeek: FirstWeekView | null }) {
+  const words = useWords();
   const start = useStartFirstWeek(scribeId);
   const tick = useTickStepFor(scribeId);
   const paths = useTrainingPaths();
@@ -62,7 +64,7 @@ export function TrainingStepsCard({ scribeId, firstWeek }: { scribeId: string; f
                   <div className={itemContent}>
                     <p className={cn(itemTitle, !i.done && "text-muted-foreground")}>{i.label}</p>
                     <p className={itemDescription}>
-                      {STEP_WHO_LABELS[i.who]}
+                      {i.who === "worker" ? words.Worker : STEP_WHO_LABELS[i.who]}
                       {i.signoffs && ` · ${i.signoffs.done} of ${i.signoffs.needed} full sign-offs`}
                       {i.auto && " · Roster ticked this"}
                       {!i.done && i.dueOn && ` · due ${formatDate(i.dueOn)}`}
