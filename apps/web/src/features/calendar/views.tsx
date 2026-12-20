@@ -261,13 +261,14 @@ export function WeekView({
   }, [weekStart]);
   const pastShifts = past.reduce((n, d) => n + (grouped.get(d)?.length ?? 0), 0);
   // C2: on phones, a 7-day strip over the list (like Remote, DoorDash Dasher and Grab): a dot marks days with shifts, a tap jumps there.
+  // Not on very short windows (a laptop at 400% zoom), where the floating Add button would sit over half of it.
   const jumpTo = (d: string) => {
     if (past.length > 1 && d < today) setShowPast(true);
     requestAnimationFrame(() => firstRef.current?.querySelector<HTMLElement>(`[data-day-column="${d}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" }));
   };
   return (
     <>
-      <nav aria-label="Days this week" className="bg-card mb-2 grid gap-px overflow-hidden rounded-card border md:hidden" style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}>
+      <nav aria-label="Days this week" className="bg-card mb-2 grid gap-px overflow-hidden rounded-card border md:hidden [@media(max-height:30rem)]:hidden" style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}>
         {days.map((d) => {
           const n = (grouped.get(d) ?? []).filter((s) => s.status !== "cancelled").length;
           const isToday = d === today;
