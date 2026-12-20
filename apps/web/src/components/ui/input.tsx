@@ -1,7 +1,11 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
-import { formatDate } from "@/lib/format";
 import { inputBox } from "./pro";
+
+// "Sat, Dec 19", the app's day format. Local here (not lib/format) so the start-up kit file doesn't
+// pull in the shared package (start-up size budget, docs/performance.md).
+const dayFmt = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+const formatDate = (ymd: string) => dayFmt.format(new Date(`${ymd}T00:00:00Z`));
 
 const PICKER_TYPES = new Set(["date", "time", "datetime-local"]);
 
