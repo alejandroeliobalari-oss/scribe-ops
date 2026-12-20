@@ -260,7 +260,36 @@ export function WeekView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [weekStart]);
   const pastShifts = past.reduce((n, d) => n + (grouped.get(d)?.length ?? 0), 0);
+  // C2: on phones, a 7-day strip over the list (like Remote, DoorDash Dasher and Grab): a dot marks days with shifts, a tap jumps there.
+  const jumpTo = (d: string) => {
+    if (past.length > 1 && d < today) setShowPast(true);
+    requestAnimationFrame(() => firstRef.current?.querySelector<HTMLElement>(`[data-day-column="${d}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" }));
+  };
   return (
+    <>
+      <nav aria-label="Days this week" className="bg-card mb-2 grid gap-px overflow-hidden rounded-card border md:hidden" style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}>
+        {days.map((d) => {
+          const n = (grouped.get(d) ?? []).filter((s) => s.status !== "cancelled").length;
+          const isToday = d === today;
+          return (
+            <button
+              key={d}
+              type="button"
+              onClick={() => jumpTo(d)}
+              className={cn("flex min-h-touch flex-col items-center justify-center gap-0.5 py-1 text-xs", d < today && "text-muted-foreground")}
+            >
+              {/* Named by its text (no aria-label), so what is read matches what is shown. aria-current stays on the day headers below. */}
+              <span aria-hidden>{formatDay(d, { weekday: "narrow" })}</span>
+              <span className="sr-only">{formatDay(d, { weekday: "long", month: "long" })} </span>
+              <span className={cn("grid size-7 place-items-center rounded-full text-sm font-semibold tabular-nums", isToday && "bg-brand text-brand-foreground")}>{Number(d.slice(8))}</span>
+              <span className="sr-only">
+                {isToday ? ", today" : ""}, {n} {n === 1 ? "shift" : "shifts"}
+              </span>
+              <span aria-hidden className={cn("size-1.5 rounded-full", n ? "bg-brand" : "bg-transparent")} />
+            </button>
+          );
+        })}
+      </nav>
     <div
       ref={firstRef}
       aria-busy={busy || undefined}
@@ -299,6 +328,7 @@ export function WeekView({
         </div>
       ))}
     </div>
+    </>
   );
 }
 
@@ -468,7 +498,9 @@ export function DayView({
 
 // ---- Timeline (SCH10) ----------------------------------------------------------
 
-export type TimelineGroup = "provider" | "scribe";
+export type TimelineGroup = "provider" | "scribe" | "site";
+
+const roundHours = (h: number) => Math.round(h * 10) / 10;
 
 /** Fraction of today gone, for the now line in today's column (CLV10). */
 function dayFraction(nowMs: number) {
@@ -556,7 +588,7 @@ export function TimelineView({
   rows: { id: string; name: string; siteIds?: string[] }[];
   closures?: ClosureView[];
   actions: ShiftActions;
-  /** rowId is a Scribe id, or null for the Open row, in the Scribe timeline; the Provider id otherwise. */
+  /** rowId is a Scribe id, or null for the Open row, in the Scribe timeline; the Site id in the Site timeline; the Provider id otherwise. */
   onDrop: (shiftId: string, date: string, rowId: string | null) => void;
   dropState?: (date: string, rowId: string) => DropState | null;
   hideWeekends?: boolean;
@@ -564,7 +596,7 @@ export function TimelineView({
 }) {
   const all = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const days = hideWeekends ? all.slice(0, 5) : all;
-  const keyOf = (s: ShiftView) => (group === "provider" ? s.providerId : s.status === "open" ? "__open" : (s.scribeId ?? "__open"));
+  const keyOf = (s: ShiftView) => (group === "provider" ? s.providerId : group === "site" ? s.siteId : s.status === "open" ? "__open" : (s.scribeId ?? "__open"));
   const cells = new Map<string, ShiftView[]>();
   for (const s of shifts) {
     const k = `${keyOf(s)}|${shiftDate(s)}`;
@@ -577,6 +609,20 @@ export function TimelineView({
   const isClosed = (rowId: string, date: string) => group === "provider" && (closures ?? []).some((c) => c.siteId === null && closureCovers(c, { date, siteId: "", providerId: rowId }));
   const { ref, edges } = useScrollShadows();
   const today = todayLocal();
+  const dayTotals = new Map<string, { count: number; hours: number; open: number }>();
+  let weekHours = 0;
+  for (const s of shifts) {
+    if (s.status === "cancelled") continue;
+    const d = shiftDate(s);
+    if (!days.includes(d)) continue;
+    const h = (Date.parse(s.endsAt) - Date.parse(s.startsAt)) / 3_600_000;
+    const t = dayTotals.get(d) ?? { count: 0, hours: 0, open: 0 };
+    t.count += 1;
+    t.hours += h;
+    if (s.status === "open") t.open += 1;
+    dayTotals.set(d, t);
+    weekHours += h;
+  }
   return (
     <div className={cn("bg-card relative rounded-card border transition-opacity", busy && "opacity-60")} aria-busy={busy || undefined}>
       <div ref={ref} className="overflow-x-auto" data-shift-grid tabIndex={edges.right || edges.left ? 0 : undefined} aria-label={edges.right || edges.left ? "Timeline, scrolls sideways" : undefined} role={edges.right || edges.left ? "region" : undefined}>
@@ -591,7 +637,7 @@ export function TimelineView({
           <thead>
             <tr className="border-b">
               <th scope="col" className="bg-card sticky left-0 z-sticky px-3 py-2 text-left text-xs font-medium">
-                {group === "provider" ? "Provider" : "Scribe"}
+                {group === "provider" ? "Provider" : group === "site" ? "Site" : "Scribe"}
               </th>
               {days.map((d) => (
                 <th key={d} scope="col" aria-current={d === today ? "date" : undefined} className={cn("border-l px-2 py-2 text-left text-xs font-medium", d === today && "text-brand font-semibold")}>
@@ -609,7 +655,7 @@ export function TimelineView({
             {ordered.map((r) => {
               const rowShifts = shifts.filter((s) => keyOf(s) === r.id && s.status !== "cancelled");
               const hours = rowShifts.reduce((h, s) => h + (Date.parse(s.endsAt) - Date.parse(s.startsAt)) / 3_600_000, 0);
-              const gaps = group === "provider" ? rowShifts.filter((s) => s.status === "open").length : 0;
+              const gaps = group !== "scribe" ? rowShifts.filter((s) => s.status === "open").length : 0;
               return (
                 <tr key={r.id} className={cn(r.id === "__open" && "bg-status-open")}>
                   <th scope="row" className="bg-card sticky left-0 z-sticky px-3 py-1.5 text-left font-medium">
@@ -629,11 +675,37 @@ export function TimelineView({
                       drop={dropState?.(d, r.id)}
                     />
                   ))}
-                  <td className="text-muted-foreground border-l px-2 text-right text-xs tabular-nums">{hours ? Math.round(hours * 10) / 10 : ""}</td>
+                  <td className="text-muted-foreground border-l px-2 text-right text-xs tabular-nums">{hours ? roundHours(hours) : ""}</td>
                 </tr>
               );
             })}
           </tbody>
+          {/* Day totals (C1): shifts and hours per day, with what is still open, like the totals row in 7shifts and Square. */}
+          <tfoot className="border-t-2">
+            <tr data-day-totals>
+              <th scope="row" className="bg-card sticky left-0 z-sticky px-3 py-2 text-left text-xs font-medium">
+                Day totals
+              </th>
+              {days.map((d) => {
+                const t = dayTotals.get(d);
+                return (
+                  <td key={d} className="text-muted-foreground border-l px-2 py-2 align-top text-xs tabular-nums">
+                    {t?.count ? (
+                      <>
+                        <span className="text-foreground block font-medium">
+                          {t.count} {t.count === 1 ? "shift" : "shifts"} · {roundHours(t.hours)} h
+                        </span>
+                        {t.open > 0 && <span className="text-status-open-foreground block">{t.open} open</span>}
+                      </>
+                    ) : (
+                      <span aria-label="No shifts">–</span>
+                    )}
+                  </td>
+                );
+              })}
+              <td className="text-foreground border-l px-2 py-2 text-right text-xs font-medium tabular-nums">{weekHours ? roundHours(weekHours) : ""}</td>
+            </tr>
+          </tfoot>
         </table>
       </div>
       {edges.left && <span aria-hidden className="pointer-events-none absolute inset-y-0 left-28 w-4 bg-gradient-to-r from-black/10 to-transparent lg:left-36" />}

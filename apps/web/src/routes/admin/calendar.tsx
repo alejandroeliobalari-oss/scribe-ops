@@ -168,7 +168,8 @@ function Calendar() {
   const [params, setParams] = useSearchParams();
   const rawView = params.get("view");
   const view: View = params.get("tab") === "year" ? "year" : VIEWS.some((v) => v.value === rawView) ? (rawView as View) : "week";
-  const group: TimelineGroup = params.get("by") === "scribe" ? "scribe" : "provider";
+  const by = params.get("by");
+  const group: TimelineGroup = by === "scribe" ? "scribe" : by === "site" ? "site" : "provider";
   const date = /^\d{4}-\d{2}-\d{2}$/.test(params.get("date") ?? "") ? params.get("date")! : todayLocal();
   const filters = {
     siteId: params.get("site") ?? undefined,
@@ -263,6 +264,25 @@ function Calendar() {
   const refresh = useRefreshShifts();
 
   const list = useMemo(() => shifts.data ?? [], [shifts.data]);
+  // C3: double-booked shifts (one scribe on two overlapping shifts), counted beside the totals; one tap shows only them.
+  const { clashIds, clashPairs } = useMemo(() => {
+    const ids = new Set<string>();
+    let pairs = 0;
+    const live = list.filter((s) => s.scribeId && s.status === "assigned");
+    for (let i = 0; i < live.length; i++)
+      for (let j = i + 1; j < live.length; j++) {
+        const a = live[i]!;
+        const b = live[j]!;
+        if (a.scribeId === b.scribeId && a.startsAt < b.endsAt && b.startsAt < a.endsAt) {
+          ids.add(a.id);
+          ids.add(b.id);
+          pairs += 1;
+        }
+      }
+    return { clashIds: ids, clashPairs: pairs };
+  }, [list]);
+  const clashOnly = params.get("clash") === "1" && clashIds.size > 0;
+  const shown = useMemo(() => (clashOnly ? list.filter((s) => clashIds.has(s.id)) : list), [clashOnly, clashIds, list]);
   const step = view === "month" ? 0 : weekly ? 7 : 1;
   const go = (dir: -1 | 1) => {
     if (view === "year") return;
@@ -331,7 +351,8 @@ function Calendar() {
     const s = moving;
     if (!s) return null;
     const toScribe = group === "scribe" && view === "timeline" && rowId !== undefined ? (rowId === "__open" ? null : rowId) : s.scribeId;
-    if (day === shiftDate(s) && toScribe === s.scribeId) return { kind: "same" };
+    const sameSite = !(group === "site" && view === "timeline" && rowId !== undefined && rowId !== s.siteId);
+    if (day === shiftDate(s) && toScribe === s.scribeId && sameSite) return { kind: "same" };
     const closed = (closures.data ?? []).find((c) => day >= c.startDate && day <= c.endDate && (!c.siteId || c.siteId === s.siteId) && (!c.providerId || c.providerId === s.providerId));
     if (closed) return { kind: "closed", note: `Closed: ${closed.name}` };
     if (toScribe) {
@@ -558,11 +579,11 @@ function Calendar() {
     ) : view === "year" ? (
       <YearView onOpenWeek={(week, providerId) => update({ view: "timeline", date: week, provider: providerId })} />
     ) : view === "month" ? (
-      <MonthView date={date} shifts={list} closures={closures.data} onPickDay={(d) => update({ view: "day", date: d })} busy={shifts.isFetching && shifts.isPlaceholderData} />
+      <MonthView date={date} shifts={shown} closures={closures.data} onPickDay={(d) => update({ view: "day", date: d })} busy={shifts.isFetching && shifts.isPlaceholderData} />
     ) : view === "week" ? (
       <WeekView
         weekStart={from}
-        shifts={list}
+        shifts={shown}
         closures={closures.data}
         actions={actions}
         menu={{ onAdd: (d) => setDialog({ mode: "create", date: d }), onNote: setNotesDay, onPickDay: (d) => update({ view: "day", date: d }) }}
@@ -579,7 +600,7 @@ function Calendar() {
     ) : view === "day" ? (
       <DayView
         date={date}
-        shifts={list}
+        shifts={shown}
         sites={L.sites}
         closures={closures.data}
         actions={actions}
@@ -603,10 +624,12 @@ function Calendar() {
     ) : (
       <TimelineView
         weekStart={from}
-        shifts={list}
+        shifts={shown}
         group={group}
         rows={
-          group === "provider"
+          group === "site"
+            ? L.sites.filter((x) => !filters.siteId || x.id === filters.siteId)
+            : group === "provider"
             ? L.providers.filter((p) => (!filters.siteId || p.siteIds.includes(filters.siteId)) && (!filters.providerId || p.id === filters.providerId))
             : L.scribes.filter((s) => s.active && (!filters.scribeId || s.id === filters.scribeId))
         }
@@ -614,6 +637,14 @@ function Calendar() {
         actions={actions}
         onDrop={(id, d, rowId) => {
           setDragging(null);
+          if (group === "site") {
+            const s = find(id);
+            void (async () => {
+              if (s && shiftDate(s) !== d) await moveShift(id, d);
+              if (rowId && s && rowId !== s.siteId) await moveToSite(id, rowId);
+            })();
+            return;
+          }
           void moveShift(id, d, group === "scribe" ? { scribeId: rowId } : undefined);
         }}
         dropState={moving ? (d, r) => (picked ? (d === picked.target ? dropState(d, r) : null) : dropState(d, r)) : undefined}
@@ -709,8 +740,15 @@ function Calendar() {
             />
           </div>
         )}
-        {/* Phones: five equal columns across the row, never scrolled or clipped, so each view is a full tap target. */}
-        <ToggleGroup aria-label="View" className="max-w-full shrink-0 max-sm:grid max-sm:w-full max-sm:grid-cols-5 max-sm:[&>*]:min-w-0 max-sm:[&>*]:px-0.5 max-sm:[&>*]:text-xs sm:ml-auto sm:overflow-x-auto">
+        {/* C2: phones get one "Week ▾" menu beside the dates instead of a row of five, so the shifts start higher up. */}
+        <NativeSelect aria-label="Calendar view" className="ml-auto w-auto sm:hidden" value={view} onChange={(e) => update({ view: e.target.value === "week" ? undefined : e.target.value })}>
+          {VIEWS.map((v) => (
+            <NativeSelectOption key={v.value} value={v.value}>
+              {v.label}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+        <ToggleGroup aria-label="View" className="max-w-full shrink-0 max-sm:hidden sm:ml-auto sm:overflow-x-auto">
           {VIEWS.map((v) => (
             <ToggleGroupItem key={v.value} pressed={view === v.value} onClick={() => update({ view: v.value === "week" ? undefined : v.value })} title={`${v.label} (${v.key})`}>
               {v.label}
@@ -778,6 +816,9 @@ function Calendar() {
               </ToggleGroupItem>
               <ToggleGroupItem pressed={group === "scribe"} onClick={() => update({ by: "scribe" })}>
                 By scribe
+              </ToggleGroupItem>
+              <ToggleGroupItem pressed={group === "site"} onClick={() => update({ by: "site" })}>
+                By site
               </ToggleGroupItem>
             </ToggleGroup>
           )}
@@ -870,6 +911,17 @@ function Calendar() {
               </button>
               <span>{Math.round(totalHours)} scribe hours</span>
               {drafts > 0 && <span className="text-status-draft-foreground">{drafts} draft</span>}
+              {clashPairs > 0 && (
+                <button
+                  type="button"
+                  aria-pressed={clashOnly}
+                  onClick={() => update({ clash: clashOnly ? undefined : "1" })}
+                  title="A scribe is booked on two shifts at the same time. Show only those shifts."
+                  className={cn("bg-destructive/10 text-destructive rounded-pill border border-transparent px-2.5 py-0.5 font-medium pointer-coarse:py-2", clashOnly && "selected border-destructive")}
+                >
+                  {clashPairs} {clashPairs === 1 ? "clash" : "clashes"}
+                </button>
+              )}
               {oneScribe && (
                 // CAL9: one scribe's week, and how much room before overtime.
                 <span className="text-muted-foreground">
