@@ -10,7 +10,9 @@ test("sidebar, account menu, theme, command bar and Not found", async ({ page })
   const nav = page.getByRole("navigation", { name: "Main" }).first();
 
   // NAV4: grouped by job; EVE1: pages doing one job share an entry, with links between them.
-  await expect(nav.getByRole("link", { name: "Regular schedules" })).toHaveCount(0);
+  // Design review N1: on a computer those links sit nested under the open entry in the sidebar.
+  await expect(nav.getByRole("navigation", { name: "Calendar pages" }).getByRole("link", { name: "Regular schedules" })).toBeVisible();
+  await expect(nav.getByRole("navigation", { name: "Approvals pages" })).toHaveCount(0);
   await page.getByRole("navigation", { name: "Calendar pages" }).getByRole("link", { name: "Regular schedules" }).click();
   await expect(nav.getByRole("link", { name: "Calendar" })).toHaveAttribute("aria-current", "page");
   await page.goto("/approvals");

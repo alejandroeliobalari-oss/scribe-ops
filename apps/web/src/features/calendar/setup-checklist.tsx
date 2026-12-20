@@ -2,17 +2,21 @@
  * First-run setup on the Calendar (FIR1): for a new organization's senior managers, the few things
  * Roster needs before the calendar is useful. Each step links to where it's done; the card goes
  * away when every step is done, or when dismissed.
+ *
+ * Design review N4 (Square "Complete your setup 80%", Deputy "Setup tasks 4/7"): one slim progress
+ * line above the calendar; the steps open under it on demand, so the week isn't pushed down.
  */
 import { useState } from "react";
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, CheckCircle2, Circle, X } from "lucide-react";
+import { ArrowRight, CheckCircle2, ChevronDown, Circle, X } from "lucide-react";
 import type { CalendarLookups, TeamMemberView } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
 import { useEmailStatus } from "@/components/email/google-status";
 import { useCan } from "@/lib/auth";
 import { get } from "@/lib/api";
 import { liveKey } from "@/lib/live";
+import { cn } from "@/lib/utils";
 
 const KEY = "roster.calendar.setupDismissed";
 
@@ -20,6 +24,7 @@ export function SetupChecklist({ lookups }: { lookups: CalendarLookups }) {
   const canTeam = useCan("team");
   const canSettings = useCan("settings");
   const canSetUp = canTeam && canSettings;
+  const [open, setOpen] = useState(false);
   const [dismissed, setDismissed] = useState(() => {
     try {
       return localStorage.getItem(KEY) === "1";
@@ -38,17 +43,26 @@ export function SetupChecklist({ lookups }: { lookups: CalendarLookups }) {
   ];
   const left = steps.filter((s) => !s.done).length;
   if (!left) return null;
+  const done = steps.length - left;
   return (
-    <section aria-labelledby="setup-title" className="bg-card rounded-card border p-4">
-      <div className="flex items-start gap-stack">
-        <div className="min-w-0 flex-1">
-          <h2 id="setup-title" className="text-title-card font-semibold">
-            Set up Roster
-          </h2>
-          <p className="text-muted-foreground text-sm">
-            {left} of {steps.length} steps left before the calendar is ready to use.
-          </p>
-        </div>
+    <section aria-label="Set up Roster" className="bg-card rounded-card border">
+      <div className="flex items-center gap-stack px-3 py-1.5">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls="setup-steps"
+          onClick={() => setOpen((v) => !v)}
+          className="flex min-h-8 min-w-0 flex-1 items-center gap-stack rounded-control text-left text-sm pointer-coarse:min-h-11"
+        >
+          <span className="font-semibold">Set up Roster</span>
+          <span className="bg-muted h-1.5 w-24 shrink-0 overflow-hidden rounded-pill" aria-hidden>
+            <span className="bg-brand block h-full rounded-pill" style={{ width: `${(done / steps.length) * 100}%` }} />
+          </span>
+          <span className="text-muted-foreground tabular-nums">
+            {done} of {steps.length} done
+          </span>
+          <ChevronDown className={cn("text-muted-foreground ml-auto size-4 transition-transform duration-fast", open && "rotate-180")} aria-hidden />
+        </button>
         <Button
           variant="ghost"
           size="icon-sm"
@@ -65,7 +79,7 @@ export function SetupChecklist({ lookups }: { lookups: CalendarLookups }) {
           <X />
         </Button>
       </div>
-      <ol className="mt-3 grid gap-inner text-sm sm:grid-cols-2">
+      <ol id="setup-steps" hidden={!open} className="grid gap-inner border-t px-4 py-3 text-sm sm:grid-cols-2">
         {steps.map((s) => (
           <li key={s.label} className="flex items-center gap-stack">
             {s.done ? <CheckCircle2 className="text-success size-4 shrink-0" aria-label="Done" /> : <Circle className="text-muted-foreground size-4 shrink-0" aria-label="To do" />}

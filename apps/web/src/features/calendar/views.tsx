@@ -235,7 +235,8 @@ export function WeekView({
   const firstRef = useRef<HTMLDivElement>(null);
   // CAL11: on phones the list opens at today.
   useEffect(() => {
-    if (!window.matchMedia("(max-width: 767px)").matches) return;
+    // Not on very short windows (a laptop at 400% zoom): jumping there tucks the toolbar out of reach.
+    if (!window.matchMedia("(max-width: 767px) and (min-height: 30rem)").matches) return;
     // Only when today starts below the screen (less than its heading and a shift showing): if it's in view, the page stays put, so the
     // toolbar isn't left half under the sticky header (W11, axe target-size on the view switch).
     const col = firstRef.current?.querySelector<HTMLElement>(`[data-day-column="${today}"]`);
