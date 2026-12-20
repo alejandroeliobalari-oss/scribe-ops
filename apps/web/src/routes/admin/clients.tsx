@@ -134,9 +134,16 @@ function ClientCard({ client, canEdit, onEdit }: { client: ClientOverview; canEd
         <div className="min-w-0">
           <CardTitle className="text-base">
             <h2>
-              <Link to={`/clients/${client.id}`} className="hover:underline">
-                {client.name}
-              </Link>
+              {client.internal ? (
+                // "Our own" locations (docs/adr/0067): not a client to look after, so no client page.
+                <span className="inline-flex items-center gap-inner">
+                  {client.name} <Badge variant="secondary">Our own</Badge>
+                </span>
+              ) : (
+                <Link to={`/clients/${client.id}`} className="hover:underline">
+                  {client.name}
+                </Link>
+              )}
             </h2>
           </CardTitle>
           <CardDescription>
@@ -181,11 +188,13 @@ function ClientCard({ client, canEdit, onEdit }: { client: ClientOverview; canEd
           )}
         </div>
         <div className="flex flex-wrap gap-inner">
-          <Button asChild variant="outline" size="sm">
-            <Link to={`/clients/${client.id}/dashboard`}>
-              <BarChart3 /> Client dashboard
-            </Link>
-          </Button>
+          {!client.internal && (
+            <Button asChild variant="outline" size="sm">
+              <Link to={`/clients/${client.id}/dashboard`}>
+                <BarChart3 /> Client dashboard
+              </Link>
+            </Button>
+          )}
           {client.chatChannelId && (
             <Button asChild variant="outline" size="sm">
               <Link to={`/chat/${client.chatChannelId}`}>
@@ -194,7 +203,7 @@ function ClientCard({ client, canEdit, onEdit }: { client: ClientOverview; canEd
             </Button>
           )}
         </div>
-        {canManageTeam && <ClientLogins client={client} />}
+        {canManageTeam && !client.internal && <ClientLogins client={client} />}
       </CardContent>
     </Card>
   );

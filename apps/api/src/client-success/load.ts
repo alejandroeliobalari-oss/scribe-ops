@@ -107,7 +107,8 @@ export async function loadClientFacts(
       nextReviewOn: clients.nextReviewOn,
     })
     .from(clients)
-    .where(eq(clients.orgId, orgId));
+    // "Our own" locations aren't a client to look after (docs/adr/0067).
+    .where(and(eq(clients.orgId, orgId), eq(clients.internal, false)));
   const mine = clientIds ? all.filter((c) => clientIds.includes(c.id)) : all;
   const wanted = new Set(mine.map((c) => c.id));
   // Six months for the charts, or further back when "knows a provider" looks further (Settings > Clients).

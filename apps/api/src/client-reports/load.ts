@@ -16,6 +16,7 @@ import {
   type ReportSpec,
 } from "@scribe-ops/shared";
 import { schema, type DB } from "../db/client";
+import { orgHasClientLevel } from "../structure/service";
 import { ORG_TIMEZONE, addDays, dateIn } from "../assistant/util";
 import { localDay, orgOffsetMinutes } from "../metrics/reports";
 import { buildReport, commitmentFigures, coverageBy, leadTime, reviewTotals, utilisation, workload, type Fact, type Names } from "./compute";
@@ -87,6 +88,11 @@ export async function runReport(d: DB, orgId: string, scope: Scope, spec: Report
   const range = resolveRange(spec.range.preset, today, spec.range);
   const load = (r: { from: string; to: string }) => (spec.dataset === "call_outs" ? callOutFacts(d, orgId, scope, r) : shiftFacts(d, orgId, scope, r, undefined, now));
   const ly = spec.compareYearAgo ? yearAgoRange(range) : null;
+  // A company with no clients (docs/adr/0067): a report grouped or filtered by client, saved
+  // before it stopped using them, falls back to the next level down, its Divisions.
+  if ((spec.groupBy === "client" || spec.filters.clientIds.length) && !(await orgHasClientLevel(d, orgId))) {
+    spec = { ...spec, groupBy: spec.groupBy === "client" ? "division" : spec.groupBy, filters: { ...spec.filters, clientIds: [] } };
+  }
   const [names, facts, before] = await Promise.all([loadNames(d, orgId), load(range), ly ? load(ly) : Promise.resolve(null)]);
   return buildReport(spec, title, range, facts, names, ly && before ? { range: ly, facts: before } : null);
 }
@@ -95,8 +101,9 @@ export async function runReport(d: DB, orgId: string, scope: Scope, spec: Report
 // Business review pack (PRO3).
 
 export async function loadReview(d: DB, orgId: string, scope: Scope, clientId: string, quarter: string, now = new Date()): Promise<BusinessReview | null> {
-  const client = await d.select({ id: clients.id, name: clients.name }).from(clients).where(and(eq(clients.id, clientId), eq(clients.orgId, orgId))).get();
-  if (!client) return null;
+  const client = await d.select({ id: clients.id, name: clients.name, internal: clients.internal }).from(clients).where(and(eq(clients.id, clientId), eq(clients.orgId, orgId))).get();
+  // A business review is for a client; "Our own" locations have none (docs/adr/0067).
+  if (!client || client.internal) return null;
   const siteRows = await d
     .select({ id: sites.id, name: sites.name })
     .from(clientSites)

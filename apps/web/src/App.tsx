@@ -209,9 +209,13 @@ function AppRoutes() {
               <Route
                 path="business-review/:clientId"
                 element={
-                  <Suspense fallback={null}>
-                    <BusinessReviewPage />
-                  </Suspense>
+                  user.noClients ? (
+                    <NoClients />
+                  ) : (
+                    <Suspense fallback={null}>
+                      <BusinessReviewPage />
+                    </Suspense>
+                  )
                 }
               />
               <Route element={<AppShell />}>
@@ -229,9 +233,9 @@ function AppRoutes() {
                 <Route path="providers" element={<ProvidersPage />} />
                 <Route path="sheets" element={<SheetsPage />} />
                 <Route path="sites" element={<SitesPage />} />
-                <Route path="clients" element={<ClientsPage />} />
-                <Route path="clients/:id" element={<ClientPage />} />
-                <Route path="clients/:id/dashboard" element={<ClientDashboardPage />} />
+                <Route path="clients" element={user.noClients ? <NoClients /> : <ClientsPage />} />
+                <Route path="clients/:id" element={user.noClients ? <NoClients /> : <ClientPage />} />
+                <Route path="clients/:id/dashboard" element={user.noClients ? <NoClients /> : <ClientDashboardPage />} />
                 <Route path="organization" element={<OrganizationPage />} />
                 <Route path="meetings" element={<MeetingsPage />} />
                 <Route path="templates" element={<TemplatesPage />} />
@@ -277,4 +281,9 @@ function Loading() {
       <BrandMark className="text-foreground animate-pulse text-4xl" />
     </div>
   );
+}
+
+/** A company with no clients has no client pages (docs/adr/0067): old links land on Organization. */
+function NoClients() {
+  return <Navigate to="/organization" replace />;
 }

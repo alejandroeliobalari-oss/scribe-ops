@@ -407,7 +407,7 @@ export async function runClientSuccessDaily(env: Bindings, now = new Date()): Pr
     const dated = await d
       .select({ id: clients.id, name: clients.name, renewalOn: clients.renewalOn, nextReviewOn: clients.nextReviewOn })
       .from(clients)
-      .where(and(eq(clients.orgId, orgId), or(sql`${clients.renewalOn} is not null`, sql`${clients.nextReviewOn} is not null`)));
+      .where(and(eq(clients.orgId, orgId), eq(clients.internal, false), or(sql`${clients.renewalOn} is not null`, sql`${clients.nextReviewOn} is not null`)));
     for (const c of dated) {
       for (const [what, date, label] of [
         ["renewal", c.renewalOn, "contract renewal"],
