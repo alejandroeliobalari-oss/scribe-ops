@@ -23,7 +23,7 @@ export function ScribesView() {
   return (
     <div className="space-y-4" data-testid="provider-scribes">
       <div>
-        <h1 className="text-lg font-semibold">My scribes</h1>
+        <h1 className="sr-only">My scribes</h1>
         <p className="text-muted-foreground text-sm">Your regular scribes, and anyone scheduled with you in the next two weeks.</p>
       </div>
       {q.data.length === 0 ? (

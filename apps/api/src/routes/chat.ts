@@ -18,6 +18,7 @@
  *   GET    /channels/:id/shareable       shifts I may post as a card here
  *   PUT    /messages/:id/pin             managers who look after the channel: { pinned }
  *   DELETE /messages/:id                 remove my message, or (managers) anyone's in channels they look after
+ *   GET    /search?q=                    messages in chats I can open: words, "phrases", in:#chat, from:@person (docs/adr/0062)
  *   GET    /people?q=                    who I can message directly
  *   POST   /direct                       { userId } -> the direct channel with them
  *   GET    /drafts                       my half-written messages, for my other devices (docs/adr/0063)
@@ -55,6 +56,7 @@ import { setActivity } from "../activity/middleware";
 import { assertNoPatientInfo } from "../notifications/guard";
 import { recordMentions } from "../manager-ai/mentions";
 import type { AppEnv } from "../env";
+import { searchChat } from "../chat/search";
 import { clientScopeOf } from "../clients/wall";
 import {
   channelFor,
@@ -352,6 +354,10 @@ export const chatRoutes = new Hono<AppEnv>()
     const before = c.req.query("before") || null;
     if (before && Number.isNaN(Date.parse(before))) return c.json({ error: "bad_request" }, 400);
     return c.json(await listSent(db(c.env.DB), c.var.user, before));
+  })
+  .get("/search", async (c) => {
+    const q = (c.req.query("q") ?? "").trim().slice(0, 200);
+    return c.json(await searchChat(db(c.env.DB), c.env.DB, c.var.user, q));
   })
   .get("/people", async (c) => c.json(await people(db(c.env.DB), c.var.user, (c.req.query("q") ?? "").trim().slice(0, 40))))
   .post("/direct", async (c) => {

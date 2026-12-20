@@ -56,7 +56,7 @@ import { getTimeOffRules } from "../portal/rules";
 import { checkTimeOff, timeOffKind } from "@scribe-ops/shared";
 import { portalExtraRoutes } from "../portal/extras";
 import type { AppEnv } from "../env";
-import { clientScopeOf, loadWall } from "../clients/wall";
+import { loadWall, wallScopeOf } from "../clients/wall";
 import { published } from "../shifts/published";
 import { commuteMiles } from "../shift-tools/commute";
 import { forYouFacts } from "../portal/for-you";
@@ -200,8 +200,8 @@ export const portalRoutes = new Hono<AppEnv>()
       .then(async (all) => {
         const wall = await loadWall(d, c.var.user.orgId);
         if (!wall.on) return all.slice(0, 100);
-        const scope = await clientScopeOf(d, c.var.user, wall);
-        return all.filter((r) => siteInClientScope(wall.siteClient.get(r.siteId), scope)).slice(0, 100);
+        const scope = await wallScopeOf(d, c.var.user, wall);
+        return all.filter((r) => siteInClientScope(wall.siteGroup.get(r.siteId), scope)).slice(0, 100);
       });
     const ids = rows.map((r) => r.id);
     const mine = ids.length

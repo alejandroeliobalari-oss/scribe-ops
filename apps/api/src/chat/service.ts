@@ -10,6 +10,7 @@
  */
 import { and, asc, desc, eq, gt, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import {
+  ancestorAt,
   isOutsideLogin,
   CHAT_PAGE_SIZE,
   siteInClientScope,
@@ -31,7 +32,7 @@ import type { Bindings, SessionUser } from "../env";
 import { emitChat } from "../live/hub";
 import { notify } from "../notifications/notify";
 import { savedIds } from "./personal";
-import { clientScopeOf, clientsOfScribes, loadWall, managerClientScopes, meetable, type Wall } from "../clients/wall";
+import { clientsOfScribes, loadWall, managerClientScopes, meetable, wallScopeOf, type Wall } from "../clients/wall";
 
 const ch = schema.chatChannels;
 const msg = schema.chatMessages;
@@ -53,40 +54,60 @@ export const ANNOUNCEMENTS_DESCRIPTION = "News from the managers";
 
 export const CLIENT_CHAT_DESCRIPTION = "Home chat: open shifts, pickups and call-outs";
 
+/** The home chat of a wall group: a Client's home chat, a Division's channel, or a home chat for a group at the company's own Level (docs/adr/0056). */
+export function homeChatKey(wall: Pick<Wall, "anchor">, group: string): string {
+  return wall.anchor === "client" ? `client:${group}` : wall.anchor === "division" ? `division:${group}` : `group:${group}`;
+}
+
 /**
- * Makes the Main chat, Announcements, one home chat per Client and one channel per Division,
- * when missing. Once the org has a Client, scribes of different Clients never share a chat
- * (docs/adr/0035): the Main chat is archived and each Client's home chat takes its place. It
- * comes back if every Client is removed. Cheap: three reads, rare writes.
+ * Makes the Main chat, Announcements, one home chat per wall group and one channel per Division,
+ * when missing. Once the wall has a group, workers of different groups never share a chat
+ * (docs/adr/0035): the Main chat is archived and each group's home chat takes its place. It
+ * comes back if the wall is taken away or emptied. With the wall at Clients (the default) the
+ * groups are Clients; at Divisions, each Division's channel is the home chat; at another Level,
+ * each Node there gets one. Home chats of groups that are no longer walled are archived.
+ * Cheap: five reads, rare writes.
  */
 export async function ensureOrgChannels(d: DB, orgId: string): Promise<void> {
-  const [have, divs, clients] = await Promise.all([
+  const [have, divs, clients, wall] = await Promise.all([
     d
       .select({ id: ch.id, key: ch.uniqueKey, kind: ch.kind, name: ch.name, archivedAt: ch.archivedAt })
       .from(ch)
       .where(and(eq(ch.orgId, orgId), inArray(ch.kind, ["everyone", "announcements", "client", "division"]))),
     d.select({ id: schema.divisions.id, name: schema.divisions.name }).from(schema.divisions).where(eq(schema.divisions.orgId, orgId)),
     d.select({ id: schema.clients.id, name: schema.clients.name }).from(schema.clients).where(eq(schema.clients.orgId, orgId)),
+    loadWall(d, orgId),
   ]);
+  const groups =
+    wall.anchor === "client" || !wall.tree || !wall.levelId
+      ? []
+      : [...wall.tree.nodes.values()].filter((n) => n.levelId === wall.levelId).map((n) => ({ id: n.id, name: n.name }));
   const byKey = new Map(have.map((h) => [h.key, h]));
+  const homes = wall.anchor === "client" ? clients.map((v) => ({ key: `client:${v.id}`, name: v.name })) : wall.anchor ? [] : groups.map((v) => ({ key: `group:${v.id}`, name: v.name }));
   const wanted = [
-    { kind: "everyone" as const, uniqueKey: "everyone", name: MAIN_NAME, description: MAIN_DESCRIPTION, divisionId: null, clientId: null },
-    { kind: "announcements" as const, uniqueKey: "announcements", name: ANNOUNCEMENTS_NAME, description: ANNOUNCEMENTS_DESCRIPTION, divisionId: null, clientId: null },
-    ...clients.map((v) => ({ kind: "client" as const, uniqueKey: `client:${v.id}`, name: v.name, description: CLIENT_CHAT_DESCRIPTION, divisionId: null, clientId: v.id })),
-    ...divs.map((v) => ({ kind: "division" as const, uniqueKey: `division:${v.id}`, name: v.name, description: null, divisionId: v.id, clientId: null })),
+    { kind: "everyone" as const, uniqueKey: "everyone", name: MAIN_NAME, description: MAIN_DESCRIPTION, divisionId: null, clientId: null, nodeId: null },
+    { kind: "announcements" as const, uniqueKey: "announcements", name: ANNOUNCEMENTS_NAME, description: ANNOUNCEMENTS_DESCRIPTION, divisionId: null, clientId: null, nodeId: null },
+    ...(wall.anchor === "client" ? clients.map((v) => ({ kind: "client" as const, uniqueKey: `client:${v.id}`, name: v.name, description: CLIENT_CHAT_DESCRIPTION, divisionId: null, clientId: v.id, nodeId: null })) : []),
+    ...(wall.anchor === null ? groups.map((v) => ({ kind: "client" as const, uniqueKey: `group:${v.id}`, name: v.name, description: CLIENT_CHAT_DESCRIPTION, divisionId: null, clientId: null, nodeId: v.id })) : []),
+    ...divs.map((v) => ({ kind: "division" as const, uniqueKey: `division:${v.id}`, name: v.name, description: null, divisionId: v.id, clientId: null, nodeId: null })),
   ].filter((w) => !byKey.has(w.uniqueKey));
   for (const w of wanted) {
     await d.insert(ch).values({ id: newId("chc"), orgId, ...w }).onConflictDoNothing();
   }
-  // Client home chats follow the Client's name.
-  for (const c of clients) {
-    const row = byKey.get(`client:${c.id}`);
-    if (row && row.name !== c.name) await d.update(ch).set({ name: c.name }).where(eq(ch.id, row.id));
+  // Home chats follow their group's name, and only the current wall's groups keep theirs open.
+  const homeKeys = new Set(homes.map((h) => h.key));
+  for (const h of homes) {
+    const row = byKey.get(h.key);
+    if (row && row.name !== h.name) await d.update(ch).set({ name: h.name }).where(eq(ch.id, row.id));
+    if (row?.archivedAt) await d.update(ch).set({ archivedAt: null }).where(eq(ch.id, row.id));
+  }
+  for (const row of have) {
+    if (row.kind === "client" && row.key && !homeKeys.has(row.key) && !row.archivedAt) await d.update(ch).set({ archivedAt: nowIso() }).where(eq(ch.id, row.id));
   }
   const main = byKey.get("everyone");
   const mainKey = and(eq(ch.orgId, orgId), eq(ch.uniqueKey, "everyone"));
-  if (clients.length && !main?.archivedAt) await d.update(ch).set({ archivedAt: nowIso() }).where(mainKey);
-  if (main && !clients.length && main.archivedAt) await d.update(ch).set({ archivedAt: null }).where(mainKey);
+  if (wall.on && !main?.archivedAt) await d.update(ch).set({ archivedAt: nowIso() }).where(mainKey);
+  if (main && !wall.on && main.archivedAt) await d.update(ch).set({ archivedAt: null }).where(mainKey);
 }
 
 /**
@@ -111,14 +132,22 @@ export interface ChatViewer {
 
 export async function chatViewer(d: DB, u: SessionUser): Promise<ChatViewer> {
   const wall = await loadWall(d, u.orgId);
-  const [divisions, clients] = await Promise.all([chatDivisionIds(d, u), clientScopeOf(d, u, wall)]);
+  const [divisions, clients] = await Promise.all([chatDivisionIds(d, u), wallScopeOf(d, u, wall)]);
   return { divisions, clients, wall };
 }
 
-/** The Client a channel is kept to: its own, or for a Division channel the Division's Client. */
-export function channelClient(c: Pick<ChannelRow, "kind" | "clientId" | "divisionId">, wall: Wall): string | null {
-  if (c.clientId) return c.clientId;
-  if (c.kind === "division" && c.divisionId) return wall.divisionClient.get(c.divisionId) ?? null;
+/**
+ * The wall group a channel is kept to: a home chat's own, a Division channel's Division's, or a
+ * topic channel kept to one Client: that Client's group. When the wall sits below Clients a
+ * Client spans several groups, so the channel is held to people who see every group (fails closed).
+ */
+export function channelClient(c: Pick<ChannelRow, "kind" | "clientId" | "divisionId"> & { nodeId?: string | null }, wall: Wall): string | null {
+  if (c.nodeId) return c.nodeId;
+  if (c.clientId) {
+    if (wall.anchor === "client" || !wall.tree || !wall.levelId) return c.clientId;
+    return ancestorAt(wall.tree, c.clientId, wall.levelId) ?? `spans:${c.clientId}`;
+  }
+  if (c.kind === "division" && c.divisionId) return wall.divisionGroup.get(c.divisionId) ?? null;
   return null;
 }
 
@@ -675,10 +704,10 @@ export async function shareableShifts(d: DB, u: SessionUser, channel: ChannelRow
     .limit(60);
   // The client wall (docs/adr/0035): only Shifts at Sites the user sees, and in a Client's channel only that Client's.
   const wall = await loadWall(d, u.orgId);
-  const scope = await clientScopeOf(d, u, wall);
+  const scope = await wallScopeOf(d, u, wall);
   const here = channel ? channelClient(channel, wall) : null;
   const ok = rows.filter((r) => {
-    const site = wall.siteClient.get(r.siteId) ?? null;
+    const site = wall.siteGroup.get(r.siteId) ?? null;
     return siteInClientScope(site, scope) && (!here || site === here);
   });
   return ok.map((r) => ({ id: r.id, providerName: r.providerName, siteName: r.siteName, siteTimezone: r.siteTimezone, startsAt: r.startsAt, endsAt: r.endsAt, posted: r.status === "assigned" }));

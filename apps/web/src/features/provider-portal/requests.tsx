@@ -57,7 +57,7 @@ export function RequestsView() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-stack">
         <div>
-          <h1 className="text-lg font-semibold">Requests</h1>
+          <h1 className="sr-only">Requests</h1>
           <p className="text-muted-foreground text-sm">Your Chief Scribe gets each request straight away and answers here, usually within two business days.</p>
         </div>
         {!adding && (

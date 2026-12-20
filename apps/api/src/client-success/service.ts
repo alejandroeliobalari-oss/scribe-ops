@@ -42,7 +42,7 @@ export async function clientManagers(d: DB, orgId: string, clientId: string): Pr
     .from(users)
     .where(and(eq(users.orgId, orgId), inArray(users.role, [...MANAGER_ROLES]), isNull(users.removedAt)))
     .orderBy(asc(users.name));
-  const scopes = await managerClientScopes(d, await loadWall(d, orgId), people);
+  const scopes = await managerClientScopes(d, await loadWall(d, orgId), people, "client");
   return people.filter((p) => {
     const s = scopes.get(p.id);
     return s === "all" || !!s?.includes(clientId);

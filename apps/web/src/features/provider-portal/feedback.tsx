@@ -53,7 +53,7 @@ export function FeedbackView() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-lg font-semibold">Feedback</h1>
+        <h1 className="sr-only">Feedback</h1>
         <p className="text-muted-foreground text-sm">Tell us when something isn't right, or when a scribe did great work. You'll see what you sent under Requests.</p>
       </div>
       <Card>

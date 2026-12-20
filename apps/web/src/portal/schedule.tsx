@@ -93,14 +93,7 @@ export function SchedulePage() {
       ) : (
         <>
           <PrepCardView hero={hero ? <ClockHero s={hero} /> : null} heroShiftId={hero?.shiftId ?? null} shifts={list} />
-          <ClockCard heroId={hero?.shiftId} />
-          <CheckOutCard />
-          <ConfirmShiftsCard />
-          <PortalCoverageCards />
-          <ExitSurveyCard />
-          <PulseCard />
-          <TrainingCard />
-          <HoursCard />
+          <ClockCard heroId={hero?.shiftId} part="shifts" />
           {saved && (
             <p role="status" className="text-muted-foreground flex items-center gap-inner text-xs">
               <CloudOff className="size-3.5" aria-hidden />
@@ -150,6 +143,21 @@ export function SchedulePage() {
               </div>
             </>
           )}
+          {/* P1: prompts come after the week (Remote, DoorDash Dasher and Grab open on the schedule). The heading hides when every card is empty. */}
+          <section aria-labelledby="todo-title" className="space-y-4 [&:not(:has([data-slot=card]))]:hidden">
+            <h2 id="todo-title" className="text-title-section font-semibold">
+              {t("To do")}
+            </h2>
+            <CheckOutCard />
+            <ConfirmShiftsCard />
+            <PortalOnboardingCards />
+            <PortalCoverageCards />
+            <ClockCard heroId={hero?.shiftId} part="free" />
+            <ExitSurveyCard />
+            <PulseCard />
+            <TrainingCard />
+            <HoursCard />
+          </section>
           <StandbyCard busyDates={working} />
         </>
       )}
@@ -159,7 +167,7 @@ export function SchedulePage() {
   return (
     <div className="space-y-4">
       <PageHeader title={t("My schedule")} />
-      <PortalOnboardingCards />
+      {!me.scribeId && <PortalOnboardingCards />}
       {wide && me.scribeId ? (
         <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,26rem)] items-start gap-group">
           {schedule}

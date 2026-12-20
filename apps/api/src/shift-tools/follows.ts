@@ -22,8 +22,8 @@ export async function followState(env: Bindings, orgId: string, scribeId: string
   // The client wall (docs/adr/0035): only Providers and Sites of my own Clients (or not placed in one).
   const wall = await loadWall(d, orgId);
   const mine = wall.on ? ((await clientsOfScribes(d, orgId, wall, [scribeId])).get(scribeId) ?? []) : "all";
-  const okProviders = providers.filter((p) => siteInClientScope(p.divisionId ? wall.divisionClient.get(p.divisionId) : null, mine)).map(({ id, name }) => ({ id, name }));
-  const okSites = sites.filter((x) => siteInClientScope(wall.siteClient.get(x.id), mine));
+  const okProviders = providers.filter((p) => siteInClientScope(p.divisionId ? wall.divisionGroup.get(p.divisionId) : null, mine)).map(({ id, name }) => ({ id, name }));
+  const okSites = sites.filter((x) => siteInClientScope(wall.siteGroup.get(x.id), mine));
   const nameOf = (kind: string, id: string) => (kind === "provider" ? providers : sites).find((x) => x.id === id)?.name;
   return {
     alerts: me?.alerts ?? "all",

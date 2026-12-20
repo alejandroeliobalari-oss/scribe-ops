@@ -7,6 +7,7 @@
  */
 import { and, asc, desc, eq, inArray, isNull, max } from "drizzle-orm";
 import { MANAGER_ROLES, ROLE_LABELS, isManager, quarterOf, type AccessDecisionInput, type AccessReviewView } from "@scribe-ops/shared";
+import { clearManagerNodes } from "../structure/service";
 import { db, newId, schema, type DB } from "../db/client";
 import type { Bindings, SessionUser } from "../env";
 import { notify } from "../notifications/notify";
@@ -117,6 +118,7 @@ export async function decideAccess(env: Bindings, me: SessionUser, input: Access
       d.delete(md).where(eq(md.userId, target.id)),
       d.update(users).set({ removedAt: at }).where(eq(users.id, target.id)),
     ]);
+    await clearManagerNodes(d, me.orgId, target.id);
   }
   // Complete once every current manager has a decision this quarter.
   const managers = await currentManagers(d, me.orgId);
