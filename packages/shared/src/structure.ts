@@ -201,11 +201,13 @@ export interface StructurePage {
   levels: StructureLevel[];
   nodes: StructureNodeView[];
   sites: { id: string; name: string; nodeId: string | null }[];
-  managers: { userId: string; name: string; role: string; nodeIds: string[] }[];
-  /** Change levels, groups and Sites (team permission, every Client in view). */
+  managers: { userId: string; name: string; role: string; roleName?: string; nodeIds: string[] }[];
+  /** Change levels, groups and Sites (structure permission, every Client in view; docs/adr/0065). */
   canEdit: boolean;
+  /** Assign managers to groups (team permission, every Client in view). Optional for older API responses. */
+  canAssign?: boolean;
   /** Move the wall (senior managers who see every Client: it decides who sees whom). */
   canMoveWall: boolean;
-  /** Only the Senior Account Manager assigns Senior Chief Scribes (docs/adr/0035). */
+  /** Only someone with top access (the Senior Account Manager by default) assigns Senior Chief Scribes (docs/adr/0035, 0065). */
   isAccountManager: boolean;
 }

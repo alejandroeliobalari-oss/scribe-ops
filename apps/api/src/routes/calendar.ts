@@ -21,7 +21,7 @@ import { HTTPException } from "hono/http-exception";
 import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import {
-  BulkEditInput,
+  allowed, BulkEditInput,
   ClosureInput,
   CopyInput,
   DraftModeInput,
@@ -30,7 +30,6 @@ import {
   ShiftPresetInput,
   SplitInput,
   UndoInput,
-  can,
   cleanViewParams,
   type DomainEvent,
 } from "@scribe-ops/shared";
@@ -63,7 +62,7 @@ function announce(c: C, events: DomainEvent[], touched: boolean) {
 /** Holidays and Site closures touch every Division: senior roles only. Provider out of office: the Provider's managers. */
 async function assertClosureAccess(c: C, kind: string, providerId: string | null) {
   if (kind === "provider_out") await assertProvider(c, providerId);
-  else if (!can(c.var.user.role, "settings")) {
+  else if (!allowed(c.var.user, "settings")) {
     throw new HTTPException(403, {
       res: Response.json({ error: "forbidden", message: "Only the Senior Account Manager and Senior Chief Scribe can change holidays and site closures." }, { status: 403 }),
     });

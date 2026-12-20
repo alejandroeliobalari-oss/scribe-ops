@@ -8,7 +8,7 @@
 import { and, desc, eq, type SQL } from "drizzle-orm";
 import type { MiddlewareHandler } from "hono";
 import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
-import { can, type LiveEntity, type SettingsChangeView, type SettingsFieldChange } from "@scribe-ops/shared";
+import { allowed, type LiveEntity, type SettingsChangeView, type SettingsFieldChange } from "@scribe-ops/shared";
 import { loadUser } from "../auth/session";
 import { db, newId, schema, type DB } from "../db/client";
 import type { AppEnv, Bindings, SessionUser } from "../env";
@@ -123,7 +123,7 @@ export function settingsHistoryMiddleware(): MiddlewareHandler<AppEnv> {
     const d = db(c.env.DB);
     try {
       user = await loadUser(c);
-      if (user && can(user.role, "settings") && !user.viewAsBy) before = await snapshot(d, hit.area, user.orgId, hit.filter);
+      if (user && allowed(user, "settings") && !user.viewAsBy) before = await snapshot(d, hit.area, user.orgId, hit.filter);
     } catch {
       before = null;
     }

@@ -23,7 +23,7 @@
 import { Hono, type Context } from "hono";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { FirstWeekTickInput, InviteSendInput, NEW_CHIEF_STEPS, NEW_HIRE_STEPS, NewChiefInput, StartPathInput, can, type OnboardingStepKey } from "@scribe-ops/shared";
+import { allowed, FirstWeekTickInput, InviteSendInput, NEW_CHIEF_STEPS, NEW_HIRE_STEPS, NewChiefInput, StartPathInput, type OnboardingStepKey } from "@scribe-ops/shared";
 import { requireManager, requireUser } from "../auth/session";
 import { db, nowIso, schema } from "../db/client";
 import { emitLive } from "../live/hub";
@@ -91,7 +91,7 @@ export const onboardingRoutes = new Hono<AppEnv>()
       .get();
     if (!run) return c.json({ error: "not_found" }, 404);
     // Whoever may start a run may retry its steps.
-    if (!can(c.var.user.role, run.kind === "new_hire" ? "edit_directory" : "team")) return c.json({ error: "forbidden" }, 403);
+    if (!allowed(c.var.user, run.kind === "new_hire" ? "edit_directory" : "team")) return c.json({ error: "forbidden" }, 403);
     const res = await retryStep(c.env, c.executionCtx, c.var.user.orgId, actor(c), c.req.param("id"), key);
     return res ? c.json(res) : c.json({ error: "not_found" }, 404);
   })

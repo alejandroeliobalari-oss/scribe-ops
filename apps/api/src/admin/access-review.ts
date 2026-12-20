@@ -6,7 +6,7 @@
  * it isn't done (hourly admin job, one notification each).
  */
 import { and, asc, desc, eq, inArray, isNull, max } from "drizzle-orm";
-import { MANAGER_ROLES, ROLE_LABELS, isManager, quarterOf, type AccessDecisionInput, type AccessReviewView } from "@scribe-ops/shared";
+import { allowed, MANAGER_ROLES, ROLE_LABELS, isManager, quarterOf, type AccessDecisionInput, type AccessReviewView } from "@scribe-ops/shared";
 import { clearManagerNodes } from "../structure/service";
 import { db, newId, schema, type DB } from "../db/client";
 import type { Bindings, SessionUser } from "../env";
@@ -100,7 +100,7 @@ export async function decideAccess(env: Bindings, me: SessionUser, input: Access
   if (!target || !isManager(target.role) || target.removedAt) return { ok: false, status: 404, error: "not_found" };
   if (input.decision === "remove") {
     if (target.id === me.userId) return { ok: false, status: 403, error: "forbidden", message: "You can't remove yourself." };
-    if (target.role === "account_manager" && me.role !== "account_manager") {
+    if (target.role === "account_manager" && !allowed(me, "top_access")) {
       return { ok: false, status: 403, error: "forbidden", message: "Only a Senior Account Manager can remove a Senior Account Manager." };
     }
   }

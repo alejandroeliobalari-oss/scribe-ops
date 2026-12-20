@@ -20,7 +20,7 @@ import { useConfirm } from "@/components/confirm";
 import { useToast } from "@/components/toast";
 import { Tabs, TabsCount, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Label } from "@/components/ui/label";
-import { deadlineChip, durationLabel, orgToday, seesAllDivisions, taskAge, TASK_LATE_HOURS, TASK_WARN_HOURS, type TaskView } from "@scribe-ops/shared";
+import { deadlineChip, durationLabel, orgToday, taskAge, TASK_LATE_HOURS, TASK_WARN_HOURS, type TaskView } from "@scribe-ops/shared";
 import { PageHeader } from "@/components/placeholder-page";
 import { NoPatientInfo } from "@/components/no-patient-info";
 import { Badge } from "@/components/ui/badge";
@@ -88,7 +88,7 @@ export function deadlineBadge(t: Pick<TaskView, "dueDate" | "dueTime">, now: num
 /** Senior roles give Tasks to Chief Scribes and the Senior Chief (Ale, 2026-12-18). */
 function useAssignees() {
   const me = useMe();
-  const senior = seesAllDivisions(me.role);
+  const senior = me.permissions.includes("assign_tasks");
   const people = useMentionable(senior);
   return {
     senior,
@@ -411,7 +411,7 @@ function Tasks() {
   const now = useNow();
   const [oldestFirst, setOldestFirst] = useState(false);
   const me = useMe();
-  const senior = seesAllDivisions(me.role);
+  const senior = me.permissions.includes("assign_tasks");
   const [show, setShow] = useState<"all" | "mine" | "assigned" | "ai">("all");
   const sorted = useMemo(() => {
     let list = tasks.data;

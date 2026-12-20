@@ -26,7 +26,7 @@ export function ViewAsBanner() {
     <div ref={ref} role="status" className="bg-warning/15 text-warning-foreground sticky top-0 z-tabbar flex flex-wrap items-center justify-center gap-x-stack gap-y-inner border-b px-4 py-2 text-sm">
       <Eye className="size-4" aria-hidden />
       <span>
-        Viewing as <strong>{me.name}</strong> ({ROLE_LABELS[me.role]}). Read-only: changes are blocked.
+        Viewing as <strong>{me.name}</strong> ({me.roleName ?? ROLE_LABELS[me.role]}). Read-only: changes are blocked.
       </span>
       <Button size="sm" variant="outline" onClick={stopViewAs}>
         Stop viewing

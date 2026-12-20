@@ -9,7 +9,8 @@
  *   PATCH  /members/:id           team: role, name, Divisions
  *   DELETE /members/:id           team: removes their access (signs them out; the account is kept, marked removed)
  * Nobody can change their own role or remove themselves. Anyone on the team can add a Senior
- * Account Manager; only a Senior Account Manager can change or remove one (canAssignRole).
+ * Account Manager; only someone with top access can change or remove one (canAssignRole).
+ * A member's role is a built-in kind or a custom role (roleId, docs/adr/0065).
  */
 import { Hono, type Context } from "hono";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
@@ -19,17 +20,21 @@ import {
   MANAGER_ROLES,
   TeamMemberInput,
   TeamMemberPatch,
+  allowed,
   canAssignRole,
   isManager,
+  kindOfRole,
   seesAllDivisions,
   type DivisionView,
   type ManagerRole,
+  type Permission,
   type Role,
   type TeamMemberView,
 } from "@scribe-ops/shared";
 import { requireAdmin, requireManager } from "../auth/session";
 import { addNode, clearManagerNodes, deleteNode, ensureStructure, patchNode, setManagerNodes, syncDerived } from "../structure/service";
 import { db, newId, schema, type DB } from "../db/client";
+import { findRole, roleLabeller, roleOfUser } from "../roles/service";
 import { emitLive } from "../live/hub";
 import type { AppEnv } from "../env";
 
@@ -56,9 +61,21 @@ async function setDivisions(d: DB, orgId: string, userId: string, role: ManagerR
   await setManagerNodes(d, orgId, userId, seesAllDivisions(role) ? [] : divisionIds, "division");
 }
 
+/**
+ * The role a team form picked (docs/adr/0065): a custom role id, or a built-in kind. Returns the
+ * kind to store on users.role, the custom role id (null for built-ins) and whether it has top access.
+ */
+async function pickedRole(d: DB, orgId: string, input: { role?: ManagerRole; roleId?: string | null }, fallback: ManagerRole) {
+  const id = input.roleId || input.role || fallback;
+  const role = await findRole(d, orgId, id);
+  if (!role) return null;
+  return { kind: kindOfRole(role), roleId: role.builtin ? null : role.id, top: role.permissions.includes("top_access") };
+}
+
 async function memberViews(d: DB, orgId: string): Promise<TeamMemberView[]> {
+  const label = await roleLabeller(d, orgId);
   const rows = await d
-    .select({ userId: users.id, name: users.name, email: users.email, role: users.role, googleSub: users.googleSub, createdAt: users.createdAt })
+    .select({ userId: users.id, name: users.name, email: users.email, role: users.role, roleId: users.roleId, googleSub: users.googleSub, createdAt: users.createdAt })
     .from(users)
     .where(and(eq(users.orgId, orgId), inArray(users.role, [...MANAGER_ROLES]), isNull(users.removedAt)))
     .orderBy(asc(users.name));
@@ -68,6 +85,8 @@ async function memberViews(d: DB, orgId: string): Promise<TeamMemberView[]> {
     name: r.name,
     email: r.email,
     role: r.role as ManagerRole,
+    roleId: r.roleId ?? r.role,
+    roleName: label({ role: r.role, roleId: r.roleId }),
     divisionIds: links.filter((l) => l.userId === r.userId).map((l) => l.divisionId),
     hasSignedIn: !!r.googleSub,
     invitedAt: r.createdAt,
@@ -80,19 +99,21 @@ async function memberViews(d: DB, orgId: string): Promise<TeamMemberView[]> {
  */
 export async function addManager(
   d: DB,
-  me: { orgId: string; userId: string; role: Role },
-  input: { name: string; email: string; role: ManagerRole; divisionIds: string[] },
-): Promise<{ userId: string } | { error: string; message: string; status: 403 | 409 }> {
-  if (!canAssignRole(me, { to: input.role })) return { error: "forbidden", message: "You can't add a manager with that role.", status: 403 };
+  me: { orgId: string; userId: string; role: Role; permissions?: readonly Permission[] },
+  input: { name: string; email: string; role: ManagerRole; roleId?: string | null; divisionIds: string[] },
+): Promise<{ userId: string } | { error: string; message: string; status: 400 | 403 | 409 }> {
+  const picked = await pickedRole(d, me.orgId, input, input.role);
+  if (!picked) return { error: "invalid_role", message: "That role doesn't exist any more.", status: 400 };
+  if (!canAssignRole(me, { to: picked.kind, toTop: picked.top })) return { error: "forbidden", message: "You can't add a manager with that role.", status: 403 };
   const taken = await d.select({ id: users.id, orgId: users.orgId, removedAt: users.removedAt }).from(users).where(eq(users.email, input.email)).get();
   if (taken && !(taken.removedAt && taken.orgId === me.orgId)) return { error: "email_taken", message: "Someone already signs in with that email.", status: 409 };
   const scribe = await d.select({ id: schema.scribes.id }).from(schema.scribes).where(eq(schema.scribes.workEmail, input.email)).get();
   if (scribe) return { error: "email_taken", message: "That email belongs to a Scribe. Use a different email for the manager account.", status: 409 };
   // Re-inviting someone who was removed brings their old account back.
   const userId = taken?.id ?? newId("usr");
-  if (taken) await d.update(users).set({ name: input.name, role: input.role, removedAt: null }).where(eq(users.id, userId));
-  else await d.insert(users).values({ id: userId, orgId: me.orgId, email: input.email, name: input.name, role: input.role, googleSub: null });
-  await setDivisions(d, me.orgId, userId, input.role, await ownDivisionIds(d, me.orgId, input.divisionIds));
+  if (taken) await d.update(users).set({ name: input.name, role: picked.kind, roleId: picked.roleId, removedAt: null }).where(eq(users.id, userId));
+  else await d.insert(users).values({ id: userId, orgId: me.orgId, email: input.email, name: input.name, role: picked.kind, roleId: picked.roleId, googleSub: null });
+  await setDivisions(d, me.orgId, userId, picked.kind, await ownDivisionIds(d, me.orgId, input.divisionIds));
   return { userId };
 }
 
@@ -172,15 +193,21 @@ export const teamRoutes = new Hono<AppEnv>()
     const target = await d.select().from(users).where(and(eq(users.id, id), eq(users.orgId, me.orgId))).get();
     if (!target || !isManager(target.role) || target.removedAt) return c.json({ error: "not_found" }, 404);
     const from = target.role as ManagerRole;
-    const to = input.role ?? from;
-    if (input.role && input.role !== from && !canAssignRole(me, { userId: id, from, to })) {
-      return forbidden(c, id === me.userId ? "You can't change your own role." : "Only a Senior Account Manager can change that role.");
+    const before = await roleOfUser(d, me.orgId, from, target.roleId);
+    const fromTop = !!before?.permissions.includes("top_access");
+    const asked = input.role !== undefined || input.roleId !== undefined;
+    const picked = asked ? await pickedRole(d, me.orgId, input, from) : { kind: from, roleId: target.roleId, top: fromTop };
+    if (!picked) return c.json({ error: "invalid_role", message: "That role doesn't exist any more." }, 400);
+    const to = picked.kind;
+    const roleChanged = to !== from || (picked.roleId ?? null) !== (target.roleId ?? null);
+    if (roleChanged && !canAssignRole(me, { userId: id, from, to, fromTop, toTop: picked.top })) {
+      return forbidden(c, id === me.userId ? "You can't change your own role." : "Only someone with top access can change that role.");
     }
-    if (from === "account_manager" && me.role !== "account_manager") return forbidden(c, "Only a Senior Account Manager can edit a Senior Account Manager.");
-    if (input.name || input.role) await d.update(users).set({ ...(input.name ? { name: input.name } : {}), role: to }).where(eq(users.id, id));
+    if (fromTop && !allowed(me, "top_access")) return forbidden(c, "Only someone with top access can edit a manager with top access.");
+    if (input.name || roleChanged) await d.update(users).set({ ...(input.name ? { name: input.name } : {}), role: to, roleId: picked.roleId }).where(eq(users.id, id));
     // A Senior role keeps no Division links; other Nodes they're assigned to stay (docs/adr/0056).
     if (input.divisionIds) await setDivisions(d, me.orgId, id, to, await ownDivisionIds(d, me.orgId, input.divisionIds));
-    else if (input.role && input.role !== from) {
+    else if (to !== from) {
       if (seesAllDivisions(to)) await setManagerNodes(d, me.orgId, id, [], "division");
       else await ensureStructure(d, me.orgId).then(() => syncDerived(d, me.orgId));
     }
@@ -194,7 +221,8 @@ export const teamRoutes = new Hono<AppEnv>()
     const d = db(c.env.DB);
     const target = await d.select().from(users).where(and(eq(users.id, id), eq(users.orgId, me.orgId))).get();
     if (!target || !isManager(target.role) || target.removedAt) return c.json({ error: "not_found" }, 404);
-    if (target.role === "account_manager" && me.role !== "account_manager") return forbidden(c, "Only a Senior Account Manager can remove a Senior Account Manager.");
+    const targetRole = await roleOfUser(d, me.orgId, target.role, target.roleId);
+    if (targetRole?.permissions.includes("top_access") && !allowed(me, "top_access")) return forbidden(c, "Only someone with top access can remove a manager with top access.");
     // Sign them out everywhere and mark the account removed; the row stays because uploads,
     // sent emails and Tasks point at it.
     await d.batch([

@@ -25,7 +25,7 @@ import { Hono, type Context } from "hono";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import {
-  AttendanceMarkInput,
+  allowed, AttendanceMarkInput,
   AttendanceSettings,
   ClockInput,
   FreeClockDecisionInput,
@@ -176,7 +176,7 @@ export const attendanceRoutes = new Hono<AppEnv>()
   })
   .get("/overtime", requireFlag("overtime_approval"), async (c) => c.json(await listOvertime(db(c.env.DB), c.var.user.orgId)))
   .post("/overtime/:id/:decision{approve|deny}", requireFlag("overtime_approval"), async (c) => {
-    if (!seesAllDivisions(c.var.user.role)) return c.json({ error: "forbidden", message: "A Senior Chief Scribe or Account Manager approves overtime." }, 403);
+    if (!allowed(c.var.user, "approve_overtime")) return c.json({ error: "forbidden", message: "Only a manager whose role can approve overtime does this." }, 403);
     const d = db(c.env.DB);
     const orgId = c.var.user.orgId;
     const oa = schema.overtimeApprovals;

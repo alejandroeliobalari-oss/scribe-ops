@@ -45,7 +45,7 @@ import { ensureSystemTemplates } from "../email/templates";
 import { ensureStarterRules, listRules, testRule, toRule } from "../email/rules";
 import { INBOX_PURPOSE_COOKIE, isTaskRulesConnect, taskRulesReturnPath } from "./task-rules";
 import { saveOwnInbox } from "../task-rules/inbox";
-import { can } from "@scribe-ops/shared";
+import { allowed } from "@scribe-ops/shared";
 
 const t = schema.emailTemplates;
 const er = schema.emailRules;
@@ -168,7 +168,7 @@ export const emailRoutes = new Hono<AppEnv>()
     const rulesBack = taskRulesReturnPath(c);
     deleteCookie(c, INBOX_PURPOSE_COOKIE, { path: "/" });
     const back = (q: string) => c.redirect(forRules ? `${c.env.APP_URL}${rulesBack}${/[?&]$/.test(rulesBack) ? "" : "?"}gmail=${q}` : `${c.env.APP_URL}/settings?google=${q}`);
-    if (!forRules && !can(c.var.user.role, "settings")) return c.json({ error: "forbidden" }, 403);
+    if (!forRules && !allowed(c.var.user, "settings")) return c.json({ error: "forbidden" }, 403);
     const { code, state, error } = c.req.query();
     const expected = getCookie(c, STATE_COOKIE);
     const verifier = getCookie(c, VERIFIER_COOKIE);

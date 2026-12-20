@@ -17,7 +17,7 @@ import { Link, useLocation, useNavigate } from "react-router";
 import {
   ArrowRight, Building2, CalendarDays, CalendarPlus, CheckSquare, Clock, Eye, Hash, Megaphone, MessageCircle, MessagesSquare, TextSearch, MessageCircleQuestion, MessageSquareWarning, Moon, Pin, PinOff, Plus, Search, Settings, Stethoscope, Sun, UserRoundCog, Users, type LucideIcon,
 } from "lucide-react";
-import { dateFormat, matchRank, normalizeSearch, seesAllDivisions, type AskAnswer, type SearchHit, type SearchKind } from "@scribe-ops/shared";
+import { dateFormat, matchRank, normalizeSearch, type AskAnswer, type SearchHit, type SearchKind } from "@scribe-ops/shared";
 import { Dialog, isDialogOpen } from "@/components/ui/dialog";
 import { useToast } from "@/components/toast";
 import { useAsk, useMentionable } from "@/features/manager-ai/api";
@@ -31,7 +31,7 @@ import { navFor, navItemFor, navPages } from "@/routes/nav";
 import { isRecordPinned, recordKey, togglePinned, togglePinnedRecord, useCurrentRecord, useNavPrefs } from "@/layouts/nav-prefs";
 import { openShell } from "@/layouts/shell-events";
 import { RECORD_ICON, RECORD_KIND_LABEL } from "@/features/ease/records";
-import { SETTINGS_INDEX, searchSettings, settingsHref } from "@/features/settings/settings-index";
+import { SETTINGS_INDEX, canSeeSettingsPage, searchSettings, settingsHref } from "@/features/settings/settings-index";
 import { searchRoster, startViewAs, useViewAsTargets } from "./api";
 import { CoverDialog } from "./cover-when-away";
 import { useChannels } from "@/features/chat/api";
@@ -141,7 +141,7 @@ export function CommandPalette({
   const location = useLocation();
   const toast = useToast();
   const prefs = useNavPrefs();
-  const viewAsOn = useFlag("view_as") && seesAllDivisions(me.role);
+  const viewAsOn = useFlag("view_as") && me.permissions.includes("view_as");
   const coverOn = useFlag("cover_when_away");
   const [q, setQ] = useState("");
   const [mode, setMode] = useState<"main" | "view-as">("main");
@@ -262,7 +262,7 @@ export function CommandPalette({
     const settingItems: Item[] =
       query.length >= 2
         ? searchSettings(
-            SETTINGS_INDEX.filter((p) => !p.perm || me.permissions.includes(p.perm)),
+            SETTINGS_INDEX.filter((p) => canSeeSettingsPage(p, me.permissions)),
             query,
             4,
           ).map((h) => ({ id: `set-${h.page.id}-${h.term ?? ""}`, group: "Settings", label: h.term ?? `${h.page.label} settings`, mark: true, detail: h.term ? `Settings, ${h.page.label}` : null, icon: Settings, run: () => go(settingsHref(h.page.id, h.term)) }))

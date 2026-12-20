@@ -8,7 +8,7 @@ import { getCookie, setCookie } from "hono/cookie";
 import { generateCodeVerifier, generateState } from "arctic";
 import { and, desc, eq, inArray, isNull, max, ne, sql } from "drizzle-orm";
 import {
-  TaskRuleInput,
+  allowed, TaskRuleInput,
   eventMatches,
   isChatTrigger,
   isMessageTrigger,
@@ -30,7 +30,7 @@ import { requireAdmin } from "../auth/session";
 
 import { providerFilter, providerScope } from "../auth/scope";
 import { db, newId, nowIso, schema } from "../db/client";
-import type { AppEnv } from "../env";
+import type { AppEnv, SessionUser } from "../env";
 import { emitLive } from "../live/hub";
 import { setActivity } from "../activity/middleware";
 import { googleClient } from "../google/token";
@@ -86,9 +86,9 @@ async function checkIds(c: Parameters<typeof providerScope>[0], input: { conditi
 }
 
 /** A rule's tasks can go to someone else only from a senior role, and only to an active Chief Scribe or Senior Chief. */
-async function checkAssignee(c: { env: AppEnv["Bindings"]; var: { user: { orgId: string; role: string } } }, input: { task: { assignTo: string | null } }): Promise<boolean> {
+async function checkAssignee(c: { env: AppEnv["Bindings"]; var: { user: SessionUser } }, input: { task: { assignTo: string | null } }): Promise<boolean> {
   if (!input.task.assignTo) return true;
-  if (!seesAllDivisions(c.var.user.role as never)) return false;
+  if (!allowed(c.var.user, "assign_tasks")) return false;
   return !!(await activeAssignee(c.env, c.var.user.orgId, input.task.assignTo));
 }
 const BAD_ASSIGNEE = { error: "invalid_input", message: "Rules can only give tasks to an active Chief Scribe or Senior Chief Scribe." } as const;
@@ -147,7 +147,7 @@ export const taskRuleRoutes = new Hono<AppEnv>()
     // The Client wall (docs/adr/0035): a Chief Scribe only picks from the scribes they see.
     const scribes = seen === "all" ? allScribes : allScribes.filter((s) => seen.has(s.id));
     // Senior roles can give a rule's tasks to a chief, as on the Tasks page.
-    const assignees = seesAllDivisions(c.var.user.role as never)
+    const assignees = allowed(c.var.user, "assign_tasks")
       ? await d
           .select({ id: schema.users.id, name: schema.users.name })
           .from(schema.users)

@@ -18,7 +18,7 @@ import { useConfirm } from "@/components/confirm";
 import { PageHeader } from "@/components/placeholder-page";
 import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { useCan } from "@/lib/auth";
+import { useMe } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { navItem } from "@/components/ui/pro";
 import { EmailSettingsSection } from "@/components/email/email-settings";
@@ -31,6 +31,7 @@ import { TimeCardRemindersCard, TimeOffPlanningCard } from "@/features/payroll/s
 import { CalendarSettingsCard } from "@/features/calendar/publish";
 import { TeamSettings } from "@/features/team/team-settings";
 import { StructureSettings } from "@/features/structure/structure-settings";
+import { RolesSettings } from "@/features/roles/roles-settings";
 import { MessagingSettingsCard } from "@/features/notifications/messaging-settings-card";
 import { SecuritySettingsSection } from "@/features/platform/security-settings";
 import { ReportSettingsCard } from "@/features/reports/report-settings-card";
@@ -45,7 +46,7 @@ import { formatDateTime } from "@/features/directory/shared";
 import { DangerZone } from "@/features/settings/danger-zone";
 import { PersonalSettingsPanel } from "@/features/settings/personal";
 import { TunableCards } from "@/features/tunables/settings-card";
-import { SETTINGS_INDEX, searchSettings, type SettingsIndexEntry } from "@/features/settings/settings-index";
+import { SETTINGS_INDEX, canSeeSettingsPage, searchSettings, type SettingsIndexEntry } from "@/features/settings/settings-index";
 
 type SettingsPage = SettingsIndexEntry & { render: () => React.ReactNode };
 
@@ -60,6 +61,7 @@ const RENDER: Record<string, () => React.ReactNode> = {
     </>
   ),
   structure: () => <StructureSettings />,
+  roles: () => <RolesSettings />,
   schedule: () => (
     <>
       <ScheduleSettingsCard />
@@ -119,9 +121,8 @@ const PAGES: SettingsPage[] = SETTINGS_INDEX.map((e) => ({ ...e, render: RENDER[
 const OLD_HASH: Record<string, string> = { display: "you", people: "people", schedule: "schedule", automation: "automation", security: "security", messaging: "messaging", "scribe-portal": "portal", reports: "reports", assistant: "automation", "time-card-reminders": "time-off" };
 
 export function SettingsPage() {
-  const settingsPerm = useCan("settings");
-  const teamPerm = useCan("team");
-  const pages = PAGES.filter((p) => !p.perm || (p.perm === "settings" ? settingsPerm : teamPerm));
+  const permissions = useMe().permissions;
+  const pages = PAGES.filter((p) => canSeeSettingsPage(p, permissions));
   const [params, setParams] = useSearchParams();
   const hashPage = OLD_HASH[window.location.hash.slice(1)];
   const current = pages.find((p) => p.id === (params.get("page") ?? hashPage)) ?? pages[0]!;
@@ -224,7 +225,7 @@ export function SettingsPage() {
             <p className="text-muted-foreground max-w-reading text-sm">{current.description}</p>
           </div>
           {current.render()}
-          {current.areas && settingsPerm && <RecentChanges areas={current.areas} />}
+          {current.areas && permissions.includes("settings") && <RecentChanges areas={current.areas} />}
         </div>
       </div>
       <SaveBar unsaved={unsaved} />

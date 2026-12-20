@@ -245,7 +245,7 @@ function Sidebar({ groups, settings, pinned, counts, countOf, onSearch, onAccoun
           <Avatar name={me.name} />
           <span className="min-w-0 flex-1 md:max-lg:sr-only">
             <span className="block truncate text-sm font-medium">{first}</span>
-            <span className="text-muted-foreground block truncate text-xs">{ROLE_LABELS[me.role]}</span>
+            <span className="text-muted-foreground block truncate text-xs">{me.roleName ?? ROLE_LABELS[me.role]}</span>
           </span>
           <span className="sr-only">, your account and sign out</span>
         </button>

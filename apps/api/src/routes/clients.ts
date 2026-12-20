@@ -11,7 +11,7 @@
  */
 import { Hono } from "hono";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
-import { SetClientDivisionsInput, SetSeniorClientsInput, seesAllDivisions, type ClientsPage } from "@scribe-ops/shared";
+import { allowed, SetClientDivisionsInput, SetSeniorClientsInput, seesAllDivisions, type ClientsPage } from "@scribe-ops/shared";
 import { requireAdmin, requireManager } from "../auth/session";
 import { db, schema } from "../db/client";
 import { emitLive } from "../live/hub";
@@ -64,7 +64,7 @@ export const clientRoutes = new Hono<AppEnv>()
       seniorChiefs: seesAllDivisions(u.role)
         ? seniors.map((s) => ({ ...s, clientIds: assigned.filter((a) => a.userId === s.userId).map((a) => a.clientId) }))
         : [],
-      canAssignSeniors: u.role === "account_manager",
+      canAssignSeniors: allowed(u, "top_access"),
     };
     return c.json(page);
   })
@@ -94,7 +94,7 @@ export const clientRoutes = new Hono<AppEnv>()
   })
   .put("/seniors/:userId", requireManager("team"), async (c) => {
     const u = c.var.user;
-    if (u.role !== "account_manager") return c.json({ error: "forbidden", message: "Only the Senior Account Manager assigns clients." }, 403);
+    if (!allowed(u, "top_access")) return c.json({ error: "forbidden", message: "Only someone with top access assigns clients." }, 403);
     const d = db(c.env.DB);
     const who = await d
       .select({ id: users.id, name: users.name, role: users.role })

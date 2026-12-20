@@ -111,7 +111,7 @@ function unplaced(p: StructurePage, n: StructureNodeView): boolean {
 const wallOf = (p: StructurePage) => p.levels.find((l) => l.walls) ?? null;
 
 /** Who may be assigned from this page: Chief Scribes, and Senior Chief Scribes by the SAM. */
-const assignable = (p: StructurePage, m: Manager) => p.canEdit && (m.role !== "senior_chief" || p.isAccountManager);
+const assignable = (p: StructurePage, m: Manager) => (p.canAssign ?? p.canEdit) && (m.role !== "senior_chief" || p.isAccountManager);
 
 export function StructureSettings() {
   const q = useStructure();
@@ -723,7 +723,7 @@ function GroupPanel({
                     <UserRound className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
                     <span className="truncate">{m.name}</span>
                     <span className="text-muted-foreground truncate">
-                      {ROLE_LABELS[m.role as Role]}
+                      {m.roleName ?? ROLE_LABELS[m.role as Role]}
                       {via ? `, through ${via.name}` : ""}
                     </span>
                   </span>
@@ -751,7 +751,7 @@ function GroupPanel({
             value=""
             placeholder="Assign someone"
             nativeUpTo={0}
-            options={canAssign.map((m) => ({ value: m.userId, label: m.name, detail: ROLE_LABELS[m.role as Role] }))}
+            options={canAssign.map((m) => ({ value: m.userId, label: m.name, detail: m.roleName ?? ROLE_LABELS[m.role as Role] }))}
             onValueChange={(v) => {
               const m = canAssign.find((x) => x.userId === v);
               if (m) void run(() => change.setManager.mutateAsync({ userId: m.userId, nodeIds: [...m.nodeIds, node.id] }), `${m.name} assigned to ${node.name}.`);
@@ -900,7 +900,7 @@ function PeopleCard({ p, change, onPick }: { p: StructurePage; change: Change; o
               <li key={m.userId} className="flex flex-wrap items-center justify-between gap-stack py-2.5 first:pt-0 last:pb-0">
                 <div className="grid min-w-0 gap-1">
                   <span className="text-sm font-medium">
-                    {m.name} <span className="text-muted-foreground font-normal">{ROLE_LABELS[m.role as Role]}</span>
+                    {m.name} <span className="text-muted-foreground font-normal">{m.roleName ?? ROLE_LABELS[m.role as Role]}</span>
                   </span>
                   <span className="flex flex-wrap gap-1">
                     {m.nodeIds.length ? (

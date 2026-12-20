@@ -24,7 +24,7 @@
 import { Hono, type Context } from "hono";
 import { and, asc, eq, gte } from "drizzle-orm";
 import {
-  OffboardingItemInput,
+  allowed, OffboardingItemInput,
   OnboardingMoveInput,
   ProbationInput,
   RequirementTypeInput,
@@ -34,7 +34,6 @@ import {
   ScribeRequirementInput,
   TrainingPlanInput,
   addDaysIso,
-  can,
   seesAllDivisions,
 } from "@scribe-ops/shared";
 import { requireManager } from "../auth/session";
@@ -205,7 +204,7 @@ export const peopleRoutes = new Hono<AppEnv>()
     return c.json(rows.map((r) => ({ ...r, timezone: r.timezone || ORG_TIMEZONE })));
   })
   .post("/training", async (c) => {
-    if (!can(c.var.user.role, "edit_directory") && c.var.user.role !== "chief_scribe") return forbidden(c);
+    if (!allowed(c.var.user, "edit_directory") && c.var.user.role !== "chief_scribe") return forbidden(c);
     const input = TrainingPlanInput.parse(await c.req.json());
     if (input.traineeScribeId === input.trainerScribeId) return c.json({ error: "invalid_input", message: "Pick a different trainer." }, 400);
     const res = await bookTrainingShifts(c.env, c.executionCtx, c.var.user.orgId, c.var.user.userId, input);

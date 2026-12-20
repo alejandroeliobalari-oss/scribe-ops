@@ -5,7 +5,7 @@
  */
 import { and, asc, desc, eq, gte, inArray, isNotNull, lt, lte, sql } from "drizzle-orm";
 import {
-  DEFAULT_PEOPLE_SETTINGS,
+  allowed, DEFAULT_PEOPLE_SETTINGS,
   addDaysIso,
   addMonthsIso,
   canEditScribe,
@@ -24,7 +24,6 @@ import {
   ratingWeek,
   retentionCohorts,
   seesAllDivisions,
-  can,
   suggestSoloFrom,
   type BulkResult,
   type BulkScribeEdit,
@@ -548,7 +547,7 @@ export async function bulkEdit(d: DB, user: SessionUser, input: BulkScribeEdit, 
   let changed = 0;
   for (const s of rows) {
     const divs = divRows.filter((r) => r.scribeId === s.id).map((r) => r.divisionId);
-    if (!can(user.role, "edit_directory") && !canEditScribe(user.role, user.divisionIds, divs)) {
+    if (!allowed(user, "edit_directory") && !canEditScribe(user.role, user.divisionIds, divs)) {
       skipped.push({ scribeId: s.id, name: s.name });
       continue;
     }

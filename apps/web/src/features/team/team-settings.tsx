@@ -7,12 +7,13 @@ import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Mail, Pencil, Plus, UserCog, UserPlus, X } from "lucide-react";
 import {
-  MANAGER_ROLES,
   ROLE_LABELS,
+  allowed,
   canAssignRole,
+  kindOfRole,
   seesAllDivisions,
   type DivisionView,
-  type ManagerRole,
+  type RoleView,
   type TeamMemberInput,
   type TeamMemberView,
 } from "@scribe-ops/shared";
@@ -32,6 +33,7 @@ import type { DirectoryProvider } from "@scribe-ops/shared";
 import { errorMessage, Field } from "@/features/directory/shared";
 import { formatDate } from "@/lib/format";
 import { NewChiefDialog } from "@/features/onboarding/new-chief-dialog";
+import { isTop, useRoles } from "@/features/roles/api";
 
 /** A ready-to-send invite email in the manager's own mail app (there is no invite email from Roster). */
 function inviteMailto(m: TeamMemberView) {
@@ -144,6 +146,7 @@ function MembersCard() {
   const [chief, setChief] = useState(false);
   const divisions = useDivisions();
   const divName = new Map((divisions.data ?? []).map((d) => [d.id, d.name]));
+  const roleById = new Map((useRoles().data?.roles ?? []).map((r) => [r.id, r]));
 
   return (
     <Card>
@@ -179,7 +182,7 @@ function MembersCard() {
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-stack">
                     <span className="font-medium">{m.name}</span>
-                    <Badge variant="secondary">{ROLE_LABELS[m.role]}</Badge>
+                    <Badge variant="secondary">{m.roleName ?? ROLE_LABELS[m.role]}</Badge>
                     {m.userId === me.userId && <span className="text-muted-foreground text-xs">You</span>}
                     {!m.hasSignedIn && (
                       <span className="text-muted-foreground text-xs">
@@ -202,7 +205,7 @@ function MembersCard() {
                     </a>
                   </Button>
                 )}
-                {m.userId === me.userId || m.role !== "account_manager" || me.role === "account_manager" ? (
+                {m.userId === me.userId || !isTop(roleById.get(m.roleId ?? m.role)) || allowed(me, "top_access") ? (
                   <Button variant="ghost" size="icon-sm" aria-label={`Edit ${m.name}`} onClick={() => setEditing(m.userId)}>
                     <Pencil />
                   </Button>
@@ -220,17 +223,27 @@ function MemberForm({ member, onDone }: { member?: TeamMemberView; onDone: () =>
   const me = useMe();
   const toast = useToast();
   const divisions = useDivisions();
+  const allRoles = useRoles().data?.roles ?? [];
   const [form, setForm] = useState<TeamMemberInput>({
     name: member?.name ?? "",
     email: member?.email ?? "",
     role: member?.role ?? "chief_scribe",
+    roleId: member?.roleId ?? member?.role ?? "chief_scribe",
     divisionIds: member?.divisionIds ?? [],
   });
-  const roles = MANAGER_ROLES.filter((r) => r === member?.role || canAssignRole(me, { userId: member?.userId, from: member?.role, to: r }));
+  const current = allRoles.find((r) => r.id === (member?.roleId ?? member?.role));
+  // Built-in and custom roles (docs/adr/0065); only the ones this manager may give.
+  const roles = allRoles.filter(
+    (r) =>
+      r.id === current?.id ||
+      canAssignRole(me, { userId: member?.userId, from: member?.role, to: kindOfRole(r), fromTop: isTop(current), toTop: isTop(r) }),
+  );
+  const picked: RoleView | undefined = allRoles.find((r) => r.id === form.roleId);
+  const reachAll = picked ? picked.reach === "all" : seesAllDivisions(form.role);
   const save = useMutation({
     mutationFn: () =>
       member
-        ? patch(`/api/team/members/${member.userId}`, { name: form.name, role: form.role, divisionIds: form.divisionIds })
+        ? patch(`/api/team/members/${member.userId}`, { name: form.name, role: form.role, roleId: form.roleId, divisionIds: form.divisionIds })
         : post("/api/team/members", form),
     onSuccess: () => {
       toast(member ? `${form.name} saved.` : `${form.name} added. They can sign in with Google as ${form.email}.`);
@@ -267,22 +280,23 @@ function MemberForm({ member, onDone }: { member?: TeamMemberView; onDone: () =>
           id="tm-role"
           className="w-full sm:w-72"
           disabled={member?.userId === me.userId}
-          value={form.role}
-          onChange={(e) => setForm({ ...form, role: e.target.value as ManagerRole })}
+          value={form.roleId ?? form.role}
+          onChange={(e) => {
+            const r = allRoles.find((x) => x.id === e.target.value);
+            if (r) setForm({ ...form, role: kindOfRole(r), roleId: r.id });
+          }}
         >
-          {roles.map((r) => (
-            <option key={r} value={r}>{ROLE_LABELS[r]}</option>
+          {(roles.length ? roles : allRoles).map((r) => (
+            <option key={r.id} value={r.id}>{r.name}</option>
           ))}
         </NativeSelect>
         <p className="text-muted-foreground text-xs">
-          {form.role === "chief_scribe"
-            ? "Runs shifts, open shifts, approvals, time off and tasks for their divisions. Sees directories but suggests changes instead of editing."
-            : form.role === "senior_chief"
-              ? "Sees every division. Manages sites, the scribe roster, site training, provider assignments, settings and the team."
-              : "Oversees everything, with full access."}
+          {picked?.description ||
+            (reachAll ? "Sees every division." : "Works in the divisions they're given.")}{" "}
+          Roles and what each can do are in Settings, Roles.
         </p>
       </Field>
-      {form.role === "chief_scribe" && (
+      {!reachAll && (
         <fieldset className="grid gap-inner">
           <legend className="mb-1.5 text-sm font-medium">Divisions they manage</legend>
           {divisions.data?.length === 0 && <p className="text-muted-foreground text-xs">Add divisions above first.</p>}

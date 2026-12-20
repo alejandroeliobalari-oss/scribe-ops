@@ -4,7 +4,7 @@ import { rememberDeleted } from "../admin/restore";
 import { setActivity } from "../activity/middleware";
 import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
-import { ChangeRequestInput, TaskInput, TaskUpdate, clock12, seesAllDivisions, type TaskView } from "@scribe-ops/shared";
+import { allowed, ChangeRequestInput, TaskInput, TaskUpdate, clock12, seesAllDivisions, type TaskView } from "@scribe-ops/shared";
 import type { Context } from "hono";
 import { requireAdmin } from "../auth/session";
 import { assertShift, providerScope } from "../auth/scope";
@@ -180,10 +180,10 @@ export const taskRoutes = new Hono<AppEnv>()
     const orgId = c.var.user.orgId;
     if (!(await checkLinks(c.env, orgId, input))) return c.json({ error: "invalid_link" }, 400);
     if (input.shiftId) await assertShift(c, input.shiftId);
-    // Only senior roles give Tasks to others (Ale, 2026-12-18).
+    // Only roles with Give tasks to others (senior roles by default, Ale 2026-12-18) give Tasks to others.
     let assignment: { assignedTo: string; assignedBy: string } | null = null;
     if (input.assignedTo && input.assignedTo !== c.var.user.userId) {
-      if (!seesAllDivisions(c.var.user.role)) return c.json({ error: "forbidden" }, 403);
+      if (!allowed(c.var.user, "assign_tasks")) return c.json({ error: "forbidden" }, 403);
       if (!(await assignee(c.env, orgId, input.assignedTo))) return c.json({ error: "invalid_assignee" }, 400);
       assignment = { assignedTo: input.assignedTo, assignedBy: c.var.user.userId };
     }
@@ -265,7 +265,7 @@ export const taskRoutes = new Hono<AppEnv>()
       set.deadlineReason = deadlineReason;
       set.deadlineMovedBy = me;
       set.deadlineMovedAt = nowIso();
-    } else if (deadlineMoved && seesAllDivisions(c.var.user.role)) {
+    } else if (deadlineMoved && allowed(c.var.user, "assign_tasks")) {
       // A senior role setting the deadline themselves clears the last reason.
       set.deadlineReason = null;
       set.deadlineMovedBy = null;
@@ -274,7 +274,7 @@ export const taskRoutes = new Hono<AppEnv>()
     // Assigning, reassigning or taking back: senior roles only.
     const reassigned = assignedTo !== undefined && assignedTo !== before.assignedTo;
     if (reassigned) {
-      if (!seesAllDivisions(c.var.user.role)) return c.json({ error: "forbidden" }, 403);
+      if (!allowed(c.var.user, "assign_tasks")) return c.json({ error: "forbidden" }, 403);
       if (assignedTo && !(await assignee(c.env, orgId, assignedTo))) return c.json({ error: "invalid_assignee" }, 400);
       set.assignedTo = assignedTo ?? null;
       set.assignedBy = assignedTo ? c.var.user.userId : null;

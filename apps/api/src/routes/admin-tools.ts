@@ -14,7 +14,7 @@
 import { Hono } from "hono";
 import { and, desc, eq, gte, inArray, isNull, like, or, sql } from "drizzle-orm";
 import {
-  DelegationInput,
+  allowed, DelegationInput,
   DivisionSettingsInput,
   ROLE_LABELS,
   delegationActive,
@@ -31,6 +31,7 @@ import {
 } from "@scribe-ops/shared";
 import { requireAdmin, requireManager } from "../auth/session";
 import { providerFilter, providerScope } from "../auth/scope";
+import { roleLabeller } from "../roles/service";
 import { db, newId, schema } from "../db/client";
 import { requireFlag } from "../ops/flags";
 import { setActivity } from "../activity/middleware";
@@ -192,17 +193,18 @@ export const adminToolRoutes = new Hono<AppEnv>()
   })
 
   // ---- View as (ADM5) ----
-  .get("/view-as/targets", requireManager("team"), requireFlag("view_as"), async (c) => {
-    if (!seesAllDivisions(c.var.user.role)) return c.json({ error: "forbidden" }, 403);
+  .get("/view-as/targets", requireManager("view_as"), requireFlag("view_as"), async (c) => {
+    if (!allowed(c.var.user, "view_as")) return c.json({ error: "forbidden" }, 403);
     const rows = await db(c.env.DB)
-      .select({ userId: users.id, name: users.name, role: users.role })
+      .select({ userId: users.id, name: users.name, role: users.role, roleId: users.roleId })
       .from(users)
       .where(and(eq(users.orgId, c.var.user.orgId), isNull(users.removedAt)))
       .orderBy(users.name);
-    return c.json(rows.filter((r) => r.userId !== c.var.user.userId).map((r) => ({ ...r, roleLabel: ROLE_LABELS[r.role] })) satisfies ViewAsTarget[]);
+    const label = await roleLabeller(db(c.env.DB), c.var.user.orgId);
+    return c.json(rows.filter((r) => r.userId !== c.var.user.userId).map(({ roleId, ...r }) => ({ ...r, roleLabel: label({ role: r.role, roleId }) })) satisfies ViewAsTarget[]);
   })
-  .post("/view-as/:userId", requireManager("team"), requireFlag("view_as"), async (c) => {
-    if (!seesAllDivisions(c.var.user.role)) return c.json({ error: "forbidden" }, 403);
+  .post("/view-as/:userId", requireManager("view_as"), requireFlag("view_as"), async (c) => {
+    if (!allowed(c.var.user, "view_as")) return c.json({ error: "forbidden" }, 403);
     const target = await db(c.env.DB)
       .select({ name: users.name, role: users.role })
       .from(users)
@@ -234,11 +236,12 @@ export const adminToolRoutes = new Hono<AppEnv>()
   })
   .get("/delegations/managers", requireAdmin(), requireFlag("cover_when_away"), async (c) => {
     const rows = await db(c.env.DB)
-      .select({ userId: users.id, name: users.name, role: users.role })
+      .select({ userId: users.id, name: users.name, role: users.role, roleId: users.roleId })
       .from(users)
       .where(and(eq(users.orgId, c.var.user.orgId), isNull(users.removedAt)))
       .orderBy(users.name);
-    return c.json(rows.filter((r) => isManager(r.role)).map((r) => ({ ...r, roleLabel: ROLE_LABELS[r.role] })));
+    const label = await roleLabeller(db(c.env.DB), c.var.user.orgId);
+    return c.json(rows.filter((r) => isManager(r.role)).map(({ roleId, ...r }) => ({ ...r, roleLabel: label({ role: r.role, roleId }) })));
   })
   .post("/delegations", requireAdmin(), requireFlag("cover_when_away"), async (c) => {
     const input = DelegationInput.parse(await c.req.json());
@@ -368,11 +371,12 @@ export const adminToolRoutes = new Hono<AppEnv>()
   })
   .get("/rules/managers", requireManager("settings"), requireFlag("automation_rules"), async (c) => {
     const rows = await db(c.env.DB)
-      .select({ userId: users.id, name: users.name, role: users.role })
+      .select({ userId: users.id, name: users.name, role: users.role, roleId: users.roleId })
       .from(users)
       .where(and(eq(users.orgId, c.var.user.orgId), isNull(users.removedAt)))
       .orderBy(users.name);
-    return c.json(rows.filter((r) => isManager(r.role)).map((r) => ({ ...r, roleLabel: ROLE_LABELS[r.role] })));
+    const label = await roleLabeller(db(c.env.DB), c.var.user.orgId);
+    return c.json(rows.filter((r) => isManager(r.role)).map(({ roleId, ...r }) => ({ ...r, roleLabel: label({ role: r.role, roleId }) })));
   })
   .post("/rules", requireManager("settings"), requireFlag("automation_rules"), async (c) => {
     const input = AutomationRuleInput.parse(await c.req.json());

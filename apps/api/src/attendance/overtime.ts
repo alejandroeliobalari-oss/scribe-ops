@@ -5,7 +5,8 @@
  * (a manager approves those already), so this listens to shift.scribe_changed only.
  */
 import { and, desc, eq, inArray } from "drizzle-orm";
-import { seesAllDivisions, type OvertimeApprovalView } from "@scribe-ops/shared";
+import { type OvertimeApprovalView } from "@scribe-ops/shared";
+import { roleOfUser } from "../roles/service";
 import { subscribe } from "../events/bus";
 import { db, newId, nowIso, schema, type DB } from "../db/client";
 import type { Bindings } from "../env";
@@ -23,9 +24,11 @@ export async function checkOvertime(env: Bindings, orgId: string, shiftId: strin
   const overtime = (await warningsFor(env, orgId, scribeId, shiftId)).filter((w) => w.kind === "overtime_week" || w.kind === "overtime_day");
   if (!overtime.length) return;
   const actor = actorUserId
-    ? await d.select({ role: schema.users.role }).from(schema.users).where(and(eq(schema.users.id, actorUserId), eq(schema.users.orgId, orgId))).get()
+    ? await d.select({ role: schema.users.role, roleId: schema.users.roleId }).from(schema.users).where(and(eq(schema.users.id, actorUserId), eq(schema.users.orgId, orgId))).get()
     : undefined;
-  const senior = !!actor && seesAllDivisions(actor.role);
+  // Someone whose role approves overtime (docs/adr/0065) approves their own assignment.
+  const role = actor ? await roleOfUser(d, orgId, actor.role, actor.roleId) : null;
+  const senior = !!role?.permissions.includes("approve_overtime");
   const reason = overtime.map((w) => w.message).join("; ");
   const id = newId("ota");
   const inserted = await d

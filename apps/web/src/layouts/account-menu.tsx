@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { Bell, ChevronRight, Download, Eye, Keyboard, LayoutGrid, LogOut, Mail, Map as MapIcon, MessageSquareWarning, Monitor, Moon, Sun, UserRound } from "lucide-react";
-import { ROLE_LABELS, seesAllDivisions } from "@scribe-ops/shared";
+import { ROLE_LABELS } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -89,7 +89,7 @@ export function AccountMenu({ open, onOpenChange }: { open: boolean; onOpenChang
   const [density, setDensity] = useDensity();
   const start = useStartChoice();
   const saveStart = useStartPage();
-  const viewAs = useFlag("view_as") && seesAllDivisions(me.role);
+  const viewAs = useFlag("view_as") && me.permissions.includes("view_as");
   const google = useEmailStatus();
   const googleMissing = me.permissions.includes("settings") && !!google.data && (!google.data.google || google.data.google.missingScopes.length > 0);
   const [installable, setInstallable] = useState(() => canInstall() && !isInstalled());
@@ -120,7 +120,7 @@ export function AccountMenu({ open, onOpenChange }: { open: boolean; onOpenChang
               {me.name}
             </DialogTitle>
             <DialogDescription className="break-words">
-              {ROLE_LABELS[me.role]} · {me.email}
+              {me.roleName ?? ROLE_LABELS[me.role]} · {me.email}
             </DialogDescription>
           </div>
         </div>

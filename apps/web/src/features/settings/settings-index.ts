@@ -4,9 +4,13 @@
  * straight to a field. Kept apart from the cards themselves so the command bar doesn't load them.
  * settings-index.test.ts checks each card title and field label on a page is listed here.
  */
-import { tunableTerms } from "@scribe-ops/shared";
+import { tunableTerms, type Permission } from "@scribe-ops/shared";
 
-export type SettingsPerm = "settings" | "team" | null;
+/** Who sees a page: anyone (null), or a manager with any of these permissions. */
+export type SettingsPerm = Permission | Permission[] | null;
+
+export const canSeeSettingsPage = (e: { perm: SettingsPerm }, permissions: readonly Permission[]) =>
+  !e.perm || (Array.isArray(e.perm) ? e.perm : [e.perm]).some((p) => permissions.includes(p));
 
 export interface SettingsIndexEntry {
   id: string;
@@ -39,8 +43,15 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
     id: "structure",
     label: "Structure",
     description: "How your company is organized: your own levels, the groups at each, which level walls workers apart, where sites belong and who is assigned where.",
-    perm: "team",
+    perm: ["structure", "team"],
     terms: ["Your structure", "Levels", "Edit levels", "Add level", "New level name", "Put it above", "Wall", "Change the wall", "Move the wall", "No wall", "Groups", "Add group", "Find a group", "Regions", "Sites", "Managers", "Who's assigned where", "Org structure", "Org chart"],
+  },
+  {
+    id: "roles",
+    label: "Roles",
+    description: "What each kind of manager can do and how much of the company they reach. Add your own roles beside the built-in ones.",
+    perm: ["manage_roles", "team"],
+    terms: ["Manager roles", "Add role", "Add a role", "Edit role", "Permissions", "How far it reaches", "Every group", "Only the groups they're assigned", "Start from", "What it's for", "Back to default", "Delete role", "Custom role", "Built-in", "Top access", "Daily work", "Directory and settings", "Team and access"],
   },
   {
     id: "schedule",
