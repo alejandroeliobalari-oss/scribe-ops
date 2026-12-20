@@ -186,8 +186,12 @@ function ChannelList({ variant, activeId }: { variant: Variant; activeId?: strin
   return (
     <div className="space-y-3 min-[600px]:flex min-[600px]:min-h-0 min-[600px]:flex-1 min-[600px]:flex-col min-[600px]:space-y-0 min-[600px]:gap-stack">
       <div className="flex flex-wrap items-center justify-between gap-stack">
-        <h1 className="text-title-page font-title font-semibold">{t("Chat")}</h1>
-        <div className="flex flex-wrap items-center gap-inner">
+        {/* On phones the top bar (admin) or the Chat | Scribes switch (portal) already names this page,
+            so the h1 is for screen readers only there (index.css); the buttons keep to the right. */}
+        <h1 data-page-title className="text-title-page font-title font-semibold">
+          {t("Chat")}
+        </h1>
+        <div className="ml-auto flex flex-wrap items-center gap-inner">
           <Button asChild size="icon-sm" variant="ghost" aria-label={t("Search messages")} title={t("Search messages")}>
             <Link to="/chat?q=">
               <Search />
