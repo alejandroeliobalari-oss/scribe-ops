@@ -22,7 +22,7 @@ test("Search, view as a scribe, and restore a deleted task", async ({ page }) =>
   await results.getByRole("option", { name: "View Roster as someone else…" }).click();
   // Only people with a sign-in can be acted as; the seed's demo Chief Scribe is enough.
   await results.getByRole("option", { name: /Demo Chief Scribe/ }).click();
-  await expect(page.getByText("Acting as")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Demo Chief Scribe.*your account and sign out/ }).first()).toBeVisible();
   // Changes save as that person, and the Activity Log names the real person too.
   const saved = await page.evaluate(async () => {
     const who = sessionStorage.getItem("roster.viewAs") ?? "";
@@ -33,8 +33,10 @@ test("Search, view as a scribe, and restore a deleted task", async ({ page }) =>
     return r.status;
   });
   expect(saved).toBeLessThan(300);
-  await page.getByRole("button", { name: "Back to my account" }).click();
-  await expect(page.getByText("Acting as")).toBeHidden();
+  // Back to your own account from the account menu's switch-user list.
+  await page.getByRole("button", { name: /your account and sign out/ }).first().click();
+  await page.getByRole("region", { name: /Switch user/ }).getByRole("button", { name: /Demo Senior Chief/ }).click();
+  await expect(page.getByRole("button", { name: /Demo Senior Chief.*your account and sign out/ }).first()).toBeVisible();
 
   // Delete a task, then restore it from Activity.
   const title = `Restore me ${Date.now()}`;
@@ -50,29 +52,28 @@ test("Search, view as a scribe, and restore a deleted task", async ({ page }) =>
   await expectAccessible(page);
 });
 
-/** User type switcher (on View as): jump between user types from the account menu and the viewing bar. */
-test("switch between user types without signing out", async ({ page }) => {
-  // A scribe with a sign-in, so the Scribe type has someone to show.
+/** Switch user (on View as): local and staging only, from the account menu of every shell. */
+test("switch user from the account menu without signing out", async ({ page }) => {
+  // A scribe with a sign-in, so there's a scribe to switch to.
   await signIn(page, SCRIBE);
   await page.context().clearCookies();
   await signIn(page, ADMIN);
   await page.getByRole("button", { name: /your account and sign out/ }).first().click();
-  const types = page.getByRole("group", { name: "See Roster as" });
-  await expect(types.getByRole("button", { name: "Chief Scribe" })).toBeEnabled();
-  await types.getByRole("button", { name: "Scribe", exact: true }).click();
-
-  // The scribe portal, as Sam, with the switcher in the bar.
-  await expect(page.getByText("Acting as")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "My schedule" })).toBeVisible();
-  const bar = page.getByRole("status").filter({ hasText: "Acting as" });
-  await expect(bar.getByRole("button", { name: "Scribe", exact: true })).toHaveAttribute("aria-pressed", "true");
+  const list = page.getByRole("region", { name: /Switch user/ });
+  // You first, with a check; everyone else with their role badge.
+  await expect(list.getByRole("button").first()).toHaveAttribute("aria-current", "true");
+  await expect(list.getByRole("button", { name: /Demo Chief Scribe\s*Chief Scribe/ })).toBeVisible();
   await expectAccessible(page);
+  await list.getByRole("button", { name: /Sam Rivera/ }).click();
 
-  // One click to another type.
-  await bar.getByRole("button", { name: "Chief Scribe" }).click();
-  await expect(bar.getByText("Demo Chief Scribe")).toBeVisible();
-  await expect(bar.getByRole("button", { name: "Chief Scribe" })).toHaveAttribute("aria-pressed", "true");
+  // The scribe portal as Sam; its account menu has the same list.
+  await expect(page.getByRole("heading", { name: "My schedule" })).toBeVisible();
+  await page.getByRole("button", { name: /^Sam/ }).first().click();
+  await page.getByRole("menuitem", { name: /Demo Chief Scribe/ }).click();
 
-  await bar.getByRole("button", { name: "Back to my account" }).click();
-  await expect(page.getByText("Acting as")).toBeHidden();
+  // The admin app as the chief, then back to your own account.
+  await expect(page.getByRole("button", { name: /Demo Chief Scribe.*your account and sign out/ }).first()).toBeVisible();
+  await page.getByRole("button", { name: /your account and sign out/ }).first().click();
+  await page.getByRole("region", { name: /Switch user/ }).getByRole("button", { name: /Demo Senior Chief/ }).click();
+  await expect(page.getByRole("button", { name: /Demo Senior Chief.*your account and sign out/ }).first()).toBeVisible();
 });

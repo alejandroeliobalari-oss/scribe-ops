@@ -10,6 +10,7 @@ import { PageTabs, usePageTab } from "@/components/ui/page-tabs";
 import { TabsContent } from "@/components/ui/tabs";
 import { useMe } from "@/lib/auth";
 import { useSignOut } from "@/lib/sign-out";
+import { SwitchUserMenu } from "@/features/admin-tools/user-type-switcher";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { useMyRequests } from "./api";
 import { ScheduleView } from "./schedule";
@@ -40,6 +41,7 @@ export function ProviderShell() {
           </div>
           <div className="flex items-center gap-inner">
             <span className="text-muted-foreground hidden text-sm sm:inline">{me.name}</span>
+            <SwitchUserMenu />
             <Button variant="ghost" size="sm" onClick={() => void signOut()}>
               <LogOut /> Sign out
             </Button>

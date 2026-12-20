@@ -55,6 +55,8 @@ export interface ViewAsTarget {
   name: string;
   role: string;
   roleLabel: string;
+  /** The signed-in person themself (the switch-user list puts them first). */
+  you?: boolean;
 }
 
 // ---- Cover when away (ADM6) ---------------------------------------------
