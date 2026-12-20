@@ -48,6 +48,33 @@ export function PatternsPanel({ lookups }: { lookups: CalendarLookups }) {
     onSuccess: () => setNotice("Schedule deleted. Its future shifts you hadn't edited were removed."),
   });
 
+  const runs = (p: WeeklyPatternView) => (
+    <>
+      {formatDay(p.validFrom, { month: "short", day: "numeric", year: "numeric" })}
+      {p.validUntil ? ` – ${formatDay(p.validUntil, { month: "short", day: "numeric", year: "numeric" })}` : " onward"}
+      {p.validUntil && p.validUntil >= todayLocal() && p.validUntil <= addDays(todayLocal(), PATTERN_EXPIRY_NOTICE_DAYS) && (
+        <Badge variant="warning" className="ml-2" title="No shifts are made after this date. Edit the schedule to extend it.">Ends soon</Badge>
+      )}
+      {p.validUntil && p.validUntil < todayLocal() && <Badge variant="secondary" className="ml-2">Ended</Badge>}
+    </>
+  );
+  const actions = (p: WeeklyPatternView) => (
+    <>
+      <Button variant="ghost" size="icon" aria-label={`Edit regular schedule for ${p.providerName}`} onClick={() => setDialog({ mode: "edit", pattern: p })}>
+        <Pencil />
+      </Button>
+      {confirmId === p.id ? (
+        <Button variant="destructive" size="sm" loading={remove.isPending} onClick={() => remove.mutate(p.id)} onBlur={() => setConfirmId(null)} autoFocus>
+          Delete schedule
+        </Button>
+      ) : (
+        <Button variant="ghost" size="icon" aria-label={`Delete regular schedule for ${p.providerName}`} onClick={() => setConfirmId(p.id)}>
+          <Trash2 />
+        </Button>
+      )}
+    </>
+  );
+
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-stack">
@@ -76,8 +103,28 @@ export function PatternsPanel({ lookups }: { lookups: CalendarLookups }) {
               Add one for each provider's regular clinic day and location, and Roster creates their shifts ahead of time.
             </EmptyState>
           )}
+          {/* F4: on phones each schedule is a card (provider, then days and time, then site and scribe), not a squeezed table. */}
           {!!patterns.data?.length && (
-            <div className="overflow-x-auto">
+            <ul aria-label="Regular schedules" className="divide-y md:hidden">
+              {patterns.data.map((p) => (
+                <li key={p.id} className="flex items-start gap-stack px-4 py-3">
+                  <div className="grid min-w-0 flex-1 gap-0.5 text-sm">
+                    <span className="font-medium">{p.providerName}</span>
+                    <span>
+                      {describeRepeat(p)} · <span className="whitespace-nowrap">{time12(p.startTime)} – {time12(p.endTime)}</span>
+                    </span>
+                    <span className="text-muted-foreground">
+                      {p.siteName} · {p.scribeName ?? <Badge variant="open">Open</Badge>}
+                    </span>
+                    <span className="text-muted-foreground text-xs">{runs(p)}</span>
+                  </div>
+                  <div className="flex shrink-0 items-center">{actions(p)}</div>
+                </li>
+              ))}
+            </ul>
+          )}
+          {!!patterns.data?.length && (
+            <div className="overflow-x-auto max-md:hidden">
               <table className="w-full text-sm">
                 <thead className="text-muted-foreground border-b text-left text-xs">
                   <tr>
@@ -98,28 +145,8 @@ export function PatternsPanel({ lookups }: { lookups: CalendarLookups }) {
                       <td className="px-4 py-2">{describeRepeat(p)}</td>
                       <td className="px-4 py-2 whitespace-nowrap">{time12(p.startTime)} – {time12(p.endTime)}</td>
                       <td className="px-4 py-2">{p.scribeName ?? <Badge variant="open">Open</Badge>}</td>
-                      <td className="text-muted-foreground px-4 py-2 whitespace-nowrap">
-                        {formatDay(p.validFrom, { month: "short", day: "numeric", year: "numeric" })}
-                        {p.validUntil ? ` – ${formatDay(p.validUntil, { month: "short", day: "numeric", year: "numeric" })}` : " onward"}
-                        {p.validUntil && p.validUntil >= todayLocal() && p.validUntil <= addDays(todayLocal(), PATTERN_EXPIRY_NOTICE_DAYS) && (
-                          <Badge variant="warning" className="ml-2" title="No shifts are made after this date. Edit the schedule to extend it.">Ends soon</Badge>
-                        )}
-                        {p.validUntil && p.validUntil < todayLocal() && <Badge variant="secondary" className="ml-2">Ended</Badge>}
-                      </td>
-                      <td className="px-2 py-1 text-right whitespace-nowrap">
-                        <Button variant="ghost" size="icon" aria-label={`Edit regular schedule for ${p.providerName}`} onClick={() => setDialog({ mode: "edit", pattern: p })}>
-                          <Pencil />
-                        </Button>
-                        {confirmId === p.id ? (
-                          <Button variant="destructive" size="sm" loading={remove.isPending} onClick={() => remove.mutate(p.id)} onBlur={() => setConfirmId(null)} autoFocus>
-                            Delete schedule
-                          </Button>
-                        ) : (
-                          <Button variant="ghost" size="icon" aria-label={`Delete regular schedule for ${p.providerName}`} onClick={() => setConfirmId(p.id)}>
-                            <Trash2 />
-                          </Button>
-                        )}
-                      </td>
+                      <td className="text-muted-foreground px-4 py-2 whitespace-nowrap">{runs(p)}</td>
+                      <td className="px-2 py-1 text-right whitespace-nowrap">{actions(p)}</td>
                     </tr>
                   ))}
                 </tbody>
