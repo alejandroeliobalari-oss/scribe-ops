@@ -7,7 +7,7 @@
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "../db/client";
 import type { Bindings } from "../env";
-import { chatOnFor, ensureOrgChannels, postMessage } from "./service";
+import { chatOnFor, ensureOrgChannels, homeChatKey, postMessage } from "./service";
 import { loadWall } from "../clients/wall";
 
 /** Same reach as the open shift notification: Shifts further out are posted closer to the day. */
@@ -38,12 +38,12 @@ export async function postShiftCard(env: Bindings, orgId: string, shiftId: strin
   // Once the org has Clients, the card goes in the home chat of the Site's Client; a Site not
   // placed in a Client yet gets no card, since no chat reaches every Client (docs/adr/0035).
   const wall = await loadWall(d, orgId);
-  const client = wall.siteClient.get(s.siteId);
+  const client = wall.siteGroup.get(s.siteId);
   if (wall.on && !client) return false;
   const main = await d
     .select()
     .from(schema.chatChannels)
-    .where(and(eq(schema.chatChannels.orgId, orgId), eq(schema.chatChannels.uniqueKey, wall.on ? `client:${client}` : "everyone")))
+    .where(and(eq(schema.chatChannels.orgId, orgId), eq(schema.chatChannels.uniqueKey, wall.on && client ? homeChatKey(wall, client) : "everyone")))
     .get();
   if (!main || main.archivedAt) return false;
   const pending: Promise<unknown>[] = [];
