@@ -8,11 +8,14 @@
  * (app-shell-11 "environment switcher and banner", navbar-3 "workspace switcher"), so this uses the
  * kit's ToggleGroup pills and NativeSelect, which already carry the Pro styles.
  */
-import type { Role, ViewAsTarget } from "@scribe-ops/shared";
+import { Check } from "lucide-react";
+import { ROLE_LABELS, type Role, type ViewAsTarget } from "@scribe-ops/shared";
+import { Badge } from "@/components/ui/badge";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
-import { lastViewedByType, startViewAs, useViewAsTargets } from "./api";
+import { useMe } from "@/lib/auth";
+import { lastViewedByType, startViewAs, stopViewAs, useViewAsTargets } from "./api";
 
 /** Every user type, in the order of the org: managers first, then the people outside the team. */
 export const USER_TYPES: { role: Role; label: string; sees: string }[] = [
@@ -59,6 +62,56 @@ export function UserTypePills({ current, className }: { current?: Role; classNam
         );
       })}
     </ToggleGroup>
+  );
+}
+
+/**
+ * The account menu's switcher: you, then one person per user type (the one last picked, else the
+ * first by name), each with a user type chip and a check on whoever Roster is showing now.
+ * One click switches; your own row goes back to your account. Types nobody has a sign-in for are left out.
+ */
+export function UserSwitchList({ className }: { className?: string }) {
+  const me = useMe();
+  const { targets, byType } = useUserTypes();
+  const viewing = !!me.viewAsBy;
+  const last = lastViewedByType();
+  const rows: { userId: string; name: string; chip: string; role?: Role; self?: boolean }[] = [
+    viewing
+      ? { userId: me.viewAsBy!.userId, name: me.viewAsBy!.name, chip: "You", self: true }
+      : { userId: me.userId, name: me.name, chip: ROLE_LABELS[me.role], self: true },
+  ];
+  for (const t of USER_TYPES) {
+    const people = byType.get(t.role) ?? [];
+    const who = (viewing && me.role === t.role ? people.find((p) => p.userId === me.userId) : undefined) ?? people.find((p) => p.userId === last[t.role]) ?? people[0];
+    if (who) rows.push({ userId: who.userId, name: who.name, chip: t.label, role: t.role });
+  }
+  return (
+    <div role="group" aria-labelledby="acct-switch-user" className={cn("grid", className)}>
+      {rows.map((r) => {
+        const current = r.userId === me.userId;
+        return (
+          <button
+            key={r.userId}
+            type="button"
+            aria-current={current || undefined}
+            title={r.role ? USER_TYPES.find((t) => t.role === r.role)?.sees : undefined}
+            onClick={() => {
+              if (current) return;
+              if (r.self) stopViewAs();
+              else void startViewAs(r.userId, r.role);
+            }}
+            className="hover:bg-accent flex min-h-10 w-full items-center gap-stack rounded-control px-2 text-left text-sm pointer-coarse:min-h-touch"
+          >
+            <span className="min-w-0 flex-1 truncate">{r.name}</span>
+            <Badge variant={current ? "brand" : "outline"} className="rounded-pill px-2.5">
+              {r.chip}
+            </Badge>
+            <Check className={cn("size-4 shrink-0", !current && "invisible")} aria-hidden />
+          </button>
+        );
+      })}
+      {targets.isPending && <span className="text-muted-foreground px-2 py-1 text-sm">Loading people…</span>}
+    </div>
   );
 }
 

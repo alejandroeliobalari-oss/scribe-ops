@@ -43,7 +43,7 @@ export function AdminTour({ userId, forceOpen, onClose }: { userId: string; forc
   const [auto, setAuto] = useState(false);
   const [step, setStep] = useState(0);
 
-  // First visit: wait until nothing else is on screen (What's new, another dialog).
+  // First visit: wait until nothing else is on screen (another dialog).
   useEffect(() => {
     // Automated test browsers skip the automatic tour so it doesn't cover the page mid-test.
     // Nor does it open while viewing as someone else (user type switcher).
@@ -54,7 +54,7 @@ export function AdminTour({ userId, forceOpen, onClose }: { userId: string; forc
       return;
     }
     const t = setInterval(() => {
-      if (document.getElementById("whats-new-title") || isDialogOpen()) return;
+      if (isDialogOpen()) return;
       clearInterval(t);
       setAuto(true);
     }, 1500);

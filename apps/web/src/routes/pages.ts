@@ -6,7 +6,6 @@ import { lazyPage } from "@/lib/lazy-page";
 
 export const AppShell = lazyPage(() => import("@/layouts/app-shell").then((m) => m.AppShell));
 export const BookingPage = lazyPage(() => import("@/routes/public/book").then((m) => m.BookingPage));
-export const WhatsNew = lazyPage(() => import("@/features/platform/whats-new").then((m) => m.WhatsNew));
 export const ComponentsPage = lazyPage(() => import("@/routes/admin/components").then((m) => m.ComponentsPage));
 export const SystemPage = lazyPage(() => import("@/routes/admin/system").then((m) => m.SystemPage));
 export const CalendarPage = lazyPage(() => import("@/routes/admin/calendar").then((m) => m.CalendarPage));

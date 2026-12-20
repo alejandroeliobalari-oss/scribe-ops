@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { isOutsideLogin, type Me } from "@scribe-ops/shared";
+import type { Me } from "@scribe-ops/shared";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { BrandMark } from "@/components/brand";
 import { ConfirmProvider } from "@/components/confirm";
@@ -19,7 +19,6 @@ import { preloadForStart, preloadLikelyPages } from "@/routes/prefetch";
 import {
   AppShell,
   BookingPage,
-  WhatsNew,
   ComponentsPage,
   SystemPage,
   CalendarPage,
@@ -169,11 +168,6 @@ function AppRoutes() {
           <SignInAgain expired={expired} />
           <IdleSignOut />
           <ViewAsBanner />
-          {!user.viewAsBy && !isOutsideLogin(user.role) && (
-            <Suspense fallback={null}>
-              <WhatsNew />
-            </Suspense>
-          )}
           {user.role === "provider" ? (
             // Provider logins see only their own Providers (docs/adr/0051), at /provider; the API refuses everything else.
             <Suspense fallback={<Loading />}>

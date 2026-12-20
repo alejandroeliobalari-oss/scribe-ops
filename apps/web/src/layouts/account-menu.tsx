@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { navFor, navPages } from "@/routes/nav";
 import { RecentRecords } from "@/features/ease/records";
-import { UserTypePills } from "@/features/admin-tools/user-type-switcher";
+import { UserSwitchList } from "@/features/admin-tools/user-type-switcher";
 import { openShell } from "./shell-events";
 import { updateNavPrefs, useNavPrefs, type StartPageChoice } from "./nav-prefs";
 
@@ -164,11 +164,11 @@ export function AccountMenu({ open, onOpenChange }: { open: boolean; onOpenChang
       </div>
 
       {viewAs && (
-        <div className="grid gap-inner">
-          <span id="acct-see-as" className="text-sm font-medium">
-            See Roster as
+        <div className="-mx-2 grid gap-inner border-t pt-3">
+          <span id="acct-switch-user" className="text-muted-foreground px-2 text-sm">
+            Switch user: local and staging only, to see each user type
           </span>
-          <UserTypePills />
+          <UserSwitchList />
         </div>
       )}
 
