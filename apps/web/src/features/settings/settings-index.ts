@@ -77,10 +77,17 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   {
     id: "people",
     label: "People",
-    description: "Chart quality scores, the hiring planner, trainer sign-off and departed scribes' data.",
+    description: "Chart quality scores, the hiring planner and departed scribes' data.",
     perm: "settings",
     areas: ["people", "tunables"],
-    terms: ["QAA eval scores", "Quality assurance audit", "Hiring planner", "Weeks of training", "Trainer sign-off", "Departed scribes", "Departed scribe data", "Quality, hiring and training", "QAA eval scores (optional)", "Checklist, one item per line", "Hours a week per scribe", "Weeks to recruit", "Full sign-offs before Solo From is suggested", "Remove phone and personal email after (months)", ...tunableTerms("people")],
+    terms: ["QAA eval scores", "Quality assurance audit", "Hiring planner", "Weeks of training", "Departed scribes", "Departed scribe data", "Quality, hiring and training", "QAA eval scores (optional)", "Hours a week per scribe", "Weeks to recruit", "Remove phone and personal email after (months)", ...tunableTerms("people")],
+  },
+  {
+    id: "training",
+    label: "Training steps",
+    description: "The steps new people work through, in order: who does each one, when it's due, the trainer sign-off. Edit a draft, preview who it affects, then publish.",
+    perm: "settings",
+    terms: ["Training paths", "Training steps", "Onboarding steps", "First-week checklist", "Trainer sign-off", "Sign-off checklist, one item per line", "Full sign-offs to finish this step", "Full sign-offs before Solo From is suggested", "Add path", "New path name", "Make default", "Add step", "Publish", "Before you publish", "Due", "Who does it"],
   },
   {
     id: "clients",

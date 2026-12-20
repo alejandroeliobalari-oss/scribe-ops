@@ -18,6 +18,7 @@ const SOURCES = import.meta.glob(
     "../reports/report-settings-card.tsx",
     "../admin-tools/rules-card.tsx",
     "../platform/security-settings.tsx",
+    "../training-steps/settings-card.tsx",
   ],
   { query: "?raw", import: "default", eager: true },
 ) as Record<string, string>;
@@ -25,7 +26,7 @@ const SOURCES = import.meta.glob(
 describe("settings search index", () => {
   it("lists every card title on a Settings page", () => {
     const all = new Set(SETTINGS_INDEX.flatMap((p) => p.terms));
-    expect(Object.keys(SOURCES)).toHaveLength(14);
+    expect(Object.keys(SOURCES)).toHaveLength(15);
     const missing: string[] = [];
     for (const [file, src] of Object.entries(SOURCES)) {
       for (const m of src.matchAll(/<CardTitle[^>]*>\s*([^<{]+?)\s*<\/CardTitle>/g)) {

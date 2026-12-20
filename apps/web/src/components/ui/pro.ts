@@ -111,3 +111,10 @@ export const itemRow = pro.itemRow;
 export const itemRowSelected = pro.itemRowSelected;
 export const itemMeta = pro.itemMeta;
 export const disclosureCaret = pro.disclosureCaret;
+
+// Lists of steps (Settings > Training steps, the profile's training steps): list-4's reorderable
+// rows and onboarding-3's checklist rows (docs/adr/0057). itemRow and itemMeta are shared with trees.
+export const rowsRuled = pro.rowsRuled;
+export const itemContent = pro.itemContent;
+export const itemTitle = pro.itemTitle;
+export const itemDescription = pro.itemDescription;

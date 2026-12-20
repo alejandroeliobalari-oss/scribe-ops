@@ -1,7 +1,8 @@
 /**
  * Portal cards for round-three onboarding (docs/adr/0042), on top of My schedule:
- * - First week (ONB4): until every item is ticked. Roster ticks what it can tell (installed,
- *   notifications on, phone added, intro meeting booked); the scribe ticks the rest.
+ * - First week (ONB4): the scribe's steps of their training path (docs/adr/0057), until every one is
+ *   ticked. Roster ticks what it can tell (installed, notifications on, phone added, intro meeting
+ *   booked); the scribe ticks the rest. Steps for managers and trainers show only on the profile.
  * - Confirm my details (TRU1): every 6 months, one tap if nothing changed.
  * One card at a time: the details check waits until the first week is done.
  */
@@ -17,8 +18,11 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
+import { formatDate } from "@/features/directory/shared";
 import { enablePush } from "@/features/notifications/push";
 import { onboardingError, useConfirmDetails, useMyDetails, useMyFirstWeek, useTickFirstWeek } from "@/features/onboarding/api";
+
+const SMALL: Record<number, string> = { 1: "One", 2: "Two", 3: "Three", 4: "Four", 5: "Five", 6: "Six", 7: "Seven", 8: "Eight", 9: "Nine", 10: "Ten" };
 
 export function PortalOnboardingCards() {
   const week = useMyFirstWeek();
@@ -33,6 +37,7 @@ function FirstWeekCard() {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const w = week.data!;
+  const mine = w.items.filter((i) => i.who === "worker");
   const turnOnPush = async (item: FirstWeekItemView) => {
     setBusy(true);
     const s = await enablePush().catch(() => "off" as const);
@@ -47,34 +52,41 @@ function FirstWeekCard() {
           <ListChecks className="size-4" aria-hidden /> Your first week
         </CardTitle>
         <CardDescription>
-          {w.done} of {w.total} done. Six small things to get set up.
+          {w.worker.done} of {w.worker.total} done. {SMALL[w.worker.total] ?? `${w.worker.total}`} small things to get set up.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
-        <Progress value={(w.done / w.total) * 100} aria-label={`${w.done} of ${w.total} done`} />
+        <Progress value={w.worker.total ? (w.worker.done / w.worker.total) * 100 : 100} aria-label={`${w.worker.done} of ${w.worker.total} done`} />
         <ul className="divide-y">
-          {w.items.map((i) => (
+          {mine.map((i) => (
             <li key={i.key} className="flex items-start gap-stack py-2">
               <Checkbox
                 className="mt-0.5"
                 aria-label={i.label}
                 checked={i.done}
-                disabled={i.auto || tick.isPending}
+                disabled={i.auto || !i.workerCanTick || tick.isPending}
                 onChange={(e) => tick.mutate({ item: i.key, done: e.target.checked }, { onError: (err) => toast(onboardingError(err)) })}
               />
               <div className="min-w-0 flex-1">
                 <p className={i.done ? "text-muted-foreground text-sm line-through" : "text-sm font-medium"}>{i.label}</p>
-                {!i.done && <p className="text-muted-foreground text-sm">{i.hint}</p>}
+                {!i.done && i.hint && <p className="text-muted-foreground text-sm">{i.hint}</p>}
+                {!i.done && i.dueOn && <p className={i.overdue ? "text-warning-foreground text-xs" : "text-muted-foreground text-xs"}>{i.overdue ? "Overdue: was due" : "Due"} {formatDate(i.dueOn)}</p>}
                 {i.auto && <p className="text-muted-foreground text-xs">Roster ticked this for you.</p>}
               </div>
-              {!i.done && i.key === "push" && (
+              {!i.done && i.kind === "automatic" && i.key === "push" && (
                 <Button size="sm" variant="outline" loading={busy} onClick={() => void turnOnPush(i)}>
                   <BellRing /> Turn on
                 </Button>
               )}
               {!i.done && i.link && (
                 <Button size="sm" variant="ghost" asChild>
-                  <Link to={i.link}>Open</Link>
+                  {i.link.startsWith("https://") ? (
+                    <a href={i.link} target="_blank" rel="noreferrer">
+                      Open<span className="sr-only"> {i.label} (opens a new tab)</span>
+                    </a>
+                  ) : (
+                    <Link to={i.link}>Open</Link>
+                  )}
                 </Button>
               )}
             </li>

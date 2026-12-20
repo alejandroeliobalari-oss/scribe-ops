@@ -55,6 +55,7 @@ export * from "./client-portal";
 export * from "./cancellations";
 export * from "./email-rules";
 export * from "./onboarding";
+export * from "./training-steps";
 export * from "./ease";
 export * from "./client-success";
 export * from "./chief-ops";

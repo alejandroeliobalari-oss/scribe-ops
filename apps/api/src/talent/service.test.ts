@@ -115,7 +115,11 @@ describe("trainer sign-off and capacity (PEO5, PEO6)", () => {
     const mine = await call("ana", "GET", "/portal/training");
     expect(mine.json.toSign).toHaveLength(1);
     expect((await call("sam", "PUT", "/portal/training/shf_t", { checked: [0] })).status).toBe(404);
-    await call("senior", "PUT", "/talent/settings", { signoffsForSolo: 1 });
+    // How many full sign-offs are needed lives on the path's sign-off step (docs/adr/0057).
+    const [path] = (await call("senior", "GET", "/training-steps")).json;
+    const steps = path.published.steps.map((x: { signoff: { items: string[] } | null }) => (x.signoff ? { ...x, signoff: { ...x.signoff, needed: 1 } } : x));
+    expect((await call("senior", "PUT", `/training-steps/${path.id}/draft`, { steps })).status).toBe(200);
+    expect((await call("senior", "POST", `/training-steps/${path.id}/publish`)).status).toBe(200);
     expect((await call("ana", "PUT", "/portal/training/shf_t", { checked: [0, 1, 2, 3, 4], note: "Great with the EHR" })).status).toBe(200);
     const trainees = await call("north", "GET", "/talent/trainees");
     expect(trainees.json[0]).toMatchObject({ scribeId: "scr_sam", complete: 1 });

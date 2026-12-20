@@ -37,7 +37,7 @@ test("add a new hire in one step and see each step's outcome @phone", async ({ p
   await expectAccessible(page);
   await shot(page, "new-hire-result");
   await result.getByRole("link", { name: "Open profile" }).click();
-  await expect(page.getByTestId("onboarding-section")).toContainText("0 of 6 done");
+  await expect(page.getByTestId("onboarding-section")).toContainText("0 of 8 done");
   await shot(page, "new-hire-profile");
 });
 

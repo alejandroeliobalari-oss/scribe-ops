@@ -4,6 +4,8 @@
  * (docs/performance.md).
  */
 export const LIVE_ENTITIES = [
+  /** Settings > Training steps: paths and their versions (docs/adr/0057). */
+  "training_path",
   "site",
   "provider",
   "scribe",
