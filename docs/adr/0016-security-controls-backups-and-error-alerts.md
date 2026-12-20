@@ -23,3 +23,5 @@ Workstream 1 of the ideas build (2026-12-17). Ale wants Roster to cost nothing t
 **What's new.** A small panel lists the latest release notes (packages/shared/src/releases.ts) once per person, worded for managers or scribes, behind the "What's new panel" Feature Flag (on by default).
 
 Considered and rejected: Sentry or another error service (new vendor and account), Cloudflare's Rate Limiting binding (extra config per environment for one public page), and storing backups in D1 itself (a bad migration would take the backups with it).
+
+**Update 2026-12-20:** Ale removed the What's new panel (and `releases.ts`, the `whats_new` flag). Release notes now live only in pull requests.

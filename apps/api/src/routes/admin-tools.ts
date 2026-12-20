@@ -201,8 +201,10 @@ export const adminToolRoutes = new Hono<AppEnv>()
       .from(users)
       .where(and(eq(users.orgId, c.var.user.orgId), isNull(users.removedAt)))
       .orderBy(users.name);
+    // The switch-user list shows you first (picking yourself goes back to your own account).
+    const me = c.var.user.userId;
     const label = await roleLabeller(db(c.env.DB), c.var.user.orgId);
-    return c.json(rows.filter((r) => r.userId !== c.var.user.userId).map(({ roleId, ...r }) => ({ ...r, roleLabel: label({ role: r.role, roleId }) })) satisfies ViewAsTarget[]);
+    return c.json(rows.map(({ roleId, ...r }) => ({ ...r, roleLabel: label({ role: r.role, roleId }), ...(r.userId === me ? { you: true } : {}) })) satisfies ViewAsTarget[]);
   })
   .post("/view-as/:userId", requireManager("view_as"), requireFlag("view_as"), async (c) => {
     if (!userSwitcherOn(c.env)) return c.json({ error: "not_found" }, 404);

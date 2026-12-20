@@ -309,12 +309,12 @@ export const ScheduleSettings = z.object({
 export type ScheduleSettings = z.infer<typeof ScheduleSettings>;
 export const DEFAULT_SCHEDULE_SETTINGS: ScheduleSettings = { weeklyHoursLimit: 40, dailyHoursLimit: null };
 
-export const ShiftWarningKind = z.enum(["conflict", "time_off", "after_last_day", "overtime_week", "overtime_day", "travel", "closed", "unavailable", "needs"]);
+export const ShiftWarningKind = z.enum(["conflict", "time_off", "after_last_day", "overtime_week", "overtime_day", "travel", "closed", "unavailable", "needs", "rule_warn", "rule_block"]);
 export type ShiftWarningKind = z.infer<typeof ShiftWarningKind>;
 export const ShiftWarning = z.object({ kind: ShiftWarningKind, message: z.string() });
 export type ShiftWarning = z.infer<typeof ShiftWarning>;
 
-/** Conflicts block a pickup; the rest only warn. */
+/** Conflicts block a pickup; the rest only warn. Shift rules (docs/adr/0064) block pickups on their own. */
 export const BLOCKING_WARNINGS: ShiftWarningKind[] = ["conflict"];
 
 export interface WarningShift {

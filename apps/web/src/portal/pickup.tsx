@@ -55,8 +55,8 @@ function useOrder(): [Order, (o: Order) => void] {
   ];
 }
 
-/** Overlaps and unmet provider needs (language, gender) can't be picked up here. */
-const blocked = (s: PortalPickup) => s.warnings.some((w) => w.kind === "conflict" || w.kind === "needs");
+/** Overlaps and unmet shift rules (provider language and gender, credentials, training; docs/adr/0064) can't be picked up here. */
+const blocked = (s: PortalPickup) => s.warnings.some((w) => w.kind === "conflict" || w.kind === "needs" || w.kind === "rule_warn" || w.kind === "rule_block");
 
 export function PickupPage() {
   const t = useT();

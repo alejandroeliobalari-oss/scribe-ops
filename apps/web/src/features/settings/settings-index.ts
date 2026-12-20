@@ -101,6 +101,13 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
     terms: ["Training paths", "Training steps", "Onboarding steps", "First-week checklist", "Trainer sign-off", "Sign-off checklist, one item per line", "Full sign-offs to finish this step", "Full sign-offs before Solo From is suggested", "Add path", "New path name", "Make default", "Add step", "Publish", "Before you publish", "Due", "Who does it"],
   },
   {
+    id: "shift-rules",
+    label: "Shift rules",
+    description: "What someone needs before they work a shift: a current credential, finished training, site training, the provider's language and gender. Each rule is a hard block or keeps people from picking the shift up. Edit a draft, see who it affects, then publish.",
+    perm: "settings",
+    terms: ["Shift rules", "Hard block", "Hard blocks", "Pickups only", "Required credentials", "Required training", "Site training", "Language and gender preference", "Eligibility", "Add rule", "Before you publish", "Who it affects"],
+  },
+  {
     id: "clients",
     label: "Clients",
     description: "How client health is scored, what counts as a staffing risk, client reminders, and the client logins' monthly email and satisfaction question.",

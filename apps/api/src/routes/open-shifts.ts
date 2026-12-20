@@ -14,6 +14,7 @@
  *   POST   /drops/:id/deny
  *   POST   /announcements            record that an Announcement was drafted (metrics)
  */
+import { assertNoHardBlock } from "../shift-rules/service";
 import { Hono, type Context } from "hono";
 import { and, asc, eq, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import {
@@ -168,6 +169,9 @@ export const openShiftRoutes = new Hono<AppEnv>()
     await assertShift(c, found.shiftId);
     if (found.status !== "pending") return err(c, 409, "not_pending");
     const req = { ...found };
+
+    // A hard-block shift rule (docs/adr/0064) stops this person getting the Shift.
+    await assertNoHardBlock(d, orgId, found.scribeId, found.shiftId);
 
     // Partial Pickup (OPE11, docs/adr/0026): split the Open Shift and give the Scribe their part;
     // the rest stays open. Other requests were for the whole Shift, so they are turned down.

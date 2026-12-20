@@ -31,15 +31,6 @@ const STEPS = [
   },
 ];
 
-/** True until this device has seen the tour; the What's new panel waits for it. */
-export function tourPending(): boolean {
-  try {
-    return !localStorage.getItem(KEY);
-  } catch {
-    return false;
-  }
-}
-
 /** Opens the tour again (Me page). */
 export function showTour(): void {
   window.dispatchEvent(new Event(EVENT));

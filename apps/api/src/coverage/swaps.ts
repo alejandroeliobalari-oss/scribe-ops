@@ -4,6 +4,7 @@
  * Scribes. Posted Shifts stay for giveaways (GLOSSARY.md). Same eligibility as Smart Assign:
  * conflicts, time off, do-not-pair, In Training and On Probation block a swap.
  */
+import { hardBlocked } from "../shift-rules/service";
 import { and, desc, eq, gte, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { siteInClientScope, type ShiftWarning, type SwapOption, type SwapView } from "@scribe-ops/shared";
 import { clientsOfScribes, loadWall } from "../clients/wall";
@@ -20,7 +21,7 @@ const DAY = 86_400_000;
 export const SWAP_DAYS = 45;
 const OPEN_STATUSES = ["awaiting_partner", "awaiting_manager"] as const;
 
-export type SwapError = "not_your_shift" | "not_swappable" | "already_pending" | "not_eligible" | "stale" | "not_found";
+export type SwapError = "not_your_shift" | "not_swappable" | "already_pending" | "not_eligible" | "stale" | "not_found" | "rule_block";
 
 /** Each side's eligibility: `from` takes the `to` Shift and `to` takes the `from` Shift. */
 export async function swapCheck(env: Bindings, orgId: string, fromShiftId: string, toShiftId: string) {
@@ -101,6 +102,9 @@ export async function applySwap(env: Bindings, orgId: string, swapId: string, us
     await d.update(swaps).set({ status: "expired", decidedAt: nowIso() }).where(eq(swaps.id, s.id));
     return { ok: false, error: "stale", message: "One of the shifts changed hands, so this swap was closed." };
   }
+  // Hard-block shift rules (docs/adr/0064): each person must meet them for the Shift they take.
+  if ((await hardBlocked(d, orgId, s.toScribeId, s.fromShiftId)) || (await hardBlocked(d, orgId, s.fromScribeId, s.toShiftId)))
+    return { ok: false, error: "rule_block", message: "A shift rule stops one of them working the other's shift." };
   const now = nowIso();
   const [a, b] = await d.batch([
     d

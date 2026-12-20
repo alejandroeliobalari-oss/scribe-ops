@@ -33,9 +33,7 @@ import { openShell } from "@/layouts/shell-events";
 import { RECORD_ICON, RECORD_KIND_LABEL } from "@/features/ease/records";
 import { SETTINGS_INDEX, canSeeSettingsPage, searchSettings, settingsHref } from "@/features/settings/settings-index";
 import { searchRoster, startViewAs, useViewAsTargets } from "./api";
-import { USER_TYPES } from "./user-type-switcher";
-
-const typeOrder = (role: string) => USER_TYPES.findIndex((t) => t.role === role);
+import { typeOrder } from "./user-type-switcher";
 import { CoverDialog } from "./cover-when-away";
 import { useChannels } from "@/features/chat/api";
 import { hitHref, hitPlace, searchable, Snippet, useChatSearch } from "@/features/chat/search";
@@ -237,7 +235,7 @@ export function CommandPalette({
   const items = useMemo<Item[]>(() => {
     if (mode === "view-as") {
       return (targets.data ?? [])
-        .filter((t) => !q.trim() || matchRank(t.name, q) !== null)
+        .filter((t) => !t.you && (!q.trim() || matchRank(t.name, q) !== null))
         .sort((a, b) => typeOrder(a.role) - typeOrder(b.role))
         .map((t) => ({ id: `va-${t.userId}`, group: t.roleLabel, label: t.name, mark: true, icon: Eye, run: () => void startViewAs(t.userId, t.role) }));
     }

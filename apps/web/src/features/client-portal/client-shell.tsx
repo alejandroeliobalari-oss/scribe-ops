@@ -15,6 +15,7 @@ import { TabsContent } from "@/components/ui/tabs";
 import { useToast } from "@/components/toast";
 import { useMe } from "@/lib/auth";
 import { useSignOut } from "@/lib/sign-out";
+import { SwitchUserMenu } from "@/features/admin-tools/user-type-switcher";
 import { usePageViews } from "@/features/follow-up/usage";
 import { errText, put } from "@/features/client-reports/api";
 import { CT, MINE_KEYS, useClientHome, useMyAsks } from "@/features/client-tools/api";
@@ -53,6 +54,7 @@ export function ClientShell() {
           </div>
           <div className="flex items-center gap-inner print:hidden">
             <span className="text-muted-foreground hidden text-sm sm:inline">{me.name}</span>
+            <SwitchUserMenu />
             <Button variant="ghost" size="sm" onClick={() => void signOut()}>
               <LogOut /> Sign out
             </Button>

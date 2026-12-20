@@ -5,6 +5,7 @@
  * fixed number of queries however many Shifts or Scribes there are (D1 limits queries per
  * request); the rules are pure, in packages/shared/src/planning.ts.
  */
+import { publishedRules, ruleContext, ruleShift } from "../shift-rules/service";
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, ne, sql, type SQL } from "drizzle-orm";
 import {
   addDays,
@@ -12,6 +13,9 @@ import {
   patternDates,
   patternSubject,
   prePublishCheck,
+  ruleMisses,
+  ruleWarnings,
+  type ShiftWarning,
   scheduleHealth,
   suggestPatterns,
   weeksOfYear,
@@ -108,7 +112,16 @@ export async function prePublishReport(env: Bindings, orgId: string, through: st
     getScheduleSettings(d, orgId),
   ]);
   const involved = new Set(scribeIds);
+  // Shift rules (docs/adr/0064) on credentials and training. Site training already has its own
+  // line here, and provider preferences never showed in this check, so those stay out.
+  const rules = (await publishedRules(d, orgId)).filter((r) => r.kind === "credential" || r.kind === "training");
+  const ruled = new Map<string, ShiftWarning[]>();
+  if (rules.length) {
+    const ctx = await ruleContext(d, orgId, rules, scribeIds);
+    for (const s of drafts) if (s.scribeId) ruled.set(s.id, ruleWarnings(ruleMisses(rules, ctx.factsOf(s.scribeId), ruleShift(ctx, { id: s.id, siteId: s.siteId, startsAt: s.startsAt, timezone: s.timezone, remote: s.remote }), ctx.names)));
+  }
   return prePublishCheck({
+    rules: ruled,
     through,
     drafts,
     assigned: assigned

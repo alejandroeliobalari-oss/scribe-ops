@@ -6,6 +6,8 @@
 export const LIVE_ENTITIES = [
   /** Settings > Training steps: paths and their versions (docs/adr/0057). */
   "training_path",
+  /** Settings > Shift rules: the org's rule versions (docs/adr/0064). */
+  "shift_rules",
   "site",
   "provider",
   "scribe",

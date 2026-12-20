@@ -19,6 +19,7 @@ import { NotificationBell } from "@/features/notifications/bell";
 import { PortalNotices } from "@/features/notifications/portal-notices";
 import { BrandMark } from "@/components/brand";
 import { Menu, MenuItem, MenuLabel, MenuSeparator } from "@/components/ui/menu";
+import { SwitchUserMenuItems } from "@/features/admin-tools/user-type-switcher";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLinkTransitions } from "@/lib/view-transition";
 import { useSignOut } from "@/lib/sign-out";
@@ -176,6 +177,7 @@ export function PortalShell() {
               <MenuItem icon={MessageSquarePlus} onSelect={() => setFeedback(true)}>
                 Send feedback
               </MenuItem>
+              <SwitchUserMenuItems />
               <MenuSeparator />
               <MenuItem icon={LogOut} onSelect={signOut}>
                 Sign out
