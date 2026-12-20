@@ -10,7 +10,6 @@ import { MeProvider, useMeQuery } from "@/lib/auth";
 import { useLiveSync } from "@/lib/live";
 import { LoginPage } from "@/routes/login";
 import { IdleSignOut } from "@/features/platform/idle-sign-out";
-import { ViewAsBanner } from "@/features/admin-tools/view-as-banner";
 import { ErrorBoundary } from "@/features/platform/error-boundary";
 import { SignInAgain } from "@/features/platform/sign-in-again";
 import { isSigningOut, resetSigningOut } from "@/lib/session";
@@ -168,7 +167,6 @@ function AppRoutes() {
         <MeProvider me={user}>
           <SignInAgain expired={expired} />
           <IdleSignOut />
-          <ViewAsBanner />
           {!user.viewAsBy && !isOutsideLogin(user.role) && (
             <Suspense fallback={null}>
               <WhatsNew />

@@ -6,7 +6,7 @@
  */
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { Bell, ChevronRight, Download, Eye, Keyboard, LayoutGrid, LogOut, Mail, Map as MapIcon, MessageSquareWarning, Monitor, Moon, Sun, UserRound } from "lucide-react";
+import { Bell, ChevronRight, Download, Keyboard, LayoutGrid, LogOut, Mail, Map as MapIcon, MessageSquareWarning, Monitor, Moon, Sun, UserRound } from "lucide-react";
 import { ROLE_LABELS } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { navFor, navPages } from "@/routes/nav";
 import { RecentRecords } from "@/features/ease/records";
-import { UserTypePills } from "@/features/admin-tools/user-type-switcher";
+import { SwitchUserList } from "@/features/admin-tools/user-type-switcher";
 import { openShell } from "./shell-events";
 import { updateNavPrefs, useNavPrefs, type StartPageChoice } from "./nav-prefs";
 
@@ -89,8 +89,6 @@ export function AccountMenu({ open, onOpenChange }: { open: boolean; onOpenChang
   const [density, setDensity] = useDensity();
   const start = useStartChoice();
   const saveStart = useStartPage();
-  // User type switcher: local and staging only (the API says where), never on the live site.
-  const viewAs = !!me.userSwitcher;
   const google = useEmailStatus();
   const googleMissing = me.permissions.includes("settings") && !!google.data && (!google.data.google || google.data.google.missingScopes.length > 0);
   const [installable, setInstallable] = useState(() => canInstall() && !isInstalled());
@@ -163,16 +161,9 @@ export function AccountMenu({ open, onOpenChange }: { open: boolean; onOpenChang
         </Setting>
       </div>
 
-      {viewAs && (
-        <div className="grid gap-inner">
-          <span id="acct-see-as" className="text-sm font-medium">
-            See Roster as
-          </span>
-          <UserTypePills />
-        </div>
-      )}
-
       <RecentRecords onNavigate={() => onOpenChange(false)} />
+
+      <SwitchUserList />
 
       <nav aria-label="Account" className="-mx-2 border-t pt-2">
         <Row icon={Bell} onClick={then(() => openShell("notification-settings"))}>
@@ -210,11 +201,6 @@ export function AccountMenu({ open, onOpenChange }: { open: boolean; onOpenChang
             }}
           >
             Install Roster on this device
-          </Row>
-        )}
-        {viewAs && (
-          <Row icon={Eye} onClick={then(() => openShell("view-as"))}>
-            View Roster as someone specific
           </Row>
         )}
         <Row icon={Keyboard} className="pointer-coarse:hidden" onClick={then(() => openShell("shortcuts"))}>

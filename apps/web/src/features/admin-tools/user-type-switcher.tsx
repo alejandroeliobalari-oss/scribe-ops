@@ -1,91 +1,125 @@
 /**
- * User type switcher (built on View as, ADM5): a Senior Chief Scribe or Senior Account Manager jumps
- * between the user types to use each one's version of Roster without signing out. Picking a type
- * views as the person last picked for it (else the first by name); a second list picks someone
- * else of that type. Changes save as that person; the Activity Log names you too. This tab only (docs/adr/0021).
+ * Switch user (built on View as, ADM5, docs/adr/0021): a dev tool, on local and staging only, that
+ * lets a Senior Chief Scribe or Senior Account Manager use Roster as anyone with a sign-in, to see
+ * and try each role without signing out. It lives in the account menu of every shell: you first,
+ * then everyone else by user type, each with a role badge and a check on whoever you are now.
+ * Picking yourself goes back to your own account. Changes save as that person; the Activity Log
+ * names you too. This tab only.
  *
- * Checked first (standing rule): React Bits Pro has no switcher part, only whole demo screens
- * (app-shell-11 "environment switcher and banner", navbar-3 "workspace switcher"), so this uses the
- * kit's ToggleGroup pills and NativeSelect, which already carry the Pro styles.
+ * Checked first (standing rule): React Bits Pro has no switch-user part, only whole demo screens
+ * (app-shell-7, app-sidebar-3, navbar-3 workspace switchers), so this uses the kit's Badge, Menu
+ * items and the account menu's own rows, which already carry the Pro styles.
  */
+import { Check } from "lucide-react";
 import type { Role, ViewAsTarget } from "@scribe-ops/shared";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Badge } from "@/components/ui/badge";
+import { Menu, MenuItem, MenuLabel, MenuSeparator } from "@/components/ui/menu";
+import { useMe } from "@/lib/auth";
 import { cn } from "@/lib/utils";
-import { lastViewedByType, startViewAs, useViewAsTargets } from "./api";
+import { startViewAs, stopViewAs, useViewAsTargets } from "./api";
 
 /** Every user type, in the order of the org: managers first, then the people outside the team. */
-export const USER_TYPES: { role: Role; label: string; sees: string }[] = [
-  { role: "account_manager", label: "Senior Account Manager", sees: "Everything, all clients" },
-  { role: "senior_chief", label: "Senior Chief", sees: "Their assigned clients" },
-  { role: "chief_scribe", label: "Chief Scribe", sees: "Scheduling in their divisions" },
-  { role: "scribe", label: "Scribe", sees: "The scribe portal" },
-  { role: "client", label: "Client", sees: "Their client's metrics" },
-  { role: "provider", label: "Provider team", sees: "Their providers' schedule" },
+export const USER_TYPES: { role: Role; label: string }[] = [
+  { role: "account_manager", label: "Senior Account Manager" },
+  { role: "senior_chief", label: "Senior Chief" },
+  { role: "chief_scribe", label: "Chief Scribe" },
+  { role: "scribe", label: "Scribe" },
+  { role: "client", label: "Client" },
+  { role: "provider", label: "Provider team" },
 ];
+export const typeOrder = (role: string) => USER_TYPES.findIndex((t) => t.role === role);
+const shortLabel = (role: string, fallback: string) => USER_TYPES.find((t) => t.role === role)?.label ?? fallback;
 
-export function useUserTypes(enabled = true) {
-  const targets = useViewAsTargets(enabled);
-  const byType = new Map<string, ViewAsTarget[]>();
-  for (const t of targets.data ?? []) byType.set(t.role, [...(byType.get(t.role) ?? []), t]);
-  /** Starts viewing as someone of this type: the last one picked, else the first by name. */
-  const viewType = (role: Role) => {
-    const people = byType.get(role) ?? [];
-    const last = lastViewedByType()[role];
-    const who = people.find((p) => p.userId === last) ?? people[0];
-    if (who) void startViewAs(who.userId, role);
+export const SWITCH_USER_HINT = "Switch user (local and staging only), to see each role";
+
+/** You first, then everyone else by user type and name. `current` is who this tab is now. */
+function useSwitchUsers() {
+  const me = useMe();
+  const on = !!me.userSwitcher;
+  const targets = useViewAsTargets(on);
+  const people = [...(targets.data ?? [])].sort((a, b) => Number(!!b.you) - Number(!!a.you) || typeOrder(a.role) - typeOrder(b.role) || a.name.localeCompare(b.name));
+  const pick = (t: ViewAsTarget) => {
+    if (t.userId === me.userId) return;
+    if (t.you) stopViewAs();
+    else void startViewAs(t.userId, t.role);
   };
-  return { targets, byType, viewType };
+  return { on, people, current: me.userId, pick, loading: targets.isPending };
 }
 
-/** One pill per user type; a type nobody has a sign-in for is greyed out. */
-export function UserTypePills({ current, className }: { current?: Role; className?: string }) {
-  const { targets, byType, viewType } = useUserTypes();
+function RoleBadge({ person, current }: { person: ViewAsTarget; current: boolean }) {
   return (
-    <ToggleGroup variant="pills" aria-label="See Roster as" className={className}>
-      {USER_TYPES.map((t) => {
-        const count = byType.get(t.role)?.length ?? 0;
-        const none = !targets.isPending && count === 0;
-        return (
-          <ToggleGroupItem
-            key={t.role}
-            pressed={current === t.role}
-            disabled={targets.isPending || none}
-            title={none ? `No one else with a sign-in is a ${t.label} yet` : t.sees}
-            onClick={() => current !== t.role && viewType(t.role)}
-          >
-            {t.label}
-          </ToggleGroupItem>
-        );
-      })}
-    </ToggleGroup>
+    <Badge variant={current ? "brand" : "outline"} className="rounded-pill">
+      {shortLabel(person.role, person.roleLabel)}
+    </Badge>
   );
 }
 
-/** Banner controls while viewing: type pills (a list on narrow screens) and who of that type. */
-export function UserTypeSwitcher({ role, userId, className }: { role: Role; userId: string; className?: string }) {
-  const { targets, byType, viewType } = useUserTypes();
-  const people = byType.get(role) ?? [];
+/** For a kit Menu (scribe portal, client and provider headers): a label, then one item per person. */
+export function SwitchUserMenuItems() {
+  const { on, people, current, pick } = useSwitchUsers();
+  if (!on || people.length === 0) return null;
   return (
-    <div className={cn("flex flex-wrap items-center justify-center gap-inner", className)}>
-      <UserTypePills current={role} className="hidden xl:flex" />
-      <NativeSelect aria-label="User type" data-no-dirty className="min-w-0 flex-1 sm:flex-none xl:hidden" value={role} onChange={(e) => viewType(e.target.value as Role)}>
-        {USER_TYPES.map((t) => (
-          <NativeSelectOption key={t.role} value={t.role} disabled={t.role !== role && !byType.get(t.role)?.length}>
-            {t.label}
-            {t.role !== role && !targets.isPending && !byType.get(t.role)?.length ? " (no one yet)" : ""}
-          </NativeSelectOption>
+    <>
+      <MenuSeparator />
+      <MenuLabel>{SWITCH_USER_HINT}</MenuLabel>
+      <div className="max-h-72 overflow-y-auto">
+        {people.map((p) => (
+          <MenuItem key={p.userId} onSelect={() => pick(p)}>
+            <span className="flex items-center gap-stack">
+              <span className="flex-1 truncate">{p.name}</span>
+              <RoleBadge person={p} current={p.userId === current} />
+              <Check className={cn("size-4 shrink-0", p.userId !== current && "invisible")} aria-label={p.userId === current ? "Current" : undefined} />
+            </span>
+          </MenuItem>
         ))}
-      </NativeSelect>
-      {people.length > 1 && (
-        <NativeSelect aria-label="Person" data-no-dirty className="min-w-0 flex-1 sm:max-w-56 sm:flex-none" value={userId} onChange={(e) => void startViewAs(e.target.value, role)}>
-          {people.map((p) => (
-            <NativeSelectOption key={p.userId} value={p.userId}>
-              {p.name}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      )}
-    </div>
+      </div>
+    </>
+  );
+}
+
+/** For the admin account menu (a dialog): the same list as buttons. */
+export function SwitchUserList() {
+  const { on, people, current, pick, loading } = useSwitchUsers();
+  if (!on) return null;
+  return (
+    <section aria-labelledby="switch-user" className="-mx-2 border-t pt-2">
+      <h3 id="switch-user" className="text-muted-foreground px-2 pb-1 text-xs">
+        {SWITCH_USER_HINT}
+      </h3>
+      {loading && <p className="text-muted-foreground px-2 py-2 text-sm">Loading…</p>}
+      <ul className="max-h-72 overflow-y-auto">
+        {people.map((p) => {
+          const now = p.userId === current;
+          return (
+            <li key={p.userId}>
+              <button
+                type="button"
+                aria-current={now || undefined}
+                onClick={() => pick(p)}
+                className="hover:bg-accent flex min-h-10 w-full items-center gap-stack rounded-control px-2 text-left text-sm pointer-coarse:min-h-touch"
+              >
+                <span className="flex-1 truncate">{p.name}</span>
+                <RoleBadge person={p} current={now} />
+                <Check className={cn("text-foreground size-4 shrink-0", !now && "invisible")} aria-hidden />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/** Client and provider headers have no account menu: a small "Switch user" menu, local and staging only. */
+export function SwitchUserMenu() {
+  const me = useMe();
+  if (!me.userSwitcher) return null;
+  return (
+    <Menu label="Switch user" trigger={<>Switch user</>} triggerClassName="border-transparent">
+      <MenuLabel>
+        <span className="text-foreground block truncate text-sm">{me.name}</span>
+      </MenuLabel>
+      <SwitchUserMenuItems />
+    </Menu>
   );
 }
