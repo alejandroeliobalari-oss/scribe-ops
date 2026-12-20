@@ -21,7 +21,7 @@ import { useDivisions } from "@/features/team/team-settings";
 import { useSites } from "@/features/directory/shared";
 
 export function OrganizationPage() {
-  // A company with no clients (docs/adr/0067) sees its own divisions and sites only.
+  // A company with no clients (docs/adr/0070) sees its own divisions and sites only.
   const noClients = !!useMe().noClients;
   const overview = useQuery({ queryKey: liveKey("site", "clients-overview"), queryFn: () => get<ClientsPageData>("/api/clients/overview") });
   const divisions = useDivisions();

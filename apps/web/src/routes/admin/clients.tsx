@@ -135,7 +135,7 @@ function ClientCard({ client, canEdit, onEdit }: { client: ClientOverview; canEd
           <CardTitle className="text-base">
             <h2>
               {client.internal ? (
-                // "Our own" locations (docs/adr/0067): not a client to look after, so no client page.
+                // "Our own" locations (docs/adr/0070): not a client to look after, so no client page.
                 <span className="inline-flex items-center gap-inner">
                   {client.name} <Badge variant="secondary">Our own</Badge>
                 </span>

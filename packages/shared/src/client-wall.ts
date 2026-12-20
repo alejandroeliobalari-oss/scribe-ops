@@ -74,7 +74,7 @@ export const ClientOverview = z.object({
   divisions: z.array(z.object({ id: z.string(), name: z.string(), chiefs: z.array(z.string()) })),
   scribeCount: z.number(),
   chatChannelId: z.string().nullable(),
-  /** "Our own" (docs/adr/0067): the company's own locations; no client logins, emails or health. */
+  /** "Our own" (docs/adr/0070): the company's own locations; no client logins, emails or health. */
   internal: z.boolean().optional(),
 });
 export type ClientOverview = z.infer<typeof ClientOverview>;

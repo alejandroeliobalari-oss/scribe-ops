@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { ADMIN, expectAccessible, signIn } from "./helpers";
 
-/** Companies with or without clients (docs/adr/0067). Screenshots for the PR go to SHOTS when set. */
+/** Companies with or without clients (docs/adr/0070). Screenshots for the PR go to SHOTS when set. */
 const shot = async (page: Page, name: string, fullPage = true) => {
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage });
 };

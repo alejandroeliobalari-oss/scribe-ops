@@ -395,7 +395,7 @@ export async function addManagerNodes(d: DB, orgId: string, userId: string, node
 }
 
 // ---------------------------------------------------------------------------
-// Companies with or without clients (multi-company M7, docs/adr/0067). The Client level is
+// Companies with or without clients (multi-company M7, docs/adr/0070). The Client level is
 // optional: a company has clients exactly when it has a Client level. It can add the level later
 // (its groups go under an "Our own" client so nobody is walled apart by surprise) or remove it
 // (only when that wouldn't mix real clients' workers together).

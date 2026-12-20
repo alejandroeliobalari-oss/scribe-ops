@@ -154,7 +154,7 @@ export function orderProblem(levels: readonly StructureLevel[], nodes: readonly 
 }
 
 // ---------------------------------------------------------------------------
-// Companies with or without clients (multi-company M7, docs/adr/0067). Ale, 2026-12-20: some
+// Companies with or without clients (multi-company M7, docs/adr/0070). Ale, 2026-12-20: some
 // companies schedule only their own staff at their own locations (a hospital float pool, a clinic
 // group); others, like ScribeAmerica or a cleaning service, staff many client businesses; some do
 // both. The Client level is optional: the company has clients exactly when it has a Client level.
@@ -242,7 +242,7 @@ export type NodeInput = z.infer<typeof NodeInput>;
 export const NodePatch = z.object({
   name: Name.optional(),
   parentId: z.string().min(1).nullable().optional(),
-  /** Client groups only: mark it "Our own" (the company's own locations) or a real client (docs/adr/0067). */
+  /** Client groups only: mark it "Our own" (the company's own locations) or a real client (docs/adr/0070). */
   ourOwn: z.boolean().optional(),
 });
 export type NodePatch = z.infer<typeof NodePatch>;
@@ -260,12 +260,12 @@ export interface StructureNodeView extends StructureNode {
   siteIds: string[];
   /** Division Nodes only: how many Providers. */
   providerCount: number;
-  /** Client Nodes only: "Our own" (docs/adr/0067). */
+  /** Client Nodes only: "Our own" (docs/adr/0070). */
   ourOwn?: boolean;
 }
 
 export interface StructurePage {
-  /** Who the company schedules staff for, read from its shape (docs/adr/0067). Optional for older API responses. */
+  /** Who the company schedules staff for, read from its shape (docs/adr/0070). Optional for older API responses. */
   mode?: ClientMode;
   levels: StructureLevel[];
   nodes: StructureNodeView[];

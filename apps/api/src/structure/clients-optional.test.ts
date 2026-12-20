@@ -8,7 +8,7 @@ import { testD1 } from "../test/d1";
 import { DEFAULT_REPORT_SPEC, type ClientLevelImpact, type ClientsPage, type Me, type StructurePage } from "@scribe-ops/shared";
 
 /**
- * Companies with or without clients (multi-company M7, docs/adr/0067).
+ * Companies with or without clients (multi-company M7, docs/adr/0070).
  * - Float Pool (org_in) schedules only its own people: no Client level, no client pages.
  * - Shine Cleaning (org_cl) staffs two client businesses, with a client login, like ScribeAmerica.
  * Float Pool later takes on a client; Shine later goes in-house. Nobody is walled apart by surprise,

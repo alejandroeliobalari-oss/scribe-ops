@@ -88,7 +88,7 @@ export async function runReport(d: DB, orgId: string, scope: Scope, spec: Report
   const range = resolveRange(spec.range.preset, today, spec.range);
   const load = (r: { from: string; to: string }) => (spec.dataset === "call_outs" ? callOutFacts(d, orgId, scope, r) : shiftFacts(d, orgId, scope, r, undefined, now));
   const ly = spec.compareYearAgo ? yearAgoRange(range) : null;
-  // A company with no clients (docs/adr/0067): a report grouped or filtered by client, saved
+  // A company with no clients (docs/adr/0070): a report grouped or filtered by client, saved
   // before it stopped using them, falls back to the next level down, its Divisions.
   if ((spec.groupBy === "client" || spec.filters.clientIds.length) && !(await orgHasClientLevel(d, orgId))) {
     spec = { ...spec, groupBy: spec.groupBy === "client" ? "division" : spec.groupBy, filters: { ...spec.filters, clientIds: [] } };
@@ -102,7 +102,7 @@ export async function runReport(d: DB, orgId: string, scope: Scope, spec: Report
 
 export async function loadReview(d: DB, orgId: string, scope: Scope, clientId: string, quarter: string, now = new Date()): Promise<BusinessReview | null> {
   const client = await d.select({ id: clients.id, name: clients.name, internal: clients.internal }).from(clients).where(and(eq(clients.id, clientId), eq(clients.orgId, orgId))).get();
-  // A business review is for a client; "Our own" locations have none (docs/adr/0067).
+  // A business review is for a client; "Our own" locations have none (docs/adr/0070).
   if (!client || client.internal) return null;
   const siteRows = await d
     .select({ id: sites.id, name: sites.name })

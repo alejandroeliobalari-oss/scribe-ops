@@ -283,7 +283,7 @@ function Loading() {
   );
 }
 
-/** A company with no clients has no client pages (docs/adr/0067): old links land on Organization. */
+/** A company with no clients has no client pages (docs/adr/0070): old links land on Organization. */
 function NoClients() {
   return <Navigate to="/organization" replace />;
 }

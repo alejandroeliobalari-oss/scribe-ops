@@ -107,7 +107,7 @@ export async function loadClientFacts(
       nextReviewOn: clients.nextReviewOn,
     })
     .from(clients)
-    // "Our own" locations aren't a client to look after (docs/adr/0067).
+    // "Our own" locations aren't a client to look after (docs/adr/0070).
     .where(and(eq(clients.orgId, orgId), eq(clients.internal, false)));
   const mine = clientIds ? all.filter((c) => clientIds.includes(c.id)) : all;
   const wanted = new Set(mine.map((c) => c.id));

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { clientModeOf, removeClientLevelProblem } from "./structure";
 
-/** Companies with or without clients (docs/adr/0067). */
+/** Companies with or without clients (docs/adr/0070). */
 const client = { anchor: "client" as const };
 const division = { anchor: "division" as const };
 

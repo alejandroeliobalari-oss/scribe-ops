@@ -81,7 +81,7 @@ export const ClientView = z.object({
   id,
   name: z.string(),
   sites: z.array(ref),
-  /** "Our own" (docs/adr/0067): left out of client-facing reports such as the business review. */
+  /** "Our own" (docs/adr/0070): left out of client-facing reports such as the business review. */
   internal: z.boolean().optional(),
 });
 export type ClientView = z.infer<typeof ClientView>;

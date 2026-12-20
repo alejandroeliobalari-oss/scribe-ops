@@ -31,7 +31,7 @@ export const meRoutes = new Hono<AppEnv>().get("/", requireSignedIn(), async (c)
   // The company's words (docs/adr/0066); absent when they are Roster's defaults.
   const words = await wordsForMe(db(c.env.DB), u.orgId);
   if (words) me.words = words;
-  // A company with no Client level hides its client pages (docs/adr/0067).
+  // A company with no Client level hides its client pages (docs/adr/0070).
   if (!(await orgHasClientLevel(db(c.env.DB), u.orgId))) me.noClients = true;
   // The page a manager opens on (MET1, docs/adr/0031).
   if (isManager(u.role)) {

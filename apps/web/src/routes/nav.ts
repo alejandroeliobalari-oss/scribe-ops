@@ -23,7 +23,7 @@ export interface NavItem {
   flag?: FeatureFlagKey;
   /** A count of things waiting, shown as a badge (NAV3). */
   count?: NavCount;
-  /** Shown only when the company has clients (a Client level, docs/adr/0067). */
+  /** Shown only when the company has clients (a Client level, docs/adr/0070). */
   needsClients?: boolean;
   /** The menu's name for the whole entry when it differs from this page's own name (EVE1). */
   menuLabel?: string;
@@ -169,7 +169,7 @@ export function navFor(
   permissions: readonly Permission[],
   flags: Partial<Record<string, boolean>> = {},
   words?: Words,
-  /** The company has no Client level (Me.noClients): client pages leave the menu (docs/adr/0067). */
+  /** The company has no Client level (Me.noClients): client pages leave the menu (docs/adr/0070). */
   noClients = false,
 ): { groups: NavGroup[]; settings: NavItem | null } {
   const ok = (i: NavItem) => permissions.includes(i.permission ?? "schedule") && (!i.flag || flags[i.flag] !== false) && !(noClients && i.needsClients);

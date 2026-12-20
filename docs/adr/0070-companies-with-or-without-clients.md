@@ -1,6 +1,6 @@
 # Companies with or without clients: the Client level is optional
 
-Multi-company workstream M7, 2026-12-20. Ale: some companies schedule only their own staff at their own locations (a hospital float pool, a clinic group); others, like ScribeAmerica or a cleaning service, staff many client businesses; some do both. Ale chose (card in the planning thread) "Clients optional, chosen at setup": setup asks clients, own locations or both; client pages hide when there are none; an "Our own" client covers companies doing both. Migration 0072.
+Multi-company workstream M7, 2026-12-20. Ale: some companies schedule only their own staff at their own locations (a hospital float pool, a clinic group); others, like ScribeAmerica or a cleaning service, staff many client businesses; some do both. Ale chose (card in the planning thread) "Clients optional, chosen at setup": setup asks clients, own locations or both; client pages hide when there are none; an "Our own" client covers companies doing both. Migration 0075.
 
 ## The rule
 

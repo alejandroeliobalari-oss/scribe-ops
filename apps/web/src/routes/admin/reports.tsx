@@ -62,7 +62,7 @@ type Tab = (typeof TABS)[number];
 
 export function ReportsPage() {
   const [params, setParams] = useSearchParams();
-  // A company with no clients (docs/adr/0067) has no business review or Clients tab.
+  // A company with no clients (docs/adr/0070) has no business review or Clients tab.
   const noClients = !!useMe().noClients;
   const asked = (TABS as readonly string[]).includes(params.get("tab") ?? "") ? (params.get("tab") as Tab) : "builder";
   const tab = noClients && (asked === "review" || asked === "clients") ? "builder" : asked;
@@ -475,7 +475,7 @@ function ReviewPicker() {
   }, [thisQ]);
   const [clientId, setClientId] = useState("");
   const [quarter, setQuarter] = useState(previousQuarter(thisQ));
-  // "Our own" locations get no business review (docs/adr/0067).
+  // "Our own" locations get no business review (docs/adr/0070).
   const real = useMemo(() => (clients.data ?? []).filter((c) => !c.internal), [clients.data]);
   useEffect(() => {
     if (!clientId && real[0]) setClientId(real[0].id);

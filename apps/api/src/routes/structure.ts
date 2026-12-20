@@ -12,7 +12,7 @@
  *   PUT    /sites/:id           team: { nodeId | null } the group a Site belongs to
  *   PUT    /managers/:userId    team: { nodeIds } the groups a manager is assigned to
  *
- * Companies with or without clients (docs/adr/0067):
+ * Companies with or without clients (docs/adr/0070):
  *   GET    /client-level        managers: what turning clients off would do (clients, logins, blockers)
  *   POST   /client-level        team: start using clients; the top groups go under an "Our own" client
  *   DELETE /client-level        senior managers: stop using clients (at most one real client left)

@@ -10,7 +10,7 @@
  * in dialogs that say what will change before anything does. Changes apply at once (no Save bar),
  * so the page is marked data-no-dirty. The tree uses the kit Tree (React Bits Pro list-12 styles).
  *
- * "Who you schedule staff for" (docs/adr/0067) sits in the shape card: clients, your own locations
+ * "Who you schedule staff for" (docs/adr/0070) sits in the shape card: clients, your own locations
  * or both. It's the same question setup asks, answered with the kit OptionTiles (React Bits Pro
  * onboarding-4, as Descript's and Clay's "what will you use it for" pickers), and the dialog says what
  * changes before anything does.
@@ -202,7 +202,7 @@ function ShapeCard({ p, change }: { p: StructurePage; change: Change }) {
   );
 }
 
-// --- Who you schedule staff for (docs/adr/0067) ------------------------------
+// --- Who you schedule staff for (docs/adr/0070) ------------------------------
 
 const clientLevelOf = (p: StructurePage) => p.levels.find((l) => l.anchor === "client") ?? null;
 const modeOf = (p: StructurePage): ClientMode => p.mode ?? (clientLevelOf(p) ? "clients" : "own");

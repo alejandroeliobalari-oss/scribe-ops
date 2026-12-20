@@ -8,14 +8,14 @@ const put = <T,>(path: string, body: unknown) => api<T>(path, { method: "PUT", b
 
 export const useStructure = () => useQuery({ queryKey: liveKey("division", "structure"), queryFn: () => get<StructurePage>("/api/structure") });
 
-/** What turning clients off would do (docs/adr/0067). */
+/** What turning clients off would do (docs/adr/0070). */
 export const useClientLevelImpact = (enabled: boolean) =>
   useQuery({ queryKey: liveKey("division", "client-level"), queryFn: () => get<ClientLevelImpact>("/api/structure/client-level"), enabled });
 
 /** Every structure change refreshes the page and everything that shows Clients, Divisions or the team. */
 export function useStructureChange() {
   const qc = useQueryClient();
-  // "me" too: it says whether the company has clients, which shows or hides client pages (docs/adr/0067).
+  // "me" too: it says whether the company has clients, which shows or hides client pages (docs/adr/0070).
   const done = () => Promise.all(["division", "site", "team", "chat", "me"].map((k) => qc.invalidateQueries({ queryKey: [k] })));
   const m = <V,>(f: (v: V) => Promise<unknown>) => ({ mutationFn: f, onSettled: done });
   return {

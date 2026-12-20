@@ -73,7 +73,7 @@ export const clientPortalRoutes = new Hono<AppEnv>()
   .post("/clients/:id/logins", requireManager("team"), async (c) => {
     const client = await visibleClient(c, c.req.param("id"));
     if (!client) return notFound(c);
-    // "Our own" locations get no client logins (docs/adr/0067).
+    // "Our own" locations get no client logins (docs/adr/0070).
     if (client.internal) return c.json({ error: "our_own", message: "Your own locations don't get client logins. Make it a real client first in Settings, Structure." }, 409);
     const input = ClientLoginInput.parse(await c.req.json());
     const me = c.var.user;

@@ -2378,7 +2378,7 @@ export const clients = sqliteTable("clients", {
   /** Send the monthly client email without review (CLI2, docs/adr/0046). Off: the account manager reviews each draft. */
   monthlyEmailAuto: integer("monthly_email_auto", { mode: "boolean" }).notNull().default(false),
   /**
-   * "Our own" (docs/adr/0067): the company's own locations, for a company that staffs clients and
+   * "Our own" (docs/adr/0070): the company's own locations, for a company that staffs clients and
    * itself. A group for structure, wall and reports; no client logins, emails, surveys or health.
    */
   internal: integer("internal", { mode: "boolean" }).notNull().default(false),

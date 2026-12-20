@@ -117,7 +117,7 @@ describe("menu words (docs/adr/0066)", () => {
   });
 });
 
-describe("companies without clients (docs/adr/0067)", () => {
+describe("companies without clients (docs/adr/0070)", () => {
   it("drops the Clients page and lets Organization lead under its own name", () => {
     const pages = (noClients: boolean) => navPages(navFor(["schedule", "edit_directory", "settings", "team"], {}, undefined, noClients).groups);
     expect(pages(false).map((i) => i.id)).toContain("clients");
