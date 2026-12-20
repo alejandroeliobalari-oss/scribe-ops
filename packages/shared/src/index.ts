@@ -26,7 +26,6 @@ export * from "./coverage";
 export * from "./export";
 export * from "./messaging";
 export * from "./table-import";
-export * from "./releases";
 export * from "./reports";
 export * from "./automation";
 export * from "./attendance";

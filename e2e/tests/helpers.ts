@@ -28,17 +28,9 @@ export async function closeTour(page: Page) {
   await expect(skip).toBeHidden();
 }
 
-/** Closes the What's new banner (PLA6, POR3) if it shows for this person, so screenshots start clean. */
-export async function closeWhatsNew(page: Page) {
-  const close = page.getByRole("button", { name: "Close what's new" });
-  try {
-    await close.waitFor({ state: "visible", timeout: 3000 });
-  } catch {
-    return;
-  }
-  await expectAccessible(page);
-  await close.click();
-  await expect(close).toBeHidden();
+/** The What's new banner was removed (2026-12-20); kept as a no-op so older specs still read the same. */
+export async function closeWhatsNew(_page: Page) {
+  return;
 }
 
 /** Fails on serious or critical WCAG 2.2 AA problems on the current page (PLA4). */

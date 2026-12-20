@@ -22,7 +22,6 @@ export interface FeatureFlagDef {
 
 export const FEATURE_FLAGS = [
   // Workstream 1: platform, security and ops
-  { key: "whats_new", label: "What's new panel", description: "Shows managers and scribes what changed after each release.", defaultOn: true, audience: "everyone" },
   // The nightly run has its own switch in Settings > Security, off until Roster is paid for (needs Cloudflare R2).
   { key: "nightly_backups", label: "Nightly backups", description: "Copies the whole database to Cloudflare R2 every night and keeps 30 days. Needs R2 turned on in Cloudflare.", defaultOn: false, audience: "managers", orgOnly: true },
   { key: "session_controls", label: "Idle sign-out", description: "Signs people out after the idle time set in Settings > Security, for shared clinic computers.", defaultOn: false, audience: "everyone" },
