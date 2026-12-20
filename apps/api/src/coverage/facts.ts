@@ -16,8 +16,13 @@ import {
   shiftDay,
   type Candidate,
   type CandidateFacts,
+  type ShiftNeeds,
   type WarningShift,
+  effectiveNeeds,
+  ruleMisses,
+  ruleWarnings,
 } from "@scribe-ops/shared";
+import { publishedRules, ruleContext, ruleShift } from "../shift-rules/service";
 import { db, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { ORG_TIMEZONE, addDays, dateIn } from "../assistant/util";
@@ -43,6 +48,9 @@ export interface TargetShift {
   timezone: string;
   /** For a Posted Shift: its poster, who is never a candidate for it. */
   holderScribeId?: string | null;
+  /** For shift rules (docs/adr/0064): the Shift's or its Provider's language and gender, and remote. */
+  needs?: ShiftNeeds;
+  remote?: boolean;
 }
 
 export interface Ranker {
@@ -120,6 +128,10 @@ export async function loadRanker(env: Bindings, orgId: string, targets: TargetSh
       : Promise.resolve([]),
   ]);
 
+  // Shift rules (docs/adr/0064): a hard block rules a Scribe out; a warn rule shows as a warning
+  // (ranking unchanged, since a manager may still assign them).
+  const rules = await publishedRules(d, orgId);
+  const rulesCtx = rules.length ? await ruleContext(d, orgId, rules, "active") : null;
   // Commute (PRO7): miles from each Scribe's home ZIP to each target Site, when both are known.
   const milesTo = await commuteMiles(env, orgId, [...new Set(targets.map((t) => t.siteId))]);
   const today = dateIn(new Date());
@@ -174,6 +186,7 @@ export async function loadRanker(env: Bindings, orgId: string, targets: TargetSh
       const day = zonedParts(t.startsAt, t.timezone).date;
       const week = sundayOf(day);
       const around: [string, string] = [addDays(week, -7), addDays(week, 7)];
+      const rs = rulesCtx ? ruleShift(rulesCtx, { id: t.id, siteId: t.siteId, startsAt: t.startsAt, timezone: t.timezone, needs: t.needs, remote: t.remote }) : null!;
       const facts: CandidateFacts[] = people
         .filter((p) => p.id !== t.holderScribeId)
         .map((p) => {
@@ -183,7 +196,10 @@ export async function loadRanker(env: Bindings, orgId: string, targets: TargetSh
             scribeId: p.id,
             name: p.name,
             blocked: pickupBlock(p, today),
-            warnings: shiftWarnings({ candidate, otherShifts: others, timeOff: offBy.get(p.id) ?? [], lastDayAvailable: p.lda, limits }),
+            warnings: [
+              ...shiftWarnings({ candidate, otherShifts: others, timeOff: offBy.get(p.id) ?? [], lastDayAvailable: p.lda, limits }),
+              ...(rulesCtx ? ruleWarnings(ruleMisses(rules, rulesCtx.factsOf(p.id), rs, rulesCtx.names)) : []),
+            ],
             pref: pref.get(`${t.providerId}|${p.id}`) ?? null,
             pairCount: pairCount.get(`${t.providerId}|${p.id}`) ?? 0,
             trainedAtSite: trained.has(`${p.id}|${t.siteId}`),
@@ -222,11 +238,21 @@ export async function loadTargets(env: Bindings, orgId: string, ids: string[]): 
       tz: sites.timezone,
       status: shifts.status,
       scribeId: shifts.scribeId,
+      remote: shifts.remote,
+      language: shifts.language,
+      genderPreference: shifts.genderPreference,
+      pLanguage: providers.language,
+      pGender: providers.genderPreference,
     })
     .from(shifts)
     .innerJoin(providers, eq(providers.id, shifts.providerId))
     .innerJoin(sites, eq(sites.id, shifts.siteId))
     .where(and(eq(shifts.orgId, orgId), inArray(shifts.id, ids)));
-  return rows.map(({ tz, status, scribeId, ...r }) => ({ ...r, timezone: tz || ORG_TIMEZONE, holderScribeId: status === "assigned" ? scribeId : null }));
+  return rows.map(({ tz, status, scribeId, language, genderPreference, pLanguage, pGender, ...r }) => ({
+    ...r,
+    timezone: tz || ORG_TIMEZONE,
+    holderScribeId: status === "assigned" ? scribeId : null,
+    needs: effectiveNeeds({ language, genderPreference }, { language: pLanguage, genderPreference: pGender }),
+  }));
 }
 

@@ -3293,3 +3293,25 @@ export const providerRequests = sqliteTable(
   },
   (t) => [index("provider_requests_provider_idx").on(t.orgId, t.providerId, t.createdAt)],
 );
+
+/**
+ * Shift rules (readiness WS5, docs/adr/0064): what a person needs before working a Shift, kept in
+ * versions per org (at most one draft, one published, the rest retired). No rows = Roster's
+ * defaults (DEFAULT_SHIFT_RULES), so nothing changes until someone publishes their own.
+ */
+export const shiftRuleVersions = sqliteTable(
+  "shift_rule_versions",
+  {
+    id: id(),
+    orgId: orgId(),
+    number: integer("number").notNull(),
+    status: text("status", { enum: ["draft", "published", "retired"] }).notNull(),
+    rules: text("rules", { mode: "json" }).$type<Record<string, unknown>[]>().notNull(),
+    publishedAt: text("published_at"),
+    publishedBy: text("published_by").references(() => users.id, { onDelete: "set null" }),
+    publishedByName: text("published_by_name"),
+    createdAt: createdAt(),
+    updatedAt: text("updated_at"),
+  },
+  (t) => [uniqueIndex("shift_rule_version_uq").on(t.orgId, t.number), index("shift_rule_versions_org_idx").on(t.orgId, t.status)],
+);

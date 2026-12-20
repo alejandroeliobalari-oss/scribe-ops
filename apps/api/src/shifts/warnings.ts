@@ -23,6 +23,7 @@ import { ORG_TIMEZONE } from "../assistant/util";
 import { shiftWhen } from "../activity/record";
 import { listClosures } from "./closures";
 import { orgFlagOn } from "../ops/flags";
+import { ruleWarningsFor } from "../shift-rules/service";
 
 const { shifts, sites, providers, scribes, timeOffRequests: tor } = schema;
 const DAY_MS = 86_400_000;
@@ -137,7 +138,7 @@ export async function warningsForCandidates(
   const to = new Date(last + 8 * DAY_MS).toISOString();
 
   const [scribe, mine, off, limits, travel, weekly] = await Promise.all([
-    d.select({ lda: scribes.lastDayAvailable, languages: scribes.languages, gender: scribes.gender }).from(scribes).where(and(eq(scribes.id, scribeId), eq(scribes.orgId, orgId))).get(),
+    d.select({ lda: scribes.lastDayAvailable }).from(scribes).where(and(eq(scribes.id, scribeId), eq(scribes.orgId, orgId))).get(),
     d
       .select({ id: shifts.id, startsAt: shifts.startsAt, endsAt: shifts.endsAt, tz: sites.timezone, provider: providers.name, siteId: shifts.siteId, siteName: sites.name, remote: shifts.remote })
       .from(shifts)
@@ -169,6 +170,8 @@ export async function warningsForCandidates(
     return { id: s.id, startsAt: s.startsAt, endsAt: s.endsAt, timezone, label: `${s.provider}, ${shiftWhen(s.startsAt, timezone)}`, siteId: s.siteId, siteName: s.siteName, remote: s.remote };
   });
   const divisionLimits = await divisionLimitsFor(env, orgId, candidates, limits);
+  // Provider preferences, credentials, training (docs/adr/0064): from the org's shift rules.
+  const ruled = await ruleWarningsFor(d, orgId, scribeId, candidates.map((c) => ({ id: c.id, siteId: c.siteId ?? "", startsAt: c.startsAt, timezone: c.timezone, needs: c.needs, remote: c.remote })));
   for (const candidate of candidates) {
     out.set(
       candidate.id,
@@ -176,9 +179,8 @@ export async function warningsForCandidates(
         ...shiftWarnings({ candidate, otherShifts, timeOff: off, lastDayAvailable: scribe?.lda ?? null,
           limits: divisionLimits.get(candidate.id) ?? limits,
           weeklyUnavailable: weekly,
-          needs: candidate.needs,
-          traits: { languages: scribe?.languages, gender: scribe?.gender },
         }),
+        ...(ruled.get(candidate.id) ?? []),
         ...travelWarnings(candidate, otherShifts, travel),
       ],
     );

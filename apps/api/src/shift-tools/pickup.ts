@@ -2,13 +2,14 @@
  * Taking an Open or Posted Shift, shared by the scribe portal (routes/portal.ts) and Reply YES
  * texts (shift-tools/sms-reply.ts): ask for it (Request mode, any Posted Shift, or a Partial
  * Pickup) or claim it (First Claim, or a Shift Posted for time off). The rules are the portal's:
- * In Training and On Probation can't pick up, overlaps and unmet provider needs block, do-not-pair
+ * In Training and On Probation can't pick up, overlaps and unmet shift rules (provider needs, credentials, training) block, do-not-pair
  * and Fair First Claim apply, and a Pickup Waitlist hold keeps a reopened Shift for the waitlisted.
  */
 import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
 import {
   BLOCKING_WARNINGS,
   PARTIAL_MIN_MINUTES,
+  PICKUP_RULE_WARNINGS,
   pickupBlock,
   splitRanges,
   type NotificationAction,
@@ -43,6 +44,13 @@ export type TakeResult = { ok: true; kind: "claimed"; shiftId: string } | { ok: 
 const S = (col: string) => sql.raw(`"shifts"."${col}"`);
 const notOver = sql`julianday(${S("ends_at")}) > julianday('now')`;
 const fail = (status: TakeError["status"], error: string, message?: string): TakeError => ({ ok: false, status, error, ...(message ? { message } : {}) });
+
+/** A shift rule the Scribe doesn't meet, as the pickup's refusal ("needs" keeps its old error code). */
+function ruleProblem(warnings: ShiftWarning[]): TakeError | null {
+  const w = warnings.find((x) => (PICKUP_RULE_WARNINGS as readonly string[]).includes(x.kind));
+  if (!w) return null;
+  return fail(409, w.kind === "needs" ? "needs" : "rule", w.message);
+}
 
 /** Why a Scribe can't pick up shifts right now (In Training, On Probation, inactive), or null. */
 export async function blockOf(env: Bindings, orgId: string, scribeId: string) {
@@ -116,9 +124,10 @@ export async function requestShift(env: Bindings, a: Actor, scribeId: string, sh
   let warnings = await warningsFor(env, orgId, scribeId, shiftId);
   if (part) warnings = [...warnings.filter((w) => w.kind !== "conflict"), ...(await partConflicts(env, orgId, scribeId, shiftId, part))];
   if (warnings.some((w) => BLOCKING_WARNINGS.includes(w.kind))) return fail(409, "conflict");
-  // Provider needs (Spanish speaker, gender preference) limit portal pickups; admins can still assign anyone.
-  const need = warnings.find((w) => w.kind === "needs");
-  if (need) return fail(409, "needs", need.message);
+  // Shift rules (docs/adr/0064) limit portal pickups: provider needs (Spanish speaker, gender
+  // preference), credentials, training. Managers can still assign unless a rule is a hard block.
+  const ruled = ruleProblem(warnings);
+  if (ruled) return ruled;
   const row = {
     id: newId("srq"),
     orgId,
@@ -155,8 +164,8 @@ export async function claimShift(env: Bindings, a: Actor, scribeId: string, shif
   if (problem) return fail(problem.status, problem.error, problem.message);
   const warnings = await warningsFor(env, orgId, scribeId, shiftId);
   if (warnings.some((w) => BLOCKING_WARNINGS.includes(w.kind))) return fail(409, "conflict");
-  const need = warnings.find((w) => w.kind === "needs");
-  if (need) return fail(409, "needs", need.message);
+  const ruled = ruleProblem(warnings);
+  if (ruled) return ruled;
   const target = await d
     .select({ status: shifts.status, fillMode: shifts.fillMode, scribeId: shifts.scribeId, postedAt: shifts.postedAt, torId: shifts.timeOffRequestId })
     .from(shifts)

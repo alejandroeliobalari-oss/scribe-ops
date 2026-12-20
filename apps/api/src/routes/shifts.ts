@@ -20,6 +20,7 @@ import { db, newId, nowIso, schema } from "../db/client";
 import { emitLive } from "../live/hub";
 import { publish } from "../events/bus";
 import type { AppEnv } from "../env";
+import { assertNoHardBlock } from "../shift-rules/service";
 import { assertRefs, badRequest, getShiftView, listShifts, scribeChangeEvents, toUtcIso, updateShift } from "../shifts/service";
 
 const t = schema.shifts;
@@ -105,6 +106,7 @@ export const shiftRoutes = new Hono<AppEnv>()
     await assertRefs(d, orgId, input);
     await assertProvider(c, input.providerId);
     if (input.endsAt <= input.startsAt) badRequest("A shift must end after it starts.");
+    await assertNoHardBlock(d, orgId, input.scribeId, { id: "new", ...input });
     const now = nowIso();
     const [through, site] = await Promise.all([
       publishedThroughOf(d, orgId),

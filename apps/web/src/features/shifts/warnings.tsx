@@ -1,5 +1,5 @@
 /** Shift Warnings (conflicts, time off, overtime) as a short list of chips. */
-import { AlertTriangle, CalendarOff, CalendarX, Car, Clock, Ban, Languages, type LucideIcon } from "lucide-react";
+import { AlertTriangle, CalendarOff, CalendarX, Car, Clock, Ban, Languages, ShieldAlert, ShieldX, type LucideIcon } from "lucide-react";
 import type { ShiftWarning, ShiftWarningKind } from "@scribe-ops/shared";
 import { cn } from "@/lib/utils";
 
@@ -13,6 +13,8 @@ const ICON: Record<ShiftWarningKind, LucideIcon> = {
   closed: CalendarOff,
   unavailable: CalendarX,
   needs: Languages,
+  rule_warn: ShieldAlert,
+  rule_block: ShieldX,
 };
 
 export function ShiftWarnings({ warnings, className }: { warnings: ShiftWarning[] | undefined; className?: string }) {
@@ -21,7 +23,8 @@ export function ShiftWarnings({ warnings, className }: { warnings: ShiftWarning[
     <span role="list" className={cn("flex flex-wrap gap-inner", className)} aria-label="Warnings">
       {warnings.map((w) => {
         const Icon = ICON[w.kind] ?? AlertTriangle;
-        const blocking = w.kind === "conflict";
+        // Hard-block shift rules (docs/adr/0064) stop managers too, so they read like a conflict.
+        const blocking = w.kind === "conflict" || w.kind === "rule_block";
         return (
           <span
             role="listitem"
