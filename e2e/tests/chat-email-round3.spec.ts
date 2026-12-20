@@ -31,8 +31,7 @@ test("chat keeps the composer above the phone keyboard and shows unread first @p
   await expect(nav.getByText("Unread", { exact: true })).toBeVisible();
   const announcements = nav.getByRole("link", { name: /Announcements/ });
   await expect(announcements.getByLabel(/\d+ unread/)).toBeVisible();
-  // Threads and Mentions sit above every chat (docs/adr/0061); the first chat is Announcements.
-  await expect(nav.getByRole("link").filter({ hasNotText: /^(Threads|Mentions)/ }).first()).toHaveText(/Announcements/);
+  await expect(nav.getByRole("link").first()).toHaveText(/Announcements/);
   await expectAccessible(page);
   await shot(page, "w7-chat-list");
 

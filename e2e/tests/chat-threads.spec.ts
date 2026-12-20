@@ -13,11 +13,21 @@ const switchTo = async (page: Page, email: string) => {
 
 /** The conversation (not the thread) on screen. */
 const conversation = (page: Page) => page.locator("section").filter({ has: page.getByLabel("Message", { exact: true }) }).first();
-/** The message's More menu, opened from its hover toolbar. */
-const more = async (page: Page, text: string) => {
+/**
+ * One action on a message: on a computer from its hover toolbar (React, Reply in thread, or ⋯ for
+ * the rest), on a phone from its ⋯ menu, which holds them all (docs/adr/0061, 0063).
+ */
+const act = async (page: Page, text: string, action: "Edit message" | "React with 👍" | "Reply in thread") => {
   const row = page.locator(".group\\/msg").filter({ hasText: text }).last();
+  if (test.info().project.name === "phone") {
+    await row.getByRole("button", { name: "Message options" }).click();
+    return page.getByRole("menuitem", { name: action }).click();
+  }
   await row.hover();
-  await row.getByRole("button", { name: "More actions for this message" }).click();
+  const toolbar = row.getByRole("toolbar", { name: "Message options" });
+  if (action === "Reply in thread") return toolbar.getByRole("button", { name: "Reply in thread" }).click();
+  await toolbar.getByRole("button", { name: action === "Edit message" ? "More actions" : "Add a reaction" }).click();
+  await page.getByRole("menuitem", { name: action }).click();
 };
 
 test("reply in a thread, react, edit, and find it in Threads @phone", async ({ page }) => {
@@ -31,10 +41,9 @@ test("reply in a thread, react, edit, and find it in Threads @phone", async ({ p
   await page.getByLabel("Message", { exact: true }).fill(`${question} 8 am start`);
   await page.getByRole("button", { name: "Send" }).click();
   await expect(conversation(page).getByText(`${question} 8 am start`)).toBeVisible();
-  await more(page, question);
-  await page.getByRole("menuitem", { name: "Edit message" }).click();
+  await act(page, question, "Edit message");
   await page.getByLabel("Edit message").fill(`${question} 7 am start`);
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(conversation(page).getByText(`${question} 7 am start`)).toBeVisible();
   await expect(conversation(page).getByText("· edited").last()).toBeVisible();
 
@@ -43,12 +52,10 @@ test("reply in a thread, react, edit, and find it in Threads @phone", async ({ p
   await page.goto("/chat");
   await page.getByRole("link", { name: /Main chat/ }).first().click();
   await expect(page.getByText(`${question} 7 am start`)).toBeVisible();
-  await more(page, question);
-  await page.getByRole("menuitem", { name: "React with 👍" }).click();
+  await act(page, question, "React with 👍");
   const asked = page.locator(".group\\/msg").filter({ hasText: question }).last();
   await expect(asked.getByRole("button", { name: /You reacted with 👍/ })).toBeVisible();
-  await more(page, question);
-  await page.getByRole("menuitem", { name: "Reply in thread" }).click();
+  await act(page, question, "Reply in thread");
   const thread = page.getByRole("region", { name: "Thread", exact: true });
   await expect(thread.getByRole("heading", { name: "Thread" })).toBeVisible();
   await thread.getByLabel("Message", { exact: true }).fill("I can take it");

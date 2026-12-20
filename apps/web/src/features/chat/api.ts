@@ -3,7 +3,7 @@
  * /api/chat; both are the same routes. Keys start with "chat", and lib/live.ts refetches
  * only the channel a live event names (plus the list), not every chat query.
  */
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type InfiniteData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   ChatChannelInput,
   ChatChannelView,
@@ -14,6 +14,8 @@ import type {
   ChatThreadPage,
   ChatThreadView,
   ChatPerson,
+  ChatSavedItem,
+  ChatSentPage,
   ChatShareableShift,
   ChatSnooze,
 } from "@scribe-ops/shared";
@@ -39,6 +41,8 @@ export const chatKeys = {
   thread: (rootId: string) => ["chat", "thread", rootId] as const,
   threads: ["chat", "threads"] as const,
   mentions: ["chat", "mentions"] as const,
+  saved: ["chat", "saved"] as const,
+  sent: ["chat", "sent"] as const,
 };
 
 /** A thread: its first message and every reply (docs/adr/0061). */
@@ -71,6 +75,24 @@ function toggled(list: ChatReaction[], emoji: string, on: boolean, me: string, m
   const r = list[at]!;
   if (r.count <= 1) return list.filter((_, i) => i !== at);
   return list.map((x, i) => (i === at ? { ...r, count: r.count - 1, userIds: r.userIds.filter((u) => u !== me), names: r.names.filter((n) => n !== myName), mine: false } : x));
+}
+
+/** Messages I saved for later (docs/adr/0063). */
+export function useSaved(enabled = true) {
+  const base = useChatBase();
+  return useQuery({ queryKey: chatKeys.saved, queryFn: () => get<ChatSavedItem[]>(`${base}/saved`), enabled, staleTime: 30_000 });
+}
+
+/** Messages I sent, newest first (docs/adr/0063). */
+export function useSent(enabled = true) {
+  const base = useChatBase();
+  return useInfiniteQuery({
+    queryKey: chatKeys.sent,
+    queryFn: ({ pageParam }) => get<ChatSentPage>(`${base}/sent${pageParam ? `?before=${encodeURIComponent(pageParam)}` : ""}`),
+    initialPageParam: "" as string,
+    getNextPageParam: (last) => last.before ?? undefined,
+    enabled,
+  });
 }
 
 export function useChannels(enabled = true) {
@@ -206,6 +228,16 @@ export function useChatActions(channelId?: string) {
     snoozeAll: useMutation({
       mutationFn: (snooze: "1h" | "8h" | "24h" | "off") => api(`${base}/snooze-all`, { method: "PUT", body: JSON.stringify({ snooze }) }),
       onSuccess: refresh,
+    }),
+    /** Save for later, or let go (docs/adr/0063). Shows at once on the message. */
+    save: useMutation({
+      mutationFn: (v: { id: string; channelId: string; saved: boolean }) => api(`${base}/messages/${v.id}/save`, { method: "PUT", body: JSON.stringify({ saved: v.saved }) }),
+      onMutate: (v) => {
+        const mark = (m: ChatMessageView) => (m.id === v.id ? { ...m, saved: v.saved } : m);
+        qc.setQueryData<InfiniteData<ChatMessagesPage, string>>(chatKeys.messages(v.channelId), (d) => d && { ...d, pages: d.pages.map((p) => ({ ...p, messages: p.messages.map(mark) })) });
+        qc.setQueryData<ChatSavedItem[]>(chatKeys.saved, (list) => (v.saved ? list : list?.filter((s) => s.message.id !== v.id)));
+      },
+      onSettled: () => qc.invalidateQueries({ queryKey: chatKeys.saved }),
     }),
     pin: useMutation({
       mutationFn: (v: { id: string; pinned: boolean }) => api(`${base}/messages/${v.id}/pin`, { method: "PUT", body: JSON.stringify({ pinned: v.pinned }) }),

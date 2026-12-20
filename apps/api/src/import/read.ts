@@ -2,7 +2,7 @@
  * Reads imported table rows (CSV, Excel or Google Sheet) through a column mapping into typed rows. Pure.
  * Blocked columns (patient-like or notes headers) are never read, even if mapped.
  */
-import { isBlockedHeader, personKey, type ImportMapping } from "@scribe-ops/shared";
+import { credentialColumns, isBlockedHeader, personKey, type ImportMapping } from "@scribe-ops/shared";
 import { EMAIL_RE, parseSheetDate } from "../sheets/values";
 
 export interface EmployeeRow {
@@ -12,6 +12,8 @@ export interface EmployeeRow {
   phone: string | null;
   sites: string[];
   startDate: string | null;
+  /** Credential dates by Credential Type id (docs/adr/0058); a cell that isn't a date is left out. */
+  credentials: { typeId: string; completedOn: string | null; expiresOn: string | null; unreadable: string | null }[];
 }
 
 export interface ShiftRow {
@@ -93,10 +95,16 @@ function split(rows: string[][]): { header: string[]; body: string[][] } {
   return { header, body: body.filter((r) => r.some((c) => c.trim() !== "")) };
 }
 
+/** A date cell: ISO, US style, a sheet date or an Excel serial number. */
+function asDate(raw: string): string | null {
+  return parseSheetDate(raw) ?? parseExcelSerial(raw)?.date ?? parseDateTime(raw).date;
+}
+
 export function readEmployees(rows: string[][], mapping: ImportMapping): ReadResult<EmployeeRow> {
   const { header, body } = split(rows);
   const get = reader(header, mapping);
   const out: ReadResult<EmployeeRow> = { rows: [], problems: [] };
+  const creds = credentialColumns(mapping);
   body.forEach((cells, i) => {
     const row = i + 2;
     const name = get(cells, "name") || [get(cells, "firstName"), get(cells, "lastName")].filter(Boolean).join(" ");
@@ -105,13 +113,24 @@ export function readEmployees(rows: string[][], mapping: ImportMapping): ReadRes
     if (!name) return out.problems.push({ row, label, detail: "No name" });
     if (emailRaw && !EMAIL_RE.test(emailRaw)) return out.problems.push({ row, label, detail: `"${emailRaw}" is not an email address` });
     const start = get(cells, "startDate");
+    const credentials = [...creds].flatMap(([typeId, cols]) => {
+      const cell = (i: number | null) => (i === null || isBlockedHeader(header[i] ?? "") ? "" : (cells[i] ?? "").trim());
+      const done = cell(cols.done);
+      const exp = cell(cols.expires);
+      if (!done && !exp) return [];
+      const completedOn = done ? asDate(done) : null;
+      const expiresOn = exp ? asDate(exp) : null;
+      const unreadable = done && !completedOn ? done : exp && !expiresOn ? exp : null;
+      return [{ typeId, completedOn, expiresOn, unreadable }];
+    });
     out.rows.push({
       row,
       name,
       email: emailRaw || null,
       phone: get(cells, "phone") || null,
       sites: get(cells, "sites").split(/[,;|]/).map((s) => s.trim()).filter(Boolean),
-      startDate: start ? parseSheetDate(start) ?? parseExcelSerial(start)?.date ?? parseDateTime(start).date : null,
+      startDate: start ? asDate(start) : null,
+      credentials,
     });
   });
   return out;

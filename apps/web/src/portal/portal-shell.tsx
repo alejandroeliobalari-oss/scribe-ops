@@ -201,7 +201,7 @@ export function PortalShell() {
         )}
       >
         {sub && (
-          <nav aria-label={`${tab!.label} pages`} data-vt-scope data-print="hide" className={cn(segmentedTrack, "mb-4 flex w-full gap-inner")}>
+          <nav aria-label={`${tab!.label} pages`} data-vt-scope data-print="hide" className={cn(segmentedTrack, "mb-4 flex w-full gap-0.5 sm:inline-flex sm:w-auto")}>
             {sub.map((s) => (
               <NavLink
                 key={s.to}
@@ -210,10 +210,11 @@ export function PortalShell() {
                 {...prefetchProps(s.to)}
                 className={({ isActive }) =>
                   cn(
-                    // React Bits Pro App UI segmented control (docs/adr/0054); the current page keeps the teal pill.
+                    // React Bits Pro App UI segmented control (docs/adr/0054), drawn like the kit's segmented
+                    // tabs: grey track, white thumb on the current page (design review P2, DoorDash, Deliveroo).
                     segment,
-                    "min-h-9 flex-1 pointer-coarse:min-h-11",
-                    isActive && "selected-pill text-foreground dark:text-foreground",
+                    "min-h-8 flex-1 px-4 pointer-coarse:min-h-11 sm:flex-none",
+                    isActive && "bg-white text-neutral-900 shadow-[0_1px_2px_rgb(0_0_0/0.1)] dark:bg-neutral-800 dark:text-neutral-100",
                   )
                 }
               >

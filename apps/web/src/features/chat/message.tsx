@@ -2,19 +2,23 @@
  * One chat message (docs/adr/0024): a bubble, an Open Shift card, or a removed placeholder.
  *
  * Threads, reactions and editing (docs/adr/0061): reactions sit under the bubble as chips (React
- * Bits Pro chip style, docs/adr/0054) with an add button; "N replies" opens the thread; the hover
- * toolbar (or a long press on phones) has React, Reply in thread, Edit and the rest. Your own words
- * can be changed in place and show "edited".
+ * Bits Pro chip style, docs/adr/0054); "N replies" opens the thread. The hover toolbar
+ * (docs/adr/0063) has React and Reply in thread with Save and Copy; Edit sits under ⋯. On phones a
+ * long press or the ⋯ button opens every action. Your own words can be changed in place and show
+ * "edited".
  */
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, Clock, EyeOff, MessageSquareReply, Pencil, Pin, PinOff, RotateCw, SmilePlus, Trash2 } from "lucide-react";
+import { AlertCircle, Bookmark, BookmarkCheck, Clock, Copy, EyeOff, MessageSquareReply, Pencil, Pin, PinOff, RotateCw, SmilePlus, Trash2, type LucideIcon } from "lucide-react";
 import { CHAT_MESSAGE_MAX, CHAT_QUICK_REACTIONS, CHAT_REACTIONS, checkPatientInfo, type ChatChannelView, type ChatMessageView, type ChatReaction } from "@scribe-ops/shared";
 import { useConfirm } from "@/components/confirm";
 import { Button } from "@/components/ui/button";
 import { Menu, MenuItem, MenuSeparator, useContextMenu } from "@/components/ui/menu";
+import { Tooltip } from "@/components/ui/tooltip";
+import { useToast } from "@/components/toast";
 import { chip, chipCount } from "@/components/ui/pro";
 import { NoPatientInfo } from "@/components/no-patient-info";
 import { useMe } from "@/lib/auth";
+import { ChatText } from "./format";
 import { intlLocale, useLocale, useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { ShiftCard } from "./shift-card";
@@ -23,22 +27,9 @@ import { Avatar } from "./dialogs";
 import type { OutboxItem } from "./outbox";
 import { dateFormat } from "@scribe-ops/shared";
 
-/** Text with web links made tappable; everything else stays plain text. */
+/** A message's words with its formatting (docs/adr/0063). Kept under the old name for older callers. */
 export function MessageText({ text, className }: { text: string; className?: string }) {
-  const parts = text.split(/(https?:\/\/[^\s<]+)/g);
-  return (
-    <p className={cn("break-words whitespace-pre-wrap", className)}>
-      {parts.map((p, i) =>
-        /^https?:\/\//.test(p) ? (
-          <a key={i} href={p} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
-            {p}
-          </a>
-        ) : (
-          p
-        ),
-      )}
-    </p>
-  );
+  return <ChatText text={text} className={className} />;
 }
 
 export function timeOf(locale: string, iso: string): string {
@@ -72,6 +63,7 @@ export function Message({
   const confirm = useConfirm();
   const actions = useChatActions(channel.id);
   const [editing, setEditing] = useState(false);
+  const toast = useToast();
   const removed = !!m.removedBy;
   const system = m.authorRole === "system";
   const sent = !pending && m.seq > 0;
@@ -81,6 +73,7 @@ export function Message({
   const canEdit = sent && !removed && m.mine && !!m.body && channel.canPost;
   const canReact = sent && !removed;
   const canReply = sent && !!onOpenThread && !m.parentId;
+  const canSave = sent && !removed;
   const mine = m.mine;
   // CHT5: in group chats other people's runs start with their initials; yours sit on the right.
   const gutter = !mine && channel.kind !== "direct";
@@ -96,7 +89,30 @@ export function Message({
     });
     if (ok) actions.remove.mutate(m);
   };
-  const menuItems = (
+  const copy = () => {
+    void navigator.clipboard?.writeText(m.body ?? "").then(
+      () => toast(t("Copied")),
+      () => toast(t("Couldn't copy"), "error"),
+    );
+  };
+
+  // The hover toolbar (Slack habit, hybrid look): the everyday actions as icons, the rest under ⋯.
+  // On phones (no hover) every action is in the ⋯ menu, and a long press opens it too.
+  const quick: MessageAction[] = ([
+    canReply && { id: "reply", label: t("Reply in thread"), icon: MessageSquareReply, run: () => onOpenThread!(m) },
+    canSave && { id: "save", label: m.saved ? t("Remove from saved") : t("Save for later"), icon: m.saved ? BookmarkCheck : Bookmark, run: () => actions.save.mutate({ id: m.id, channelId: channel.id, saved: !m.saved }), pressed: !!m.saved },
+    !removed && !pending && !!m.body && { id: "copy", label: t("Copy text"), icon: Copy, run: copy },
+  ] as (MessageAction | false)[]).filter((a): a is MessageAction => !!a);
+  const more: MessageAction[] = ([
+    canEdit && { id: "edit", label: t("Edit message"), icon: Pencil, run: () => setEditing(true) },
+    canUnread && { id: "unread", label: t("Mark unread"), icon: EyeOff, run: () => actions.unread.mutate({ id: channel.id, seq: m.seq }) },
+    canPin && { id: "pin", label: m.pinnedAt ? t("Unpin") : t("Pin"), icon: m.pinnedAt ? PinOff : Pin, run: () => actions.pin.mutate({ id: m.id, pinned: !m.pinnedAt }) },
+    canRemove && { id: "remove", label: mine ? t("Delete message") : t("Remove message"), icon: Trash2, run: () => void remove(), destructive: true },
+  ] as (MessageAction | false)[]).filter((a): a is MessageAction => !!a);
+  const all = [...quick, ...more];
+  const anyAction = canReact || all.length > 0;
+  /** The phone menu (⋯ or long press): a row of quick reactions, then every action. */
+  const phoneItems = (
     <>
       {canReact && (
         <div className="flex gap-0.5 px-1 pb-1" role="group" aria-label={t("React")}>
@@ -110,37 +126,9 @@ export function Message({
           })}
         </div>
       )}
-      {canReply && (
-        <MenuItem icon={MessageSquareReply} onSelect={() => onOpenThread!(m)}>
-          {t("Reply in thread")}
-        </MenuItem>
-      )}
-      {canEdit && (
-        <MenuItem icon={Pencil} onSelect={() => setEditing(true)}>
-          {t("Edit message")}
-        </MenuItem>
-      )}
-      {canPin && (
-        <MenuItem icon={m.pinnedAt ? PinOff : Pin} onSelect={() => actions.pin.mutate({ id: m.id, pinned: !m.pinnedAt })}>
-          {m.pinnedAt ? t("Unpin") : t("Pin")}
-        </MenuItem>
-      )}
-      {canUnread && (
-        <MenuItem icon={EyeOff} onSelect={() => actions.unread.mutate({ id: channel.id, seq: m.seq })}>
-          {t("Mark unread")}
-        </MenuItem>
-      )}
-      {canRemove && (
-        <>
-          <MenuSeparator />
-          <MenuItem icon={Trash2} destructive onSelect={() => void remove()}>
-            {mine ? t("Delete message") : t("Remove message")}
-          </MenuItem>
-        </>
-      )}
+      <ActionItems list={all} />
     </>
   );
-  const anyAction = canReact || canReply || canEdit || canPin || canUnread || canRemove;
 
   return (
     <div className={cn("group/msg relative flex flex-col", mine ? "items-end" : "items-start", showAuthor ? "mt-3" : "mt-0.5")}>
@@ -151,7 +139,7 @@ export function Message({
         </p>
       )}
       <div className={cn("flex max-w-[85%] items-start gap-inner md:max-w-[75%]", mine && "flex-row-reverse", editing && "w-full max-w-full md:max-w-[75%]")}>
-        {gutter && (showAuthor ? <Avatar name={system ? "Roster" : m.authorName} className="size-8" /> : <span aria-hidden className="w-8 shrink-0" />)}
+        {gutter && (showAuthor ? <Avatar name={system ? "Roster" : m.authorName} userId={system ? null : m.authorUserId} className="size-8" /> : <span aria-hidden className="w-8 shrink-0" />)}
         <div className={cn("min-w-0", editing && "flex-1")}>
           {removed ? (
             <p className="text-muted-foreground rounded-sheet border border-dashed px-3 py-1.5 text-sm italic">
@@ -171,7 +159,7 @@ export function Message({
                     m.pinnedAt && "ring-warning/60 ring-2",
                   )}
                 >
-                  <MessageText text={m.body} />
+                  <ChatText text={m.body} />
                 </div>
               )}
               {m.shift && <div className={cn(m.body && "mt-1")}>{<ShiftCard shift={m.shift} scribe={scribe} />}</div>}
@@ -190,6 +178,11 @@ export function Message({
             </button>
           )}
           <p className={cn("text-muted-foreground mt-0.5 flex items-center gap-inner px-1 text-xs", mine && "justify-end")}>
+            {m.saved && (
+              <>
+                <BookmarkCheck className="text-link size-3" aria-hidden /> <span>{t("Saved")}</span> ·
+              </>
+            )}
             {m.pinnedAt && (
               <>
                 <Pin className="size-3" aria-hidden /> <span>{t("Pinned")}</span> ·
@@ -226,28 +219,41 @@ export function Message({
           )}
         </div>
         {anyAction && !editing && (
-          // Hover toolbar (Slack habit, hybrid look): React, Reply in thread, More. Always there for keyboards
-          // (focus-within) and faint on touch screens, where a long press on the message opens More too.
           <div
             role="toolbar"
             aria-label={t("Message options")}
-            className="bg-card flex shrink-0 items-center rounded-control border opacity-0 shadow-raised transition-opacity group-hover/msg:opacity-100 focus-within:opacity-100 pointer-coarse:border-0 pointer-coarse:bg-transparent pointer-coarse:opacity-60 pointer-coarse:shadow-none"
-          >
-            {canReact && <ReactionPicker m={m} onPick={react} className="pointer-coarse:hidden" />}
-            {canReply && (
-              <Button variant="ghost" size="icon-sm" className="size-7 pointer-coarse:hidden" aria-label={t("Reply in thread")} title={t("Reply in thread")} onClick={() => onOpenThread!(m)}>
-                <MessageSquareReply />
-              </Button>
+            className={cn(
+              // Beside the bubble (outer side), so it never covers the words.
+              "bg-popover hidden shrink-0 items-center gap-px rounded-control border p-0.5 shadow-raised pointer-fine:flex",
+              "opacity-0 transition-opacity group-hover/msg:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100",
             )}
-            <Menu label={t("More actions for this message")} triggerClassName="size-7">
-              {menuItems}
-            </Menu>
+          >
+            {canReact && <ReactionPicker m={m} onPick={react} />}
+            {quick.map((a) => (
+              <Tooltip key={a.id} content={a.label}>
+                <Button variant="ghost" size="icon-sm" className={cn("size-7", a.pressed && "text-link")} aria-label={a.label} aria-pressed={a.pressed} onClick={a.run}>
+                  <a.icon />
+                </Button>
+              </Tooltip>
+            ))}
+            {more.length > 0 && (
+              <Menu label={t("More actions")} triggerClassName="size-7" placement="bottom-end">
+                <ActionItems list={more} />
+              </Menu>
+            )}
           </div>
+        )}
+        {anyAction && !editing && (
+          <span className="pointer-fine:hidden">
+            <Menu label={t("Message options")} placement={mine ? "bottom-end" : "bottom-start"}>
+              {phoneItems}
+            </Menu>
+          </span>
         )}
       </div>
       {anyAction && (
         <Menu ref={longPress.ref} label={t("Message options")} trigger={null}>
-          {menuItems}
+          {phoneItems}
         </Menu>
       )}
     </div>
@@ -360,5 +366,31 @@ function EditBox({ m, onDone }: { m: ChatMessageView; onDone: () => void }) {
         </Button>
       </div>
     </form>
+  );
+}
+
+/** One action on a message: in the hover toolbar, or a row of the ⋯ menu. */
+export interface MessageAction {
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  run: () => void;
+  destructive?: boolean;
+  /** A toggle that is on, e.g. Saved. */
+  pressed?: boolean;
+}
+
+function ActionItems({ list }: { list: MessageAction[] }) {
+  return (
+    <>
+      {list.map((a, i) => (
+        <span key={a.id} className="contents">
+          {a.destructive && i > 0 && <MenuSeparator />}
+          <MenuItem icon={a.icon} destructive={a.destructive} onSelect={a.run}>
+            {a.label}
+          </MenuItem>
+        </span>
+      ))}
+    </>
   );
 }

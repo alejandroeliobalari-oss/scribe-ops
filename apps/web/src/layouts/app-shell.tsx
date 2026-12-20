@@ -34,7 +34,7 @@ import { prefetchProps } from "@/routes/prefetch";
 import { RETURN_TO, useReturnTo } from "@/routes/login";
 import { AccountMenu, Avatar, useStartChoice } from "./account-menu";
 import { CustomizeNav } from "./customize-nav";
-import { MenuSections } from "./menu-sections";
+import { MenuSections, SidebarSections } from "./menu-sections";
 import { PageChromeContext } from "./page-chrome";
 import { ChatCount, SidebarChats } from "./sidebar-chats";
 import { useChatUnread } from "@/features/chat/api";
@@ -116,7 +116,7 @@ function SidebarLink({ item, count, onNavigate, pinned, tip }: { item: NavItem; 
 function NavGroups({ groups, counts, onNavigate, collapsible = false, countOf }: { groups: NavGroup[]; counts: NavCounts; onNavigate?: () => void; collapsible?: boolean; countOf?: (i: NavItem) => number }) {
   // The collapsible list is the sidebar, whose tablet rail needs the names as tooltips.
   const tip = collapsible;
-  const { collapsed } = useNavPrefs();
+  const { collapsed, filters } = useNavPrefs();
   const { pathname, search } = useLocation();
   return (
     <>
@@ -150,6 +150,8 @@ function NavGroups({ groups, counts, onNavigate, collapsible = false, countOf }:
                   <SidebarLink item={item} count={countOf ? countOf(item) : menuCount(item, counts)} onNavigate={onNavigate} tip={tip} />
                   {/* B4 (hybrid): channels and DMs under Chat, unread ones bold. */}
                   {collapsible && item.id === "chat" && <SidebarChats onNavigate={onNavigate} />}
+                  {/* Design review N1: the open entry's pages, nested (computer only). */}
+                  {collapsible && !!item.sections?.length && <SidebarSections entry={item} counts={counts} hrefFor={(i) => hrefFor(i, filters)} onNavigate={onNavigate} />}
                 </Fragment>
               ))}
             </div>
