@@ -67,11 +67,11 @@ test("managers post and share shifts, scribes chat and pick up from a card @phon
   await expect(page.getByRole("button", { name: "1 pinned message" })).toBeVisible();
 
   await page.goto("/chat");
-  await page.getByRole("link", { name: /Announcements/ }).click();
+  await page.getByRole("main").getByRole("link", { name: /Announcements/ }).click();
   await send(page, "Holiday party Friday at 6 pm in the North Clinic break room.");
 
   await page.goto("/chat");
-  await page.getByRole("link", { name: /Main chat/ }).click();
+  await page.getByRole("main").getByRole("link", { name: /Main chat/ }).click();
   await page.getByLabel("Message", { exact: true }).fill("Bonus on this one, anyone?");
   await page.getByRole("button", { name: "Share a shift" }).click();
   await page.getByRole("dialog").getByRole("button", { name: provider.name }).click();

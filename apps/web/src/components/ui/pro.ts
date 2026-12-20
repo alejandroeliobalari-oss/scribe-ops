@@ -105,3 +105,9 @@ export const progressFill = pro.progressFill;
 // File drop (credential uploads, docs/adr/0058): the dashed drop area of the forms-7 application form.
 export const dropzone = [pro.dropEdge, pro.cornerSm, pro.transition].join(" ");
 export const dropzoneActive = [pro.markEdge, pro.cornerSm, pro.selectedFill, pro.transition].join(" ");
+
+// Trees (org structure, docs/adr/0056): from list-12, a file tree with keyboard navigation.
+export const itemRow = pro.itemRow;
+export const itemRowSelected = pro.itemRowSelected;
+export const itemMeta = pro.itemMeta;
+export const disclosureCaret = pro.disclosureCaret;

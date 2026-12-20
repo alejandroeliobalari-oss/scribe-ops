@@ -43,6 +43,7 @@ import { securityRoutes } from "./routes/security";
 import { reportError } from "./ops/errors";
 import { job, checkMissedJobs } from "./ops/heartbeat";
 import { runAdminHealthHourly } from "./admin/health-cron";
+import { retryFeedbackReports } from "./ease/feedback-board";
 import { adminHealthRoutes } from "./routes/admin-health";
 import { settingsHistoryMiddleware } from "./admin/settings-history";
 import { BOOKING_READ, BOOKING_WRITE, EMAIL_LINK, SIGN_IN, rateLimit } from "./ops/rate-limit";
@@ -80,6 +81,7 @@ import { providerToolRoutes, publicProviderRoutes } from "./routes/provider-tool
 import { runAttendanceHourly, runPeopleDaily } from "./attendance/cron";
 import { clientReportRoutes } from "./routes/client-reports";
 import { clientRoutes } from "./routes/clients";
+import { structureRoutes } from "./routes/structure";
 import { clientPortalRoutes } from "./routes/client-portal";
 import { providerPortalRoutes } from "./routes/provider-portal";
 import { clientSuccessRoutes } from "./routes/client-success";
@@ -254,6 +256,7 @@ const api = new Hono<AppEnv>()
   // Round two, workstream 6: providers, clients and reports (docs/adr/0030)
   .route("/client-reports", clientReportRoutes)
   .route("/clients", clientRoutes)
+  .route("/structure", structureRoutes)
   .route("/client-portal", clientPortalRoutes)
   .route("/provider-portal", providerPortalRoutes)
   .route("/client-success", clientSuccessRoutes)
@@ -327,6 +330,8 @@ export default {
     run(EMAIL_CRON, "cron notification digest", () => runNotificationDigest(env, now));
     run(GENERATOR_CRON, "cron usage purge", () => purgeOldViews(env, now));
     run(EMAIL_CRON, "cron admin health", () => runAdminHealthHourly(env, now));
+    // Report a problem (docs/adr/0055): reports the feedback board couldn't take yet are sent again every hour.
+    run(EMAIL_CRON, "cron feedback board", () => retryFeedbackReports(env, now));
     // Providers, clients and reports (client-reports/service.ts): commitment alerts, new site checklists, scribe intros, live Google Sheets.
     run(GENERATOR_CRON, "cron client reports", () => runClientReportsDaily(env, now));
     // Senior Account Manager tools (client-success/service.ts): overdue client concerns, renewal and review reminders.

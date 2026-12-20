@@ -229,6 +229,6 @@ export async function swapOptions(env: Bindings, orgId: string, scribeId: string
   const wall = await loadWall(d, orgId);
   const mineClients = wall.on ? ((await clientsOfScribes(d, orgId, wall, [scribeId])).get(scribeId) ?? []) : "all";
   return rows
-    .filter((r) => siteInClientScope(wall.siteClient.get(r.siteId), mineClients))
+    .filter((r) => siteInClientScope(wall.siteGroup.get(r.siteId), mineClients))
     .map(({ siteId: _s, ...r }) => ({ ...r, scribeId: r.scribeId!, siteTimezone: r.siteTimezone || ORG_TIMEZONE }));
 }

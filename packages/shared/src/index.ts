@@ -38,6 +38,7 @@ export * from "./planning";
 export * from "./client-reports";
 export * from "./payroll";
 export * from "./client-wall";
+export * from "./structure";
 export * from "./scribe-profiles";
 export * from "./chat";
 export * from "./talent";

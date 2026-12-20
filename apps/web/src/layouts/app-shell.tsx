@@ -4,7 +4,7 @@
  * (TAB2). Also hosts the overlays every page shares: the command bar, the account menu, the
  * shortcuts sheet, the manager tour and "Customize menu".
  */
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate, useNavigationType } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronLeft, Menu, Pin, Search } from "lucide-react";
@@ -36,6 +36,8 @@ import { AccountMenu, Avatar, useStartChoice } from "./account-menu";
 import { CustomizeNav } from "./customize-nav";
 import { MenuSections } from "./menu-sections";
 import { PageChromeContext } from "./page-chrome";
+import { ChatCount, SidebarChats } from "./sidebar-chats";
+import { useChatUnread } from "@/features/chat/api";
 import { COUNT_WORDS, useNavCounts, type NavCounts } from "./nav-counts";
 import { addRecent, rememberFilters, setNavPrefsUser, toggleCollapsed, useNavPrefs } from "./nav-prefs";
 import { onShellOpen } from "./shell-events";
@@ -99,7 +101,11 @@ function SidebarLink({ item, count, onNavigate, pinned, tip }: { item: NavItem; 
       {pinned && <Pin className="text-muted-foreground ml-auto size-3 md:max-lg:hidden" aria-label="Pinned" />}
       {count > 0 && (
         <>
-          <CountBadge n={count} what={item.sections?.length ? "waiting" : item.count ? COUNT_WORDS[item.count] : ""} className={cn(!pinned && "ml-auto", "md:max-lg:hidden")} />
+          {item.id === "chat" ? (
+            <ChatCount n={count} className={cn(!pinned && "ml-auto", "md:max-lg:hidden")} />
+          ) : (
+            <CountBadge n={count} what={item.sections?.length ? "waiting" : item.count ? COUNT_WORDS[item.count] : ""} className={cn(!pinned && "ml-auto", "md:max-lg:hidden")} />
+          )}
           <span className="bg-warning ring-sidebar absolute top-1.5 right-1.5 hidden size-2 rounded-pill ring-2 md:max-lg:block" aria-hidden />
         </>
       )}
@@ -107,7 +113,7 @@ function SidebarLink({ item, count, onNavigate, pinned, tip }: { item: NavItem; 
   );
 }
 
-function NavGroups({ groups, counts, onNavigate, collapsible = false }: { groups: NavGroup[]; counts: NavCounts; onNavigate?: () => void; collapsible?: boolean }) {
+function NavGroups({ groups, counts, onNavigate, collapsible = false, countOf }: { groups: NavGroup[]; counts: NavCounts; onNavigate?: () => void; collapsible?: boolean; countOf?: (i: NavItem) => number }) {
   // The collapsible list is the sidebar, whose tablet rail needs the names as tooltips.
   const tip = collapsible;
   const { collapsed } = useNavPrefs();
@@ -140,7 +146,11 @@ function NavGroups({ groups, counts, onNavigate, collapsible = false }: { groups
               ))}
             <div id={id} className={cn("space-y-px", shut && "lg:hidden")}>
               {g.items.map((item) => (
-                <SidebarLink key={item.id} item={item} count={menuCount(item, counts)} onNavigate={onNavigate} tip={tip} />
+                <Fragment key={item.id}>
+                  <SidebarLink item={item} count={countOf ? countOf(item) : menuCount(item, counts)} onNavigate={onNavigate} tip={tip} />
+                  {/* B4 (hybrid): channels and DMs under Chat, unread ones bold. */}
+                  {collapsible && item.id === "chat" && <SidebarChats onNavigate={onNavigate} />}
+                </Fragment>
               ))}
             </div>
           </div>
@@ -173,7 +183,7 @@ function useScrollEdges() {
   return [ref, edges] as const;
 }
 
-function Sidebar({ groups, settings, pinned, counts, onSearch, onAccount }: { groups: NavGroup[]; settings: NavItem | null; pinned: NavItem[]; counts: NavCounts; onSearch: () => void; onAccount: () => void }) {
+function Sidebar({ groups, settings, pinned, counts, countOf, onSearch, onAccount }: { groups: NavGroup[]; settings: NavItem | null; pinned: NavItem[]; counts: NavCounts; countOf: (i: NavItem) => number; onSearch: () => void; onAccount: () => void }) {
   const me = useMe();
   const { pinnedRecords } = useNavPrefs();
   const [navRef, edges] = useScrollEdges();
@@ -201,14 +211,14 @@ function Sidebar({ groups, settings, pinned, counts, onSearch, onAccount }: { gr
           {(pinned.length > 0 || pinnedRecords.length > 0) && (
             <div role="group" aria-label="Pinned" className="mb-3 space-y-px border-b pb-3 md:max-lg:mb-2 md:max-lg:pb-2">
               {pinned.map((item) => (
-                <SidebarLink key={item.id} item={item} count={menuCount(item, counts)} pinned tip />
+                <SidebarLink key={item.id} item={item} count={countOf(item)} pinned tip />
               ))}
               {pinnedRecords.map((r) => (
                 <PinnedRecordLink key={`${r.kind}:${r.id}`} record={r} tip />
               ))}
             </div>
           )}
-          <NavGroups groups={groups} counts={counts} collapsible />
+          <NavGroups groups={groups} counts={counts} countOf={countOf} collapsible />
         </nav>
         <div aria-hidden className={cn("from-white dark:from-neutral-900 pointer-events-none absolute inset-x-0 top-0 h-4 bg-gradient-to-b to-transparent transition-opacity duration-fast", edges.top ? "opacity-100" : "opacity-0")} />
         <div
@@ -331,18 +341,18 @@ function TabLink({ item, count, others }: { item: NavItem; count: number; others
       <span className={cn("relative flex h-7 w-12 items-center justify-center rounded-pill transition-colors duration-fast", active && "bg-selected")}>
         <item.icon className="size-5" aria-hidden />
         {count > 0 && (
-          <span className="bg-warning text-card absolute -top-1 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-pill px-1 text-[0.625rem] leading-none font-semibold tabular-nums">
+          <span className={cn(item.id === "chat" ? "bg-brand text-brand-foreground" : "bg-warning text-card", "absolute -top-1 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-pill px-1 text-[0.625rem] leading-none font-semibold tabular-nums")}>
             {count > 9 ? "9+" : count}
           </span>
         )}
       </span>
       <span className="max-w-full truncate px-1">{menuShort(item)}</span>
-      {count > 0 && <span className="sr-only">, {count} {item.count ? COUNT_WORDS[item.count] : ""}</span>}
+      {count > 0 && <span className="sr-only">, {count} {item.id === "chat" ? "unread" : item.count ? COUNT_WORDS[item.count] : ""}</span>}
     </Link>
   );
 }
 
-function PhoneTabs({ tabs, counts, moreActive, moreCount, onMore }: { tabs: NavItem[]; counts: NavCounts; moreActive: boolean; moreCount: number; onMore: () => void }) {
+function PhoneTabs({ tabs, countOf, moreActive, moreCount, onMore }: { tabs: NavItem[]; countOf: (i: NavItem) => number; moreActive: boolean; moreCount: number; onMore: () => void }) {
   return (
     <nav
       aria-label="Main"
@@ -355,7 +365,7 @@ function PhoneTabs({ tabs, counts, moreActive, moreCount, onMore }: { tabs: NavI
       )}
     >
       {tabs.map((item) => (
-        <TabLink key={item.id} item={item} count={menuCount(item, counts)} others={tabs.filter((t) => t !== item)} />
+        <TabLink key={item.id} item={item} count={countOf(item)} others={tabs.filter((t) => t !== item)} />
       ))}
       <button
         type="button"
@@ -489,6 +499,9 @@ export function AppShell() {
   const tabKinds = new Set(tabs.flatMap((t) => [t.count, ...(t.sections ?? []).map((s) => s.count)]));
   const moreKinds = new Set(all.filter((i) => !tabs.includes(i)).map((i) => i.count).filter((k) => k && !tabKinds.has(k)));
   const moreCount = [...moreKinds].reduce((n, k) => n + counts[k!], 0);
+  // B4 (hybrid): Chat shows its unread count in the sidebar and on its phone tab, in teal.
+  const chatUnread = useChatUnread(all.some((i) => i.id === "chat"));
+  const countOf = useCallback((i: NavItem) => (i.id === "chat" ? chatUnread : menuCount(i, counts)), [chatUnread, counts]);
 
   // SHL13: "(3) Approvals · Roster" in the window title.
   useEffect(() => {
@@ -579,7 +592,7 @@ export function AppShell() {
         Skip to content
       </a>
 
-      <Sidebar groups={groups} settings={settings} pinned={pinned} counts={counts} onSearch={openPalette} onAccount={() => setAccount(true)} />
+      <Sidebar groups={groups} settings={settings} pinned={pinned} counts={counts} countOf={countOf} onSearch={openPalette} onAccount={() => setAccount(true)} />
 
       <div className={cn("flex min-w-0 flex-1 flex-col", `${LANDSCAPE}:pl-18`)}>
         <PhoneHeader title={title ?? current?.label ?? "Roster"} back={parent} onSearch={openPalette} onAccount={() => setAccount(true)} />
@@ -621,7 +634,7 @@ export function AppShell() {
             </Suspense>
           </ErrorBoundary>
         </main>
-        <PhoneTabs tabs={tabs} counts={counts} moreActive={inMore} moreCount={moreCount} onMore={() => setMore(true)} />
+        <PhoneTabs tabs={tabs} countOf={countOf} moreActive={inMore} moreCount={moreCount} onMore={() => setMore(true)} />
       </div>
 
       <Dialog open={more} onOpenChange={setMore} dirty={false} aria-labelledby="more-title" className="md:hidden">
@@ -632,7 +645,7 @@ export function AppShell() {
           {(pinned.length > 0 || prefs.pinnedRecords.length > 0) && (
             <div role="group" aria-label="Pinned" className="mb-3 space-y-px border-b pb-3">
               {pinned.map((item) => (
-                <SidebarLink key={item.id} item={item} count={menuCount(item, counts)} onNavigate={() => setMore(false)} pinned />
+                <SidebarLink key={item.id} item={item} count={countOf(item)} onNavigate={() => setMore(false)} pinned />
               ))}
               {prefs.pinnedRecords.map((r) => (
                 <PinnedRecordLink key={`${r.kind}:${r.id}`} record={r} onNavigate={() => setMore(false)} />
@@ -645,6 +658,7 @@ export function AppShell() {
               ...(settings && !tabs.includes(settings) ? [{ label: "Account", items: [settings] }] : []),
             ]}
             counts={counts}
+            countOf={countOf}
             onNavigate={() => setMore(false)}
           />
         </nav>

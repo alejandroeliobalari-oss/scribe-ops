@@ -125,7 +125,7 @@ export function PortalShell() {
           <span className="relative">
             <x.icon className={place === "bottom" ? "size-5" : "size-4"} aria-hidden />
             {chat && (
-              <span aria-hidden className="bg-primary text-primary-foreground absolute -top-1.5 -right-2.5 min-w-4 rounded-pill px-1 text-center text-xs leading-4 font-semibold tabular-nums">
+              <span aria-hidden className="bg-brand text-brand-foreground absolute -top-1.5 -right-2.5 min-w-4 rounded-pill px-1 text-center text-xs leading-4 font-semibold tabular-nums">
                 {unread > 99 ? "99+" : unread}
               </span>
             )}
