@@ -22,13 +22,14 @@ import {
   MessagesSquare,
   Pin,
   Plus,
+  Search,
   SendHorizontal,
   PanelRight,
   Settings2,
   ShieldAlert,
   SquarePen,
 } from "lucide-react";
-import { checkPatientInfo, type ChatChannelView, type ChatMessageView, dateFormat } from "@scribe-ops/shared";
+import { checkPatientInfo, type ChatChannelView, type ChatMessagesPage, type ChatMessageView, dateFormat } from "@scribe-ops/shared";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { NoPatientInfo } from "@/components/no-patient-info";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -42,17 +43,18 @@ import { useDraft } from "@/lib/drafts";
 import { patientInfoMessage } from "@/lib/patient-info";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { cn } from "@/lib/utils";
-import { ApiError } from "@/lib/api";
+import { ApiError, get } from "@/lib/api";
 import { flatMessages, useChannels, useChatActions, useChatBase, useChatMentionable, useMessages } from "./api";
 import { deliver, removeFromOutbox, useOutbox, useOutboxFlusher } from "./outbox";
 import { setOpenChannel, useTyping } from "@/lib/chat-live";
 import { liveSend } from "@/lib/live";
 import { TYPING_EVERY_MS } from "@scribe-ops/shared";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFillHeight, useMediaQuery, useVisualViewport, WIDE_QUERY } from "./layout";
 import { LONG_LIST } from "@/lib/long-list";
 import { Avatar, ChannelDialog, NewMessageDialog, PinnedDialog, ShareShiftDialog, SnoozeAllDialog, SnoozeDialog, snoozeLabel, snoozeUntilShort } from "./dialogs";
 import { Message, timeOf } from "./message";
+import { MessageSearch } from "./search";
 
 type Variant = "portal" | "admin";
 
@@ -69,6 +71,8 @@ export function ChatPage({ variant }: { variant: Variant }) {
   // CHT1: on wider screens chat fills the window; the list and the messages scroll on their own.
   useFillHeight(box, wide);
   const twoPane = variant === "admin";
+  // /chat?q= : message search takes the list's place (docs/adr/0062).
+  const searching = useSearchParams()[0].has("q");
   return (
     <div ref={box} data-wide={twoPane || undefined} className="min-[600px]:flex min-[600px]:min-h-0 min-[600px]:gap-group">
       <aside
@@ -80,7 +84,7 @@ export function ChatPage({ variant }: { variant: Variant }) {
           !channelId ? "min-[600px]:flex" : twoPane ? "hidden min-[600px]:flex" : "hidden",
         )}
       >
-        <ChannelList variant={variant} activeId={channelId} />
+        {searching ? <MessageSearch activeId={channelId} /> : <ChannelList variant={variant} activeId={channelId} />}
       </aside>
       {channelId ? (
         <Conversation key={channelId} channelId={channelId} variant={variant} wide={wide} />
@@ -164,6 +168,11 @@ function ChannelList({ variant, activeId }: { variant: Variant; activeId?: strin
       <div className="flex flex-wrap items-center justify-between gap-stack">
         <h1 className="text-title-page font-title font-semibold">{t("Chat")}</h1>
         <div className="flex flex-wrap items-center gap-inner">
+          <Button asChild size="icon-sm" variant="ghost" aria-label={t("Search messages")} title={t("Search messages")}>
+            <Link to="/chat?q=">
+              <Search />
+            </Link>
+          </Button>
           <Button size="icon-sm" variant="ghost" aria-label={t("Snooze all chats")} title={t("Snooze all chats")} aria-haspopup="dialog" onClick={() => setSnoozeAll(true)} disabled={!all.length}>
             <BellOff />
           </Button>
@@ -290,6 +299,17 @@ function dayLabel(t: ReturnType<typeof useT>, locale: "en" | "es", iso: string):
 /** Within this distance of the bottom, new messages scroll into view. */
 const NEAR_BOTTOM = 240;
 
+/** The messages from a little before message `at` on, for opening an older search result. */
+function useAround(channelId: string, at: number | null, enabled: boolean) {
+  const base = useChatBase();
+  return useQuery({
+    queryKey: ["chat", "around", channelId, at],
+    queryFn: () => get<ChatMessagesPage>(`${base}/channels/${channelId}/messages?after=${Math.max(0, (at ?? 1) - 16)}`),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
 function Conversation({ channelId, variant, wide }: { channelId: string; variant: Variant; wide: boolean }) {
   const t = useT();
   const locale = useLocale();
@@ -300,7 +320,24 @@ function Conversation({ channelId, variant, wide }: { channelId: string; variant
   const wasNearBottom = useRef(true);
   const messages = useMessages(channelId);
   const actions = useChatActions(channelId);
-  const list = useMemo(() => flatMessages(messages.data), [messages.data]);
+  const live = useMemo(() => flatMessages(messages.data), [messages.data]);
+  // ?at=<number>: opened from a search result (docs/adr/0062). A recent message is already loaded;
+  // an older one loads with the messages around it, until "Jump to latest".
+  const [params, setParams] = useSearchParams();
+  const at = Number(params.get("at")) || null;
+  const atLoaded = at !== null && live.some((m) => m.seq === at);
+  const around = useAround(channelId, at, messages.isSuccess && at !== null && !atLoaded);
+  const older = at !== null && !atLoaded && !!around.data;
+  const list = older ? around.data!.messages : live;
+  const leaveOlder = () =>
+    setParams(
+      (p) => {
+        const next = new URLSearchParams(p);
+        next.delete("at");
+        return next;
+      },
+      { replace: true },
+    );
   const waiting = useOutbox(channelId, me.userId);
   const qc = useQueryClient();
   const base = useChatBase();
@@ -314,7 +351,7 @@ function Conversation({ channelId, variant, wide }: { channelId: string; variant
   if (readFrom.current === null && channel) readFrom.current = channel.lastReadSeq;
   const firstNew = readFrom.current === null ? -1 : list.findIndex((m) => m.seq > readFrom.current! && !m.mine && m.authorUserId !== me.userId);
   const newest = waiting.at(-1)?.sendKey ?? list.at(-1)?.id;
-  const newestSeq = list.reduce((n, m) => Math.max(n, m.seq), 0);
+  const newestSeq = live.reduce((n, m) => Math.max(n, m.seq), 0);
   // Scrolled up while something new came in: offer a way back down.
   const [away, setAway] = useState(false);
   const [missed, setMissed] = useState(0);
@@ -325,6 +362,7 @@ function Conversation({ channelId, variant, wide }: { channelId: string; variant
     if (added > 0 && added < 50 && !wasNearBottom.current) setMissed((n) => n + added);
   }, [list.length]);
   const toBottom = () => {
+    if (older) return leaveOlder();
     const el = scroller.current;
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
     setMissed(0);
@@ -350,6 +388,22 @@ function Conversation({ channelId, variant, wide }: { channelId: string; variant
     if (wasNearBottom.current) setMissed(0);
     first.current = false;
   }, [newest]);
+  // A search result: put that message in the middle and light it up for a moment.
+  const target = at === null ? undefined : list.find((m) => m.seq === at)?.id;
+  const [flash, setFlash] = useState<string | null>(null);
+  useEffect(() => {
+    const el = target ? document.getElementById(`msg-${target}`) : null;
+    if (!el) return;
+    el.scrollIntoView({ block: "center" });
+    setFlash(target!);
+    const t = setTimeout(() => setFlash(null), 2400);
+    return () => clearTimeout(t);
+  }, [target]);
+  // Sending while looking at older messages goes back to the newest.
+  useEffect(() => {
+    if (older && waiting.length) leaveOlder();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waiting.length]);
   // Earlier messages load above without moving what you're reading.
   useLayoutEffect(() => {
     const el = scroller.current;
@@ -403,8 +457,8 @@ function Conversation({ channelId, variant, wide }: { channelId: string; variant
     <div className={cn("min-w-0 min-[600px]:flex min-[600px]:min-h-0 min-[600px]:flex-1 min-[600px]:gap-group", !wide && "contents")}>
       <section aria-label={title || t("Conversation")} className={frame} style={layer}>
         <header className={cn("flex shrink-0 items-center gap-stack border-b px-2 py-2 sm:px-3", !wide && "pt-[max(0.5rem,env(safe-area-inset-top))]")}>
-          <Button asChild variant="ghost" size="icon" className={cn(variant === "admin" && "min-[600px]:hidden")} aria-label={t("Back to chat")}>
-            <Link to="/chat">
+          <Button asChild variant="ghost" size="icon" className={cn(variant === "admin" && "min-[600px]:hidden")} aria-label={params.has("q") ? t("Back to search") : t("Back to chat")}>
+            <Link to={params.has("q") ? `/chat?q=${encodeURIComponent(params.get("q") ?? "")}` : "/chat"}>
               <ArrowLeft />
             </Link>
           </Button>
@@ -469,7 +523,7 @@ function Conversation({ channelId, variant, wide }: { channelId: string; variant
           aria-live="polite"
           aria-relevant="additions"
         >
-          {messages.hasNextPage && (
+          {messages.hasNextPage && !older && (
             <div className="mt-2 flex justify-center">
               <Button
                 variant="ghost"
@@ -505,7 +559,12 @@ function Conversation({ channelId, variant, wide }: { channelId: string; variant
               const gap = prev ? new Date(m.createdAt).getTime() - new Date(prev.createdAt).getTime() > 5 * 60_000 : true;
               const showAuthor = newDay || !prev || gap || prev.authorUserId !== m.authorUserId || prev.authorRole !== m.authorRole;
               return (
-                <div key={m.id} id={`msg-${m.id}`} className={cn(list.length > LONG_LIST && "offscreen-skip [--row-estimate:4rem]")}>
+                <div
+                  key={m.id}
+                  id={`msg-${m.id}`}
+                  data-found={m.id === target || undefined}
+                  className={cn(list.length > LONG_LIST && "offscreen-skip [--row-estimate:4rem]", "rounded-control transition-colors duration-700", flash === m.id && "bg-brand/10")}
+                >
                   {newDay && (
                     <p className="text-muted-foreground sticky top-2 z-sticky my-3 text-center text-xs font-medium">
                       <span className="bg-background rounded-pill border px-2.5 py-0.5 shadow-raised">{dayLabel(t, locale, m.createdAt)}</span>
@@ -522,6 +581,7 @@ function Conversation({ channelId, variant, wide }: { channelId: string; variant
               );
             })}
           {channel &&
+            !older &&
             waiting.map((w, i) => {
               const prev = i === 0 ? list.at(-1) : undefined;
               const view: ChatMessageView = {
@@ -554,10 +614,10 @@ function Conversation({ channelId, variant, wide }: { channelId: string; variant
               );
             })}
         </div>
-        {away && (
+        {(away || older) && (
           <div className="pointer-events-none relative">
             <Button size="sm" className="pointer-events-auto absolute bottom-3 left-1/2 -translate-x-1/2 rounded-pill shadow-raised" onClick={toBottom}>
-              <ArrowDown /> {missed > 0 ? (missed === 1 ? t("1 new message") : t("{n} new messages", { n: missed })) : t("Jump to latest")}
+              <ArrowDown /> {older ? t("Jump to latest") : missed > 0 ? (missed === 1 ? t("1 new message") : t("{n} new messages", { n: missed })) : t("Jump to latest")}
             </Button>
           </div>
         )}
