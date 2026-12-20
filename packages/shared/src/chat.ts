@@ -81,6 +81,31 @@ export const ChatShiftCard = z.object({
 });
 export type ChatShiftCard = z.infer<typeof ChatShiftCard>;
 
+/**
+ * Reactions (docs/adr/0061): a short, fixed set, so every phone shows the same picture and nothing
+ * can be smuggled in as an "emoji". The first QUICK ones show one tap away.
+ */
+export const CHAT_REACTIONS = ["👍", "❤️", "😂", "🎉", "🙏", "👀", "✅", "🙌", "😮", "😢", "🔥", "💯", "👏", "🤔", "👌", "☕"] as const;
+export const CHAT_QUICK_REACTIONS = 6;
+/** Different reactions one message can have. */
+export const CHAT_REACTIONS_PER_MESSAGE = 12;
+/** How many reactor ids a reaction carries; past this, only the count. */
+export const CHAT_REACTION_IDS = 40;
+export const ChatReactionEmoji = z.enum(CHAT_REACTIONS);
+export const ChatReaction = z.object({
+  emoji: z.string(),
+  count: z.number(),
+  /** Who reacted, first CHAT_REACTION_IDS of them, oldest first. */
+  userIds: z.array(z.string()),
+  /** Their names (first 10), for "Sam and Taylor reacted". */
+  names: z.array(z.string()),
+  /** I'm one of them. */
+  mine: z.boolean(),
+});
+export type ChatReaction = z.infer<typeof ChatReaction>;
+export const ChatReactInput = z.object({ emoji: ChatReactionEmoji, on: z.boolean() });
+export type ChatReactInput = z.infer<typeof ChatReactInput>;
+
 export const ChatMessageView = z.object({
   id,
   channelId: id,
@@ -99,6 +124,14 @@ export const ChatMessageView = z.object({
   seq: z.number(),
   /** The sender's own key for this send, so their screen can swap its "Sending" copy for this one. */
   sendKey: z.string().nullable(),
+  /** A reply in a thread: the message it answers (docs/adr/0061). Null for messages in the channel itself. */
+  parentId: z.string().nullable(),
+  /** Replies in this message's thread, and when the last one came. */
+  replyCount: z.number(),
+  lastReplyAt: z.string().nullable(),
+  /** Set when the author changed the words; the old words are not kept. */
+  editedAt: z.string().nullable(),
+  reactions: z.array(ChatReaction),
   /** I saved it for later (docs/adr/0063). Always false in a live push: each reader works it out. */
   saved: z.boolean().optional(),
 });
@@ -121,11 +154,68 @@ export const ChatMessageInput = z
     shiftId: id.optional(),
     /** Made on the device for this send (docs/adr/0060): sending again with the same key returns the first copy. */
     sendKey: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/).optional(),
+    /** Reply in this message's thread (docs/adr/0061). Words only: no shift cards in threads. */
+    parentId: id.optional(),
   })
-  .refine((v) => !!v.body || !!v.shiftId, { message: "Write a message or pick a shift." });
+  .refine((v) => !!v.body || !!v.shiftId, { message: "Write a message or pick a shift." })
+  .refine((v) => !(v.parentId && v.shiftId), { message: "Shifts can't be shared in a thread." });
 export type ChatMessageInput = z.infer<typeof ChatMessageInput>;
 
 /** A channel a manager creates for a topic, e.g. "Tech support" or "Group events". */
+/** Change the words of my own message. */
+export const ChatEditInput = z.object({ body: patientSafe(z.string().trim().min(1).max(CHAT_MESSAGE_MAX)) });
+export type ChatEditInput = z.infer<typeof ChatEditInput>;
+
+/** A thread I follow (I started it, replied, or was mentioned in it), for the Threads view. */
+export const ChatThreadView = z.object({
+  root: ChatMessageView,
+  channelId: id,
+  channelName: z.string(),
+  channelKind: ChatChannelKind,
+  /** Replies by others since I last read the thread (capped at 99). */
+  unread: z.number(),
+  /** The newest replies, oldest first (at most 2). */
+  latest: z.array(ChatMessageView),
+});
+export type ChatThreadView = z.infer<typeof ChatThreadView>;
+
+/** A thread with all its replies, oldest first. */
+export const ChatThreadPage = z.object({
+  root: ChatMessageView,
+  replies: z.array(ChatMessageView),
+  /** I follow it: replies alert me and it is in my Threads view. */
+  following: z.boolean(),
+  /** I'd read replies up to this number when it was loaded; the New line goes after it. */
+  lastReadSeq: z.number(),
+});
+export type ChatThreadPage = z.infer<typeof ChatThreadPage>;
+
+/** A chat message that @mentioned me, for the Mentions view. */
+export const ChatMentionView = z.object({
+  id,
+  at: z.string(),
+  byName: z.string(),
+  channelId: id,
+  channelName: z.string(),
+  channelKind: ChatChannelKind,
+  /** Set when the mention was in a thread reply. */
+  threadId: z.string().nullable(),
+  /** The message as it is now (null when it was removed). */
+  excerpt: z.string().nullable(),
+});
+export type ChatMentionView = z.infer<typeof ChatMentionView>;
+
+/** Follow or stop following a thread. */
+export const ChatFollowInput = z.object({ following: z.boolean() });
+
+/**
+ * "@channel" (or "@here") from a manager alerts everyone who reads the channel, even with the
+ * chat snoozed, unless they turned "Still alert me when @mentioned" off (docs/adr/0061).
+ */
+export function mentionsChannel(body: string | null | undefined): boolean {
+  return !!body && /(^|[^\w@.])@(channel|here)\b/i.test(body);
+}
+
 export const ChatChannelInput = z.object({
   name: patientSafe(z.string().trim().min(1).max(40)),
   description: patientSafe(z.string().trim().max(140)).nullable().optional(),

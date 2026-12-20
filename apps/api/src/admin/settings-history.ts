@@ -123,7 +123,7 @@ export function settingsHistoryMiddleware(): MiddlewareHandler<AppEnv> {
     const d = db(c.env.DB);
     try {
       user = await loadUser(c);
-      if (user && allowed(user, "settings") && !user.viewAsBy) before = await snapshot(d, hit.area, user.orgId, hit.filter);
+      if (user && allowed(user, "settings")) before = await snapshot(d, hit.area, user.orgId, hit.filter);
     } catch {
       before = null;
     }

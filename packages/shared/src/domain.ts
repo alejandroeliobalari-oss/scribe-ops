@@ -234,8 +234,10 @@ export const Me = z.object({
   flags: z.record(z.string(), z.boolean()),
   /** Minutes of inactivity before sign-out, or null when Idle sign-out is off (docs/adr/0016). */
   idleTimeoutMinutes: z.number().nullable(),
-  /** View as (ADM5): the senior manager looking at Roster as this user, read-only. Absent normally. */
+  /** View as (ADM5): the senior manager acting as this user in Roster. Absent normally. */
   viewAsBy: z.object({ userId: id, name: z.string() }).optional(),
+  /** User type switcher (docs/adr/0021): true where it exists (local and staging) and this person may use it. */
+  userSwitcher: z.boolean().optional(),
   /** Cover when away (ADM6): managers this user is covering for today. */
   coveringFor: z.array(z.object({ userId: id, name: z.string() })).optional(),
   /** Managers: the page Roster opens on, a nav item id (MET1, docs/adr/0031; any page since docs/adr/0043). */

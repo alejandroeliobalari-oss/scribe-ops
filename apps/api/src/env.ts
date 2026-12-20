@@ -19,6 +19,8 @@ export interface Bindings {
   /** Base64 32-byte key that encrypts stored Google refresh tokens (secret). */
   TOKEN_ENCRYPTION_KEY?: string;
   DEV_LOGIN?: string;
+  /** "1" turns on the user type switcher (View as, docs/adr/0021). Local and staging only, never live. */
+  USER_SWITCHER?: string;
   // Notifications and messaging (workstream 6). All secrets; each feature stays off without them.
   /** Web push VAPID key pair (base64url) and contact (mailto: or https:). */
   VAPID_PUBLIC_KEY?: string;
@@ -65,7 +67,7 @@ export interface SessionUser {
   clientIds?: string[] | null;
   /** Client logins (role "client", docs/adr/0036): the one Client whose metrics they see. */
   clientId?: string | null;
-  /** View as (ADM5): set when a senior manager is looking as this user (read-only requests only). */
+  /** View as (ADM5): set when a senior manager is looking as this user (they act as this user). */
   viewAsBy?: { userId: string; name: string };
   /** Cover when away (ADM6): managers whose Divisions this user covers today. */
   coveringFor?: { userId: string; name: string }[];

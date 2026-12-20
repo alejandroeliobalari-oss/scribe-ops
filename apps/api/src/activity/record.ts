@@ -18,8 +18,15 @@ export interface Actor {
 }
 
 export const SYSTEM: Actor = { type: "system", userId: null, name: "Roster" };
-/** Actor type "admin" means any manager (docs/adr/0011); the log shows their name. */
-export const actorOf = (u: SessionUser): Actor => ({ type: u.role === "scribe" ? "scribe" : "admin", userId: u.userId, name: u.name });
+/**
+ * Actor type "admin" means any manager (docs/adr/0011); the log shows their name. While a senior
+ * manager acts as someone (View as), the entry is theirs, with the real person's name beside it.
+ */
+export const actorOf = (u: SessionUser): Actor => ({
+  type: u.role === "scribe" ? "scribe" : "admin",
+  userId: u.userId,
+  name: u.viewAsBy ? `${u.name} (${u.viewAsBy.name} acting as them)`.slice(0, 200) : u.name,
+});
 
 export interface ActivityInput {
   orgId: string;

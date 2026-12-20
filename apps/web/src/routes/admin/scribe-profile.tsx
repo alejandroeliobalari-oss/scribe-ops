@@ -10,7 +10,7 @@ import { ArrowLeft, Eye, ListChecks, Mail, Pencil, Phone, Send } from "lucide-re
 import type { DirectoryScribe } from "@scribe-ops/shared";
 import { ScribeAvatar } from "@/components/scribe-avatar";
 import { get } from "@/lib/api";
-import { useCan } from "@/lib/auth";
+import { useCan, useMe } from "@/lib/auth";
 import { liveKey } from "@/lib/live";
 import { startViewAs, useViewAsTargets } from "@/features/admin-tools/api";
 import { ContactButtons } from "@/features/directory/people-ui";
@@ -295,9 +295,11 @@ function CompleteProfile({ p }: { p: ScribeProfileView }) {
   );
 }
 
-/** FIR5: open Roster as this scribe sees it (read-only, logged), using View as. */
+/** FIR5: open Roster as this scribe sees it (logged), using View as. */
 function SeeWhatTheySee({ scribeId, name }: { scribeId: string; name: string }) {
-  const can = useCan("team");
+  // User type switcher: local and staging only, never on the live site.
+  const me = useMe();
+  const can = useCan("team") && !!me.userSwitcher;
   const scribes = useQuery({ queryKey: liveKey("scribe"), queryFn: () => get<DirectoryScribe[]>("/api/directory/scribes"), enabled: can });
   const targets = useViewAsTargets(can);
   const userId = scribes.data?.find((s) => s.id === scribeId)?.userId;

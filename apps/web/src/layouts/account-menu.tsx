@@ -16,7 +16,6 @@ import { useToast } from "@/components/toast";
 import { useStartPage } from "@/features/manager-ai/api";
 import { useMe } from "@/lib/auth";
 import { useDensity } from "@/lib/density";
-import { useFlag } from "@/lib/flags";
 import { useSignOut } from "@/lib/sign-out";
 import { canInstall, isInstalled, onInstallChange, promptInstall } from "@/lib/sw-register";
 import { useTheme, type ThemeChoice } from "@/lib/theme";
@@ -24,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { navFor, navPages } from "@/routes/nav";
 import { RecentRecords } from "@/features/ease/records";
+import { UserTypePills } from "@/features/admin-tools/user-type-switcher";
 import { openShell } from "./shell-events";
 import { updateNavPrefs, useNavPrefs, type StartPageChoice } from "./nav-prefs";
 
@@ -89,7 +89,8 @@ export function AccountMenu({ open, onOpenChange }: { open: boolean; onOpenChang
   const [density, setDensity] = useDensity();
   const start = useStartChoice();
   const saveStart = useStartPage();
-  const viewAs = useFlag("view_as") && me.permissions.includes("view_as");
+  // User type switcher: local and staging only (the API says where), never on the live site.
+  const viewAs = !!me.userSwitcher;
   const google = useEmailStatus();
   const googleMissing = me.permissions.includes("settings") && !!google.data && (!google.data.google || google.data.google.missingScopes.length > 0);
   const [installable, setInstallable] = useState(() => canInstall() && !isInstalled());
@@ -162,6 +163,15 @@ export function AccountMenu({ open, onOpenChange }: { open: boolean; onOpenChang
         </Setting>
       </div>
 
+      {viewAs && (
+        <div className="grid gap-inner">
+          <span id="acct-see-as" className="text-sm font-medium">
+            See Roster as
+          </span>
+          <UserTypePills />
+        </div>
+      )}
+
       <RecentRecords onNavigate={() => onOpenChange(false)} />
 
       <nav aria-label="Account" className="-mx-2 border-t pt-2">
@@ -204,7 +214,7 @@ export function AccountMenu({ open, onOpenChange }: { open: boolean; onOpenChang
         )}
         {viewAs && (
           <Row icon={Eye} onClick={then(() => openShell("view-as"))}>
-            View Roster as someone else
+            View Roster as someone specific
           </Row>
         )}
         <Row icon={Keyboard} className="pointer-coarse:hidden" onClick={then(() => openShell("shortcuts"))}>
