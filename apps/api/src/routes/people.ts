@@ -28,6 +28,7 @@ import {
   OnboardingMoveInput,
   ProbationInput,
   RequirementTypeInput,
+  RequirementTypePatch,
   ScribeNoteInput,
   ScribePeopleInput,
   ScribeRequirementInput,
@@ -38,6 +39,7 @@ import {
 } from "@scribe-ops/shared";
 import { requireManager } from "../auth/session";
 import { requireFlag } from "../ops/flags";
+import { filesOfType } from "../credentials/service";
 import { db, newId, nowIso, schema, type DB } from "../db/client";
 import { emitLive } from "../live/hub";
 import { setActivity } from "../activity/middleware";
@@ -152,14 +154,19 @@ export const peopleRoutes = new Hono<AppEnv>()
     return c.json({ id }, 201);
   })
   .patch("/requirement-types/:id", requireManager("settings"), async (c) => {
-    const input = RequirementTypeInput.partial().parse(await c.req.json());
+    const input = RequirementTypePatch.parse(await c.req.json());
+    if (!Object.keys(input).length) return c.json({ error: "nothing_to_change" }, 400);
     const rt = schema.requirementTypes;
     const res = await db(c.env.DB).update(rt).set(input).where(and(eq(rt.id, c.req.param("id")), eq(rt.orgId, c.var.user.orgId))).returning({ id: rt.id });
     return res.length ? c.json({ ok: true }) : c.json({ error: "not_found" }, 404);
   })
   .delete("/requirement-types/:id", requireManager("settings"), async (c) => {
     const rt = schema.requirementTypes;
-    await db(c.env.DB).delete(rt).where(and(eq(rt.id, c.req.param("id")), eq(rt.orgId, c.var.user.orgId)));
+    const d = db(c.env.DB);
+    // Rows go by cascade; their documents are removed from storage here (docs/adr/0058).
+    const files = await filesOfType(d, c.var.user.orgId, c.req.param("id"));
+    await d.delete(rt).where(and(eq(rt.id, c.req.param("id")), eq(rt.orgId, c.var.user.orgId)));
+    if (files.length && c.env.DOCS) c.executionCtx.waitUntil(c.env.DOCS.delete(files));
     return c.body(null, 204);
   })
   .get("/offboarding", async (c) => c.json(await offboardingList(db(c.env.DB), c.var.user.orgId)))

@@ -1657,6 +1657,10 @@ export const requirementTypes = sqliteTable("requirement_types", {
   renewalMonths: integer("renewal_months"),
   remindDaysBefore: integer("remind_days_before").notNull().default(30),
   requiredForStart: integer("required_for_start", { mode: "boolean" }).notNull().default(false),
+  /** Credential Types (docs/adr/0058): a worker's own entry must attach a document. */
+  uploadRequired: integer("upload_required", { mode: "boolean" }).notNull().default(false),
+  /** Workers may add it in the portal; it counts once a manager approves. Off = managers only. */
+  workerMayAdd: integer("worker_may_add", { mode: "boolean" }).notNull().default(false),
   createdAt: createdAt(),
 });
 
@@ -1671,8 +1675,42 @@ export const scribeRequirements = sqliteTable(
     expiresOn: text("expires_on"),
     updatedBy: text("updated_by").references(() => users.id, { onDelete: "set null" }),
     updatedAt: text("updated_at"),
+    /** How the approved entry got here: a manager typed it, a worker's upload was approved, or a spreadsheet import. */
+    source: text("source", { enum: ["manager", "worker", "import"] }).notNull().default("manager"),
+    /** The document behind it (an approved worker upload), in the DOCS bucket. */
+    r2Key: text("r2_key"),
+    fileName: text("file_name"),
+    contentType: text("content_type"),
+    sizeBytes: integer("size_bytes"),
   },
   (t) => [uniqueIndex("scribe_requirement_uq").on(t.scribeId, t.typeId), index("scribe_requirements_expiry_idx").on(t.orgId, t.expiresOn)],
+);
+
+/**
+ * Credential Submission (docs/adr/0058): a worker's own entry for a Credential Type, with an
+ * optional document. It counts only once a manager approves it; then it is copied into
+ * scribe_requirements. Dates and a document only, never results (docs/adr/0004).
+ */
+export const credentialSubmissions = sqliteTable(
+  "credential_submissions",
+  {
+    id: id(),
+    orgId: orgId(),
+    scribeId: text("scribe_id").notNull().references(() => scribes.id, { onDelete: "cascade" }),
+    typeId: text("type_id").notNull().references(() => requirementTypes.id, { onDelete: "cascade" }),
+    completedOn: text("completed_on").notNull(),
+    expiresOn: text("expires_on"),
+    r2Key: text("r2_key"),
+    fileName: text("file_name"),
+    contentType: text("content_type"),
+    sizeBytes: integer("size_bytes"),
+    status: text("status", { enum: ["pending", "approved", "declined", "withdrawn"] }).notNull().default("pending"),
+    reason: text("reason"),
+    decidedBy: text("decided_by").references(() => users.id, { onDelete: "set null" }),
+    decidedAt: text("decided_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("credential_submissions_status_idx").on(t.orgId, t.status), index("credential_submissions_scribe_idx").on(t.scribeId, t.typeId)],
 );
 
 /** Offboarding checklist (PEO4), started when a Scribe's Last Day Available is confirmed. */

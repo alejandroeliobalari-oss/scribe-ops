@@ -59,7 +59,7 @@ export function PeoplePage() {
           { value: "invites", label: "Invites" },
           { value: "details", label: "Details check" },
           { value: "leaving", label: "Leaving" },
-          { value: "requirements", label: "Requirements", count: dueCount },
+          { value: "requirements", label: "Credentials", count: dueCount },
           { value: "offboarding", label: "Offboarding", count: openOff },
           { value: "retention", label: "Retention", count: risk.data?.length },
           { value: "hiring", label: "Hiring" },
@@ -225,31 +225,42 @@ function RequirementsDue() {
   if (q.isError)
     return (
       <Card className="py-0">
-        <QueryError message="Couldn't load requirements." onRetry={() => q.refetch()} />
+        <QueryError message="Couldn't load credentials." onRetry={() => q.refetch()} />
       </Card>
     );
   const due = q.data?.due ?? [];
   return (
     <div className="space-y-3">
       <p className="text-sm">
-        Tracking {q.data?.types.map((t) => t.name).join(", ")}. Set dates on each scribe's profile; change the list in Settings. Scribes are reminded before anything expires.
+        Tracking {q.data?.types.map((t) => t.name).join(", ")}. Set dates on each scribe's profile, or approve the ones scribes add in Approvals; change the list in
+        Settings. Scribes are reminded before anything expires.
       </p>
       {!due.length ? (
         <Card>
-          <EmptyState icon={BadgeCheck} title="No requirements due">Badges, trainings and documents show up here before they expire.</EmptyState>
+          <EmptyState icon={BadgeCheck} title="No credentials due">Badges, trainings and documents show up here before they expire.</EmptyState>
         </Card>
       ) : (
         <Card className="py-0">
           <DataTable
-            label="Requirements due"
+            label="Credentials due"
             rows={due}
             getRowId={(r) => `${r.scribeId}-${r.typeId}`}
             rowHref={(r) => `/scribes/${r.scribeId}`}
             defaultSort={{ id: "expires", dir: "asc" }}
             columns={[
               { id: "scribe", header: "Scribe", sortValue: (r) => r.scribeName, cell: (r) => <span className="font-medium">{r.scribeName}</span> },
-              { id: "req", header: "Requirement", sortValue: (r) => r.name, cell: (r) => r.name },
-              { id: "state", header: "Status", sortValue: (r) => r.state, cell: (r) => <Badge variant={REQ_VARIANT[r.state]}>{REQUIREMENT_STATE_LABELS[r.state]}</Badge> },
+              { id: "req", header: "Credential", sortValue: (r) => r.name, cell: (r) => r.name },
+              {
+                id: "state",
+                header: "Status",
+                sortValue: (r) => r.state,
+                cell: (r) => (
+                  <span className="flex flex-wrap gap-inner">
+                    <Badge variant={REQ_VARIANT[r.state]}>{REQUIREMENT_STATE_LABELS[r.state]}</Badge>
+                    {r.pendingSubmissionId && <Badge variant="attention">New one to approve</Badge>}
+                  </span>
+                ),
+              },
               { id: "expires", header: "Expires", sortValue: (r) => r.expiresOn, cell: (r) => (r.expiresOn ? formatDay(r.expiresOn) : "–") },
             ]}
           />

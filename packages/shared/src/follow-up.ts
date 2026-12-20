@@ -76,7 +76,7 @@ export function changeLink(page: SeenPage, entityType: ActivityEntity, entityId:
 // ---------------------------------------------------------------------------
 // EVE9: snooze Tasks, approvals and change requests
 
-export const SNOOZE_ITEM_TYPES = ["task", "call_out", "pickup", "drop", "swap", "time_card", "time_off", "overtime", "suggestion", "scribe_change"] as const;
+export const SNOOZE_ITEM_TYPES = ["task", "call_out", "pickup", "drop", "swap", "time_card", "time_off", "overtime", "suggestion", "scribe_change", "credential"] as const;
 export const SnoozeItemType = z.enum(SNOOZE_ITEM_TYPES);
 export type SnoozeItemType = z.infer<typeof SnoozeItemType>;
 

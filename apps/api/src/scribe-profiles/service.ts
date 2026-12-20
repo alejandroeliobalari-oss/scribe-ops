@@ -131,7 +131,7 @@ async function currentValues(d: DB, row: ScribeRow): Promise<Record<ScribeChange
 }
 
 /** Chief Scribes who manage any of these Divisions (not removed), once each. */
-async function chiefsOf(d: DB, orgId: string, divisionIds: string[]): Promise<{ userId: string; name: string }[]> {
+export async function chiefsOf(d: DB, orgId: string, divisionIds: string[]): Promise<{ userId: string; name: string }[]> {
   if (!divisionIds.length) return [];
   const rows = await d
     .selectDistinct({ userId: users.id, name: users.name })

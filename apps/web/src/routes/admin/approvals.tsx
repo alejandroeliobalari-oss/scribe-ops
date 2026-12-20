@@ -386,6 +386,14 @@ function Row({
             <Link to={item.link} className="hover:text-foreground underline underline-offset-2">
               Open {APPROVAL_KIND_LABEL[item.kind].toLowerCase()}
             </Link>
+            {item.fileUrl && (
+              <>
+                {" · "}
+                <a href={item.fileUrl} target="_blank" rel="noreferrer" className="hover:text-foreground underline underline-offset-2">
+                  View document
+                </a>
+              </>
+            )}
           </div>
         </div>
       </div>

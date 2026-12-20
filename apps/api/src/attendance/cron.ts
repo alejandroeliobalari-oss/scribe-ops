@@ -11,7 +11,7 @@ import { dateIn } from "../assistant/util";
 import { orgFlagOn } from "../ops/flags";
 import { notify, SENIOR_MANAGERS } from "../notifications/notify";
 import { missingClockIns } from "./service";
-import { onboardingBoard, requirementsDue, startOffboarding } from "./people";
+import { listRequirementTypes, onboardingBoard, requirementsDue, startOffboarding } from "./people";
 import { runMonthlyPulse } from "./providers";
 
 async function orgIds(env: Bindings): Promise<string[]> {
@@ -50,10 +50,15 @@ async function peopleReminders(env: Bindings, orgId: string, today: string): Pro
   const d = db(env.DB);
   // Requirements expiring or expired (missing ones live on the People page, not in the bell).
   const due = (await requirementsDue(d, orgId, today)).filter((r) => r.state === "expiring" || r.state === "expired").slice(0, 30);
+  const selfServe = new Set((await listRequirementTypes(d, orgId)).filter((t) => t.workerMayAdd).map((t) => t.id));
   for (const r of due) {
     const when = r.state === "expired" ? `expired on ${r.expiresOn}` : `expires on ${r.expiresOn}`;
     const key = `req:${r.scribeId}:${r.typeId}:${r.expiresOn}:${r.state}`;
-    await notify(env, { orgId, to: { scribeIds: [r.scribeId] }, kind: "requirement_expiring", title: `Your ${r.name} ${when}`, body: "Renew it and let your chief scribe know.", link: "/me", dedupeKey: key });
+    // A renewal already sent and waiting for approval: only the managers need the nudge (docs/adr/0058).
+    if (!r.pendingSubmissionId) {
+      const body = selfServe.has(r.typeId) ? "Renew it, then add the new one under Me > Credentials." : "Renew it and let your chief scribe know.";
+      await notify(env, { orgId, to: { scribeIds: [r.scribeId] }, kind: "requirement_expiring", title: `Your ${r.name} ${when}`, body, link: "/me#credentials", dedupeKey: key });
+    }
     await notify(env, { orgId, to: SENIOR_MANAGERS, kind: "requirement_expiring", title: `${r.scribeName}'s ${r.name} ${when}`, link: "/people?tab=requirements", dedupeKey: key });
   }
   // Probation reviews due (PEO8).

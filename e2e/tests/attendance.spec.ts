@@ -24,7 +24,7 @@ test("an admin turns on attendance, people and provider tools and sees their pag
   await page.waitForLoadState("networkidle");
   await expectAccessible(page);
   await shot(page, "people-onboarding");
-  await openPageTab(page, "Requirements");
+  await openPageTab(page, "Credentials");
   await page.waitForLoadState("networkidle");
   await expectAccessible(page);
   await shot(page, "people-requirements");
