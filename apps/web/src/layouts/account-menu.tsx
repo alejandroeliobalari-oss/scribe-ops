@@ -102,7 +102,7 @@ export function AccountMenu({ open, onOpenChange }: { open: boolean; onOpenChang
   };
 
   // EVE10: any page in the menu can be the start page, saved to the account so every device follows.
-  const { groups, settings } = navFor(me.permissions, me.flags ?? {}, words.words);
+  const { groups, settings } = navFor(me.permissions, me.flags ?? {}, words.words, !!me.noClients);
   const pages = navPages(groups, settings);
   const pickStart = (v: StartPageChoice) => {
     updateNavPrefs(() => ({ start: v }));

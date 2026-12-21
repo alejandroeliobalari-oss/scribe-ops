@@ -29,7 +29,7 @@ export const clientRoutes = new Hono<AppEnv>()
     const wall = await loadWall(d, u.orgId);
     const [scope, clientRows, siteRows, divRows, chiefs, scribeRows, channels, seniors, assigned] = await Promise.all([
       clientScopeOf(d, u, wall),
-      d.select({ id: clients.id, name: clients.name }).from(clients).where(eq(clients.orgId, u.orgId)).orderBy(asc(clients.name)),
+      d.select({ id: clients.id, name: clients.name, internal: clients.internal }).from(clients).where(eq(clients.orgId, u.orgId)).orderBy(asc(clients.name)),
       d.select({ id: schema.sites.id, name: schema.sites.name }).from(schema.sites).where(eq(schema.sites.orgId, u.orgId)).orderBy(asc(schema.sites.name)),
       d.select({ id: divisions.id, name: divisions.name, clientId: divisions.clientId }).from(divisions).where(eq(divisions.orgId, u.orgId)).orderBy(asc(divisions.name)),
       d
@@ -57,6 +57,7 @@ export const clientRoutes = new Hono<AppEnv>()
           .map((v) => ({ id: v.id, name: v.name, chiefs: chiefs.filter((ch) => ch.divisionId === v.id).map((ch) => ch.name) })),
         scribeCount: scribeRows.filter((s) => (ofScribe.get(s.id) ?? []).includes(x.id)).length,
         chatChannelId: channels.find((ch) => ch.clientId === x.id)?.id ?? null,
+        ...(x.internal ? { internal: true } : {}),
       })),
       unplacedSites: siteRows.filter((s) => !wall.siteClient.has(s.id)),
       unplacedDivisions: divRows.filter((v) => !v.clientId).map(({ id, name }) => ({ id, name })),

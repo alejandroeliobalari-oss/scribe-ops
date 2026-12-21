@@ -487,7 +487,7 @@ export function AppShell() {
   const navigate = useNavigate();
   // Only managers get this shell; Scribes get the scribe portal (portal/portal-shell.tsx).
   // Each manager sees the pages their role allows (docs/adr/0011).
-  const { groups: navAllowed, settings } = navFor(me.permissions, me.flags ?? {}, words.words);
+  const { groups: navAllowed, settings } = navFor(me.permissions, me.flags ?? {}, words.words, !!me.noClients);
   // Every page this person can open: menu entries and the pages under them (EVE1).
   const all = navPages(navAllowed, settings);
   const tabs = phoneTabs(all, prefs.tabs);

@@ -398,7 +398,8 @@ export async function runClientMonthlyEmails(env: Bindings, now = new Date()): P
       .selectDistinct({ id: clients.id, name: clients.name, auto: clients.monthlyEmailAuto })
       .from(clients)
       .innerJoin(users, and(eq(users.clientId, clients.id), eq(users.role, "client"), isNull(users.removedAt)))
-      .where(eq(clients.orgId, orgId));
+      // "Our own" locations get no client emails (docs/adr/0070).
+      .where(and(eq(clients.orgId, orgId), eq(clients.internal, false)));
     const done = new Set(
       (withLogins.length ? await d.select({ clientId: clientMonthlyEmails.clientId }).from(clientMonthlyEmails).where(and(eq(clientMonthlyEmails.orgId, orgId), eq(clientMonthlyEmails.month, month), inArray(clientMonthlyEmails.clientId, withLogins.map((c) => c.id).slice(0, 90)))) : []).map((r) => r.clientId),
     );

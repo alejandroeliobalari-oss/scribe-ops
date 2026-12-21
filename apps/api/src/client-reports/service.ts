@@ -37,10 +37,10 @@ const { clients, clientSites, sites, shifts, providers, scribes, scribeIntros, s
 
 export async function listClients(d: DB, orgId: string) {
   const [rows, links] = await Promise.all([
-    d.select({ id: clients.id, name: clients.name }).from(clients).where(eq(clients.orgId, orgId)).orderBy(asc(clients.name)),
+    d.select({ id: clients.id, name: clients.name, internal: clients.internal }).from(clients).where(eq(clients.orgId, orgId)).orderBy(asc(clients.name)),
     d.select({ clientId: clientSites.clientId, id: sites.id, name: sites.name }).from(clientSites).innerJoin(sites, eq(sites.id, clientSites.siteId)).where(eq(clientSites.orgId, orgId)).orderBy(asc(sites.name)),
   ]);
-  return rows.map((c) => ({ ...c, sites: links.filter((l) => l.clientId === c.id).map(({ id, name }) => ({ id, name })) }));
+  return rows.map(({ internal, ...c }) => ({ ...c, ...(internal ? { internal: true } : {}), sites: links.filter((l) => l.clientId === c.id).map(({ id, name }) => ({ id, name })) }));
 }
 
 /**
