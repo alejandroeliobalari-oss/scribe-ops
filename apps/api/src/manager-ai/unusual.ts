@@ -11,6 +11,7 @@ import type { Bindings } from "../env";
 import { notify, SENIOR_MANAGERS } from "../notifications/notify";
 import { addDays, dateIn } from "../assistant/util";
 import { chiefDirectory } from "./stale";
+import { orgRowsForRun } from "../ops/org-batch";
 
 const { shifts, scribes, sites, callOuts, attendanceRecords } = schema;
 
@@ -122,7 +123,7 @@ export async function runUnusualDaily(env: Bindings, now = new Date()): Promise<
   const d = db(env.DB);
   const week = weekOf(dateIn(now));
   let created = 0;
-  for (const { id: orgId } of await d.select({ id: schema.orgs.id }).from(schema.orgs)) {
+  for (const { id: orgId } of await orgRowsForRun(env, "unusual-patterns")) {
     const found = await findUnusual(d, orgId, now);
     if (!found.some((f) => f.jumps.length)) continue;
     const dir = await chiefDirectory(d, orgId);

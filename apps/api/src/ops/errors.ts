@@ -11,6 +11,7 @@ import type { Bindings } from "../env";
 import { notify } from "../notifications/notify";
 import { sendEmail } from "../email/gmail";
 import { getSecuritySettings } from "./settings";
+import { orgRowsForRun } from "./org-batch";
 
 export const ALERT_EVERY_MS = 6 * 60 * 60 * 1000;
 
@@ -29,9 +30,12 @@ export function errorMessage(error: unknown): string {
   return (raw.split("\n")[0] ?? raw).replace(ID_RE, "<id>").replace(/\S+@\S+\.\w+/g, "<email>").slice(0, 300);
 }
 
-/** Same kind of failure = same signature: numbers and ids are blanked so "shift shf_123" and "shift shf_456" group. */
-export async function errorSignature(where: string, message: string): Promise<string> {
-  const norm = `${where}|${message.replace(ID_RE, "<id>").replace(/\d+/g, "#")}`;
+/**
+ * Same kind of failure = same signature: numbers and ids are blanked so "shift shf_123" and "shift shf_456" group.
+ * The company is part of it, so one company's failures never land on another's row (docs/adr/0069).
+ */
+export async function errorSignature(where: string, message: string, orgId: string | null = null): Promise<string> {
+  const norm = `${orgId ? `${orgId}|` : ""}${where}|${message.replace(ID_RE, "<id>").replace(/\d+/g, "#")}`;
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(norm));
   return [...new Uint8Array(digest)].slice(0, 12).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -42,7 +46,7 @@ export async function reportError(env: Bindings, r: ErrorReport, now = new Date(
   console.error(JSON.stringify({ event: "roster_error", where: r.where, orgId: r.orgId ?? null, message }), r.error);
   try {
     const d = db(env.DB);
-    const signature = await errorSignature(r.where, message);
+    const signature = await errorSignature(r.where, message, r.orgId ?? null);
     const at = now.toISOString();
     const row = await d
       .insert(schema.opsErrors)
@@ -67,7 +71,7 @@ export async function reportError(env: Bindings, r: ErrorReport, now = new Date(
 async function alert(env: Bindings, e: typeof schema.opsErrors.$inferSelect): Promise<void> {
   const d = db(env.DB);
   // Cron failures have no org: alert every org (there is one today; SaaS will add a platform inbox).
-  const orgIds = e.orgId ? [e.orgId] : (await d.select({ id: schema.orgs.id }).from(schema.orgs).limit(20)).map((o) => o.id);
+  const orgIds = e.orgId ? [e.orgId] : (await orgRowsForRun(env, "error-alerts")).map((o) => o.id);
   const title = `Roster error: ${e.where}`;
   const body = `${e.message}${e.count > 1 ? ` (${e.count} times so far)` : ""}`;
   for (const orgId of orgIds) {

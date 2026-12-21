@@ -10,6 +10,7 @@ import type { Bindings } from "../env";
 import { deliver } from "../email/outbox";
 import { prefsFor } from "../notifications/settings";
 import { getTunables } from "../tunables/service";
+import { orgRowsForRun } from "../ops/org-batch";
 
 export const DIGEST_HOUR = 7;
 /** Lines listed in one email; the rest are counted. */
@@ -19,7 +20,7 @@ export async function runNotificationDigest(env: Bindings, now = new Date()): Pr
   const d = db(env.DB);
   // The hour comes from Settings > Notifications and texts (default DIGEST_HOUR).
   const due = new Set<string>();
-  for (const { id } of await d.select({ id: schema.orgs.id }).from(schema.orgs)) if ((await getTunables(d, id))["notify.digestHour"] === orgHour(now)) due.add(id);
+  for (const { id } of await orgRowsForRun(env, "notification-digest")) if ((await getTunables(d, id))["notify.digestHour"] === orgHour(now)) due.add(id);
   if (!due.size) return { sent: 0 };
   const p = schema.notificationPrefs;
   const users = await d.select({ userId: p.userId }).from(p).where(and(eq(p.digest, true), eq(p.email, true)));

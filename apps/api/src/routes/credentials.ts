@@ -50,12 +50,12 @@ export const credentialRoutes = new Hono<AppEnv>()
   .post("/submissions/:id/deny", decide(false))
   .get("/submissions/:id/file", async (c) => {
     const f = await submissionFile(db(c.env.DB), c.var.user, c.req.param("id"));
-    const res = f && (await serveFile(c.env, f, c.req.query("inline") === "1"));
+    const res = f && (await serveFile(c.env, c.var.user.orgId, f, c.req.query("inline") === "1"));
     return res || notFound(c);
   })
   .get("/scribes/:scribeId/:typeId/file", async (c) => {
     const f = await credentialFile(db(c.env.DB), c.var.user, c.req.param("scribeId"), c.req.param("typeId"));
-    const res = f && (await serveFile(c.env, f, c.req.query("inline") === "1"));
+    const res = f && (await serveFile(c.env, c.var.user.orgId, f, c.req.query("inline") === "1"));
     return res || notFound(c);
   });
 

@@ -29,6 +29,7 @@ import { updateIds } from "../shifts/publishing";
 import { GoogleApiError, GoogleNotConnectedError, googleFetch } from "../google/token";
 import { exportToSheets } from "../export/sheets";
 import { commitmentStatuses, runReport, type Scope } from "./load";
+import { orgRowsForRun } from "../ops/org-batch";
 
 const { clients, clientSites, sites, shifts, providers, scribes, scribeIntros, savedReports, liveSheetReports } = schema;
 
@@ -353,7 +354,7 @@ async function managersOfProvider(env: Bindings, orgId: string, providerId: stri
 export async function runClientReportsDaily(env: Bindings, now = new Date()): Promise<void> {
   const d = db(env.DB);
   const today = dateIn(now);
-  for (const { id: orgId } of await d.select({ id: schema.orgs.id }).from(schema.orgs)) {
+  for (const { id: orgId } of await orgRowsForRun(env, "client-reports")) {
     // Coverage commitments tracking below target: at most one alert a week per commitment.
     const week = Math.ceil(Number(today.slice(8, 10)) / 7);
     for (const c of (await commitmentStatuses(d, orgId, "all", now)).filter((x) => x.state === "at_risk").slice(0, 20)) {

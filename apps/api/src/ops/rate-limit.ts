@@ -7,6 +7,7 @@ import type { MiddlewareHandler } from "hono";
 import { sql } from "drizzle-orm";
 import { db, schema } from "../db/client";
 import type { AppEnv } from "../env";
+import { loadUser } from "../auth/session";
 
 export interface Limit {
   /** Name of the counter, e.g. "booking-read". */
@@ -49,6 +50,36 @@ export function rateLimit(limit: Limit): MiddlewareHandler<AppEnv> {
     await next();
   };
 }
+
+/**
+ * Signed-in limits for costly work (docs/adr/0069): counted per person AND per company, so one
+ * person can't use up their company's share and one company can't use up what every company shares
+ * (Workers AI's daily allowance, CPU). Not signed in: the route's own check answers 401.
+ */
+export function rateLimitSignedIn(perUser: Limit, perOrg: Limit): MiddlewareHandler<AppEnv> {
+  return async (c, next) => {
+    let res: { ok: boolean; retryAfter: number } = { ok: true, retryAfter: 0 };
+    try {
+      const u = await loadUser(c);
+      if (u) {
+        const [byOrg, byUser] = [await hit(c.env.DB, perOrg, `org:${u.orgId}`), await hit(c.env.DB, perUser, `user:${u.userId}`)];
+        res = !byOrg.ok ? byOrg : byUser;
+        if (!byOrg.ok) c.header("x-roster-limit", "company");
+      }
+    } catch (err) {
+      console.warn("rate limit check failed", err);
+    }
+    if (!res.ok) {
+      c.header("Retry-After", String(res.retryAfter));
+      return c.json({ error: "rate_limited", retryAfter: res.retryAfter }, 429);
+    }
+    await next();
+  };
+}
+
+/** AI features (Ask Roster, explain, summaries, the command bar, help answers): per person and per company, an hour. */
+export const AI_PER_USER: Limit = { bucket: "ai-user", max: 60, windowSeconds: 3600 };
+export const AI_PER_ORG: Limit = { bucket: "ai-org", max: 600, windowSeconds: 3600 };
 
 /** Public Booking Link page: reading slots and booking. */
 export const BOOKING_READ: Limit = { bucket: "booking-read", max: 60, windowSeconds: 600 };

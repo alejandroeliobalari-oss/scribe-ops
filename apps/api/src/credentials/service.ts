@@ -268,8 +268,15 @@ export async function credentialFile(d: DB, u: SessionUser, scribeId: string, ty
   return { r2Key: r.r2Key, fileName: r.fileName ?? "document", contentType: r.contentType ?? "application/octet-stream", sizeBytes: r.sizeBytes ?? 0 };
 }
 
-/** Streams a stored document, never cached, never sniffed. */
-export async function serveFile(env: Bindings, f: { r2Key: string; fileName: string; contentType: string; sizeBytes: number }, inline: boolean): Promise<Response | null> {
+/** True when a stored file's key is under this company's prefix (`<orgId>/...`, docs/adr/0069). */
+export const fileOfOrg = (r2Key: string, orgId: string): boolean => !!orgId && r2Key.startsWith(`${orgId}/`) && !r2Key.includes("..");
+
+/**
+ * Streams a stored document, never cached, never sniffed. Every key starts with the company's id;
+ * a key of another company is never served, whatever row pointed at it (docs/adr/0069).
+ */
+export async function serveFile(env: Bindings, orgId: string, f: { r2Key: string; fileName: string; contentType: string; sizeBytes: number }, inline: boolean): Promise<Response | null> {
+  if (!fileOfOrg(f.r2Key, orgId)) return null;
   const obj = await env.DOCS?.get(f.r2Key);
   if (!obj) return null;
   return new Response(obj.body, {

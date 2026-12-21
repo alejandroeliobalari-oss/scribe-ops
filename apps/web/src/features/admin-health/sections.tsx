@@ -189,6 +189,7 @@ export function JobsSection() {
                   <span className="text-muted-foreground block text-xs">
                     {every(j.everyMinutes)} · last ran {ago(j.lastFinishedAt)}
                     {j.lastDurationMs != null && ` · took ${j.lastDurationMs < 1000 ? `${j.lastDurationMs} ms` : `${(j.lastDurationMs / 1000).toFixed(1)} s`}`}
+                    {j.orgsTotal != null && j.orgsTotal > 1 && ` · ${j.lastOrgCount === j.orgsTotal ? `all ${j.orgsTotal} companies` : `${j.lastOrgCount} of ${j.orgsTotal} companies, the rest take turns`}`}
                   </span>
                   {!j.lastOk && j.lastError && <span className="text-destructive block text-xs break-words">{j.lastError}</span>}
                 </span>

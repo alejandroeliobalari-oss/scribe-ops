@@ -15,6 +15,7 @@ import { notify } from "../notifications/notify";
 import { published } from "../shifts/published";
 import { weekRange } from "../notifications/preview";
 import { exitSurveyCandidates, getPortalSettings } from "./service";
+import { orgRowsForRun } from "../ops/org-batch";
 
 /** Emails per org per run; the rest go out the next hour (Workers cap outgoing requests). */
 export const WEEKLY_EMAILS_PER_RUN = 20;
@@ -130,7 +131,7 @@ export async function runPortalNudges(env: Bindings, now = new Date()): Promise<
   const d = db(env.DB);
   const p = zonedParts(now, ORG_TIMEZONE);
   if (Number(p.time.slice(0, 2)) < NUDGE_HOUR) return;
-  const orgs = await d.select({ id: schema.orgs.id }).from(schema.orgs);
+  const orgs = await orgRowsForRun(env, "portal-nudges");
   for (const org of orgs) {
     const settings = await getPortalSettings(d, org.id);
     if (settings.pulseOn && Number(p.date.slice(8, 10)) <= 3) {

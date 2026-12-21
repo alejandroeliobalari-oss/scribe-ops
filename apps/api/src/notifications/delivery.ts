@@ -12,6 +12,7 @@ import type { Bindings } from "../env";
 import { GoogleApiError, GoogleNotConnectedError, getGoogleConnection, googleFetch } from "../google/token";
 import { emitLive } from "../live/hub";
 import { notify, SENIOR_MANAGERS } from "./notify";
+import { orgRowsForRun } from "../ops/org-batch";
 
 const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
 /** Bounce messages read per org per run (each is one Gmail request). */
@@ -28,7 +29,7 @@ interface GmailMeta {
 export async function checkBounces(env: Bindings, now = new Date()): Promise<number> {
   const d = db(env.DB);
   let found = 0;
-  const orgs = await d.select({ id: schema.orgs.id }).from(schema.orgs);
+  const orgs = await orgRowsForRun(env, "bounces");
   for (const org of orgs) {
     const conn = await getGoogleConnection(env, org.id);
     if (!conn?.scopes.includes("https://www.googleapis.com/auth/gmail.readonly")) continue;
