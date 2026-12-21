@@ -9,7 +9,7 @@
  */
 import type { Context, MiddlewareHandler } from "hono";
 import { eq } from "drizzle-orm";
-import type { CompanyBrand, CompanyStatus } from "@scribe-ops/shared";
+import { trimChar, type CompanyBrand, type CompanyStatus } from "@scribe-ops/shared";
 import { db, schema } from "../db/client";
 import type { AppEnv, Bindings } from "../env";
 
@@ -33,7 +33,7 @@ const ROOT_PREFIXES = new Set(["www", "auth"]);
 
 /** The configured domain, lowercased, or null in single-address mode. */
 export function rosterDomain(env: Pick<Bindings, "ROSTER_DOMAIN">): string | null {
-  const d = env.ROSTER_DOMAIN?.trim().toLowerCase().replace(/^\.+|\.+$/g, "");
+  const d = trimChar(env.ROSTER_DOMAIN?.trim().toLowerCase() ?? "", ".");
   return d ? d : null;
 }
 

@@ -33,17 +33,24 @@ export const SLUG_PROBLEM_TEXT: Record<SlugProblem, string> = {
   reserved: "That address is kept for Roster. Pick another.",
 };
 
+/** Drops `ch` from both ends of `s`, in one pass (no regex, so long runs stay fast). */
+export function trimChar(s: string, ch: string): string {
+  let a = 0;
+  let b = s.length;
+  while (a < b && s[a] === ch) a++;
+  while (b > a && s[b - 1] === ch) b--;
+  return s.slice(a, b);
+}
+
 /** A first guess at an address from a company name: "St. Mary's Scribes" → "st-marys-scribes". */
 export function slugFromName(name: string): string {
-  const s = name
+  const dashed = name
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/['’]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, SLUG_MAX)
-    .replace(/-+$/g, "");
+    .replace(/[^a-z0-9]+/g, "-");
+  const s = trimChar(trimChar(dashed, "-").slice(0, SLUG_MAX), "-");
   return s.length >= SLUG_MIN ? s : `${s || "team"}-roster`.slice(0, SLUG_MAX);
 }
 
