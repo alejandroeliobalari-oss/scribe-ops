@@ -32,6 +32,10 @@ test("formats a message, saves it for later, and keeps a draft across devices @p
   await box.pressSequentially("- Tuesday");
   await box.press("Shift+Enter");
   await expect(box).toHaveValue(`**Need** cover ${tag}\n- Tuesday\n- `);
+  // The list carry-on also puts the caret back on the next frame. Typing before that frame lands
+  // the caret back before the first letter ("- ridayF"), so wait for it to sit at the end.
+  const end = `**Need** cover ${tag}\n- Tuesday\n- `.length;
+  await expect.poll(() => box.evaluate((el: HTMLTextAreaElement) => [el.selectionStart, el.selectionEnd])).toEqual([end, end]);
   await box.pressSequentially("Friday");
   await shot(page, "chat-format-composer");
   await page.getByRole("button", { name: "Send" }).click();
@@ -45,8 +49,11 @@ test("formats a message, saves it for later, and keeps a draft across devices @p
     await msg.getByRole("button", { name: "Message options" }).click();
     await page.getByRole("menuitem", { name: "Save for later" }).click();
   } else {
-    await msg.hover();
-    await expect(msg.getByRole("toolbar", { name: "Message options" })).toHaveCSS("opacity", "1");
+    // The list can still be settling (the sent copy, live updates) when the pointer arrives; hover again until the toolbar shows.
+    await expect(async () => {
+      await msg.hover();
+      await expect(msg.getByRole("toolbar", { name: "Message options" })).toHaveCSS("opacity", "1", { timeout: 1000 });
+    }).toPass();
     await shot(page, "chat-hover-toolbar");
     await msg.getByRole("toolbar", { name: "Message options" }).getByRole("button", { name: "Save for later" }).click();
   }
