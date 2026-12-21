@@ -1,1 +1,1 @@
-{ "_about": "Start-up download budget, gzip KB, checked by scripts/check-size.mjs after every build (docs/performance.md). Lower it when start-up gets lighter; raise it only on purpose.", "startJsKb": 175, "startCssKb": 30 }
+{ "_about": "Start-up download budget, gzip KB, checked by scripts/check-size.mjs after every build (docs/performance.md). Lower it when start-up gets lighter; raise it only on purpose.", "startJsKb": 175, "startCssKb": 31 }

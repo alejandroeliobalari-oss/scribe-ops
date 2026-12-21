@@ -2,6 +2,8 @@ import { expect, test } from "@playwright/test";
 import { ADMIN, expectAccessible, signIn } from "./helpers";
 
 test("Settings has no Features page, keeps its own switches, and pages are accessible", async ({ page }) => {
+  // Seven pages, each loaded to network idle and checked with axe: near 30 s on CI runners.
+  test.slow();
   await signIn(page, ADMIN);
   await page.goto("/settings");
   await expect(page.getByText("Your devices", { exact: true })).toBeVisible();
