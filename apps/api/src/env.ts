@@ -25,6 +25,8 @@ export interface Bindings {
   /** Base64 32-byte key that encrypts stored Google refresh tokens (secret). */
   TOKEN_ENCRYPTION_KEY?: string;
   DEV_LOGIN?: string;
+  /** How many companies one run of a per-company job may take (ops/org-batch.ts, docs/adr/0069). Default 25. */
+  JOB_ORGS_PER_RUN?: string;
   /** "1" turns on the user type switcher (View as, docs/adr/0021). Local and staging only, never live. */
   USER_SWITCHER?: string;
   // Notifications and messaging (workstream 6). All secrets; each feature stays off without them.

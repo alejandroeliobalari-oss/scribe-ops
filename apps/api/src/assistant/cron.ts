@@ -12,6 +12,7 @@ import type { AiRunner } from "./extract";
 import { runAutoCloseTasks } from "./auto-close";
 import { runAutomationRules } from "../automation/rules";
 import { runTaskRules } from "../task-rules/engine";
+import { orgRowsForRun } from "../ops/org-batch";
 
 export const ASSISTANT_CRON = "*/5 * * * *";
 
@@ -22,7 +23,7 @@ export function isLdaSendWindow(now: Date): boolean {
 }
 
 export async function runAssistantCron(env: Bindings, now = new Date()): Promise<void> {
-  const orgs = await db(env.DB).select({ id: schema.orgs.id }).from(schema.orgs);
+  const orgs = await orgRowsForRun(env, "assistant");
   for (const { id: orgId } of orgs) {
     try {
       await expireStaleSuggestions(env, orgId, now);

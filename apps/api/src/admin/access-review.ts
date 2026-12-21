@@ -11,6 +11,7 @@ import { clearManagerNodes } from "../structure/service";
 import { db, newId, schema, type DB } from "../db/client";
 import type { Bindings, SessionUser } from "../env";
 import { notify } from "../notifications/notify";
+import { orgRowsForRun } from "../ops/org-batch";
 
 const { users, managerDivisions: md, divisions, sessions, accessReviews: ar, accessReviewItems: ari } = schema;
 
@@ -141,7 +142,7 @@ export async function remindAccessReview(env: Bindings, now = new Date()): Promi
   if (day !== 1 && day !== 30) return 0;
   const d = db(env.DB);
   const quarter = quarterOf(now);
-  const orgs = await d.select({ id: schema.orgs.id }).from(schema.orgs).limit(20);
+  const orgs = await orgRowsForRun(env, "access-review");
   let sent = 0;
   for (const { id: orgId } of orgs) {
     const review = await reviewFor(d, orgId, quarter);

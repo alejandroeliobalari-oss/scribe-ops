@@ -31,6 +31,7 @@ import { approvalActions } from "../notifications/actions";
 import { emitLive } from "../live/hub";
 import { published } from "../shifts/published";
 import type { Bindings } from "../env";
+import { orgRowsForRun } from "../ops/org-batch";
 
 const { shifts, providers, sites, scribes, timeCardCorrections: tcc } = schema;
 type CorrectionInput = { shiftId: string; clockIn: string; clockOut: string; breakMinutes: number; reason: TimeCardReason; note?: string };
@@ -317,7 +318,7 @@ export async function runTimeCardReminders(env: Bindings, now = new Date()): Pro
   const today = dateIn(now);
   const hour = Number(dateFormat("en-US", { timeZone: ORG_TIMEZONE, hour: "2-digit", hourCycle: "h23" }).format(now));
   let sent = 0;
-  const orgs = await d.select({ id: schema.orgs.id }).from(schema.orgs);
+  const orgs = await orgRowsForRun(env, "time-card-reminders");
   for (const org of orgs) {
     const rules = await getTimeOffRules(d, org.id);
     const period = periodFor(today, rules);

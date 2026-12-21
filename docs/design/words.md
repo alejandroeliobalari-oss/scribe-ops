@@ -102,3 +102,12 @@ The setting itself is called **Fill mode**.
 ## Help entries
 
 Every admin page has a How this works entry in `features/help/help-content.ts`. Its summary is one or two sentences on what the page is for, written to the person signed in. Points are the questions people ask, answered in one or two sentences.
+
+## The company's words
+
+Each company names the people it schedules, its places and the people they work with in Settings > Words (docs/adr/0066). The Client and Division levels take their names from Settings > Structure, and the built-in manager roles from Settings > Roles. ScribeAmerica's words are the default.
+
+- **In the web app, read them with `useWords()`** (`lib/words.ts`): `w.Workers` in a title, `w.workers` mid-sentence, `w.role(role)` for a role label. Never write "Scribes", "Sites", "Providers", "Clients" or a built-in role name by hand in a menu, page title or role label.
+- **Menu names come from `withWords()`** in `routes/nav.ts`. Ids and addresses never change ("/scribes" stays "/scribes").
+- **Moved so far:** the menu, the directory page titles and descriptions, the Add button on the worker list, search result groups, keyboard shortcut names, role labels in the shell and account menu, the portal's name and its directory tab, and "who does it" on training steps. Longer sentences inside pages, emails and notifications still say "scribe"; move them as you touch them.
+- **Write words as they read mid-sentence** ("medical assistant"); `cap()` makes the title form. Acronyms keep their capitals.

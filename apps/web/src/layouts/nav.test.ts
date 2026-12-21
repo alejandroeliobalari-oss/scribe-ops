@@ -103,3 +103,29 @@ describe("command bar", () => {
     expect(looksLikeQuestion("Sam Rivera")).toBe(false);
   });
 });
+
+describe("menu words (docs/adr/0066)", () => {
+  it("names directory pages with the company's words, keeping ids and addresses", async () => {
+    const { kitWords, PERMISSIONS } = await import("@scribe-ops/shared");
+    const { groups } = navFor([...PERMISSIONS], {}, kitWords("medical_assistants"));
+    const pages = navPages(groups);
+    const byId = (id: string) => pages.find((p) => p.id === id)!;
+    expect(byId("scribes")).toMatchObject({ label: "Medical assistants", to: "/scribes" });
+    expect(byId("sites").label).toBe("Clinics");
+    expect(byId("scribe-portal").label).toBe("Medical assistant portal");
+    expect(navFor([...PERMISSIONS], {}).groups.flatMap((g) => g.items).find((i) => i.id === "scribes")!.label).toBe("Scribes");
+  });
+});
+
+describe("companies without clients (docs/adr/0070)", () => {
+  it("drops the Clients page and lets Organization lead under its own name", () => {
+    const pages = (noClients: boolean) => navPages(navFor(["schedule", "edit_directory", "settings", "team"], {}, undefined, noClients).groups);
+    expect(pages(false).map((i) => i.id)).toContain("clients");
+    const without = navFor(["schedule", "edit_directory", "settings", "team"], {}, undefined, true).groups.flatMap((g) => g.items);
+    expect(navPages([{ items: without }]).map((i) => i.id)).not.toContain("clients");
+    const org = without.find((i) => i.id === "organization")!;
+    expect(org.label).toBe("Organization");
+    expect(org.menuLabel).toBeUndefined();
+    expect(pages(true).length).toBe(pages(false).length - 1);
+  });
+});

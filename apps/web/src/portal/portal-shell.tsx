@@ -32,6 +32,7 @@ import { PortalTour } from "./tour";
 import { FeedbackDialog } from "./feedback";
 import { NextStepPrompts } from "./prompts";
 import { reportInstalled } from "@/features/onboarding/api";
+import { useWords } from "@/lib/words";
 
 interface Tab {
   to: string;
@@ -84,6 +85,7 @@ export const portalPageId = (pathname: string) => pathname.split("/")[1] || "sch
 
 export function PortalShell() {
   const me = useMe();
+  const w = useWords();
   usePageViews("portal", portalPageId);
   const signOut = useSignOut();
   const online = useOnline();
@@ -197,6 +199,9 @@ export function PortalShell() {
       </header>
       <main
         id="main"
+        // The page switch (Chat | Scribes, Time off | Time card) names the page on phones, so the page's own
+        // h1 is for screen readers only there, as under the admin top bar (index.css).
+        data-title-in-header={sub ? "" : undefined}
         className={cn(
           "mx-auto w-full flex-1 p-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:pb-[calc(2rem+env(safe-area-inset-bottom))]",
           wide ? "max-w-form lg:max-w-page" : "max-w-form",
@@ -220,7 +225,7 @@ export function PortalShell() {
                   )
                 }
               >
-                {s.label}
+                {s.to === "/scribes" ? w.Workers : s.label}
               </NavLink>
             ))}
           </nav>

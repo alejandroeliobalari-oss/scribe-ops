@@ -131,7 +131,7 @@ function ChiefForm({ initialScribeId, onDone, onCancel }: { initialScribeId?: st
           )}
         </fieldset>
         <fieldset className="grid gap-inner">
-          <legend className="mb-1 text-sm font-medium">Starter kit</legend>
+          <legend className="mb-1 text-sm font-medium">Set them up with</legend>
           <label className="flex min-h-9 cursor-pointer items-center gap-stack text-sm">
             <Checkbox checked={starterViews} onChange={(e) => setStarterViews(e.target.checked)} />
             <span>Saved Calendar views: today's day view and a week view per Site</span>

@@ -11,6 +11,7 @@ import { db, newId, schema, type DB } from "../db/client";
 import type { Bindings } from "../env";
 import { notify } from "../notifications/notify";
 import { getTunables } from "../tunables/service";
+import { orgRowsForRun } from "../ops/org-batch";
 
 const { shifts, trainingShifts, scribes, scribeDivisions, managerDivisions, users, scribeCheckIns, tasks, scribeNotes } = schema;
 /** Only Scribes whose first solo Shift is this recent can still have a check-in due (day 90 plus the grace week). */
@@ -63,7 +64,7 @@ export async function runCheckIns(env: Bindings, now = new Date()): Promise<numb
   const d = db(env.DB);
   const today = orgToday(now);
   let made = 0;
-  for (const { id: orgId } of await d.select({ id: schema.orgs.id }).from(schema.orgs)) {
+  for (const { id: orgId } of await orgRowsForRun(env, "check-ins")) {
     const firsts = await firstSoloDates(d, orgId, now);
     if (!firsts.size) continue;
     const grace = (await getTunables(d, orgId))["lead.checkInGraceDays"];

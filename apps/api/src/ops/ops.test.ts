@@ -36,6 +36,8 @@ describe("rate limits", () => {
 describe("error monitoring", () => {
   it("groups the same failure and alerts once per 6 hours", async () => {
     expect(await errorSignature("api GET /x", "shift shf_abc123 missing 42")).toBe(await errorSignature("api GET /x", "shift shf_zzz999 missing 7"));
+    // One company's failures never land on another company's row (docs/adr/0069).
+    expect(await errorSignature("api GET /x", "boom", "org_a")).not.toBe(await errorSignature("api GET /x", "boom", "org_b"));
     const now = new Date("2026-12-17T10:00:00Z");
     await reportError(env, { orgId: "org_a", where: "api GET /x", error: new Error("boom 1\nstack line") }, now);
     await reportError(env, { orgId: "org_a", where: "api GET /x", error: new Error("boom 2") }, new Date(now.getTime() + 60_000));

@@ -39,6 +39,7 @@ import { InputError, accountManagersOf, addPipeline } from "../client-success/se
 import { loadClientDashboard } from "../client-portal/load";
 import { clientPickLists, clientReach } from "./load";
 import { getTunables } from "../tunables/service";
+import { orgRowsForRun } from "../ops/org-batch";
 
 const { clients, users, clientLoginPrefs, clientCoverageAsks, clientSatisfaction, clientMonthlyEmails, clientPipeline, clientConcerns, providers, sites, tasks } = schema;
 
@@ -391,14 +392,15 @@ export async function runClientMonthlyEmails(env: Bindings, now = new Date()): P
   const month = previousMonth(today);
   const d = db(env.DB);
   let made = 0;
-  for (const { id: orgId } of await d.select({ id: schema.orgs.id }).from(schema.orgs)) {
+  for (const { id: orgId } of await orgRowsForRun(env, "client-monthly-emails")) {
     // The day comes from Settings > Clients (default the 2nd).
     if (Number(today.slice(8, 10)) !== (await getTunables(d, orgId))["client.monthlyEmailDay"]) continue;
     const withLogins = await d
       .selectDistinct({ id: clients.id, name: clients.name, auto: clients.monthlyEmailAuto })
       .from(clients)
       .innerJoin(users, and(eq(users.clientId, clients.id), eq(users.role, "client"), isNull(users.removedAt)))
-      .where(eq(clients.orgId, orgId));
+      // "Our own" locations get no client emails (docs/adr/0070).
+      .where(and(eq(clients.orgId, orgId), eq(clients.internal, false)));
     const done = new Set(
       (withLogins.length ? await d.select({ clientId: clientMonthlyEmails.clientId }).from(clientMonthlyEmails).where(and(eq(clientMonthlyEmails.orgId, orgId), eq(clientMonthlyEmails.month, month), inArray(clientMonthlyEmails.clientId, withLogins.map((c) => c.id).slice(0, 90)))) : []).map((r) => r.clientId),
     );

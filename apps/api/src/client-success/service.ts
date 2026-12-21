@@ -29,6 +29,7 @@ import { addDays, daysBetween, dateIn } from "../assistant/util";
 import { notify } from "../notifications/notify";
 import { managerClientScopes, loadWall } from "../clients/wall";
 import { getTunables } from "../tunables/service";
+import { orgRowsForRun } from "../ops/org-batch";
 
 const { clients, clientConcerns, clientMeetings, clientPipeline, providers, sites, divisions, users, tasks } = schema;
 
@@ -380,7 +381,7 @@ export async function setClientDates(d: DB, orgId: string, clientId: string, inp
 export async function runClientSuccessDaily(env: Bindings, now = new Date()): Promise<void> {
   const d = db(env.DB);
   const today = dateIn(now);
-  for (const { id: orgId } of await d.select({ id: schema.orgs.id }).from(schema.orgs)) {
+  for (const { id: orgId } of await orgRowsForRun(env, "client-success")) {
     const t = await getTunables(d, orgId);
     // Overdue concerns: tell the owner the day it goes overdue, then once a week.
     const overdue = await d
@@ -407,7 +408,7 @@ export async function runClientSuccessDaily(env: Bindings, now = new Date()): Pr
     const dated = await d
       .select({ id: clients.id, name: clients.name, renewalOn: clients.renewalOn, nextReviewOn: clients.nextReviewOn })
       .from(clients)
-      .where(and(eq(clients.orgId, orgId), or(sql`${clients.renewalOn} is not null`, sql`${clients.nextReviewOn} is not null`)));
+      .where(and(eq(clients.orgId, orgId), eq(clients.internal, false), or(sql`${clients.renewalOn} is not null`, sql`${clients.nextReviewOn} is not null`)));
     for (const c of dated) {
       for (const [what, date, label] of [
         ["renewal", c.renewalOn, "contract renewal"],

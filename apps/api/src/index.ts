@@ -48,7 +48,7 @@ import { runAdminHealthHourly } from "./admin/health-cron";
 import { retryFeedbackReports } from "./ease/feedback-board";
 import { adminHealthRoutes } from "./routes/admin-health";
 import { settingsHistoryMiddleware } from "./admin/settings-history";
-import { BOOKING_READ, BOOKING_WRITE, EMAIL_LINK, SIGN_IN, rateLimit } from "./ops/rate-limit";
+import { AI_PER_ORG, AI_PER_USER, BOOKING_READ, BOOKING_WRITE, EMAIL_LINK, SIGN_IN, rateLimit, rateLimitSignedIn } from "./ops/rate-limit";
 import { runNightlyOps } from "./ops/cron";
 import { sameOriginSocket, securityHeaders } from "./ops/security-headers";
 import { kudosRoutes } from "./routes/kudos";
@@ -106,6 +106,7 @@ import { runTaskAgeReminders, runTaskDeadlineReminders } from "./manager-ai/task
 import { runUnusualDaily } from "./manager-ai/unusual";
 import { chiefOpsRoutes, portalChiefOpsRoutes } from "./routes/chief-ops";
 import { tunablesRoutes } from "./routes/tunables";
+import { wordsRoutes } from "./routes/words";
 import { leadershipRoutes } from "./routes/leadership";
 import { runDaySummaryDrafts } from "./leadership/day-summary";
 import { runCheckIns } from "./leadership/check-ins";
@@ -151,6 +152,12 @@ app.post("/auth/pick", rateLimit(SIGN_IN));
 // Provider read-only links and pulse (workstream 7): public, token in the URL.
 app.get("/api/public/*", rateLimit(BOOKING_READ));
 app.post("/api/public/*", rateLimit(BOOKING_WRITE));
+// AI features, counted per person and per company (docs/adr/0069).
+const aiLimit = rateLimitSignedIn(AI_PER_USER, AI_PER_ORG);
+app.get("/api/insights/*", aiLimit);
+app.get("/api/manager-ai/shifts/:id/explain", aiLimit);
+app.get("/api/leadership/packs/:userId", aiLimit);
+for (const path of ["/api/insights/*", "/api/admin-tools/command", "/api/assistant/inbox/run", "/api/task-rules/test", "/api/help/ask", "/api/whatsapp/tasks", "/api/whatsapp/tasks/:id/reply", "/api/whatsapp/translate", "/api/manager-ai/ask", "/api/leadership/providers/:id/preference-summary"]) app.post(path, aiLimit);
 app.route("/auth", authRoutes);
 /** WhatsApp Business number webhook (public, signed by Meta; off until configured). */
 app.route("/webhooks/whatsapp", whatsappWebhook);
@@ -280,6 +287,8 @@ const api = new Hono<AppEnv>()
   // Chief daily operations (round-three ideas WS6, docs/adr/0047)
   .route("/chief-ops", chiefOpsRoutes)
   .route("/tunables", tunablesRoutes)
+  // Words and starter kits, readiness WS6 (docs/adr/0066).
+  .route("/words", wordsRoutes)
   // Senior Chief and leadership tools, round-three ideas WS7 (docs/adr/0048).
   .route("/leadership", leadershipRoutes)
   // Notifications and follow-up, ideas round three WS3 (docs/adr/0044).

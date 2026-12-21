@@ -79,7 +79,7 @@ export const ShiftRulesInput = z
 export const SaveShiftRulesInput = z.object({ rules: ShiftRulesInput });
 
 /** Two rules that check the same thing for the same Shifts (the mode aside) are duplicates. */
-function ruleKey(r: ShiftRule): string {
+export function ruleKey(r: ShiftRule): string {
   const scope = r.scope.kind === "all" ? "all" : r.scope.kind === "node" ? `node:${r.scope.nodeId}` : `site:${r.scope.siteId}`;
   return `${r.kind}|${r.requirementTypeId ?? ""}|${r.trainingPathId ?? ""}|${scope}`;
 }

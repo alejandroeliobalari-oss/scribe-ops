@@ -12,6 +12,7 @@ import type { Bindings } from "../env";
 import { notify } from "../notifications/notify";
 import { getChiefOpsSettings } from "../chief-ops/settings";
 import { chiefsWithDivisions } from "./numbers";
+import { orgRowsForRun } from "../ops/org-batch";
 
 const { callOuts, shifts, providers, sites, scribes, shiftCheckOuts, clientConcerns, clients, divisions, daySummaries, users } = schema;
 const HOUR = 3_600_000;
@@ -157,7 +158,7 @@ export async function runDaySummaryDrafts(env: Bindings, now = new Date()): Prom
   const d = db(env.DB);
   const today = orgToday(now);
   let made = 0;
-  for (const { id: orgId } of await d.select({ id: schema.orgs.id }).from(schema.orgs)) {
+  for (const { id: orgId } of await orgRowsForRun(env, "day-summaries")) {
     const s = await getChiefOpsSettings(d, orgId);
     if (!s.officeDays.includes(weekdayOf(today)) || orgHour(now) !== Number(s.officeEnd.slice(0, 2))) continue;
     for (const chief of await chiefsWithDivisions(d, orgId)) {

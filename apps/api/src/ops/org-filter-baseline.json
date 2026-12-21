@@ -1,0 +1,417 @@
+{
+  "admin/access-review.ts": {
+    "accessReviews": 1,
+    "users": 1
+  },
+  "admin/handover.ts": {
+    "automationRules": 1,
+    "delegations": 3,
+    "tasks": 1
+  },
+  "admin/restore.ts": {
+    "deletedRecords": 2,
+    "divisions": 1,
+    "providers": 1,
+    "scribes": 1,
+    "shifts": 1,
+    "tasks": 1
+  },
+  "admin/settings-history.ts": {
+    "settingsChanges": 1
+  },
+  "assistant/apply.ts": {
+    "scribes": 1,
+    "weeklyPatterns": 1
+  },
+  "assistant/auto-close.ts": {
+    "tasks": 1
+  },
+  "assistant/inbox.ts": {
+    "shifts": 2
+  },
+  "attendance/overtime.ts": {
+    "shifts": 1,
+    "users": 1
+  },
+  "attendance/people.ts": {
+    "scribes": 1,
+    "users": 1
+  },
+  "attendance/providers.ts": {
+    "providerPulses": 4,
+    "providers": 1
+  },
+  "attendance/service.ts": {
+    "attendanceRecords": 5
+  },
+  "attendance/training.ts": {
+    "scribes": 1
+  },
+  "auth/routes.ts": {
+    "scribes": 1,
+    "users": 4
+  },
+  "auth/session.ts": {
+    "delegations": 1,
+    "scribes": 2
+  },
+  "automation/rules.ts": {
+    "automationRules": 1
+  },
+  "chat/personal.ts": {
+    "chatDrafts": 1,
+    "chatSaved": 2
+  },
+  "chat/service.ts": {
+    "chatChannels": 6,
+    "chatMessages": 1,
+    "divisions": 1,
+    "users": 2
+  },
+  "chat/threads.ts": {
+    "chatChannels": 1,
+    "chatMessages": 3,
+    "notifications": 1
+  },
+  "chief-ops/on-call.ts": {
+    "divisions": 1,
+    "notificationPrefs": 1
+  },
+  "client-reports/service.ts": {
+    "liveSheetReports": 3,
+    "scribeIntros": 1
+  },
+  "client-success/service.ts": {
+    "clientConcerns": 1,
+    "clientPipeline": 1,
+    "clients": 1
+  },
+  "client-tools/service.ts": {
+    "clientLoginPrefs": 2,
+    "clientMonthlyEmails": 3,
+    "clientSatisfaction": 1,
+    "clients": 1
+  },
+  "clients/wall.ts": {
+    "managerNodes": 1
+  },
+  "coverage/call-out.ts": {
+    "callOuts": 5,
+    "scribes": 1
+  },
+  "coverage/drafts.ts": {
+    "coverageDrafts": 3,
+    "shiftRequests": 1
+  },
+  "coverage/pickup-rules.ts": {
+    "claimLog": 1,
+    "providerScribePrefs": 1
+  },
+  "coverage/swaps.ts": {
+    "scribes": 1,
+    "shiftSwaps": 1,
+    "shifts": 1
+  },
+  "credentials/service.ts": {
+    "credentialSubmissions": 3,
+    "requirementTypes": 1,
+    "scribeRequirements": 1,
+    "scribes": 1
+  },
+  "ease/feedback-board.ts": {
+    "problemReports": 4
+  },
+  "ease/peek.ts": {
+    "providers": 1
+  },
+  "email/outbox.ts": {
+    "emailOutbox": 5
+  },
+  "email/rules.ts": {
+    "emailRuleQueue": 2
+  },
+  "follow-up/digest.ts": {
+    "notificationPrefs": 1
+  },
+  "follow-up/seen.ts": {
+    "dropRequests": 1,
+    "pageSeen": 1,
+    "shiftRequests": 1,
+    "shifts": 1,
+    "tasks": 1,
+    "timeCardCorrections": 1,
+    "weeklyPatterns": 1
+  },
+  "follow-up/snoozes.ts": {
+    "snoozes": 2
+  },
+  "follow-up/usage.ts": {
+    "pageViews": 3
+  },
+  "import/plan.ts": {
+    "scribes": 2
+  },
+  "leadership/board.ts": {
+    "providerBackups": 1
+  },
+  "leadership/check-ins.ts": {
+    "scribeCheckIns": 1,
+    "scribes": 1,
+    "tasks": 1
+  },
+  "leadership/day-summary.ts": {
+    "daySummaries": 2
+  },
+  "leadership/goals.ts": {
+    "divisionGoals": 1
+  },
+  "leadership/preferences.ts": {
+    "preferenceSummaries": 1
+  },
+  "manager-ai/ask.ts": {
+    "shifts": 3
+  },
+  "manager-ai/today.ts": {
+    "shifts": 1
+  },
+  "notifications/channels.ts": {
+    "notificationQueue": 4,
+    "notifications": 1,
+    "pushSubscriptions": 2
+  },
+  "notifications/cron.ts": {
+    "announcementReminders": 2
+  },
+  "notifications/segments.ts": {
+    "scribes": 4
+  },
+  "notifications/settings.ts": {
+    "notificationPrefs": 1
+  },
+  "notifications/subscribers.ts": {
+    "scribes": 2
+  },
+  "onboarding/service.ts": {
+    "divisions": 1,
+    "onboardingRuns": 1,
+    "pushSubscriptions": 1,
+    "savedViews": 1,
+    "scribes": 6,
+    "shifts": 1,
+    "users": 2
+  },
+  "ops/errors.ts": {
+    "opsErrors": 1
+  },
+  "ops/usage.ts": {
+    "usageDaily": 2
+  },
+  "portal/extras.ts": {
+    "recurringUnavailability": 1
+  },
+  "provider-portal/service.ts": {
+    "providerLogins": 3,
+    "providerRequests": 1,
+    "providers": 1,
+    "scribes": 1,
+    "users": 3
+  },
+  "routes/activity.ts": {
+    "activityLog": 1
+  },
+  "routes/admin-tools.ts": {
+    "delegations": 1
+  },
+  "routes/assistant.ts": {
+    "suggestions": 1
+  },
+  "routes/attendance.ts": {
+    "overtimeApprovals": 1,
+    "shifts": 1
+  },
+  "routes/booking.ts": {
+    "introMeetings": 5
+  },
+  "routes/chat.ts": {
+    "chatChannels": 2,
+    "chatMessages": 3
+  },
+  "routes/client-portal.ts": {
+    "scribes": 1,
+    "users": 2
+  },
+  "routes/client-reports.ts": {
+    "savedReports": 2
+  },
+  "routes/coverage-portal.ts": {
+    "shiftSwaps": 2,
+    "standby": 2
+  },
+  "routes/coverage.ts": {
+    "providerScribePrefs": 1,
+    "shiftSwaps": 1
+  },
+  "routes/directory.ts": {
+    "providers": 1,
+    "scribes": 3
+  },
+  "routes/ease.ts": {
+    "problemReports": 2
+  },
+  "routes/email.ts": {
+    "emailRules": 2,
+    "emailTemplates": 1
+  },
+  "routes/leadership.ts": {
+    "checkInTopics": 1,
+    "providers": 1
+  },
+  "routes/messages.ts": {
+    "announcementReminders": 1
+  },
+  "routes/notifications.ts": {
+    "notifications": 5,
+    "pushSubscriptions": 1
+  },
+  "routes/onboarding.ts": {
+    "scribes": 1
+  },
+  "routes/open-shifts.ts": {
+    "dropRequests": 2,
+    "shiftRequests": 4,
+    "shifts": 1
+  },
+  "routes/people.ts": {
+    "scribeNotes": 1,
+    "scribes": 3
+  },
+  "routes/portal-round3.ts": {
+    "kudos": 1
+  },
+  "routes/portal.ts": {
+    "shiftRequests": 2
+  },
+  "routes/provider-tools.ts": {
+    "providers": 1
+  },
+  "routes/scribe-portal.ts": {
+    "handoffNotes": 1
+  },
+  "routes/security.ts": {
+    "activityLog": 1,
+    "opsErrors": 1
+  },
+  "routes/shifts.ts": {
+    "sites": 1
+  },
+  "routes/talent.ts": {
+    "chartAudits": 1,
+    "coachingGoals": 2,
+    "scribes": 1
+  },
+  "routes/task-rules.ts": {
+    "shifts": 1,
+    "taskRules": 4
+  },
+  "routes/tasks.ts": {
+    "chatMessages": 1,
+    "mentions": 1,
+    "providers": 1,
+    "scribes": 1,
+    "shifts": 1,
+    "users": 1
+  },
+  "routes/team.ts": {
+    "divisions": 1,
+    "scribes": 1,
+    "users": 3
+  },
+  "scribe-portal/service.ts": {
+    "exitSurveys": 2,
+    "handoffNotes": 1
+  },
+  "scribe-profiles/service.ts": {
+    "divisions": 1,
+    "notificationPrefs": 1,
+    "scribeChangeRequests": 2,
+    "scribes": 2,
+    "users": 1
+  },
+  "sheets/service.ts": {
+    "scribes": 1,
+    "sheetSources": 1,
+    "sheetTabReadings": 3
+  },
+  "shift-rules/service.ts": {
+    "shiftRuleVersions": 2
+  },
+  "shift-tools/emergency.ts": {
+    "providers": 2,
+    "scribes": 1
+  },
+  "shift-tools/late.ts": {
+    "lateNotices": 1
+  },
+  "shift-tools/pickup.ts": {
+    "shiftRequests": 2
+  },
+  "shift-tools/sms-reply.ts": {
+    "smsOffers": 1
+  },
+  "shift-tools/waitlist.ts": {
+    "pickupWaitlist": 3
+  },
+  "shifts/generate.ts": {
+    "providers": 1,
+    "sites": 1
+  },
+  "shifts/publishing.ts": {
+    "shifts": 1
+  },
+  "shifts/service.ts": {
+    "shifts": 1
+  },
+  "structure/service.ts": {
+    "clients": 1,
+    "divisions": 1,
+    "orgLevels": 2
+  },
+  "talent/service.ts": {
+    "providerScribeRatings": 1,
+    "providers": 1,
+    "scribes": 2
+  },
+  "task-rules/chat.ts": {
+    "chatMessages": 1,
+    "mentions": 1
+  },
+  "task-rules/engine.ts": {
+    "scribes": 1,
+    "shifts": 1,
+    "taskRules": 1
+  },
+  "task-rules/inbox.ts": {
+    "ruleInboxes": 4
+  },
+  "time-cards/service.ts": {
+    "timeCardCorrections": 1
+  },
+  "time-off/service.ts": {
+    "scribes": 1,
+    "shiftRequests": 1,
+    "shifts": 5,
+    "timeOffRequests": 2
+  },
+  "training-steps/service.ts": {
+    "firstWeekChecklists": 2,
+    "trainingPathVersions": 10,
+    "trainingPaths": 3
+  },
+  "whatsapp/assist.ts": {
+    "scribes": 1,
+    "shifts": 1
+  },
+  "whatsapp/business.ts": {
+    "whatsappInbound": 1
+  }
+}

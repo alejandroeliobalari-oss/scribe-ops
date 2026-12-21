@@ -215,6 +215,8 @@ export const DropRequest = z.object({
 });
 export type DropRequest = z.infer<typeof DropRequest>;
 
+const WordShape = z.object({ one: z.string(), many: z.string() });
+
 export const Me = z.object({
   userId: id,
   orgId: id,
@@ -246,6 +248,26 @@ export const Me = z.object({
   client: z.object({ id, name: z.string() }).optional(),
   /** Provider logins (docs/adr/0051): the Providers they are linked to. */
   providers: z.array(z.object({ id, name: z.string() })).optional(),
+  /**
+   * The company's words (docs/adr/0066): worker, place, provider, level and built-in role names.
+   * Absent when they are Roster's defaults (words.ts MEDICAL_SCRIBE_WORDS); read with resolveWords().
+   */
+  words: z
+    .object({
+      kit: z.enum(["medical_scribes", "medical_assistants"]).nullable(),
+      worker: WordShape,
+      place: WordShape,
+      provider: WordShape,
+      client: WordShape,
+      division: WordShape,
+      roles: z.object({ account_manager: z.string(), senior_chief: z.string(), chief_scribe: z.string() }),
+    })
+    .optional(),
+  /**
+   * True when the company has no Client level (docs/adr/0070): it staffs only its own locations,
+   * so client pages, client logins and client reports are hidden. Absent for a clients company.
+   */
+  noClients: z.literal(true).optional(),
   /** Their company (docs/adr/0067): name, address and logo, shown in the app's header. */
   company: z.object({ id, name: z.string(), slug: z.string().nullable(), logoUrl: z.string().nullable(), brandColor: z.string().nullable() }).optional(),
 });

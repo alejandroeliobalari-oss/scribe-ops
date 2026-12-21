@@ -13,16 +13,20 @@
  * tables some other way (an import, a test) get their Nodes on the next call, so the two never
  * drift apart. Every write here runs ensure, changes the tree, then syncs.
  */
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import {
   DEFAULT_LEVELS,
+  OUR_OWN_NAME,
   ancestorAt,
   anchorLevel,
   buildTree,
   orderProblem,
   parentProblem,
   reachAt,
+  removeClientLevelProblem,
   seesAllDivisions,
+  type ClientLevelImpact,
+  type ClientMode,
   type LevelInput,
   type LevelPatch,
   type StructureLevel,
@@ -273,13 +277,14 @@ export async function addNode(d: DB, orgId: string, input: { levelId: string; pa
   return nodeId;
 }
 
-export async function patchNode(d: DB, orgId: string, id: string, input: { name?: string; parentId?: string | null }): Promise<void> {
+export async function patchNode(d: DB, orgId: string, id: string, input: { name?: string; parentId?: string | null; ourOwn?: boolean }): Promise<void> {
   const s = await ensureStructure(d, orgId);
   const n = nodeOrThrow(s, id);
   if (input.parentId !== undefined) {
     const problem = parentProblem(s.tree, n, input.parentId);
     if (problem) throw new StructureError(problem);
   }
+  if (input.ourOwn !== undefined) await setOurOwn(d, orgId, s, id, input.ourOwn);
   await d
     .update(orgNodes)
     .set({ ...(input.name ? { name: input.name } : {}), ...(input.parentId !== undefined ? { parentId: input.parentId } : {}) })
@@ -386,5 +391,150 @@ export async function addManagerNodes(d: DB, orgId: string, userId: string, node
   const s = await ensureStructure(d, orgId);
   const ok = nodeIds.filter((id) => s.tree.nodes.has(id));
   if (ok.length) await inChunks(ok, (part) => d.insert(managerNodes).values(part.map((nodeId) => ({ userId, nodeId, orgId }))).onConflictDoNothing());
+  await syncDerived(d, orgId);
+}
+
+// ---------------------------------------------------------------------------
+// Companies with or without clients (multi-company M7, docs/adr/0070). The Client level is
+// optional: a company has clients exactly when it has a Client level. It can add the level later
+// (its groups go under an "Our own" client so nobody is walled apart by surprise) or remove it
+// (only when that wouldn't mix real clients' workers together).
+
+/** Whether the company has a Client level: one light query, for /api/me and reports. */
+export async function orgHasClientLevel(d: DB, orgId: string): Promise<boolean> {
+  const levels = await d.select({ id: orgLevels.id, anchor: orgLevels.anchor }).from(orgLevels).where(eq(orgLevels.orgId, orgId));
+  // No Levels yet = the default shape, which has clients.
+  return !levels.length || levels.some((l) => l.anchor === "client");
+}
+
+/** Marks a Client "Our own" or a real client again. An "Our own" client has no client logins. */
+async function setOurOwn(d: DB, orgId: string, s: StructureState, id: string, on: boolean): Promise<void> {
+  const level = s.tree.levelOf.get(id);
+  if (level?.anchor !== "client") throw new StructureError(`Only a ${anchorLevel(s.levels, "client")?.name.toLowerCase() ?? "client"} can be marked Our own.`);
+  if (on) {
+    const logins = await d
+      .select({ id: users.id })
+      .from(users)
+      .where(and(eq(users.orgId, orgId), eq(users.clientId, id), eq(users.role, "client"), isNull(users.removedAt)));
+    if (logins.length) throw new StructureError(`Remove its ${logins.length} client login${logins.length === 1 ? "" : "s"} first: your own locations don't get client logins.`);
+  }
+  await d.update(clients).set({ internal: on }).where(and(eq(clients.id, id), eq(clients.orgId, orgId)));
+}
+
+async function clientRows(d: DB, orgId: string) {
+  return d.select({ id: clients.id, name: clients.name, internal: clients.internal }).from(clients).where(eq(clients.orgId, orgId));
+}
+
+/** What removing the Client level would do, and why it can't happen yet. */
+export async function clientLevelImpact(d: DB, orgId: string, state?: StructureState): Promise<ClientLevelImpact> {
+  const s = state ?? (await ensureStructure(d, orgId));
+  const level = anchorLevel(s.levels, "client");
+  const cl = (await clientRows(d, orgId)).sort((a, b) => a.name.localeCompare(b.name));
+  if (!level) return { hasClientLevel: false, problem: null, clients: [], logins: [], movingUp: 0 };
+  const logins = cl.length
+    ? await d
+        .select({ userId: users.id, name: users.name, email: users.email, clientId: users.clientId })
+        .from(users)
+        .where(and(eq(users.orgId, orgId), eq(users.role, "client"), isNull(users.removedAt), inArray(users.clientId, cl.map((c) => c.id))))
+    : [];
+  const name = new Map(cl.map((c) => [c.id, c.name]));
+  const clientNodes = s.nodes.filter((n) => n.levelId === level.id);
+  return {
+    hasClientLevel: true,
+    problem: removeClientLevelProblem(cl, { one: level.name.toLowerCase(), many: level.plural.toLowerCase() }),
+    clients: cl,
+    logins: logins.map((l) => ({ userId: l.userId, name: l.name, email: l.email, clientName: name.get(l.clientId ?? "") ?? "" })).sort((a, b) => a.name.localeCompare(b.name)),
+    movingUp: clientNodes.reduce((n, c) => n + (s.tree.children.get(c.id)?.length ?? 0), 0),
+  };
+}
+
+/**
+ * Stops using clients: the Client level goes, with its clients (whatever sat inside moves up),
+ * their client logins (removed and signed out) and the wall if it sat at Client. Refused while
+ * that would mix two real clients' workers together. Returns the logins removed.
+ */
+export async function removeClientLevel(d: DB, orgId: string): Promise<{ loginsRemoved: number }> {
+  const s = await ensureStructure(d, orgId);
+  const level = anchorLevel(s.levels, "client");
+  if (!level) return { loginsRemoved: 0 };
+  const impact = await clientLevelImpact(d, orgId, s);
+  if (impact.problem) throw new StructureError(impact.problem);
+  const loginIds = impact.logins.map((l) => l.userId);
+  if (loginIds.length) {
+    await inChunks(loginIds, (part) =>
+      d.batch([d.delete(schema.sessions).where(inArray(schema.sessions.userId, part)), d.update(users).set({ removedAt: new Date().toISOString() }).where(and(eq(users.orgId, orgId), inArray(users.id, part)))]),
+    );
+  }
+  for (const n of s.nodes.filter((x) => x.levelId === level.id)) await removeNode(d, orgId, (await read(d, orgId)).tree, n.id);
+  // Every client row goes, also any not in the tree, so the company is left with none.
+  for (const c of impact.clients) await deleteClientRow(d, orgId, c.id);
+  // syncDerived clears manager_clients: with no Client level, nobody is assigned clients.
+  await d.delete(orgLevels).where(and(eq(orgLevels.id, level.id), eq(orgLevels.orgId, orgId)));
+  await writePositions(d, s.levels.filter((x) => x.id !== level.id).map((x) => x.id));
+  await syncDerived(d, orgId);
+  return { loginsRemoved: loginIds.length };
+}
+
+/**
+ * Starts using clients: a Client level goes on top. Everything already at the top of the
+ * structure moves under one new "Our own" client, so the company's own people stay together and
+ * nobody is walled apart by surprise. The wall stays where it was (none, for an in-house
+ * company) until a senior manager moves it, with the usual impact preview.
+ */
+export async function addClientLevel(d: DB, orgId: string, input: { name?: string; plural?: string } = {}): Promise<{ levelId: string; ourOwnId: string | null }> {
+  const s = await ensureStructure(d, orgId);
+  if (anchorLevel(s.levels, "client")) throw new StructureError("Your structure already has a client level.");
+  if (s.levels.length >= 8) throw new StructureError("Eight levels is the most Roster keeps.");
+  const name = input.name ?? "Client";
+  if (s.levels.some((l) => l.name.toLowerCase() === name.toLowerCase())) throw new StructureError(`There's already a level called ${name}.`);
+  const levelId = newId("lvl");
+  await d.insert(orgLevels).values({ id: levelId, orgId, name, plural: input.plural ?? `${name}s`, position: 100 + s.levels.length, anchor: "client", walls: false });
+  await writePositions(d, [levelId, ...s.levels.map((l) => l.id)]);
+  const top = s.tree.children.get(null) ?? [];
+  let ourOwnId: string | null = null;
+  if (top.length) {
+    ourOwnId = newId("cli");
+    await d.insert(clients).values({ id: ourOwnId, orgId, name: OUR_OWN_NAME, internal: true });
+    await d.insert(orgNodes).values({ id: ourOwnId, orgId, levelId, parentId: null, name: OUR_OWN_NAME });
+    await inChunks(top.map((n) => n.id), (part) => d.update(orgNodes).set({ parentId: ourOwnId }).where(and(eq(orgNodes.orgId, orgId), inArray(orgNodes.id, part))));
+  }
+  await syncDerived(d, orgId);
+  return { levelId, ourOwnId };
+}
+
+/**
+ * The starting shape for "Who do you schedule staff for?" (M4 setup), before the company has
+ * built anything: clients = Client > Division walled by Client (ScribeAmerica's); own = Division
+ * only, no wall; both = Client > Division walled by Client, with an "Our own" client made.
+ */
+export async function applyStartingShape(d: DB, orgId: string, mode: ClientMode): Promise<void> {
+  let s = await ensureStructure(d, orgId);
+  const cl = await clientRows(d, orgId);
+  // Only "Our own" clients with nothing inside may exist yet (left by an earlier answer).
+  const blank = s.nodes.every((n) => s.tree.levelOf.get(n.id)?.anchor === "client" && cl.find((c) => c.id === n.id)?.internal && !(s.tree.children.get(n.id) ?? []).length && !s.siteNodes.some((x) => x.nodeId === n.id));
+  if (!blank) throw new StructureError("Your structure already has groups. Change it in Settings, Structure.");
+  for (const c of cl) {
+    if (mode === "both") continue;
+    await removeNode(d, orgId, (await read(d, orgId)).tree, c.id);
+    await deleteClientRow(d, orgId, c.id);
+  }
+  if (mode === "own") {
+    await removeClientLevel(d, orgId);
+    await setWall(d, orgId, null);
+    return;
+  }
+  s = await ensureStructure(d, orgId);
+  let level = anchorLevel(s.levels, "client");
+  if (!level) {
+    await addClientLevel(d, orgId);
+    s = await ensureStructure(d, orgId);
+    level = anchorLevel(s.levels, "client")!;
+  }
+  await setWall(d, orgId, level.id);
+  if (mode === "both" && !cl.some((c) => c.internal)) {
+    const id = newId("cli");
+    await d.insert(clients).values({ id, orgId, name: OUR_OWN_NAME, internal: true });
+    await d.insert(orgNodes).values({ id, orgId, levelId: level.id, parentId: null, name: OUR_OWN_NAME });
+  }
   await syncDerived(d, orgId);
 }
