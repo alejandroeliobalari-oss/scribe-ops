@@ -11,7 +11,7 @@ import { db, newId, schema, type DB } from "../db/client";
 import type { Bindings } from "../env";
 import { notify } from "../notifications/notify";
 import { getTunables } from "../tunables/service";
-import { orgZone, orgsWithZones } from "../org-zone";
+import { orgZone, orgZonesForRun } from "../org-zone";
 
 const { shifts, trainingShifts, scribes, scribeDivisions, managerDivisions, users, scribeCheckIns, tasks, scribeNotes } = schema;
 /** Only Scribes whose first solo Shift is this recent can still have a check-in due (day 90 plus the grace week). */
@@ -64,7 +64,7 @@ async function ownerOf(d: DB, orgId: string, scribeId: string): Promise<string |
 export async function runCheckIns(env: Bindings, now = new Date()): Promise<number> {
   const d = db(env.DB);
   let made = 0;
-  for (const { id: orgId, tz: zone } of await orgsWithZones(d)) {
+  for (const { id: orgId, tz: zone } of await orgZonesForRun(env, "check-ins")) {
     const today = orgToday(zone, now);
     const firsts = await firstSoloDates(d, orgId, now);
     if (!firsts.size) continue;

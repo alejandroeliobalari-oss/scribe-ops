@@ -15,7 +15,7 @@ import { notify } from "../notifications/notify";
 import { published } from "../shifts/published";
 import { weekRange } from "../notifications/preview";
 import { exitSurveyCandidates, getPortalSettings } from "./service";
-import { orgsWithZones } from "../org-zone";
+import { orgZonesForRun, orgsWithZones } from "../org-zone";
 
 /** Emails per org per run; the rest go out the next hour (Workers cap outgoing requests). */
 export const WEEKLY_EMAILS_PER_RUN = 20;
@@ -131,7 +131,7 @@ export async function runWeeklyScheduleEmails(env: Bindings, now = new Date()): 
 /** Pulse (first three days of the month) and exit survey nudges, once each thanks to dedupe keys. */
 export async function runPortalNudges(env: Bindings, now = new Date()): Promise<void> {
   const d = db(env.DB);
-  const orgs = await orgsWithZones(d);
+  const orgs = await orgZonesForRun(env, "portal-nudges");
   for (const org of orgs) {
     const p = zonedParts(now, org.tz);
     if (Number(p.time.slice(0, 2)) < NUDGE_HOUR) continue;

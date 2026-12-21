@@ -23,6 +23,8 @@ export interface NavItem {
   flag?: FeatureFlagKey;
   /** A count of things waiting, shown as a badge (NAV3). */
   count?: NavCount;
+  /** Shown only when the company has clients (a Client level, docs/adr/0070). */
+  needsClients?: boolean;
   /** The menu's name for the whole entry when it differs from this page's own name (EVE1). */
   menuLabel?: string;
   menuShort?: string;
@@ -90,7 +92,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
       { id: "providers", to: "/providers", label: "Providers", icon: Stethoscope },
       { id: "sites", to: "/sites", label: "Sites", icon: Building2 },
       {
-        id: "clients", to: "/clients", label: "Clients", icon: Hospital,
+        id: "clients", to: "/clients", label: "Clients", icon: Hospital, needsClients: true,
         // PPL9 (W6): who leads what, read-only; clients sit at its top.
         sections: [{ id: "organization", to: "/organization", label: "Organization", short: "Org", icon: Network }],
       },
@@ -163,13 +165,21 @@ export function withWords<T extends NavItem | undefined>(item: T, words?: Words)
  * entries and groups too. When an entry's own page is out but one of its sections is in, the first
  * section they can use leads the entry, under the entry's menu name.
  */
-export function navFor(permissions: readonly Permission[], flags: Partial<Record<string, boolean>> = {}, words?: Words): { groups: NavGroup[]; settings: NavItem | null } {
-  const ok = (i: NavItem) => permissions.includes(i.permission ?? "schedule") && (!i.flag || flags[i.flag] !== false);
+export function navFor(
+  permissions: readonly Permission[],
+  flags: Partial<Record<string, boolean>> = {},
+  words?: Words,
+  /** The company has no Client level (Me.noClients): client pages leave the menu (docs/adr/0070). */
+  noClients = false,
+): { groups: NavGroup[]; settings: NavItem | null } {
+  const ok = (i: NavItem) => permissions.includes(i.permission ?? "schedule") && (!i.flag || flags[i.flag] !== false) && !(noClients && i.needsClients);
   const entry = (e: NavItem): NavItem | null => {
     const sections = (e.sections ?? []).filter(ok);
     if (ok(e)) return { ...e, sections };
     const [first, ...rest] = sections;
     if (!first) return null;
+    // A client page gone for a company without clients: the section leads under its own name (Organization).
+    if (noClients && e.needsClients) return { ...first, sections: rest };
     return { ...first, menuLabel: e.menuLabel ?? e.label, menuShort: e.menuShort ?? e.short, icon: e.icon, sections: rest };
   };
   const groups = ADMIN_NAV_GROUPS.map((g) => ({ ...g, items: g.items.map((i) => withWords(i, words)).map(entry).filter((i): i is NavItem => !!i) })).filter((g) => g.items.length);

@@ -30,6 +30,7 @@ import { GoogleApiError, GoogleNotConnectedError, googleFetch } from "../google/
 import { exportToSheets } from "../export/sheets";
 import { commitmentStatuses, runReport, type Scope } from "./load";
 import { orgZone } from "../org-zone";
+import { orgRowsForRun } from "../ops/org-batch";
 
 const { clients, clientSites, sites, shifts, providers, scribes, scribeIntros, savedReports, liveSheetReports } = schema;
 
@@ -38,10 +39,10 @@ const { clients, clientSites, sites, shifts, providers, scribes, scribeIntros, s
 
 export async function listClients(d: DB, orgId: string) {
   const [rows, links] = await Promise.all([
-    d.select({ id: clients.id, name: clients.name }).from(clients).where(eq(clients.orgId, orgId)).orderBy(asc(clients.name)),
+    d.select({ id: clients.id, name: clients.name, internal: clients.internal }).from(clients).where(eq(clients.orgId, orgId)).orderBy(asc(clients.name)),
     d.select({ clientId: clientSites.clientId, id: sites.id, name: sites.name }).from(clientSites).innerJoin(sites, eq(sites.id, clientSites.siteId)).where(eq(clientSites.orgId, orgId)).orderBy(asc(sites.name)),
   ]);
-  return rows.map((c) => ({ ...c, sites: links.filter((l) => l.clientId === c.id).map(({ id, name }) => ({ id, name })) }));
+  return rows.map(({ internal, ...c }) => ({ ...c, ...(internal ? { internal: true } : {}), sites: links.filter((l) => l.clientId === c.id).map(({ id, name }) => ({ id, name })) }));
 }
 
 /**
@@ -357,7 +358,7 @@ async function managersOfProvider(env: Bindings, orgId: string, providerId: stri
 
 export async function runClientReportsDaily(env: Bindings, now = new Date()): Promise<void> {
   const d = db(env.DB);
-  for (const { id: orgId } of await d.select({ id: schema.orgs.id }).from(schema.orgs)) {
+  for (const { id: orgId } of await orgRowsForRun(env, "client-reports")) {
     const today = dateIn(now, await orgZone(d, orgId));
     // Coverage commitments tracking below target: at most one alert a week per commitment.
     const week = Math.ceil(Number(today.slice(8, 10)) / 7);

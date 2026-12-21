@@ -14,14 +14,14 @@ import { notify, SENIOR_MANAGERS } from "../notifications/notify";
 import { missingClockIns } from "./service";
 import { listRequirementTypes, onboardingBoard, requirementsDue, startOffboarding } from "./people";
 import { runMonthlyPulse } from "./providers";
+import { orgsForRun } from "../ops/org-batch";
 
-async function orgIds(env: Bindings): Promise<string[]> {
-  return (await db(env.DB).select({ id: schema.orgs.id }).from(schema.orgs)).map((o) => o.id);
-}
+/** This run's companies for one loop (ops/org-batch.ts, docs/adr/0069). */
+const orgIds = (env: Bindings, loop: string): Promise<string[]> => orgsForRun(env, `attendance:${loop}`);
 
 /** Hourly: tell a Shift's managers when its Scribe hasn't clocked in. */
 export async function runAttendanceHourly(env: Bindings, now = new Date()): Promise<void> {
-  for (const orgId of await orgIds(env)) {
+  for (const orgId of await orgIds(env, "runAttendanceHourly")) {
     if (!(await orgFlagOn(env, orgId, "attendance"))) continue;
     const d = db(env.DB);
     for (const m of (await missingClockIns(d, orgId, now.getTime())).slice(0, 20)) {
@@ -40,7 +40,7 @@ export async function runAttendanceHourly(env: Bindings, now = new Date()): Prom
 
 /** Daily: requirement expiry, probation reviews, offboarding starts, stalled onboarding, the monthly pulse. */
 export async function runPeopleDaily(env: Bindings, now = new Date()): Promise<void> {
-  for (const orgId of await orgIds(env)) {
+  for (const orgId of await orgIds(env, "runPeopleDaily")) {
     const today = dateIn(now, await orgZone(db(env.DB), orgId));
     if (await orgFlagOn(env, orgId, "people_tools")) await peopleReminders(env, orgId, today);
     await runMonthlyPulse(env, orgId, now);

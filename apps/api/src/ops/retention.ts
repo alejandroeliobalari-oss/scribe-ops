@@ -7,6 +7,7 @@ import type { RetentionKind } from "@scribe-ops/shared";
 import { db, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { getSecuritySettings } from "./settings";
+import { orgRowsForRun } from "./org-batch";
 
 const { notifications, processedEmails, emailOutbox, automationLog, activityLog } = schema;
 
@@ -14,7 +15,7 @@ export type RetentionTally = Partial<Record<RetentionKind, number>>;
 
 export async function runRetention(env: Bindings, now = new Date()): Promise<Record<string, RetentionTally>> {
   const d = db(env.DB);
-  const orgs = await d.select({ id: schema.orgs.id }).from(schema.orgs);
+  const orgs = await orgRowsForRun(env, "retention");
   const out: Record<string, RetentionTally> = {};
   for (const { id: orgId } of orgs) {
     const { retention } = await getSecuritySettings(d, orgId);

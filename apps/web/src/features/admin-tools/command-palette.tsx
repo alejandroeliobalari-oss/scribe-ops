@@ -209,7 +209,7 @@ export function CommandPalette({
     navigate(to);
   };
 
-  const { groups, settings } = navFor(me.permissions, me.flags ?? {}, words.words);
+  const { groups, settings } = navFor(me.permissions, me.flags ?? {}, words.words, !!me.noClients);
   const pages = navPages(groups, settings);
   const here = navItemFor(location.pathname, location.search, pages);
   const current = useCurrentRecord();

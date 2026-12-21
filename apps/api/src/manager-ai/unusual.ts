@@ -11,7 +11,7 @@ import type { Bindings } from "../env";
 import { notify, SENIOR_MANAGERS } from "../notifications/notify";
 import { addDays, dateIn } from "../assistant/util";
 import { chiefDirectory } from "./stale";
-import { orgZone, orgsWithZones } from "../org-zone";
+import { orgZone, orgZonesForRun } from "../org-zone";
 
 const { shifts, scribes, sites, callOuts, attendanceRecords } = schema;
 
@@ -123,7 +123,7 @@ export const unusualLink = (scope: UnusualScope, subjectId: string) => (scope ==
 export async function runUnusualDaily(env: Bindings, now = new Date()): Promise<number> {
   const d = db(env.DB);
   let created = 0;
-  for (const { id: orgId, tz: zone } of await orgsWithZones(d)) {
+  for (const { id: orgId, tz: zone } of await orgZonesForRun(env, "unusual-patterns")) {
     const week = weekOf(dateIn(now, zone));
     const found = await findUnusual(d, orgId, now);
     if (!found.some((f) => f.jumps.length)) continue;

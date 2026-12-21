@@ -9,10 +9,15 @@
  * place. On a phone the group opens full screen. Rare jobs (editing levels, moving the wall) open
  * in dialogs that say what will change before anything does. Changes apply at once (no Save bar),
  * so the page is marked data-no-dirty. The tree uses the kit Tree (React Bits Pro list-12 styles).
+ *
+ * "Who you schedule staff for" (docs/adr/0070) sits in the shape card: clients, your own locations
+ * or both. It's the same question setup asks, answered with the kit OptionTiles (React Bits Pro
+ * onboarding-4, as Descript's and Clay's "what will you use it for" pickers), and the dialog says what
+ * changes before anything does.
  */
 import * as React from "react";
-import { ArrowDown, ArrowUp, ChevronRight, FolderTree, Layers, Lock, MapPin, Plus, Search, Trash2, Unlock, UserRound, X } from "lucide-react";
-import { ROLE_LABELS, type Role, type StructureLevel, type StructureNodeView, type StructurePage } from "@scribe-ops/shared";
+import { ArrowDown, ArrowUp, Building, ChevronRight, FolderTree, Layers, Lock, MapPin, Plus, Search, Trash2, Unlock, UserRound, X } from "lucide-react";
+import { CLIENT_MODE_INFO, CLIENT_MODES, OUR_OWN_NAME, ROLE_LABELS, type ClientMode, type Role, type StructureLevel, type StructureNodeView, type StructurePage } from "@scribe-ops/shared";
 import { useConfirm } from "@/components/confirm";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { useToast } from "@/components/toast";
@@ -25,12 +30,14 @@ import { Combobox } from "@/components/ui/combobox";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
+import { OptionTiles } from "@/components/ui/option-tiles";
+import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tree, type TreeItem } from "@/components/ui/tree";
 import { errorMessage, Field } from "@/features/directory/shared";
 import { useIsWide } from "@/features/directory/people-ui";
 import { cn } from "@/lib/utils";
-import { useStructure, useStructureChange } from "./api";
+import { useClientLevelImpact, useStructure, useStructureChange } from "./api";
 
 type Change = ReturnType<typeof useStructureChange>;
 type Manager = StructurePage["managers"][number];
@@ -187,10 +194,147 @@ function ShapeCard({ p, change }: { p: StructurePage; change: Change }) {
           </div>
         </div>
         {!p.canMoveWall && p.canEdit && <p className="text-muted-foreground text-sm">Only senior managers who see every client move the wall.</p>}
+        <ClientsRow p={p} change={change} />
       </CardContent>
       <LevelsDialog p={p} change={change} open={editLevels} onOpenChange={setEditLevels} />
       {moveWall && <WallDialog p={p} change={change} onClose={() => setMoveWall(false)} />}
     </Card>
+  );
+}
+
+// --- Who you schedule staff for (docs/adr/0070) ------------------------------
+
+const clientLevelOf = (p: StructurePage) => p.levels.find((l) => l.anchor === "client") ?? null;
+const modeOf = (p: StructurePage): ClientMode => p.mode ?? (clientLevelOf(p) ? "clients" : "own");
+
+function ClientsRow({ p, change }: { p: StructurePage; change: Change }) {
+  const [open, setOpen] = React.useState(false);
+  const mode = modeOf(p);
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-stack border-t pt-group">
+      <p className="flex max-w-reading items-start gap-inner text-sm">
+        <Building className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden />
+        <span>
+          <strong>You schedule staff for: {lower(CLIENT_MODE_INFO[mode].label)}.</strong> {CLIENT_MODE_INFO[mode].description}
+        </span>
+      </p>
+      {p.canEdit && (
+        <Button variant="outline" aria-label="Change who you schedule staff for" onClick={() => setOpen(true)}>
+          Change
+        </Button>
+      )}
+      {open && <ClientsDialog p={p} change={change} onClose={() => setOpen(false)} />}
+    </div>
+  );
+}
+
+/** Switching between clients, your own locations and both says what moves before anything does. */
+function ClientsDialog({ p, change, onClose }: { p: StructurePage; change: Change; onClose: () => void }) {
+  const run = useRun();
+  const now = modeOf(p);
+  const [mode, setMode] = React.useState<ClientMode>(now);
+  const clientLevel = clientLevelOf(p);
+  const stopping = mode === "own" && now !== "own";
+  const impact = useClientLevelImpact(stopping);
+  const top = p.nodes.filter((n) => !n.parentId).length;
+  const ourOwn = p.nodes.find((n) => n.ourOwn);
+  const wall = wallOf(p);
+
+  let body: React.ReactNode = <p className="text-muted-foreground text-sm">This is how you're set up now.</p>;
+  let action: { label: string; destructive?: boolean; disabled?: boolean; go: () => Promise<boolean> } | null = null;
+  if (now === "own" && mode !== "own") {
+    body = (
+      <ul className="grid list-disc gap-1 ps-5 text-sm">
+        <li>A Client level goes on top of your structure, so each client gets its own page, logins and reports.</li>
+        {top > 0 && <li>Your {plural(top, "group goes", "groups go")} under one client called {OUR_OWN_NAME}, so nobody is walled apart.</li>}
+        <li>Nothing is walled until you change the wall. Add your clients first.</li>
+      </ul>
+    );
+    action = { label: "Start using clients", go: () => run(() => change.startClients.mutateAsync(), "You can add clients now.") };
+  } else if (stopping) {
+    const i = impact.data;
+    if (!p.canMoveWall) body = <p className="text-muted-foreground text-sm">Only senior managers who see every client can stop using clients.</p>;
+    else if (impact.isError) body = <QueryError message="Couldn't check what would change." onRetry={() => impact.refetch()} />;
+    else if (!i) body = <Skeleton className="h-16 w-full" />;
+    else if (i.problem)
+      body = (
+        <Alert variant="destructive">
+          <AlertTitle>Not yet</AlertTitle>
+          <AlertDescription>{i.problem}</AlertDescription>
+        </Alert>
+      );
+    else
+      body = (
+        <div className="grid gap-stack text-sm">
+          <ul className="grid list-disc gap-1 ps-5">
+            <li>The {lower(clientLevel?.name ?? "client")} level goes{i.clients.length ? `, with ${i.clients.map((c) => c.name).join(" and ")}` : ""}. Client pages, client reports and client emails are hidden.</li>
+            {i.movingUp > 0 && <li>{plural(i.movingUp, "group", "groups")} inside move to the top. Sites, people and shifts stay.</li>}
+            {wall?.anchor === "client" && <li>The wall by {lower(wall.name)} goes: every worker sees every open shift until you set a new wall.</li>}
+          </ul>
+          {i.logins.length > 0 && (
+            <Alert variant="destructive">
+              <AlertTitle>{plural(i.logins.length, "client login is", "client logins are")} removed and signed out</AlertTitle>
+              <AlertDescription>
+                <ul className="grid gap-0.5">
+                  {i.logins.map((l) => (
+                    <li key={l.userId}>
+                      {l.name} ({l.email}), {l.clientName}
+                    </li>
+                  ))}
+                </ul>
+              </AlertDescription>
+            </Alert>
+          )}
+        </div>
+      );
+    action = {
+      label: "Stop using clients",
+      destructive: true,
+      disabled: !p.canMoveWall || !i || !!i.problem,
+      go: () => run(() => change.stopClients.mutateAsync(), "Clients turned off. Your groups are at the top now."),
+    };
+  } else if (now === "clients" && mode === "both" && clientLevel) {
+    body = <p className="text-sm">Roster adds a client called {OUR_OWN_NAME} for your own locations. Put their groups and sites inside it. It gets no client logins, emails or surveys.</p>;
+    action = {
+      label: `Add ${OUR_OWN_NAME}`,
+      go: () =>
+        run(async () => {
+          const made = (await change.addNode.mutateAsync({ levelId: clientLevel.id, name: OUR_OWN_NAME })) as { id: string };
+          await change.patchNode.mutateAsync({ id: made.id, ourOwn: true });
+        }, `${OUR_OWN_NAME} added.`),
+    };
+  } else if (now === "both" && mode === "clients") {
+    body = <p className="text-sm">Open {ourOwn?.name ?? OUR_OWN_NAME} below and turn off "Our own locations", or delete it.</p>;
+  }
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()} aria-labelledby="clients-title" dirty={false} fullScreenOnPhone className="sm:max-w-2xl">
+      <DialogHeader>
+        <DialogTitle id="clients-title">Who do you schedule staff for?</DialogTitle>
+        <DialogDescription>Client pages, client logins and client reports show only when you have clients.</DialogDescription>
+      </DialogHeader>
+      <DialogBody className="grid gap-group">
+        <OptionTiles
+          name="client-mode"
+          label="Who you schedule staff for"
+          className="sm:grid-cols-3"
+          value={mode}
+          onValueChange={setMode}
+          options={CLIENT_MODES.map((m) => ({ value: m, title: CLIENT_MODE_INFO[m].label, description: CLIENT_MODE_INFO[m].description, badge: m === now ? <Badge variant="secondary">Now</Badge> : undefined }))}
+        />
+        <div aria-live="polite">{body}</div>
+      </DialogBody>
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onClose}>
+          {action ? "Cancel" : "Close"}
+        </Button>
+        {action && (
+          <Button type="button" variant={action.destructive ? "destructive" : "default"} disabled={action.disabled} onClick={async () => (await action.go()) && onClose()}>
+            {action.label}
+          </Button>
+        )}
+      </DialogFooter>
+    </Dialog>
   );
 }
 
@@ -483,7 +627,7 @@ function GroupsCard({ p, change, selected, onSelect }: { p: StructurePage; chang
           </span>
         ),
         text: n.name,
-        badge: unplaced(p, n) ? <Badge variant="attention">Not placed</Badge> : undefined,
+        badge: unplaced(p, n) ? <Badge variant="attention">Not placed</Badge> : n.ourOwn ? <Badge variant="secondary">{OUR_OWN_NAME}</Badge> : undefined,
         meta: parts.join(" · "),
         children: kids.map(toItem),
       };
@@ -642,6 +786,23 @@ function GroupPanel({
         </div>
       </div>
 
+      {level?.anchor === "client" && (
+        <div className="flex items-start justify-between gap-stack rounded-md border p-3">
+          <div className="grid gap-0.5">
+            <span id={`our-own-${node.id}`} className="text-sm font-medium">
+              Our own locations
+            </span>
+            <span className="text-muted-foreground text-sm">Your company's own sites and people, not a client. No client logins, emails, surveys or health score.</span>
+          </div>
+          <Switch
+            aria-labelledby={`our-own-${node.id}`}
+            checked={!!node.ourOwn}
+            disabled={!p.canEdit}
+            onCheckedChange={(v) => run(() => change.patchNode.mutateAsync({ id: node.id, ourOwn: v }), v ? `${node.name} is marked as your own.` : `${node.name} is a client again.`)}
+          />
+        </div>
+      )}
+
       {p.canEdit && parents.length > 0 && (
         <Field label="Inside" htmlFor={`parent-${node.id}`}>
           <Combobox
@@ -773,7 +934,7 @@ function GroupPanel({
                   [
                     kids.length ? `The ${plural(kids.length, "group", "groups")} inside move up a level.` : null,
                     sites.length ? `Its ${plural(sites.length, "site moves", "sites move")} up a level.` : null,
-                    level?.anchor === "client" ? "Its client page, logins and reports go too." : null,
+                    level?.anchor === "client" && !node.ourOwn ? "Its client page, logins and reports go too." : null,
                     level?.anchor === "division" ? "Its providers are left with no division and its chiefs lose it." : null,
                   ]
                     .filter(Boolean)

@@ -13,14 +13,14 @@ import { deliver } from "../email/outbox";
 import { loadGapRows, toTarget } from "./board";
 import { loadRanker } from "./facts";
 import { getCoverageSettings } from "./settings";
-import { orgZone, orgsWithZones } from "../org-zone";
+import { orgZone, orgZonesForRun } from "../org-zone";
 
 /** Local hour in the org's time zone. */
 const hourIn = (at: Date, timeZone: string) => Number(dateFormat("en-US", { timeZone, hour: "numeric", hourCycle: "h23" }).format(at));
 
 export async function runDigest(env: Bindings, at = new Date()): Promise<{ sent: number }> {
   const d = db(env.DB);
-  const orgs = await orgsWithZones(d);
+  const orgs = await orgZonesForRun(env, "open-shift-digest");
   let sent = 0;
   for (const { id: orgId, tz } of orgs) {
     const set = await getCoverageSettings(d, orgId);

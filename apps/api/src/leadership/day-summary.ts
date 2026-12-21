@@ -12,7 +12,7 @@ import type { Bindings } from "../env";
 import { notify } from "../notifications/notify";
 import { getChiefOpsSettings } from "../chief-ops/settings";
 import { chiefsWithDivisions } from "./numbers";
-import { orgZone, orgsWithZones } from "../org-zone";
+import { orgZone, orgZonesForRun } from "../org-zone";
 
 const { callOuts, shifts, providers, sites, scribes, shiftCheckOuts, clientConcerns, clients, divisions, daySummaries, users } = schema;
 const HOUR = 3_600_000;
@@ -158,7 +158,7 @@ export async function summariesFor(d: DB, orgId: string, date: string, divisionI
 export async function runDaySummaryDrafts(env: Bindings, now = new Date()): Promise<number> {
   const d = db(env.DB);
   let made = 0;
-  for (const { id: orgId, tz: zone } of await orgsWithZones(d)) {
+  for (const { id: orgId, tz: zone } of await orgZonesForRun(env, "day-summaries")) {
     const today = orgToday(zone, now);
     const s = await getChiefOpsSettings(d, orgId);
     if (!s.officeDays.includes(weekdayOf(today)) || orgHour(zone, now) !== Number(s.officeEnd.slice(0, 2))) continue;

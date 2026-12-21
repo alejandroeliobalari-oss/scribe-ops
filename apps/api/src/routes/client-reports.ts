@@ -39,6 +39,7 @@ import {
 import { requireManager } from "../auth/session";
 import { assertProvider, providerScope } from "../auth/scope";
 import { db, newId, nowIso, schema } from "../db/client";
+import { orgHasClientLevel } from "../structure/service";
 import { emitLive } from "../live/hub";
 import { setActivity } from "../activity/middleware";
 import { dateIn } from "../assistant/util";
@@ -111,6 +112,9 @@ export const clientReportRoutes = new Hono<AppEnv>()
   .post("/clients", requireManager("edit_directory"), async (c) => {
     // A Senior Chief Scribe limited to some Clients works inside them; adding Clients is for unlimited senior roles (docs/adr/0035).
     if ((await clientScopeOf(db(c.env.DB), c.var.user)) !== "all") return c.json({ error: "forbidden", message: "Ask the Senior Account Manager to add clients." }, 403);
+    if (!(await orgHasClientLevel(db(c.env.DB), c.var.user.orgId))) {
+      return c.json({ error: "no_clients", message: "Your company doesn't use clients. Turn them on in Settings, Structure first." }, 409);
+    }
     const input = ClientInput.parse(await c.req.json());
     const id = await saveClient(db(c.env.DB), c.var.user.orgId, input);
     if (!id) return c.json({ error: "unknown_site", message: "One of those sites no longer exists." }, 400);

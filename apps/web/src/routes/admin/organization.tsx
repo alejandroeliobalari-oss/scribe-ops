@@ -15,12 +15,14 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Stat, StatStrip } from "@/components/ui/stat";
 import { Skeleton } from "@/components/ui/skeleton";
 import { get } from "@/lib/api";
-import { useCan } from "@/lib/auth";
+import { useCan, useMe } from "@/lib/auth";
 import { liveKey } from "@/lib/live";
 import { useDivisions } from "@/features/team/team-settings";
 import { useSites } from "@/features/directory/shared";
 
 export function OrganizationPage() {
+  // A company with no clients (docs/adr/0070) sees its own divisions and sites only.
+  const noClients = !!useMe().noClients;
   const overview = useQuery({ queryKey: liveKey("site", "clients-overview"), queryFn: () => get<ClientsPageData>("/api/clients/overview") });
   const divisions = useDivisions();
   const sites = useSites();
@@ -50,7 +52,7 @@ export function OrganizationPage() {
     <div className="space-y-4">
       <PageHeader
         title="Organization"
-        description="See every client, division and site, and who works where. Tap a count to open that list."
+        description={`See every ${noClients ? "" : "client, "}division and site, and who works where. Tap a count to open that list.`}
       />
       {loading ? (
         <Skeleton className="h-64" />
@@ -61,7 +63,7 @@ export function OrganizationPage() {
       ) : (
         <>
           <StatStrip>
-            <Stat label="Clients" value={data.clients.length} to="/clients" />
+            {!noClients && <Stat label="Clients" value={data.clients.length} to="/clients" />}
             <Stat label="Divisions" value={divisions.data?.length ?? 0} to={divisionLink} />
             <Stat label="Sites" value={sites.data?.length ?? 0} to="/sites" />
             <Stat label="Providers" value={providers.data?.length ?? "–"} to="/providers" />
@@ -70,8 +72,8 @@ export function OrganizationPage() {
 
           {!data.clients.length && !(divisions.data ?? []).length && !(sites.data ?? []).length ? (
             <Card>
-              <EmptyState icon={Network} title="No clients, divisions or sites yet">
-                Add sites on the Sites page and divisions in Settings, Team. Group them under a client on the Clients page.
+              <EmptyState icon={Network} title={noClients ? "No divisions or sites yet" : "No clients, divisions or sites yet"}>
+                Add sites on the Sites page and divisions in Settings, Team.{noClients ? "" : " Group them under a client on the Clients page."}
               </EmptyState>
             </Card>
           ) : (
@@ -81,7 +83,7 @@ export function OrganizationPage() {
                   key={c.id}
                   icon={Hospital}
                   title={c.name}
-                  to="/clients"
+                  to={c.internal ? undefined : "/clients"}
                   meta={[`${c.divisions.length} ${c.divisions.length === 1 ? "division" : "divisions"}`, `${c.sites.length} ${c.sites.length === 1 ? "site" : "sites"}`, `${c.scribeCount} ${c.scribeCount === 1 ? "scribe" : "scribes"}`]}
                 >
                   <DivisionList ids={c.divisions.map((d) => d.id)} byId={divisionById} counts={counts} to={divisionLink} />
@@ -93,7 +95,7 @@ export function OrganizationPage() {
                   icon={Layers}
                   title={data.clients.length ? "Not in a client yet" : "Everything"}
                   to={data.clients.length ? "/clients" : undefined}
-                  meta={[data.clients.length ? "Open to every scribe until placed" : "Add a client to wall scribes off by client"]}
+                  meta={[data.clients.length ? "Open to every scribe until placed" : noClients ? "Your own divisions and sites" : "Add a client to wall scribes off by client"]}
                 >
                   <DivisionList
                     ids={data.clients.length ? data.unplacedDivisions.map((d) => d.id) : (divisions.data ?? []).map((d) => d.id)}

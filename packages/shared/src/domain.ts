@@ -267,6 +267,11 @@ export const Me = z.object({
       roles: z.object({ account_manager: z.string(), senior_chief: z.string(), chief_scribe: z.string() }),
     })
     .optional(),
+  /**
+   * True when the company has no Client level (docs/adr/0070): it staffs only its own locations,
+   * so client pages, client logins and client reports are hidden. Absent for a clients company.
+   */
+  noClients: z.literal(true).optional(),
 });
 export type Me = z.infer<typeof Me>;
 

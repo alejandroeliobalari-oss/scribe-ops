@@ -77,7 +77,13 @@ export const ClientInput = z.object({
 });
 export type ClientInput = z.infer<typeof ClientInput>;
 
-export const ClientView = z.object({ id, name: z.string(), sites: z.array(ref) });
+export const ClientView = z.object({
+  id,
+  name: z.string(),
+  sites: z.array(ref),
+  /** "Our own" (docs/adr/0070): left out of client-facing reports such as the business review. */
+  internal: z.boolean().optional(),
+});
 export type ClientView = z.infer<typeof ClientView>;
 
 // ---------------------------------------------------------------------------

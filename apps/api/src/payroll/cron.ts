@@ -14,12 +14,12 @@ import { markLeaveShifts, openLeaveShifts } from "../time-off/service";
 import { emitLive } from "../live/hub";
 import { closeChecklist, getAttendancePolicy, listPayHolidays, pointsBoard } from "./service";
 import { orgZone } from "../org-zone";
+import { orgsForRun } from "../ops/org-batch";
 
 const { shifts, sites, providers, attendanceRecords: ar, timeOffRequests: tor } = schema;
 
-async function orgIds(env: Bindings): Promise<string[]> {
-  return (await db(env.DB).select({ id: schema.orgs.id }).from(schema.orgs)).map((o) => o.id);
-}
+/** This run's companies for one loop (ops/org-batch.ts, docs/adr/0069). */
+const orgIds = (env: Bindings, loop: string): Promise<string[]> => orgsForRun(env, `payroll:${loop}`);
 
 // ---- Every 5 minutes: missing clock-out nudge (TIM2) ------------------------------
 
@@ -59,7 +59,7 @@ export async function runClockOutNudges(env: Bindings, now = new Date()): Promis
 /** At 8 am org time the day before and the day of the cutoff, each chief with open items is told. */
 export async function runPayPeriodClose(env: Bindings, now = new Date()): Promise<number> {
   let sent = 0;
-  for (const orgId of await orgIds(env)) {
+  for (const orgId of await orgIds(env, "runPayPeriodClose")) {
     const d = db(env.DB);
     // 8 am in the company's own zone (docs/adr/0068).
     const zone = await orgZone(d, orgId);
@@ -98,7 +98,7 @@ export async function runPayPeriodClose(env: Bindings, now = new Date()): Promis
 // ---- Daily: advance reminders (OFF3), leave sync (OFF4), points alerts (TIM5) -------
 
 export async function runPayrollDaily(env: Bindings, now = new Date()): Promise<void> {
-  for (const orgId of await orgIds(env)) {
+  for (const orgId of await orgIds(env, "runPayrollDaily")) {
     const d = db(env.DB);
     const today = dateIn(now, await orgZone(d, orgId));
     await advanceReminders(env, d, orgId, today);

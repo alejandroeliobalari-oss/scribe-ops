@@ -12,6 +12,13 @@
  *   PUT    /sites/:id           team: { nodeId | null } the group a Site belongs to
  *   PUT    /managers/:userId    team: { nodeIds } the groups a manager is assigned to
  *
+ * Companies with or without clients (docs/adr/0070):
+ *   GET    /client-level        managers: what turning clients off would do (clients, logins, blockers)
+ *   POST   /client-level        team: start using clients; the top groups go under an "Our own" client
+ *   DELETE /client-level        senior managers: stop using clients (at most one real client left)
+ *   PUT    /shape               senior managers: { mode } the starting shape, before any groups exist
+ *   PATCH  /nodes/:id           also { ourOwn } on a client group
+ *
  * Changing the structure needs the team permission and every Client in view, so a Senior Chief
  * Scribe limited to some Clients can't move groups they don't see. Moving the wall decides who
  * sees whom, so only senior managers who see every Client may. Senior Chief Scribes' assignments stay with
@@ -28,7 +35,9 @@ import {
   NodeInput,
   NodePatch,
   SiteNodeInput,
+  StartingShapeInput,
   WallInput,
+  clientModeOf,
   seesAllDivisions,
   type StructurePage,
 } from "@scribe-ops/shared";
@@ -42,8 +51,12 @@ import { clientScopeOf } from "../clients/wall";
 import { ensureOrgChannels } from "../chat/service";
 import {
   StructureError,
+  addClientLevel,
   addLevel,
   addNode,
+  applyStartingShape,
+  clientLevelImpact,
+  removeClientLevel,
   deleteLevel,
   deleteNode,
   ensureStructure,
@@ -81,7 +94,7 @@ export const structureRoutes = new Hono<AppEnv>()
     const u = c.var.user;
     const d = db(c.env.DB);
     const s = await ensureStructure(d, u.orgId);
-    const [siteRows, providerRows, managerRows, scope] = await Promise.all([
+    const [siteRows, providerRows, managerRows, scope, clientRows] = await Promise.all([
       d.select({ id: sites.id, name: sites.name }).from(sites).where(eq(sites.orgId, u.orgId)).orderBy(asc(sites.name)),
       d.select({ divisionId: providers.divisionId }).from(providers).where(eq(providers.orgId, u.orgId)),
       d
@@ -90,16 +103,20 @@ export const structureRoutes = new Hono<AppEnv>()
         .where(and(eq(users.orgId, u.orgId), inArray(users.role, [...MANAGER_ROLES]), isNull(users.removedAt)))
         .orderBy(asc(users.name)),
       clientScopeOf(d, u),
+      d.select({ id: schema.clients.id, internal: schema.clients.internal }).from(schema.clients).where(eq(schema.clients.orgId, u.orgId)),
     ]);
+    const ourOwn = new Set(clientRows.filter((x) => x.internal).map((x) => x.id));
     const label = await roleLabeller(d, u.orgId);
     const siteNode = new Map(s.siteNodes.map((x) => [x.siteId, x.nodeId]));
     const page: StructurePage = {
+      mode: clientModeOf(s.levels, clientRows),
       levels: s.levels,
       nodes: s.nodes
         .map((n) => ({
           ...n,
           siteIds: s.siteNodes.filter((x) => x.nodeId === n.id).map((x) => x.siteId),
           providerCount: providerRows.filter((p) => p.divisionId === n.id).length,
+          ...(ourOwn.has(n.id) ? { ourOwn: true } : {}),
         }))
         .sort((a, b) => a.name.localeCompare(b.name)),
       sites: siteRows.map((x) => ({ ...x, nodeId: siteNode.get(x.id) ?? null })),
@@ -174,7 +191,14 @@ export const structureRoutes = new Hono<AppEnv>()
     const bad = await run(c, () => patchNode(d, c.var.user.orgId, c.req.param("id"), input));
     if (bad) return bad;
     await ensureOrgChannels(d, c.var.user.orgId);
-    setActivity(c, { entityType: "settings", entityId: c.req.param("id"), summary: input.name ? `Renamed a group to ${input.name}` : "Moved a group in the structure" });
+    const summary = input.name
+      ? `Renamed a group to ${input.name}`
+      : input.ourOwn !== undefined
+        ? input.ourOwn
+          ? "Marked a client as Our own"
+          : "Made a client a real client again"
+        : "Moved a group in the structure";
+    setActivity(c, { entityType: "settings", entityId: c.req.param("id"), summary });
     changed(c);
     return c.json({ ok: true });
   })
@@ -186,6 +210,43 @@ export const structureRoutes = new Hono<AppEnv>()
     setActivity(c, { entityType: "settings", entityId: c.req.param("id"), summary: "Deleted a group from the structure" });
     changed(c);
     return c.body(null, 204);
+  })
+  .get("/client-level", requireAdmin(), async (c) => c.json(await clientLevelImpact(db(c.env.DB), c.var.user.orgId)))
+  .post("/client-level", requireManager("structure"), async (c) => {
+    const d = db(c.env.DB);
+    let made: Awaited<ReturnType<typeof addClientLevel>> | null = null;
+    const bad = await run(c, async () => (made = await addClientLevel(d, c.var.user.orgId)));
+    if (bad) return bad;
+    await ensureOrgChannels(d, c.var.user.orgId);
+    setActivity(c, { entityType: "settings", entityId: "structure", summary: "Started using clients" });
+    changed(c);
+    c.executionCtx.waitUntil(emitLive(c.env, c.var.user.orgId, { entity: "site", id: "clients", op: "update" }));
+    return c.json(made, 201);
+  })
+  .delete("/client-level", requireManager("structure"), async (c) => {
+    // It can take the wall away and removes client logins, so it's for senior managers, like the wall.
+    if (!seesAllDivisions(c.var.user.role)) return c.json({ error: "forbidden", message: "Only senior managers stop using clients." }, 403);
+    const d = db(c.env.DB);
+    let removed = 0;
+    const bad = await run(c, async () => (removed = (await removeClientLevel(d, c.var.user.orgId)).loginsRemoved));
+    if (bad) return bad;
+    await ensureOrgChannels(d, c.var.user.orgId);
+    setActivity(c, { entityType: "settings", entityId: "structure", summary: removed ? `Stopped using clients and removed ${removed} client login${removed === 1 ? "" : "s"}` : "Stopped using clients" });
+    changed(c);
+    c.executionCtx.waitUntil(emitLive(c.env, c.var.user.orgId, { entity: "site", id: "clients", op: "update" }));
+    c.executionCtx.waitUntil(emitLive(c.env, c.var.user.orgId, { entity: "chat", id: "channels", op: "update" }));
+    return c.json({ loginsRemoved: removed });
+  })
+  .put("/shape", requireManager("structure"), async (c) => {
+    if (!seesAllDivisions(c.var.user.role)) return c.json({ error: "forbidden", message: "Only senior managers set the structure's shape." }, 403);
+    const { mode } = StartingShapeInput.parse(await c.req.json());
+    const d = db(c.env.DB);
+    const bad = await run(c, () => applyStartingShape(d, c.var.user.orgId, mode));
+    if (bad) return bad;
+    await ensureOrgChannels(d, c.var.user.orgId);
+    setActivity(c, { entityType: "settings", entityId: "structure", summary: mode === "own" ? "Set up for your own locations only" : mode === "both" ? "Set up for clients and your own locations" : "Set up for clients" });
+    changed(c);
+    return c.json({ ok: true });
   })
   .put("/sites/:id", requireManager("structure"), async (c) => {
     const { nodeId } = SiteNodeInput.parse(await c.req.json());

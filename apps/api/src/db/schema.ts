@@ -455,17 +455,22 @@ export const suggestions = sqliteTable(
   },
   (t) => [
     index("suggestions_org_status_idx").on(t.orgId, t.status),
-    uniqueIndex("suggestions_message_kind_uq").on(t.gmailMessageId, t.kind),
+    uniqueIndex("suggestions_message_kind_uq").on(t.orgId, t.gmailMessageId, t.kind),
   ],
 );
 
 /** Gmail messages already processed, so the AI never reads one twice. Stores ids only. */
-export const processedEmails = sqliteTable("processed_emails", {
-  gmailMessageId: text("gmail_message_id").primaryKey(),
-  orgId: orgId(),
-  outcome: text("outcome", { enum: ["suggestions", "ignored", "error"] }).notNull(),
-  processedAt: createdAt(),
-});
+export const processedEmails = sqliteTable(
+  "processed_emails",
+  {
+    gmailMessageId: text("gmail_message_id").notNull(),
+    orgId: orgId(),
+    outcome: text("outcome", { enum: ["suggestions", "ignored", "error"] }).notNull(),
+    processedAt: createdAt(),
+  },
+  // Per company (docs/adr/0069): a message id is only unique within one mailbox.
+  (t) => [primaryKey({ columns: [t.orgId, t.gmailMessageId] })],
+);
 
 export const automationLog = sqliteTable(
   "automation_log",
@@ -2171,6 +2176,22 @@ export const jobRuns = sqliteTable("job_runs", {
   lastDurationMs: integer("last_duration_ms"),
   runs: integer("runs").notNull().default(0),
   failures: integer("failures").notNull().default(0),
+  /** Companies the last run worked on (ops/org-batch.ts, docs/adr/0069): how many, and how many there are. */
+  lastOrgCount: integer("last_org_count"),
+  orgsTotal: integer("orgs_total"),
+  /** Their ids, JSON, at most 50. */
+  lastOrgs: text("last_orgs"),
+});
+
+/**
+ * Where each per-company job loop got to (docs/adr/0069). When there are more companies than one run
+ * may take (JOB_ORGS_PER_RUN), a loop takes the next slice after `afterOrgId` and wraps around.
+ */
+export const jobOrgCursors = sqliteTable("job_org_cursors", {
+  /** The loop's name, e.g. "task-age". */
+  loop: text("loop").primaryKey(),
+  afterOrgId: text("after_org_id"),
+  updatedAt: text("updated_at").notNull(),
 });
 
 /** Free-plan limits watch (OPS2): one count per UTC day and metric; org "" = the whole Cloudflare account. */
@@ -2379,6 +2400,11 @@ export const clients = sqliteTable("clients", {
   nextReviewOn: text("next_review_on"),
   /** Send the monthly client email without review (CLI2, docs/adr/0046). Off: the account manager reviews each draft. */
   monthlyEmailAuto: integer("monthly_email_auto", { mode: "boolean" }).notNull().default(false),
+  /**
+   * "Our own" (docs/adr/0070): the company's own locations, for a company that staffs clients and
+   * itself. A group for structure, wall and reports; no client logins, emails, surveys or health.
+   */
+  internal: integer("internal", { mode: "boolean" }).notNull().default(false),
   createdAt: createdAt(),
 });
 

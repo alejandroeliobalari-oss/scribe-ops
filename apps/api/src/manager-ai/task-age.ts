@@ -16,7 +16,8 @@ import { db, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { notify, recipients, SENIOR_MANAGERS } from "../notifications/notify";
 import { chiefDirectory, ownersOf, type StaleCandidate } from "./stale";
-import { orgsWithZones } from "../org-zone";
+import { orgZonesForRun } from "../org-zone";
+import { orgRowsForRun } from "../ops/org-batch";
 
 const { tasks, shifts, users } = schema;
 
@@ -34,7 +35,7 @@ export async function runTaskAgeReminders(env: Bindings, now = new Date()): Prom
   const hour = (h: number) => new Date(now.getTime() - h * 3_600_000).toISOString();
   const today = now.toISOString().slice(0, 10);
   let sent = 0;
-  const orgs = await d.select({ id: schema.orgs.id }).from(schema.orgs);
+  const orgs = await orgRowsForRun(env, "task-age");
   for (const { id: orgId } of orgs) {
     const rows = (
       await d
@@ -98,7 +99,7 @@ export function deadlineText(items: { title: string; due: string }[], overdue: b
 export async function runTaskDeadlineReminders(env: Bindings, now = new Date()): Promise<number> {
   const d = db(env.DB);
   let sent = 0;
-  const orgs = await orgsWithZones(d);
+  const orgs = await orgZonesForRun(env, "task-deadlines");
   for (const { id: orgId, tz: zone } of orgs) {
     // The company's own day and hour (docs/adr/0068).
     const today = orgToday(zone, now);

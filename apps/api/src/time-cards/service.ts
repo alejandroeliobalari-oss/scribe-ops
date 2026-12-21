@@ -31,7 +31,7 @@ import { approvalActions } from "../notifications/actions";
 import { emitLive } from "../live/hub";
 import { published } from "../shifts/published";
 import type { Bindings } from "../env";
-import { orgZone, orgsWithZones } from "../org-zone";
+import { orgZone, orgZonesForRun } from "../org-zone";
 
 const { shifts, providers, sites, scribes, timeCardCorrections: tcc } = schema;
 type CorrectionInput = { shiftId: string; clockIn: string; clockOut: string; breakMinutes: number; reason: TimeCardReason; note?: string };
@@ -319,7 +319,7 @@ export async function decideCorrection(
 export async function runTimeCardReminders(env: Bindings, now = new Date()): Promise<number> {
   const d = db(env.DB);
   let sent = 0;
-  const orgs = await orgsWithZones(d);
+  const orgs = await orgZonesForRun(env, "time-card-reminders");
   for (const org of orgs) {
     const zone = org.tz;
     const today = dateIn(now, zone);

@@ -10,7 +10,7 @@ import type { Bindings } from "../env";
 import { deliver } from "../email/outbox";
 import { prefsFor } from "../notifications/settings";
 import { getTunables } from "../tunables/service";
-import { orgsWithZones } from "../org-zone";
+import { orgZonesForRun } from "../org-zone";
 
 export const DIGEST_HOUR = 7;
 /** Lines listed in one email; the rest are counted. */
@@ -21,7 +21,7 @@ export async function runNotificationDigest(env: Bindings, now = new Date()): Pr
   // The hour comes from Settings > Notifications and texts (default DIGEST_HOUR).
   // Each company at its own local hour (docs/adr/0068); the zone also names the day for the dedupe key.
   const due = new Map<string, string>();
-  for (const { id, tz } of await orgsWithZones(d)) if ((await getTunables(d, id))["notify.digestHour"] === orgHour(tz, now)) due.set(id, tz);
+  for (const { id, tz } of await orgZonesForRun(env, "notification-digest")) if ((await getTunables(d, id))["notify.digestHour"] === orgHour(tz, now)) due.set(id, tz);
   if (!due.size) return { sent: 0 };
   const p = schema.notificationPrefs;
   const users = await d.select({ userId: p.userId }).from(p).where(and(eq(p.digest, true), eq(p.email, true)));

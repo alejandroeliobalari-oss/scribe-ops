@@ -154,6 +154,66 @@ export function orderProblem(levels: readonly StructureLevel[], nodes: readonly 
 }
 
 // ---------------------------------------------------------------------------
+// Companies with or without clients (multi-company M7, docs/adr/0070). Ale, 2026-12-20: some
+// companies schedule only their own staff at their own locations (a hospital float pool, a clinic
+// group); others, like ScribeAmerica or a cleaning service, staff many client businesses; some do
+// both. The Client level is optional: the company has clients exactly when it has a Client level.
+// Client features show only then; nothing is a feature flag, it's read from the structure.
+
+export const CLIENT_MODES = ["clients", "own", "both"] as const;
+export type ClientMode = (typeof CLIENT_MODES)[number];
+
+/** The setup question "Who do you schedule staff for?" (M4 asks it before the starter kit). */
+export const CLIENT_MODE_INFO: Record<ClientMode, { label: string; description: string }> = {
+  clients: { label: "Other businesses", description: "You staff clients such as hospitals or clinic groups. Each client gets its own page, logins and reports, and workers are kept apart by client." },
+  own: { label: "Our own locations", description: "You schedule your own people at your own locations. No client pages, client logins or client reports." },
+  both: { label: "Both", description: "You staff clients and your own locations. Your own locations sit under one client called Our own, which gets no client logins, emails or surveys." },
+};
+
+/** The name of the client made for a company's own locations. */
+export const OUR_OWN_NAME = "Our own";
+
+export const hasClientLevel = (levels: readonly Pick<StructureLevel, "anchor">[]) => levels.some((l) => l.anchor === "client");
+
+/**
+ * Who the company schedules for, read from its shape: no Client level = its own locations only;
+ * a Client level with an "Our own" client = both (also before its first real client); otherwise
+ * clients (also before any client exists).
+ */
+export function clientModeOf(levels: readonly Pick<StructureLevel, "anchor">[], clients: readonly { internal: boolean }[]): ClientMode {
+  if (!hasClientLevel(levels)) return "own";
+  return clients.some((c) => c.internal) ? "both" : "clients";
+}
+
+/**
+ * Why the Client level can't be removed now, or null. A company goes in-house only when that
+ * wouldn't merge real clients: at most one client, or every one is "Our own".
+ */
+export function removeClientLevelProblem(clients: readonly { name: string; internal: boolean }[], word = { one: "client", many: "clients" }): string | null {
+  const real = clients.filter((c) => !c.internal);
+  if (clients.length <= 1 || real.length === 0) return null;
+  const names = clients.map((c) => c.name).sort((a, b) => a.localeCompare(b));
+  const shown = names.length > 4 ? `${names.slice(0, 4).join(", ")} and ${names.length - 4} more` : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+  return `${shown} are separate ${word.many}. Delete or merge them down to one, or mark them all Our own, before you stop using ${word.many}: removing the level would mix their workers together.`;
+}
+
+/** PUT /structure/shape: the starting shape, before the company has any groups (M4 setup). */
+export const StartingShapeInput = z.object({ mode: z.enum(CLIENT_MODES) });
+export type StartingShapeInput = z.infer<typeof StartingShapeInput>;
+
+/** GET /structure/client-level: what turning clients off would do. */
+export interface ClientLevelImpact {
+  hasClientLevel: boolean;
+  /** Why it can't be removed now, or null. */
+  problem: string | null;
+  clients: { id: string; name: string; internal: boolean }[];
+  /** Client logins that would be removed and signed out. */
+  logins: { userId: string; name: string; email: string; clientName: string }[];
+  /** What would move to the top of the structure once the Client level is gone. */
+  movingUp: number;
+}
+
+// ---------------------------------------------------------------------------
 // API shapes.
 
 const Name = z.string().trim().min(1).max(80);
@@ -179,7 +239,12 @@ export type WallInput = z.infer<typeof WallInput>;
 export const NodeInput = z.object({ levelId: z.string().min(1), parentId: z.string().min(1).nullable().optional(), name: Name });
 export type NodeInput = z.infer<typeof NodeInput>;
 
-export const NodePatch = z.object({ name: Name.optional(), parentId: z.string().min(1).nullable().optional() });
+export const NodePatch = z.object({
+  name: Name.optional(),
+  parentId: z.string().min(1).nullable().optional(),
+  /** Client groups only: mark it "Our own" (the company's own locations) or a real client (docs/adr/0070). */
+  ourOwn: z.boolean().optional(),
+});
 export type NodePatch = z.infer<typeof NodePatch>;
 
 /** PUT /structure/sites/:id: the Node a Site belongs to, or null (open to everyone). */
@@ -195,9 +260,13 @@ export interface StructureNodeView extends StructureNode {
   siteIds: string[];
   /** Division Nodes only: how many Providers. */
   providerCount: number;
+  /** Client Nodes only: "Our own" (docs/adr/0070). */
+  ourOwn?: boolean;
 }
 
 export interface StructurePage {
+  /** Who the company schedules staff for, read from its shape (docs/adr/0070). Optional for older API responses. */
+  mode?: ClientMode;
   levels: StructureLevel[];
   nodes: StructureNodeView[];
   sites: { id: string; name: string; nodeId: string | null }[];

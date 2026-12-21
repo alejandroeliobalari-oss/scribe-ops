@@ -83,6 +83,9 @@ export interface JobRunView {
   runs: number;
   failures: number;
   overdue: boolean;
+  /** Companies the last run worked on, and how many there are (docs/adr/0069); null for whole-app jobs. */
+  lastOrgCount: number | null;
+  orgsTotal: number | null;
 }
 
 // ---- Free-plan limits watch (OPS2) ----------------------------------------

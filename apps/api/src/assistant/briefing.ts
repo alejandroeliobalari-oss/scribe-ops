@@ -13,7 +13,7 @@ import { addDays, dateIn, shiftLabel } from "./util";
 import { loadForecast, loadReports, loadRoi, type Scope } from "../metrics/load";
 import { getReportSettings } from "../metrics/settings";
 import { firstName } from "../email/context";
-import { orgZone, orgsWithZones } from "../org-zone";
+import { orgZone, orgZonesForRun } from "../org-zone";
 
 const { users, managerDivisions, providers, shifts, sites, scribes } = schema;
 
@@ -47,7 +47,7 @@ const googleConnected = async (d: DB, orgId: string) =>
 /** Hourly: Monday briefing at the set hour, monthly report on the 1st an hour later. */
 export async function runReportEmails(env: Bindings, at = new Date()): Promise<{ briefings: number; reports: number }> {
   const d = db(env.DB);
-  const orgs = await orgsWithZones(d);
+  const orgs = await orgZonesForRun(env, "report-emails");
   let briefings = 0;
   let reports = 0;
   for (const { id: orgId, tz: zone } of orgs) {

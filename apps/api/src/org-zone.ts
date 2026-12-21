@@ -12,7 +12,8 @@ import { eq } from "drizzle-orm";
 import { DEFAULT_TIMEZONE, isTimeZone, localDate } from "@scribe-ops/shared";
 import type { Context } from "hono";
 import { db, schema, type DB } from "./db/client";
-import type { AppEnv } from "./env";
+import type { AppEnv, Bindings } from "./env";
+import { orgsForRun } from "./ops/org-batch";
 
 const ZONE_TTL_MS = 30_000;
 const caches = new WeakMap<object, Map<string, { tz: string; at: number }>>();
@@ -65,4 +66,16 @@ export const zoneOf = (c: Context<AppEnv>) => orgZone(db(c.env.DB), c.var.user.o
 /** The signed-in person's company's date today (YYYY-MM-DD), for a route. */
 export async function todayOf(c: Context<AppEnv>, now: Date = new Date()): Promise<string> {
   return localDate(now, await zoneOf(c));
+}
+
+/**
+ * The companies a job loop works on this run (orgsForRun, multi-company M3, docs/adr/0069), each
+ * with its own zone, so the loop works out the company's hour and day inside it.
+ */
+export async function orgZonesForRun(env: Bindings, loop: string): Promise<{ id: string; tz: string }[]> {
+  const ids = await orgsForRun(env, loop);
+  if (ids.length === 0) return [];
+  const d = db(env.DB);
+  const zones = new Map((await orgsWithZones(d)).map((o) => [o.id, o.tz]));
+  return ids.map((id) => ({ id, tz: zones.get(id) ?? DEFAULT_TIMEZONE }));
 }

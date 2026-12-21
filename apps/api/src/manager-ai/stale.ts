@@ -11,6 +11,7 @@ import type { Bindings } from "../env";
 import { notify, recipients, SENIOR_MANAGERS } from "../notifications/notify";
 import { shiftWhen } from "../activity/record";
 import { orgZone } from "../org-zone";
+import { orgRowsForRun } from "../ops/org-batch";
 
 const { shifts, scribes, providers, users } = schema;
 
@@ -193,7 +194,7 @@ export function nudgeText(items: Pick<StaleItem, "title" | "waited" | "kind">[],
 export async function runStaleNudges(env: Bindings, now = new Date()): Promise<number> {
   const d = db(env.DB);
   let sent = 0;
-  const orgs = await d.select({ id: schema.orgs.id }).from(schema.orgs);
+  const orgs = await orgRowsForRun(env, "stale-nudges");
   for (const { id: orgId } of orgs) {
     const items = await staleCandidates(d, orgId, now);
     if (!items.length) continue;

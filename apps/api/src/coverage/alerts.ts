@@ -15,6 +15,7 @@ import { notifyOpenShift } from "../notifications/subscribers";
 import { fillHistory, loadGapRows, logCoverage } from "./board";
 import { getCoverageSettings } from "./settings";
 import { orgZone } from "../org-zone";
+import { orgRowsForRun } from "../ops/org-batch";
 
 const { shifts, coverageLog } = schema;
 
@@ -56,7 +57,7 @@ export async function pingStandby(env: Bindings, orgId: string, shiftId: string,
 /** Escalation ladder, every 5 minutes: re-announce, then alert the Chief Scribe (and ask standby). */
 export async function runEscalation(env: Bindings, now = Date.now()): Promise<{ reannounced: number; alerted: number }> {
   const d = db(env.DB);
-  const orgs = await d.select({ id: schema.orgs.id }).from(schema.orgs);
+  const orgs = await orgRowsForRun(env, "escalation");
   let reannounced = 0;
   let alerted = 0;
   for (const { id: orgId } of orgs) {

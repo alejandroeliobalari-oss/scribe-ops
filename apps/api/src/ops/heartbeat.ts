@@ -10,6 +10,8 @@ import { db, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { notify } from "../notifications/notify";
 import { errorMessage, reportError } from "./errors";
+import { trackJobOrgs, type JobOrgs } from "./org-batch";
+import { orgRowsForRun } from "./org-batch";
 
 /** Plain-English names for the Settings page; unknown jobs show their key. */
 export const JOB_LABELS: Record<string, string> = {
@@ -48,19 +50,21 @@ export async function job(env: Bindings, cron: string, name: string, run: () => 
   const started = now();
   let ok = true;
   let error: string | null = null;
+  // Which companies the run's loops took (ops/org-batch.ts), kept even when the run fails part way.
+  const taken: JobOrgs = { orgs: new Set(), total: 0 };
   try {
-    await run();
+    await trackJobOrgs(taken, run);
   } catch (err) {
     ok = false;
     error = errorMessage(err);
     await reportError(env, { where: name, error: err });
   }
-  await recordRun(env, { job: name, cron, startedAt: started, finishedAt: now(), ok, error });
+  await recordRun(env, { job: name, cron, startedAt: started, finishedAt: now(), ok, error, ...(taken.total ? { orgs: [...taken.orgs], orgsTotal: taken.total } : {}) });
 }
 
 export async function recordRun(
   env: Bindings,
-  r: { job: string; cron: string; startedAt: Date; finishedAt: Date; ok: boolean; error: string | null },
+  r: { job: string; cron: string; startedAt: Date; finishedAt: Date; ok: boolean; error: string | null; orgs?: string[]; orgsTotal?: number },
 ): Promise<void> {
   try {
     const t = schema.jobRuns;
@@ -71,6 +75,7 @@ export async function recordRun(
       lastOk: r.ok,
       lastError: r.error,
       lastDurationMs: r.finishedAt.getTime() - r.startedAt.getTime(),
+      ...(r.orgs ? { lastOrgCount: r.orgs.length, orgsTotal: r.orgsTotal ?? r.orgs.length, lastOrgs: JSON.stringify(r.orgs.slice(0, 50)) } : {}),
     };
     await db(env.DB)
       .insert(t)
@@ -101,6 +106,8 @@ export async function jobViews(env: Bindings, now = new Date()): Promise<JobRunV
         lastDurationMs: r.lastDurationMs,
         runs: r.runs,
         failures: r.failures,
+        lastOrgCount: r.lastOrgCount,
+        orgsTotal: r.orgsTotal,
         overdue: jobOverdue(r.lastFinishedAt, everyMinutes, now),
       };
     })
@@ -111,7 +118,7 @@ export async function jobViews(env: Bindings, now = new Date()): Promise<JobRunV
 export async function checkMissedJobs(env: Bindings, now = new Date()): Promise<string[]> {
   const overdue = (await jobViews(env, now)).filter((j) => j.overdue);
   if (!overdue.length) return [];
-  const orgs = await db(env.DB).select({ id: schema.orgs.id }).from(schema.orgs).limit(20);
+  const orgs = await orgRowsForRun(env, "missed-job-alerts");
   for (const { id: orgId } of orgs) {
     for (const j of overdue) {
       await notify(env, {
