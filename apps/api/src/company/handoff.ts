@@ -49,7 +49,10 @@ export async function createPick(DB: D1Database, identity: Identity, now = Date.
   return code;
 }
 
-/** The identity behind a pick ticket, while it is unused and unexpired. */
+/**
+ * The identity behind a pick ticket, while it is unused and unexpired. Pick tickets belong to no
+ * company yet (that's what the person is choosing), so they are found by their secret code alone.
+ */
 export async function readPick(DB: D1Database, code: string | undefined, now = Date.now()): Promise<Identity | null> {
   if (!code || code.length > 200) return null;
   const row = await db(DB)
@@ -61,10 +64,11 @@ export async function readPick(DB: D1Database, code: string | undefined, now = D
 }
 
 export async function usePick(DB: D1Database, code: string, now = Date.now()): Promise<void> {
+  // By the ticket's secret code alone: a pick ticket has no company (see readPick).
   await db(DB).update(schema.authHandoffs).set({ usedAt: now }).where(eq(schema.authHandoffs.id, await sha256Hex(code)));
 }
 
-/** Drops codes that expired over a day ago (nightly ops). */
+/** Drops codes that expired over a day ago (nightly ops). Every company's at once on purpose: it only deletes spent, expired codes. */
 export async function purgeHandoffs(DB: D1Database, now = Date.now()): Promise<void> {
   await db(DB).delete(schema.authHandoffs).where(lt(schema.authHandoffs.expiresAt, now - 86_400_000));
 }

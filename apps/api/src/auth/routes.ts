@@ -49,6 +49,10 @@ interface Entry {
 async function admit(c: Context<AppEnv>, who: VerifiedIdentity, onlyOrgId: string | null): Promise<AdmitResult> {
   const d = db(c.env.DB);
   const email = who.email.toLowerCase();
+  // Across companies on purpose (docs/adr/0067): sign-in must find every company this email
+  // belongs to before it knows which one. Each company's rows are then judged on their own, and
+  // `onlyOrgId` keeps sign-in on a company's address to that company. anyAdmin only decides the
+  // very first company of a single-address site (FIRST_ADMIN_EMAIL).
   const [userRows, scribeRows, anyAdmin] = await Promise.all([
     d.select().from(schema.users).where(eq(schema.users.email, email)),
     d.select().from(schema.scribes).where(and(eq(schema.scribes.workEmail, email), isNull(schema.scribes.userId))),
@@ -100,7 +104,7 @@ async function enter(c: Context<AppEnv>, e: Entry, who: Identity): Promise<strin
   const d = db(c.env.DB);
   if (e.existing) {
     // A manager invited from Settings > Team signs in for the first time: remember their Google account.
-    if (!e.existing.googleSub && who.googleSub) await d.update(schema.users).set({ googleSub: who.googleSub }).where(eq(schema.users.id, e.existing.id));
+    if (!e.existing.googleSub && who.googleSub) await d.update(schema.users).set({ googleSub: who.googleSub }).where(and(eq(schema.users.id, e.existing.id), eq(schema.users.orgId, e.org.id)));
     return e.existing.id;
   }
   const scribe = e.scribe!;
@@ -114,7 +118,7 @@ async function enter(c: Context<AppEnv>, e: Entry, who: Identity): Promise<strin
 
 /** After admission: start the session here, or hand the person to their company's own address. */
 async function finish(c: Context<AppEnv>, a: Admitted) {
-  const u = await db(c.env.DB).select({ role: schema.users.role }).from(schema.users).where(eq(schema.users.id, a.userId)).get();
+  const u = await db(c.env.DB).select({ role: schema.users.role }).from(schema.users).where(and(eq(schema.users.id, a.userId), eq(schema.users.orgId, a.orgId))).get();
   // A manager's first sign-in also connects their Gmail for Task rules (docs/adr/0037), once.
   const gmail = !!u && (await askForGmailOnSignIn(c.env, a.orgId, a.userId, u.role));
   const address = await addressOf(c);
@@ -285,6 +289,7 @@ export const authRoutes = new Hono<AppEnv>()
 
 /** Sign-ins go in the Activity Log too. */
 async function logSignIn(c: Context<AppEnv>, userId: string) {
+  // By id only: the id is the user a session was just started for, and the log row takes their own orgId.
   const u = await db(c.env.DB).select().from(schema.users).where(eq(schema.users.id, userId)).get();
   if (!u) return;
   await recordActivity(c.env, {
