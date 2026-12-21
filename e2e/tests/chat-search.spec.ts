@@ -60,7 +60,8 @@ test("command bar jumps to chats and finds messages", async ({ page }) => {
   await signIn(page, ADMIN);
   expect(await postTo(page, "everyone", ["Who can swap a Thursday shift with me?"])).toBe(201);
   await page.goto("/");
-  await closeWhatsNew(page);
+  // Cmd+K only works once the shell has loaded. The old What's new wait used to give it that time.
+  await expect(page.getByRole("button", { name: /^Search/ }).first()).toBeVisible();
   await page.keyboard.press("ControlOrMeta+k");
   const box = page.getByRole("combobox", { name: /Search Roster/ });
   await box.fill("main");
