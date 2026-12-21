@@ -11,6 +11,8 @@ const insert = (table: string, row: Record<string, string | number | boolean | n
 const org = "org_demo";
 const out: string[] = [];
 out.push(insert("orgs", { id: org, name: "Demo scribe team" }));
+// Company address (docs/adr/0067): org_demo → "org-demo". Written from the id, so a copied seed gets its own.
+out.push("UPDATE orgs SET slug = replace(id, '_', '-') WHERE slug IS NULL;");
 out.push(insert("users", { id: "usr_admin", org_id: org, email: "admin@scribeamerica.com", name: "Demo Senior Chief", role: "senior_chief" }));
 out.push(insert("users", { id: "usr_chief", org_id: org, email: "chief@scribeamerica.com", name: "Demo Chief Scribe", role: "chief_scribe" }));
 out.push(insert("divisions", { id: "div_north", org_id: org, name: "North" }));

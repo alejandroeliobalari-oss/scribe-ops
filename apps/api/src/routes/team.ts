@@ -105,9 +105,9 @@ export async function addManager(
   const picked = await pickedRole(d, me.orgId, input, input.role);
   if (!picked) return { error: "invalid_role", message: "That role doesn't exist any more.", status: 400 };
   if (!canAssignRole(me, { to: picked.kind, toTop: picked.top })) return { error: "forbidden", message: "You can't add a manager with that role.", status: 403 };
-  const taken = await d.select({ id: users.id, orgId: users.orgId, removedAt: users.removedAt }).from(users).where(eq(users.email, input.email)).get();
-  if (taken && !(taken.removedAt && taken.orgId === me.orgId)) return { error: "email_taken", message: "Someone already signs in with that email.", status: 409 };
-  const scribe = await d.select({ id: schema.scribes.id }).from(schema.scribes).where(eq(schema.scribes.workEmail, input.email)).get();
+  const taken = await d.select({ id: users.id, orgId: users.orgId, removedAt: users.removedAt }).from(users).where(and(eq(users.orgId, me.orgId), eq(users.email, input.email))).get();
+  if (taken && !taken.removedAt) return { error: "email_taken", message: "Someone already signs in with that email.", status: 409 };
+  const scribe = await d.select({ id: schema.scribes.id }).from(schema.scribes).where(and(eq(schema.scribes.orgId, me.orgId), eq(schema.scribes.workEmail, input.email))).get();
   if (scribe) return { error: "email_taken", message: "That email belongs to a Scribe. Use a different email for the manager account.", status: 409 };
   // Re-inviting someone who was removed brings their old account back.
   const userId = taken?.id ?? newId("usr");

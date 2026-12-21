@@ -26,6 +26,7 @@ import { ORG_TIMEZONE, addDays, dateIn } from "../assistant/util";
 import { notify } from "../notifications/notify";
 import { deliver } from "../email/outbox";
 import { newToken, sha256Hex } from "../auth/session";
+import { companyUrl } from "../company/address";
 import { raiseClientConcern } from "../client-success/service";
 import { loadScribes, type LinkedProvider } from "./load";
 
@@ -286,11 +287,11 @@ export async function addLogin(env: Bindings, orgId: string, input: ProviderLogi
   const d = db(env.DB);
   const ps = await d.select({ id: providers.id, name: providers.name }).from(providers).where(and(eq(providers.orgId, orgId), inArray(providers.id, input.providerIds)));
   if (ps.length !== new Set(input.providerIds).size) throw new PortalError("unknown_provider", "One of those providers no longer exists.", 404);
-  const taken = await d.select({ id: users.id, orgId: users.orgId, role: users.role, removedAt: users.removedAt }).from(users).where(eq(users.email, input.email)).get();
-  if (taken && (taken.orgId !== orgId || taken.role !== "provider")) {
+  const taken = await d.select({ id: users.id, orgId: users.orgId, role: users.role, removedAt: users.removedAt }).from(users).where(and(eq(users.orgId, orgId), eq(users.email, input.email))).get();
+  if (taken && taken.role !== "provider") {
     throw new PortalError("email_taken", "Someone already signs in to Roster with that email. Use their own work email at the clinic.", 409);
   }
-  const scribe = await d.select({ id: schema.scribes.id }).from(schema.scribes).where(eq(schema.scribes.workEmail, input.email)).get();
+  const scribe = await d.select({ id: schema.scribes.id }).from(schema.scribes).where(and(eq(schema.scribes.orgId, orgId), eq(schema.scribes.workEmail, input.email))).get();
   if (scribe) throw new PortalError("email_taken", "That email belongs to a Scribe. Use the provider's or clinic person's own email.", 409);
   const userId = taken?.id ?? newId("usr");
   const created = !taken || !!taken.removedAt;
@@ -342,32 +343,41 @@ export async function removeLogin(d: DB, orgId: string, providerId: string, user
  * known, so the form can't be used to find out who has an account. Only Provider logins get links:
  * managers, Scribes and Client logins keep Google sign-in.
  */
-export async function sendSignInLink(env: Bindings, email: string, now = Date.now()): Promise<void> {
+export async function sendSignInLink(env: Bindings, email: string, opts: { orgId?: string | null } = {}, now = Date.now()): Promise<void> {
   const d = db(env.DB);
-  const u = await d.select({ id: users.id, orgId: users.orgId, name: users.name, role: users.role, removedAt: users.removedAt }).from(users).where(eq(users.email, email)).get();
-  if (!u || u.removedAt || u.role !== "provider" || !isOutsideLogin(u.role)) return;
-  const token = newToken();
-  await d.insert(signInLinks).values({ id: await sha256Hex(token), userId: u.id, expiresAt: now + SIGN_IN_LINK_MINUTES * 60_000 });
-  await deliver(env, {
-    orgId: u.orgId,
-    kind: "sign_in_link",
-    to: email,
-    toName: u.name,
-    subject: "Your Roster sign-in link",
-    body: [
-      `Hi ${u.name.split(/\s+/)[0]},`,
-      "",
-      "Open this link to sign in to Roster:",
-      `${env.APP_URL}/sign-in/link#${token}`,
-      "",
-      `It works once, for ${SIGN_IN_LINK_MINUTES} minutes. If you didn't ask for it, you can ignore this email.`,
-    ].join("\n"),
-    subjectId: u.id,
-  });
+  // One email may be a Provider login in several companies (docs/adr/0067): on a company's own
+  // address only that company's; elsewhere, a link for each, each pointing at its company's address.
+  const rows = await d
+    .select({ id: users.id, orgId: users.orgId, name: users.name, role: users.role, removedAt: users.removedAt, slug: schema.orgs.slug, status: schema.orgs.status })
+    .from(users)
+    .innerJoin(schema.orgs, eq(schema.orgs.id, users.orgId))
+    .where(opts.orgId ? and(eq(users.email, email), eq(users.orgId, opts.orgId)) : eq(users.email, email));
+  for (const u of rows) {
+    if (u.removedAt || u.role !== "provider" || !isOutsideLogin(u.role) || u.status !== "active") continue;
+    const token = newToken();
+    await d.insert(signInLinks).values({ id: await sha256Hex(token), userId: u.id, expiresAt: now + SIGN_IN_LINK_MINUTES * 60_000 });
+    await deliver(env, {
+      orgId: u.orgId,
+      kind: "sign_in_link",
+      to: email,
+      toName: u.name,
+      subject: "Your Roster sign-in link",
+      body: [
+        `Hi ${u.name.split(/\s+/)[0]},`,
+        "",
+        "Open this link to sign in to Roster:",
+        `${companyUrl(env, u.slug)}/sign-in/link#${token}`,
+        "",
+        `It works once, for ${SIGN_IN_LINK_MINUTES} minutes. If you didn't ask for it, you can ignore this email.`,
+      ].join("\n"),
+      subjectId: u.id,
+    });
+  }
 }
 
 /** Uses a sign-in link once; returns the user id to start a session for, or null when it's used, expired or unknown. */
-export async function redeemSignInLink(d: DB, token: string, now = Date.now()): Promise<string | null> {
+/** `orgId`: on a company's own address, only that company's link works there (null = any, single-address mode). */
+export async function redeemSignInLink(d: DB, token: string, now = Date.now(), orgId: string | null = null): Promise<string | null> {
   const id = await sha256Hex(token);
   // Claim it in one statement, so the same link can't sign in twice at once.
   const claimed = await d
@@ -377,6 +387,7 @@ export async function redeemSignInLink(d: DB, token: string, now = Date.now()): 
     .returning({ userId: signInLinks.userId });
   const userId = claimed[0]?.userId;
   if (!userId) return null;
-  const u = await d.select({ role: users.role, removedAt: users.removedAt }).from(users).where(eq(users.id, userId)).get();
+  const u = await d.select({ role: users.role, removedAt: users.removedAt, orgId: users.orgId }).from(users).where(eq(users.id, userId)).get();
+  if (orgId && u?.orgId !== orgId) return null;
   return u && !u.removedAt && u.role === "provider" ? userId : null;
 }

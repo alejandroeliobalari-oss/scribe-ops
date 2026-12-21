@@ -161,7 +161,7 @@ export async function createChangeRequest(
   const changes = scribeChangesFrom(before, input.changes);
   if (Object.keys(changes).length === 0) return { ok: false, status: 400, error: "no_changes", message: "Nothing differs from what's on file." };
   if (changes.workEmail) {
-    const taken = await d.select({ id: scribes.id }).from(scribes).where(eq(scribes.workEmail, changes.workEmail)).get();
+    const taken = await d.select({ id: scribes.id }).from(scribes).where(and(eq(scribes.orgId, user.orgId), eq(scribes.workEmail, changes.workEmail))).get();
     if (taken && taken.id !== row.id) return { ok: false, status: 409, error: "duplicate_work_email" };
   }
   const beforeSubset = Object.fromEntries(Object.keys(changes).map((k) => [k, before[k as ScribeChangeField] ?? null]));
@@ -199,7 +199,7 @@ export async function decideChangeRequest(env: Bindings, user: SessionUser, id: 
     const parsed = ScribeChangeSet.parse(req.changes);
     const { siteIds, ...fields } = parsed;
     if (fields.workEmail) {
-      const taken = await d.select({ id: scribes.id }).from(scribes).where(eq(scribes.workEmail, fields.workEmail)).get();
+      const taken = await d.select({ id: scribes.id }).from(scribes).where(and(eq(scribes.orgId, user.orgId), eq(scribes.workEmail, fields.workEmail))).get();
       if (taken && taken.id !== row.id) return { ok: false, status: 409, error: "duplicate_work_email" };
     }
     await applyScribeFields(d, user.orgId, row, fields);

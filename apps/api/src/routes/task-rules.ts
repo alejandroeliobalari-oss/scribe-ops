@@ -4,6 +4,7 @@
  * Every rule belongs to the person who made it: nobody else sees or changes it.
  */
 import { Hono } from "hono";
+import { oauthState } from "../company/address";
 import { getCookie, setCookie } from "hono/cookie";
 import { generateCodeVerifier, generateState } from "arctic";
 import { and, desc, eq, inArray, isNull, max, ne, sql } from "drizzle-orm";
@@ -163,8 +164,9 @@ export const taskRuleRoutes = new Hono<AppEnv>()
     return c.json({ source: which?.source ?? null, email: which?.email ?? null, lastCheckedAt: row?.lastRunAt ?? null, error: row?.lastError ?? null } satisfies TaskRuleInboxView);
   })
   /** Full-page navigation from first sign-in or Settings > You: Google consent for read-only Gmail. Comes back through /api/email/google/callback. */
-  .get("/google/connect", requireAdmin(), (c) => {
-    const state = generateState();
+  .get("/google/connect", requireAdmin(), async (c) => {
+    // Multi-company: the state names this company's address, so the root can send Google's answer back (docs/adr/0067).
+    const state = await oauthState(c, generateState());
     const verifier = generateCodeVerifier();
     const url = googleClient(c.env).createAuthorizationURL(state, verifier, [...RULE_INBOX_SCOPES]);
     url.searchParams.set("access_type", "offline");

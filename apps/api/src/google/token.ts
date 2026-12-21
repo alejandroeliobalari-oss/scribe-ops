@@ -6,6 +6,7 @@
  * stored AES-GCM encrypted with TOKEN_ENCRYPTION_KEY; access tokens are cached until
  * a minute before they expire.
  */
+import { multiCompany, rootUrl } from "../company/address";
 import { Google } from "arctic";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../db/client";
@@ -32,8 +33,9 @@ export class GoogleNotConnectedError extends Error {
   }
 }
 
+/** One fixed address for Google (no wildcards): the root on a multi-company site (docs/adr/0067). */
 export function googleConnectRedirectUri(env: Bindings): string {
-  return `${env.API_URL}/api/email/google/callback`;
+  return `${multiCompany(env) ? rootUrl(env) : env.API_URL}/api/email/google/callback`;
 }
 
 export function googleClient(env: Bindings): Google {

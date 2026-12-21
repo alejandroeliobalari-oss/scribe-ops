@@ -97,7 +97,7 @@ export const directoryRoutes = new Hono<AppEnv>()
     const input = ScribeInput.parse(await c.req.json());
     const orgId = c.var.user.orgId;
     const d = db(c.env.DB);
-    const existing = await d.select({ id: scribes.id }).from(scribes).where(eq(scribes.workEmail, input.workEmail.toLowerCase())).get();
+    const existing = await d.select({ id: scribes.id }).from(scribes).where(and(eq(scribes.orgId, orgId), eq(scribes.workEmail, input.workEmail.toLowerCase()))).get();
     if (existing) return c.json({ error: "duplicate_work_email" }, 409);
     const { divisionIds, ...fields } = input;
     if (divisionIds && !(await ownDivisions(d, orgId, divisionIds))) return c.json({ error: "invalid_input", message: "Unknown division" }, 400);
@@ -128,7 +128,7 @@ export const directoryRoutes = new Hono<AppEnv>()
       if (!(await ownDivisions(d, orgId, divisionIds))) return c.json({ error: "invalid_input", message: "Unknown division" }, 400);
     }
     if (input.workEmail) {
-      const taken = await d.select({ id: scribes.id }).from(scribes).where(eq(scribes.workEmail, input.workEmail.toLowerCase())).get();
+      const taken = await d.select({ id: scribes.id }).from(scribes).where(and(eq(scribes.orgId, orgId), eq(scribes.workEmail, input.workEmail.toLowerCase()))).get();
       if (taken && taken.id !== id) return c.json({ error: "duplicate_work_email" }, 409);
     }
     await applyScribeFields(d, orgId, current, input);

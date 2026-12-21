@@ -97,11 +97,11 @@ export async function planImport(d: DB, orgId: string, raw: RawInput, today: str
     const trained = scribeRows.length
       ? await d.select().from(siteTrainings).where(inArray(siteTrainings.scribeId, scribeRows.map((s) => s.id)))
       : [];
-    // Work emails are unique across Roster, not only this org: check the file's new ones.
+    // Work emails are unique per company (docs/adr/0067): check the file's new ones against this company.
     const fileEmails = [...new Set(read.rows.map((r) => r.email).filter((e): e is string => !!e && !byEmail.has(e)))];
     const takenEmails = new Set<string>();
     for (let i = 0; i < fileEmails.length; i += 90) {
-      const found = await d.select({ e: scribes.workEmail }).from(scribes).where(inArray(scribes.workEmail, fileEmails.slice(i, i + 90)));
+      const found = await d.select({ e: scribes.workEmail }).from(scribes).where(and(eq(scribes.orgId, orgId), inArray(scribes.workEmail, fileEmails.slice(i, i + 90))));
       for (const f of found) takenEmails.add(f.e.toLowerCase());
     }
     // Credential columns (docs/adr/0058): a later date than Roster's replaces it; an earlier one is left alone.
