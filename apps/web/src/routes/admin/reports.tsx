@@ -62,18 +62,24 @@ type Tab = (typeof TABS)[number];
 
 export function ReportsPage() {
   const [params, setParams] = useSearchParams();
-  const tab = (TABS as readonly string[]).includes(params.get("tab") ?? "") ? (params.get("tab") as Tab) : "builder";
+  // A company with no clients (docs/adr/0070) has no business review or Clients tab.
+  const noClients = !!useMe().noClients;
+  const asked = (TABS as readonly string[]).includes(params.get("tab") ?? "") ? (params.get("tab") as Tab) : "builder";
+  const tab = noClients && (asked === "review" || asked === "clients") ? "builder" : asked;
   return (
     <div className="space-y-4">
-      <PageHeader title="Reports" description="Build and save your own reports, review each division weekly and monthly, see which providers cancel clinics and what scribes flag at check-out, and print a quarterly business review for each client." />
+      <PageHeader
+        title="Reports"
+        description={`Build and save your own reports, review each division weekly and monthly, see which providers cancel clinics and what scribes flag at check-out${noClients ? "." : ", and print a quarterly business review for each client."}`}
+      />
       <Tabs value={tab} onValueChange={(v) => setParams(v === "builder" ? {} : { tab: v }, { replace: true })}>
         <TabsList aria-label="Reports">
           <TabsTrigger value="builder">Report builder</TabsTrigger>
           <TabsTrigger value="division">Division review</TabsTrigger>
           <TabsTrigger value="cancellations">Provider cancellations</TabsTrigger>
           <TabsTrigger value="check-outs">Check-out issues</TabsTrigger>
-          <TabsTrigger value="review">Business review</TabsTrigger>
-          <TabsTrigger value="clients">Clients</TabsTrigger>
+          {!noClients && <TabsTrigger value="review">Business review</TabsTrigger>}
+          {!noClients && <TabsTrigger value="clients">Clients</TabsTrigger>}
         </TabsList>
         <TabsContent value="builder" className="pt-4">
           <ReportBuilder />
@@ -202,7 +208,7 @@ function ReportBuilder() {
               <div className="space-y-1.5">
                 <h3 className="text-sm font-semibold">Start from a ready-made report</h3>
                 <div className="flex flex-wrap gap-inner" role="group" aria-label="Ready-made reports">
-                  {STARTERS.map((st) => (
+                  {STARTERS.filter((st) => !(me.noClients && st.spec.groupBy === "client")).map((st) => (
                     <button
                       key={st.name}
                       type="button"
@@ -243,7 +249,7 @@ function ReportBuilder() {
               </Field>
               <Field label="Group by" id="rb-group">
                 <NativeSelect id="rb-group" className="w-full" value={spec.groupBy} onChange={(e) => set({ groupBy: e.target.value as ReportSpec["groupBy"] })}>
-                  {opts.groups.map((g) => (
+                  {opts.groups.filter((g) => !(me.noClients && g === "client")).map((g) => (
                     <option key={g} value={g}>
                       {REPORT_GROUP_LABELS[g]}
                     </option>
@@ -286,7 +292,7 @@ function ReportBuilder() {
             <fieldset className="grid gap-stack sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-2">
               <legend className="mb-1.5 text-sm font-medium">Only include</legend>
               <OneOf label="Division" value={spec.filters.divisionIds[0]} items={L.divisions} onChange={(v) => setFilter({ divisionIds: v ? [v] : [] })} />
-              <OneOf label="Client" value={spec.filters.clientIds[0]} items={L.clients} onChange={(v) => setFilter({ clientIds: v ? [v] : [] })} />
+              {!me.noClients && <OneOf label="Client" value={spec.filters.clientIds[0]} items={L.clients} onChange={(v) => setFilter({ clientIds: v ? [v] : [] })} />}
               <OneOf label="Site" value={spec.filters.siteIds[0]} items={L.sites} onChange={(v) => setFilter({ siteIds: v ? [v] : [] })} />
               <OneOf label="Provider" value={spec.filters.providerIds[0]} items={L.providers} onChange={(v) => setFilter({ providerIds: v ? [v] : [] })} />
               {spec.dataset === "shifts" && (
@@ -469,13 +475,15 @@ function ReviewPicker() {
   }, [thisQ]);
   const [clientId, setClientId] = useState("");
   const [quarter, setQuarter] = useState(previousQuarter(thisQ));
+  // "Our own" locations get no business review (docs/adr/0070).
+  const real = useMemo(() => (clients.data ?? []).filter((c) => !c.internal), [clients.data]);
   useEffect(() => {
-    if (!clientId && clients.data?.[0]) setClientId(clients.data[0].id);
-  }, [clients.data, clientId]);
+    if (!clientId && real[0]) setClientId(real[0].id);
+  }, [real, clientId]);
 
   if (clients.isPending) return <Skeleton className="h-24" />;
   if (clients.isError) return <QueryError message="Couldn't load clients." onRetry={() => clients.refetch()} />;
-  if (!clients.data.length)
+  if (!real.length)
     return (
       <Card>
         <EmptyState icon={Printer} title="No clients yet">
@@ -492,7 +500,7 @@ function ReviewPicker() {
       <CardContent className="flex flex-wrap items-end gap-stack">
         <Field label="Client" id="qbr-client" className="min-w-0 flex-1 basis-56">
           <NativeSelect id="qbr-client" className="w-full" value={clientId} onChange={(e) => setClientId(e.target.value)}>
-            {clients.data.map((c) => (
+            {real.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>
