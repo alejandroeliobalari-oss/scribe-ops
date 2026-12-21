@@ -13,13 +13,59 @@ const id = () => text("id").primaryKey();
 const orgId = () => text("org_id").notNull().references(() => orgs.id);
 const createdAt = () => text("created_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`);
 
-export const orgs = sqliteTable("orgs", {
-  id: id(),
-  name: text("name").notNull(),
-  /** IANA time zone; "today", reminder hours and org-wide dates follow it (docs/adr/0068). */
-  timezone: text("timezone").notNull().default("America/New_York"),
-  createdAt: createdAt(),
-});
+/** A company using Roster (docs/adr/0067). ScribeAmerica is one company like any other. */
+export const orgs = sqliteTable(
+  "orgs",
+  {
+    id: id(),
+    name: text("name").notNull(),
+    /**
+     * The company's address: `<slug>.<ROSTER_DOMAIN>`. Lowercase letters, digits and dashes.
+     * Every company has one (the migration backfills, createCompany sets it); the column allows
+     * null only so test fixtures can insert bare orgs.
+     */
+    slug: text("slug"),
+    /** active, suspended (sign-in shows a notice, jobs skip it) or closed. */
+    status: text("status", { enum: ["active", "suspended", "closed"] }).notNull().default("active"),
+    /** Who started the company (sign-up, M4); null for companies made before sign-up existed. */
+    createdByUserId: text("created_by_user_id"),
+    /** R2 key of the company logo (DOCS bucket); null shows the Roster wordmark. */
+    logoKey: text("logo_key"),
+    /** Optional brand colour, `#rrggbb`. */
+    brandColor: text("brand_color"),
+    /** Sign-in rule: staff (managers and Scribes) must use one of these email domains. JSON array; null or [] = any. */
+    signInDomains: text("sign_in_domains", { mode: "json" }).$type<string[]>(),
+    /** IANA time zone; "today", reminder hours and org-wide dates follow it (docs/adr/0068). */
+    timezone: text("timezone").notNull().default("America/New_York"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("orgs_slug_uq").on(t.slug)],
+);
+
+/**
+ * One-time sign-in codes (docs/adr/0067). Google sign-in finishes on one address and hands the
+ * person to their company's address with a code; the code works once, for a minute. Also holds
+ * "pick your company" tickets when one email belongs to several companies.
+ */
+export const authHandoffs = sqliteTable(
+  "auth_handoffs",
+  {
+    /** SHA-256 of the code; the raw code only travels in the redirect. */
+    id: id(),
+    kind: text("kind", { enum: ["handoff", "pick"] }).notNull(),
+    /** handoff: the user to start a session for. pick: null. */
+    userId: text("user_id").references(() => users.id, { onDelete: "cascade" }),
+    /** handoff: the user's company, checked against the address that redeems it. */
+    orgId: text("org_id").references(() => orgs.id, { onDelete: "cascade" }),
+    /** pick: the verified Google identity, JSON { email, name, googleSub }. */
+    identity: text("identity", { mode: "json" }).$type<{ email: string; name: string; googleSub: string | null }>(),
+    /** Where to go after: "gmail" when the first sign-in should connect Gmail (docs/adr/0037). */
+    next: text("next"),
+    expiresAt: integer("expires_at").notNull(),
+    usedAt: integer("used_at"),
+  },
+  (t) => [index("auth_handoffs_expires_idx").on(t.expiresAt)],
+);
 
 export const users = sqliteTable(
   "users",
@@ -43,7 +89,7 @@ export const users = sqliteTable(
     roleId: text("role_id").references((): AnySQLiteColumn => orgRoles.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("users_email_uq").on(t.email), index("users_client_idx").on(t.clientId)],
+  (t) => [uniqueIndex("users_org_email_uq").on(t.orgId, t.email), index("users_email_idx").on(t.email), index("users_client_idx").on(t.clientId)],
 );
 
 export const sessions = sqliteTable("sessions", {
@@ -198,7 +244,7 @@ export const scribes = sqliteTable(
     moreHours: text("more_hours", { mode: "json" }).$type<{ from: string | null; until: string | null; maxExtraHours: number | null; since: string }>(),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("scribes_work_email_uq").on(t.workEmail), uniqueIndex("scribes_calendar_feed_uq").on(t.calendarFeedToken)],
+  (t) => [uniqueIndex("scribes_org_work_email_uq").on(t.orgId, t.workEmail), index("scribes_work_email_idx").on(t.workEmail), uniqueIndex("scribes_calendar_feed_uq").on(t.calendarFeedToken)],
 );
 
 export const siteTrainings = sqliteTable(

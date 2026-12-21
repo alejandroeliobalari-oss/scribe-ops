@@ -3,6 +3,7 @@
  * Google connection (Gmail + Calendar), Email Templates, compose/send, outbox, Settings > Email.
  */
 import { Hono } from "hono";
+import { appUrlFor, bounceToCompany, oauthState } from "../company/address";
 import { HTTPException } from "hono/http-exception";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { decodeIdToken, generateCodeVerifier, generateState } from "arctic";
@@ -147,8 +148,9 @@ export const emailRoutes = new Hono<AppEnv>()
     return c.json(input);
   })
   /** Full-page navigation from Settings > Email. Starts Google consent for Gmail + Calendar. */
-  .get("/google/connect", requireManager("settings"), (c) => {
-    const state = generateState();
+  .get("/google/connect", requireManager("settings"), async (c) => {
+    // Multi-company: the state names this company's address, so the root can send Google's answer back (docs/adr/0067).
+    const state = await oauthState(c, generateState());
     const verifier = generateCodeVerifier();
     const url = googleClient(c.env).createAuthorizationURL(state, verifier, [...GOOGLE_SCOPES]);
     url.searchParams.set("access_type", "offline");
@@ -163,11 +165,12 @@ export const emailRoutes = new Hono<AppEnv>()
   })
   // One redirect URI for both Google connects: Settings > Email (the org's account) and the
   // first sign-in or Settings > You (one person's read-only Gmail, docs/adr/0037), told apart by a cookie.
-  .get("/google/callback", requireAdmin(), async (c) => {
+  .get("/google/callback", bounceToCompany, requireAdmin(), async (c) => {
+    const app = await appUrlFor(c);
     const forRules = isTaskRulesConnect(c);
     const rulesBack = taskRulesReturnPath(c);
     deleteCookie(c, INBOX_PURPOSE_COOKIE, { path: "/" });
-    const back = (q: string) => c.redirect(forRules ? `${c.env.APP_URL}${rulesBack}${/[?&]$/.test(rulesBack) ? "" : "?"}gmail=${q}` : `${c.env.APP_URL}/settings?google=${q}`);
+    const back = (q: string) => c.redirect(forRules ? `${app}${rulesBack}${/[?&]$/.test(rulesBack) ? "" : "?"}gmail=${q}` : `${app}/settings?google=${q}`);
     if (!forRules && !allowed(c.var.user, "settings")) return c.json({ error: "forbidden" }, 403);
     const { code, state, error } = c.req.query();
     const expected = getCookie(c, STATE_COOKIE);

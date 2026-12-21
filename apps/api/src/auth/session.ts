@@ -13,6 +13,7 @@ import { deviceName } from "@scribe-ops/shared";
 import { getSecuritySettings } from "../ops/settings";
 import { initialsOf, liveActor } from "../live/actor";
 import { coveringAsBackup } from "../chief-ops/backup";
+import { addressOf } from "../company/address";
 
 /** lastSeenAt is written at most this often, so most requests stay read-only (docs/adr/0016). */
 export const TOUCH_EVERY_MS = 5 * 60 * 1000;
@@ -87,16 +88,19 @@ export async function loadUser(c: Context<AppEnv>): Promise<SessionUser | null> 
       expiresAt: schema.sessions.expiresAt,
       sessionId: schema.sessions.id,
       lastSeenAt: schema.sessions.lastSeenAt,
+      orgStatus: schema.orgs.status,
       customRole,
       builtinRole,
     })
     .from(schema.sessions)
     .innerJoin(schema.users, eq(schema.sessions.userId, schema.users.id))
+    .innerJoin(schema.orgs, eq(schema.orgs.id, schema.users.orgId))
     .leftJoin(customRole, roleJoins.custom)
     .leftJoin(builtinRole, roleJoins.builtin)
     .where(eq(schema.sessions.id, await sha256Hex(token)))
     .get();
   if (!row || row.expiresAt < Date.now() || row.removedAt) return null;
+  await checkCompany(c, row.orgId, row.orgStatus);
   // A Client login whose Client was deleted has nothing left to see (docs/adr/0036).
   if (row.role === "client" && !row.clientId) return null;
   const scribe = await d
@@ -114,7 +118,7 @@ export async function loadUser(c: Context<AppEnv>): Promise<SessionUser | null> 
   }
   const clientIds = await assignedClients(d, row.role, row.userId);
   const role = roleFromRows(row.role, row.roleId, row.customRole, row.builtinRole);
-  const { expiresAt: _e, removedAt: _r, sessionId, lastSeenAt, roleId: _ri, customRole: _cr, builtinRole: _br, ...user } = row;
+  const { expiresAt: _e, removedAt: _r, sessionId, lastSeenAt, roleId: _ri, customRole: _cr, builtinRole: _br, orgStatus: _os, ...user } = row;
   const base: SessionUser = { ...user, ...roleFields(role), scribeId: scribe?.id ?? null, divisionIds, clientIds };
   const result = await withCover(c, base);
   // Session controls: refresh "last seen" now and then, and end sessions idle past the limit.
@@ -132,6 +136,22 @@ export async function loadUser(c: Context<AppEnv>): Promise<SessionUser | null> 
   // Off on the live site: the header is ignored and the request is the signed-in person's.
   if (viewAs && viewAs !== result.userId && userSwitcherOn(c.env)) return viewAsUser(c, result, viewAs);
   return result;
+}
+
+/**
+ * Company checks on every signed-in request (docs/adr/0067). A suspended or closed company's
+ * people are refused. On a multi-company site the session must belong to the company whose
+ * address this is: a session never crosses addresses (cookies are per address anyway, but a
+ * bearer token could be replayed elsewhere). The shared root address has no signed-in pages.
+ */
+async function checkCompany(c: Context<AppEnv>, orgId: string, status: "active" | "suspended" | "closed"): Promise<void> {
+  const refuse = (error: string) => {
+    throw new HTTPException(403, { res: Response.json({ error }, { status: 403 }) });
+  };
+  if (status !== "active") refuse("company_suspended");
+  const a = await addressOf(c);
+  if (a.mode === "single") return;
+  if (a.mode !== "company" || a.org.id !== orgId) refuse("wrong_company");
 }
 
 /**

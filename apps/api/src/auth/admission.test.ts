@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decideAdmission, type AdmissionInput } from "./admission";
+import { bestRefusal, decideAdmission, type AdmissionInput } from "./admission";
 
 const base: AdmissionInput = {
   email: "ale@scribeamerica.com",
@@ -37,5 +37,28 @@ describe("decideAdmission", () => {
   });
   it("rejects unverified email", () => {
     expect(decideAdmission({ ...base, emailVerified: false })).toEqual({ ok: false, reason: "unverified" });
+  });
+});
+
+describe("decideAdmission per company (docs/adr/0067)", () => {
+  const known = { ...base, email: "sam@acme.com", anyAdminExists: true, existingUser: true };
+  it("refuses everyone in a suspended or closed company", () => {
+    expect(decideAdmission({ ...known, companyStatus: "suspended" })).toEqual({ ok: false, reason: "suspended" });
+    expect(decideAdmission({ ...known, companyStatus: "closed" })).toEqual({ ok: false, reason: "suspended" });
+    expect(decideAdmission({ ...known, companyStatus: "active" })).toEqual({ ok: true, action: "existing" });
+  });
+  it("applies the sign-in rule to staff", () => {
+    expect(decideAdmission({ ...known, signInDomains: ["scribeamerica.com"] })).toEqual({ ok: false, reason: "wrong_domain" });
+    expect(decideAdmission({ ...known, signInDomains: ["ACME.com"] })).toEqual({ ok: true, action: "existing" });
+    expect(decideAdmission({ ...known, existingUser: false, invitedScribe: true, signInDomains: ["scribeamerica.com"] })).toEqual({ ok: false, reason: "wrong_domain" });
+    expect(decideAdmission({ ...known, signInDomains: [] })).toEqual({ ok: true, action: "existing" });
+  });
+  it("never applies the sign-in rule to Client and Provider logins", () => {
+    expect(decideAdmission({ ...known, outsideLogin: true, signInDomains: ["scribeamerica.com"] })).toEqual({ ok: true, action: "existing" });
+  });
+  it("shows the most useful refusal", () => {
+    expect(bestRefusal(["not_invited", "wrong_domain"])).toBe("wrong_domain");
+    expect(bestRefusal(["wrong_domain", "suspended"])).toBe("suspended");
+    expect(bestRefusal([])).toBe("not_invited");
   });
 });

@@ -13,6 +13,12 @@ export interface Bindings {
   APP_URL: string;
   API_URL: string;
   ALLOWED_EMAIL_DOMAIN: string;
+  /**
+   * Multi-company addresses (docs/adr/0067): with this set (e.g. "rosterapp.com"), each company
+   * is at `<slug>.<domain>` and the bare domain is the shared sign-in root. Unset = one address
+   * for everything (today's workers.dev site, staging, local dev).
+   */
+  ROSTER_DOMAIN?: string;
   FIRST_ADMIN_EMAIL: string;
   GOOGLE_CLIENT_ID: string;
   GOOGLE_CLIENT_SECRET: string;

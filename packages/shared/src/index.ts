@@ -69,3 +69,4 @@ export * from "./provider-portal";
 export * from "./shift-rules";
 export * from "./words";
 export * from "./words-input";
+export * from "./company";

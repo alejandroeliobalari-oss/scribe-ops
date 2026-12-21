@@ -159,9 +159,9 @@ async function newHireStep(env: Bindings, ctx: Ctx, orgId: string, actor: Actor,
 export async function runNewHire(env: Bindings, ctx: Ctx, orgId: string, actor: Actor, raw: unknown): Promise<OnboardingRunView | { error: string; message: string }> {
   const input = NewHireInput.parse(raw);
   const d = db(env.DB);
-  const taken = await d.select({ id: scribes.id }).from(scribes).where(eq(scribes.workEmail, input.workEmail)).get();
+  const taken = await d.select({ id: scribes.id }).from(scribes).where(and(eq(scribes.orgId, orgId), eq(scribes.workEmail, input.workEmail))).get();
   if (taken) return { error: "duplicate_work_email", message: "A scribe already signs in with that work email." };
-  const manager = await d.select({ id: users.id }).from(users).where(eq(users.email, input.workEmail)).get();
+  const manager = await d.select({ id: users.id }).from(users).where(and(eq(users.orgId, orgId), eq(users.email, input.workEmail))).get();
   if (manager) return { error: "duplicate_work_email", message: "A manager already signs in with that email." };
   const id = newId("scr");
   await d.insert(scribes).values({

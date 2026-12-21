@@ -159,7 +159,7 @@ export async function applyPlan(env: Bindings, orgId: string, result: PreviewRes
 
   const scribeEmails = result.plan.flatMap((p) => (p.target === "scribes" && p.values.workEmail ? [p.values.workEmail] : []));
   const takenEmails = new Set(
-    scribeEmails.length ? (await d.select({ e: scribes.workEmail }).from(scribes).where(inArray(scribes.workEmail, scribeEmails))).map((r) => r.e) : [],
+    scribeEmails.length ? (await d.select({ e: scribes.workEmail }).from(scribes).where(and(eq(scribes.orgId, orgId), inArray(scribes.workEmail, scribeEmails)))).map((r) => r.e) : [],
   );
   const resolveSites = (refs: SiteRef[] | undefined) =>
     refs?.flatMap((r) => ("id" in r ? [r.id] : newSiteIds.has(r.newKey) ? [newSiteIds.get(r.newKey)!] : []));

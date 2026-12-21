@@ -176,7 +176,7 @@ export async function applySuggestion(
 
     case "new_scribe": {
       const s = schema.scribes;
-      const exists = await d.select({ id: s.id }).from(s).where(eq(s.workEmail, payload.scribe.workEmail)).get();
+      const exists = await d.select({ id: s.id }).from(s).where(and(eq(s.orgId, orgId), eq(s.workEmail, payload.scribe.workEmail))).get();
       if (exists) throw new ApplyError("duplicate", "A scribe with that work email already exists");
       const id = newId("scr");
       await d.insert(s).values({

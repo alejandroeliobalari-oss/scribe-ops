@@ -33,6 +33,8 @@ export function useMeQuery() {
         return await fetchMe();
       } catch (e) {
         if (e instanceof ApiError && e.status === 401) return null;
+        // A session for another company's address, or a paused company (docs/adr/0067): signed out here.
+        if (e instanceof ApiError && e.status === 403 && ["wrong_company", "company_suspended"].includes((e.body as { error?: string } | null)?.error ?? "")) return null;
         throw e;
       }
     },
