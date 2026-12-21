@@ -9,7 +9,6 @@ import { TitleTooltips } from "@/components/ui/tooltip";
 import { MeProvider, useMeQuery } from "@/lib/auth";
 import { useLiveSync } from "@/lib/live";
 import { LoginPage } from "@/routes/login";
-import { PickCompanyPage } from "@/routes/pick-company";
 import { IdleSignOut } from "@/features/platform/idle-sign-out";
 import { ErrorBoundary } from "@/features/platform/error-boundary";
 import { SignInAgain } from "@/features/platform/sign-in-again";
@@ -26,6 +25,7 @@ import {
   OpenShiftsRedirect,
   ProviderShell,
   SignInLinkPage,
+  PickCompanyPage,
   ScribesPage,
   ScribeProfilePage,
   ChangeRequestsPage,
@@ -132,7 +132,7 @@ function AppRoutes() {
   // Email sign-in link (docs/adr/0051): the person presses Sign in, then lands on /provider.
   if (window.location.pathname === "/sign-in/link") return <Suspense fallback={null}><SignInLinkPage /></Suspense>;
   // Pick your company (docs/adr/0067): one Google account in several companies, before any session exists.
-  if (window.location.pathname === "/pick-company") return <PickCompanyPage />;
+  if (window.location.pathname === "/pick-company") return <Suspense fallback={null}><PickCompanyPage /></Suspense>;
   const providerLink = window.location.pathname.match(/^\/(p|pulse)\/([^/]+)\/?$/);
   if (providerLink) {
     const token = decodeURIComponent(providerLink[2]!);
