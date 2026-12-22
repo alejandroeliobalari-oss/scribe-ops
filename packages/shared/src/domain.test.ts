@@ -9,6 +9,13 @@ describe("domain schemas", () => {
     });
     expect(s.fillMode).toBe("request");
   });
+  it("accepts a shift with no notes, sent as null by the New shift form", () => {
+    const r = ShiftInput.safeParse({
+      providerId: "p1", siteId: "s1", scribeId: null, notes: null,
+      startsAt: "2027-01-04T08:00:00-05:00", endsAt: "2027-01-04T17:00:00-05:00",
+    });
+    expect(r.success).toBe(true);
+  });
   it("rejects a weekly pattern with no weekdays", () => {
     const r = WeeklyPatternInput.safeParse({
       providerId: "p1", siteId: "s1", weekdays: [], startTime: "08:00", endTime: "17:00",

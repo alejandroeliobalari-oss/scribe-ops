@@ -20,6 +20,11 @@ async function call(page: Page, method: string, path: string, body?: unknown) {
   );
 }
 
+// Even when the publish test fails: with draft schedules left on, later flows' shifts would be hidden drafts.
+test.afterEach(async ({ page }) => {
+  expect((await call(page, "PUT", "/api/calendar/publishing", { enabled: false })).status).toBe(200);
+});
+
 const localDay = (page: Page, n: number) =>
   page.evaluate((n) => {
     const d = new Date();

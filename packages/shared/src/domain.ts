@@ -174,7 +174,7 @@ export const ShiftInput = z.object({
   startsAt: isoDateTime,
   endsAt: isoDateTime,
   fillMode: FillMode.default("request"),
-  notes: patientSafe(z.string()).optional(),
+  notes: patientSafe(z.string()).nullable().optional(),
   incentiveCents: IncentiveCents.nullable().optional(),
   incentiveNote: IncentiveNote.nullable().optional(),
   precharted: z.boolean().optional(),
