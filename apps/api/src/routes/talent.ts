@@ -82,11 +82,11 @@ import {
   trainingShiftOf,
 } from "../talent/service";
 import { actorOf } from "../activity/record";
+import { todayOf } from "../org-zone";
 
 type C = Context<AppEnv>;
 const { scribes } = schema;
 const DAY_MS = 86_400_000;
-const today = () => dateIn(new Date());
 const live = (c: C, entity: "scribe" | "shift", id: string) => c.executionCtx.waitUntil(emitLive(c.env, c.var.user.orgId, { entity, id, op: "update" }));
 const ownScribe = (d: DB, orgId: string, id: string) => d.select().from(scribes).where(and(eq(scribes.id, id), eq(scribes.orgId, orgId))).get();
 
@@ -118,31 +118,31 @@ export const talentRoutes = new Hono<AppEnv>()
   // Division review (Ale, 2026-12-17): Chief Scribes see their own Divisions.
   .get("/review/weekly", async (c) => {
     const week = c.req.query("week");
-    const start = week && /^\d{4}-\d{2}-\d{2}$/.test(week) ? week : today();
-    return c.json(await weeklyReviewFor(db(c.env.DB), c.var.user.orgId, start, today(), await reviewScope(c)));
+    const start = week && /^\d{4}-\d{2}-\d{2}$/.test(week) ? week : (await todayOf(c));
+    return c.json(await weeklyReviewFor(db(c.env.DB), c.var.user.orgId, start, (await todayOf(c)), await reviewScope(c)));
   })
   .get("/review/monthly", async (c) => {
     const month = c.req.query("month");
-    const m = month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : today().slice(0, 7);
-    return c.json(await monthlyReviewFor(db(c.env.DB), c.var.user.orgId, m, today(), await reviewScope(c)));
+    const m = month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : (await todayOf(c)).slice(0, 7);
+    return c.json(await monthlyReviewFor(db(c.env.DB), c.var.user.orgId, m, (await todayOf(c)), await reviewScope(c)));
   })
   // PEO2, PEO9
   .get("/hiring", async (c) => {
     const weeks = Math.min(26, Math.max(4, Number(c.req.query("weeks")) || 12));
-    return c.json({ settings: await getPeopleSettings(db(c.env.DB), c.var.user.orgId), divisions: await hiringPlan(db(c.env.DB), c.var.user.orgId, today(), weeks) });
+    return c.json({ settings: await getPeopleSettings(db(c.env.DB), c.var.user.orgId), divisions: await hiringPlan(db(c.env.DB), c.var.user.orgId, (await todayOf(c)), weeks) });
   })
-  .get("/cohorts", async (c) => c.json(await cohorts(db(c.env.DB), c.var.user.orgId, today())))
+  .get("/cohorts", async (c) => c.json(await cohorts(db(c.env.DB), c.var.user.orgId, (await todayOf(c)))))
   // PEO3, PEO4
   .get("/quality", async (c) => {
     const d = db(c.env.DB);
-    return c.json({ settings: await getPeopleSettings(d, c.var.user.orgId), rows: await qualityRows(d, c.var.user.orgId, today()) });
+    return c.json({ settings: await getPeopleSettings(d, c.var.user.orgId), rows: await qualityRows(d, c.var.user.orgId, (await todayOf(c))) });
   })
   .get("/scribes/:id/quality", async (c) => {
     const d = db(c.env.DB);
     const orgId = c.var.user.orgId;
     if (!(await ownScribe(d, orgId, c.req.param("id")))) return c.json({ error: "not_found" }, 404);
     const [settings, audits, ratings] = await Promise.all([getPeopleSettings(d, orgId), auditsFor(d, orgId, c.req.param("id")), ratingsFor(d, orgId, c.req.param("id"))]);
-    return c.json({ settings, audits, ratings, summary: qualitySummary(audits, settings.qualityTarget, today()) });
+    return c.json({ settings, audits, ratings, summary: qualitySummary(audits, settings.qualityTarget, (await todayOf(c))) });
   })
   .post("/audits", async (c) => {
     const input = ChartAuditInput.parse(await c.req.json());
@@ -200,7 +200,7 @@ export const talentRoutes = new Hono<AppEnv>()
     live(c, "shift", row.t.shiftId);
     return c.json({ ok: true });
   })
-  .get("/trainees", async (c) => c.json(await traineeSignoffs(db(c.env.DB), c.var.user.orgId, today())))
+  .get("/trainees", async (c) => c.json(await traineeSignoffs(db(c.env.DB), c.var.user.orgId, (await todayOf(c)))))
   .put("/trainees/:id/solo-from", async (c) => {
     const { soloFrom } = z.object({ soloFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).parse(await c.req.json());
     const d = db(c.env.DB);
@@ -243,7 +243,7 @@ export const talentRoutes = new Hono<AppEnv>()
   })
   // PEO8
   .get("/coaching", async (c) =>
-    c.json(await coachingGoals(db(c.env.DB), c.var.user.orgId, today(), { scribeId: c.req.query("scribeId") || undefined, openOnly: c.req.query("open") === "1" })),
+    c.json(await coachingGoals(db(c.env.DB), c.var.user.orgId, (await todayOf(c)), { scribeId: c.req.query("scribeId") || undefined, openOnly: c.req.query("open") === "1" })),
   )
   .post("/coaching", async (c) => {
     const input = CoachingGoalInput.parse(await c.req.json());
@@ -289,16 +289,16 @@ export const talentRoutes = new Hono<AppEnv>()
     const input = BulkScribeEdit.parse(await c.req.json());
     const d = db(c.env.DB);
     const settings = await getAttendanceSettings(d, c.var.user.orgId);
-    const res = await bulkEdit(d, c.var.user, input, addDaysIso(today(), settings.probationDays));
+    const res = await bulkEdit(d, c.var.user, input, addDaysIso((await todayOf(c)), settings.probationDays));
     if ("error" in res) return c.json({ error: res.status === 404 ? "not_found" : "forbidden", message: res.error }, res.status);
     setActivity(c, { summary: `Bulk edited ${res.changed} scribe${res.changed === 1 ? "" : "s"}` });
     c.executionCtx.waitUntil(emitLive(c.env, c.var.user.orgId, { entity: "scribe", id: "bulk", op: "update" }));
     return c.json(res);
   })
   // ADM6
-  .get("/cleanup", async (c) => c.json(await cleanupPreview(db(c.env.DB), c.var.user.orgId, today())))
+  .get("/cleanup", async (c) => c.json(await cleanupPreview(db(c.env.DB), c.var.user.orgId, (await todayOf(c)))))
   .post("/cleanup/run", requireManager("edit_directory"), async (c) => {
-    const removed = await runCleanup(c.env, c.var.user.orgId, today(), actorOf(c.var.user));
+    const removed = await runCleanup(c.env, c.var.user.orgId, (await todayOf(c)), actorOf(c.var.user));
     if (removed) c.executionCtx.waitUntil(emitLive(c.env, c.var.user.orgId, { entity: "scribe", id: "cleanup", op: "update" }));
     return c.json({ removed });
   });

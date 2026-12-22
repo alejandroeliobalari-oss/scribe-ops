@@ -11,7 +11,7 @@ import type { Bindings } from "../env";
 import { notify, SENIOR_MANAGERS } from "../notifications/notify";
 import { addDays, dateIn } from "../assistant/util";
 import { chiefDirectory } from "./stale";
-import { orgRowsForRun } from "../ops/org-batch";
+import { orgZone, orgZonesForRun } from "../org-zone";
 
 const { shifts, scribes, sites, callOuts, attendanceRecords } = schema;
 
@@ -43,7 +43,8 @@ function rates(shiftCounts: Counts, events: Counts, addEventsToShifts: boolean):
 
 /** The jumps for an org right now, by kind and scope. */
 export async function findUnusual(d: DB, orgId: string, now: Date): Promise<{ kind: UnusualKind; scope: UnusualScope; jumps: ReturnType<typeof detectJumps> }[]> {
-  const today = dateIn(now);
+  const zone = await orgZone(d, orgId);
+  const today = dateIn(now, zone);
   const recentFrom = addDays(today, -UNUSUAL_RECENT_DAYS);
   const baseFrom = addDays(recentFrom, -UNUSUAL_BASELINE_DAYS);
   const recentIso = `${recentFrom}T00:00:00.000Z`;
@@ -121,9 +122,9 @@ export const unusualLink = (scope: UnusualScope, subjectId: string) => (scope ==
 /** Daily: store new jumps (one per subject per week) and tell the right managers once. */
 export async function runUnusualDaily(env: Bindings, now = new Date()): Promise<number> {
   const d = db(env.DB);
-  const week = weekOf(dateIn(now));
   let created = 0;
-  for (const { id: orgId } of await orgRowsForRun(env, "unusual-patterns")) {
+  for (const { id: orgId, tz: zone } of await orgZonesForRun(env, "unusual-patterns")) {
+    const week = weekOf(dateIn(now, zone));
     const found = await findUnusual(d, orgId, now);
     if (!found.some((f) => f.jumps.length)) continue;
     const dir = await chiefDirectory(d, orgId);

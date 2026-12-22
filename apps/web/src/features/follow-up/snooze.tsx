@@ -7,7 +7,6 @@ import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlarmClock, AlarmClockOff } from "lucide-react";
 import {
-  ORG_TIMEZONE,
   SNOOZE_CHOICE_LABEL,
   SNOOZE_CHOICES,
   snoozeUntil,
@@ -23,6 +22,7 @@ import { useToast } from "@/components/toast";
 import { ApiError, del, get, api } from "@/lib/api";
 import { liveKey } from "@/lib/live";
 import { useTunables } from "@/features/tunables/api";
+import { orgZone } from "@/lib/org-zone";
 
 export type SnoozeTarget = Omit<SnoozeInput, "until">;
 
@@ -114,7 +114,7 @@ export function SnoozeDialog({ target, open, onOpenChange }: { target: SnoozeTar
   const { snooze } = useSnoozeActions();
   // Settings > Notifications and texts, "Snoozed items come back at" (docs/adr/0052).
   const morning = useTunables()["notify.snoozeMorningHour"];
-  const [pick, setPick] = useState(() => localInput(snoozeUntil("tomorrow", new Date(), ORG_TIMEZONE, morning)));
+  const [pick, setPick] = useState(() => localInput(snoozeUntil("tomorrow", new Date(), orgZone(), morning)));
   const go = (until: Date) => snooze.mutate({ ...target, until: until.toISOString() }, { onSuccess: () => onOpenChange(false) });
   const picked = pick ? new Date(pick) : null;
   const pickError = picked && picked.getTime() <= Date.now() ? "Pick a time later than now." : null;
@@ -128,7 +128,7 @@ export function SnoozeDialog({ target, open, onOpenChange }: { target: SnoozeTar
       </DialogHeader>
       <div className="grid gap-stack" role="group" aria-label="Snooze until">
         {SNOOZE_CHOICES.map((c) => {
-          const until = snoozeUntil(c, new Date(), ORG_TIMEZONE, morning);
+          const until = snoozeUntil(c, new Date(), orgZone(), morning);
           return (
             <Button key={c} variant="outline" className="h-11 justify-between" onClick={() => go(until)} disabled={snooze.isPending}>
               <span>{SNOOZE_CHOICE_LABEL[c]}</span>

@@ -9,6 +9,7 @@ import { localDate, type DomainEvent, type ShiftPatch, type ShiftQuery, type Shi
 import { nowIso, schema, type DB } from "../db/client";
 import { publishedThroughOf } from "./generate";
 import { startsAsDraft } from "./published";
+import { orgZone } from "../org-zone";
 
 const t = schema.shifts;
 
@@ -161,7 +162,7 @@ export async function updateShift(
       publishedThroughOf(d, orgId),
       d.select({ tz: schema.sites.timezone }).from(schema.sites).where(eq(schema.sites.id, set.siteId!)).get(),
     ]);
-    set.draft = startsAsDraft(localDate(startsAt, site?.tz ?? "America/New_York"), through);
+    set.draft = startsAsDraft(localDate(startsAt, site?.tz ?? (await orgZone(d, orgId))), through);
   }
   // Restoring a Shift a Closure cancelled detaches it from the Closure.
   if (status !== "cancelled") Object.assign(set, { closureId: null, cancelReason: null, cancelNoticeAt: null, cancelledAt: null });

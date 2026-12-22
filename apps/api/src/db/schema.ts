@@ -35,6 +35,8 @@ export const orgs = sqliteTable(
     brandColor: text("brand_color"),
     /** Sign-in rule: staff (managers and Scribes) must use one of these email domains. JSON array; null or [] = any. */
     signInDomains: text("sign_in_domains", { mode: "json" }).$type<string[]>(),
+    /** IANA time zone; "today", reminder hours and org-wide dates follow it (docs/adr/0068). */
+    timezone: text("timezone").notNull().default("America/New_York"),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("orgs_slug_uq").on(t.slug)],

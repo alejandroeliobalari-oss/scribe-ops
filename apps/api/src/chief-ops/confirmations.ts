@@ -5,15 +5,17 @@
  * Coverage and in the tomorrow risk check.
  */
 import { and, eq, gte, isNull, lte } from "drizzle-orm";
-import { addDays, localDate, ORG_TIMEZONE, type ConfirmableShift, type PortalConfirmations, type UnconfirmedShift } from "@scribe-ops/shared";
+import { addDays, localDate, type ConfirmableShift, type PortalConfirmations, type UnconfirmedShift } from "@scribe-ops/shared";
 import { schema, type DB } from "../db/client";
 import { getChiefOpsSettings } from "./settings";
+import { orgZone } from "../org-zone";
 
 const { shifts, providers, sites, scribes, shiftConfirmations } = schema;
 const HOUR = 3_600_000;
 
 /** Assigned, published Shifts from now until the end of `throughDate` (org dates), optionally for one Scribe. */
 async function upcoming(d: DB, orgId: string, now: Date, throughDate: string, scribeId?: string) {
+  const zone = await orgZone(d, orgId);
   const to = new Date(Date.parse(`${addDays(throughDate, 1)}T00:00:00Z`) + 14 * HOUR).toISOString();
   const rows = await d
     .select({
@@ -51,14 +53,15 @@ async function upcoming(d: DB, orgId: string, now: Date, throughDate: string, sc
     )
     .orderBy(shifts.startsAt);
   return rows
-    .filter((r) => localDate(r.startsAt, r.timezone || ORG_TIMEZONE) <= throughDate)
-    .map((r) => ({ ...r, timezone: r.timezone || ORG_TIMEZONE, confirmed: !!r.confirmedBy && r.confirmedBy === r.scribeId }));
+    .filter((r) => localDate(r.startsAt, r.timezone || zone) <= throughDate)
+    .map((r) => ({ ...r, timezone: r.timezone || zone, confirmed: !!r.confirmedBy && r.confirmedBy === r.scribeId }));
 }
 
 export async function portalConfirmations(d: DB, orgId: string, scribeId: string, now = new Date()): Promise<PortalConfirmations> {
+  const zone = await orgZone(d, orgId);
   const s = await getChiefOpsSettings(d, orgId);
   if (!s.confirmationsOn) return { on: false, daysAhead: s.confirmDaysAhead, shifts: [] };
-  const rows = await upcoming(d, orgId, now, addDays(localDate(now, ORG_TIMEZONE), s.confirmDaysAhead), scribeId);
+  const rows = await upcoming(d, orgId, now, addDays(localDate(now, zone), s.confirmDaysAhead), scribeId);
   return {
     on: true,
     daysAhead: s.confirmDaysAhead,
@@ -92,9 +95,10 @@ export async function confirmShifts(d: DB, orgId: string, scribeId: string, shif
 
 /** Coverage: assigned Shifts within Settings "warn days" the Scribe hasn't confirmed. */
 export async function unconfirmedSoon(d: DB, orgId: string, providerIds: "all" | string[], now = new Date()): Promise<UnconfirmedShift[]> {
+  const zone = await orgZone(d, orgId);
   const s = await getChiefOpsSettings(d, orgId);
   if (!s.confirmationsOn || (providerIds !== "all" && !providerIds.length)) return [];
-  const rows = await upcoming(d, orgId, now, addDays(localDate(now, ORG_TIMEZONE), s.unconfirmedWarnDays));
+  const rows = await upcoming(d, orgId, now, addDays(localDate(now, zone), s.unconfirmedWarnDays));
   return rows
     .filter((r) => !r.confirmed && (providerIds === "all" || providerIds.includes(r.providerId)))
     .slice(0, 200)
@@ -114,9 +118,10 @@ export async function unconfirmedSoon(d: DB, orgId: string, providerIds: "all" |
 
 /** For the reminder job: Scribes with unconfirmed Shifts in the window, and the earliest date among them. */
 export async function scribesToRemind(d: DB, orgId: string, now = new Date()): Promise<{ scribeId: string; count: number; soonest: string }[]> {
+  const zone = await orgZone(d, orgId);
   const s = await getChiefOpsSettings(d, orgId);
   if (!s.confirmationsOn) return [];
-  const rows = await upcoming(d, orgId, now, addDays(localDate(now, ORG_TIMEZONE), s.confirmDaysAhead));
+  const rows = await upcoming(d, orgId, now, addDays(localDate(now, zone), s.confirmDaysAhead));
   const by = new Map<string, { count: number; soonest: string }>();
   for (const r of rows) {
     if (r.confirmed || !r.scribeId) continue;

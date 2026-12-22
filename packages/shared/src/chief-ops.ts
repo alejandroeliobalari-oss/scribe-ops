@@ -5,7 +5,6 @@
  */
 import { z } from "zod";
 import { addDays, weekdayOf, zonedParts } from "./schedule";
-import { ORG_TIMEZONE } from "./org-today";
 import { patientSafe } from "./patient-info";
 
 const id = z.string().min(1);
@@ -58,7 +57,7 @@ export const DEFAULT_CHIEF_OPS_SETTINGS: ChiefOpsSettings = {
  * covers a night belongs to the evening it starts: 2 am on Tuesday is Monday's on-call. Returns
  * null in office hours, else the rota date that covers this moment.
  */
-export function onCallDateAt(now: Date, s: Pick<ChiefOpsSettings, "officeStart" | "officeEnd" | "officeDays">, timeZone = ORG_TIMEZONE): string | null {
+export function onCallDateAt(now: Date, s: Pick<ChiefOpsSettings, "officeStart" | "officeEnd" | "officeDays">, timeZone: string): string | null {
   const { date: today, time } = zonedParts(now, timeZone);
   const officeDay = s.officeDays.includes(weekdayOf(today));
   if (officeDay && time >= s.officeStart && time < s.officeEnd) return null;

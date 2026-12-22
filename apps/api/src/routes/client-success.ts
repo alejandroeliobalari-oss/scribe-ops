@@ -49,6 +49,7 @@ import {
   updateConcern,
   updatePipeline,
 } from "../client-success/service";
+import { todayOf } from "../org-zone";
 
 type C = Context<AppEnv>;
 const { clients, providers, providerSites, clientSites, sites, divisions } = schema;
@@ -101,7 +102,7 @@ export const clientSuccessRoutes = new Hono<AppEnv>()
     const u = c.var.user;
     const d = db(c.env.DB);
     const now = new Date();
-    const today = dateIn(now);
+    const today = (await todayOf(c, now));
     const cf = await loadClientFacts(d, u.orgId, [client.id], now);
     const row = overviewRow(cf, cf.clients[0]!, now.toISOString());
     let risks = cf.risks.get(client.id) ?? [];
@@ -164,7 +165,7 @@ export const clientSuccessRoutes = new Hono<AppEnv>()
     if (!client) return notFound(c);
     const input = ConcernInput.parse(await c.req.json());
     try {
-      const id = await addConcern(db(c.env.DB), c.var.user.orgId, client.id, input, c.var.user.userId, dateIn(new Date()));
+      const id = await addConcern(db(c.env.DB), c.var.user.orgId, client.id, input, c.var.user.userId, (await todayOf(c)));
       setActivity(c, { entityId: client.id, subject: client.name });
       live(c, client.id);
       return c.json({ id }, 201);
@@ -177,7 +178,7 @@ export const clientSuccessRoutes = new Hono<AppEnv>()
     if (!client) return notFound(c);
     const input = ConcernUpdate.parse(await c.req.json());
     try {
-      if (!(await updateConcern(db(c.env.DB), c.var.user.orgId, client.id, c.req.param("concernId"), input, dateIn(new Date())))) return notFound(c);
+      if (!(await updateConcern(db(c.env.DB), c.var.user.orgId, client.id, c.req.param("concernId"), input, (await todayOf(c))))) return notFound(c);
     } catch (e) {
       return bad(c, e);
     }
@@ -220,7 +221,7 @@ export const clientSuccessRoutes = new Hono<AppEnv>()
     if (!client) return notFound(c);
     const input = PipelineInput.parse(await c.req.json());
     try {
-      const id = await addPipeline(db(c.env.DB), c.var.user.orgId, client.id, input, c.var.user.userId, dateIn(new Date()));
+      const id = await addPipeline(db(c.env.DB), c.var.user.orgId, client.id, input, c.var.user.userId, (await todayOf(c)));
       setActivity(c, { entityId: client.id, subject: client.name });
       live(c, client.id);
       return c.json({ id }, 201);
@@ -233,7 +234,7 @@ export const clientSuccessRoutes = new Hono<AppEnv>()
     if (!client) return notFound(c);
     const input = PipelineUpdate.parse(await c.req.json());
     try {
-      if (!(await updatePipeline(db(c.env.DB), c.var.user.orgId, client.id, c.req.param("entryId"), input, dateIn(new Date())))) return notFound(c);
+      if (!(await updatePipeline(db(c.env.DB), c.var.user.orgId, client.id, c.req.param("entryId"), input, (await todayOf(c))))) return notFound(c);
     } catch (e) {
       return bad(c, e);
     }

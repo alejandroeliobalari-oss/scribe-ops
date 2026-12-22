@@ -52,6 +52,7 @@ import { declareEmergency, listEmergencies, myEmergencies, providerRead, provide
 import { followState, setAlerts, setFollow } from "../shift-tools/follows";
 import { requestShift } from "../shift-tools/pickup";
 import { handleReply, inboundProvider, sendReply, validTelnyxSignature, validTwilioSignature } from "../shift-tools/sms-reply";
+import { todayOf } from "../org-zone";
 
 type C = Context<AppEnv>;
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -71,7 +72,7 @@ export const shiftToolRoutes = new Hono<AppEnv>()
   })
 
   .get("/open-reasons", requireAdmin(), async (c) => {
-    const today = dateIn(new Date());
+    const today = (await todayOf(c));
     const from = isoDate.safeParse(c.req.query("from")).data ?? addDays(today, -90);
     const to = isoDate.safeParse(c.req.query("to")).data ?? today;
     if (from > to) return c.json({ error: "bad_range" }, 400);
@@ -105,7 +106,7 @@ export const shiftToolRoutes = new Hono<AppEnv>()
     return c.json(res[0]);
   })
 
-  .get("/emergencies", requireAdmin(), async (c) => c.json(await listEmergencies(c.env, c.var.user.orgId, dateIn(new Date()))))
+  .get("/emergencies", requireAdmin(), async (c) => c.json(await listEmergencies(c.env, c.var.user.orgId, (await todayOf(c)))))
 
   .post("/emergencies", requireAdmin(), async (c) => {
     const input = SiteEmergencyInput.parse(await c.req.json());
@@ -196,7 +197,7 @@ export const portalShiftToolRoutes = new Hono<AppEnv>()
 
   .get("/emergencies", async (c) => {
     const scribeId = me(c);
-    return c.json(scribeId ? await myEmergencies(c.env, c.var.user.orgId, scribeId, dateIn(new Date())) : []);
+    return c.json(scribeId ? await myEmergencies(c.env, c.var.user.orgId, scribeId, (await todayOf(c))) : []);
   })
   .post("/emergencies/:id/read", async (c) => {
     const scribeId = me(c);

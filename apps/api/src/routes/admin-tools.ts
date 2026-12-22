@@ -42,6 +42,7 @@ import type { AppEnv } from "../env";
 import { COMMAND_MAX, mentioned, runCommand, type CommandContext } from "../assistant/command";
 import type { AiRunner } from "../assistant/extract";
 import { AutomationRuleInput, ruleSentence, type AutomationRuleView } from "@scribe-ops/shared";
+import { todayOf } from "../org-zone";
 
 const { scribes, providers, sites, shifts, tasks, users, delegations, divisionSettings, divisions, deletedRecords, automationRules, automationRuleHits } = schema;
 
@@ -88,7 +89,7 @@ export const adminToolRoutes = new Hono<AppEnv>()
       .orderBy(shifts.startsAt)
       .limit(80);
     const ctx: CommandContext = {
-      today: dateIn(now),
+      today: (await todayOf(c, now)),
       scribes: allScribes.slice(0, 300),
       shifts: rows.map((r) => ({ id: r.id, label: shiftLabel(r), scribeId: r.scribeId, scribeName: r.scribeName })),
     };
@@ -223,7 +224,7 @@ export const adminToolRoutes = new Hono<AppEnv>()
   .get("/delegations", requireAdmin(), requireFlag("cover_when_away"), async (c) => {
     const orgId = c.var.user.orgId;
     const d = db(c.env.DB);
-    const today = dateIn(new Date());
+    const today = (await todayOf(c));
     const rows = await d.select().from(delegations).where(and(eq(delegations.orgId, orgId), gte(delegations.endsOn, today))).orderBy(delegations.startsOn);
     const names = new Map((await d.select({ id: users.id, name: users.name }).from(users).where(eq(users.orgId, orgId))).map((u) => [u.id, u.name]));
     const mine = seesAllDivisions(c.var.user.role) ? rows : rows.filter((r) => r.fromUserId === c.var.user.userId || r.toUserId === c.var.user.userId);

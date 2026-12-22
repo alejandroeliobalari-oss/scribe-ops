@@ -6,17 +6,18 @@
 import { and, desc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { unusualSentence, type StaleItem, type TodayApproval, type TodayRow, type TodayView, type UnusualAlertView, type MentionView, type StartPage, dateFormat } from "@scribe-ops/shared";
 import { schema, type DB } from "../db/client";
-import { dateIn, ORG_TIMEZONE } from "../assistant/util";
+import { dateIn} from "../assistant/util";
 import { shiftWhen } from "../activity/record";
 import { missingClockIns } from "../attendance/service";
 import { chiefDirectory, ownersOf, staleCandidates } from "./stale";
 import { unusualLink } from "./unusual";
 import { inScope, seesProvider, type Viewer } from "./scope";
 import { notSnoozed } from "../follow-up/snoozes";
+import { orgZone } from "../org-zone";
 
 const { shifts, scribes, providers, sites, users } = schema;
 
-const time = (iso: string, tz = ORG_TIMEZONE) => dateFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }).format(new Date(iso));
+const time = (iso: string, tz: string) => dateFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 
 export async function approvalCounts(d: DB, v: Viewer, now: Date): Promise<TodayApproval[]> {
   const senior = v.divisionIds === null;
@@ -137,8 +138,9 @@ export async function narrowToDivision(d: DB, v: Viewer, divisionId: string | nu
 }
 
 export async function buildToday(d: DB, viewer: Viewer, now: Date, divisionId?: string | null): Promise<TodayView> {
+  const zone = await orgZone(d, viewer.orgId);
   const { viewer: v, divisions, division } = await narrowToDivision(d, viewer, divisionId);
-  const today = dateIn(now);
+  const today = dateIn(now, zone);
   const co = schema.callOuts;
   const dn = schema.dayNotes;
   const [me, outs, missing, open, approvals, stale, notes, unusual, mentions] = await Promise.all([
@@ -197,7 +199,7 @@ export async function buildToday(d: DB, viewer: Viewer, now: Date, divisionId?: 
       .filter((m) => seesProvider(v, byId.get(m.shiftId)?.providerId))
       .map((m) => {
         const i = byId.get(m.shiftId)!;
-        return { id: m.shiftId, title: m.scribeName, detail: `${i.provider} · started ${time(m.startsAt, i.tz ?? ORG_TIMEZONE)}`, link: `/?shift=${m.shiftId}` };
+        return { id: m.shiftId, title: m.scribeName, detail: `${i.provider} · started ${time(m.startsAt, i.tz ?? zone)}`, link: `/?shift=${m.shiftId}` };
       });
   }
   const dateLabel = dateFormat("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" }).format(new Date(`${today}T12:00:00Z`));
@@ -210,11 +212,11 @@ export async function buildToday(d: DB, viewer: Viewer, now: Date, divisionId?: 
     callOuts: outs.map((r) => ({
       id: r.id,
       title: r.scribe,
-      detail: `${r.provider} · ${r.startTime ? `${r.startTime}-${r.endTime}` : time(r.startsAt, r.tz ?? ORG_TIMEZONE)}${r.status === "awaiting_chief" ? " · waiting for approval" : ""}`,
+      detail: `${r.provider} · ${r.startTime ? `${r.startTime}-${r.endTime}` : time(r.startsAt, r.tz ?? zone)}${r.status === "awaiting_chief" ? " · waiting for approval" : ""}`,
       link: "/coverage",
     })),
     notClockedIn,
-    openSoon: open.map((r) => ({ id: r.id, title: r.provider, detail: `${shiftWhen(r.startsAt, r.tz ?? ORG_TIMEZONE)} · ${r.site}`, link: `/?view=day&date=${dateIn(new Date(r.startsAt))}&shift=${r.id}` })),
+    openSoon: open.map((r) => ({ id: r.id, title: r.provider, detail: `${shiftWhen(r.startsAt, r.tz ?? zone)} · ${r.site}`, link: `/?view=day&date=${dateIn(new Date(r.startsAt), zone)}&shift=${r.id}` })),
     approvals,
     stale: stale.slice(0, 20),
     dayNotes: notes.map((n) => ({

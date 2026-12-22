@@ -4,8 +4,9 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { Minimize2 } from "lucide-react";
-import { ORG_TIMEZONE, type TodayView, dateFormat } from "@scribe-ops/shared";
+import { type TodayView, dateFormat } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
+import { orgZone } from "@/lib/org-zone";
 
 function useClock() {
   const [now, setNow] = useState(() => new Date());
@@ -53,7 +54,7 @@ export function WallDisplay({ today: t, sentence, zoneNote, onExit }: { today: T
       if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
     };
   }, [onExit]);
-  const time = dateFormat("en-US", { timeZone: ORG_TIMEZONE, hour: "numeric", minute: "2-digit" }).format(now);
+  const time = dateFormat("en-US", { timeZone: orgZone(), hour: "numeric", minute: "2-digit" }).format(now);
   return (
     <div ref={root} role="region" aria-label="Today on the wall" className="bg-background fixed inset-0 z-command flex flex-col gap-6 overflow-auto p-8">
       <header className="flex flex-wrap items-start justify-between gap-group">

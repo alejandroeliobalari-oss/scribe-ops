@@ -49,6 +49,7 @@ import {
   setClientPrefs,
   updateCoverageAsk,
 } from "../client-tools/service";
+import { todayOf } from "../org-zone";
 
 type C = Context<AppEnv>;
 const { clients } = schema;
@@ -80,7 +81,7 @@ export const clientToolsRoutes = new Hono<AppEnv>()
   .get("/mine/home", requireUser("client"), async (c) => {
     const me = mine(c);
     if (!me) return notFound(c);
-    return c.json(await clientHome(db(c.env.DB), c.var.user.orgId, me, dateIn(new Date())));
+    return c.json(await clientHome(db(c.env.DB), c.var.user.orgId, me, (await todayOf(c))));
   })
   .post("/mine/welcome", requireUser("client"), async (c) => {
     const me = mine(c);
@@ -119,7 +120,7 @@ export const clientToolsRoutes = new Hono<AppEnv>()
     if (!me) return notFound(c);
     const input = CoverageAskInput.parse(await c.req.json());
     try {
-      const id = await addCoverageAsk(c.env, c.var.user.orgId, me.clientId, input, me.userId, dateIn(new Date()));
+      const id = await addCoverageAsk(c.env, c.var.user.orgId, me.clientId, input, me.userId, (await todayOf(c)));
       setActivity(c, { entityId: me.clientId, summary: "Asked for coverage" });
       live(c, me.clientId);
       c.executionCtx.waitUntil(emitLive(c.env, c.var.user.orgId, { entity: "task", id, op: "create" }));
@@ -132,7 +133,7 @@ export const clientToolsRoutes = new Hono<AppEnv>()
     const me = mine(c);
     if (!me) return notFound(c);
     const input = SatisfactionInput.parse(await c.req.json());
-    await answerSatisfaction(c.env, c.var.user.orgId, me, input, dateIn(new Date()));
+    await answerSatisfaction(c.env, c.var.user.orgId, me, input, (await todayOf(c)));
     live(c, me.clientId);
     return c.json({ ok: true });
   })
@@ -161,7 +162,7 @@ export const clientToolsRoutes = new Hono<AppEnv>()
   .get("/clients/:id/satisfaction", requireManager(), async (c) => {
     const client = await myClient(c);
     if (!client) return notFound(c);
-    return c.json(await satisfactionSummary(db(c.env.DB), c.var.user.orgId, client.id, dateIn(new Date())));
+    return c.json(await satisfactionSummary(db(c.env.DB), c.var.user.orgId, client.id, (await todayOf(c))));
   })
   .get("/clients/:id/email", requireManager(), async (c) => {
     const client = await myClient(c);
@@ -181,7 +182,7 @@ export const clientToolsRoutes = new Hono<AppEnv>()
     const client = await myClient(c);
     if (!client) return notFound(c);
     const input = DraftInput.parse(await c.req.json().catch(() => ({})));
-    const today = dateIn(new Date());
+    const today = (await todayOf(c));
     const month = input.month && input.month <= today.slice(0, 7) ? input.month : previousMonth(today);
     const id = await draftMonthlyEmail(c.env, c.var.user.orgId, client.id, month);
     if (!id) return notFound(c);

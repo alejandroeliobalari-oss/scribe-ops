@@ -22,6 +22,7 @@ import {
   type ClosureLike,
   type DomainEvent,
   type GenerateResult,
+  DEFAULT_TIMEZONE,
 } from "@scribe-ops/shared";
 import { newId, schema, type DB } from "../db/client";
 import { startsAsDraft } from "./published";
@@ -55,7 +56,7 @@ export function isUntouched(row: ShiftRow, regularScribeId: string | null): bool
 
 async function siteTimezone(d: DB, siteId: string): Promise<string> {
   const site = await d.select({ tz: schema.sites.timezone }).from(schema.sites).where(eq(schema.sites.id, siteId)).get();
-  return site?.tz ?? "America/New_York";
+  return site?.tz ?? DEFAULT_TIMEZONE;
 }
 
 /** Closures overlapping Site-local dates [from, to]. */

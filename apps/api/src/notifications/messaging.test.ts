@@ -16,9 +16,13 @@ describe("provider weekly preview", () => {
   });
   it("is due on the chosen weekday from the chosen hour (org time)", () => {
     // Friday Jan 8 2027, 12:30 in New York = 17:30 UTC.
-    expect(previewDue(new Date("2027-01-08T17:30:00Z"), 5, 12)).toBe(true);
-    expect(previewDue(new Date("2027-01-08T15:30:00Z"), 5, 12)).toBe(false);
-    expect(previewDue(new Date("2027-01-09T17:30:00Z"), 5, 12)).toBe(false);
+    expect(previewDue(new Date("2027-01-08T17:30:00Z"), 5, 12, "America/New_York")).toBe(true);
+    expect(previewDue(new Date("2027-01-08T15:30:00Z"), 5, 12, "America/New_York")).toBe(false);
+    expect(previewDue(new Date("2027-01-09T17:30:00Z"), 5, 12, "America/New_York")).toBe(false);
+  });
+  it("uses each company's own zone: noon Friday Pacific is 20:00 UTC", () => {
+    expect(previewDue(new Date("2027-01-08T17:30:00Z"), 5, 12, "America/Los_Angeles")).toBe(false);
+    expect(previewDue(new Date("2027-01-08T20:00:00Z"), 5, 12, "America/Los_Angeles")).toBe(true);
   });
   it("lists shifts in order and names unassigned ones", () => {
     const text = scheduleLines([

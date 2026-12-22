@@ -23,8 +23,9 @@ import {
   type TrainingShiftView,
 } from "@scribe-ops/shared";
 import { db, newId, nowIso, schema, type DB } from "../db/client";
-import { ORG_TIMEZONE, dateIn } from "../assistant/util";
+import { dateIn } from "../assistant/util";
 import { getAttendanceSettings } from "./service";
+import { orgZone } from "../org-zone";
 
 const { credentialSubmissions: cs, scribes, requirementTypes: rt, scribeRequirements: sr, scribeNotes, offboardingItems: ob, shifts, trainingShifts: ts } = schema;
 const DAY_MS = 86_400_000;
@@ -293,9 +294,10 @@ export async function retentionRows(d: DB, orgId: string, now = Date.now(), scri
 // ---- Scribe profile ---------------------------------------------------------
 
 export async function scribePeople(d: DB, orgId: string, scribeId: string): Promise<ScribePeopleView | null> {
+  const zone = await orgZone(d, orgId);
   const s = await d.select().from(scribes).where(and(eq(scribes.id, scribeId), eq(scribes.orgId, orgId))).get();
   if (!s) return null;
-  const today = dateIn(new Date());
+  const today = dateIn(new Date(), zone);
   const [{ byScribe }, notes, risk] = await Promise.all([scribeRequirementViews(d, orgId, [scribeId], today), listNotes(d, orgId, scribeId), retentionRows(d, orgId, Date.now(), [scribeId])]);
   return {
     scribeId,
@@ -316,6 +318,7 @@ export async function scribePeople(d: DB, orgId: string, scribeId: string): Prom
 // ---- Training schedule (PEO1) ------------------------------------------------
 
 export async function trainingShiftViews(d: DB, orgId: string, from: string): Promise<TrainingShiftView[]> {
+  const zone = await orgZone(d, orgId);
   const trainee = schema.scribes;
   const rows = await d
     .select({
@@ -340,7 +343,7 @@ export async function trainingShiftViews(d: DB, orgId: string, from: string): Pr
     .limit(300);
   const trainerIds = [...new Set(rows.map((r) => r.trainerScribeId))];
   const names = new Map(trainerIds.length ? (await d.select({ id: scribes.id, name: scribes.name }).from(scribes).where(inArray(scribes.id, trainerIds))).map((s) => [s.id, s.name]) : []);
-  return rows.map((r) => ({ ...r, timezone: r.timezone || ORG_TIMEZONE, trainerName: names.get(r.trainerScribeId) ?? "" }));
+  return rows.map((r) => ({ ...r, timezone: r.timezone || zone, trainerName: names.get(r.trainerScribeId) ?? "" }));
 }
 
 /** Scribes In Training (Solo From in the future) or onboarding in training/shadowing, with Training Shift counts. */

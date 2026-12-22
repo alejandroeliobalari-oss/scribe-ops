@@ -61,6 +61,7 @@ import { published } from "../shifts/published";
 import { commuteMiles } from "../shift-tools/commute";
 import { forYouFacts } from "../portal/for-you";
 import { getTunables } from "../tunables/service";
+import { todayOf } from "../org-zone";
 
 const { shifts, shiftRequests: reqs, sites, providers, scribes, users, timeOffRequests: tor } = schema;
 type C = Context<AppEnv>;
@@ -140,7 +141,7 @@ export const portalRoutes = new Hono<AppEnv>()
               eq(shifts.status, "assigned"),
               ne(shifts.scribeId, scribeId),
               published(),
-              sql`${shifts.startsAt} >= ${dateIn(new Date(Date.parse(rows[0]!.startsAt) - 86_400_000))}`,
+              sql`${shifts.startsAt} >= ${new Date(Date.parse(rows[0]!.startsAt) - 2 * 86_400_000).toISOString().slice(0, 10)}`,
               sql`${shifts.startsAt} <= ${rows[rows.length - 1]!.endsAt}`,
             ),
           )
@@ -324,7 +325,7 @@ export const portalRoutes = new Hono<AppEnv>()
   .get("/time-off", async (c) => {
     const scribeId = me(c);
     if (!scribeId) return c.json([]);
-    return c.json(await listTimeOff(db(c.env.DB), c.var.user.orgId, { scribeId, since: dateIn(new Date()) }));
+    return c.json(await listTimeOff(db(c.env.DB), c.var.user.orgId, { scribeId, since: (await todayOf(c)) }));
   })
 
   .post("/time-off", async (c) => {
@@ -339,10 +340,10 @@ export const portalRoutes = new Hono<AppEnv>()
       setActivity(c, { entityId: lv.id });
       return c.json({ id: lv.id, notice: "leave" as const, status: "pending_leave" as const, shiftIds: lv.shiftIds }, 201);
     }
-    const problem = checkTimeOff(input, dateIn(new Date()));
+    const problem = checkTimeOff(input, (await todayOf(c)));
     if (problem) return problem === "loa_required" ? err(c, 400, problem, LOA_MESSAGE) : err(c, 400, problem);
     // A Call-out goes to the Chief Scribe first (Settings > Coverage, docs/adr/0015).
-    if (timeOffKind(input.startDate, dateIn(new Date()), await getTimeOffRules(db(c.env.DB), orgId)) === "call_out") {
+    if (timeOffKind(input.startDate, (await todayOf(c)), await getTimeOffRules(db(c.env.DB), orgId)) === "call_out") {
       const co = await callOutsFromTimeOff(c.env, (p) => c.executionCtx.waitUntil(p), { orgId, userId, name }, scribeId, input);
       if (co && !co.ok) return err(c, 409, co.error);
       if (co) {

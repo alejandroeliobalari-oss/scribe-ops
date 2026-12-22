@@ -9,7 +9,8 @@ import type { ActivityEntity, ActorType } from "@scribe-ops/shared";
 import { db, newId, schema, type DB } from "../db/client";
 import type { Bindings, SessionUser } from "../env";
 import { emitLive } from "../live/hub";
-import { ORG_TIMEZONE } from "../assistant/util";
+import { orgZone } from "../org-zone";
+
 
 export interface Actor {
   type: ActorType;
@@ -65,7 +66,7 @@ export async function recordActivity(env: Bindings, input: ActivityInput): Promi
 
 const dayFmt = new Map<string, Intl.DateTimeFormat>();
 /** "Mon Dec 18, 8:00 AM" in the Site's timezone. */
-export function shiftWhen(startsAt: string, timeZone = ORG_TIMEZONE): string {
+export function shiftWhen(startsAt: string, timeZone: string): string {
   let f = dayFmt.get(timeZone);
   if (!f) {
     f = dateFormat("en-US", { timeZone, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -76,6 +77,7 @@ export function shiftWhen(startsAt: string, timeZone = ORG_TIMEZONE): string {
 
 /** A one-line description of a Shift: "Dr. Lee · Mon Dec 18, 8:00 AM · Sam Rivera". */
 export async function shiftLabel(d: DB, orgId: string, shiftId: string): Promise<string | null> {
+  const zone = await orgZone(d, orgId);
   const { shifts, providers, sites, scribes } = schema;
   const row = await d
     .select({ startsAt: shifts.startsAt, provider: providers.name, tz: sites.timezone, scribe: scribes.name, status: shifts.status })
@@ -87,7 +89,7 @@ export async function shiftLabel(d: DB, orgId: string, shiftId: string): Promise
     .get();
   if (!row) return null;
   const who = row.status === "cancelled" ? "cancelled" : row.scribe ?? "open";
-  return `${row.provider} · ${shiftWhen(row.startsAt, row.tz || ORG_TIMEZONE)} · ${who}`;
+  return `${row.provider} · ${shiftWhen(row.startsAt, row.tz || zone)} · ${who}`;
 }
 
 async function nameOf(d: DB, table: typeof schema.scribes | typeof schema.providers | typeof schema.sites, orgId: string, id: string) {

@@ -25,10 +25,11 @@ import {
 import { publishedRules, ruleContext, ruleShift } from "../shift-rules/service";
 import { db, schema } from "../db/client";
 import type { Bindings } from "../env";
-import { ORG_TIMEZONE, addDays, dateIn } from "../assistant/util";
+import { addDays, dateIn } from "../assistant/util";
 import { shiftWhen } from "../activity/record";
 import { getScheduleSettings } from "../shifts/warnings";
 import { commuteMiles } from "../shift-tools/commute";
+import { orgZone } from "../org-zone";
 
 const { shifts, sites, providers, scribes, timeOffRequests: tor } = schema;
 const DAY = 86_400_000;
@@ -65,6 +66,7 @@ export interface Ranker {
 const hours = (s: { startsAt: string; endsAt: string }) => (Date.parse(s.endsAt) - Date.parse(s.startsAt)) / 3_600_000;
 
 export async function loadRanker(env: Bindings, orgId: string, targets: TargetShift[]): Promise<Ranker> {
+  const zone = await orgZone(db(env.DB), orgId);
   const d = db(env.DB);
   const now = Date.now();
   const first = targets.length ? Math.min(...targets.map((t) => Date.parse(t.startsAt))) : now;
@@ -134,10 +136,10 @@ export async function loadRanker(env: Bindings, orgId: string, targets: TargetSh
   const rulesCtx = rules.length ? await ruleContext(d, orgId, rules, "active") : null;
   // Commute (PRO7): miles from each Scribe's home ZIP to each target Site, when both are known.
   const milesTo = await commuteMiles(env, orgId, [...new Set(targets.map((t) => t.siteId))]);
-  const today = dateIn(new Date());
+  const today = dateIn(new Date(), zone);
   const mineBy = new Map<string, WarningShift[]>();
   for (const s of assigned) {
-    const timezone = s.tz || ORG_TIMEZONE;
+    const timezone = s.tz || zone;
     const list = mineBy.get(s.scribeId!) ?? [];
     list.push({ id: s.id, startsAt: s.startsAt, endsAt: s.endsAt, timezone, label: `${s.provider}, ${shiftWhen(s.startsAt, timezone)}` });
     mineBy.set(s.scribeId!, list);
@@ -225,6 +227,7 @@ export async function loadTarget(env: Bindings, orgId: string, shiftId: string):
 }
 
 export async function loadTargets(env: Bindings, orgId: string, ids: string[]): Promise<TargetShift[]> {
+  const zone = await orgZone(db(env.DB), orgId);
   if (!ids.length) return [];
   const rows = await db(env.DB)
     .select({
@@ -250,7 +253,7 @@ export async function loadTargets(env: Bindings, orgId: string, ids: string[]): 
     .where(and(eq(shifts.orgId, orgId), inArray(shifts.id, ids)));
   return rows.map(({ tz, status, scribeId, language, genderPreference, pLanguage, pGender, ...r }) => ({
     ...r,
-    timezone: tz || ORG_TIMEZONE,
+    timezone: tz || zone,
     holderScribeId: status === "assigned" ? scribeId : null,
     needs: effectiveNeeds({ language, genderPreference }, { language: pLanguage, genderPreference: pGender }),
   }));

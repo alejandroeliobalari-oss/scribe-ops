@@ -26,6 +26,7 @@ import { formatDay } from "@/features/calendar/lib";
 import { errText } from "@/features/people/scribe-panel";
 import { post, useAct } from "@/features/attendance/api";
 import { put, useAttendancePolicy, usePayHolidays, useTimeOffPlanning } from "./api";
+import { orgZoneShort } from "@/lib/org-zone";
 
 function Num({ id, label, value, onChange, suffix, step = 1 }: { id: string; label: string; value: number; onChange: (n: number) => void; suffix: string; step?: number }) {
   return (
@@ -265,7 +266,7 @@ export function TimeCardRemindersCard() {
             <NativeSelect id="tc-hour" className="w-full" disabled={!canEdit} value={f.reminderHour} onChange={(e) => setF({ ...f, reminderHour: Number(e.target.value) })}>
               {Array.from({ length: 16 }, (_, i) => i + 6).map((h) => (
                 <option key={h} value={h}>
-                  {hm(`${String(h).padStart(2, "0")}:00`)} (Eastern)
+                  {hm(`${String(h).padStart(2, "0")}:00`)} ({orgZoneShort()})
                 </option>
               ))}
             </NativeSelect>

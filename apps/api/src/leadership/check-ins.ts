@@ -6,12 +6,12 @@
  * who went solo long ago never get a pile of old check-ins.
  */
 import { and, asc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
-import { addDays, CHECK_IN_LABEL, checkInsDue, localDate, orgToday, ORG_TIMEZONE, type CheckInView } from "@scribe-ops/shared";
+import { addDays, CHECK_IN_LABEL, checkInsDue, localDate, orgToday, type CheckInView } from "@scribe-ops/shared";
 import { db, newId, schema, type DB } from "../db/client";
 import type { Bindings } from "../env";
 import { notify } from "../notifications/notify";
 import { getTunables } from "../tunables/service";
-import { orgRowsForRun } from "../ops/org-batch";
+import { orgZone, orgZonesForRun } from "../org-zone";
 
 const { shifts, trainingShifts, scribes, scribeDivisions, managerDivisions, users, scribeCheckIns, tasks, scribeNotes } = schema;
 /** Only Scribes whose first solo Shift is this recent can still have a check-in due (day 90 plus the grace week). */
@@ -19,7 +19,8 @@ const LOOK_BACK_DAYS = 100;
 
 /** First solo Shift date per Scribe, for Scribes whose first one is within the look-back window. */
 export async function firstSoloDates(d: DB, orgId: string, now: Date): Promise<Map<string, string>> {
-  const today = orgToday(now);
+  const zone = await orgZone(d, orgId);
+  const today = orgToday(zone, now);
   const since = `${addDays(today, -LOOK_BACK_DAYS)}T00:00:00.000Z`;
   const rows = await d
     .select({ scribeId: shifts.scribeId, first: sql<string>`min(${shifts.startsAt})`, soloFrom: scribes.soloFrom })
@@ -39,7 +40,7 @@ export async function firstSoloDates(d: DB, orgId: string, now: Date): Promise<M
     )
     .groupBy(shifts.scribeId, scribes.soloFrom);
   const out = new Map<string, string>();
-  for (const r of rows) if (r.scribeId && r.first >= since) out.set(r.scribeId, localDate(r.first, ORG_TIMEZONE));
+  for (const r of rows) if (r.scribeId && r.first >= since) out.set(r.scribeId, localDate(r.first, zone));
   return out;
 }
 
@@ -62,9 +63,9 @@ async function ownerOf(d: DB, orgId: string, scribeId: string): Promise<string |
 /** Daily: makes the check-ins that are due, each with a Task for its owner. */
 export async function runCheckIns(env: Bindings, now = new Date()): Promise<number> {
   const d = db(env.DB);
-  const today = orgToday(now);
   let made = 0;
-  for (const { id: orgId } of await orgRowsForRun(env, "check-ins")) {
+  for (const { id: orgId, tz: zone } of await orgZonesForRun(env, "check-ins")) {
+    const today = orgToday(zone, now);
     const firsts = await firstSoloDates(d, orgId, now);
     if (!firsts.size) continue;
     const grace = (await getTunables(d, orgId))["lead.checkInGraceDays"];

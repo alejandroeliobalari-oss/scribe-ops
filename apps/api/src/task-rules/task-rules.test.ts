@@ -339,10 +339,13 @@ describe("task rules", () => {
     expect(await outcomes(id)).toEqual(["gm:a1=task", "gm:a2=ai_no", "gm:a3=no_match"]);
 
     // Past the day's limit, AI isn't asked and the owner is told once.
-    for (let i = 0; i < 100; i++) await t.DB.prepare("INSERT INTO task_rule_hits (rule_id, key, acted, outcome, used_ai) VALUES (?, ?, 0, 'ai_no', 1)").bind(id, `gm:x${i}`).run();
+    // The limit counts reads since UTC midnight, so the reads are stamped with the run's own time:
+    // near midnight, Date.now() + 400 s is already tomorrow.
+    const later = new Date(Date.now() + 400_000);
+    for (let i = 0; i < 100; i++) await t.DB.prepare("INSERT INTO task_rule_hits (rule_id, key, acted, outcome, used_ai, created_at) VALUES (?, ?, 0, 'ai_no', 1, ?)").bind(id, `gm:x${i}`, later.toISOString()).run();
     inbox.mail.push(email("a4", "sam.rivera@example.com", "Monday", "I won't make it Monday"));
     prompts.length = 0;
-    await runTaskRules(env, "org_demo", new Date(Date.now() + 400_000), { ...inbox.deps, ai });
+    await runTaskRules(env, "org_demo", later, { ...inbox.deps, ai });
     expect(prompts).toHaveLength(0);
     expect((await outcomes(id)).filter((o) => o.startsWith("gm:a4"))).toEqual(["gm:a4=ai_limit"]);
     const n = await t.DB.prepare("SELECT count(*) AS n FROM notifications WHERE title LIKE 'AI has read%'").first<{ n: number }>();

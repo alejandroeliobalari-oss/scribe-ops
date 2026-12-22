@@ -52,6 +52,7 @@ import { completeCheckIn, openCheckIns } from "../leadership/check-ins";
 import { editSummary, getSummary, readDocument, saveDraft, summarizeSheet } from "../leadership/preferences";
 import { visibleDivisions } from "../leadership/numbers";
 import { getTunables } from "../tunables/service";
+import { todayOf } from "../org-zone";
 
 type C = Context<AppEnv>;
 const { checkInTopics, providers } = schema;
@@ -70,7 +71,7 @@ export const leadershipRoutes = new Hono<AppEnv>()
   // ---- Division goals (SEN3) ----
   .get("/goals", requireManager(), async (c) => {
     const division = c.req.query("division");
-    return c.json(await goalProgress(db(c.env.DB), viewer(c), orgToday(), division ? [division] : undefined));
+    return c.json(await goalProgress(db(c.env.DB), viewer(c), (await todayOf(c)), division ? [division] : undefined));
   })
   .put("/goals", requireManager(), async (c) => {
     const input = DivisionGoalInput.parse(await c.req.json());
@@ -89,7 +90,7 @@ export const leadershipRoutes = new Hono<AppEnv>()
   // ---- Weekly chief check-in pack (SEN1) ----
   .get("/packs", requireManager(), async (c) => c.json((await packChiefs(db(c.env.DB), viewer(c))).map(({ userId, name }) => ({ userId, name }))))
   .get("/packs/:userId", requireManager(), async (c) => {
-    const pack = await buildPack(db(c.env.DB), c.env.AI, viewer(c), c.req.param("userId"), orgToday());
+    const pack = await buildPack(db(c.env.DB), c.env.AI, viewer(c), c.req.param("userId"), (await todayOf(c)));
     return pack ? c.json(pack) : c.json({ error: "not_found" }, 404);
   })
   .post("/topics", requireManager(), async (c) => {
@@ -111,13 +112,13 @@ export const leadershipRoutes = new Hono<AppEnv>()
   })
 
   // ---- Regular scribe board (SEN2) ----
-  .get("/board", requireManager(), async (c) => c.json(await loadBoard(db(c.env.DB), c.var.user, await providerScope(c), orgToday())))
+  .get("/board", requireManager(), async (c) => c.json(await loadBoard(db(c.env.DB), c.var.user, await providerScope(c), (await todayOf(c)))))
   .put("/board/:providerId/regular", requireManager(), async (c) => {
     const providerId = c.req.param("providerId");
     await assertProvider(c, providerId);
     const { scribeId } = SetRegularInput.parse(await c.req.json());
     const orgId = c.var.user.orgId;
-    const res = await setRegular(db(c.env.DB), orgId, providerId, scribeId, orgToday());
+    const res = await setRegular(db(c.env.DB), orgId, providerId, scribeId, (await todayOf(c)));
     if (!res.ok) return c.json({ error: res.error, message: res.error === "no_patterns" ? "This provider has no regular schedule yet. Add one on Regular schedules first." : "That scribe isn't active." }, res.error === "no_patterns" ? 400 : 404);
     // Same announcements as editing a regular schedule (routes/patterns.ts): live updates and change notices.
     for (const r of res.outcomes) {
@@ -142,14 +143,14 @@ export const leadershipRoutes = new Hono<AppEnv>()
 
   // ---- End-of-day summaries (SEN4) ----
   .get("/day-summaries/mine", requireManager(), async (c) => {
-    const date = dateParam.catch(orgToday()).parse(c.req.query("date") ?? orgToday());
+    const date = dateParam.catch((await todayOf(c))).parse(c.req.query("date") ?? (await todayOf(c)));
     const u = c.var.user;
     return c.json(await mySummary(db(c.env.DB), u.orgId, { userId: u.userId, name: u.name, divisionIds: u.divisionIds ?? [] }, date));
   })
   .put("/day-summaries/mine", requireManager(), async (c) => {
     const body = await c.req.json();
     const input = DaySummaryInput.parse(body);
-    const today = orgToday();
+    const today = (await todayOf(c));
     const date = dateParam.catch(today).parse((body as { date?: string }).date ?? today);
     if (date > today) return c.json({ error: "invalid_input", message: "Pick today or an earlier day." }, 400);
     const u = c.var.user;
@@ -160,7 +161,7 @@ export const leadershipRoutes = new Hono<AppEnv>()
   })
   .get("/day-summaries", requireManager(), async (c) => {
     if (!seesAllDivisions(c.var.user.role)) return c.json({ error: "forbidden" }, 403);
-    const date = dateParam.catch(orgToday()).parse(c.req.query("date") ?? orgToday());
+    const date = dateParam.catch((await todayOf(c))).parse(c.req.query("date") ?? (await todayOf(c)));
     const d = db(c.env.DB);
     const limited = c.var.user.clientIds?.length ? new Set((await visibleDivisions(d, c.var.user)).map((x) => x.id)) : null;
     return c.json(await summariesFor(d, c.var.user.orgId, date, limited));

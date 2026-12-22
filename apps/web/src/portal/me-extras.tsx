@@ -5,7 +5,7 @@
 import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { Camera, Download, FileText, Trash2 } from "lucide-react";
-import { PHOTO_MAX_CHARS, PHOTO_SIZE_PX, WORK_HISTORY_COLUMNS, addDays, orgToday } from "@scribe-ops/shared";
+import { PHOTO_MAX_CHARS, PHOTO_SIZE_PX, WORK_HISTORY_COLUMNS, addDays } from "@scribe-ops/shared";
 import { ScribeAvatar } from "@/components/scribe-avatar";
 import { useToast } from "@/components/toast";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -18,6 +18,7 @@ import { Switch } from "@/components/ui/switch";
 import { useMe } from "@/lib/auth";
 import { downloadTable } from "@/lib/export";
 import { fetchHistory, hubError, useHubActions, useHubMe, useLibrary, usePayCalendar } from "./hub-api";
+import { orgToday } from "@/lib/org-zone";
 
 /** Crops the middle square and scales it to PHOTO_SIZE_PX, as a JPEG data URL small enough for D1. */
 export async function resizePhoto(file: File): Promise<string> {

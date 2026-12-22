@@ -166,7 +166,7 @@ describe("Site Emergency", () => {
     if (!res.ok) return;
     await scribeRead(env, "org_a", res.id, "scr_ana");
     await providerRead(env, token);
-    const [view] = await listEmergencies(env, "org_a", dateIn(new Date()));
+    const [view] = await listEmergencies(env, "org_a", dateIn(new Date(), "America/New_York"));
     expect(view!.recipients.map((r) => [r.kind, r.name, !!r.readAt])).toEqual([
       ["provider", "Dr. Lin", true],
       ["scribe", "Ana Cruz", true],

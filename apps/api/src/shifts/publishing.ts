@@ -17,6 +17,7 @@ import { handleShiftChange } from "../email/rules";
 import { subscribe } from "../events/bus";
 import { publishedThroughOf } from "./generate";
 import { sendChangeNotices } from "./change-notices";
+import { orgZone } from "../org-zone";
 
 const t = schema.shifts;
 /** D1 allows 100 bound parameters per statement. */
@@ -103,11 +104,12 @@ export async function announcePublished(
   orgId: string,
   e: { through: string; shiftIds?: string[]; openShiftIds: string[]; scribeIds: string[]; actorUserId?: string },
 ): Promise<void> {
+  const zone = await orgZone(db(env.DB), orgId);
   const when = e.through === "all" ? "" : ` through ${longDate(e.through)}`;
   await sendChangeNotices(env, orgId, { through: e.through, newShiftIds: e.shiftIds ?? [], actorUserId: e.actorUserId });
   if (e.openShiftIds.length) {
     const d = db(env.DB);
-    const today = dateIn(new Date());
+    const today = dateIn(new Date(), zone);
     const scribes = await d
       .select({ id: schema.scribes.id, active: schema.scribes.active, soloFrom: schema.scribes.soloFrom, onProbation: schema.scribes.onProbation })
       .from(schema.scribes)

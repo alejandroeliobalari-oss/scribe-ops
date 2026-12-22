@@ -28,7 +28,7 @@ async function raw(path: string, init: RequestInit) {
 const call = (who: keyof typeof WHO, method: string, path: string, body?: unknown) =>
   raw(`/api${path}`, { method, headers: { authorization: `Bearer tok-${who}`, "content-type": "application/json", "cf-connecting-ip": `ip-${who}` }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
 
-const today = dateIn(new Date());
+const today = dateIn(new Date(), "America/New_York");
 const at = (n: number, h = 14) => `${addDays(today, n)}T${String(h).padStart(2, "0")}:00:00.000Z`;
 
 beforeAll(async () => {

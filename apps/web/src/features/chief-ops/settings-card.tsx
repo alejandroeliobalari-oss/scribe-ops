@@ -14,6 +14,7 @@ import { DefaultNote, DependsOn, Effect, HourSelect, SettingSwitch, SubHeading, 
 import { useCan } from "@/lib/auth";
 import { chiefOpsError, useChiefOpsActions, useChiefOpsSettings } from "./api";
 import { officeHoursText } from "./on-call-tab";
+import { orgZoneShort } from "@/lib/org-zone";
 
 export function ChiefOpsSettingsCard() {
   const q = useChiefOpsSettings();
@@ -48,10 +49,10 @@ export function ChiefOpsSettingsCard() {
             <SubHeading as="legend">Office hours and on call</SubHeading>
             <WeekdayPicker label="Office days" value={s.officeDays} onValueChange={(v: number[]) => setS({ ...s, officeDays: v })} />
             <div className="flex flex-wrap gap-x-group gap-y-stack">
-              <Field id="co-start" label="Office opens (Eastern)" error={badHours ? "Opens before it closes." : undefined}>
+              <Field id="co-start" label={`Office opens (${orgZoneShort()})`} error={badHours ? "Opens before it closes." : undefined}>
                 <Input type="time" className="w-36" value={s.officeStart} onChange={(e) => setS({ ...s, officeStart: e.target.value })} />
               </Field>
-              <Field id="co-end" label="Office closes (Eastern)">
+              <Field id="co-end" label={`Office closes (${orgZoneShort()})`}>
                 <Input type="time" className="w-36" value={s.officeEnd} onChange={(e) => setS({ ...s, officeEnd: e.target.value })} />
               </Field>
               <Field id="co-first" label="On-call chief has first" hint={def("onCallFirstMinutes", "minutes")}>
@@ -69,7 +70,7 @@ export function ChiefOpsSettingsCard() {
             <SettingSwitch label="Send each chief tomorrow's risks" hint="Open shifts, unconfirmed shifts, new scribes, a provider's first day, training shifts and overtime." checked={s.riskCheckOn} onCheckedChange={(v) => setS({ ...s, riskCheckOn: v })} />
             <DependsOn on={s.riskCheckOn}>
               <div className="flex flex-wrap gap-x-group gap-y-stack">
-                <Field id="co-hour" label="Send at (Eastern)" hint={def("riskCheckHour", "o'clock")}>
+                <Field id="co-hour" label={`Send at (${orgZoneShort()})`} hint={def("riskCheckHour", "o'clock")}>
                   <HourSelect value={s.riskCheckHour} onValueChange={(h) => setS({ ...s, riskCheckHour: h })} />
                 </Field>
                 <Field id="co-new" label="A scribe is new until they've worked" hint={def("newScribeShifts", "shifts")}>

@@ -28,10 +28,11 @@ import {
   type TimesheetInput,
 } from "@scribe-ops/shared";
 import { db, newId, nowIso, schema, type DB } from "../db/client";
-import { ORG_TIMEZONE, dateIn } from "../assistant/util";
+import { dateIn } from "../assistant/util";
 import { getTimeOffRules } from "../portal/rules";
 import { getScheduleSettings } from "../shifts/warnings";
 import { getAttendancePolicy, listPayHolidays } from "../payroll/service";
+import { orgZone } from "../org-zone";
 
 const { shifts, sites, providers, scribes, attendanceRecords: ar } = schema;
 const DAY_MS = 86_400_000;
@@ -133,6 +134,7 @@ function locate(
 }
 
 export async function clockIn(d: DB, orgId: string, scribeId: string, shiftId: string, input: ClockInput, now = Date.now()) {
+  const zone = await orgZone(d, orgId);
   const s = await clockShift(d, orgId, scribeId, shiftId);
   if (!s || s.status !== "assigned" || s.draft) throw new ClockError("not_found", "That shift isn't on your schedule.");
   const settings = await getAttendanceSettings(d, orgId);
@@ -157,7 +159,7 @@ export async function clockIn(d: DB, orgId: string, scribeId: string, shiftId: s
     source: "clock" as const,
     timeCodeId: code?.id ?? null,
     providerId: s.providerId,
-    workDate: localDate(s.startsAt, s.timezone || ORG_TIMEZONE),
+    workDate: localDate(s.startsAt, s.timezone || zone),
   };
   if (existing) await d.update(ar).set(values).where(eq(ar.id, existing.id));
   else await d.insert(ar).values({ id: newId("att"), orgId, shiftId, scribeId, ...values });
@@ -239,6 +241,7 @@ export async function markAttendance(
 // ---- Free clock-ins (Time Codes not tied to a Shift) -------------------------------
 
 export async function freeClockIn(d: DB, orgId: string, scribeId: string, input: ClockInput, now = Date.now()) {
+  const zone = await orgZone(d, orgId);
   const code = (await listTimeCodes(d, orgId)).find((c) => c.id === input.timeCodeId && c.active && c.kind === "free");
   if (!code) throw new ClockError("not_found", "Pick what you're clocking in for.");
   if (input.providerId) {
@@ -258,7 +261,7 @@ export async function freeClockIn(d: DB, orgId: string, scribeId: string, input:
     scribeId,
     timeCodeId: code.id,
     providerId: input.providerId ?? null,
-    workDate: dateIn(new Date(now)),
+    workDate: dateIn(new Date(now), zone),
     clockInAt: at,
     source: "clock",
     approval: settings.freeClockApproval ? "pending" : null,
@@ -358,6 +361,7 @@ async function shiftsWithAttendance(d: DB, orgId: string, from: string, to: stri
 }
 
 export async function attendanceList(d: DB, orgId: string, from: string, to: string, scope?: SQL, now = Date.now()): Promise<AttendanceRow[]> {
+  const zone = await orgZone(d, orgId);
   const settings = await getAttendanceSettings(d, orgId);
   const rows = await shiftsWithAttendance(d, orgId, from, to, scope);
   return rows.map((r) => {
@@ -368,7 +372,7 @@ export async function attendanceList(d: DB, orgId: string, from: string, to: str
       scribeName: r.scribeName,
       providerName: r.providerName,
       siteName: r.siteName,
-      timezone: r.timezone || ORG_TIMEZONE,
+      timezone: r.timezone || zone,
       startsAt: r.startsAt,
       endsAt: r.endsAt,
       state: attendanceState(r, rec, now, settings.missingAfterMinutes),
@@ -429,14 +433,16 @@ async function approvedCorrections(d1: D1Database, orgId: string, from: string, 
 
 /** The pay period containing `date` (Settings > Time off), or the one given. */
 export async function periodFor(d: DB, orgId: string, start?: string, end?: string): Promise<{ start: string; end: string }> {
+  const zone = await orgZone(d, orgId);
   if (start && end) return { start, end };
   const rules = await getTimeOffRules(d, orgId);
-  return payPeriodOf(start ?? dateIn(new Date()), rules.payPeriodAnchor, rules.payPeriodDays);
+  return payPeriodOf(start ?? dateIn(new Date(), zone), rules.payPeriodAnchor, rules.payPeriodDays);
 }
 
 /** The payroll timesheet for a pay period: worked Shifts (started before now), Site-local dates in the period. */
 export async function timesheet(d1: D1Database, orgId: string, period: { start: string; end: string }, scope?: SQL, now = Date.now()): Promise<Timesheet> {
   const d = db(d1);
+  const zone = await orgZone(d, orgId);
   // Widen by a day each side for timezones, then keep Site-local dates in the period.
   const from = new Date(Date.parse(`${period.start}T00:00:00Z`) - DAY_MS).toISOString();
   const to = new Date(Math.min(Date.parse(`${period.end}T00:00:00Z`) + 2 * DAY_MS, now)).toISOString();
@@ -469,7 +475,7 @@ export async function timesheet(d1: D1Database, orgId: string, period: { start: 
   const trainingIds = new Set(training.map((t) => t.id));
   const inputs: TimesheetInput[] = [];
   for (const r of rows) {
-    const tz = r.timezone || ORG_TIMEZONE;
+    const tz = r.timezone || zone;
     const date = localDate(r.startsAt, tz);
     if (date < period.start || date > period.end) continue;
     const rec = r.rec?.id ? r.rec : null;
@@ -508,7 +514,7 @@ export async function timesheet(d1: D1Database, orgId: string, period: { start: 
       employeeId: f.employeeId,
       providerName: f.providerName ?? "",
       siteName: "",
-      timezone: ORG_TIMEZONE,
+      timezone: zone,
       date: f.r.workDate!,
       startsAt: f.r.clockInAt!,
       endsAt: f.r.clockOutAt!,
@@ -534,6 +540,7 @@ export async function timesheet(d1: D1Database, orgId: string, period: { start: 
 
 /** The Scribe's Shifts they can clock in to or out of now (from earlyMinutes before, until 4 h after the end if still clocked in). */
 export async function portalClockShifts(d: DB, orgId: string, scribeId: string, now = Date.now()): Promise<PortalClock> {
+  const zone = await orgZone(d, orgId);
   const settings = await getAttendanceSettings(d, orgId);
   const policy = await getAttendancePolicy(d, orgId);
   const from = new Date(now - 16 * 3_600_000).toISOString();
@@ -606,7 +613,7 @@ export async function portalClockShifts(d: DB, orgId: string, scribeId: string, 
       shiftId: r.shiftId,
       startsAt: r.startsAt,
       endsAt: r.endsAt,
-      timezone: r.timezone || ORG_TIMEZONE,
+      timezone: r.timezone || zone,
       providerName: r.providerName,
       siteName: r.siteName,
       clockInAt: r.clockInAt ?? null,

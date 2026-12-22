@@ -32,6 +32,7 @@ import type { AppEnv } from "../env";
 import { getCoverageSettings } from "../coverage/settings";
 import { attestCallOut, listCallOuts, requestCallOut, withdrawCallOut } from "../coverage/call-out";
 import { createSwap, mySwaps, swapCheck, swapOptions } from "../coverage/swaps";
+import { todayOf } from "../org-zone";
 
 type C = Context<AppEnv>;
 const { standby, shiftSwaps: swaps } = schema;
@@ -60,7 +61,7 @@ export const coveragePortalRoutes = new Hono<AppEnv>()
     const rows = await db(c.env.DB)
       .select({ date: standby.date })
       .from(standby)
-      .where(and(eq(standby.scribeId, scribeId), gte(standby.date, dateIn(new Date()))));
+      .where(and(eq(standby.scribeId, scribeId), gte(standby.date, (await todayOf(c)))));
     return c.json({ dates: rows.map((r) => r.date).sort() });
   })
 
@@ -70,7 +71,7 @@ export const coveragePortalRoutes = new Hono<AppEnv>()
     const { orgId } = c.var.user;
     const d = db(c.env.DB);
     if (!(await getCoverageSettings(d, orgId)).standbyOn) return err(c, 403, "off");
-    const today = dateIn(new Date());
+    const today = (await todayOf(c));
     const last = addDays(today, STANDBY_DAYS);
     const dates = [...new Set(StandbyInput.parse(await c.req.json()).dates)].filter((x) => x >= today && x <= last);
     await d.delete(standby).where(and(eq(standby.scribeId, scribeId), gte(standby.date, today)));

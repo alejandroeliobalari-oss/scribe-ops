@@ -12,7 +12,6 @@ import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import {
   DEFAULT_PATH_NAME,
   DEFAULT_PEOPLE_SETTINGS,
-  ORG_TIMEZONE,
   TrainingStepsInput,
   defaultScribeSteps,
   diffSteps,
@@ -26,6 +25,7 @@ import {
   type TrainingVersionView,
 } from "@scribe-ops/shared";
 import { newId, nowIso, schema, type DB } from "../db/client";
+import { orgZone } from "../org-zone";
 
 const { trainingPaths: paths, trainingPathVersions: versions, firstWeekChecklists: fw, scribes } = schema;
 type VersionRow = typeof versions.$inferSelect;
@@ -34,7 +34,7 @@ type ProgressRow = typeof fw.$inferSelect;
 
 export const defaultPathId = (orgId: string) => `tpath_default_${orgId}`;
 const firstVersionId = (orgId: string) => `tpv_default_${orgId}_1`;
-const today = () => localDate(nowIso(), ORG_TIMEZONE);
+const today = async (d: DB, orgId: string) => localDate(nowIso(), await orgZone(d, orgId));
 const stepsOf = (v: Pick<VersionRow, "steps">) => v.steps as unknown as TrainingStep[];
 
 async function signoffSettings(d: DB, orgId: string): Promise<{ items: string[]; needed: number }> {
@@ -268,7 +268,7 @@ export async function progressView(d: DB, orgId: string, scribeId: string): Prom
     d.select({ number: versions.number }).from(versions).where(and(eq(versions.pathId, v.pathId), eq(versions.status, "published"))).get(),
   ]);
   const startOn = s.startDate && s.startDate >= row.startedAt.slice(0, 10) ? s.startDate : row.startedAt.slice(0, 10);
-  const items = stepProgress(stepsOf(v), row.ticks ?? {}, await factsFor(d, orgId, s), startOn, today());
+  const items = stepProgress(stepsOf(v), row.ticks ?? {}, await factsFor(d, orgId, s), startOn, await today(d, orgId));
   const worker = items.filter((i) => i.who === "worker");
   const workerDone = worker.filter((i) => i.done).length;
   let completedAt = row.completedAt;

@@ -7,7 +7,7 @@
  * few jobs right away and queues the rest in notification_queue; the 5-minute cron drains it.
  */
 import { and, asc, count, eq, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
-import { channelsFor, isLockedKind, ORG_TIMEZONE, quietUntil, shiftIdFromOpenKey, SMS_YES_LINE, type NotificationKind, type PushPayload } from "@scribe-ops/shared";
+import { channelsFor, isLockedKind, quietUntil, shiftIdFromOpenKey, SMS_YES_LINE, type NotificationKind, type PushPayload } from "@scribe-ops/shared";
 import { recordOffer } from "../shift-tools/sms-reply";
 import { db, newId, nowIso, schema } from "../db/client";
 import type { Bindings } from "../env";
@@ -15,6 +15,7 @@ import { deliver } from "../email/outbox";
 import { getMessagingSettings, prefsFor } from "./settings";
 import { sendSms, smsConfigured, smsText, toE164 } from "./sms";
 import { sendPush, vapidFrom } from "./webpush";
+import { orgZone } from "../org-zone";
 
 export type Channel = "push" | "email" | "sms";
 export interface Job {
@@ -36,6 +37,8 @@ type NotificationRow = typeof schema.notifications.$inferSelect;
 export async function fanOut(env: Bindings, orgId: string, rows: NotificationRow[]): Promise<void> {
   try {
     if (!rows.length) return;
+    // Quiet hours are wall-clock times in the company's zone (docs/adr/0068).
+    const zone = await orgZone(db(env.DB), orgId);
     const settings = await getMessagingSettings(env, orgId);
     const prefs = await prefsFor(env, [...new Set(rows.map((r) => r.userId))]);
     const available = {
@@ -49,7 +52,7 @@ export async function fanOut(env: Bindings, orgId: string, rows: NotificationRow
     for (const r of rows) {
       const p = prefs.get(r.userId)!;
       // Quiet hours (EVE8): phone notifications wait until they end, unless urgent.
-      const quiet = r.urgent || isLockedKind(r.kind as NotificationKind) ? null : quietUntil(p, at, ORG_TIMEZONE);
+      const quiet = r.urgent || isLockedKind(r.kind as NotificationKind) ? null : quietUntil(p, at, zone);
       for (const ch of channelsFor(r.kind as NotificationKind, r.urgent, p, available)) {
         if (ch === "in_app") continue;
         if (ch === "push" && quiet) held.push({ notificationId: r.id, channel: ch, notBefore: quiet.toISOString() });

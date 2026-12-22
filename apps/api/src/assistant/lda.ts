@@ -12,6 +12,7 @@ import type { Bindings } from "../env";
 import { composeUrl, sendPlainEmail } from "./gmail";
 import { getSettings, type AssistantSettingsRow } from "./settings";
 import { addDays, dateIn, fillPlaceholders } from "./util";
+import { orgZone } from "../org-zone";
 
 export const DEFAULT_LDA_TEMPLATE = {
   subject: "Quick check: your last day available",
@@ -80,9 +81,10 @@ export function renderLdaRequest(tpl: { subject: string; body: string }, scribe:
 
 /** Active Scribes due an LDA Request today. */
 export async function findDue(env: Bindings, orgId: string, now = new Date()): Promise<LdaRequestDue[]> {
+  const zone = await orgZone(db(env.DB), orgId);
   const d = db(env.DB);
   const settings = await getSettings(env, orgId);
-  const today = dateIn(now);
+  const today = dateIn(now, zone);
   const scribes = await d
     .select()
     .from(schema.scribes)
@@ -101,7 +103,7 @@ export async function findDue(env: Bindings, orgId: string, now = new Date()): P
   for (const s of scribes) {
     const lastSentAt = lastSent.get(s.id) ?? null;
     const reason = ldaRequestReason(
-      { lastDayAvailable: s.lastDayAvailable, ldaConfirmedAt: s.ldaConfirmedAt, lastSentOn: lastSentAt ? dateIn(new Date(lastSentAt)) : null },
+      { lastDayAvailable: s.lastDayAvailable, ldaConfirmedAt: s.ldaConfirmedAt, lastSentOn: lastSentAt ? dateIn(new Date(lastSentAt), zone) : null },
       settings,
       today,
     );

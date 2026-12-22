@@ -6,12 +6,12 @@ const today = "2026-12-18";
 
 describe("my tasks", () => {
   it("places each task against its deadline", () => {
-    expect(myTaskState(null, null, now, today)).toBe("none");
-    expect(myTaskState("2026-12-17", null, now, today)).toBe("overdue");
-    expect(myTaskState(today, "09:00", now, today)).toBe("overdue");
-    expect(myTaskState(today, "15:00", now, today)).toBe("today");
-    expect(myTaskState(today, null, now, today)).toBe("today");
-    expect(myTaskState("2026-12-20", null, now, today)).toBe("later");
+    expect(myTaskState(null, null, now, today, "America/New_York")).toBe("none");
+    expect(myTaskState("2026-12-17", null, now, today, "America/New_York")).toBe("overdue");
+    expect(myTaskState(today, "09:00", now, today, "America/New_York")).toBe("overdue");
+    expect(myTaskState(today, "15:00", now, today, "America/New_York")).toBe("today");
+    expect(myTaskState(today, null, now, today, "America/New_York")).toBe("today");
+    expect(myTaskState("2026-12-20", null, now, today, "America/New_York")).toBe("later");
   });
 
   it("lists overdue first, then due today, later, and no date, oldest first within each", () => {

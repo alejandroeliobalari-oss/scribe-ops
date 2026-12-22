@@ -15,6 +15,7 @@ import { emitLive } from "../live/hub";
 import { addDays, dateIn, shiftLabel } from "../assistant/util";
 import { alias } from "drizzle-orm/sqlite-core";
 import { missingClockIns } from "../attendance/service";
+import { orgZone } from "../org-zone";
 
 /** Something a trigger matched. */
 export interface RuleMatch {
@@ -41,6 +42,7 @@ export function plan<M extends RuleMatch>(matches: M[], seen: Set<string>, trigg
 }
 
 export async function findMatches(env: Bindings, orgId: string, trigger: RuleTrigger, now: Date): Promise<RuleMatch[]> {
+  const zone = await orgZone(db(env.DB), orgId);
   const d = db(env.DB);
   const sc = schema.scribes;
   switch (trigger) {
@@ -58,7 +60,7 @@ export async function findMatches(env: Bindings, orgId: string, trigger: RuleTri
       const rows = await d
         .select({ id: sc.id, name: sc.name, lda: sc.lastDayAvailable })
         .from(sc)
-        .where(and(eq(sc.orgId, orgId), eq(sc.active, true), isNotNull(sc.lastDayAvailable), gte(sc.lastDayAvailable, dateIn(now))))
+        .where(and(eq(sc.orgId, orgId), eq(sc.active, true), isNotNull(sc.lastDayAvailable), gte(sc.lastDayAvailable, dateIn(now, zone))))
         .limit(500);
       return rows.map((r) => ({ key: `${r.id}:${r.lda}`, title: `${r.name}'s Last Day Available is ${r.lda}`, link: `/scribes?id=${r.id}`, scribeId: r.id, shiftId: null }));
     }
@@ -124,7 +126,7 @@ export async function findMatches(env: Bindings, orgId: string, trigger: RuleTri
     }
     case "requirement_expiring": {
       const sr = schema.scribeRequirements;
-      const today = dateIn(now);
+      const today = dateIn(now, zone);
       const rows = await d
         .select({ scribeId: sr.scribeId, typeId: sr.typeId, expiresOn: sr.expiresOn, name: sc.name, type: schema.requirementTypes.name })
         .from(sr)
@@ -157,12 +159,13 @@ export async function findMatches(env: Bindings, orgId: string, trigger: RuleTri
 
 /** Chief Scribes over the Divisions this scribe works in (their shifts from 60 days back to 30 ahead), or of the shift's Provider. */
 async function chiefsFor(env: Bindings, orgId: string, m: RuleMatch, now: Date): Promise<string[]> {
+  const zone = await orgZone(db(env.DB), orgId);
   const d = db(env.DB);
   const sh = schema.shifts;
   const where = m.shiftId
     ? eq(sh.id, m.shiftId)
     : m.scribeId
-      ? and(eq(sh.scribeId, m.scribeId), gte(sh.startsAt, new Date(now.getTime() - 60 * 86_400_000).toISOString()), lt(sh.startsAt, addDays(dateIn(now), 30)))
+      ? and(eq(sh.scribeId, m.scribeId), gte(sh.startsAt, new Date(now.getTime() - 60 * 86_400_000).toISOString()), lt(sh.startsAt, addDays(dateIn(now, zone), 30)))
       : undefined;
   if (!where) return [];
   const rows = await d

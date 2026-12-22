@@ -106,6 +106,7 @@ import { runTaskAgeReminders, runTaskDeadlineReminders } from "./manager-ai/task
 import { runUnusualDaily } from "./manager-ai/unusual";
 import { chiefOpsRoutes, portalChiefOpsRoutes } from "./routes/chief-ops";
 import { tunablesRoutes } from "./routes/tunables";
+import { companyRoutes } from "./routes/company";
 import { wordsRoutes } from "./routes/words";
 import { leadershipRoutes } from "./routes/leadership";
 import { runDaySummaryDrafts } from "./leadership/day-summary";
@@ -287,6 +288,8 @@ const api = new Hono<AppEnv>()
   // Chief daily operations (round-three ideas WS6, docs/adr/0047)
   .route("/chief-ops", chiefOpsRoutes)
   .route("/tunables", tunablesRoutes)
+  // The company's own settings: its time zone (multi-company M2, docs/adr/0068).
+  .route("/company", companyRoutes)
   // Words and starter kits, readiness WS6 (docs/adr/0066).
   .route("/words", wordsRoutes)
   // Senior Chief and leadership tools, round-three ideas WS7 (docs/adr/0048).

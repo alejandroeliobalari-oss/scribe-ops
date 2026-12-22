@@ -8,10 +8,11 @@ import { pulsePeriod, type ProviderToolsView, type PublicProviderSchedule, type 
 import { db, newId, nowIso, schema, type DB } from "../db/client";
 import type { Bindings } from "../env";
 import { newToken, sha256Hex } from "../auth/session";
-import { ORG_TIMEZONE, dateIn } from "../assistant/util";
+import { dateIn } from "../assistant/util";
 import { deliver } from "../email/outbox";
 import { orgFlagOn } from "../ops/flags";
 import { getReportSettings } from "../metrics/settings";
+import { orgZone } from "../org-zone";
 
 const { providers, providerPulses: pp, shifts } = schema;
 const DAY_MS = 86_400_000;
@@ -67,6 +68,7 @@ export async function publicSchedule(env: Bindings, token: string): Promise<Publ
   if (!p || !(await orgFlagOn(env, p.orgId, "provider_tools"))) return null;
   const org = await d.select({ name: schema.orgs.name }).from(schema.orgs).where(eq(schema.orgs.id, p.orgId)).get();
   const now = Date.now();
+  const zone = await orgZone(d, p.orgId);
   const rows = await d
     .select({ startsAt: shifts.startsAt, endsAt: shifts.endsAt, timezone: schema.sites.timezone, siteName: schema.sites.name, scribeName: schema.scribes.name, status: shifts.status })
     .from(shifts)
@@ -89,7 +91,7 @@ export async function publicSchedule(env: Bindings, token: string): Promise<Publ
     // First names only: the provider needs to know who, not the Scribe's full details.
     shifts: rows
       .filter((r) => r.status !== "cancelled")
-      .map((r) => ({ startsAt: r.startsAt, endsAt: r.endsAt, timezone: r.timezone || ORG_TIMEZONE, siteName: r.siteName, scribeName: r.scribeName ? r.scribeName.split(/\s+/)[0]! : null })),
+      .map((r) => ({ startsAt: r.startsAt, endsAt: r.endsAt, timezone: r.timezone || zone, siteName: r.siteName, scribeName: r.scribeName ? r.scribeName.split(/\s+/)[0]! : null })),
   };
 }
 
@@ -97,10 +99,11 @@ export async function publicSchedule(env: Bindings, token: string): Promise<Publ
 
 /** Makes this month's pulse for a Provider (once) and emails the link; returns the link. */
 export async function sendPulse(env: Bindings, orgId: string, providerId: string, sentBy: string | null, now = new Date()): Promise<{ status: string; url: string } | null> {
+  const zone = await orgZone(db(env.DB), orgId);
   const d = db(env.DB);
   const p = await d.select().from(providers).where(and(eq(providers.id, providerId), eq(providers.orgId, orgId))).get();
   if (!p?.email) return null;
-  const period = pulsePeriod(dateIn(now));
+  const period = pulsePeriod(dateIn(now, zone));
   const token = newToken();
   const tokenHash = await sha256Hex(token);
   const existing = await d.select().from(pp).where(and(eq(pp.providerId, providerId), eq(pp.period, period))).get();
@@ -126,9 +129,10 @@ export async function sendPulse(env: Bindings, orgId: string, providerId: string
 
 /** The monthly send (daily job, on the 1st to the 3rd): every Provider with an email and no pulse this month. */
 export async function runMonthlyPulse(env: Bindings, orgId: string, now = new Date()): Promise<number> {
-  if (dateIn(now).slice(8, 10) > "03" || !(await getReportSettings(db(env.DB), orgId)).providerPulseOn) return 0;
+  const zone = await orgZone(db(env.DB), orgId);
+  if (dateIn(now, zone).slice(8, 10) > "03" || !(await getReportSettings(db(env.DB), orgId)).providerPulseOn) return 0;
   const d = db(env.DB);
-  const period = pulsePeriod(dateIn(now));
+  const period = pulsePeriod(dateIn(now, zone));
   const list = await d.select({ id: providers.id, email: providers.email }).from(providers).where(eq(providers.orgId, orgId));
   const done = new Set((await d.select({ id: pp.providerId }).from(pp).where(and(eq(pp.orgId, orgId), eq(pp.period, period)))).map((r) => r.id));
   let sent = 0;

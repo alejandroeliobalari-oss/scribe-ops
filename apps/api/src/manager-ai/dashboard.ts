@@ -21,12 +21,13 @@ import {
 } from "@scribe-ops/shared";
 import { db, schema, type DB } from "../db/client";
 import type { Bindings, SessionUser } from "../env";
-import { addDays, dateIn, ORG_TIMEZONE } from "../assistant/util";
+import { addDays, dateIn} from "../assistant/util";
 import { visibleScribeIds } from "../clients/wall";
 import { loadReports } from "../metrics/load";
 import { getTimeOffRules } from "../portal/rules";
 import { chiefDirectory } from "./stale";
 import { inScope, type Viewer } from "./scope";
+import { orgZone } from "../org-zone";
 
 const { shifts, scribes, providers, sites, tasks } = schema;
 
@@ -46,15 +47,17 @@ export async function scribeFilter(d: DB, u: SessionUser, division: string | nul
 
 /** Shifts starting in [from, to) for the viewer, with each one's local date at its Site. */
 async function shiftsBetween(d: DB, v: Viewer, fromIso: string, toIso: string) {
+  const zone = await orgZone(d, v.orgId);
   const rows = await d
     .select({ id: shifts.id, startsAt: shifts.startsAt, endsAt: shifts.endsAt, status: shifts.status, scribeId: shifts.scribeId, tz: sites.timezone })
     .from(shifts)
     .innerJoin(sites, eq(sites.id, shifts.siteId))
     .where(and(eq(shifts.orgId, v.orgId), eq(shifts.draft, false), ne(shifts.status, "cancelled"), gte(shifts.startsAt, fromIso), lt(shifts.startsAt, toIso), inScope(v, shifts.providerId)));
-  return rows.map((r) => ({ ...r, date: dateIn(new Date(r.startsAt), r.tz ?? ORG_TIMEZONE) }));
+  return rows.map((r) => ({ ...r, date: dateIn(new Date(r.startsAt), r.tz ?? zone) }));
 }
 
 export async function myTasks(d: DB, v: Viewer, now: Date, today: string): Promise<TodayOverview["tasks"]> {
+  const zone = await orgZone(d, v.orgId);
   const assigner = schema.users;
   const rows = await d
     .select({ id: tasks.id, title: tasks.title, dueDate: tasks.dueDate, dueTime: tasks.dueTime, createdAt: tasks.createdAt, assignedTo: tasks.assignedTo, assignedByName: assigner.name })
@@ -70,7 +73,7 @@ export async function myTasks(d: DB, v: Viewer, now: Date, today: string): Promi
       dueTime: r.dueTime,
       createdAt: r.createdAt,
       assignedByName: r.assignedTo === v.userId && r.assignedByName ? r.assignedByName : null,
-      state: myTaskState(r.dueDate, r.dueTime, now, today),
+      state: myTaskState(r.dueDate, r.dueTime, now, today, zone),
     })),
   );
   return { rows: mine.slice(0, TASK_ROWS), more: Math.max(0, mine.length - TASK_ROWS) };
@@ -218,8 +221,9 @@ export async function metricsSnapshot(env: Bindings, v: Viewer, now: Date, today
 
 /** `v` is already narrowed to `division` when the Division chips pick one (narrowToDivision). */
 export async function buildOverview(env: Bindings, u: SessionUser, v: Viewer, division: string | null, now: Date): Promise<TodayOverview> {
+  const zone = await orgZone(db(env.DB), u.orgId);
   const d = db(env.DB);
-  const today = dateIn(now);
+  const today = dateIn(now, zone);
   const sees = await scribeFilter(d, u, division);
   const to = schema.timeOffRequests;
   // Shifts from a little before today to the end of the 14-day window, so Site time zones line up.

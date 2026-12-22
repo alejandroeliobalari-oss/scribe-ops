@@ -107,7 +107,7 @@ export const TUNABLE_FIELDS = [
   { key: "portal.nearMiles", page: "portal", card: "portal-round3", label: "For you: near home within", kind: "int", default: 10, min: 1, max: 200, unit: "miles" },
   { key: "portal.fairlyNearMiles", page: "portal", card: "portal-round3", label: "For you: fairly near home within", kind: "int", default: 25, min: 1, max: 300, unit: "miles" },
   // Notifications and follow-up (issue #86).
-  { key: "notify.digestHour", page: "messaging", card: "follow-up", label: "Send the daily email at (Eastern)", kind: "hour", default: 7 },
+  { key: "notify.digestHour", page: "messaging", card: "follow-up", label: "Send the daily email at", kind: "hour", default: 7 },
   { key: "notify.snoozeMorningHour", page: "messaging", card: "follow-up", label: "Snoozed items come back at", kind: "hour", default: 8, hint: "For tomorrow and next Monday." },
   { key: "notify.snoozeMaxDays", page: "messaging", card: "follow-up", label: "Snooze at most", kind: "int", default: 31, min: 1, max: 90, unit: "days" },
   { key: "notify.changedDays", page: "messaging", card: "follow-up", label: "Mark changes since you last looked, up to", kind: "int", default: 14, min: 1, max: 60, unit: "days back" },

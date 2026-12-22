@@ -6,6 +6,7 @@ import type { AppEnv } from "../env";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "../db/client";
 import { linkedProviders } from "../provider-portal/load";
+import { orgZone } from "../org-zone";
 import { wordsForMe } from "../words/service";
 import { orgHasClientLevel } from "../structure/service";
 import { brandOf, companyById } from "../company/address";
@@ -22,6 +23,7 @@ export const meRoutes = new Hono<AppEnv>().get("/", requireSignedIn(), async (c)
     permissions: u.permissions,
     ...(u.roleName && u.roleId ? { roleName: u.roleName, roleId: u.roleId } : {}),
     divisionIds: u.divisionIds,
+    orgTimezone: await orgZone(db(c.env.DB), u.orgId),
     flags: await flagsFor(c),
     idleTimeoutMinutes: await idleLimitMs(c, u).then((ms) => (ms === null ? null : ms / 60_000)),
     ...(u.viewAsBy ? { viewAsBy: u.viewAsBy } : {}),

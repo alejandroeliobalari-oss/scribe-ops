@@ -7,12 +7,13 @@ import { and, eq, gte, inArray, isNotNull, isNull, lt, lte } from "drizzle-orm";
 import { addDays, advanceRemindersDue, clockTime, closeItems, payPeriodOf, type BusyDate, dateFormat } from "@scribe-ops/shared";
 import { db, schema, type DB } from "../db/client";
 import type { Bindings } from "../env";
-import { dateIn, ORG_TIMEZONE } from "../assistant/util";
+import { dateIn} from "../assistant/util";
 import { notify, SENIOR_MANAGERS } from "../notifications/notify";
 import { getTimeOffRules } from "../portal/rules";
 import { markLeaveShifts, openLeaveShifts } from "../time-off/service";
 import { emitLive } from "../live/hub";
 import { closeChecklist, getAttendancePolicy, listPayHolidays, pointsBoard } from "./service";
+import { orgZone } from "../org-zone";
 import { orgsForRun } from "../ops/org-batch";
 
 const { shifts, sites, providers, attendanceRecords: ar, timeOffRequests: tor } = schema;
@@ -45,7 +46,7 @@ export async function runClockOutNudges(env: Bindings, now = new Date()): Promis
       to: { scribeIds: [r.scribeId] },
       kind: "clock_out_missing",
       title: "Did you forget to clock out?",
-      body: `Your shift with ${r.provider} ended at ${clockTime(r.endsAt, r.tz || ORG_TIMEZONE)}. Clock out now, or send a time card correction with the right time.`,
+      body: `Your shift with ${r.provider} ended at ${clockTime(r.endsAt, r.tz)}. Clock out now, or send a time card correction with the right time.`,
       link: "/",
       dedupeKey: `clockout:${r.shiftId}`,
     });
@@ -57,12 +58,14 @@ export async function runClockOutNudges(env: Bindings, now = new Date()): Promis
 
 /** At 8 am org time the day before and the day of the cutoff, each chief with open items is told. */
 export async function runPayPeriodClose(env: Bindings, now = new Date()): Promise<number> {
-  const today = dateIn(now);
-  const hour = Number(dateFormat("en-US", { timeZone: ORG_TIMEZONE, hour: "2-digit", hourCycle: "h23" }).format(now));
-  if (hour < 8) return 0;
   let sent = 0;
   for (const orgId of await orgIds(env, "runPayPeriodClose")) {
     const d = db(env.DB);
+    // 8 am in the company's own zone (docs/adr/0068).
+    const zone = await orgZone(d, orgId);
+    const today = dateIn(now, zone);
+    const hour = Number(dateFormat("en-US", { timeZone: zone, hour: "2-digit", hourCycle: "h23" }).format(now));
+    if (hour < 8) continue;
     const rules = await getTimeOffRules(d, orgId);
     // Cheap check before any heavy query: only the last two days of a period.
     const end = payPeriodOf(today, rules.payPeriodAnchor, rules.payPeriodDays).end;
@@ -95,9 +98,9 @@ export async function runPayPeriodClose(env: Bindings, now = new Date()): Promis
 // ---- Daily: advance reminders (OFF3), leave sync (OFF4), points alerts (TIM5) -------
 
 export async function runPayrollDaily(env: Bindings, now = new Date()): Promise<void> {
-  const today = dateIn(now);
   for (const orgId of await orgIds(env, "runPayrollDaily")) {
     const d = db(env.DB);
+    const today = dateIn(now, await orgZone(d, orgId));
     await advanceReminders(env, d, orgId, today);
     await syncLeaves(env, d, orgId, today);
     await pointsAlerts(env, d, orgId, today);

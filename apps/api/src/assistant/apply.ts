@@ -13,6 +13,7 @@ import { updateShift } from "../shifts/service";
 import { syncPattern } from "../shifts/generate";
 import { dateIn } from "./util";
 import type { Bindings } from "../env";
+import { orgZone } from "../org-zone";
 
 export class ApplyError extends Error {
   constructor(public code: string, message: string) {
@@ -68,6 +69,7 @@ export async function applySuggestion(
   payload: SuggestionPayload,
   gmailMessageId: string | null,
 ): Promise<Applied> {
+  const zone = await orgZone(db(env.DB), orgId);
   const d = db(env.DB);
   switch (payload.kind) {
     case "lda_update": {
@@ -137,7 +139,7 @@ export async function applySuggestion(
       if (!shift || shift.status !== "open") throw new ApplyError("stale", "That shift is no longer open");
       // Same rule as the scribe portal: Site Training doesn't matter; In Training or On Probation does.
       const scribe = await d.select().from(schema.scribes).where(and(eq(schema.scribes.id, payload.scribeId), eq(schema.scribes.orgId, orgId))).get();
-      const block = scribe ? pickupBlock(scribe, dateIn(new Date())) : "inactive";
+      const block = scribe ? pickupBlock(scribe, dateIn(new Date(), zone)) : "inactive";
       if (block === "in_training") throw new ApplyError("in_training", "This scribe is still in training");
       if (block === "on_probation") throw new ApplyError("on_probation", "This scribe is on probation");
       const id = newId("srq");

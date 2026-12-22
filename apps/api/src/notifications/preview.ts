@@ -9,11 +9,12 @@ import { and, eq, gte, inArray, isNotNull, like, lt, ne } from "drizzle-orm";
 import { addDays, formatShiftDate, formatShiftTimeRange, renderTemplate, weekdayOf, zonedParts, zonedTimeToUtc, dateFormat } from "@scribe-ops/shared";
 import { db, schema } from "../db/client";
 import type { Bindings } from "../env";
-import { ORG_TIMEZONE } from "../assistant/util";
+
 import { adminName } from "../email/context";
 import { deliver } from "../email/outbox";
 import { getSystemTemplate } from "../email/templates";
 import { getMessagingSettings } from "./settings";
+import { orgsWithZones } from "../org-zone";
 
 /** Emails per org per run; the rest go out next hour (Workers cap outgoing requests). */
 const MAX_PER_RUN = 15;
@@ -25,7 +26,7 @@ export function nextWeek(today: string): { from: string; to: string } {
 }
 
 /** Is the preview due right now? (the chosen weekday, at or after the chosen hour, org time) */
-export function previewDue(now: Date, weekday: number, hour: number, timeZone = ORG_TIMEZONE): boolean {
+export function previewDue(now: Date, weekday: number, hour: number, timeZone: string): boolean {
   const p = zonedParts(now, timeZone);
   return weekdayOf(p.date) === weekday && Number(p.time.slice(0, 2)) >= hour;
 }
@@ -55,11 +56,12 @@ export async function runProviderPreviews(env: Bindings, now = new Date()): Prom
   const d = db(env.DB);
   const s = schema;
   const tally = { sent: 0, manual: 0 };
-  const orgs = await d.select({ id: s.orgs.id }).from(s.orgs);
+  const orgs = await orgsWithZones(d);
   for (const org of orgs) {
+    const zone = org.tz;
     const settings = await getMessagingSettings(env, org.id);
-    if (!settings.providerPreviewOn || !previewDue(now, settings.providerPreviewWeekday, settings.providerPreviewHour)) continue;
-    const today = zonedParts(now, ORG_TIMEZONE).date;
+    if (!settings.providerPreviewOn || !previewDue(now, settings.providerPreviewWeekday, settings.providerPreviewHour, zone)) continue;
+    const today = zonedParts(now, zone).date;
     const week = nextWeek(today);
     const rows = await d
       .select({
@@ -78,8 +80,8 @@ export async function runProviderPreviews(env: Bindings, now = new Date()): Prom
           eq(s.shifts.orgId, org.id),
           ne(s.shifts.status, "cancelled"),
           published(),
-          gte(s.shifts.startsAt, zonedTimeToUtc(week.from, "00:00", ORG_TIMEZONE)),
-          lt(s.shifts.startsAt, zonedTimeToUtc(addDays(week.to, 1), "00:00", ORG_TIMEZONE)),
+          gte(s.shifts.startsAt, zonedTimeToUtc(week.from, "00:00", zone)),
+          lt(s.shifts.startsAt, zonedTimeToUtc(addDays(week.to, 1), "00:00", zone)),
         ),
       );
     if (!rows.length) continue;

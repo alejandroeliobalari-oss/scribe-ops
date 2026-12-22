@@ -12,9 +12,10 @@ import { and, eq, gt, isNotNull, ne } from "drizzle-orm";
 import { addDays, describeChange, isEmptyChange, localDate, scheduleDiff, shortDay, type SnapShift } from "@scribe-ops/shared";
 import { db, nowIso, schema } from "../db/client";
 import type { Bindings } from "../env";
-import { ORG_TIMEZONE, dateIn } from "../assistant/util";
+import { dateIn } from "../assistant/util";
 import { notify } from "../notifications/notify";
 import { published } from "./published";
+import { orgZone } from "../org-zone";
 
 const t = schema.shifts;
 /** Past this many Scribes with only new Shifts, they share one notice (keeps a publish within D1's per-request query budget). */
@@ -22,6 +23,7 @@ const PERSONAL_LIMIT = 20;
 
 /** Every Scribe's published, assigned Shifts from now through `through` (Site-local date). */
 async function currentShifts(env: Bindings, orgId: string, through: string, now: string): Promise<Map<string, SnapShift[]>> {
+  const zone = await orgZone(db(env.DB), orgId);
   const rows = await db(env.DB)
     .select({ id: t.id, scribeId: t.scribeId, startsAt: t.startsAt, endsAt: t.endsAt, siteId: t.siteId, providerId: t.providerId, tz: schema.sites.timezone })
     .from(t)
@@ -29,7 +31,7 @@ async function currentShifts(env: Bindings, orgId: string, through: string, now:
     .where(and(eq(t.orgId, orgId), isNotNull(t.scribeId), ne(t.status, "cancelled"), published(t), gt(t.startsAt, now)));
   const out = new Map<string, SnapShift[]>();
   for (const r of rows) {
-    const tz = r.tz || ORG_TIMEZONE;
+    const tz = r.tz || zone;
     if (localDate(r.startsAt, tz) > through) continue;
     const list = out.get(r.scribeId!) ?? [];
     list.push({ id: r.id, startsAt: r.startsAt, endsAt: r.endsAt, siteId: r.siteId, providerId: r.providerId, tz });
@@ -49,9 +51,10 @@ export async function sendChangeNotices(
   e: { through: string; newShiftIds: string[]; actorUserId?: string },
   at = new Date(),
 ): Promise<number> {
+  const zone = await orgZone(db(env.DB), orgId);
   const d = db(env.DB);
   const now = at.toISOString();
-  const today = dateIn(at);
+  const today = dateIn(at, zone);
   const through = e.through === "all" ? addDays(today, 366) : e.through;
   const [current, snaps, sites] = await Promise.all([
     currentShifts(env, orgId, through, now),

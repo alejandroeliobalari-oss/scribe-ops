@@ -15,7 +15,7 @@ import { ChangedProvider, ChangesSince } from "@/features/follow-up/changes";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useSearchParams } from "react-router";
 import { ArrowLeft, Ban, CalendarOff, ChevronLeft, ChevronRight, Copy, CopyPlus, Keyboard, MousePointerClick, MoveRight, PanelRight, Plus, Printer, Repeat, Rows3, StickyNote, UserRound, UserRoundX, X } from "lucide-react";
-import { addDays, orgZoneNote, snapshotOf, startOfWeek, weekdayOf, type ShiftView } from "@scribe-ops/shared";
+import { addDays, snapshotOf, startOfWeek, weekdayOf, type ShiftView } from "@scribe-ops/shared";
 import { PageHeader } from "@/components/placeholder-page";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -69,6 +69,7 @@ import { MoveDialog, type MoveDialogState } from "@/features/calendar/move-dialo
 import { SetupChecklist } from "@/features/calendar/setup-checklist";
 import { ShortcutsDialog, finePointer } from "@/features/calendar/shortcuts";
 import { shiftRecord, useRememberRecord } from "@/features/ease/records";
+import { orgZoneNote } from "@/lib/org-zone";
 
 type View = "day" | "week" | "month" | "timeline" | "year";
 const VIEWS: { value: View; label: string; key: string }[] = [

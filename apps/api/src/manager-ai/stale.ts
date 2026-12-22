@@ -10,6 +10,7 @@ import { db, schema, type DB } from "../db/client";
 import type { Bindings } from "../env";
 import { notify, recipients, SENIOR_MANAGERS } from "../notifications/notify";
 import { shiftWhen } from "../activity/record";
+import { orgZone } from "../org-zone";
 import { orgRowsForRun } from "../ops/org-batch";
 
 const { shifts, scribes, providers, users } = schema;
@@ -28,6 +29,7 @@ const cutoff = (now: Date) => new Date(now.getTime() - 48 * 3_600_000).toISOStri
 
 /** Every request in the org that has waited 48 hours or more. Light: each list is capped. */
 export async function staleCandidates(d: DB, orgId: string, now: Date): Promise<StaleCandidate[]> {
+  const zone = await orgZone(d, orgId);
   const before = cutoff(now);
   const cap = 100;
   const sr = schema.shiftRequests;
@@ -119,7 +121,7 @@ export async function staleCandidates(d: DB, orgId: string, now: Date): Promise<
       ...extra,
     };
   };
-  const on = (r: { startsAt: string; providerName: string }) => `${r.providerName}, ${shiftWhen(r.startsAt)}`;
+  const on = (r: { startsAt: string; providerName: string }) => `${r.providerName}, ${shiftWhen(r.startsAt, zone)}`;
   const out: (StaleCandidate | null)[] = [
     ...pickups.map((r) => item("pickup", r, `${r.who} asked to pick up ${on(r)}`, "/open-shifts", { providerId: r.providerId, scribeId: r.scribeId })),
     ...drops.map((r) => item("drop", r, `${r.who} asked to drop ${on(r)}`, "/open-shifts", { providerId: r.providerId, scribeId: r.scribeId })),

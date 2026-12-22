@@ -27,8 +27,8 @@ import { accessReviewView, decideAccess } from "../admin/access-review";
 import { previewHandover, recentHandovers, runHandover } from "../admin/handover";
 import type { AppEnv } from "../env";
 import { featureUsage } from "../follow-up/usage";
+import { todayOf } from "../org-zone";
 
-const today = () => dateIn(new Date());
 const REVERT_ERRORS = {
   not_found: [404, "That change isn't there any more."],
   already_reverted: [409, "That change was already put back."],
@@ -36,7 +36,7 @@ const REVERT_ERRORS = {
 } as const;
 
 export const adminHealthRoutes = new Hono<AppEnv>()
-  .get("/data", requireManager("settings"), async (c) => c.json(await dataHealth(c.env, c.var.user.orgId, today())))
+  .get("/data", requireManager("settings"), async (c) => c.json(await dataHealth(c.env, c.var.user.orgId, (await todayOf(c)))))
   .get("/jobs", requireManager("settings"), async (c) => c.json(await jobViews(c.env)))
   .get("/usage", requireManager("settings"), async (c) => c.json(await usageView(c.env, c.var.user.orgId)))
   .get("/feature-usage", requireManager("settings"), async (c) => c.json(await featureUsage(c.env, c.var.user.orgId)))
@@ -69,12 +69,12 @@ export const adminHealthRoutes = new Hono<AppEnv>()
   .get("/handovers", requireManager("team"), async (c) => c.json(await recentHandovers(c.env, c.var.user.orgId)))
   .post("/handovers/preview", requireManager("team"), async (c) => {
     const input = HandoverInput.parse(await c.req.json());
-    const p = await previewHandover(c.env, c.var.user.orgId, input, today());
+    const p = await previewHandover(c.env, c.var.user.orgId, input, (await todayOf(c)));
     return p ? c.json(p) : c.json({ error: "not_found" }, 404);
   })
   .post("/handovers", requireManager("team"), async (c) => {
     const input = HandoverInput.parse(await c.req.json());
-    const r = await runHandover(c.env, c.var.user, input, today());
+    const r = await runHandover(c.env, c.var.user, input, (await todayOf(c)));
     if (!r) return c.json({ error: "not_found" }, 404);
     setActivity(c, { entityType: "settings", entityId: null, summary: "Handed a manager's work to another manager", subject: null });
     for (const entity of ["team", "task", "admin_health"] as const) c.executionCtx.waitUntil(emitLive(c.env, c.var.user.orgId, { entity, id: r.id, op: "update" }));

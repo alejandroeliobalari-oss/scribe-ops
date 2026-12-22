@@ -16,18 +16,21 @@ import { setActivity } from "../activity/middleware";
 import { applyWrites, planImport, todayIn } from "../import/plan";
 import { getSpreadsheet, getTabsValues } from "../sheets/google";
 import type { AppEnv } from "../env";
+import { zoneOf } from "../org-zone";
 
 const SOURCE_LABEL = { csv: "a CSV file", excel: "an Excel file", google_sheet: "a Google Sheet" } as const;
 
 export const importRoutes = new Hono<AppEnv>()
   .use("*", requireManager("edit_directory"))
   .post("/preview", async (c) => {
-    const input = TableImportInput.parse({ ...((await c.req.json()) as object), dryRun: true });
+    const parsed = TableImportInput.parse({ ...((await c.req.json()) as object), dryRun: true });
+    const input = { ...parsed, timezone: parsed.timezone ?? (await zoneOf(c)) };
     const { plan } = await planImport(db(c.env.DB), c.var.user.orgId, input, todayIn(input.timezone));
     return c.json(plan);
   })
   .post("/", async (c) => {
-    const input = TableImportInput.parse({ ...((await c.req.json()) as object), dryRun: false });
+    const parsed = TableImportInput.parse({ ...((await c.req.json()) as object), dryRun: false });
+    const input = { ...parsed, timezone: parsed.timezone ?? (await zoneOf(c)) };
     const d = db(c.env.DB);
     const orgId = c.var.user.orgId;
     const { plan, writes } = await planImport(d, orgId, input, todayIn(input.timezone));

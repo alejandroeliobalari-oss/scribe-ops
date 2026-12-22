@@ -3,7 +3,7 @@
  * Owned by workstream: Directories, documents and metrics.
  */
 import { useQuery } from "@tanstack/react-query";
-import { orgToday, type Site } from "@scribe-ops/shared";
+import { type Site } from "@scribe-ops/shared";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ApiError, get } from "@/lib/api";
@@ -11,6 +11,7 @@ import { liveKey } from "@/lib/live";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Search as SearchIcon } from "lucide-react";
+import { orgToday } from "@/lib/org-zone";
 
 export function useSites() {
   return useQuery({ queryKey: liveKey("site"), queryFn: () => get<Site[]>("/api/sites") });

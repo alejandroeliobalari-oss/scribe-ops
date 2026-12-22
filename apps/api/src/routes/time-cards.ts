@@ -34,6 +34,7 @@ import {
   withdrawCorrection,
 } from "../time-cards/service";
 import type { AppEnv } from "../env";
+import { todayOf, zoneOf } from "../org-zone";
 
 const isoDate = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -43,7 +44,7 @@ export const portalTimeCardRoutes = new Hono<AppEnv>()
     const { orgId, scribeId } = c.var.user;
     const d = db(c.env.DB);
     const rules = await getTimeOffRules(d, orgId);
-    const period = periodFor(dateIn(new Date()), rules);
+    const period = periodFor(await todayOf(c), rules, await zoneOf(c));
     if (!scribeId) return c.json({ period, shifts: [], corrections: [] } satisfies PortalTimeCards);
     const [shifts, corrections] = await Promise.all([correctableShifts(d, orgId, scribeId, rules), listCorrections(d, orgId, { scribeId, limit: 50 })]);
     return c.json({ period, shifts, corrections } satisfies PortalTimeCards);
@@ -86,7 +87,7 @@ export const timeCardRoutes = new Hono<AppEnv>()
     const d = db(c.env.DB);
     const { orgId } = c.var.user;
     const [settings, rules] = await Promise.all([getTimeCardSettings(d, orgId), getTimeOffRules(d, orgId)]);
-    return c.json({ ...settings, period: periodFor(dateIn(new Date()), rules) });
+    return c.json({ ...settings, period: periodFor(await todayOf(c), rules, await zoneOf(c)) });
   })
   .put("/settings", requireManager("settings"), async (c) => {
     const input = TimeCardSettings.parse(await c.req.json());

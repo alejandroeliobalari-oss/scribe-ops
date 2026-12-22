@@ -43,6 +43,7 @@ import { addDays, dateIn } from "../assistant/util";
 import { GoogleNotConnectedError } from "../google/token";
 import { GmailError, type MessageHeaders } from "../assistant/gmail";
 import { openRuleInbox, type RuleInbox } from "./inbox";
+import { orgZone } from "../org-zone";
 
 /** Gmail calls one org's run may make, across everyone's inboxes. */
 export const GMAIL_CALLS_PER_RUN = 24;
@@ -200,6 +201,7 @@ async function tasksLastHour(env: Bindings, ruleId: string, now: Date): Promise<
  * first so two overlapping runs never add the same task twice. Only then is the task created.
  */
 export async function addTask(env: Bindings, orgId: string, rule: LoadedRule, t: NewTask, now: Date): Promise<string | null> {
+  const zone = await orgZone(db(env.DB), orgId);
   const d = db(env.DB);
   if ((await tasksLastHour(env, rule.id, now)) >= TASK_RULE_HOURLY_CAP) {
     await recordHit(env, rule.id, t.key, "capped");
@@ -227,7 +229,7 @@ export async function addTask(env: Bindings, orgId: string, rule: LoadedRule, t:
     orgId,
     title: t.written?.title ?? t.title,
     details: t.written?.details ?? rule.task.details ?? `Added by your rule “${rule.name}”.`,
-    dueDate: due === null ? null : addDays(dateIn(now), due),
+    dueDate: due === null ? null : addDays(dateIn(now, zone), due),
     source: t.chatMessageId ? "chat" : "rule",
     ruleId: rule.id,
     createdBy: rule.ownerUserId,

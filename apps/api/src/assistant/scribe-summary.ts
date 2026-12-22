@@ -9,6 +9,7 @@ import { db, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { AI_MODEL, type AiRunner } from "./extract";
 import { addDays, dateIn } from "./util";
+import { orgZone } from "../org-zone";
 
 const { scribes, shifts, providers, sites, callOuts, timeOffRequests, kudos, shiftRequests, claimLog } = schema;
 
@@ -33,10 +34,11 @@ export type ScribeFacts = {
 };
 
 export async function loadScribeFacts(env: Bindings, orgId: string, scribeId: string, now = new Date()): Promise<ScribeFacts | null> {
+  const zone = await orgZone(db(env.DB), orgId);
   const d = db(env.DB);
   const s = await d.select().from(scribes).where(and(eq(scribes.id, scribeId), eq(scribes.orgId, orgId))).get();
   if (!s) return null;
-  const today = dateIn(now);
+  const today = dateIn(now, zone);
   const since = s.startDate && s.startDate > addDays(today, -365) ? s.startDate : addDays(today, -365);
   const sinceIso = `${since}T00:00:00.000Z`;
   const [worked, outs, req, claims, off, thanks] = await Promise.all([

@@ -18,6 +18,7 @@ import { emitLive } from "../live/hub";
 import { dateIn } from "../assistant/util";
 import { credentialFile, decideSubmission, listSubmissions, portalCredentials, serveFile, submissionFile, submitCredential, withdrawSubmission, type Fail } from "../credentials/service";
 import type { AppEnv } from "../env";
+import { todayOf } from "../org-zone";
 
 type C = Context<AppEnv>;
 const live = (c: C, id: string) => {
@@ -44,7 +45,7 @@ export const credentialRoutes = new Hono<AppEnv>()
   .get("/submissions", async (c) => {
     const raw = c.req.query("status") ?? "pending";
     const status = ((CREDENTIAL_SUBMISSION_STATUSES as readonly string[]).includes(raw) ? raw : "pending") as CredentialSubmissionStatus;
-    return c.json(await listSubmissions(c.env, c.var.user, status, dateIn(new Date())));
+    return c.json(await listSubmissions(c.env, c.var.user, status, (await todayOf(c))));
   })
   .post("/submissions/:id/approve", decide(true))
   .post("/submissions/:id/deny", decide(false))
@@ -64,7 +65,7 @@ export const portalCredentialRoutes = new Hono<AppEnv>()
   .get("/", async (c) => {
     const scribeId = c.var.user.scribeId;
     if (!scribeId) return notFound(c);
-    return c.json(await portalCredentials(c.env, c.var.user.orgId, scribeId, dateIn(new Date())));
+    return c.json(await portalCredentials(c.env, c.var.user.orgId, scribeId, (await todayOf(c))));
   })
   .post("/", async (c) => {
     const scribeId = c.var.user.scribeId;
@@ -75,7 +76,7 @@ export const portalCredentialRoutes = new Hono<AppEnv>()
     const file = body.file instanceof File && body.file.size > 0 ? body.file : null;
     // The form makes the worker tick "contains no patient information" before sending a document (docs/adr/0004).
     if (file && body.noPatientInfo !== "true") return c.json({ error: "no_patient_info_not_confirmed", message: "Tick the box to confirm the document has no patient information." }, 400);
-    const res = await submitCredential(c.env, c.var.user, scribeId, { ...input, file }, dateIn(new Date()));
+    const res = await submitCredential(c.env, c.var.user, scribeId, { ...input, file }, (await todayOf(c)));
     if (!res.ok) return fail(c, res);
     live(c, scribeId);
     return c.json({ id: res.id }, 201);

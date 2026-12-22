@@ -16,6 +16,7 @@ import { postShiftCard } from "../chat/cards";
 import type { Bindings } from "../env";
 import { offerWaitlist } from "../shift-tools/waitlist";
 import { followersOf } from "../shift-tools/follows";
+import { orgZone } from "../org-zone";
 
 /** Open Shifts further out than this don't ping every Scribe (the generator opens weeks ahead). */
 const OPEN_SHIFT_NOTICE_DAYS = 21;
@@ -72,6 +73,7 @@ export async function notifyOpenShift(
   postedByScribeId: string | null,
   opts: { skipWaitlist?: boolean } = {},
 ): Promise<void> {
+  const zone = await orgZone(db(env.DB), orgId);
   const d = db(env.DB);
   const shift = await d
     .select({
@@ -101,7 +103,7 @@ export async function notifyOpenShift(
   // Chat (docs/adr/0024): the same Shift goes in the Main chat as a card with Pick up. After the
   // waitlist check, so a Shift held for waitlisted Scribes isn't offered to everyone in chat.
   await postShiftCard(env, orgId, shiftId).catch((err) => console.error("chat card failed", err));
-  const today = dateIn(new Date());
+  const today = dateIn(new Date(), zone);
   const scribes = await d
     .select({
       id: schema.scribes.id,

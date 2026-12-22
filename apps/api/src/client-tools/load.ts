@@ -8,6 +8,7 @@ import { buildUpcoming, upcomingDays, type ClientPickLists, type ClientUpcoming 
 import { schema, type DB } from "../db/client";
 import { dateIn } from "../assistant/util";
 import { shiftFacts } from "../client-reports/load";
+import { orgZone } from "../org-zone";
 
 const { clients, clientSites, divisions, providers, providerSites, sites, shifts } = schema;
 
@@ -55,9 +56,10 @@ export async function clientPickLists(d: DB, orgId: string, reach: ClientReach):
 
 /** CLI1: today and the next 13 days, per Provider per day: covered, being filled or clinic closed. */
 export async function loadUpcoming(d: DB, orgId: string, clientId: string, now = new Date()): Promise<ClientUpcoming | null> {
+  const zone = await orgZone(d, orgId);
   const reach = await clientReach(d, orgId, clientId);
   if (!reach) return null;
-  const days = upcomingDays(dateIn(now));
+  const days = upcomingDays(dateIn(now, zone));
   const rows = await shiftFacts(d, orgId, "all", { from: days[0]!, to: days.at(-1)! }, reach.shiftFilter, now);
   const ids = [...new Set(rows.map((r) => r.providerId))];
   const names: { id: string; name: string; department: string | null }[] = [];

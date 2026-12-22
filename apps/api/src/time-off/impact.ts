@@ -17,14 +17,16 @@ import {
   type WarningShift,
 } from "@scribe-ops/shared";
 import { schema, type DB } from "../db/client";
-import { dateIn, ORG_TIMEZONE } from "../assistant/util";
+import { dateIn} from "../assistant/util";
 import { getScheduleSettings } from "../shifts/warnings";
+import { orgZone } from "../org-zone";
 
 const { shifts, sites, providers, scribes, timeOffRequests: tor, recurringUnavailability: ru } = schema;
 const DAY_MS = 86_400_000;
 const TOP = 3;
 
 export async function coverageFor(d: DB, orgId: string, shiftIds: string[], requesterId: string | null): Promise<ImpactShift[]> {
+  const zone = await orgZone(d, orgId);
   if (!shiftIds.length) return [];
   const targets = await d
     .select({
@@ -50,7 +52,7 @@ export async function coverageFor(d: DB, orgId: string, shiftIds: string[], requ
     .orderBy(shifts.startsAt);
   if (!targets.length) return [];
 
-  const today = dateIn(new Date());
+  const today = dateIn(new Date(), zone);
   const people = (
     await d
       .select({
@@ -106,14 +108,14 @@ export async function coverageFor(d: DB, orgId: string, shiftIds: string[], requ
   const weeklyBy = group(weekly);
 
   return targets.map((t) => {
-    const candidate: WarningShift = { id: t.id, startsAt: t.startsAt, endsAt: t.endsAt, timezone: t.tz || ORG_TIMEZONE };
+    const candidate: WarningShift = { id: t.id, startsAt: t.startsAt, endsAt: t.endsAt, timezone: t.tz || zone };
     const needs = effectiveNeeds(t, { language: t.pLanguage, genderPreference: t.pGender });
     const coveredBy = t.scribeId && t.scribeId !== requesterId ? (t.coverer ?? "A scribe") : null;
     const free = people
       .map((p) => {
         const warnings = shiftWarnings({
           candidate,
-          otherShifts: (shiftsBy.get(p.id) ?? []).map((s) => ({ id: s.id, startsAt: s.startsAt, endsAt: s.endsAt, timezone: s.tz || ORG_TIMEZONE })),
+          otherShifts: (shiftsBy.get(p.id) ?? []).map((s) => ({ id: s.id, startsAt: s.startsAt, endsAt: s.endsAt, timezone: s.tz || zone })),
           timeOff: offBy.get(p.id) ?? [],
           lastDayAvailable: p.lda,
           limits,

@@ -11,9 +11,10 @@ import { clientsOfScribes, loadWall } from "../clients/wall";
 import { scribeMaySeeShift } from "./pickup-rules";
 import { db, newId, nowIso, schema } from "../db/client";
 import type { Bindings } from "../env";
-import { ORG_TIMEZONE } from "../assistant/util";
+
 import { loadRanker, loadTargets } from "./facts";
 import { published } from "../shifts/published";
+import { orgZone } from "../org-zone";
 
 const { shifts, sites, providers, scribes, shiftSwaps: swaps } = schema;
 const DAY = 86_400_000;
@@ -137,6 +138,7 @@ export async function applySwap(env: Bindings, orgId: string, swapId: string, us
 
 /** Swaps as views, with Shift details; `withWarnings` adds each side's Shift Warnings (manager view). */
 export async function swapViews(env: Bindings, orgId: string, rows: (typeof swaps.$inferSelect)[], withWarnings = false): Promise<SwapView[]> {
+  const zone = await orgZone(db(env.DB), orgId);
   if (!rows.length) return [];
   const d = db(env.DB);
   const shiftIds = [...new Set(rows.flatMap((r) => [r.fromShiftId, r.toShiftId]))];
@@ -150,7 +152,7 @@ export async function swapViews(env: Bindings, orgId: string, rows: (typeof swap
       .where(inArray(shifts.id, shiftIds)),
     d.select({ id: scribes.id, name: scribes.name }).from(scribes).where(inArray(scribes.id, scribeIds)),
   ]);
-  const shiftBy = new Map(sh.map((s) => [s.id, { ...s, siteTimezone: s.siteTimezone || ORG_TIMEZONE }]));
+  const shiftBy = new Map(sh.map((s) => [s.id, { ...s, siteTimezone: s.siteTimezone || zone }]));
   const nameBy = new Map(people.map((p) => [p.id, p.name]));
   const out: SwapView[] = [];
   for (const r of rows) {
@@ -195,6 +197,7 @@ export async function mySwaps(env: Bindings, orgId: string, scribeId: string): P
 
 /** Colleagues' upcoming Shifts I could swap my Shift for (not mine, not Posted, not on the same Shift). */
 export async function swapOptions(env: Bindings, orgId: string, scribeId: string, myShiftId: string): Promise<SwapOption[]> {
+  const zone = await orgZone(db(env.DB), orgId);
   const d = db(env.DB);
   const until = new Date(Date.now() + SWAP_DAYS * DAY).toISOString();
   const rows = await d
@@ -234,5 +237,5 @@ export async function swapOptions(env: Bindings, orgId: string, scribeId: string
   const mineClients = wall.on ? ((await clientsOfScribes(d, orgId, wall, [scribeId])).get(scribeId) ?? []) : "all";
   return rows
     .filter((r) => siteInClientScope(wall.siteGroup.get(r.siteId), mineClients))
-    .map(({ siteId: _s, ...r }) => ({ ...r, scribeId: r.scribeId!, siteTimezone: r.siteTimezone || ORG_TIMEZONE }));
+    .map(({ siteId: _s, ...r }) => ({ ...r, scribeId: r.scribeId!, siteTimezone: r.siteTimezone || zone }));
 }

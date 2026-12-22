@@ -14,7 +14,8 @@ import {
   type ProviderTimeOffView,
 } from "@scribe-ops/shared";
 import { schema, type DB } from "../db/client";
-import { ORG_TIMEZONE, addDays, dateIn } from "../assistant/util";
+import { addDays, dateIn } from "../assistant/util";
+import { orgZone } from "../org-zone";
 
 const { providers, providerLogins, shifts, sites, scribes, weeklyPatterns, timeOffRequests } = schema;
 const DAY_MS = 86_400_000;
@@ -68,6 +69,7 @@ interface RegularInfo {
 }
 
 async function regularInfo(d: DB, orgId: string, providerIds: string[], now: Date): Promise<RegularInfo> {
+  const zone = await orgZone(d, orgId);
   const counts = new Map<string, Map<string, number>>();
   const onPattern = new Map<string, Set<string>>();
   if (!providerIds.length) return { counts, onPattern };
@@ -91,7 +93,7 @@ async function regularInfo(d: DB, orgId: string, providerIds: string[], now: Dat
     m.set(r.providerId, (m.get(r.providerId) ?? 0) + 1);
     counts.set(r.scribeId, m);
   }
-  const today = dateIn(now);
+  const today = dateIn(now, zone);
   const patterns = await d
     .select({ scribeId: weeklyPatterns.scribeId, providerId: weeklyPatterns.providerId, validUntil: weeklyPatterns.validUntil, validFrom: weeklyPatterns.validFrom })
     .from(weeklyPatterns)
@@ -118,7 +120,8 @@ function regularScribes(info: RegularInfo): Map<string, string[]> {
 }
 
 export async function loadSchedule(d: DB, orgId: string, linked: LinkedProvider[], now = new Date()): Promise<ProviderSchedule> {
-  const from = dateIn(now);
+  const zone = await orgZone(d, orgId);
+  const from = dateIn(now, zone);
   const to = addDays(from, PROVIDER_SCHEDULE_DAYS - 1);
   const providerIds = linked.map((p) => p.id);
   // A day of margin each side: Site-local dates are worked out below.
@@ -159,7 +162,7 @@ export async function loadSchedule(d: DB, orgId: string, linked: LinkedProvider[
 
   const shiftViews: ProviderShiftView[] = [];
   for (const r of rows) {
-    const tz = r.timezone || ORG_TIMEZONE;
+    const tz = r.timezone || zone;
     const date = dateIn(new Date(r.startsAt), tz);
     if (date < from || date > to) continue;
     const offScribeId = r.timeOffRequestId ? offScribeOf.get(r.timeOffRequestId) : undefined;

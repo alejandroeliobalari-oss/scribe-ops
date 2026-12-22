@@ -8,12 +8,13 @@ import { escalationDue, formatIncentive, suggestIncentive, zonedParts, type Esca
 import { scribesForSite } from "../clients/wall";
 import { db, schema } from "../db/client";
 import type { Bindings } from "../env";
-import { ORG_TIMEZONE } from "../assistant/util";
+
 import { shiftLabel } from "../activity/record";
 import { notify } from "../notifications/notify";
 import { notifyOpenShift } from "../notifications/subscribers";
 import { fillHistory, loadGapRows, logCoverage } from "./board";
 import { getCoverageSettings } from "./settings";
+import { orgZone } from "../org-zone";
 import { orgRowsForRun } from "../ops/org-batch";
 
 const { shifts, coverageLog } = schema;
@@ -23,6 +24,7 @@ const label = async (env: Bindings, orgId: string, shiftId: string) =>
 
 /** Asks the Scribes on standby for the Shift's day to take it. Returns how many were asked. */
 export async function pingStandby(env: Bindings, orgId: string, shiftId: string, userId: string | null): Promise<number> {
+  const zone = await orgZone(db(env.DB), orgId);
   const d = db(env.DB);
   const t = await d
     .select({ startsAt: shifts.startsAt, tz: schema.sites.timezone, holder: shifts.scribeId, siteId: shifts.siteId })
@@ -31,7 +33,7 @@ export async function pingStandby(env: Bindings, orgId: string, shiftId: string,
     .where(and(eq(shifts.id, shiftId), eq(shifts.orgId, orgId)))
     .get();
   if (!t) return 0;
-  const day = zonedParts(t.startsAt, t.tz || ORG_TIMEZONE).date;
+  const day = zonedParts(t.startsAt, t.tz || zone).date;
   const rows = await d
     .select({ scribeId: schema.standby.scribeId })
     .from(schema.standby)

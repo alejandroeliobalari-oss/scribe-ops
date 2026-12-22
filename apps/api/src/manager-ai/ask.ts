@@ -22,11 +22,12 @@ import {
 import { schema, type DB } from "../db/client";
 import { AI_MODEL, readResponse, type AiRunner } from "../assistant/extract";
 import { cleanOutput } from "../assistant/scrub";
-import { addDays, dateIn, ORG_TIMEZONE } from "../assistant/util";
+import { addDays, dateIn} from "../assistant/util";
 import { shiftWhen } from "../activity/record";
 import { missingClockIns } from "../attendance/service";
 import { approvalCounts } from "./today";
 import { inScope, seesProvider, type Viewer } from "./scope";
+import { orgZone } from "../org-zone";
 
 const { shifts, scribes, providers, sites } = schema;
 const SHOW = 15;
@@ -109,10 +110,11 @@ interface Computed {
 
 /** Runs the plan. Every query is limited to the viewer's Providers. */
 export async function computeAnswer(d: DB, v: Viewer, plan: AskPlan, vocab: AskVocabulary, now: Date): Promise<Computed> {
-  const today = dateIn(now);
+  const zone = await orgZone(d, v.orgId);
+  const today = dateIn(now, zone);
   const { from, to } = rangeDates(plan.range, today);
-  const fromIso = zonedTimeToUtc(from, "00:00", ORG_TIMEZONE);
-  const toIso = zonedTimeToUtc(addDays(to, 1), "00:00", ORG_TIMEZONE);
+  const fromIso = zonedTimeToUtc(from, "00:00", zone);
+  const toIso = zonedTimeToUtc(addDays(to, 1), "00:00", zone);
   const when = ASK_RANGE_LABELS[plan.range];
   const nameOf = (list: { id: string; name: string }[], id: string | null) => (id ? list.find((x) => x.id === id)?.name ?? null : null);
   const scribe = nameOf(vocab.scribes, plan.scribeId);
@@ -141,8 +143,8 @@ export async function computeAnswer(d: DB, v: Viewer, plan: AskPlan, vocab: AskV
   const shiftRow = (r: { id: string; startsAt: string; provider: string; site: string; tz: string | null; scribe: string | null }, title: string): TodayRow => ({
     id: r.id,
     title,
-    detail: `${shiftWhen(r.startsAt, r.tz ?? ORG_TIMEZONE)} · ${r.site}`,
-    link: `/?view=day&date=${dateIn(new Date(r.startsAt))}&shift=${r.id}`,
+    detail: `${shiftWhen(r.startsAt, r.tz ?? zone)} · ${r.site}`,
+    link: `/?view=day&date=${dateIn(new Date(r.startsAt), zone)}&shift=${r.id}`,
   });
 
   switch (plan.intent) {
@@ -213,7 +215,7 @@ export async function computeAnswer(d: DB, v: Viewer, plan: AskPlan, vocab: AskV
       });
       return {
         total: mine.length,
-        rows: mine.map((m) => ({ id: m.shiftId, title: m.scribeName, detail: `${byId.get(m.shiftId)!.provider} · started ${shiftWhen(m.startsAt)}`, link: `/?shift=${m.shiftId}` })),
+        rows: mine.map((m) => ({ id: m.shiftId, title: m.scribeName, detail: `${byId.get(m.shiftId)!.provider} · started ${shiftWhen(m.startsAt, zone)}`, link: `/?shift=${m.shiftId}` })),
         facts: mine.length ? `${plural(mine.length, "scribe")} hasn't clocked in to a shift that started.` : "Everyone whose shift has started has clocked in.",
       };
     }
@@ -231,7 +233,7 @@ export async function computeAnswer(d: DB, v: Viewer, plan: AskPlan, vocab: AskV
         .limit(300);
       return {
         total: rows.length,
-        rows: rows.map((r) => ({ id: r.id, title: r.scribe, detail: `${r.minutes ? `${r.minutes} min late · ` : ""}${shiftWhen(r.startsAt, r.tz ?? ORG_TIMEZONE)} · ${r.provider}`, link: "/attendance" })),
+        rows: rows.map((r) => ({ id: r.id, title: r.scribe, detail: `${r.minutes ? `${r.minutes} min late · ` : ""}${shiftWhen(r.startsAt, r.tz ?? zone)} · ${r.provider}`, link: "/attendance" })),
         facts: rows.length ? `${plural(rows.length, "late arrival")} ${when}${where ? ` ${where}` : ""}${scribe ? ` for ${scribe}` : ""}.` : `No late arrivals ${when}${where ? ` ${where}` : ""}${scribe ? ` for ${scribe}` : ""}.`,
       };
     }
@@ -294,13 +296,14 @@ export async function wordAnswer(ai: AiRunner, question: string, c: Computed): P
 }
 
 export async function ask(d: DB, ai: AiRunner | undefined, v: Viewer, question: string, now = new Date()): Promise<AskAnswer> {
+  const zone = await orgZone(d, v.orgId);
   const vocab = await vocabulary(d, v);
   const keyword = planQuestion(question, vocab);
   let plan: AskPlan | null = null;
   let aiOk = !!ai;
   if (ai) {
     try {
-      plan = await timed(aiPlan(ai, question, vocab, dateIn(now)));
+      plan = await timed(aiPlan(ai, question, vocab, dateIn(now, zone)));
     } catch {
       aiOk = false;
     }

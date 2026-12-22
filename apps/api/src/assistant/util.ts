@@ -1,12 +1,9 @@
 /** Owned by workstream: AI assistant. Small date and label helpers. */
 
-import { ORG_TIMEZONE, dateFormat } from "@scribe-ops/shared";
+import { dateFormat } from "@scribe-ops/shared";
 
-/** Org-level default zone for "today" until orgs carry their own timezone (one rule app-wide, TDY3). */
-export { ORG_TIMEZONE };
-
-/** YYYY-MM-DD for `at` in `timeZone`. */
-export function dateIn(at: Date, timeZone = ORG_TIMEZONE): string {
+/** YYYY-MM-DD for `at` in `timeZone` (for "today", the company's zone: orgZone(), docs/adr/0068). */
+export function dateIn(at: Date, timeZone: string): string {
   return dateFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
 }
 
@@ -21,8 +18,8 @@ export function daysBetween(fromIso: string, toIso: string): number {
 }
 
 /** "Tue Jan 5, 13:00-22:00 · Central Hospital ED · Dr. Jordan Patel" */
-export function shiftLabel(s: { startsAt: string; endsAt: string; siteName: string; providerName: string; timezone?: string | null }): string {
-  const tz = s.timezone || ORG_TIMEZONE;
+export function shiftLabel(s: { startsAt: string; endsAt: string; siteName: string; providerName: string; timezone: string }): string {
+  const tz = s.timezone;
   if (Number.isNaN(Date.parse(s.startsAt)) || Number.isNaN(Date.parse(s.endsAt))) return `${s.startsAt} · ${s.siteName} · ${s.providerName}`;
   const day = dateFormat("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric" }).format(new Date(s.startsAt));
   const t = (iso: string) =>

@@ -9,6 +9,7 @@ import { buildClientDashboard, clientRange, type ClientDashboard, type ClientDas
 import { schema, type DB } from "../db/client";
 import { dateIn } from "../assistant/util";
 import { shiftFacts } from "../client-reports/load";
+import { orgZone } from "../org-zone";
 
 const { shifts, providers, sites, divisions, clients, clientSites, attendanceRecords } = schema;
 
@@ -22,9 +23,10 @@ async function chunked<T>(ids: string[], run: (part: string[]) => Promise<T[]>):
 }
 
 export async function loadClientDashboard(d: DB, orgId: string, clientId: string, q: ClientDashboardQuery, now = new Date()): Promise<ClientDashboard | null> {
+  const zone = await orgZone(d, orgId);
   const client = await d.select({ id: clients.id, name: clients.name }).from(clients).where(and(eq(clients.id, clientId), eq(clients.orgId, orgId))).get();
   if (!client) return null;
-  const today = dateIn(now);
+  const today = dateIn(now, zone);
   const { previous, ...range } = clientRange(q, today);
 
   const [siteRows, divRows] = await Promise.all([

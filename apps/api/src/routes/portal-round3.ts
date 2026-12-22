@@ -47,6 +47,7 @@ import { visibleScribeIds } from "../clients/wall";
 import { published } from "../shifts/published";
 import type { AppEnv } from "../env";
 import { getTunables } from "../tunables/service";
+import { todayOf } from "../org-zone";
 
 const { shifts, providers, sites, scribes, shiftCheckOuts: co, kudos, attendanceRecords: att, timeOffRequests: tor } = schema;
 type C = Context<AppEnv>;
@@ -230,7 +231,7 @@ export const scribeInsightRoutes = new Hono<AppEnv>()
   .get("/more-hours", async (c) => {
     const d = db(c.env.DB);
     const orgId = c.var.user.orgId;
-    const today = orgToday();
+    const today = (await todayOf(c));
     const [rows, seen] = await Promise.all([
       d.select({ id: scribes.id, name: scribes.name, m: scribes.moreHours }).from(scribes).where(and(eq(scribes.orgId, orgId), eq(scribes.active, true), isNotNull(scribes.moreHours))),
       visibleScribeIds(d, c.var.user),

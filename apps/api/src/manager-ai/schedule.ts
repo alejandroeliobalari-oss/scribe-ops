@@ -7,10 +7,11 @@ import { and, eq, gte, inArray, lt } from "drizzle-orm";
 import { zonedTimeToUtc, type CalendarState, type ScheduleItem, type TodaySchedule } from "@scribe-ops/shared";
 import { db, schema } from "../db/client";
 import type { Bindings, SessionUser } from "../env";
-import { addDays, dateIn, ORG_TIMEZONE } from "../assistant/util";
+import { addDays, dateIn} from "../assistant/util";
 import { visibleScribeIds } from "../clients/wall";
 import { ownCalendarFor } from "../task-rules/inbox";
 import { inScope, type Viewer } from "./scope";
+import { orgZone } from "../org-zone";
 
 const CAL = "https://www.googleapis.com/calendar/v3";
 
@@ -62,10 +63,11 @@ async function readGoogle(env: Bindings, u: SessionUser, timeMin: string, timeMa
 }
 
 export async function buildSchedule(env: Bindings, u: SessionUser, v: Viewer, now: Date): Promise<TodaySchedule> {
+  const zone = await orgZone(db(env.DB), u.orgId);
   const d = db(env.DB);
-  const today = dateIn(now);
-  const timeMin = zonedTimeToUtc(today, "00:00", ORG_TIMEZONE);
-  const timeMax = zonedTimeToUtc(addDays(today, 1), "00:00", ORG_TIMEZONE);
+  const today = dateIn(now, zone);
+  const timeMin = zonedTimeToUtc(today, "00:00", zone);
+  const timeMax = zonedTimeToUtc(addDays(today, 1), "00:00", zone);
   const ts = schema.trainingShifts;
   const im = schema.introMeetings;
   const trainee = schema.scribes;

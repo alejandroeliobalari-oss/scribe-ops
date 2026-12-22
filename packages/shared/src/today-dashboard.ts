@@ -108,9 +108,9 @@ export interface TodaySchedule {
 // Rules
 
 /** Where an open Task stands against its deadline: overdue, due today, later, or no date. */
-export function myTaskState(dueDate: string | null, dueTime: string | null, now: Date, today: string): MyTaskState {
+export function myTaskState(dueDate: string | null, dueTime: string | null, now: Date, today: string, timeZone: string): MyTaskState {
   if (!dueDate) return "none";
-  if (taskDeadline(dueDate, dueTime) < now.getTime()) return "overdue";
+  if (taskDeadline(dueDate, dueTime, timeZone) < now.getTime()) return "overdue";
   return dueDate === today ? "today" : "later";
 }
 
@@ -122,7 +122,8 @@ export function sortMyTasks<T extends Pick<MyTaskRow, "state" | "dueDate" | "due
     const s = STATE_ORDER[a.state] - STATE_ORDER[b.state];
     if (s) return s;
     if (a.dueDate && b.dueDate) {
-      const d = taskDeadline(a.dueDate, a.dueTime) - taskDeadline(b.dueDate, b.dueTime);
+      // Same company, same zone: wall-clock order is deadline order (a date alone is due at day's end).
+      const d = `${a.dueDate}T${a.dueTime ?? "24:00"}`.localeCompare(`${b.dueDate}T${b.dueTime ?? "24:00"}`);
       if (d) return d;
     }
     return a.createdAt.localeCompare(b.createdAt);

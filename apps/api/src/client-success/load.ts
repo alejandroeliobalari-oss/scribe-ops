@@ -22,11 +22,12 @@ import {
   type Tunables,
 } from "@scribe-ops/shared";
 import { schema, type DB } from "../db/client";
-import { ORG_TIMEZONE, addDays, dateIn } from "../assistant/util";
+import { addDays, dateIn } from "../assistant/util";
 import { callOutFacts, shiftFacts } from "../client-reports/load";
 import { hoursOf, reviewTotals } from "../client-reports/compute";
 import { clientsOfScribes, loadWall, type Wall } from "../clients/wall";
 import { getTunables } from "../tunables/service";
+import { orgZone } from "../org-zone";
 
 const {
   clients,
@@ -94,7 +95,8 @@ export async function loadClientFacts(
   clientIds: readonly string[] | null,
   now = new Date(),
 ): Promise<ClientFacts> {
-  const today = dateIn(now);
+  const zone = await orgZone(d, orgId);
+  const today = dateIn(now, zone);
   const [wall, tunables] = await Promise.all([
     loadWall(d, orgId),
     getTunables(d, orgId),
@@ -222,7 +224,7 @@ export async function loadClientFacts(
   const shortNotice = cancelled.filter(
     (s) =>
       s.noticeAt &&
-      noticeOf(s.startsAt, s.noticeAt, ORG_TIMEZONE).kind !== "advance" &&
+      noticeOf(s.startsAt, s.noticeAt, zone).kind !== "advance" &&
       s.startsAt.slice(0, 10) >= addDays(last30.from, -1),
   );
   const concernCounts = new Map<string, { open: number; overdue: number }>();

@@ -27,6 +27,7 @@ import type { ProviderScope } from "../auth/scope";
 import { loadClosures, publishedThroughOf } from "./generate";
 import { startsAsDraft } from "./published";
 import { badRequest, scribeChangeEvents } from "./service";
+import { orgZone } from "../org-zone";
 
 const t = schema.shifts;
 type Row = typeof t.$inferSelect;
@@ -53,7 +54,8 @@ async function loadRows(d: DB, orgId: string, ids: string[]): Promise<Row[]> {
 
 async function siteZones(d: DB, orgId: string): Promise<Map<string, string>> {
   const rows = await d.select({ id: schema.sites.id, tz: schema.sites.timezone }).from(schema.sites).where(eq(schema.sites.orgId, orgId));
-  return new Map(rows.map((r) => [r.id, r.tz || "America/New_York"]));
+  const zone = await orgZone(d, orgId);
+  return new Map(rows.map((r) => [r.id, r.tz || zone]));
 }
 
 const inScope = (scope: ProviderScope, providerId: string) => scope === "all" || scope.includes(providerId);
@@ -98,7 +100,7 @@ async function applyEdits(d: DB, orgId: string, edits: { before: Row; set: Set }
     let draft = before.draft;
     if (draft && zones) {
       // A draft moved into the published period is published with it.
-      draft = startsAsDraft(localDate(set.startsAt ?? before.startsAt, zones.get(set.siteId ?? before.siteId) ?? "America/New_York"), through);
+      draft = startsAsDraft(localDate(set.startsAt ?? before.startsAt, zones.get(set.siteId ?? before.siteId) ?? (await orgZone(d, orgId))), through);
       set.draft = draft;
     }
     stmts.push(d.update(t).set(set).where(and(eq(t.orgId, orgId), eq(t.id, before.id))));

@@ -10,7 +10,7 @@ import type { Bindings } from "../env";
 import { deliver } from "../email/outbox";
 import { prefsFor } from "../notifications/settings";
 import { getTunables } from "../tunables/service";
-import { orgRowsForRun } from "../ops/org-batch";
+import { orgZonesForRun } from "../org-zone";
 
 export const DIGEST_HOUR = 7;
 /** Lines listed in one email; the rest are counted. */
@@ -19,14 +19,14 @@ const MAX_LINES = 40;
 export async function runNotificationDigest(env: Bindings, now = new Date()): Promise<{ sent: number }> {
   const d = db(env.DB);
   // The hour comes from Settings > Notifications and texts (default DIGEST_HOUR).
-  const due = new Set<string>();
-  for (const { id } of await orgRowsForRun(env, "notification-digest")) if ((await getTunables(d, id))["notify.digestHour"] === orgHour(now)) due.add(id);
+  // Each company at its own local hour (docs/adr/0068); the zone also names the day for the dedupe key.
+  const due = new Map<string, string>();
+  for (const { id, tz } of await orgZonesForRun(env, "notification-digest")) if ((await getTunables(d, id))["notify.digestHour"] === orgHour(tz, now)) due.set(id, tz);
   if (!due.size) return { sent: 0 };
   const p = schema.notificationPrefs;
   const users = await d.select({ userId: p.userId }).from(p).where(and(eq(p.digest, true), eq(p.email, true)));
   if (!users.length) return { sent: 0 };
   const since = new Date(now.getTime() - 24 * 3_600_000).toISOString();
-  const day = orgToday(now);
   let sent = 0;
   for (let i = 0; i < users.length; i += 40) {
     const ids = users.slice(i, i + 40).map((u) => u.userId);
@@ -43,7 +43,9 @@ export async function runNotificationDigest(env: Bindings, now = new Date()): Pr
         .where(and(inArray(schema.notifications.userId, ids), gte(schema.notifications.createdAt, since))),
     ]);
     for (const person of people) {
-      if (!due.has(person.orgId)) continue;
+      const zone = due.get(person.orgId);
+      if (!zone) continue;
+      const day = orgToday(zone, now);
       const pr = prefs.get(person.id)!;
       const mine = notes.filter((n) => n.userId === person.id && goesInDigest(n.kind as NotificationKind, n.urgent, pr));
       const to = person.personalEmail || person.email;

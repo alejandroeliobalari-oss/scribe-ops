@@ -8,7 +8,8 @@ import type { SQL } from "drizzle-orm";
 import { addDays, zonedParts, type ExportDataset, type ExportParams, type ExportTable } from "@scribe-ops/shared";
 import { schema, type DB } from "../db/client";
 import { shiftViewQuery } from "../shifts/service";
-import { ORG_TIMEZONE, dateIn } from "../assistant/util";
+import { dateIn } from "../assistant/util";
+import { orgZone } from "../org-zone";
 
 const { shifts, scribes, providers, sites, siteTrainings, providerSites, divisions, timeOffRequests } = schema;
 
@@ -24,13 +25,13 @@ export interface DatasetContext {
 const hours = (a: string, b: string) => Math.round(((Date.parse(b) - Date.parse(a)) / 3_600_000) * 100) / 100;
 
 /** Default range: this month so far, plus 8 weeks ahead for Shifts. */
-function range(p: ExportParams, aheadDays = 56): { from: string; to: string } {
-  const today = dateIn(new Date());
+function range(p: ExportParams, zone: string, aheadDays = 56): { from: string; to: string } {
+  const today = dateIn(new Date(), zone);
   return { from: p.from ?? `${today.slice(0, 7)}-01`, to: p.to ?? addDays(today, aheadDays) };
 }
 
-function monthBounds(month: string | undefined): { month: string; first: string; last: string } {
-  const m = month ?? dateIn(new Date()).slice(0, 7);
+function monthBounds(month: string | undefined, zone: string): { month: string; first: string; last: string } {
+  const m = month ?? dateIn(new Date(), zone).slice(0, 7);
   const [y, mm] = m.split("-").map(Number) as [number, number];
   const last = new Date(Date.UTC(y, mm, 0)).toISOString().slice(0, 10);
   return { month: m, first: `${m}-01`, last };
@@ -40,9 +41,10 @@ const dayCount = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00
 
 export async function buildDataset(ctx: DatasetContext, dataset: ExportDataset, params: ExportParams): Promise<ExportTable | null> {
   const { d, orgId } = ctx;
+  const zone = await orgZone(d, orgId);
   switch (dataset) {
     case "shifts": {
-      const { from, to } = range(params);
+      const { from, to } = range(params, zone);
       const rows = await shiftViewQuery(
         d,
         and(
@@ -55,7 +57,7 @@ export async function buildDataset(ctx: DatasetContext, dataset: ExportDataset, 
       );
       const out: ExportTable["rows"] = [];
       for (const s of rows) {
-        const tz = s.siteTimezone || ORG_TIMEZONE;
+        const tz = s.siteTimezone || zone;
         const a = zonedParts(s.startsAt, tz);
         if (a.date < from || a.date > to) continue;
         out.push([a.date, a.time, zonedParts(s.endsAt, tz).time, hours(s.startsAt, s.endsAt), s.siteName, s.providerName, s.scribeName ?? "", s.status === "open" ? "Open" : "Assigned", s.incentiveCents ? s.incentiveCents / 100 : null]);
@@ -63,14 +65,14 @@ export async function buildDataset(ctx: DatasetContext, dataset: ExportDataset, 
       return { title: `Shifts ${from} to ${to}`, columns: ["Date", "Start", "End", "Hours", "Site", "Provider", "Scribe", "Status", "Incentive ($)"], rows: out };
     }
     case "hours_by_scribe": {
-      const { from, to } = range(params, 0);
+      const { from, to } = range(params, zone, 0);
       const rows = await shiftViewQuery(
         d,
         and(eq(shifts.orgId, orgId), gte(shifts.startsAt, `${addDays(from, -1)}T00:00:00.000Z`), lt(shifts.startsAt, `${addDays(to, 2)}T00:00:00.000Z`), eq(shifts.status, "assigned"), await ctx.providerScope(shifts.providerId)),
       );
       const by = new Map<string, { name: string; shifts: number; hours: number }>();
       for (const s of rows) {
-        const date = zonedParts(s.startsAt, s.siteTimezone || ORG_TIMEZONE).date;
+        const date = zonedParts(s.startsAt, s.siteTimezone || zone).date;
         if (date < from || date > to || !s.scribeId) continue;
         const e = by.get(s.scribeId) ?? { name: s.scribeName ?? "", shifts: 0, hours: 0 };
         e.shifts++;
@@ -114,7 +116,7 @@ export async function buildDataset(ctx: DatasetContext, dataset: ExportDataset, 
     }
     case "time_off": {
       if (!ctx.senior) return null;
-      const { month, first, last } = monthBounds(params.month);
+      const { month, first, last } = monthBounds(params.month, zone);
       const rows = await d
         .select({ name: scribes.name, email: scribes.workEmail, start: timeOffRequests.startDate, end: timeOffRequests.endDate, notice: timeOffRequests.notice, decidedAt: timeOffRequests.decidedAt })
         .from(timeOffRequests)

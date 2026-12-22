@@ -5,8 +5,9 @@
 import { useEffect, useMemo } from "react";
 import { useLocation } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { orgToday, type RoleUsageView, type UsageArea } from "@scribe-ops/shared";
+import { type RoleUsageView, type UsageArea } from "@scribe-ops/shared";
 import { get, post } from "@/lib/api";
+import { orgToday } from "@/lib/org-zone";
 
 const sent = new Set<string>();
 

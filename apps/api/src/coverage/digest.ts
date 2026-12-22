@@ -7,30 +7,31 @@ import { and, eq, isNotNull } from "drizzle-orm";
 import { formatShiftWhen, pickupBlock, shiftPerks, dateFormat } from "@scribe-ops/shared";
 import { db, schema } from "../db/client";
 import type { Bindings } from "../env";
-import { ORG_TIMEZONE, dateIn } from "../assistant/util";
+import { dateIn } from "../assistant/util";
 import { adminName, firstName } from "../email/context";
 import { deliver } from "../email/outbox";
 import { loadGapRows, toTarget } from "./board";
 import { loadRanker } from "./facts";
 import { getCoverageSettings } from "./settings";
-import { orgRowsForRun } from "../ops/org-batch";
+import { orgZone, orgZonesForRun } from "../org-zone";
 
 /** Local hour in the org's time zone. */
-const hourIn = (at: Date, timeZone = ORG_TIMEZONE) => Number(dateFormat("en-US", { timeZone, hour: "numeric", hourCycle: "h23" }).format(at));
+const hourIn = (at: Date, timeZone: string) => Number(dateFormat("en-US", { timeZone, hour: "numeric", hourCycle: "h23" }).format(at));
 
 export async function runDigest(env: Bindings, at = new Date()): Promise<{ sent: number }> {
   const d = db(env.DB);
-  const orgs = await orgRowsForRun(env, "open-shift-digest");
+  const orgs = await orgZonesForRun(env, "open-shift-digest");
   let sent = 0;
-  for (const { id: orgId } of orgs) {
+  for (const { id: orgId, tz } of orgs) {
     const set = await getCoverageSettings(d, orgId);
-    if (!set.digestOn || hourIn(at) !== set.digestHour) continue;
+    if (!set.digestOn || hourIn(at, tz) !== set.digestHour) continue;
     sent += await sendDigest(env, orgId, set.digestDays, at);
   }
   return { sent };
 }
 
 export async function sendDigest(env: Bindings, orgId: string, days: number, at = new Date()): Promise<number> {
+  const zone = await orgZone(db(env.DB), orgId);
   const d = db(env.DB);
   // Without Google connected every digest would wait in the outbox to be sent by hand: skip.
   const google = await d.select({ orgId: schema.googleConnections.orgId }).from(schema.googleConnections).where(eq(schema.googleConnections.orgId, orgId)).get();
@@ -43,7 +44,7 @@ export async function sendDigest(env: Bindings, orgId: string, days: number, at 
   for (const g of gaps) {
     for (const c of ranker.rank(toTarget(g))) if (c.eligible) forScribe.set(c.scribeId, [...(forScribe.get(c.scribeId) ?? []), g]);
   }
-  const today = dateIn(at);
+  const today = dateIn(at, zone);
   const people = await d
     .select({ id: schema.scribes.id, name: schema.scribes.name, personal: schema.scribes.personalEmail, active: schema.scribes.active, soloFrom: schema.scribes.soloFrom, onProbation: schema.scribes.onProbation })
     .from(schema.scribes)
