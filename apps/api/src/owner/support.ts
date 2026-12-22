@@ -72,12 +72,14 @@ export async function endGrants(DB: D1Database, orgId: string, by: string, now =
 }
 
 const AREAS: Record<string, string> = {
+  // Read by the menu and frame of every page, so not a page support chose to open.
+  "follow-up": "Every page's menu", tunables: "Every page's menu",
   sites: "Sites", shifts: "Shifts", patterns: "Regular schedules", "open-shifts": "Open shifts", directory: "Directory", "scribe-profiles": "Worker profiles",
   metrics: "Metrics", "admin-tools": "Admin tools", tasks: "Tasks", team: "Team and roles", activity: "Activity", notifications: "Notifications", "time-off": "Time off", "time-cards": "Time cards",
   schedule: "Schedule settings", calendar: "Calendar", coverage: "Coverage", import: "Import", attendance: "Attendance", payroll: "Payroll", people: "People", credentials: "Credentials",
   "provider-tools": "Providers", "shift-tools": "Shift tools", talent: "Training and quality", "admin-health": "System health", "client-reports": "Clients and reports", clients: "Clients",
-  structure: "Structure", roles: "Roles", "client-success": "Clients", "client-tools": "Clients", planning: "Planning", "chief-ops": "On call", tunables: "Settings", company: "Company settings",
-  words: "Words", leadership: "Leadership", "follow-up": "Follow-up", onboarding: "Onboarding", "training-steps": "Training steps", "shift-rules": "Shift rules", booking: "Meetings", "support-access": "Support access",
+  structure: "Structure", roles: "Roles", "client-success": "Clients", "client-tools": "Clients", planning: "Planning", "chief-ops": "On call", company: "Company settings",
+  words: "Words", leadership: "Leadership", onboarding: "Onboarding", "training-steps": "Training steps", "shift-rules": "Shift rules", booking: "Meetings", "support-access": "Support access",
 };
 export function areaOf(path: string): string {
   const seg = path.split("/")[2] ?? "";

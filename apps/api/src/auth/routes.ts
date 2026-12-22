@@ -16,7 +16,7 @@ import { addressOf, appUrlFor, brandOf, companyById, companyUrl, logoUrl, multiC
 import { createHandoff, createPick, readPick, redeemHandoff, usePick, type Identity } from "../company/handoff";
 import { createCompany, freeSlug } from "../company/service";
 import { createStaffSession, endStaffSession, isStaff, ownerUrl } from "../owner/staff";
-import { leaveSupport, startSupport } from "../owner/support";
+import { SUPPORT_COOKIE, leaveSupport, startSupport } from "../owner/support";
 
 const STATE_COOKIE = "so_oauth_state";
 const VERIFIER_COOKIE = "so_oauth_verifier";
@@ -313,7 +313,9 @@ export const authRoutes = new Hono<AppEnv>()
     return c.json({ ok: true, to: ownerUrl(c.env) });
   })
   .post("/logout", async (c) => {
-    await destroySession(c);
+    // While looking as support, signing out ends the looking, not staff's own sign-in.
+    if (getCookie(c, SUPPORT_COOKIE)) await leaveSupport(c);
+    else await destroySession(c);
     return c.json({ ok: true });
   });
 

@@ -149,10 +149,10 @@ export async function loadUser(c: Context<AppEnv>): Promise<SessionUser | null> 
  * bearer token could be replayed elsewhere). The shared root address has no signed-in pages.
  */
 async function checkCompany(c: Context<AppEnv>, orgId: string, status: "active" | "suspended" | "closed"): Promise<void> {
-  const refuse = (error: string) => {
-    throw new HTTPException(403, { res: Response.json({ error }, { status: 403 }) });
+  const refuse = (error: string, more = {}) => {
+    throw new HTTPException(403, { res: Response.json({ error, ...more }, { status: 403 }) });
   };
-  if (status !== "active") refuse("company_suspended");
+  if (status !== "active") refuse("company_suspended", { status });
   const a = await addressOf(c);
   if (a.mode === "single") return;
   if (a.mode !== "company" || a.org.id !== orgId) refuse("wrong_company");

@@ -56,13 +56,16 @@ async function loadStaff(c: Context<AppEnv>, now = Date.now()): Promise<Staff | 
   return row && isStaff(c.env, row.email) ? row : null;
 }
 
-/** A write must come from Roster's own pages: cookies are shared between a site's subdomains' requests. */
+/** A write must come from the console's own address: to a browser, a company's subdomain is the same site, so SameSite alone doesn't keep it out. */
 function sameOrigin(c: Context<AppEnv>): boolean {
   const origin = c.req.header("origin");
   if (!origin) return true;
   if (origin === c.env.APP_URL || origin === c.env.API_URL) return true;
   try {
-    return new URL(origin).host === (c.req.header("host") ?? new URL(c.req.url).host);
+    const from = new URL(origin);
+    // Local development: the web app's dev server answers on another port.
+    if (c.env.DEV_LOGIN === "1" && from.hostname === "localhost") return true;
+    return from.host === (c.req.header("host") ?? new URL(c.req.url).host);
   } catch {
     return false;
   }

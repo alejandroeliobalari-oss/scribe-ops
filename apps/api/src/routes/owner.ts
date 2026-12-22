@@ -53,7 +53,7 @@ export const ownerRoutes = new Hono<AppEnv>()
     const code = await openSupport(c.env.DB, c.var.staff, org.id);
     if (!code) return c.json({ error: "no_grant", message: `${org.name} hasn't let support in. A manager can turn it on in Settings > Security.` }, 403);
     await logOwner(c.env.DB, c.var.staff, "support.open", `Opened ${org.name} with support access`, org.id);
-    return c.json({ to: `${multiCompany(c.env) ? companyUrl(c.env, org.slug) : c.env.APP_URL}/auth/support?code=${encodeURIComponent(code)}` });
+    return c.json({ to: `${multiCompany(c.env) ? companyUrl(c.env, org.slug) : ""}/auth/support?code=${encodeURIComponent(code)}` });
   })
   .get("/sign-ups", async (c) => c.json(await ownerSignUps(c.env)))
   .get("/health", async (c) => c.json(await ownerHealth(c.env)))

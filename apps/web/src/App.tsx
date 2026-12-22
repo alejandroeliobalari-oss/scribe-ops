@@ -26,6 +26,8 @@ import {
   ProviderShell,
   SignInLinkPage,
   PickCompanyPage,
+  OwnerApp,
+  SupportBar,
   ScribesPage,
   ScribeProfilePage,
   ChangeRequestsPage,
@@ -81,10 +83,13 @@ import {
 const PAGE_START = Date.now();
 
 
+const OWNER = /^\/owner(\/|$)/;
+
 export function App() {
   return (
     <ErrorBoundary fullPage>
-      <AppRoutes />
+      {/* Owner console for Roster staff (docs/adr/0071): its own sign-in, apart from any company. */}
+      {OWNER.test(window.location.pathname) ? <Suspense fallback={<Loading />}><OwnerApp /></Suspense> : <AppRoutes />}
     </ErrorBoundary>
   );
 }
@@ -170,6 +175,7 @@ function AppRoutes() {
         <MeProvider me={user}>
           <SignInAgain expired={expired} />
           <IdleSignOut />
+          {user.support && <Suspense fallback={null}><SupportBar support={user.support} company={user.company?.name} /></Suspense>}
           {user.role === "provider" ? (
             // Provider logins see only their own Providers (docs/adr/0051), at /provider; the API refuses everything else.
             <Suspense fallback={<Loading />}>
@@ -244,8 +250,8 @@ function AppRoutes() {
                 <Route path="meetings" element={<MeetingsPage />} />
                 <Route path="templates" element={<TemplatesPage />} />
                 <Route path="messages" element={<MessagesPage />} />
-                <Route path="chat" element={<ChatPage variant="admin" />} />
-                <Route path="chat/:channelId" element={<ChatPage variant="admin" />} />
+                <Route path="chat" element={user.support ? <SupportClosed /> : <ChatPage variant="admin" />} />
+                <Route path="chat/:channelId" element={user.support ? <SupportClosed /> : <ChatPage variant="admin" />} />
                 <Route path="metrics" element={<MetricsPage />} />
                 <Route path="leadership" element={<LeadershipPage />} />
                 <Route path="reports" element={<ReportsPage />} />
@@ -261,6 +267,8 @@ function AppRoutes() {
                 <Route path="system" element={<SystemPage />} />
                 <Route path="system/components" element={<ComponentsPage />} />
                 <Route path="scribe-portal" element={<ScribePortalAdminPage />} />
+                {/* A staff alert opened from the bell: the owner console is its own app. */}
+                <Route path="owner/*" element={<OpenOwner />} />
                 {/* Signed in already (or just now): the sign-in page's address opens the Calendar. */}
                 <Route path="login" element={<Navigate to="/" replace />} />
                 <Route path="calendar" element={<Navigate to="/" replace />} />
@@ -285,6 +293,24 @@ function Loading() {
       <BrandMark className="text-foreground animate-pulse text-4xl" />
     </div>
   );
+}
+
+/** Chat, for Roster support looking inside a company: the API refuses it too. */
+function SupportClosed() {
+  return (
+    <div className="space-y-2">
+      <h1 data-page-title className="text-title-page font-title font-semibold">Chat</h1>
+      <p className="text-muted-foreground text-sm">Messages stay closed to Roster support.</p>
+    </div>
+  );
+}
+
+/** Leaves this app for the owner console, which App picks by address when it loads. */
+function OpenOwner() {
+  useEffect(() => {
+    window.location.reload();
+  }, []);
+  return <Loading />;
 }
 
 /** A company with no clients has no client pages (docs/adr/0070): old links land on Organization. */

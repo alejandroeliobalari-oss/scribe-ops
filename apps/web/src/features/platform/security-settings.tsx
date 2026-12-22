@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { API_URL } from "@/lib/api";
 import { useCan } from "@/lib/auth";
+import { SupportAccessCard } from "./support-access";
 import {
   useBackupNow,
   useBackups,
@@ -305,6 +306,7 @@ export function SecuritySettingsSection() {
     <div className="space-y-4">
       <SessionsCard />
       {ready && settings.data && <SettingsForm initial={settings.data} />}
+      <SupportAccessCard />
       <BackupsCard />
       {team && <ActivityExportCard />}
     </div>

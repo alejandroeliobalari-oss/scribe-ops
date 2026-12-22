@@ -13,7 +13,7 @@ const MAX_AGE = 24 * 60 * 60_000;
 /** localStorage holds about 5 MB per site; leave room for everything else. */
 const MAX_CHARS = 1_500_000;
 /** Lists that are cheap to refetch or only make sense live. */
-const SKIP = new Set(["search", "view-as"]);
+const SKIP = new Set(["search", "view-as", "owner"]);
 
 /** A new build may change data shapes: its scripts have new names, so their names make a good version. */
 function buildId(): string {
@@ -48,6 +48,8 @@ export function restoreCache(qc: QueryClient): void {
 
 function save(qc: QueryClient) {
   if (viewingAs()) return;
+  // Roster support looking at a company (docs/adr/0071): its data never stays in staff's browser.
+  if (qc.getQueryData<{ support?: unknown } | null>(["me"])?.support) return clearPersistedCache();
   try {
     const state = dehydrate(qc, {
       shouldDehydrateQuery: (q) => q.state.status === "success" && q.state.data !== undefined && !SKIP.has(String(q.queryKey[0])),
