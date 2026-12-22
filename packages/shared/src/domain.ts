@@ -272,6 +272,8 @@ export const Me = z.object({
    * so client pages, client logins and client reports are hidden. Absent for a clients company.
    */
   noClients: z.literal(true).optional(),
+  /** True while the company's first-run setup is unfinished and this person can work on it (docs/adr/0072). */
+  settingUp: z.literal(true).optional(),
   /** Their company (docs/adr/0067): name, address and logo, shown in the app's header. */
   company: z.object({ id, name: z.string(), slug: z.string().nullable(), logoUrl: z.string().nullable(), brandColor: z.string().nullable() }).optional(),
 });

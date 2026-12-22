@@ -15,6 +15,7 @@ import { askForGmailOnSignIn } from "../task-rules/inbox";
 import { addressOf, appUrlFor, brandOf, companyById, companyUrl, logoUrl, multiCompany, oauthState, rootUrl, slugInState, type CompanyRow } from "../company/address";
 import { createHandoff, createPick, readPick, redeemHandoff, usePick, type Identity } from "../company/handoff";
 import { createCompany, freeSlug } from "../company/service";
+import { SIGN_UP_FOR_COOKIE, SIGN_UP_TICKET_COOKIE, signUpRoutes } from "../company/sign-up";
 
 const STATE_COOKIE = "so_oauth_state";
 const VERIFIER_COOKIE = "so_oauth_verifier";
@@ -137,6 +138,8 @@ const refused = async (c: Context<AppEnv>, reason: string, tried: string) =>
   c.redirect(`${await appUrlFor(c)}/login?error=${reason}&tried=${encodeURIComponent(tried.slice(0, 200))}`);
 
 export const authRoutes = new Hono<AppEnv>()
+  /** Starting a company (docs/adr/0072). */
+  .route("/signup", signUpRoutes)
   /** Which company this address belongs to, for the sign-in page (docs/adr/0067). Public. */
   .get("/company", async (c) => {
     const a = await addressOf(c);
@@ -158,6 +161,11 @@ export const authRoutes = new Hono<AppEnv>()
   .get("/google/login", async (c) => {
     const a = await addressOf(c);
     if (a.mode === "unknown") return c.redirect("/login?error=unknown_company");
+    // Starting a company (docs/adr/0072): remember it over the trip to Google. It happens on the shared address only.
+    const signingUp = c.req.query("for") === "start";
+    if (signingUp && a.mode === "company") return c.redirect(`${rootUrl(c.env)}/start`);
+    if (signingUp) setCookie(c, SIGN_UP_FOR_COOKIE, "start", cookieOpts(c, 600));
+    else deleteCookie(c, SIGN_UP_FOR_COOKIE, { path: "/" });
     const state = await oauthState(c, generateState());
     const verifier = generateCodeVerifier();
     const url = google(c).createAuthorizationURL(state, verifier, ["openid", "profile", "email"]);
@@ -177,9 +185,11 @@ export const authRoutes = new Hono<AppEnv>()
 
     const expected = getCookie(c, STATE_COOKIE);
     const verifier = getCookie(c, VERIFIER_COOKIE);
+    const signingUp = a.mode !== "company" && getCookie(c, SIGN_UP_FOR_COOKIE) === "start";
+    deleteCookie(c, SIGN_UP_FOR_COOKIE, { path: "/" });
     deleteCookie(c, STATE_COOKIE, { path: "/" });
     deleteCookie(c, VERIFIER_COOKIE, { path: "/" });
-    if (!code || !state || !verifier || state !== expected) return c.redirect(`${await appUrlFor(c)}/login?error=state`);
+    if (!code || !state || !verifier || state !== expected) return c.redirect(`${await appUrlFor(c)}/${signingUp ? "start" : "login"}?error=state`);
     if (a.mode === "unknown") return c.redirect("/login?error=unknown_company");
 
     const tokens = await google(c).validateAuthorizationCode(code, verifier);
@@ -190,6 +200,12 @@ export const authRoutes = new Hono<AppEnv>()
       emailVerified: claims.email_verified === true,
       googleSub: typeof claims.sub === "string" ? claims.sub : null,
     };
+    if (signingUp) {
+      // Starting a company needs a real address, and nothing else: they may be in no company yet.
+      if (!who.emailVerified || !who.email) return c.redirect(`${await appUrlFor(c)}/start?error=unverified`);
+      setCookie(c, SIGN_UP_TICKET_COOKIE, await createPick(c.env.DB, { email: who.email, name: who.name, googleSub: who.googleSub }, Date.now(), "signup"), cookieOpts(c, 3600));
+      return c.redirect(`${await appUrlFor(c)}/start`);
+    }
     const result = await admit(c, who, a.mode === "company" ? a.org.id : null);
     if (result.ok === "pick") {
       // One Google account, several companies: ask which one (on the root address only).
@@ -242,7 +258,7 @@ export const authRoutes = new Hono<AppEnv>()
     if (!used) return c.redirect("/login?error=state");
     await createSession(c, used.userId);
     c.executionCtx.waitUntil(logSignIn(c, used.userId));
-    return c.redirect(used.next === "gmail" ? "/api/task-rules/google/connect?from=signin" : "/");
+    return c.redirect(used.next === "gmail" ? "/api/task-rules/google/connect?from=signin" : used.next === "today" ? "/today" : "/");
   })
   /** Local development only: sign in as an email without Google. Disabled unless DEV_LOGIN=1. */
   .post("/dev-login", async (c) => {

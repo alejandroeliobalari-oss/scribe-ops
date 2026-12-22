@@ -72,6 +72,8 @@ export const LIVE_ENTITIES = [
   "leadership",
   /** Credential submissions and the credentials on file (docs/adr/0058). */
   "credential",
+  /** First-run setup (docs/adr/0072): a step was done or skipped, or setup was finished. */
+  "setup",
 ] as const;
 
 type Entity = (typeof LIVE_ENTITIES)[number];

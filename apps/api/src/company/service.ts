@@ -13,6 +13,10 @@ export interface NewCompany {
   /** The first person's built-in role. Sign-up uses the top one; the FIRST_ADMIN_EMAIL bootstrap keeps senior_chief as before. */
   ownerRole?: "account_manager" | "senior_chief";
   signInDomains?: string[] | null;
+  /** IANA zone; left out = the column's default. */
+  timezone?: string;
+  /** Sign-up: start the setup checklist, and open the first person on Today, where it is (docs/adr/0072). */
+  setup?: boolean;
 }
 
 export type CreateCompanyResult =
@@ -32,9 +36,10 @@ export async function createCompany(DB: D1Database, input: NewCompany): Promise<
   const domains = input.signInDomains ? normalizeDomains(input.signInDomains) : null;
   try {
     await d.batch([
-      d.insert(schema.orgs).values({ id: orgId, name, slug, status: "active", signInDomains: domains?.length ? domains : null }),
-      d.insert(schema.users).values({ id: userId, orgId, email: input.owner.email.toLowerCase(), name: input.owner.name, role: input.ownerRole ?? "account_manager", googleSub: input.owner.googleSub }),
+      d.insert(schema.orgs).values({ id: orgId, name, slug, status: "active", signInDomains: domains?.length ? domains : null, ...(input.timezone ? { timezone: input.timezone } : {}) }),
+      d.insert(schema.users).values({ id: userId, orgId, email: input.owner.email.toLowerCase(), name: input.owner.name, role: input.ownerRole ?? "account_manager", googleSub: input.owner.googleSub, startPage: input.setup ? "today" : null }),
       d.update(schema.orgs).set({ createdByUserId: userId }).where(eq(schema.orgs.id, orgId)),
+      ...(input.setup ? [d.insert(schema.companySetup).values({ orgId })] : []),
     ]);
   } catch (e) {
     // Two sign-ups racing for one address: the unique index decides.

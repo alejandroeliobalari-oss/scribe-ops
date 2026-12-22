@@ -5,6 +5,8 @@
  *    company's own address (cookies stay per company address). Lives 60 seconds.
  *  - pick: one Google account belongs to several companies; the code (in a root-address cookie)
  *    remembers the verified identity while the person picks one. Lives 10 minutes.
+ *  - signup: the same ticket for someone starting a company (docs/adr/0072), before any company
+ *    exists. Lives an hour, so there is time to fill in the form.
  */
 import { and, eq, isNull, lt, gt } from "drizzle-orm";
 import { db, schema } from "../db/client";
@@ -12,6 +14,9 @@ import { newToken, sha256Hex } from "../auth/session";
 
 export const HANDOFF_TTL_MS = 60_000;
 export const PICK_TTL_MS = 10 * 60_000;
+export const SIGN_UP_TTL_MS = 60 * 60_000;
+
+type TicketKind = "pick" | "signup";
 
 export interface Identity {
   email: string;
@@ -43,9 +48,9 @@ export async function redeemHandoff(DB: D1Database, code: string, orgId: string,
   return { userId: row.userId, next: row.next };
 }
 
-export async function createPick(DB: D1Database, identity: Identity, now = Date.now()): Promise<string> {
+export async function createPick(DB: D1Database, identity: Identity, now = Date.now(), kind: TicketKind = "pick"): Promise<string> {
   const code = newToken();
-  await db(DB).insert(schema.authHandoffs).values({ id: await sha256Hex(code), kind: "pick", identity, expiresAt: now + PICK_TTL_MS });
+  await db(DB).insert(schema.authHandoffs).values({ id: await sha256Hex(code), kind, identity, expiresAt: now + (kind === "pick" ? PICK_TTL_MS : SIGN_UP_TTL_MS) });
   return code;
 }
 
@@ -53,12 +58,12 @@ export async function createPick(DB: D1Database, identity: Identity, now = Date.
  * The identity behind a pick ticket, while it is unused and unexpired. Pick tickets belong to no
  * company yet (that's what the person is choosing), so they are found by their secret code alone.
  */
-export async function readPick(DB: D1Database, code: string | undefined, now = Date.now()): Promise<Identity | null> {
+export async function readPick(DB: D1Database, code: string | undefined, now = Date.now(), kind: TicketKind = "pick"): Promise<Identity | null> {
   if (!code || code.length > 200) return null;
   const row = await db(DB)
     .select({ identity: schema.authHandoffs.identity })
     .from(schema.authHandoffs)
-    .where(and(eq(schema.authHandoffs.id, await sha256Hex(code)), eq(schema.authHandoffs.kind, "pick"), isNull(schema.authHandoffs.usedAt), gt(schema.authHandoffs.expiresAt, now)))
+    .where(and(eq(schema.authHandoffs.id, await sha256Hex(code)), eq(schema.authHandoffs.kind, kind), isNull(schema.authHandoffs.usedAt), gt(schema.authHandoffs.expiresAt, now)))
     .get();
   return row?.identity ?? null;
 }

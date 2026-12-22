@@ -48,7 +48,7 @@ import { runAdminHealthHourly } from "./admin/health-cron";
 import { retryFeedbackReports } from "./ease/feedback-board";
 import { adminHealthRoutes } from "./routes/admin-health";
 import { settingsHistoryMiddleware } from "./admin/settings-history";
-import { AI_PER_ORG, AI_PER_USER, BOOKING_READ, BOOKING_WRITE, EMAIL_LINK, SIGN_IN, rateLimit, rateLimitSignedIn } from "./ops/rate-limit";
+import { AI_PER_ORG, AI_PER_USER, BOOKING_READ, BOOKING_WRITE, EMAIL_LINK, SIGN_IN, SIGN_UP_CHECK, rateLimit, rateLimitSignedIn } from "./ops/rate-limit";
 import { runNightlyOps } from "./ops/cron";
 import { sameOriginSocket, securityHeaders } from "./ops/security-headers";
 import { kudosRoutes } from "./routes/kudos";
@@ -108,6 +108,7 @@ import { chiefOpsRoutes, portalChiefOpsRoutes } from "./routes/chief-ops";
 import { tunablesRoutes } from "./routes/tunables";
 import { companyRoutes } from "./routes/company";
 import { wordsRoutes } from "./routes/words";
+import { setupRoutes } from "./routes/setup";
 import { leadershipRoutes } from "./routes/leadership";
 import { runDaySummaryDrafts } from "./leadership/day-summary";
 import { runCheckIns } from "./leadership/check-ins";
@@ -150,6 +151,10 @@ app.post("/auth/email-link/redeem", rateLimit(SIGN_IN));
 // Sign-in across company addresses (docs/adr/0067): handoff codes and Pick your company.
 app.get("/auth/handoff", rateLimit(SIGN_IN));
 app.post("/auth/pick", rateLimit(SIGN_IN));
+// Starting a company (docs/adr/0072): the address is checked as it's typed; codes and creating are guarded harder.
+app.get("/auth/signup/address", rateLimit(SIGN_UP_CHECK));
+app.post("/auth/signup/code", rateLimit(SIGN_IN));
+app.post("/auth/signup", rateLimit(SIGN_IN));
 // Provider read-only links and pulse (workstream 7): public, token in the URL.
 app.get("/api/public/*", rateLimit(BOOKING_READ));
 app.post("/api/public/*", rateLimit(BOOKING_WRITE));
@@ -292,6 +297,8 @@ const api = new Hono<AppEnv>()
   .route("/company", companyRoutes)
   // Words and starter kits, readiness WS6 (docs/adr/0066).
   .route("/words", wordsRoutes)
+  // First-run setup, multi-company M4 (docs/adr/0072).
+  .route("/setup", setupRoutes)
   // Senior Chief and leadership tools, round-three ideas WS7 (docs/adr/0048).
   .route("/leadership", leadershipRoutes)
   // Notifications and follow-up, ideas round three WS3 (docs/adr/0044).

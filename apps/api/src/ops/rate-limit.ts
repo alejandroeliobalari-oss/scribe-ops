@@ -86,5 +86,7 @@ export const BOOKING_READ: Limit = { bucket: "booking-read", max: 60, windowSeco
 export const BOOKING_WRITE: Limit = { bucket: "booking-write", max: 10, windowSeconds: 600 };
 /** Starting Google sign-in and the local dev login. */
 export const SIGN_IN: Limit = { bucket: "sign-in", max: 30, windowSeconds: 600 };
+/** Checking a company address while typing it (docs/adr/0072). */
+export const SIGN_UP_CHECK: Limit = { bucket: "sign-up-check", max: 120, windowSeconds: 600 };
 /** Asking for an email sign-in link (docs/adr/0051): few per address window, so it can't be used to flood an inbox. */
 export const EMAIL_LINK: Limit = { bucket: "email-link", max: 5, windowSeconds: 600 };

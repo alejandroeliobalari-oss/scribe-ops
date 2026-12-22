@@ -52,20 +52,31 @@ export const authHandoffs = sqliteTable(
   {
     /** SHA-256 of the code; the raw code only travels in the redirect. */
     id: id(),
-    kind: text("kind", { enum: ["handoff", "pick"] }).notNull(),
+    kind: text("kind", { enum: ["handoff", "pick", "signup"] }).notNull(),
     /** handoff: the user to start a session for. pick: null. */
     userId: text("user_id").references(() => users.id, { onDelete: "cascade" }),
     /** handoff: the user's company, checked against the address that redeems it. */
     orgId: text("org_id").references(() => orgs.id, { onDelete: "cascade" }),
-    /** pick: the verified Google identity, JSON { email, name, googleSub }. */
+    /** pick and signup: the verified Google identity, JSON { email, name, googleSub }. */
     identity: text("identity", { mode: "json" }).$type<{ email: string; name: string; googleSub: string | null }>(),
-    /** Where to go after: "gmail" when the first sign-in should connect Gmail (docs/adr/0037). */
+    /** Where to go after: "gmail" when the first sign-in should connect Gmail (docs/adr/0037), "today" after signing up a company (docs/adr/0072). */
     next: text("next"),
     expiresAt: integer("expires_at").notNull(),
     usedAt: integer("used_at"),
   },
   (t) => [index("auth_handoffs_expires_idx").on(t.expiresAt)],
 );
+
+/**
+ * First-run setup (docs/adr/0072): one row per company that signed up. `marks` holds what a
+ * manager said about a step ("done" or "skipped"); most steps are done when the data is there.
+ */
+export const companySetup = sqliteTable("company_setup", {
+  orgId: text("org_id").primaryKey().references(() => orgs.id),
+  marks: text("marks", { mode: "json" }).$type<Record<string, "done" | "skipped">>().notNull().default({}),
+  finishedAt: text("finished_at"),
+  createdAt: createdAt(),
+});
 
 export const users = sqliteTable(
   "users",

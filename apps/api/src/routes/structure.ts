@@ -42,6 +42,7 @@ import {
   type StructurePage,
 } from "@scribe-ops/shared";
 import { requireAdmin, requireManager } from "../auth/session";
+import { markStep } from "../setup/service";
 import { roleLabeller } from "../roles/service";
 import { db, schema } from "../db/client";
 import { emitLive } from "../live/hub";
@@ -244,6 +245,7 @@ export const structureRoutes = new Hono<AppEnv>()
     const bad = await run(c, () => applyStartingShape(d, c.var.user.orgId, mode));
     if (bad) return bad;
     await ensureOrgChannels(d, c.var.user.orgId);
+    await markStep(d, c.var.user.orgId, "who", "done");
     setActivity(c, { entityType: "settings", entityId: "structure", summary: mode === "own" ? "Set up for your own locations only" : mode === "both" ? "Set up for clients and your own locations" : "Set up for clients" });
     changed(c);
     return c.json({ ok: true });
