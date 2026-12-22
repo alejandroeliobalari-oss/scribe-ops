@@ -4,6 +4,7 @@
 import { z } from "zod";
 import type { CompanyNumber, CompanyNumbersInput, CompanyStatus } from "./company";
 import type { JobRunView, UsageMetricView } from "./admin-health";
+import type { SetupProgress } from "./setup";
 import { patientSafe } from "./patient-info";
 
 // ---- Staff ------------------------------------------------------------------
@@ -11,16 +12,6 @@ import { patientSafe } from "./patient-info";
 export interface OwnerMe {
   email: string;
   name: string;
-}
-
-// ---- Setup progress (recorded by first-run setup, M4) -------------------------
-
-export interface SetupProgress {
-  done: number;
-  total: number;
-  /** Label of the next step, or null when finished. */
-  next: string | null;
-  finishedAt: string | null;
 }
 
 // ---- Companies --------------------------------------------------------------

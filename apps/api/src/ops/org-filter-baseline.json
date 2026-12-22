@@ -94,7 +94,7 @@
     "managerNodes": 1
   },
   "company/handoff.ts": {
-    "authHandoffs": 3
+    "authHandoffs": 4
   },
   "coverage/call-out.ts": {
     "callOuts": 5,
@@ -410,8 +410,5 @@
   "whatsapp/assist.ts": {
     "scribes": 1,
     "shifts": 1
-  },
-  "whatsapp/business.ts": {
-    "whatsappInbound": 1
   }
 }

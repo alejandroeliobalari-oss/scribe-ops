@@ -9,7 +9,7 @@
  * shifts over 14 days and a metrics snapshot sit around the cards. Senior roles see the metrics
  * higher; chiefs see their tasks and open shifts first.
  */
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ArrowRight, AtSign, CalendarX, CheckCircle2, Clock, Hourglass, Inbox, Megaphone, Monitor, NotebookPen, SlidersHorizontal, TrendingUp, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -37,6 +37,9 @@ import { TomorrowCard, useAfternoon } from "@/features/manager-ai/today-tomorrow
 import { WallDisplay } from "@/features/manager-ai/today-wall";
 import { browserTimeZone } from "@/features/calendar/lib";
 import { orgZoneNote } from "@/lib/org-zone";
+
+/** First-run setup (docs/adr/0072): only companies setting up download it. */
+const SetupCard = lazy(() => import("@/features/setup/setup-card").then((m) => ({ default: m.SetupCard })));
 
 const ICON: Record<TodayCardId, LucideIcon> = {
   callouts: CalendarX,
@@ -285,6 +288,12 @@ export function TodayPage() {
           </div>
         }
       />
+
+      {me.settingUp && (
+        <Suspense fallback={<Skeleton className="h-72" />}>
+          <SetupCard />
+        </Suspense>
+      )}
 
       {t && t.divisions.length > 0 && (
         <ToggleGroup variant="pills" aria-label="Division" className="-mt-2">

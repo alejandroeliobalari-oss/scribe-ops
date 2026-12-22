@@ -35,6 +35,7 @@ export const HELP: Record<string, HelpTopic> = {
     title: "Today",
     summary: "Your home page: today at a glance, what needs you, your tasks and meetings, what's coming up this week, open shifts over the next two weeks and how this pay period compares with the last. Everything that's fine stays out of the way.",
     points: [
+      { q: "How does setup work in a new company?", a: "The checklist at the top lists what to set up. Press a step to open it. Steps tick themselves once the work is there, such as your first site. Skip any you don't need, or press Skip the rest to put the list away. Settings, Company brings it back." },
       { q: "Where do my meetings come from?", a: "Your own Google Calendar, read only, plus Roster's trainings and intro meetings. If it isn't connected yet, press Connect Google Calendar on the schedule card." },
       { q: "What counts as my tasks?", a: "Open tasks given to you, and tasks you made that aren't given to anyone else. Overdue ones come first." },
       { q: "Which pay period do the numbers cover?", a: "The current pay period, compared with the one before it. Pay periods are set in Settings, Time off." },

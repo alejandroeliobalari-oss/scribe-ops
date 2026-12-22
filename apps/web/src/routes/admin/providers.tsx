@@ -33,6 +33,7 @@ import { PreferenceSummaryPanel } from "@/features/leadership/preference-summary
 import { DocumentList, DocumentUpload } from "@/features/directory/documents";
 import { Field, SearchInput, SiteChecklist, errorMessage, useSites } from "@/features/directory/shared";
 import { EmptyState, QueryError } from "@/components/empty-state";
+import { SetupLink } from "@/features/setup/setup-link";
 import { useConfirm } from "@/components/confirm";
 import { useToast } from "@/components/toast";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -294,7 +295,7 @@ export function ProvidersPage() {
                 q || anyFilter ? (
                   <EmptyState title="No providers match" action={<Button variant="outline" onClick={() => (setQ(""), setFilters(NO_FILTERS))}>Clear search and filters</Button>} />
                 ) : (
-                  <EmptyState icon={Stethoscope} title="No providers yet">
+                  <EmptyState icon={Stethoscope} title="No providers yet" action={<SetupLink step="people" />}>
                     Add your first provider, or connect a Google Sheet that lists them.
                   </EmptyState>
                 )

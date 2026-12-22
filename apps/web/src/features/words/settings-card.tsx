@@ -105,7 +105,11 @@ function KitCard({ words }: { words: Words }) {
   );
 }
 
-function KitDialog({ kit, onClose }: { kit: StarterKit; onClose: () => void }) {
+/**
+ * What a kit changes, then Apply. `choosing` is first-run setup (docs/adr/0072): a kit that changes
+ * nothing can still be picked, since picking it is the answer.
+ */
+export function KitDialog({ kit, onClose, onApplied, choosing = false }: { kit: StarterKit; onClose: () => void; onApplied?: () => void; choosing?: boolean }) {
   const preview = useKitPreview(kit);
   const apply = useApplyKit();
   const toast = useToast();
@@ -200,12 +204,13 @@ function KitDialog({ kit, onClose }: { kit: StarterKit; onClose: () => void }) {
         </Button>
         <Button
           loading={apply.isPending}
-          disabled={!p || !!nothing}
+          disabled={!p || (!!nothing && !choosing)}
           onClick={() =>
             apply.mutate(kit, {
               onSuccess: (r) => {
                 const drafts = [r.pathId && p?.path && !p.path.exists ? "the training path" : null, r.rulesAdded ? "the shift rules" : null].filter(Boolean);
                 toast(`${info.name} applied.${drafts.length ? ` Review and publish ${drafts.join(" and ")} when they're ready.` : ""}`);
+                onApplied?.();
                 onClose();
               },
             })

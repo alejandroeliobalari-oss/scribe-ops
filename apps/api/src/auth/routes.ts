@@ -13,15 +13,16 @@ import { createSession, destroySession } from "./session";
 import { recordActivity } from "../activity/record";
 import { askForGmailOnSignIn } from "../task-rules/inbox";
 import { addressOf, appUrlFor, brandOf, companyById, companyBySlug, companyUrl, multiCompany, oauthState, rootUrl, slugInState, type CompanyRow } from "../company/address";
-import { createHandoff, redeemHandoff, type Identity } from "../company/handoff";
+import { createHandoff, createSignUpTicket, redeemHandoff, type Identity } from "../company/handoff";
 import { createCompany, freeSlug } from "../company/service";
+import { SIGN_UP_TICKET_COOKIE, signUpRoutes } from "../company/sign-up";
 import { readLogo } from "../company/settings";
 import { createStaffSession, endStaffSession, isStaff, ownerUrl } from "../owner/staff";
 import { SUPPORT_COOKIE, leaveSupport, startSupport } from "../owner/support";
 
 const STATE_COOKIE = "so_oauth_state";
 const VERIFIER_COOKIE = "so_oauth_verifier";
-/** What a Google sign-in on the shared address is for, when not a company: "owner" = the owner console (docs/adr/0071). */
+/** What a Google sign-in on the shared address is for, when not signing in: "owner" = the owner console (docs/adr/0071), "start" = starting a company (docs/adr/0072). */
 const FOR_COOKIE = "so_oauth_for";
 
 /** Google's redirect address is fixed (no wildcards), so in multi-company mode it is always the root. */
@@ -149,6 +150,8 @@ async function onlyBrand(DB: D1Database) {
 }
 
 export const authRoutes = new Hono<AppEnv>()
+  /** Starting a company (docs/adr/0072). */
+  .route("/signup", signUpRoutes)
   /** Which company this address belongs to, for the sign-in page (docs/adr/0067). Public. */
   .get("/company", async (c) => {
     const a = await addressOf(c);
@@ -173,6 +176,9 @@ export const authRoutes = new Hono<AppEnv>()
   .get("/google/login", async (c) => {
     const a = await addressOf(c);
     if (a.mode === "unknown") return c.redirect("/login?error=unknown_company");
+    // Starting a company (docs/adr/0072) or the owner console (docs/adr/0071): remembered over the trip to Google. Shared address only.
+    const signInFor = c.req.query("for");
+    if (signInFor === "start" && a.mode === "company") return c.redirect(`${rootUrl(c.env)}/start`);
     const state = await oauthState(c, generateState());
     const verifier = generateCodeVerifier();
     const url = google(c).createAuthorizationURL(state, verifier, ["openid", "profile", "email"]);
@@ -180,7 +186,7 @@ export const authRoutes = new Hono<AppEnv>()
     url.searchParams.set("prompt", "select_account");
     setCookie(c, STATE_COOKIE, state, cookieOpts(c, 600));
     setCookie(c, VERIFIER_COOKIE, verifier, cookieOpts(c, 600));
-    if (c.req.query("for") === "owner" && a.mode !== "company") setCookie(c, FOR_COOKIE, "owner", cookieOpts(c, 600));
+    if ((signInFor === "start" || signInFor === "owner") && a.mode !== "company") setCookie(c, FOR_COOKIE, signInFor, cookieOpts(c, 600));
     else deleteCookie(c, FOR_COOKIE, { path: "/" });
     return c.redirect(url.toString());
   })
@@ -194,11 +200,11 @@ export const authRoutes = new Hono<AppEnv>()
 
     const expected = getCookie(c, STATE_COOKIE);
     const verifier = getCookie(c, VERIFIER_COOKIE);
+    const signInFor = a.mode === "company" ? undefined : getCookie(c, FOR_COOKIE);
+    deleteCookie(c, FOR_COOKIE, { path: "/" });
     deleteCookie(c, STATE_COOKIE, { path: "/" });
     deleteCookie(c, VERIFIER_COOKIE, { path: "/" });
-    const signInFor = getCookie(c, FOR_COOKIE);
-    deleteCookie(c, FOR_COOKIE, { path: "/" });
-    if (!code || !state || !verifier || state !== expected) return c.redirect(`${await appUrlFor(c)}/login?error=state`);
+    if (!code || !state || !verifier || state !== expected) return c.redirect(`${await appUrlFor(c)}/${signInFor === "start" ? "start" : "login"}?error=state`);
     if (a.mode === "unknown") return c.redirect("/login?error=unknown_company");
 
     const tokens = await google(c).validateAuthorizationCode(code, verifier);
@@ -209,7 +215,13 @@ export const authRoutes = new Hono<AppEnv>()
       emailVerified: claims.email_verified === true,
       googleSub: typeof claims.sub === "string" ? claims.sub : null,
     };
-    if (signInFor === "owner" && a.mode !== "company") {
+    if (signInFor === "start") {
+      // Starting a company needs a real address, and nothing else: they may be in no company yet.
+      if (!who.emailVerified || !who.email) return c.redirect(`${await appUrlFor(c)}/start?error=unverified`);
+      setCookie(c, SIGN_UP_TICKET_COOKIE, await createSignUpTicket(c.env.DB, { email: who.email, name: who.name, googleSub: who.googleSub }), cookieOpts(c, 3600));
+      return c.redirect(`${await appUrlFor(c)}/start`);
+    }
+    if (signInFor === "owner") {
       // Roster staff: the list decides, no company is involved.
       if (!who.emailVerified || !isStaff(c.env, who.email)) return c.redirect(`${ownerUrl(c.env)}?error=not_staff&tried=${encodeURIComponent(who.email.slice(0, 200))}`);
       await createStaffSession(c, { email: who.email, name: who.name });
@@ -228,7 +240,7 @@ export const authRoutes = new Hono<AppEnv>()
     if (!used) return c.redirect("/login?error=state");
     await createSession(c, used.userId);
     c.executionCtx.waitUntil(logSignIn(c, used.userId));
-    return c.redirect(used.next === "gmail" ? "/api/task-rules/google/connect?from=signin" : "/");
+    return c.redirect(used.next === "gmail" ? "/api/task-rules/google/connect?from=signin" : used.next === "today" ? "/today" : "/");
   })
   /** Local development only: sign in as an email without Google. Disabled unless DEV_LOGIN=1. */
   .post("/dev-login", async (c) => {

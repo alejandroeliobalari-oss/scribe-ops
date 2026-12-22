@@ -14,6 +14,7 @@ import { CalendarOff, CalendarPlus, Check, ChevronDown, ChevronRight, Plus, Stic
 import type { ClosureView, ShiftView } from "@scribe-ops/shared";
 import { addDays, closureCovers, describeClosure, localTime } from "@scribe-ops/shared";
 import { EmptyState } from "@/components/empty-state";
+import { SetupLink } from "@/features/setup/setup-link";
 import { Button } from "@/components/ui/button";
 import { Menu, MenuItem } from "@/components/ui/menu";
 import { cn } from "@/lib/utils";
@@ -463,6 +464,9 @@ export function DayView({
             </Button>
           }
         />
+        <div className="flex justify-center pb-6 empty:hidden">
+          <SetupLink step="sites" />
+        </div>
       </div>
     );
   }

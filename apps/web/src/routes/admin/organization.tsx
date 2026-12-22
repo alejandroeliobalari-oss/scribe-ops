@@ -11,6 +11,7 @@ import { Building2, ChevronRight, Hospital, Layers, MapPin, Network, Stethoscope
 import type { ClientsPage as ClientsPageData, DirectoryProvider, DirectoryScribe, DivisionView, Site } from "@scribe-ops/shared";
 import { PageHeader } from "@/components/placeholder-page";
 import { EmptyState, QueryError } from "@/components/empty-state";
+import { SetupLink } from "@/features/setup/setup-link";
 import { Card, CardContent } from "@/components/ui/card";
 import { Stat, StatStrip } from "@/components/ui/stat";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -72,7 +73,7 @@ export function OrganizationPage() {
 
           {!data.clients.length && !(divisions.data ?? []).length && !(sites.data ?? []).length ? (
             <Card>
-              <EmptyState icon={Network} title={noClients ? "No divisions or sites yet" : "No clients, divisions or sites yet"}>
+              <EmptyState icon={Network} title={noClients ? "No divisions or sites yet" : "No clients, divisions or sites yet"} action={<SetupLink step="structure" />}>
                 Add sites on the Sites page and divisions in Settings, Team.{noClients ? "" : " Group them under a client on the Clients page."}
               </EmptyState>
             </Card>

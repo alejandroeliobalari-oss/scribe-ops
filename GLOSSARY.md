@@ -12,6 +12,10 @@ _Avoid_: Tenant, workspace, account (in the app's words)
 The part before the Roster domain that names a company, such as `scribeamerica`. Sign-in on it admits only that company's people. The bare domain is the shared root, where Google sign-in finishes; it sends each person on to their company by their email, since an email belongs to one company (docs/adr/0067).
 _Avoid_: Subdomain, slug (in the app's words)
 
+**Setup**:
+The checklist a company that signed up sees on Today until it's finished or put away: details, who it schedules for, a starter kit, structure, sites, people, managers and email. Steps tick themselves from the company's own data (docs/adr/0072).
+_Avoid_: Onboarding (that's a new scribe's first weeks), wizard
+
 **Sign-in rule**:
 The email domains a company's managers and workers may sign in with. None means any. Client and provider logins are exempt. Set in Settings > Company (docs/adr/0073).
 

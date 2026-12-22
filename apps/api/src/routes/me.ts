@@ -9,6 +9,7 @@ import { linkedProviders } from "../provider-portal/load";
 import { orgZone } from "../org-zone";
 import { wordsForMe } from "../words/service";
 import { orgHasClientLevel } from "../structure/service";
+import { isSettingUp } from "../setup/service";
 import { brandOf, companyById } from "../company/address";
 
 export const meRoutes = new Hono<AppEnv>().get("/", requireSignedIn(), async (c) => {
@@ -37,6 +38,8 @@ export const meRoutes = new Hono<AppEnv>().get("/", requireSignedIn(), async (c)
   if (words) me.words = words;
   // A company with no Client level hides its client pages (docs/adr/0070).
   if (!(await orgHasClientLevel(db(c.env.DB), u.orgId))) me.noClients = true;
+  // First-run setup still open (docs/adr/0072): Today shows the checklist, and other pages link back to it.
+  if (allowed(u, "settings") && (await isSettingUp(db(c.env.DB), u.orgId))) me.settingUp = true;
   // The page a manager opens on (MET1, docs/adr/0031).
   if (isManager(u.role)) {
     const row = await db(c.env.DB).select({ startPage: schema.users.startPage }).from(schema.users).where(and(eq(schema.users.id, u.userId), eq(schema.users.orgId, u.orgId))).get();

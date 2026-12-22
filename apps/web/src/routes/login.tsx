@@ -134,6 +134,16 @@ export function LoginPage() {
             </ul>
           </details>
 
+          {/* Starting a company happens on the shared address (docs/adr/0072), never on a company's own. */}
+          {address?.mode === "root" && (
+            <p className="text-sm">
+              New to Roster?{" "}
+              <a href="/start" className="text-link font-medium underline-offset-4 hover:underline">
+                Start Roster for your team
+              </a>
+            </p>
+          )}
+
           {/* L1: Google is the main way in; the provider email link comes after an "or". */}
           <div className="text-muted-foreground flex items-center gap-stack text-xs" aria-hidden>
             <span className="h-px flex-1 bg-border" />

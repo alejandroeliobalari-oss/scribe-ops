@@ -24,6 +24,9 @@ export const ACTIONS: Record<string, Action> = {
   "POST /api/onboarding/invites/send": ["scribe.portal_invite", "scribe", "Sent portal invites"],
   "POST /api/onboarding/scribes/:id/first-week": ["scribe.first_week", "scribe", "Started training steps"],
   "PUT /api/onboarding/scribes/:id/first-week": ["scribe.training_step", "scribe", "Ticked a training step"],
+  // First-run setup (docs/adr/0072)
+  "PUT /api/setup/steps/:step": ["setup.step", "settings", "Updated a setup step"],
+  "PUT /api/setup/finished": ["setup.finish", "settings", "Finished setting up"],
   // Training steps (docs/adr/0057)
   "POST /api/training-steps": ["settings.training_path", "settings", "Added a training path"],
   "PATCH /api/training-steps/:id": ["settings.training_path", "settings", "Changed a training path"],

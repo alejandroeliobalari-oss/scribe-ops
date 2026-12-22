@@ -16,6 +16,7 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { canSetScribeDivision, type DirectoryScribe } from "@scribe-ops/shared";
 import { PageHeader } from "@/components/placeholder-page";
 import { EmptyState } from "@/components/empty-state";
+import { SetupLink } from "@/features/setup/setup-link";
 import { ScribeAvatar } from "@/components/scribe-avatar";
 import { useToast } from "@/components/toast";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -412,7 +413,7 @@ export function ScribesPage() {
                     }
                   />
                 ) : (
-                  <EmptyState icon={Users} title="No scribes yet">
+                  <EmptyState icon={Users} title="No scribes yet" action={<SetupLink step="people" />}>
                     Add your first scribe, or connect a Google Sheet that lists them.
                   </EmptyState>
                 )

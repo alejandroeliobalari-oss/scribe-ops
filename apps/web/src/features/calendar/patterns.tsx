@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Pencil, Plus, RefreshCw, Repeat, Trash2 } from "lucide-react";
 import { EmptyState, QueryError } from "@/components/empty-state";
+import { SetupLink } from "@/features/setup/setup-link";
 import { GENERATION_WEEKS, PATTERN_EXPIRY_NOTICE_DAYS, addDays, describeRepeat, type CalendarLookups, type GenerateResult, type WeeklyPatternView, dateFormat } from "@scribe-ops/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -99,7 +100,7 @@ export function PatternsPanel({ lookups }: { lookups: CalendarLookups }) {
           {patterns.isPending && <Skeleton className="m-4 h-6" />}
           {patterns.isError && <QueryError message="Couldn't load regular schedules." onRetry={() => patterns.refetch()} />}
           {patterns.data?.length === 0 && (
-            <EmptyState icon={Repeat} title="No regular schedules yet">
+            <EmptyState icon={Repeat} title="No regular schedules yet" action={<SetupLink step="people" />}>
               Add one for each provider's regular clinic day and location, and Roster creates their shifts ahead of time.
             </EmptyState>
           )}

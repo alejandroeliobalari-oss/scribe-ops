@@ -15,6 +15,7 @@ import {
   type HealthStatus,
 } from "@scribe-ops/shared";
 import { EmptyState, QueryError } from "@/components/empty-state";
+import { SetupLink } from "@/features/setup/setup-link";
 import { useTunables } from "@/features/tunables/api";
 import { useCan } from "@/lib/auth";
 import { Badge } from "@/components/ui/badge";
@@ -179,7 +180,7 @@ export function ClientsOverview() {
         {q.isPending && <Skeleton className="mx-6 mb-6 h-32" />}
         {q.isError && <QueryError className="mx-6 mb-6" message="Couldn't load the clients." onRetry={() => q.refetch()} />}
         {q.data && q.data.clients.length === 0 && (
-          <EmptyState icon={Building2} title="No clients yet" className="mb-6">
+          <EmptyState icon={Building2} title="No clients yet" className="mb-6" action={<SetupLink step="structure" />}>
             Add a client under Setup to see its health here.
           </EmptyState>
         )}
