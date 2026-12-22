@@ -95,7 +95,11 @@
     "managerNodes": 1
   },
   "company/handoff.ts": {
-    "authHandoffs": 3
+    "authHandoffs": 4
+  },
+  "company/sign-up.ts": {
+    "scribes": 1,
+    "users": 1
   },
   "coverage/call-out.ts": {
     "callOuts": 5,

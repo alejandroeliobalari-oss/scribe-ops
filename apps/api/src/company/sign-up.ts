@@ -3,26 +3,27 @@
  * shared address (or the only address of a single-address site), never on a company's own:
  *   GET  /            who is signing up (the Google account), and the domain addresses sit under
  *   GET  /address     ?slug= whether a company address is free, checked as it's typed
- *   POST /code        { code } whether an invite code works, without using it
- *   POST /            { code, name, slug, timezone } makes the company and signs its first manager in
+ *   POST /            { name, slug, timezone } makes the company and signs its first manager in
  *   POST /cancel      forget the Google account (use another one)
  *   POST /dev         { email } local only: stands in for Google, like /auth/dev-login
  * Google sign-in with ?for=start (auth/routes.ts) leaves a ticket cookie holding the verified
- * account; everything here but GET / needs it, so addresses and codes can't be probed anonymously.
+ * account; everything here but GET / needs it, so addresses can't be probed anonymously.
+ * Open to anyone with a verified Google email (Ale, 2026-12-22), one company per email. Guards:
+ * limits per network and per account (ops/rate-limit.ts), and a ticket that works once.
  */
 import { Hono, type Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { SLUG_PROBLEM_TEXT, SignUpInput, slugProblem, INVITE_REASON_TEXT, type AddressCheck, type SignUpState } from "@scribe-ops/shared";
+import { SLUG_PROBLEM_TEXT, SignUpInput, slugProblem, type AddressCheck, type SignUpState } from "@scribe-ops/shared";
 import { recordActivity } from "../activity/record";
 import { createSession } from "../auth/session";
 import { db, schema } from "../db/client";
 import type { AppEnv } from "../env";
-import { checkInviteCode, withInviteCode } from "../owner/invite-codes";
+import { SIGN_UP_PER_ACCOUNT, SIGN_UP_PER_IP, clientIp, hit } from "../ops/rate-limit";
 import { addressOf, companyUrl, multiCompany, rosterDomain, rootUrl } from "./address";
-import { createHandoff, createPick, readPick, usePick } from "./handoff";
-import { createCompany, freeSlug } from "./service";
+import { createHandoff, createPick, readPick, returnPick, usePick } from "./handoff";
+import { createCompany, freeSlug, type CreateCompanyResult } from "./service";
 
 /** Set on the way to Google: this sign-in is for starting a company. */
 export const SIGN_UP_FOR_COOKIE = "so_oauth_for";
@@ -33,6 +34,22 @@ type C = Context<AppEnv>;
 const ticketOf = (c: C) => getCookie(c, SIGN_UP_TICKET_COOKIE);
 const whoIs = (c: C) => readPick(c.env.DB, ticketOf(c), Date.now(), "signup");
 const signedOut = (c: C) => c.json({ error: "expired", message: "That took too long. Continue with Google again." }, 401);
+const TAKEN = "Another company has that address.";
+const IN_COMPANY = "This email is already in a company on Roster. Sign in, or use another Google account.";
+
+/**
+ * Whether an email is someone's in any company: an email belongs to one company only (Ale,
+ * 2026-12-22). Every company at once on purpose, and only ever answered to the email's own
+ * verified owner, without saying which company.
+ */
+async function inAnyCompany(DB: D1Database, email: string): Promise<boolean> {
+  const d = db(DB);
+  const [user, scribe] = await Promise.all([
+    d.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.email, email)).limit(1).get(),
+    d.select({ id: schema.scribes.id }).from(schema.scribes).where(eq(schema.scribes.workEmail, email)).limit(1).get(),
+  ]);
+  return !!(user || scribe);
+}
 const isTaken = async (c: C, slug: string) => !!(await db(c.env.DB).select({ id: schema.orgs.id }).from(schema.orgs).where(eq(schema.orgs.slug, slug)).get());
 
 export const signUpRoutes = new Hono<AppEnv>()
@@ -41,22 +58,16 @@ export const signUpRoutes = new Hono<AppEnv>()
     const domain = rosterDomain(c.env);
     if (a.mode === "company" || a.mode === "unknown") return c.json({ who: null, domain, goTo: `${rootUrl(c.env)}/start` } satisfies SignUpState);
     const who = await whoIs(c);
-    return c.json({ who: who && { email: who.email, name: who.name }, domain } satisfies SignUpState);
+    const inCompany = !!who && (await inAnyCompany(c.env.DB, who.email));
+    return c.json({ who: who && { email: who.email, name: who.name }, domain, ...(inCompany ? { inCompany } : {}) } satisfies SignUpState);
   })
   .get("/address", async (c) => {
     if (!(await whoIs(c))) return signedOut(c);
     const slug = (c.req.query("slug") ?? "").trim().toLowerCase();
     const problem = slugProblem(slug);
     if (problem) return c.json({ ok: false, message: SLUG_PROBLEM_TEXT[problem] } satisfies AddressCheck);
-    if (await isTaken(c, slug)) return c.json({ ok: false, message: "Another company has that address.", suggestion: await freeSlug(c.env.DB, slug) } satisfies AddressCheck);
+    if (await isTaken(c, slug)) return c.json({ ok: false, message: TAKEN, suggestion: await freeSlug(c.env.DB, slug) } satisfies AddressCheck);
     return c.json({ ok: true } satisfies AddressCheck);
-  })
-  .post("/code", async (c) => {
-    const who = await whoIs(c);
-    if (!who) return signedOut(c);
-    const { code } = z.object({ code: z.string().max(60) }).parse(await c.req.json());
-    const res = await checkInviteCode(c.env.DB, code, who.email);
-    return c.json(res.ok ? { ok: true } : { ok: false, message: INVITE_REASON_TEXT[res.reason] });
   })
   .post("/", async (c) => {
     const a = await addressOf(c);
@@ -64,28 +75,44 @@ export const signUpRoutes = new Hono<AppEnv>()
     const who = await whoIs(c);
     if (!who) return signedOut(c);
     const input = SignUpInput.parse(await c.req.json());
-    const made = await withInviteCode(c.env.DB, input.code, { email: who.email, companyName: input.name }, () =>
-      createCompany(c.env.DB, { name: input.name, slug: input.slug, timezone: input.timezone, owner: who, setup: true }),
-    );
-    if (!made.ok) {
-      const r = made.reason;
-      if (r.startsWith("invite_")) return c.json({ error: r, field: "code", message: INVITE_REASON_TEXT[r.slice(7) as keyof typeof INVITE_REASON_TEXT] }, 409);
-      if (r === "name") return c.json({ error: r, field: "name", message: "Enter your company's name." }, 400);
-      const message = r === "taken" ? "Another company has that address." : SLUG_PROBLEM_TEXT[r as keyof typeof SLUG_PROBLEM_TEXT];
-      return c.json({ error: r, field: "slug", message }, 409);
+    if (await inAnyCompany(c.env.DB, who.email)) return c.json({ error: "in_company", message: IN_COMPANY }, 409);
+    if (!(await hit(c.env.DB, SIGN_UP_PER_ACCOUNT, who.email)).ok) return c.json({ error: "rate_limited", message: "Too many tries. Wait an hour, then try again." }, 429);
+    const problem = slugProblem(input.slug);
+    if (problem) return c.json({ error: problem, field: "slug", message: SLUG_PROBLEM_TEXT[problem] }, 409);
+    if (await isTaken(c, input.slug)) return c.json({ error: "taken", field: "slug", message: TAKEN }, 409);
+    // Counted last, so fixing the form doesn't use up what an office sharing one network may start.
+    // Cloudflare always says which network; a development machine, where tests start many, isn't counted.
+    const network = clientIp(c.req.raw);
+    if (!["local", "127.0.0.1", "::1"].includes(network) && !(await hit(c.env.DB, SIGN_UP_PER_IP, network)).ok) {
+      return c.json({ error: "rate_limited", message: "Several companies were just started from this network. Wait an hour, then try again." }, 429);
     }
-    // One ticket, one company.
-    await usePick(c.env.DB, ticketOf(c)!);
+    // One ticket, one company: a second press at the same moment finds it used.
+    const ticket = ticketOf(c)!;
+    if (!(await usePick(c.env.DB, ticket))) return signedOut(c);
+    let made: CreateCompanyResult;
+    try {
+      made = await createCompany(c.env.DB, { name: input.name, slug: input.slug, timezone: input.timezone, owner: who, setup: true });
+    } catch (e) {
+      await returnPick(c.env.DB, ticket);
+      throw e;
+    }
+    if (!made.ok) {
+      await returnPick(c.env.DB, ticket);
+      if (made.reason === "name") return c.json({ error: made.reason, field: "name", message: "Enter your company's name." }, 400);
+      return c.json({ error: made.reason, field: "slug", message: made.reason === "taken" ? TAKEN : SLUG_PROBLEM_TEXT[made.reason] }, 409);
+    }
+    const { orgId, userId, slug } = made;
     deleteCookie(c, SIGN_UP_TICKET_COOKIE, { path: "/" });
     c.executionCtx.waitUntil(
-      recordActivity(c.env, { orgId: made.orgId, actor: { type: "admin", userId: made.userId, name: who.name }, action: "company.create", entityType: "settings", entityId: null, subject: input.name, summary: "Started the company in Roster" }),
+      recordActivity(c.env, { orgId, actor: { type: "admin", userId, name: who.name }, action: "company.create", entityType: "settings", entityId: null, subject: input.name, summary: "Started the company in Roster" }),
     );
     if (a.mode === "root") {
-      const code = await createHandoff(c.env.DB, { userId: made.userId, orgId: made.orgId, next: "today" });
-      return c.json({ to: `${companyUrl(c.env, made.slug)}/auth/handoff?code=${encodeURIComponent(code)}` });
+      const code = await createHandoff(c.env.DB, { userId, orgId, next: "today" });
+      return c.json({ to: `${companyUrl(c.env, slug)}/auth/handoff?code=${encodeURIComponent(code)}` });
     }
-    await createSession(c, made.userId);
-    return c.json({ to: `${c.env.APP_URL}/today` });
+    await createSession(c, userId);
+    // The page is already on the one address.
+    return c.json({ to: "/today" });
   })
   .post("/cancel", async (c) => {
     const ticket = ticketOf(c);

@@ -13,7 +13,6 @@ import type { Permission } from "./access";
 
 /** Creating a company from the "Start Roster for your team" page. */
 export const SignUpInput = z.object({
-  code: z.string().trim().min(1, "Enter your invite code.").max(60),
   name: patientSafe(z.string().trim().min(1, "Enter your company's name.").max(120)),
   slug: z.string().trim().toLowerCase().min(1, "Choose an address.").max(SLUG_MAX),
   timezone: TimeZone,
@@ -24,6 +23,8 @@ export type SignUpInput = z.infer<typeof SignUpInput>;
 export interface SignUpState {
   /** The verified Google account, or null when they still have to sign in with Google. */
   who: { email: string; name: string } | null;
+  /** That email is already in a company on Roster. An email belongs to one company, so it can't start another. */
+  inCompany?: boolean;
   /** The domain company addresses sit under, or null while Roster has one address for everyone. */
   domain: string | null;
   /** On a company's own address: where signing up lives instead. */
@@ -64,7 +65,7 @@ export const SETUP_STEP_INFO: Record<SetupStepId, SetupStepInfo> = {
     needs: "settings",
   },
   who: {
-    title: () => "Say who you schedule staff for",
+    title: () => "Who do you schedule staff for?",
     blurb: () => "This sets your starting structure. You can change it later in Settings, under Structure.",
     action: null,
     to: null,

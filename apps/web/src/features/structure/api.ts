@@ -1,6 +1,6 @@
 /** Org structure (docs/adr/0056): Settings > Structure. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ClientLevelImpact, LevelInput, LevelPatch, NodeInput, NodePatch, StructurePage } from "@scribe-ops/shared";
+import type { ClientLevelImpact, ClientMode, LevelInput, LevelPatch, NodeInput, NodePatch, StructurePage } from "@scribe-ops/shared";
 import { api, del, get, patch, post } from "@/lib/api";
 import { liveKey } from "@/lib/live";
 
@@ -26,6 +26,8 @@ export function useStructureChange() {
     setWall: useMutation(m((levelId: string | null) => put("/api/structure/wall", { levelId }))),
     addNode: useMutation(m((v: NodeInput) => post<{ id: string }>("/api/structure/nodes", v))),
     patchNode: useMutation(m((v: { id: string } & NodePatch) => patch(`/api/structure/nodes/${v.id}`, { name: v.name, parentId: v.parentId, ourOwn: v.ourOwn }))),
+    /** The starting shape, from the setup question (docs/adr/0070, 0072). Only before any group exists. */
+    setShape: useMutation(m((mode: ClientMode) => put("/api/structure/shape", { mode }))),
     startClients: useMutation(m(() => post<{ levelId: string; ourOwnId: string | null }>("/api/structure/client-level", {}))),
     stopClients: useMutation(m(() => api<{ loginsRemoved: number }>("/api/structure/client-level", { method: "DELETE" }))),
     deleteNode: useMutation(m((id: string) => del(`/api/structure/nodes/${id}`))),

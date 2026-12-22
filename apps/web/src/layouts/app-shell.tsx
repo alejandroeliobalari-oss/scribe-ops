@@ -5,7 +5,7 @@
  * shortcuts sheet, the manager tour and "Customize menu".
  */
 import { CompanyMark } from "@/features/company/company";
-import { Fragment, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate, useNavigationType } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronLeft, Menu, Pin, Search } from "lucide-react";
@@ -44,6 +44,9 @@ import { onShellOpen } from "./shell-events";
 import { PinnedRecordLink } from "@/features/ease/records";
 import { ReportProblemDialog } from "@/features/ease/report-problem";
 import { useTimeStyleSync } from "@/features/tunables/api";
+
+/** First-run setup's strip above step pages (docs/adr/0072): only companies setting up download it. */
+const SetupStrip = lazy(() => import("@/features/setup/setup-strip").then((m) => ({ default: m.SetupStrip })));
 
 /** Moved to lib/sign-out.ts so the scribe portal doesn't download the admin shell (MOB3). */
 export { useSignOut };
@@ -621,6 +624,11 @@ export function AppShell() {
             </nav>
           )}
           {entry && claims === 0 && sectionsRow}
+          {me.settingUp && (
+            <Suspense fallback={null}>
+              <SetupStrip />
+            </Suspense>
+          )}
           <ErrorBoundary key={location.pathname}>
             <Suspense fallback={<PageLoading />}>
               <PageChromeContext.Provider value={chrome}>

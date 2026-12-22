@@ -48,6 +48,7 @@ import { formatDateTime } from "@/features/directory/shared";
 import { DangerZone } from "@/features/settings/danger-zone";
 import { PersonalSettingsPanel } from "@/features/settings/personal";
 import { CompanyTimeZoneCard } from "@/features/company/time-zone-card";
+import { SetupAgainCard } from "@/features/setup/setup-again";
 import { TunableCards } from "@/features/tunables/settings-card";
 import { SETTINGS_INDEX, canSeeSettingsPage, searchSettings, type SettingsIndexEntry } from "@/features/settings/settings-index";
 
@@ -56,7 +57,12 @@ type SettingsPage = SettingsIndexEntry & { render: () => React.ReactNode };
 /** What each page shows; names and search terms come from SETTINGS_INDEX (EVE6). */
 const RENDER: Record<string, () => React.ReactNode> = {
   you: () => <PersonalSettingsPanel />,
-  company: () => <CompanyTimeZoneCard />,
+  company: () => (
+    <>
+      <CompanyTimeZoneCard />
+      <SetupAgainCard />
+    </>
+  ),
   team: () => (
     <>
       <TeamSettings />

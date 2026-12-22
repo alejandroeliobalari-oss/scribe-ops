@@ -30,6 +30,7 @@ import { MoreHoursCard } from "@/features/portal-round3/manager";
 import { PageHeader, SectionHeader } from "@/components/placeholder-page";
 import { OpenReasonsCard, SiteEmergencies, SiteEmergencyButton } from "@/features/open-shifts/shift-tools";
 import { EmptyState, QueryError } from "@/components/empty-state";
+import { SetupLink } from "@/features/setup/setup-link";
 import { useToast } from "@/components/toast";
 import { timeAgo } from "@/components/assistant/api";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -889,7 +890,7 @@ function PairingOverview({ providers, onPick }: { providers: { id: string; name:
   if (!providers.length)
     return (
       <Card>
-        <EmptyState icon={Users} title="No providers yet">
+        <EmptyState icon={Users} title="No providers yet" action={<SetupLink step="people" />}>
           Add providers to see who usually scribes for them.
         </EmptyState>
       </Card>

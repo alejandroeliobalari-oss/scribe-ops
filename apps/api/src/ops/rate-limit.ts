@@ -88,5 +88,8 @@ export const BOOKING_WRITE: Limit = { bucket: "booking-write", max: 10, windowSe
 export const SIGN_IN: Limit = { bucket: "sign-in", max: 30, windowSeconds: 600 };
 /** Checking a company address while typing it (docs/adr/0072). */
 export const SIGN_UP_CHECK: Limit = { bucket: "sign-up-check", max: 120, windowSeconds: 600 };
+/** Companies started from one network, and tries by one Google account. An email can only start one company anyway. */
+export const SIGN_UP_PER_IP: Limit = { bucket: "sign-up", max: 5, windowSeconds: 3600 };
+export const SIGN_UP_PER_ACCOUNT: Limit = { bucket: "sign-up-account", max: 20, windowSeconds: 3600 };
 /** Asking for an email sign-in link (docs/adr/0051): few per address window, so it can't be used to flood an inbox. */
 export const EMAIL_LINK: Limit = { bucket: "email-link", max: 5, windowSeconds: 600 };

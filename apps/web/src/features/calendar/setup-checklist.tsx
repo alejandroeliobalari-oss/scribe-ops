@@ -5,6 +5,9 @@
  *
  * Design review N4 (Square "Complete your setup 80%", Deputy "Setup tasks 4/7"): one slim progress
  * line above the calendar; the steps open under it on demand, so the week isn't pushed down.
+ *
+ * Companies that signed up have the fuller list on Today instead (docs/adr/0072), so this one
+ * leaves them alone, during that setup and after it.
  */
 import { useState } from "react";
 import { Link } from "react-router";
@@ -13,7 +16,8 @@ import { ArrowRight, CheckCircle2, ChevronDown, Circle, X } from "lucide-react";
 import type { CalendarLookups, TeamMemberView } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
 import { useEmailStatus } from "@/components/email/google-status";
-import { useCan } from "@/lib/auth";
+import { useCan, useMe } from "@/lib/auth";
+import { useSetup } from "@/features/setup/api";
 import { get } from "@/lib/api";
 import { liveKey } from "@/lib/live";
 import { cn } from "@/lib/utils";
@@ -34,6 +38,9 @@ export function SetupChecklist({ lookups }: { lookups: CalendarLookups }) {
   });
   const email = useEmailStatus();
   const members = useQuery({ queryKey: liveKey("team", "members"), queryFn: () => get<TeamMemberView[]>("/api/team/members"), enabled: canSetUp && !dismissed });
+  const settingUp = !!useMe().settingUp;
+  const setup = useSetup(canSetUp && !dismissed && !settingUp);
+  if (settingUp || setup.data || setup.isPending) return null;
   if (!canSetUp || dismissed || email.isPending || members.isPending) return null;
   const steps = [
     { done: !!email.data?.google, label: "Connect Google for sign-in, mail and calendar", to: "/settings" },

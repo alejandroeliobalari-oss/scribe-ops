@@ -68,9 +68,16 @@ export async function readPick(DB: D1Database, code: string | undefined, now = D
   return row?.identity ?? null;
 }
 
-export async function usePick(DB: D1Database, code: string, now = Date.now()): Promise<void> {
+/** Marks a ticket used. True for the one caller that used it, so a double press can't do the work twice. */
+export async function usePick(DB: D1Database, code: string, now = Date.now()): Promise<boolean> {
   // By the ticket's secret code alone: a pick ticket has no company (see readPick).
-  await db(DB).update(schema.authHandoffs).set({ usedAt: now }).where(eq(schema.authHandoffs.id, await sha256Hex(code)));
+  const id = await sha256Hex(code);
+  return !!(await db(DB).update(schema.authHandoffs).set({ usedAt: now }).where(and(eq(schema.authHandoffs.id, id), isNull(schema.authHandoffs.usedAt))).returning({ id: schema.authHandoffs.id }).get());
+}
+
+/** Gives a ticket back when the work it was used for didn't happen. By its secret code alone, like usePick. */
+export async function returnPick(DB: D1Database, code: string): Promise<void> {
+  await db(DB).update(schema.authHandoffs).set({ usedAt: null }).where(eq(schema.authHandoffs.id, await sha256Hex(code)));
 }
 
 /** Drops codes that expired over a day ago (nightly ops). Every company's at once on purpose: it only deletes spent, expired codes. */

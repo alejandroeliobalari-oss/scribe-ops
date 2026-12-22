@@ -26,6 +26,7 @@ import {
   ProviderShell,
   SignInLinkPage,
   PickCompanyPage,
+  StartPage,
   ScribesPage,
   ScribeProfilePage,
   ChangeRequestsPage,
@@ -110,7 +111,7 @@ function AppRoutes() {
     if (!signedOut) return;
     clearPersistedCache();
     // Sign-in pages keep their own (which company this address is, Pick your company: docs/adr/0067).
-    qc.removeQueries({ predicate: (q) => !["me", "address-info", "pick-company"].includes(String(q.queryKey[0])) });
+    qc.removeQueries({ predicate: (q) => !["me", "address-info", "pick-company", "sign-up"].includes(String(q.queryKey[0])) });
   }, [signedOut, qc]);
   // Client logins (docs/adr/0036) get no live updates: their dashboard refreshes on its own.
   useLiveSync(!!me.data && me.data.role !== "client", me.data?.userId);
@@ -133,6 +134,8 @@ function AppRoutes() {
   if (window.location.pathname === "/sign-in/link") return <Suspense fallback={null}><SignInLinkPage /></Suspense>;
   // Pick your company (docs/adr/0067): one Google account in several companies, before any session exists.
   if (window.location.pathname === "/pick-company") return <Suspense fallback={null}><PickCompanyPage /></Suspense>;
+  // Start Roster for your team (docs/adr/0072): a new company's sign-up, before any session exists.
+  if (/^\/start\/?$/.test(window.location.pathname)) return <Suspense fallback={null}><StartPage /></Suspense>;
   const providerLink = window.location.pathname.match(/^\/(p|pulse)\/([^/]+)\/?$/);
   if (providerLink) {
     const token = decodeURIComponent(providerLink[2]!);

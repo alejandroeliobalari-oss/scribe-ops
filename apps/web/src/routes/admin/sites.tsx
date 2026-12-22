@@ -9,6 +9,7 @@ import { useUrlSelection } from "@/features/admin-tools/use-url-selection";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Building2, Pencil, Plus, Trash2 } from "lucide-react";
 import { EmptyState, QueryError } from "@/components/empty-state";
+import { SetupLink } from "@/features/setup/setup-link";
 import { useConfirm } from "@/components/confirm";
 import { useToast } from "@/components/toast";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -89,7 +90,7 @@ export function SitesPage() {
           {sites.isPending && <Skeleton className="m-4 h-6" />}
           {sites.isError && <QueryError message="Couldn't load sites." onRetry={() => sites.refetch()} />}
           {sites.data?.length === 0 && (
-            <EmptyState icon={Building2} title="No sites yet">Add the first clinic or hospital with Add site. Shifts, providers and site training all hang off a site.</EmptyState>
+            <EmptyState icon={Building2} title="No sites yet" action={<SetupLink step="sites" />}>Add the first clinic or hospital with Add site. Shifts, providers and site training all hang off a site.</EmptyState>
           )}
           {sites.data?.map((s) =>
             editing === s.id ? (

@@ -47,7 +47,7 @@ export function useReturnTo(): void {
 }
 
 /** Google's "G" mark, per Google's sign-in button guidelines. */
-function GoogleMark() {
+export function GoogleMark() {
   return (
     <svg viewBox="0 0 18 18" className="size-4" aria-hidden>
       <path fill="var(--google-blue)" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62z" />
@@ -132,6 +132,16 @@ export function LoginPage() {
               <li>Still stuck? Your Chief Scribe can check your invite in Roster.</li>
             </ul>
           </details>
+
+          {/* Starting a company happens on the shared address (docs/adr/0072), never on a company's own. */}
+          {address?.mode === "root" && (
+            <p className="text-sm">
+              New to Roster?{" "}
+              <a href="/start" className="text-link font-medium underline-offset-4 hover:underline">
+                Start Roster for your team
+              </a>
+            </p>
+          )}
 
           {/* L1: Google is the main way in; the provider email link comes after an "or". */}
           <div className="text-muted-foreground flex items-center gap-stack text-xs" aria-hidden>
