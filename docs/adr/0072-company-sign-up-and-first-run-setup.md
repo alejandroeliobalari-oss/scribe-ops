@@ -1,6 +1,6 @@
 # Companies start themselves, then follow a setup checklist on Today
 
-Multi-company workstream M4, 2026-12-22. Migration 0077. A person starts a company at `/start` ("Start Roster for your team") without anyone at Roster doing anything, and Today shows what to set up.
+Multi-company workstream M4, 2026-12-22. Migration 0079. A person starts a company at `/start` ("Start Roster for your team") without anyone at Roster doing anything, and Today shows what to set up.
 
 Ale decided (question cards, 2026-12-22): sign-up is open to anyone with a Google account, with no invite code, and one email belongs to one company. Earlier (2026-12-20): setup asks who the company schedules staff for before it asks about kits or structure (docs/adr/0070).
 
