@@ -26,6 +26,7 @@ import { db, newId, nowIso, schema, type DB } from "../db/client";
 import { emitLive } from "../live/hub";
 import type { AppEnv } from "../env";
 import { visibleScribeIds } from "../clients/wall";
+import { OTHER_COMPANY_EMAIL, emailInOtherCompany } from "../company/email";
 
 
 const { scribes, providers, providerSites, siteTrainings, sites, shifts, preferenceDocuments } = schema;
@@ -99,6 +100,7 @@ export const directoryRoutes = new Hono<AppEnv>()
     const d = db(c.env.DB);
     const existing = await d.select({ id: scribes.id }).from(scribes).where(and(eq(scribes.orgId, orgId), eq(scribes.workEmail, input.workEmail.toLowerCase()))).get();
     if (existing) return c.json({ error: "duplicate_work_email" }, 409);
+    if (await emailInOtherCompany(d, orgId, input.workEmail)) return c.json({ error: "duplicate_work_email", message: OTHER_COMPANY_EMAIL }, 409);
     const { divisionIds, ...fields } = input;
     if (divisionIds && !(await ownDivisions(d, orgId, divisionIds))) return c.json({ error: "invalid_input", message: "Unknown division" }, 400);
     const id = newId("scr");
@@ -130,6 +132,7 @@ export const directoryRoutes = new Hono<AppEnv>()
     if (input.workEmail) {
       const taken = await d.select({ id: scribes.id }).from(scribes).where(and(eq(scribes.orgId, orgId), eq(scribes.workEmail, input.workEmail.toLowerCase()))).get();
       if (taken && taken.id !== id) return c.json({ error: "duplicate_work_email" }, 409);
+      if (await emailInOtherCompany(d, orgId, input.workEmail)) return c.json({ error: "duplicate_work_email", message: OTHER_COMPANY_EMAIL }, 409);
     }
     await applyScribeFields(d, orgId, current, input);
     if (moving) await replaceDivisions(d, id, divisionIds);

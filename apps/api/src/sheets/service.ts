@@ -12,6 +12,7 @@ import type { AiRunner } from "../assistant/extract";
 import { buildPreview, type ExistingRecord, type PlanItem, type PreviewResult, type SiteRef, type TabInput } from "./diff";
 import { getSpreadsheet, getTabsValues } from "./google";
 import { aiReading, readingSignature, rulesReading, verifyReading } from "./reading";
+import { emailsInOtherCompanies } from "../company/email";
 
 const { sheetSources, sheetTabReadings, sheetLinks, sheetProvenance, sites, providers, providerSites, scribes, siteTrainings } = schema;
 type SourceRow = typeof sheetSources.$inferSelect;
@@ -161,6 +162,8 @@ export async function applyPlan(env: Bindings, orgId: string, result: PreviewRes
   const takenEmails = new Set(
     scribeEmails.length ? (await d.select({ e: scribes.workEmail }).from(scribes).where(and(eq(scribes.orgId, orgId), inArray(scribes.workEmail, scribeEmails)))).map((r) => r.e) : [],
   );
+  // One email, one company (docs/adr/0067): another company's email is taken too.
+  for (const e of await emailsInOtherCompanies(d, orgId, scribeEmails)) takenEmails.add(e);
   const resolveSites = (refs: SiteRef[] | undefined) =>
     refs?.flatMap((r) => ("id" in r ? [r.id] : newSiteIds.has(r.newKey) ? [newSiteIds.get(r.newKey)!] : []));
 

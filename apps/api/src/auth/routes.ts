@@ -2,7 +2,7 @@ import { Hono, type Context } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { Google, generateState, generateCodeVerifier, decodeIdToken } from "arctic";
 import { and, eq, inArray, isNull } from "drizzle-orm";
-import { EmailLinkInput, MANAGER_ROLES, PickCompanyInput, RedeemLinkInput, isOutsideLogin, slugFromName, type AddressInfo, type CompanyChoice } from "@scribe-ops/shared";
+import { EmailLinkInput, MANAGER_ROLES, RedeemLinkInput, isOutsideLogin, slugFromName, type AddressInfo } from "@scribe-ops/shared";
 import { hit } from "../ops/rate-limit";
 import { redeemSignInLink, sendSignInLink } from "../provider-portal/service";
 import { z } from "zod";
@@ -12,13 +12,12 @@ import { bestRefusal, decideAdmission, type AdmissionRefusal } from "./admission
 import { createSession, destroySession } from "./session";
 import { recordActivity } from "../activity/record";
 import { askForGmailOnSignIn } from "../task-rules/inbox";
-import { addressOf, appUrlFor, brandOf, companyById, companyUrl, logoUrl, multiCompany, oauthState, rootUrl, slugInState, type CompanyRow } from "../company/address";
-import { createHandoff, createPick, readPick, redeemHandoff, usePick, type Identity } from "../company/handoff";
+import { addressOf, appUrlFor, brandOf, companyById, companyUrl, multiCompany, oauthState, rootUrl, slugInState, type CompanyRow } from "../company/address";
+import { createHandoff, redeemHandoff, type Identity } from "../company/handoff";
 import { createCompany, freeSlug } from "../company/service";
 
 const STATE_COOKIE = "so_oauth_state";
 const VERIFIER_COOKIE = "so_oauth_verifier";
-const PICK_COOKIE = "so_pick";
 
 /** Google's redirect address is fixed (no wildcards), so in multi-company mode it is always the root. */
 function google(c: Context<AppEnv>) {
@@ -32,7 +31,7 @@ interface VerifiedIdentity extends Identity {
 }
 
 type Admitted = { ok: true; userId: string; orgId: string };
-type AdmitResult = Admitted | { ok: false; reason: AdmissionRefusal } | { ok: "pick"; orgIds: string[] };
+type AdmitResult = Admitted | { ok: false; reason: AdmissionRefusal };
 
 /** One company's answer for this email: its decision and the rows behind it. */
 interface Entry {
@@ -43,16 +42,17 @@ interface Entry {
 }
 
 /**
- * Applies the admission rules in every company this email belongs to (docs/adr/0067).
+ * Applies the admission rules in the company this email belongs to (docs/adr/0067). An email
+ * belongs to one company only, so on the root address sign-in finds that company by the email.
  * `onlyOrgId`: signing in on a company's own address admits only that company's person.
  */
 async function admit(c: Context<AppEnv>, who: VerifiedIdentity, onlyOrgId: string | null): Promise<AdmitResult> {
   const d = db(c.env.DB);
   const email = who.email.toLowerCase();
-  // Across companies on purpose (docs/adr/0067): sign-in must find every company this email
-  // belongs to before it knows which one. Each company's rows are then judged on their own, and
-  // `onlyOrgId` keeps sign-in on a company's address to that company. anyAdmin only decides the
-  // very first company of a single-address site (FIRST_ADMIN_EMAIL).
+  // Across companies on purpose (docs/adr/0067): on the root address sign-in finds the email's
+  // company from the email itself. Its rows are then judged on their own, and `onlyOrgId` keeps
+  // sign-in on a company's address to that company. anyAdmin only decides the very first company
+  // of a single-address site (FIRST_ADMIN_EMAIL).
   const [userRows, scribeRows, anyAdmin] = await Promise.all([
     d.select().from(schema.users).where(eq(schema.users.email, email)),
     d.select().from(schema.scribes).where(and(eq(schema.scribes.workEmail, email), isNull(schema.scribes.userId))),
@@ -95,7 +95,7 @@ async function admit(c: Context<AppEnv>, who: VerifiedIdentity, onlyOrgId: strin
   }
   const ok = entries.filter((e) => e.decision.ok);
   if (!ok.length) return { ok: false, reason: bestRefusal(entries.map((e) => (e.decision.ok ? "not_invited" : e.decision.reason))) };
-  if (ok.length > 1) return { ok: "pick", orgIds: ok.map((e) => e.org.id) };
+  // One email, one company: emails are unique across Roster, so there is at most one entry.
   return { ok: true, orgId: ok[0]!.org.id, userId: await enter(c, ok[0]!, who) };
 }
 
@@ -191,48 +191,9 @@ export const authRoutes = new Hono<AppEnv>()
       googleSub: typeof claims.sub === "string" ? claims.sub : null,
     };
     const result = await admit(c, who, a.mode === "company" ? a.org.id : null);
-    if (result.ok === "pick") {
-      // One Google account, several companies: ask which one (on the root address only).
-      const pick = await createPick(c.env.DB, who);
-      setCookie(c, PICK_COOKIE, pick, cookieOpts(c, 600));
-      return c.redirect(`${await appUrlFor(c)}/pick-company`);
-    }
     // PUB1: say which Google account was tried, so a person on the wrong account can tell.
     if (!result.ok) return refused(c, result.reason, who.email);
     return finish(c, result);
-  })
-  /** Pick your company: the companies this Google account may enter (docs/adr/0067). */
-  .get("/pick", async (c) => {
-    const who = await readPick(c.env.DB, getCookie(c, PICK_COOKIE));
-    if (!who) return c.json({ error: "expired" }, 400);
-    const d = db(c.env.DB);
-    const [users, scribes] = await Promise.all([
-      d.select({ orgId: schema.users.orgId }).from(schema.users).where(eq(schema.users.email, who.email)),
-      d.select({ orgId: schema.scribes.orgId }).from(schema.scribes).where(and(eq(schema.scribes.workEmail, who.email), isNull(schema.scribes.userId))),
-    ]);
-    const choices: CompanyChoice[] = [];
-    for (const orgId of new Set([...users, ...scribes].map((r) => r.orgId))) {
-      const org = await companyById(c.env.DB, orgId);
-      if (org?.slug && org.status === "active") choices.push({ slug: org.slug, name: org.name, logoUrl: org.logoKey ? `${companyUrl(c.env, org.slug)}${logoUrl(org)}` : null });
-    }
-    choices.sort((x, y) => x.name.localeCompare(y.name));
-    return c.json({ email: who.email, companies: choices });
-  })
-  .post("/pick", async (c) => {
-    const ticket = getCookie(c, PICK_COOKIE);
-    const who = await readPick(c.env.DB, ticket);
-    if (!who || !ticket) return c.json({ error: "expired", message: "That took too long. Sign in again." }, 400);
-    const { slug } = PickCompanyInput.parse(await c.req.json());
-    const d = db(c.env.DB);
-    const org = await d.select({ id: schema.orgs.id }).from(schema.orgs).where(eq(schema.orgs.slug, slug)).get();
-    if (!org) return c.json({ error: "not_invited" }, 403);
-    const result = await admit(c, { ...who, emailVerified: true }, org.id);
-    if (result.ok !== true) return c.json({ error: result.ok === false ? result.reason : "not_invited" }, 403);
-    await usePick(c.env.DB, ticket);
-    deleteCookie(c, PICK_COOKIE, { path: "/" });
-    const res = await finish(c, result);
-    // The page navigates itself; hand it the address instead of following a redirect in fetch.
-    return c.json({ ok: true, to: res.headers.get("location") });
   })
   /** Finishes a sign-in begun on the root address: a one-time code, used on the company's own address. */
   .get("/handoff", async (c) => {
@@ -252,7 +213,6 @@ export const authRoutes = new Hono<AppEnv>()
     let onlyOrgId = a.mode === "company" ? a.org.id : null;
     if (!onlyOrgId && company) onlyOrgId = (await db(c.env.DB).select({ id: schema.orgs.id }).from(schema.orgs).where(eq(schema.orgs.slug, company)).get())?.id ?? "none";
     const result = await admit(c, { email, name: email.split("@")[0] ?? email, emailVerified: true, googleSub: null }, onlyOrgId);
-    if (result.ok === "pick") return c.json({ error: "pick_company" }, 409);
     if (!result.ok) return c.json({ error: result.reason }, 403);
     const token = await createSession(c, result.userId);
     c.executionCtx.waitUntil(logSignIn(c, result.userId));

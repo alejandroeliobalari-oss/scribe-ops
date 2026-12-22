@@ -79,7 +79,7 @@ describe("table import", () => {
       "Jo,Park,jo@x.com,,",
     ].join("\n");
     const { plan, writes } = await planImport(d, ORG, { kind: "employees", rows: parseCsv(csv), mapping: mapFor("employees", csv) }, "2026-12-17");
-    expect(plan.rows.map((r) => [r.row, r.action])).toEqual([[2, "update"], [3, "create"], [4, "problem"], [5, "create"], [6, "skip"]]);
+    expect(plan.rows.map((r) => [r.row, r.action])).toEqual([[2, "update"], [3, "create"], [4, "problem"], [5, "problem"], [6, "skip"]]);
     expect(plan.newSites).toEqual(["North Campus"]);
     expect(writes.scribeUpdates).toEqual([{ id: "scr_sam", set: { phone: "555-111-2222" } }]);
     // Nothing written on a dry run.
@@ -87,8 +87,7 @@ describe("table import", () => {
 
     await applyWrites(d, writes);
     const scribes = await d.select().from(schema.scribes).where(eq(schema.scribes.orgId, ORG));
-    // taken@x.com is another company's Scribe: work emails are unique per company (docs/adr/0067).
-    expect(scribes.map((s) => s.name).sort()).toEqual(["Jo Park", "Sam Rivera", "Taken Person"]);
+    expect(scribes.map((s) => s.name).sort()).toEqual(["Jo Park", "Sam Rivera"]);
     const jo = scribes.find((s) => s.name === "Jo Park")!;
     expect((await d.select().from(schema.siteTrainings).where(eq(schema.siteTrainings.scribeId, jo.id))).length).toBe(2);
 

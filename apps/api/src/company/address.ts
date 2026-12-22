@@ -3,7 +3,7 @@
  *
  * With ROSTER_DOMAIN set (say "rosterapp.com"), every company has its own address,
  * `<slug>.rosterapp.com`; the bare domain, `www.` and `auth.` are the shared root, where Google
- * sign-in finishes and "Pick your company" lives. Without ROSTER_DOMAIN (today's workers.dev
+ * sign-in finishes. Without ROSTER_DOMAIN (today's workers.dev
  * site, staging and local dev) there is one address for everything ("single" mode) and the
  * company comes from the session, as before.
  */

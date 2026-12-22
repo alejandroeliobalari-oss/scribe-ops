@@ -1,5 +1,5 @@
 /**
- * Company records and sign-in (docs/adr/0067): one email in several companies, sign-in on a
+ * Company records and sign-in (docs/adr/0067): one email belongs to one company, sign-in on a
  * company's own address, handoff codes, and the session-vs-address check.
  */
 import { vi } from "vitest";
@@ -8,14 +8,16 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { app } from "../index";
 import type { Bindings } from "../env";
 import { testD1 } from "../test/d1";
-import { createHandoff, createPick, redeemHandoff, HANDOFF_TTL_MS } from "./handoff";
+import { createHandoff, redeemHandoff, HANDOFF_TTL_MS } from "./handoff";
+import { OTHER_COMPANY_EMAIL, emailInOtherCompany, emailsInOtherCompanies } from "./email";
+import { db } from "../db/client";
 import { createCompany } from "./service";
 
 let t: Awaited<ReturnType<typeof testD1>>;
 let multi: Bindings;
 let single: Bindings;
 const ctx = { waitUntil: () => undefined, passThroughOnException: () => undefined, props: {} } as unknown as ExecutionContext;
-const SHARED = "pat@both.example";
+const PAT = "pat@acme.example";
 
 beforeAll(async () => {
   t = await testD1();
@@ -25,7 +27,7 @@ beforeAll(async () => {
   await run("INSERT INTO orgs (id, name, slug) VALUES ('org_a', 'Acme Care', 'acme'), ('org_b', 'Beta Staffing', 'beta')");
   await run("INSERT INTO orgs (id, name, slug, sign_in_domains) VALUES ('org_c', 'Strict Co', 'strict', '[\"strict.example\"]')");
   await run("INSERT INTO orgs (id, name, slug, status) VALUES ('org_s', 'Paused Co', 'paused', 'suspended')");
-  await run("INSERT INTO users (id, org_id, email, name, role) VALUES ('usr_a', 'org_a', ?, 'Pat at Acme', 'senior_chief'), ('usr_b', 'org_b', ?, 'Pat at Beta', 'chief_scribe')", SHARED, SHARED);
+  await run("INSERT INTO users (id, org_id, email, name, role) VALUES ('usr_a', 'org_a', ?, 'Pat at Acme', 'senior_chief'), ('usr_b', 'org_b', 'bo@beta.example', 'Bo at Beta', 'senior_chief')", PAT);
   await run("INSERT INTO users (id, org_id, email, name, role) VALUES ('usr_c', 'org_c', 'outsider@gmail.example', 'Outsider', 'chief_scribe'), ('usr_c2', 'org_c', 'in@strict.example', 'Insider', 'chief_scribe')");
   await run("INSERT INTO users (id, org_id, email, name, role) VALUES ('usr_cp', 'org_c', 'doc@clinic.example', 'Clinic person', 'provider')");
   await run("INSERT INTO users (id, org_id, email, name, role) VALUES ('usr_s', 'org_s', 'sam@paused.example', 'Sam', 'senior_chief')");
@@ -41,28 +43,41 @@ async function call(env: Bindings, host: string, method: string, path: string, o
 }
 const devLogin = (env: Bindings, host: string, email: string, company?: string) => call(env, host, "POST", "/auth/dev-login", { body: { email, ...(company ? { company } : {}) } });
 
-describe("one email in several companies", () => {
-  it("is unique per company, not across companies", async () => {
-    await expect(t.DB.prepare("INSERT INTO users (id, org_id, email, name, role) VALUES ('usr_dup', 'org_a', ?, 'Dup', 'scribe')").bind(SHARED).run()).rejects.toThrow(/UNIQUE/);
-    await t.DB.prepare("INSERT INTO scribes (id, org_id, name, work_email) VALUES ('scr_a', 'org_a', 'Lee', 'lee@both.example'), ('scr_b', 'org_b', 'Lee', 'lee@both.example')").run();
-    await expect(t.DB.prepare("INSERT INTO scribes (id, org_id, name, work_email) VALUES ('scr_a2', 'org_a', 'Lee 2', 'lee@both.example')").run()).rejects.toThrow(/UNIQUE/);
+describe("one email, one company", () => {
+  it("is unique across companies", async () => {
+    await expect(t.DB.prepare("INSERT INTO users (id, org_id, email, name, role) VALUES ('usr_dup', 'org_b', ?, 'Dup', 'chief_scribe')").bind(PAT).run()).rejects.toThrow(/UNIQUE/);
+    await t.DB.prepare("INSERT INTO scribes (id, org_id, name, work_email) VALUES ('scr_a', 'org_a', 'Lee', 'lee@acme.example')").run();
+    await expect(t.DB.prepare("INSERT INTO scribes (id, org_id, name, work_email) VALUES ('scr_b', 'org_b', 'Lee', 'lee@acme.example')").run()).rejects.toThrow(/UNIQUE/);
+  });
+
+  it("knows an email from another company without saying which", async () => {
+    const d = db(t.DB);
+    expect(await emailInOtherCompany(d, "org_b", PAT)).toBe(true);
+    expect(await emailInOtherCompany(d, "org_a", PAT)).toBe(false);
+    expect(await emailInOtherCompany(d, "org_b", "LEE@acme.example")).toBe(true);
+    expect([...(await emailsInOtherCompanies(d, "org_b", [PAT, "new@x.example", "lee@acme.example"]))].sort()).toEqual(["lee@acme.example", PAT]);
+    expect(OTHER_COMPANY_EMAIL).not.toMatch(/Acme/);
+  });
+
+  it("refuses to invite a manager whose email is in another company", async () => {
+    const bo = await devLogin(multi, "beta.roster.test", "bo@beta.example");
+    const res = await call(multi, "beta.roster.test", "POST", "/api/team/members", { token: bo.json!.token, body: { name: "Pat", email: PAT, role: "chief_scribe", divisionIds: [] } });
+    expect(res.status).toBe(409);
+    expect(res.json).toEqual({ error: "email_taken", message: OTHER_COMPANY_EMAIL });
   });
 
   it("admits only that company's person on a company's own address", async () => {
-    const a = await devLogin(multi, "acme.roster.test", SHARED);
+    const a = await devLogin(multi, "acme.roster.test", PAT);
     expect(a.status).toBe(200);
     const me = await call(multi, "acme.roster.test", "GET", "/api/me", { token: a.json!.token });
     expect(me.json?.userId).toBe("usr_a");
     expect(me.json?.company).toMatchObject({ id: "org_a", name: "Acme Care", slug: "acme", logoUrl: null });
-    const b = await devLogin(multi, "beta.roster.test", SHARED);
-    expect((await call(multi, "beta.roster.test", "GET", "/api/me", { token: b.json!.token })).json?.userId).toBe("usr_b");
+    expect((await devLogin(multi, "beta.roster.test", PAT)).json?.error).toBe("not_invited");
   });
 
-  it("asks which company when signing in on the root address", async () => {
-    expect((await devLogin(multi, "roster.test", SHARED)).json?.error).toBe("pick_company");
-    expect((await devLogin(single, "localhost:8787", SHARED)).json?.error).toBe("pick_company");
-    const picked = await devLogin(single, "localhost:8787", SHARED, "beta");
-    expect((await call(single, "localhost:8787", "GET", "/api/me", { token: picked.json!.token })).json?.userId).toBe("usr_b");
+  it("finds the person's company from their email on the root address", async () => {
+    const root = await devLogin(single, "localhost:8787", PAT);
+    expect((await call(single, "localhost:8787", "GET", "/api/me", { token: root.json!.token })).json?.userId).toBe("usr_a");
   });
 
   it("keeps out an email no company invited", async () => {
@@ -75,7 +90,7 @@ describe("one email in several companies", () => {
 
 describe("session and address", () => {
   it("refuses a session on another company's address, and on the root", async () => {
-    const a = await devLogin(multi, "acme.roster.test", SHARED);
+    const a = await devLogin(multi, "acme.roster.test", PAT);
     const wrong = await call(multi, "beta.roster.test", "GET", "/api/me", { token: a.json!.token });
     expect(wrong.status).toBe(403);
     expect(wrong.json?.error).toBe("wrong_company");
@@ -132,30 +147,6 @@ describe("handoff codes", () => {
   });
 });
 
-describe("Pick your company", () => {
-  it("lists the person's companies and hands them to the one they pick", async () => {
-    const ticket = await createPick(t.DB, { email: SHARED, name: "Pat", googleSub: null });
-    const list = await call(multi, "roster.test", "GET", "/auth/pick", { cookie: `so_pick=${ticket}` });
-    expect(list.json).toEqual({
-      email: SHARED,
-      companies: [
-        { slug: "acme", name: "Acme Care", logoUrl: null },
-        { slug: "beta", name: "Beta Staffing", logoUrl: null },
-      ],
-    });
-    const picked = await call(multi, "roster.test", "POST", "/auth/pick", { cookie: `so_pick=${ticket}`, body: { slug: "beta" } });
-    expect(picked.json?.to).toMatch(/^https:\/\/beta\.roster\.test\/auth\/handoff\?code=/);
-    const code = new URL(picked.json!.to).searchParams.get("code")!;
-    expect((await call(multi, "beta.roster.test", "GET", `/auth/handoff?code=${encodeURIComponent(code)}`)).cookie).toContain("so_session=");
-    // The ticket is spent.
-    expect((await call(multi, "roster.test", "POST", "/auth/pick", { cookie: `so_pick=${ticket}`, body: { slug: "acme" } })).status).toBe(400);
-  });
-  it("won't hand someone to a company they don't belong to", async () => {
-    const ticket = await createPick(t.DB, { email: "only@beta.example", name: "Only", googleSub: null });
-    expect((await call(multi, "roster.test", "POST", "/auth/pick", { cookie: `so_pick=${ticket}`, body: { slug: "acme" } })).status).toBe(403);
-  });
-});
-
 describe("Google's answer on the root address", () => {
   it("goes back to the company address that asked", async () => {
     const r = await call(multi, "roster.test", "GET", "/auth/google/callback?code=abc&state=acme.Xyz123");
@@ -180,5 +171,8 @@ describe("createCompany", () => {
     expect(await createCompany(t.DB, { name: "Acme again", slug: "acme", owner })).toEqual({ ok: false, reason: "taken" });
     expect(await createCompany(t.DB, { name: "Owner", slug: "owner", owner })).toEqual({ ok: false, reason: "reserved" });
     expect(await createCompany(t.DB, { name: "Bad", slug: "Bad Name", owner })).toEqual({ ok: false, reason: "characters" });
+  });
+  it("refuses a first person whose email is already in a company", async () => {
+    expect(await createCompany(t.DB, { name: "Pat's Co", slug: "pats-co", owner: { email: PAT, name: "Pat", googleSub: null } })).toEqual({ ok: false, reason: "email_taken" });
   });
 });

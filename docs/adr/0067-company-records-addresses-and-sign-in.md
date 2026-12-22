@@ -16,16 +16,21 @@ Multi-company M1, 2026-12-20. Ale chose one shared app for every company, each a
 
 `createCompany()` (`apps/api/src/company/service.ts`) is the one way a company comes to exist: sign-up (M4) calls it with the first person at the top built-in role; on a single-address site the first sign-in of `FIRST_ADMIN_EMAIL` calls it too (as a Senior Chief Scribe, as before).
 
-## One email, several companies
+## One email, one company
 
-`users` and `scribes` are unique per (`org_id`, email) instead of across Roster (`users_org_email_uq`, `scribes_org_work_email_uq`). Every "is this email taken" check (team invite, client and provider logins, new hire, directory, profile changes, imports, Sheets, assistant) now asks only the company's own records. A person in two companies has two user rows, two sessions and two cookies; nothing links them.
+**Changed 2026-12-22 (Ale's card "Can one person belong to two companies with the same email?": "No, one email per company").** M1 first shipped the other answer: `users` and `scribes` unique per (`org_id`, email), with a "Pick your company" page for an email in several companies. Migration 0077 undoes that.
+
+- `users.email` and `scribes.work_email` are unique across Roster again (`users_email_uq`, `scribes_work_email_uq`). Before it builds the indexes, 0077 counts emails already in two companies (users, Scribes, or a user in one and a Scribe in another) and stops the whole migration if it finds any, so they get sorted out by hand. Live has one company, so it finds none.
+- Every "is this email taken" check still asks the company's own records first, then `emailInOtherCompany()` / `emailsInOtherCompanies()` (`apps/api/src/company/email.ts`): team invites, Client and Provider logins, new hire, the directory, profile changes and change requests, imports, Sheets, and the assistant. The refusal says "That email already belongs to another company on Roster. Use a different email." It never names the other company.
+- `createCompany()` refuses a first person whose email is already on Roster (`email_taken`). Sign-up (M4) checks the same.
+- The trade-off: a Scribe who works for two staffing companies needs a second email for the second one.
 
 ## Addresses
 
 `ROSTER_DOMAIN` (a Worker var) turns on multi-company addresses (`apps/api/src/company/address.ts`):
 
 - `<slug>.<domain>`: a company's address. Sign-in there admits only that company's person.
-- The bare domain, `www.` and `auth.`: the shared root. Google sign-in finishes here, and "Pick your company" lives here. It has no signed-in pages.
+- The bare domain, `www.` and `auth.`: the shared root. Google sign-in finishes here. It has no signed-in pages.
 - Unset (today's workers.dev site, staging, local dev): **single-address mode**. One address for everything; the company comes from the session, exactly as before.
 
 Every signed-in request checks that the session's company is the address's company (`checkCompany` in `auth/session.ts`): otherwise `403 wrong_company`. Cookies are per address anyway; this stops a bearer token being replayed on another company's address.
@@ -35,7 +40,7 @@ Every signed-in request checks that the session's company is the address's compa
 Google allows no wildcard redirect addresses, so every Google redirect (`/auth/google/callback`, `/api/email/google/callback`) is registered once, on the root.
 
 - **Starting on a company address** (the usual case): the OAuth `state` is `<slug>.<random>`. Google answers on the root, which sends the answer straight back to `<slug>.<domain>` with the same query; that address holds the state and PKCE verifier cookies, so only it can finish. The session cookie is set there. Settings > Email and Gmail for Task rules work the same way (`bounceToCompany`).
-- **Starting on the root**: Roster finds every company that admits the email. One: a **handoff code** sends the person to that company's address. Several: a **pick ticket** (cookie on the root, 10 minutes) remembers the verified identity, `/pick-company` lists the companies, and the chosen one gets a handoff code.
+- **Starting on the root**: Roster finds the email's company (there is only one) and a **handoff code** sends the person to that company's address. Pick your company, its `/pick-company` page, `/auth/pick` and the `so_pick` ticket cookie were retired with migration 0077; `auth_handoffs` keeps its `kind` and `identity` columns, and old pick rows expire and are purged.
 
 Handoff codes (`auth_handoffs`, `company/handoff.ts`) are 32 random bytes, stored only as SHA-256, live 60 seconds, work once and only on their company's address. The used mark is set in the same UPDATE that checks it, so two tabs can't both use one code; a try on the wrong address leaves it unused. Spent codes are deleted nightly.
 

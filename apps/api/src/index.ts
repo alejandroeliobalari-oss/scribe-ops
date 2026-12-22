@@ -147,9 +147,8 @@ app.get("/auth/google/login", rateLimit(SIGN_IN));
 // Email sign-in links for Provider logins (docs/adr/0051): asking for one and using one.
 app.post("/auth/email-link", rateLimit(EMAIL_LINK));
 app.post("/auth/email-link/redeem", rateLimit(SIGN_IN));
-// Sign-in across company addresses (docs/adr/0067): handoff codes and Pick your company.
+// Sign-in across company addresses (docs/adr/0067): handoff codes.
 app.get("/auth/handoff", rateLimit(SIGN_IN));
-app.post("/auth/pick", rateLimit(SIGN_IN));
 // Provider read-only links and pulse (workstream 7): public, token in the URL.
 app.get("/api/public/*", rateLimit(BOOKING_READ));
 app.post("/api/public/*", rateLimit(BOOKING_WRITE));

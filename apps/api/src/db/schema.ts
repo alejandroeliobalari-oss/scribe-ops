@@ -52,6 +52,7 @@ export const authHandoffs = sqliteTable(
   {
     /** SHA-256 of the code; the raw code only travels in the redirect. */
     id: id(),
+    /** "pick" (Pick your company) is retired: one email belongs to one company. Old rows expire and are purged. */
     kind: text("kind", { enum: ["handoff", "pick"] }).notNull(),
     /** handoff: the user to start a session for. pick: null. */
     userId: text("user_id").references(() => users.id, { onDelete: "cascade" }),
@@ -89,7 +90,7 @@ export const users = sqliteTable(
     roleId: text("role_id").references((): AnySQLiteColumn => orgRoles.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("users_org_email_uq").on(t.orgId, t.email), index("users_email_idx").on(t.email), index("users_client_idx").on(t.clientId)],
+  (t) => [uniqueIndex("users_email_uq").on(t.email), index("users_client_idx").on(t.clientId)],
 );
 
 export const sessions = sqliteTable("sessions", {
@@ -244,7 +245,7 @@ export const scribes = sqliteTable(
     moreHours: text("more_hours", { mode: "json" }).$type<{ from: string | null; until: string | null; maxExtraHours: number | null; since: string }>(),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("scribes_org_work_email_uq").on(t.orgId, t.workEmail), index("scribes_work_email_idx").on(t.workEmail), uniqueIndex("scribes_calendar_feed_uq").on(t.calendarFeedToken)],
+  (t) => [uniqueIndex("scribes_work_email_uq").on(t.workEmail), uniqueIndex("scribes_calendar_feed_uq").on(t.calendarFeedToken)],
 );
 
 export const siteTrainings = sqliteTable(

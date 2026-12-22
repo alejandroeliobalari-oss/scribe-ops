@@ -24,6 +24,7 @@ import { emitLive } from "../live/hub";
 import { notify, SENIOR_MANAGERS } from "../notifications/notify";
 import { flagOn } from "../ops/flags";
 import type { AppEnv, Bindings, SessionUser } from "../env";
+import { OTHER_COMPANY_EMAIL, emailInOtherCompany } from "../company/email";
 
 type C = Context<AppEnv>;
 const { scribes, scribeDivisions, siteTrainings, sites, divisions, managerDivisions, users, shifts, providers, timeOffRequests: tor, scribeChangeRequests: scr } = schema;
@@ -163,6 +164,7 @@ export async function createChangeRequest(
   if (changes.workEmail) {
     const taken = await d.select({ id: scribes.id }).from(scribes).where(and(eq(scribes.orgId, user.orgId), eq(scribes.workEmail, changes.workEmail))).get();
     if (taken && taken.id !== row.id) return { ok: false, status: 409, error: "duplicate_work_email" };
+    if (await emailInOtherCompany(d, user.orgId, changes.workEmail)) return { ok: false, status: 409, error: "duplicate_work_email", message: OTHER_COMPANY_EMAIL };
   }
   const beforeSubset = Object.fromEntries(Object.keys(changes).map((k) => [k, before[k as ScribeChangeField] ?? null]));
   const id = newId("scq");
@@ -201,6 +203,7 @@ export async function decideChangeRequest(env: Bindings, user: SessionUser, id: 
     if (fields.workEmail) {
       const taken = await d.select({ id: scribes.id }).from(scribes).where(and(eq(scribes.orgId, user.orgId), eq(scribes.workEmail, fields.workEmail))).get();
       if (taken && taken.id !== row.id) return { ok: false, status: 409, error: "duplicate_work_email" };
+      if (await emailInOtherCompany(d, user.orgId, fields.workEmail)) return { ok: false, status: 409, error: "duplicate_work_email", message: OTHER_COMPANY_EMAIL };
     }
     await applyScribeFields(d, user.orgId, row, fields);
     if (siteIds) await replaceTrainings(d, user.orgId, row.id, siteIds);

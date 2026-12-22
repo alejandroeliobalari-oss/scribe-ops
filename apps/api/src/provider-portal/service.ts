@@ -30,6 +30,7 @@ import { companyUrl } from "../company/address";
 import { raiseClientConcern } from "../client-success/service";
 import { loadScribes, type LinkedProvider } from "./load";
 import { orgZone } from "../org-zone";
+import { OTHER_COMPANY_EMAIL, emailInOtherCompany } from "../company/email";
 
 const { users, providers, providerLogins, providerRequests, tasks, managerDivisions, divisions, shifts, sites, signInLinks, kudos, sessions } = schema;
 
@@ -295,6 +296,7 @@ export async function addLogin(env: Bindings, orgId: string, input: ProviderLogi
   }
   const scribe = await d.select({ id: schema.scribes.id }).from(schema.scribes).where(and(eq(schema.scribes.orgId, orgId), eq(schema.scribes.workEmail, input.email))).get();
   if (scribe) throw new PortalError("email_taken", "That email belongs to a Scribe. Use the provider's or clinic person's own email.", 409);
+  if (await emailInOtherCompany(d, orgId, input.email)) throw new PortalError("email_taken", OTHER_COMPANY_EMAIL, 409);
   const userId = taken?.id ?? newId("usr");
   const created = !taken || !!taken.removedAt;
   if (taken) await d.update(users).set({ name: input.name, removedAt: null }).where(eq(users.id, userId));
