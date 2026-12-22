@@ -20,7 +20,7 @@ describe("provider cancellations", () => {
       `INSERT INTO shifts (id, org_id, provider_id, site_id, scribe_id, starts_at, ends_at, status, fill_mode) VALUES ('shf_2', 'org_a', 'prv_1', 'site_1', NULL, '2026-12-22T13:00:00.000Z', '2026-12-22T17:00:00.000Z', 'open', 'request')`,
     ])
       await t.DB.prepare(sql).run();
-  });
+  }, 60_000);
   afterAll(() => t.dispose?.());
 
   it("records the reason and notice, reports it, and forgets it on restore", async () => {

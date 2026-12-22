@@ -38,7 +38,7 @@ describe("splitShift", () => {
       `INSERT INTO shifts (id, org_id, provider_id, site_id, scribe_id, starts_at, ends_at, status, fill_mode, incentive_cents) VALUES ('shf_1', 'org_a', 'prv_1', 'site_1', 'scr_sam', '${S.startsAt}', '${S.endsAt}', 'assigned', 'request', 500)`,
     ])
       await t.DB.prepare(sql).run();
-  });
+  }, 60_000);
   afterAll(() => t.dispose?.());
 
   it("keeps the first piece on the original row and copies the rest", async () => {

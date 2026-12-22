@@ -7,9 +7,10 @@
  * setCompanyNumbers() is for Roster staff (the owner console), not for a company's managers.
  */
 import { and, eq, isNull, like, ne, or } from "drizzle-orm";
-import type { CompanyNumbersInput } from "@scribe-ops/shared";
+import type { CompanyNumber, CompanyNumbersInput } from "@scribe-ops/shared";
 import { db, nowIso, schema } from "../db/client";
 import type { Bindings } from "../env";
+import { getMessagingSettings } from "../notifications/settings";
 import { toE164 } from "../notifications/sms";
 
 const n = schema.companyNumbers;
@@ -31,6 +32,17 @@ export async function companyNumbers(env: Bindings, orgId: string): Promise<Comp
 }
 
 export const sharedSmsNumber = (env: Bindings): string | null => toE164(env.SMS_FROM_NUMBER);
+
+/** Which numbers a company uses and whether it switched them on: for its own Settings and for the owner console. */
+export async function numberViews(env: Bindings, orgId: string): Promise<{ sms: CompanyNumber; whatsapp: CompanyNumber; own: CompanyNumbers }> {
+  const [own, messaging] = await Promise.all([companyNumbers(env, orgId), getMessagingSettings(env, orgId)]);
+  const shared = sharedSmsNumber(env);
+  return {
+    sms: { kind: own.smsNumber ? "own" : shared ? "shared" : "none", number: own.smsNumber ?? shared, on: messaging.smsOn },
+    whatsapp: { kind: own.whatsappPhoneNumberId ? "own" : env.WHATSAPP_PHONE_NUMBER_ID ? "shared" : "none", number: own.whatsappNumber, on: messaging.whatsappNumberOn },
+    own,
+  };
+}
 
 /** The number this company's texts go out from: its own, else the shared one, else none. */
 export async function smsFromNumber(env: Bindings, orgId: string): Promise<string | null> {

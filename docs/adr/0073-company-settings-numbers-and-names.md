@@ -16,7 +16,8 @@ Multi-company M6, 2026-12-22 (split in MULTI-COMPANY-BUILD-SPLIT.md). M1 gave ea
 ## Consequences
 
 - ScribeAmerica's emails now show "ScribeAmerica" at the top and bottom instead of "Roster", and texts start with it. The migration renames the first company from its placeholder "My scribe team", unless someone already renamed it. Its sender, address and sign-in rule don't change.
-- The owner console (M5) needs a form for `setCompanyNumbers`; until then numbers are set in the database.
+- Roster staff assign numbers on the company's page in the owner console (docs/adr/0071): `PUT /api/owner/companies/:id/numbers`. The change is in the staff log and in the company's own Activity Log. The number must already be on Roster's own Twilio, Telnyx or WhatsApp account; Roster doesn't check that.
+- A suspended company's WhatsApp messages aren't filed and a YES to its text offers does nothing.
 - On a site with one address and one company, pages opened without signing in show that company's logo once it has one.
 - Settings fields used to drop the first change made in a card: the unsaved-changes watcher redrew the page before React handled the same event. It now waits for the event to finish.
 - Tests: company/company-settings.test.ts (settings, and texts and WhatsApp across two companies), company/identity.test.ts, e2e/tests/company-settings.spec.ts.

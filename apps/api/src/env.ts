@@ -19,6 +19,11 @@ export interface Bindings {
    */
   ROSTER_DOMAIN?: string;
   FIRST_ADMIN_EMAIL: string;
+  /**
+   * Roster staff who may open the owner console (docs/adr/0071): emails, separated by commas.
+   * Unset = FIRST_ADMIN_EMAIL, the person who set this site up. Removing an email ends its access at once.
+   */
+  ROSTER_STAFF_EMAILS?: string;
   GOOGLE_CLIENT_ID: string;
   GOOGLE_CLIENT_SECRET: string;
   /** Base64 32-byte key that encrypts stored Google refresh tokens (secret). */
@@ -74,6 +79,8 @@ export interface SessionUser {
   clientIds?: string[] | null;
   /** Client logins (role "client", docs/adr/0036): the one Client whose metrics they see. */
   clientId?: string | null;
+  /** Roster support looking at this company, read only, under a grant (docs/adr/0071). Not a real user: userId matches no row. */
+  support?: { staffEmail: string; staffName: string; grantId: string; endsAt: string };
   /** View as (ADM5): set when a senior manager is looking as this user (they act as this user). */
   viewAsBy?: { userId: string; name: string };
   /** Cover when away (ADM6): managers whose Divisions this user covers today. */
@@ -82,5 +89,5 @@ export interface SessionUser {
 
 export type AppEnv = {
   Bindings: Bindings;
-  Variables: { user: SessionUser; activity?: import("./activity/middleware").ActivityOverride };
+  Variables: { user: SessionUser; staff: import("./owner/staff").Staff; activity?: import("./activity/middleware").ActivityOverride };
 };

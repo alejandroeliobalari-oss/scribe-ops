@@ -11,8 +11,8 @@ const sources = Object.fromEntries(
     .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"))
     .map((f) => [f, readFileSync(join(SRC, f), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "")]),
 );
-/** The site's own address, not a company's: CORS and the socket, the push key's contact, and the address rules themselves. */
-const ALLOWED = ["index.ts", "notifications/webpush.ts", "company/address.ts"];
+/** The site's own address, not a company's: CORS and the socket, the push key's contact, the address rules themselves, and the owner console (Roster's, on the shared address). */
+const ALLOWED = ["index.ts", "notifications/webpush.ts", "company/address.ts", "owner/staff.ts"];
 
 describe("company identity", () => {
   it("is the only way to a company's address: no other file builds links from env.APP_URL", () => {

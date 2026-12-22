@@ -3,6 +3,7 @@
  * (PEO6), satisfaction pulse (PRO4), read-only schedule link (PRO5) and the preference sheet
  * "Updated" badge (PRO3). Links carry a random token; only its SHA-256 is stored.
  */
+import { inActiveCompany } from "../company/active";
 import { and, asc, desc, eq, gte, lt, lte } from "drizzle-orm";
 import { pulsePeriod, type ProviderToolsView, type PublicProviderSchedule, type PublicPulse } from "@scribe-ops/shared";
 import { db, newId, nowIso, schema, type DB } from "../db/client";
@@ -65,7 +66,7 @@ export async function createShareLink(env: Bindings, orgId: string, providerId: 
 export async function publicSchedule(env: Bindings, token: string): Promise<PublicProviderSchedule | null> {
   if (!token || token.length < 20) return null;
   const d = db(env.DB);
-  const p = await d.select().from(providers).where(eq(providers.shareTokenHash, await sha256Hex(token))).get();
+  const p = await d.select().from(providers).where(and(eq(providers.shareTokenHash, await sha256Hex(token)), inActiveCompany(providers.orgId))).get();
   if (!p || !(await orgFlagOn(env, p.orgId, "provider_tools"))) return null;
   const org = await d.select({ name: schema.orgs.name }).from(schema.orgs).where(eq(schema.orgs.id, p.orgId)).get();
   const now = Date.now();
@@ -147,7 +148,7 @@ export async function runMonthlyPulse(env: Bindings, orgId: string, now = new Da
 async function pulseByToken(env: Bindings, token: string) {
   if (!token || token.length < 20) return null;
   const d = db(env.DB);
-  const row = await d.select().from(pp).where(eq(pp.tokenHash, await sha256Hex(token))).get();
+  const row = await d.select().from(pp).where(and(eq(pp.tokenHash, await sha256Hex(token)), inActiveCompany(pp.orgId))).get();
   if (!row) return null;
   const [p, org] = await Promise.all([
     d.select({ name: providers.name }).from(providers).where(eq(providers.id, row.providerId)).get(),

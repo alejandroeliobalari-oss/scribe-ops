@@ -173,10 +173,10 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   {
     id: "security",
     label: "Security",
-    description: "Idle sign-out, error alerts, backups and the activity log export.",
+    description: "Idle sign-out, error alerts, support access, backups and the activity log export.",
     perm: "settings",
     areas: ["security"],
-    terms: ["Idle sign-out", "Sign people out when idle", "Keep records for", "Error alerts", "Backups", "Export the activity log", "Your devices", "Minutes without activity", "Send alerts to", "Nightly copies to Cloudflare R2", "Signed-in devices"],
+    terms: ["Idle sign-out", "Sign people out when idle", "Keep records for", "Error alerts", "Backups", "Export the activity log", "Your devices", "Minutes without activity", "Send alerts to", "Nightly copies to Cloudflare R2", "Signed-in devices", "Support access", "Let Roster support in"],
   },
   {
     id: "danger",

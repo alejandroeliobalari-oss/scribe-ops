@@ -5,6 +5,7 @@
  *    company's own address (cookies stay per company address). Lives 60 seconds.
  *  - pick: one Google account belongs to several companies; the code (in a root-address cookie)
  *    remembers the verified identity while the person picks one. Lives 10 minutes.
+ *  - support: Roster staff opening a company under a support grant (owner/support.ts). Lives 60 seconds.
  */
 import { and, eq, isNull, lt, gt } from "drizzle-orm";
 import { db, schema } from "../db/client";

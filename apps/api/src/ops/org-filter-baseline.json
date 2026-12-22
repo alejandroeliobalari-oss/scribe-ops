@@ -37,8 +37,7 @@
     "users": 1
   },
   "attendance/providers.ts": {
-    "providerPulses": 4,
-    "providers": 1
+    "providerPulses": 3
   },
   "attendance/service.ts": {
     "attendanceRecords": 5
@@ -130,7 +129,7 @@
     "emailOutbox": 5
   },
   "email/rules.ts": {
-    "emailRuleQueue": 2
+    "emailRuleQueue": 1
   },
   "follow-up/digest.ts": {
     "notificationPrefs": 1
@@ -145,7 +144,7 @@
     "weeklyPatterns": 1
   },
   "follow-up/snoozes.ts": {
-    "snoozes": 2
+    "snoozes": 1
   },
   "follow-up/usage.ts": {
     "pageViews": 3
@@ -177,12 +176,12 @@
     "shifts": 1
   },
   "notifications/channels.ts": {
-    "notificationQueue": 4,
+    "notificationQueue": 3,
     "notifications": 1,
     "pushSubscriptions": 2
   },
   "notifications/cron.ts": {
-    "announcementReminders": 2
+    "announcementReminders": 1
   },
   "notifications/segments.ts": {
     "scribes": 4
@@ -205,8 +204,14 @@
   "ops/errors.ts": {
     "opsErrors": 1
   },
+  "ops/retention.ts": {
+    "supportSessions": 1
+  },
   "ops/usage.ts": {
     "usageDaily": 2
+  },
+  "owner/support.ts": {
+    "supportSessions": 1
   },
   "portal/extras.ts": {
     "recurringUnavailability": 1
@@ -231,7 +236,7 @@
     "shifts": 1
   },
   "routes/booking.ts": {
-    "introMeetings": 5
+    "introMeetings": 4
   },
   "routes/chat.ts": {
     "chatChannels": 2,
@@ -298,8 +303,7 @@
     "handoffNotes": 1
   },
   "routes/security.ts": {
-    "activityLog": 1,
-    "opsErrors": 1
+    "activityLog": 1
   },
   "routes/shifts.ts": {
     "sites": 1
@@ -375,7 +379,6 @@
   },
   "talent/service.ts": {
     "providerScribeRatings": 1,
-    "providers": 1,
     "scribes": 2
   },
   "task-rules/chat.ts": {

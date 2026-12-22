@@ -18,6 +18,22 @@ The email domains a company's managers and workers may sign in with. None means 
 **Shared number**:
 Roster's text or WhatsApp number used by every company without its own. Messages to it are matched to a company by the sender's phone (docs/adr/0073).
 
+**Roster staff**:
+The people who run Roster itself, listed by email in `ROSTER_STAFF_EMAILS`. Being staff gives no access to any company (docs/adr/0071).
+_Avoid_: Super admin, owner (for a person), Admin
+
+**Owner console**:
+The staff-only area at `/owner`: Companies, Sign-ups, Health and the Staff log (docs/adr/0071).
+_Avoid_: Back office, admin panel
+
+**Support access**:
+A company letting Roster staff look inside it, read-only and for a set time, from Settings > Security. The company sees everything they open (docs/adr/0071).
+_Avoid_: Impersonation, View as (that is the user type switcher)
+
+**Suspended company**, **Closed company**:
+One nobody can sign in to and whose jobs, messages and public links have stopped, with its data kept. Suspended is a pause; closed is for a company that is leaving. Staff can undo both (docs/adr/0071).
+_Avoid_: Disabled, deleted
+
 **Admin**:
 Any of the three manager roles below, when the role doesn't matter: someone who uses the admin app rather than the Scribe Portal (docs/adr/0011).
 _Avoid_: Lead, user

@@ -11,6 +11,7 @@
  *   Shifts follow a pattern edit. Everything else (Admin edits, fills and drops from Open Shifts)
  *   is left exactly as it is.
  */
+import { inActiveCompany } from "../company/active";
 import { and, eq, gt, gte, inArray, lte, sql } from "drizzle-orm";
 import {
   GENERATION_WEEKS,
@@ -242,7 +243,7 @@ export async function generateAll(d: DB, orgId?: string, now?: Date): Promise<Sy
   const patterns = await d
     .select()
     .from(schema.weeklyPatterns)
-    .where(orgId ? eq(schema.weeklyPatterns.orgId, orgId) : undefined);
+    .where(orgId ? eq(schema.weeklyPatterns.orgId, orgId) : inActiveCompany(schema.weeklyPatterns.orgId));
   const total = empty();
   const perOrg = new Map<string, { closures: ClosureLike[]; publishedThrough: string | null }>();
   const today = (now ?? new Date()).toISOString().slice(0, 10);

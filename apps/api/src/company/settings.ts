@@ -4,24 +4,21 @@ import { emailMatchesDomains, type CompanyDetailsInput, type CompanySettings } f
 import { db, nowIso, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { getGoogleConnection } from "../google/token";
-import { getMessagingSettings } from "../notifications/settings";
 import { companyById, companyUrl, logoUrl, multiCompany } from "./address";
 import { forgetIdentity } from "./identity";
-import { companyNumbers, sharedSmsNumber } from "./numbers";
+import { numberViews } from "./numbers";
 
 const o = schema.orgs;
 const logos = schema.companyLogos;
 
 export async function companySettings(env: Bindings, orgId: string): Promise<CompanySettings | null> {
-  const [org, extra, google, numbers, messaging] = await Promise.all([
+  const [org, extra, google, numbers] = await Promise.all([
     companyById(env.DB, orgId),
     db(env.DB).select({ senderName: o.noticeSenderName }).from(o).where(eq(o.id, orgId)).get(),
     getGoogleConnection(env, orgId),
-    companyNumbers(env, orgId),
-    getMessagingSettings(env, orgId),
+    numberViews(env, orgId),
   ]);
   if (!org) return null;
-  const shared = sharedSmsNumber(env);
   return {
     name: org.name,
     senderName: extra?.senderName ?? null,
@@ -29,8 +26,8 @@ export async function companySettings(env: Bindings, orgId: string): Promise<Com
     logoUrl: logoUrl(org),
     signInDomains: org.signInDomains ?? [],
     gmail: google?.email ?? null,
-    sms: { kind: numbers.smsNumber ? "own" : shared ? "shared" : "none", number: numbers.smsNumber ?? shared, on: messaging.smsOn },
-    whatsapp: { kind: numbers.whatsappPhoneNumberId ? "own" : env.WHATSAPP_PHONE_NUMBER_ID ? "shared" : "none", number: numbers.whatsappNumber, on: messaging.whatsappNumberOn },
+    sms: numbers.sms,
+    whatsapp: numbers.whatsapp,
   };
 }
 

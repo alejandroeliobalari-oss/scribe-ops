@@ -1,7 +1,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Me, Permission } from "@scribe-ops/shared";
-import { API_URL, ApiError, get } from "./api";
+import { API_URL, ApiError, get, leaveIfShut } from "./api";
 import { setOrgZone } from "./org-zone";
 
 /**
@@ -19,7 +19,11 @@ async function fetchMe(): Promise<Me> {
   const early = takeEarlyMe();
   const res = early ? await early.catch(() => undefined) : undefined;
   if (!res) return get<Me>("/api/me");
-  if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => null));
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    leaveIfShut(body);
+    throw new ApiError(res.status, body);
+  }
   return (await res.json()) as Me;
 }
 
@@ -33,8 +37,8 @@ export function useMeQuery() {
         return await fetchMe();
       } catch (e) {
         if (e instanceof ApiError && e.status === 401) return null;
-        // A session for another company's address, or a paused company (docs/adr/0067): signed out here.
-        if (e instanceof ApiError && e.status === 403 && ["wrong_company", "company_suspended"].includes((e.body as { error?: string } | null)?.error ?? "")) return null;
+        // A session for another company's address, a paused company (docs/adr/0067), or support access that ended: signed out here.
+        if (e instanceof ApiError && e.status === 403 && ["wrong_company", "company_suspended", "support_ended"].includes((e.body as { error?: string } | null)?.error ?? "")) return null;
         throw e;
       }
     },

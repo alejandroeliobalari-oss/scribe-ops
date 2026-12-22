@@ -16,10 +16,14 @@ import { addressOf, appUrlFor, brandOf, companyById, companyBySlug, companyUrl, 
 import { createHandoff, createPick, readPick, redeemHandoff, usePick, type Identity } from "../company/handoff";
 import { createCompany, freeSlug } from "../company/service";
 import { readLogo } from "../company/settings";
+import { createStaffSession, endStaffSession, isStaff, ownerUrl } from "../owner/staff";
+import { SUPPORT_COOKIE, leaveSupport, startSupport } from "../owner/support";
 
 const STATE_COOKIE = "so_oauth_state";
 const VERIFIER_COOKIE = "so_oauth_verifier";
 const PICK_COOKIE = "so_pick";
+/** What a Google sign-in on the shared address is for, when not a company: "owner" = the owner console (docs/adr/0071). */
+const FOR_COOKIE = "so_oauth_for";
 
 /** Google's redirect address is fixed (no wildcards), so in multi-company mode it is always the root. */
 function google(c: Context<AppEnv>) {
@@ -176,6 +180,8 @@ export const authRoutes = new Hono<AppEnv>()
     url.searchParams.set("prompt", "select_account");
     setCookie(c, STATE_COOKIE, state, cookieOpts(c, 600));
     setCookie(c, VERIFIER_COOKIE, verifier, cookieOpts(c, 600));
+    if (c.req.query("for") === "owner" && a.mode !== "company") setCookie(c, FOR_COOKIE, "owner", cookieOpts(c, 600));
+    else deleteCookie(c, FOR_COOKIE, { path: "/" });
     return c.redirect(url.toString());
   })
   .get("/google/callback", async (c) => {
@@ -190,6 +196,8 @@ export const authRoutes = new Hono<AppEnv>()
     const verifier = getCookie(c, VERIFIER_COOKIE);
     deleteCookie(c, STATE_COOKIE, { path: "/" });
     deleteCookie(c, VERIFIER_COOKIE, { path: "/" });
+    const signInFor = getCookie(c, FOR_COOKIE);
+    deleteCookie(c, FOR_COOKIE, { path: "/" });
     if (!code || !state || !verifier || state !== expected) return c.redirect(`${await appUrlFor(c)}/login?error=state`);
     if (a.mode === "unknown") return c.redirect("/login?error=unknown_company");
 
@@ -201,6 +209,12 @@ export const authRoutes = new Hono<AppEnv>()
       emailVerified: claims.email_verified === true,
       googleSub: typeof claims.sub === "string" ? claims.sub : null,
     };
+    if (signInFor === "owner" && a.mode !== "company") {
+      // Roster staff: the list decides, no company is involved.
+      if (!who.emailVerified || !isStaff(c.env, who.email)) return c.redirect(`${ownerUrl(c.env)}?error=not_staff&tried=${encodeURIComponent(who.email.slice(0, 200))}`);
+      await createStaffSession(c, { email: who.email, name: who.name });
+      return c.redirect(ownerUrl(c.env));
+    }
     const result = await admit(c, who, a.mode === "company" ? a.org.id : null);
     if (result.ok === "pick") {
       // One Google account, several companies: ask which one (on the root address only).
@@ -258,8 +272,13 @@ export const authRoutes = new Hono<AppEnv>()
   /** Local development only: sign in as an email without Google. Disabled unless DEV_LOGIN=1. */
   .post("/dev-login", async (c) => {
     if (c.env.DEV_LOGIN !== "1") return c.json({ error: "not_found" }, 404);
-    const { email, company } = z.object({ email: z.string().email(), company: z.string().optional() }).parse(await c.req.json());
+    const { email, company, for: signInFor } = z.object({ email: z.string().email(), company: z.string().optional(), for: z.literal("owner").optional() }).parse(await c.req.json());
     const a = await addressOf(c);
+    if (signInFor === "owner") {
+      if (a.mode === "company" || !isStaff(c.env, email)) return c.json({ error: "not_staff", message: "That email isn't on the Roster staff list." }, 403);
+      await createStaffSession(c, { email, name: email.split("@")[0] ?? email });
+      return c.json({ ok: true });
+    }
     let onlyOrgId = a.mode === "company" ? a.org.id : null;
     if (!onlyOrgId && company) onlyOrgId = (await db(c.env.DB).select({ id: schema.orgs.id }).from(schema.orgs).where(eq(schema.orgs.slug, company)).get())?.id ?? "none";
     const result = await admit(c, { email, name: email.split("@")[0] ?? email, emailVerified: true, googleSub: null }, onlyOrgId);
@@ -293,8 +312,21 @@ export const authRoutes = new Hono<AppEnv>()
     c.executionCtx.waitUntil(logSignIn(c, userId));
     return c.json({ ok: true, token });
   })
+  /** Owner console (docs/adr/0071): staff sign out of the console only. */
+  .post("/owner/logout", async (c) => {
+    await endStaffSession(c);
+    return c.json({ ok: true });
+  })
+  /** Roster support opens a company that let them in: a one-time code from the owner console. */
+  .get("/support", async (c) => c.redirect((await startSupport(c, c.req.query("code") ?? "")) ? "/" : "/login?error=support_ended"))
+  .post("/support/leave", async (c) => {
+    await leaveSupport(c);
+    return c.json({ ok: true, to: ownerUrl(c.env) });
+  })
   .post("/logout", async (c) => {
-    await destroySession(c);
+    // While looking as support, signing out ends the looking, not staff's own sign-in.
+    if (getCookie(c, SUPPORT_COOKIE)) await leaveSupport(c);
+    else await destroySession(c);
     return c.json({ ok: true });
   });
 

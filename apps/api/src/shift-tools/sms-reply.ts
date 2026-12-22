@@ -14,6 +14,7 @@ import { isYes, SMS_OFFER_HOURS, smsReplyText } from "@scribe-ops/shared";
 import { db, newId, nowIso, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { shiftLabel } from "../activity/record";
+import { inActiveCompany } from "../company/active";
 import { offerFrom, smsFromNumber } from "../company/numbers";
 import { getMessagingSettings } from "../notifications/settings";
 import { sendSms, smsConfigured, toE164 } from "../notifications/sms";
@@ -53,7 +54,7 @@ export async function handleReply(
     .select({ id: o.id, orgId: o.orgId, scribeId: o.scribeId, userId: o.userId, shiftId: o.shiftId, name: schema.users.name })
     .from(o)
     .innerJoin(schema.users, eq(schema.users.id, o.userId))
-    .where(and(eq(o.phone, phone), offerFrom(env, to), isNull(o.answeredAt), gte(o.sentAt, since)))
+    .where(and(eq(o.phone, phone), offerFrom(env, to), isNull(o.answeredAt), gte(o.sentAt, since), inActiveCompany(o.orgId)))
     .orderBy(desc(o.sentAt))
     .get();
   if (!offer) return { outcome: "no_offer", reply: smsReplyText("no_offer", null), orgId: null };

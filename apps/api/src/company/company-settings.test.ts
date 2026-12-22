@@ -183,6 +183,10 @@ describe("text replies find their company", () => {
     await recordOffer(env, { orgId: "org_a", scribeId: "scr_ab", userId: "usr_ab", shiftId: "shf_a", phone, fromNumber: "+15551110000" });
     await recordOffer(env, { orgId: "org_b", scribeId: "scr_ba", userId: "usr_ba", shiftId: "shf_b", phone, fromNumber: "+15550000000" });
     const exec = { waitUntil: () => undefined };
+    // A suspended company's offers can't be answered.
+    await run("UPDATE orgs SET status = 'suspended' WHERE id = 'org_a'");
+    expect((await handleReply(env, phone, "YES", exec, Date.now(), "+15551110000")).outcome).toBe("no_offer");
+    await run("UPDATE orgs SET status = 'active' WHERE id = 'org_a'");
     // Beta's offer is the newest; a YES to Acme's number still answers Acme's.
     expect((await handleReply(env, phone, "YES", exec, Date.now(), "+15551110000")).orgId).toBe("org_a");
     expect((await handleReply(env, phone, "YES", exec, Date.now(), "+15550000000")).orgId).toBe("org_b");
