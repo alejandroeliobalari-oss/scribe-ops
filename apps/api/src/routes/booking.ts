@@ -23,6 +23,7 @@ import { adminName, firstName, scribeValues } from "../email/context";
 import { deliver } from "../email/outbox";
 import { getEmailSettings } from "../email/settings";
 import { getSystemTemplate } from "../email/templates";
+import { companyAppUrl } from "../company/identity";
 
 const m = schema.introMeetings;
 
@@ -100,7 +101,7 @@ export async function createBookingLink(
   const token = newToken();
   const id = newId("mtg");
   await d.insert(m).values({ id, orgId, scribeId: scribe.id, status: "link_sent", bookingTokenHash: await sha256Hex(token) });
-  const bookingUrl = `${env.APP_URL}/book/${token}`;
+  const bookingUrl = `${await companyAppUrl(env, orgId)}/book/${token}`;
 
   let email: CreateBookingLinkResult["email"] = { status: "skipped", composeUrl: null, error: null };
   if (sendEmail) {

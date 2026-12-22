@@ -22,6 +22,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { BarList, CHART_MAIN, ChartCard, InfoTip, Num, tooFewPoints } from "@/features/reports/chart-kit";
 import { ApiError, get } from "@/lib/api";
+import { useMe } from "@/lib/auth";
 import { formatDate, formatDateRange } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { todayLocal } from "@/features/directory/shared";
@@ -317,6 +318,7 @@ function MonthlySummary({ d }: { d: ClientDashboard }) {
 // ---- The page -------------------------------------------------------------------------------
 
 export function ClientDashboardView({ clientId, preview }: { clientId?: string; preview?: boolean }) {
+  const companyName = useMe().company?.name ?? "Roster";
   const [preset, setPreset] = useState<ClientRangePreset>("last_3_months");
   const [custom, setCustom] = useState<{ from: string; to: string }>({ from: "", to: "" });
   const months = recentMonths(todayLocal());
@@ -396,13 +398,13 @@ export function ClientDashboardView({ clientId, preview }: { clientId?: string; 
             Scribe support report: {d.client.name}, {preset === "month" ? monthLabel(month) : formatDateRange(d.range.from, d.range.to)}
           </p>
           <p className="text-sm">
-            {formatDateRange(d.range.from, d.range.to)}, compared with {formatDateRange(d.previousRange.from, d.previousRange.to)} · generated {formatDate(d.generatedOn, "dayYear")} · prepared by ScribeAmerica
+            {formatDateRange(d.range.from, d.range.to)}, compared with {formatDateRange(d.previousRange.from, d.previousRange.to)} · generated {formatDate(d.generatedOn, "dayYear")} · prepared by {companyName}
           </p>
         </div>
       )}
 
       {q.isError && !notFound && <QueryError className="rounded-card border" message="Couldn't load the metrics." onRetry={() => q.refetch()} />}
-      {notFound && <p className="rounded-card border p-5 text-sm">This dashboard isn't available. Ask your ScribeAmerica contact to check your access.</p>}
+      {notFound && <p className="rounded-card border p-5 text-sm">This dashboard isn't available. Ask your {companyName} contact to check your access.</p>}
 
       {!d && !q.isError ? (
         <div className="space-y-4">

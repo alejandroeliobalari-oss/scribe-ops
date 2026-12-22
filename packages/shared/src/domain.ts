@@ -94,7 +94,7 @@ export type Provider = z.infer<typeof Provider>;
 
 export const ScribeInput = z.object({
   name: z.string().min(1),
-  /** @scribeamerica.com login; used only for sign-in. */
+  /** Their work Google account; used only for sign-in. */
   workEmail: z.string().email(),
   /** Where emails, reminders and booking links actually go. */
   personalEmail: z.string().email().optional(),
@@ -273,7 +273,7 @@ export const Me = z.object({
    */
   noClients: z.literal(true).optional(),
   /** Their company (docs/adr/0067): name, address and logo, shown in the app's header. */
-  company: z.object({ id, name: z.string(), slug: z.string().nullable(), logoUrl: z.string().nullable(), brandColor: z.string().nullable() }).optional(),
+  company: z.object({ id, name: z.string(), slug: z.string().nullable(), logoUrl: z.string().nullable(), brandColor: z.string().nullable(), /** The first domain of its sign-in rule, for email examples. */ emailDomain: z.string().optional() }).optional(),
 });
 export type Me = z.infer<typeof Me>;
 

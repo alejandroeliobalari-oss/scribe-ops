@@ -32,7 +32,7 @@ const roles = async () => ((await call("senior", "GET", "/roles")).json as Roles
 
 beforeAll(async () => {
   t = await testD1();
-  env = { DB: t.DB, APP_URL: "http://localhost:5173", API_URL: "http://localhost:8787", DEV_LOGIN: "0", FIRST_ADMIN_EMAIL: "", GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "", ALLOWED_EMAIL_DOMAIN: "" } as unknown as Bindings;
+  env = { DB: t.DB, APP_URL: "http://localhost:5173", API_URL: "http://localhost:8787", DEV_LOGIN: "0", FIRST_ADMIN_EMAIL: "", GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "" } as unknown as Bindings;
   const rows = [
     `INSERT INTO orgs (id, name) VALUES ('org_a', 'A')`,
     `INSERT INTO users (id, org_id, email, name, role) VALUES ('usr_am', 'org_a', 'am@x.test', 'Alex Manager', 'account_manager'), ('usr_senior', 'org_a', 's@x.test', 'Sam Senior', 'senior_chief'), ('usr_chief', 'org_a', 'c@x.test', 'Cara Chief', 'chief_scribe'), ('usr_chief2', 'org_a', 'c2@x.test', 'Dee Chief', 'chief_scribe')`,

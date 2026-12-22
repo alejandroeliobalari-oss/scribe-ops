@@ -1,5 +1,5 @@
 /**
- * The client wall (docs/adr/0035). ScribeAmerica works for several Clients (e.g. University of
+ * The client wall (docs/adr/0035). A company may work for several Clients (e.g. University of
  * Miami); each Client has Sites and Divisions, and Divisions have Scribes. Scribes of different
  * Clients never meet in Roster: they don't see each other's open shifts, directory entries,
  * chats or direct messages (Ale, 2026-12-17: the wall sits by Client; Sites and Divisions inside

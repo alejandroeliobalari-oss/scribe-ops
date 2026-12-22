@@ -53,6 +53,7 @@ import { followState, setAlerts, setFollow } from "../shift-tools/follows";
 import { requestShift } from "../shift-tools/pickup";
 import { handleReply, inboundProvider, sendReply, validTelnyxSignature, validTwilioSignature } from "../shift-tools/sms-reply";
 import { todayOf } from "../org-zone";
+import { toE164 } from "../notifications/sms";
 
 type C = Context<AppEnv>;
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -228,33 +229,36 @@ export const smsWebhook = new Hono<AppEnv>().post("/", async (c) => {
   const provider = inboundProvider(c.env);
   if (!provider) return c.text("not found", 404);
   let from: string | undefined;
+  let to: string | undefined;
   let text: string | undefined;
   if (provider === "twilio") {
     const params = Object.fromEntries(new URLSearchParams(await c.req.text())) as Record<string, string>;
     const url = `${c.env.API_URL.replace(/\/$/, "")}/webhooks/sms`;
     if (!(await validTwilioSignature(c.env.TWILIO_AUTH_TOKEN!, url, params, c.req.header("x-twilio-signature")))) return c.text("bad signature", 401);
     from = params.From;
+    to = params.To;
     text = params.Body;
   } else {
     const raw = await c.req.text();
     if (!(await validTelnyxSignature(c.env.TELNYX_PUBLIC_KEY!, raw, c.req.header("telnyx-signature-ed25519"), c.req.header("telnyx-timestamp")))) return c.text("bad signature", 401);
     const body = (() => {
       try {
-        return JSON.parse(raw) as { data?: { event_type?: string; payload?: { from?: { phone_number?: string }; text?: string } } };
+        return JSON.parse(raw) as { data?: { event_type?: string; payload?: { from?: { phone_number?: string }; to?: { phone_number?: string }[]; text?: string } } };
       } catch {
         return null;
       }
     })();
     if (body?.data?.event_type !== "message.received") return c.text("ok");
     from = body.data.payload?.from?.phone_number;
+    to = body.data.payload?.to?.[0]?.phone_number;
     text = body.data.payload?.text;
   }
   if (!from || !text) return provider === "twilio" ? twiml(c) : c.text("ok");
   // Answer at once (providers retry slow webhooks); take the Shift and text back after.
   c.executionCtx.waitUntil(
     (async () => {
-      const r = await handleReply(c.env, from, text, c.executionCtx);
-      if (r.reply && r.orgId) await sendReply(c.env, r.orgId, from, r.reply);
+      const r = await handleReply(c.env, from, text, c.executionCtx, Date.now(), to ?? null);
+      if (r.reply && r.orgId) await sendReply(c.env, r.orgId, from, r.reply, toE164(to));
     })().catch((e) => console.error("sms reply", e)),
   );
   return provider === "twilio" ? twiml(c) : c.text("ok");

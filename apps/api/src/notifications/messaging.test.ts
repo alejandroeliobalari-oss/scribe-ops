@@ -44,7 +44,7 @@ describe("sms", () => {
     expect(toE164("123")).toBeNull();
   });
   it("adds the link and opt-out line, and stays short", () => {
-    const t = smsText("New open shift", "x".repeat(500), "/open-shifts", "https://roster.example");
+    const t = smsText("Acme Care", "New open shift", "x".repeat(500), "/open-shifts", "https://roster.example");
     expect(t.length).toBeLessThanOrEqual(300);
     expect(t.endsWith("https://roster.example/open-shifts Reply STOP to opt out.")).toBe(true);
   });

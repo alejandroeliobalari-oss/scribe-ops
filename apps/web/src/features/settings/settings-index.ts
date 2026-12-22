@@ -34,9 +34,9 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   {
     id: "company",
     label: "Company",
-    description: "Your company's time zone: \"today\", reminder hours and dates across Roster follow it.",
+    description: "Your company's name, logo and time zone, who can sign in, and the numbers you text from.",
     perm: "settings",
-    terms: ["Time zone", "Company time zone", "Timezone", "Eastern", "Central", "Mountain", "Pacific", "Arizona", "Alaska", "Hawaii"],
+    terms: ["Company details", "Company name", "Notice sender name", "Sender name", "From name", "Logo", "Upload logo", "Branding", "Sign-in rule", "Allowed email domains", "Email domain", "Messaging numbers", "Phone number", "WhatsApp number", "Time zone", "Company time zone", "Timezone", "Eastern", "Central", "Mountain", "Pacific", "Arizona", "Alaska", "Hawaii"],
   },
   {
     id: "team",

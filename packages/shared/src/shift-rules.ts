@@ -10,7 +10,7 @@
  *
  * Rules are kept in versions like training steps: edit a draft, preview who it affects, publish.
  * An org with no saved rules uses DEFAULT_SHIFT_RULES, which is exactly what Roster did before
- * (provider language and gender, warn), so ScribeAmerica sees no change.
+ * (provider language and gender, warn), so existing companies see no change.
  *
  * Pure: the API loads the rows (apps/api/src/shift-rules/service.ts).
  */

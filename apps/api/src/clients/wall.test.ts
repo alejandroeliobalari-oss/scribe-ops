@@ -38,7 +38,7 @@ const ids = (xs: { id: string }[]) => xs.map((x) => x.id).sort();
 
 beforeAll(async () => {
   t = await testD1();
-  env = { DB: t.DB, APP_URL: "http://localhost:5173", API_URL: "http://localhost:8787", DEV_LOGIN: "0", FIRST_ADMIN_EMAIL: "", GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "", ALLOWED_EMAIL_DOMAIN: "" } as unknown as Bindings;
+  env = { DB: t.DB, APP_URL: "http://localhost:5173", API_URL: "http://localhost:8787", DEV_LOGIN: "0", FIRST_ADMIN_EMAIL: "", GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "" } as unknown as Bindings;
   const now = new Date().toISOString();
   const rows = [
     `INSERT INTO orgs (id, name) VALUES ('org_a', 'A')`,

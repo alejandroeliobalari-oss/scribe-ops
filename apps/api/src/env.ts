@@ -12,7 +12,6 @@ export interface Bindings {
   LIVE: DurableObjectNamespace<LiveHub>;
   APP_URL: string;
   API_URL: string;
-  ALLOWED_EMAIL_DOMAIN: string;
   /**
    * Multi-company addresses (docs/adr/0067): with this set (e.g. "rosterapp.com"), each company
    * is at `<slug>.<domain>` and the bare domain is the shared sign-in root. Unset = one address
@@ -34,7 +33,7 @@ export interface Bindings {
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
   VAPID_SUBJECT?: string;
-  /** SMS (off until Ale turns it on): Telnyx API key, or Twilio account SID + auth token, and the sending number (E.164). */
+  /** SMS (off until Ale turns it on): Telnyx API key, or Twilio account SID + auth token, and the shared sending number (E.164); a company may have its own (company/numbers.ts). */
   TELNYX_API_KEY?: string;
   TWILIO_ACCOUNT_SID?: string;
   TWILIO_AUTH_TOKEN?: string;

@@ -51,6 +51,7 @@ import { getMessagingSettings, saveMessagingSettings } from "../notifications/se
 import { smsConfigured } from "../notifications/sms";
 import { vapidFrom } from "../notifications/webpush";
 import { whatsappConfigured } from "../whatsapp/business";
+import { companyNumbers } from "../company/numbers";
 
 const cc = schema.clinicContacts;
 const nt = schema.notices;
@@ -66,11 +67,12 @@ export const messageRoutes = new Hono<AppEnv>()
   // ---- Settings ------------------------------------------------------------
   .get("/settings", requireAdmin(), async (c) => {
     const s = await getMessagingSettings(c.env, c.var.user.orgId);
+    const own = await companyNumbers(c.env, c.var.user.orgId);
     const body: MessagingSettingsView = {
       ...s,
       pushConfigured: !!vapidFrom(c.env),
-      smsConfigured: smsConfigured(c.env, s.smsProvider),
-      whatsappConfigured: whatsappConfigured(c.env),
+      smsConfigured: smsConfigured(c.env, s.smsProvider, own.smsNumber ?? c.env.SMS_FROM_NUMBER ?? null),
+      whatsappConfigured: whatsappConfigured(c.env, own),
       whatsappWebhookUrl: `${c.env.API_URL.replace(/\/$/, "")}/webhooks/whatsapp`,
     };
     return c.json(body);

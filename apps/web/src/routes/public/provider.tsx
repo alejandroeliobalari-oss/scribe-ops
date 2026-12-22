@@ -8,7 +8,7 @@ import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { CalendarDays, Star, UserRound } from "lucide-react";
 import type { PublicProviderSchedule, PublicPulse, PublicRateable } from "@scribe-ops/shared";
-import { BrandMark } from "@/components/brand";
+import { AddressMark } from "@/features/company/company";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -22,7 +22,7 @@ function Frame({ children }: { children: React.ReactNode }) {
   return (
     <div className="bg-background min-h-svh">
       <header className="bg-card flex h-16 items-center justify-center border-b px-4">
-        <BrandMark className="text-3xl" />
+        <AddressMark className="text-3xl" />
       </header>
       <main className="mx-auto w-full max-w-form p-4 md:p-8">{children}</main>
     </div>

@@ -8,7 +8,6 @@ import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Clock } from "lucide-react";
-import { BrandMark } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -93,7 +92,7 @@ export function LoginPage() {
     <main className="flex min-h-svh flex-col items-center justify-center p-6">
       <div className="w-full max-w-sm">
         {/* L1: wordmark and tagline centered together over the card (Workable, Productboard). */}
-        {company?.logoUrl ? <CompanyMark company={company} className="flex justify-center text-5xl" /> : <BrandMark className="flex justify-center text-5xl" />}
+        <CompanyMark company={company} className="flex justify-center text-5xl" />
         <p className="mt-2 text-center text-sm">Shifts, open shifts and scribes, in one place.</p>
 
         <div className="bg-card mt-8 space-y-4 rounded-sheet border p-6">

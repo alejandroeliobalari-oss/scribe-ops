@@ -35,6 +35,7 @@ import { bookTrainingShifts } from "../attendance/training";
 import { ownDivisions, ownSiteIds, replaceDivisions } from "../scribe-profiles/service";
 import { progressView, startPath, tickStep } from "../training-steps/service";
 import type { Bindings } from "../env";
+import { companyIdentity } from "../company/identity";
 
 const { scribes, users, divisions, scribeDivisions, onboardingRuns: runs } = schema;
 type Ctx = { waitUntil(p: Promise<unknown>): void };
@@ -82,7 +83,7 @@ async function saveRun(env: Bindings, row: typeof runs.$inferInsert) {
 /** The portal invite (SEC2) or, for a new hire, the welcome email with the invite in it (ONB3). */
 export async function sendPortalInvite(env: Bindings, orgId: string, s: ScribeRow, actor: Actor, welcome: boolean) {
   const to = s.personalEmail || s.workEmail;
-  const { subject, body } = portalInviteEmail(s, env.APP_URL, welcome ? { welcome: true, chiefName: actor.name } : {});
+  const { subject, body } = portalInviteEmail(s, await companyIdentity(env, orgId), welcome ? { welcome: true, chiefName: actor.name } : {});
   const res = await deliver(env, { orgId, kind: welcome ? "welcome" : "portal_invite", to, toName: s.name, subject, body, subjectId: s.id, sentBy: actor.userId });
   // Counted when it went out or is ready in Gmail: either way the manager has sent (or is sending) it.
   if (res.status === "sent" || res.status === "needs_manual") {
@@ -232,7 +233,7 @@ async function newChiefStep(env: Bindings, orgId: string, actor: Actor, key: Onb
       const names = (await d.select({ name: divisions.name }).from(divisions).where(and(eq(divisions.orgId, orgId), inArray(divisions.id, input.divisionIds))).orderBy(asc(divisions.name))).map(
         (r) => r.name,
       );
-      const { subject, body } = chiefWelcomeEmail(input, env.APP_URL, names, actor.name);
+      const { subject, body } = chiefWelcomeEmail(input, await companyIdentity(env, orgId), names, actor.name);
       const res = await deliver(env, { orgId, kind: "welcome", to: input.email, toName: input.name, subject, body, subjectId: userId, sentBy: actor.userId });
       return emailStep(key, res, input.email);
     }

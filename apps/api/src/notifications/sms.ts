@@ -20,23 +20,22 @@ export function toE164(raw: string | null | undefined): string | null {
   return null;
 }
 
-export function smsConfigured(env: Bindings, provider: SmsProvider | null): boolean {
-  if (!provider || !env.SMS_FROM_NUMBER) return false;
+/** `from` is the company's number (company/numbers.ts smsFromNumber): its own or the shared one. */
+export function smsConfigured(env: Bindings, provider: SmsProvider | null, from: string | null): boolean {
+  if (!provider || !from) return false;
   return provider === "telnyx" ? !!env.TELNYX_API_KEY : !!env.TWILIO_ACCOUNT_SID && !!env.TWILIO_AUTH_TOKEN;
 }
 
-/** One text, at most 2 segments long. */
-export function smsText(title: string, body: string | null, link: string | null, appUrl: string, ask?: string): string {
+/** One text, at most 2 segments long. It starts with the company's name: a shared number texts for several. */
+export function smsText(company: string, title: string, body: string | null, link: string | null, appUrl: string, ask?: string): string {
   const url = link ? `${appUrl.replace(/\/$/, "")}${link}` : appUrl;
-  const main = [title, body].filter(Boolean).join(": ");
+  const main = [company.slice(0, 40), title, body].filter(Boolean).join(": ");
   // ask: e.g. "Reply YES to take it." (COM6), kept whole however long the message is.
   const tail = `${ask ? ` ${ask}` : ""} ${url} Reply STOP to opt out.`;
   return main.slice(0, 300 - tail.length) + tail;
 }
 
-export async function sendSms(env: Bindings, provider: SmsProvider, to: string, text: string, fetcher: typeof fetch = fetch): Promise<SmsOutcome> {
-  const from = env.SMS_FROM_NUMBER;
-  if (!from) return { ok: false, error: "SMS_FROM_NUMBER not set" };
+export async function sendSms(env: Bindings, provider: SmsProvider, from: string, to: string, text: string, fetcher: typeof fetch = fetch): Promise<SmsOutcome> {
   try {
     if (provider === "telnyx") {
       const res = await fetcher("https://api.telnyx.com/v2/messages", {

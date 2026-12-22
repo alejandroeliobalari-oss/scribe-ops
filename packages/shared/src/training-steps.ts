@@ -4,7 +4,7 @@
  * published. Each person's progress points at the version they started on, so a published change
  * never moves anyone partway through. Pure rules and shapes shared by the API, the web app and tests.
  *
- * ScribeAmerica's path is seeded from what Roster did before: the six first-week items (same keys,
+ * The first path is seeded from what Roster did before: the six first-week items (same keys,
  * so earlier ticks still count), booking training shifts and the trainer sign-off.
  */
 import { z } from "zod";
@@ -26,7 +26,7 @@ export const STEP_KIND_LABELS: Record<StepKind, { label: string; hint: string }>
 
 export const STEP_WHO = ["worker", "manager", "trainer"] as const;
 export type StepWho = (typeof STEP_WHO)[number];
-/** Words for ScribeAmerica (WS6 makes them per company). */
+/** The medical scribe words. */
 export const STEP_WHO_LABELS: Record<StepWho, string> = { worker: "Scribe", manager: "Manager", trainer: "Trainer" };
 
 /** What Roster can tell by itself, for automatic steps. Labels finish "Roster ticks it when …". */
@@ -122,7 +122,7 @@ export function stepIdFor(title: string, taken: Iterable<string>): string {
 }
 
 // ---------------------------------------------------------------------------
-// ScribeAmerica's steps, exactly as Roster ran them before (first-week checklist, ONB4; training
+// The medical scribe steps, exactly as Roster ran them before (first-week checklist, ONB4; training
 // shifts, ONB3; trainer sign-off, PEO5).
 
 export const STARTER_SIGNOFF_ITEMS_FALLBACK = ["Charting", "Provider workflow", "EHR navigation", "Patient privacy"];

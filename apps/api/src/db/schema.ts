@@ -13,7 +13,7 @@ const id = () => text("id").primaryKey();
 const orgId = () => text("org_id").notNull().references(() => orgs.id);
 const createdAt = () => text("created_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`);
 
-/** A company using Roster (docs/adr/0067). ScribeAmerica is one company like any other. */
+/** A company using Roster (docs/adr/0067). */
 export const orgs = sqliteTable(
   "orgs",
   {
@@ -29,7 +29,7 @@ export const orgs = sqliteTable(
     status: text("status", { enum: ["active", "suspended", "closed"] }).notNull().default("active"),
     /** Who started the company (sign-up, M4); null for companies made before sign-up existed. */
     createdByUserId: text("created_by_user_id"),
-    /** R2 key of the company logo (DOCS bucket); null shows the Roster wordmark. */
+    /** Version of the company logo (company_logos, docs/adr/0073); null shows the Roster wordmark. */
     logoKey: text("logo_key"),
     /** Optional brand colour, `#rrggbb`. */
     brandColor: text("brand_color"),
@@ -37,9 +37,37 @@ export const orgs = sqliteTable(
     signInDomains: text("sign_in_domains", { mode: "json" }).$type<string[]>(),
     /** IANA time zone; "today", reminder hours and org-wide dates follow it (docs/adr/0068). */
     timezone: text("timezone").notNull().default("America/New_York"),
+    /** The name automatic emails come from (docs/adr/0073); null = the connected Gmail account's own name. */
+    noticeSenderName: text("notice_sender_name"),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("orgs_slug_uq").on(t.slug)],
+);
+
+/** The company's logo as a data URL (docs/adr/0073), kept apart from orgs because orgs is read on every request. */
+export const companyLogos = sqliteTable("company_logos", {
+  orgId: text("org_id").primaryKey().references(() => orgs.id, { onDelete: "cascade" }),
+  dataUrl: text("data_url").notNull(),
+  updatedAt: text("updated_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+});
+
+/**
+ * A company's own text and WhatsApp numbers (docs/adr/0073), assigned by Roster staff because the
+ * numbers live on Roster's provider accounts. No row, or a null, means Roster's shared number.
+ */
+export const companyNumbers = sqliteTable(
+  "company_numbers",
+  {
+    orgId: text("org_id").primaryKey().references(() => orgs.id, { onDelete: "cascade" }),
+    /** E.164. */
+    smsNumber: text("sms_number"),
+    /** Meta's id for the number, which its webhook names. */
+    whatsappPhoneNumberId: text("whatsapp_phone_number_id"),
+    /** The number people see (E.164). */
+    whatsappNumber: text("whatsapp_number"),
+    updatedAt: text("updated_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+  },
+  (t) => [uniqueIndex("company_numbers_sms_uq").on(t.smsNumber), uniqueIndex("company_numbers_wa_uq").on(t.whatsappPhoneNumberId)],
 );
 
 /**
@@ -1977,6 +2005,8 @@ export const smsOffers = sqliteTable(
     shiftId: text("shift_id").notNull().references(() => shifts.id, { onDelete: "cascade" }),
     /** E.164 number the text went to. */
     phone: text("phone").notNull(),
+    /** The number it was sent from (E.164); null = Roster's shared number. */
+    fromNumber: text("from_number"),
     sentAt: text("sent_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
     answeredAt: text("answered_at"),
     outcome: text("outcome"),
@@ -3360,7 +3390,7 @@ export const orgTunables = sqliteTable(
 
 /**
  * The company's own words: "worker.one", "worker.many", "place.one", ... and "kit" (the starter kit
- * last applied). Only changed words have a row; the rest are Roster's defaults (ScribeAmerica's).
+ * last applied). Only changed words have a row; the rest are Roster's defaults.
  */
 export const orgWords = sqliteTable(
   "org_words",
@@ -3430,7 +3460,7 @@ export const providerRequests = sqliteTable(
 
 /**
  * Roles as org data (readiness WS2, docs/adr/0065). No rows = the three built-in manager roles with
- * ScribeAmerica's grants (access.ts). A row with `builtin` overrides that role's name, description
+ * Roster's default grants (access.ts). A row with `builtin` overrides that role's name, description
  * and permissions; rows without it are custom roles. Permissions is a JSON array of Permission.
  */
 export const orgRoles = sqliteTable(

@@ -62,6 +62,9 @@ export function useOrgZone(): string {
   return useMe().orgTimezone;
 }
 
+/** "name@yourcompany.com", from the company's sign-in rule when it has one, for work email fields. */
+export const useEmailExample = (): string => `name@${useMe().company?.emailDomain ?? "yourcompany.com"}`;
+
 /** The signed-in user when inside the signed-in app, else null (sign-in page, public pages). */
 export function useMeMaybe(): Me | null {
   return useContext(MeContext);

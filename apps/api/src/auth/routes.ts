@@ -12,9 +12,10 @@ import { bestRefusal, decideAdmission, type AdmissionRefusal } from "./admission
 import { createSession, destroySession } from "./session";
 import { recordActivity } from "../activity/record";
 import { askForGmailOnSignIn } from "../task-rules/inbox";
-import { addressOf, appUrlFor, brandOf, companyById, companyUrl, logoUrl, multiCompany, oauthState, rootUrl, slugInState, type CompanyRow } from "../company/address";
+import { addressOf, appUrlFor, brandOf, companyById, companyBySlug, companyUrl, logoUrl, multiCompany, oauthState, rootUrl, slugInState, type CompanyRow } from "../company/address";
 import { createHandoff, createPick, readPick, redeemHandoff, usePick, type Identity } from "../company/handoff";
 import { createCompany, freeSlug } from "../company/service";
+import { readLogo } from "../company/settings";
 
 const STATE_COOKIE = "so_oauth_state";
 const VERIFIER_COOKIE = "so_oauth_verifier";
@@ -136,6 +137,13 @@ async function finish(c: Context<AppEnv>, a: Admitted) {
 const refused = async (c: Context<AppEnv>, reason: string, tried: string) =>
   c.redirect(`${await appUrlFor(c)}/login?error=${reason}&tried=${encodeURIComponent(tried.slice(0, 200))}`);
 
+/** One address and one company on the site: its logo shows on pages opened without signing in, once it has one. */
+async function onlyBrand(DB: D1Database) {
+  const orgs = await db(DB).select({ id: schema.orgs.id, logoKey: schema.orgs.logoKey }).from(schema.orgs).limit(2);
+  const org = orgs.length === 1 && orgs[0]!.logoKey ? await companyById(DB, orgs[0]!.id) : null;
+  return org && brandOf(org);
+}
+
 export const authRoutes = new Hono<AppEnv>()
   /** Which company this address belongs to, for the sign-in page (docs/adr/0067). Public. */
   .get("/company", async (c) => {
@@ -143,17 +151,20 @@ export const authRoutes = new Hono<AppEnv>()
     const body: AddressInfo =
       a.mode === "company"
         ? { mode: "company", company: brandOf(a.org), ...(a.org.status !== "active" ? { status: a.org.status } : {}) }
-        : { mode: a.mode, company: null };
+        : { mode: a.mode, company: a.mode === "single" ? await onlyBrand(c.env.DB) : null };
     return c.json(body);
   })
-  /** The company logo, on its own address (uploaded from Settings, M6). */
+  /**
+   * A company's logo (Settings > Company, docs/adr/0073). Public, because emails and the sign-in
+   * page show it; `c` names the company where the address doesn't.
+   */
   .get("/company/logo", async (c) => {
     const a = await addressOf(c);
-    const org = a.mode === "company" ? a.org : null;
-    if (!org?.logoKey || !c.env.DOCS) return c.json({ error: "not_found" }, 404);
-    const obj = await c.env.DOCS.get(org.logoKey);
-    if (!obj) return c.json({ error: "not_found" }, 404);
-    return new Response(obj.body, { headers: { "content-type": obj.httpMetadata?.contentType ?? "image/png", "cache-control": "public, max-age=300", "x-content-type-options": "nosniff" } });
+    const slug = c.req.query("c");
+    const org = a.mode === "company" ? a.org : slug ? await companyBySlug(c.env.DB, slug) : null;
+    const logo = org?.logoKey ? await readLogo(c.env, org.id) : null;
+    if (!logo) return c.json({ error: "not_found" }, 404);
+    return new Response(logo.bytes, { headers: { "content-type": logo.type, "cache-control": "public, max-age=86400", "x-content-type-options": "nosniff" } });
   })
   .get("/google/login", async (c) => {
     const a = await addressOf(c);
@@ -213,7 +224,7 @@ export const authRoutes = new Hono<AppEnv>()
     const choices: CompanyChoice[] = [];
     for (const orgId of new Set([...users, ...scribes].map((r) => r.orgId))) {
       const org = await companyById(c.env.DB, orgId);
-      if (org?.slug && org.status === "active") choices.push({ slug: org.slug, name: org.name, logoUrl: org.logoKey ? `${companyUrl(c.env, org.slug)}${logoUrl(org)}` : null });
+      if (org?.slug && org.status === "active") choices.push({ slug: org.slug, name: org.name, logoUrl: logoUrl(org) });
     }
     choices.sort((x, y) => x.name.localeCompare(y.name));
     return c.json({ email: who.email, companies: choices });

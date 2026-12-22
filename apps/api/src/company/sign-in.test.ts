@@ -19,7 +19,7 @@ const SHARED = "pat@both.example";
 
 beforeAll(async () => {
   t = await testD1();
-  single = { DB: t.DB, APP_URL: "http://localhost:5173", API_URL: "http://localhost:8787", DEV_LOGIN: "1", FIRST_ADMIN_EMAIL: "", GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "", ALLOWED_EMAIL_DOMAIN: "" } as unknown as Bindings;
+  single = { DB: t.DB, APP_URL: "http://localhost:5173", API_URL: "http://localhost:8787", DEV_LOGIN: "1", FIRST_ADMIN_EMAIL: "", GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "" } as unknown as Bindings;
   multi = { ...single, ROSTER_DOMAIN: "roster.test", APP_URL: "https://roster.test", API_URL: "https://roster.test" };
   const run = (sql: string, ...args: unknown[]) => t.DB.prepare(sql).bind(...args).run();
   await run("INSERT INTO orgs (id, name, slug) VALUES ('org_a', 'Acme Care', 'acme'), ('org_b', 'Beta Staffing', 'beta')");

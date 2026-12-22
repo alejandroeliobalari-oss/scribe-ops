@@ -9,7 +9,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { CalendarCheck, CalendarPlus, Download, Video } from "lucide-react";
 import type { PublicBooking } from "@scribe-ops/shared";
-import { BrandMark } from "@/components/brand";
+import { AddressMark } from "@/features/company/company";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -56,7 +56,7 @@ export function BookingPage({ token }: { token: string }) {
   return (
     <div className="bg-background min-h-svh">
       <header className="bg-card flex h-16 items-center justify-center border-b px-4">
-        <BrandMark className="text-3xl" />
+        <AddressMark className="text-3xl" />
       </header>
       <main className="mx-auto w-full max-w-form p-4 md:p-8">
         {booking.isPending && <Skeleton className="h-40" />}

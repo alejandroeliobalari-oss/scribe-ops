@@ -41,6 +41,7 @@ import { clientPickLists, clientReach } from "./load";
 import { getTunables } from "../tunables/service";
 import { orgZone } from "../org-zone";
 import { orgRowsForRun } from "../ops/org-batch";
+import { companyAppUrl } from "../company/identity";
 
 const { clients, users, clientLoginPrefs, clientCoverageAsks, clientSatisfaction, clientMonthlyEmails, clientPipeline, clientConcerns, providers, sites, tasks } = schema;
 
@@ -309,7 +310,7 @@ export async function draftMonthlyEmail(env: Bindings, orgId: string, clientId: 
   const facts = await monthlyFacts(d, orgId, clientId, month, now);
   if (!facts) return null;
   const words = await wordHighlights(env.AI as unknown as AiRunner | undefined, facts);
-  const { subject, body } = monthlyEmailText(facts, words.text, env.APP_URL || "https://roster.alejandro6032.workers.dev");
+  const { subject, body } = monthlyEmailText(facts, words.text, await companyAppUrl(env, orgId));
   if (existing) {
     await d.update(clientMonthlyEmails).set({ subject, body, byAi: words.byAi }).where(eq(clientMonthlyEmails.id, existing.id));
     return existing.id;

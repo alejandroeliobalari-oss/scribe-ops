@@ -14,6 +14,7 @@ import { loadForecast, loadReports, loadRoi, type Scope } from "../metrics/load"
 import { getReportSettings } from "../metrics/settings";
 import { firstName } from "../email/context";
 import { orgZone, orgZonesForRun } from "../org-zone";
+import { companyIdentity, type CompanyIdentity } from "../company/identity";
 
 const { users, managerDivisions, providers, shifts, sites, scribes } = schema;
 
@@ -125,9 +126,9 @@ export async function briefingFacts(env: Bindings, orgId: string, scope: Scope, 
   };
 }
 
-export function briefingText(name: string, f: Awaited<ReturnType<typeof briefingFacts>>, appUrl: string): { subject: string; body: string } {
+export function briefingText(name: string, f: Awaited<ReturnType<typeof briefingFacts>>, company: Pick<CompanyIdentity, "name" | "appUrl">): { subject: string; body: string } {
   const gaps4 = f.forecast.weeks.reduce((s, w) => s + w.expectedGaps, 0);
-  const lines = [`Good morning ${firstName(name)},`, "", `Here is your week in Roster (${f.today}).`, ""];
+  const lines = [`Good morning ${firstName(name)},`, "", `Here is your week at ${company.name} (${f.today}).`, ""];
   lines.push(`OPEN SHIFTS THIS WEEK: ${f.open.length}`);
   for (const s of f.open.slice(0, 10)) lines.push(`• ${s}`);
   if (f.open.length > 10) lines.push(`…and ${f.open.length - 10} more.`);
@@ -145,14 +146,14 @@ export function briefingText(name: string, f: Awaited<ReturnType<typeof briefing
     p.tasks && `${p.tasks} open task${p.tasks === 1 ? "" : "s"}`,
   ].filter(Boolean);
   lines.push("", "WAITING ON YOU", ...(waiting.length ? waiting.map((w) => `• ${w}`) : ["• Nothing. Nice."]));
-  lines.push("", `Open Roster: ${appUrl}`, "", "You get this every Monday. Turn it off in Settings > Reports.");
-  const subject = `Roster this week: ${f.open.length} open shift${f.open.length === 1 ? "" : "s"}, ${waiting.length ? `${waiting.length} thing${waiting.length === 1 ? "" : "s"} waiting` : "nothing waiting"}`;
+  lines.push("", `Open Roster: ${company.appUrl}`, "", "You get this every Monday. Turn it off in Settings > Reports.");
+  const subject = `${company.name} this week: ${f.open.length} open shift${f.open.length === 1 ? "" : "s"}, ${waiting.length ? `${waiting.length} thing${waiting.length === 1 ? "" : "s"} waiting` : "nothing waiting"}`;
   return { subject, body: lines.join("\n") };
 }
 
 async function sendBriefing(env: Bindings, orgId: string, m: Manager, at: Date, scope: Scope) {
   const f = await briefingFacts(env, orgId, scope, at);
-  const { subject, body } = briefingText(m.name, f, env.APP_URL.replace(/\/$/, ""));
+  const { subject, body } = briefingText(m.name, f, await companyIdentity(env, orgId));
   const res = await deliver(env, { orgId, kind: "briefing", to: m.email, toName: m.name, subject, body, dedupeKey: `briefing:${m.id}:${f.today}` });
   return res.status;
 }
@@ -172,6 +173,7 @@ export function lastMonth(today: string): { from: string; to: string; label: str
 export async function monthlyReportText(env: Bindings, orgId: string, at = new Date()) {
   const zone = await orgZone(db(env.DB), orgId);
   const range = lastMonth(dateIn(at, zone));
+  const company = await companyIdentity(env, orgId);
   const [r, roi] = await Promise.all([loadReports(env, orgId, range, "all", at), loadRoi(env, orgId, at)]);
   const total = r.divisions.reduce((s, x) => s + x.total, 0);
   const assigned = r.divisions.reduce((s, x) => s + x.assigned, 0);
@@ -182,7 +184,7 @@ export async function monthlyReportText(env: Bindings, orgId: string, at = new D
   const worst = r.providers.filter((p) => p.rate !== null && p.rate < 0.9).slice(0, 5);
   const topDay = r.callOuts.byWeekday.indexOf(Math.max(...r.callOuts.byWeekday));
   const lines = [
-    `Roster monthly report: ${range.label}`,
+    `${company.name} monthly report: ${range.label}`,
     "",
     `Coverage: ${pct(total ? assigned / total : null)} of ${total} shifts had a scribe.`,
     `Call-outs: ${r.callOuts.total}${r.callOuts.total ? ` (most on ${WEEKDAY_NAMES[topDay]}s)` : ""}.`,
@@ -194,8 +196,8 @@ export async function monthlyReportText(env: Bindings, orgId: string, at = new D
     ...r.divisions.map((x) => `• ${x.name}: ${pct(x.fillRate)} covered (${x.assigned}/${x.total}), ${x.callOuts} call-outs${x.late || x.noShows ? `, ${x.late} late, ${x.noShows} no-show${x.noShows === 1 ? "" : "s"}` : ""}, ${x.overtimeHours} h overtime`),
   ];
   if (worst.length) lines.push("", "PROVIDERS BELOW 90% COVERAGE", ...worst.map((p) => `• ${p.name}${p.division && p.division !== NO_DIVISION.name ? ` (${p.division})` : ""}: ${pct(p.rate)} (${p.assigned}/${p.total})`));
-  lines.push("", `Details: ${env.APP_URL.replace(/\/$/, "")}/metrics`);
-  return { subject: `Roster monthly report: ${range.label}`, body: lines.join("\n"), month };
+  lines.push("", `Details: ${company.appUrl}/metrics`);
+  return { subject: `${company.name} monthly report: ${range.label}`, body: lines.join("\n"), month };
 }
 
 async function sendMonthlyReport(env: Bindings, orgId: string, to: Manager[], at: Date): Promise<number> {

@@ -1,6 +1,6 @@
 /**
  * The company's words in the web app (readiness WS6, docs/adr/0066). /api/me carries them (absent
- * = Roster's defaults, ScribeAmerica's); useWords() fills in the rest and adds the forms screens
+ * = Roster's defaults); useWords() fills in the rest and adds the forms screens
  * need, so a component writes `w.Workers` instead of "Scribes".
  *
  * Start with the most visible places: the menu, page titles, role labels, the portal's name.

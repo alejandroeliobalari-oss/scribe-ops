@@ -5,7 +5,7 @@
  * matched sender, and shift ids must be ones we listed in the prompt.
  */
 import { z } from "zod";
-import { SuggestionPayload } from "@scribe-ops/shared";
+import { SuggestionPayload, emailMatchesDomains } from "@scribe-ops/shared";
 import { cleanOutput, prepareBody } from "./scrub";
 
 /** Instruction model with JSON mode on Workers AI (developers.cloudflare.com/workers-ai/features/json-mode). */
@@ -148,7 +148,7 @@ function shiftList(shifts: ShiftRef[]): string {
   return shifts.length ? shifts.map((s) => `- ${s.id}: ${s.label}`).join("\n") : "(none)";
 }
 
-export function buildPrompt(sender: Sender, email: EmailInput): { system: string; user: string } {
+export function buildPrompt(sender: Sender, email: EmailInput, workDomains: readonly string[] | null = null): { system: string; user: string } {
   const kinds = kindsFor(sender);
   const common = `You help the Admin of a team of medical scribes triage email. Read one email and propose changes as JSON.
 Rules:
@@ -180,7 +180,7 @@ Kinds:
 - create_task: they ask the Admin for something (coverage, a change, a call back, paperwork). taskTitle is an imperative line like "Find a scribe for Dr. Lin on 2027-01-12"; taskDetails optional; taskDueDate if a deadline is stated; shiftId if one listed shift is clearly meant.
 - provider_contact_update: they give a new email or phone for themselves. Set email and/or phone.
 - preference_note: they describe how they like their scribe to work (templates, charting habits, arrival time). note is a short instruction, no patient info.
-- new_scribe: they introduce a new scribe joining the team. Set newScribeName, newScribeWorkEmail (must end @scribeamerica.com, else omit the suggestion), newScribePersonalEmail, newScribeStartDate if given.
+- new_scribe: they introduce a new scribe joining the team. Set newScribeName, newScribeWorkEmail (${workDomains?.length ? `must end ${workDomains.map((d) => `@${d}`).join(" or ")}, else omit the suggestion` : "their email at the company; omit the suggestion if none is given"}), newScribePersonalEmail, newScribeStartDate if given.
 Their upcoming shifts:
 ${shiftList(sender.upcomingShifts)}${
           sender.schedule
@@ -213,7 +213,7 @@ const isoDate = /^\d{4}-\d{2}-\d{2}$/;
 const dateOrUndef = (d: string | null | undefined) => (d && isoDate.test(d) ? d : undefined);
 
 /** Maps one raw model suggestion to a validated Draft, or null when it doesn't hold up. */
-export function toDraft(raw: RawSuggestion, sender: Sender, allowedDomain: string): Draft | null {
+export function toDraft(raw: RawSuggestion, sender: Sender, workDomains: readonly string[] | null): Draft | null {
   const kinds = kindsFor(sender);
   if (!kinds.includes(raw.kind)) return null;
   const summary = cleanOutput(raw.summary, 140);
@@ -277,7 +277,7 @@ export function toDraft(raw: RawSuggestion, sender: Sender, allowedDomain: strin
     }
     case "new_scribe": {
       const workEmail = raw.newScribeWorkEmail?.trim().toLowerCase();
-      if (!raw.newScribeName || !workEmail?.endsWith(`@${allowedDomain}`)) return null;
+      if (!raw.newScribeName || !workEmail || !emailMatchesDomains(workEmail, workDomains)) return null;
       candidate = {
         kind: "new_scribe",
         scribe: {
@@ -347,9 +347,10 @@ export async function extractSuggestions(
   ai: AiRunner,
   sender: Sender,
   email: EmailInput,
-  allowedDomain: string,
+  /** The company's sign-in rule: a new Scribe's work email must use one of these. null = any. */
+  workDomains: readonly string[] | null,
 ): Promise<Draft[]> {
-  const { system, user } = buildPrompt(sender, email);
+  const { system, user } = buildPrompt(sender, email, workDomains);
   const out = await ai.run(AI_MODEL, {
     messages: [
       { role: "system", content: system },
@@ -366,7 +367,7 @@ export async function extractSuggestions(
   for (const item of parsed.data.suggestions) {
     const raw = RawSuggestion.safeParse(item);
     if (!raw.success) continue;
-    const draft = toDraft(raw.data, sender, allowedDomain);
+    const draft = toDraft(raw.data, sender, workDomains);
     if (draft && !seen.has(draft.payload.kind)) {
       seen.add(draft.payload.kind);
       drafts.push(draft);

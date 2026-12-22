@@ -21,7 +21,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/components/toast";
 import { ScribeAvatar } from "@/components/scribe-avatar";
 import { api, patch, post } from "@/lib/api";
-import { useCan, useMe } from "@/lib/auth";
+import { useCan, useEmailExample, useMe } from "@/lib/auth";
 import { LdaBadge, LdaConfirmation } from "@/features/directory/lda";
 import { Field, SiteChecklist, errorMessage, useSites } from "@/features/directory/shared";
 import { SheetProvenance } from "@/features/sheets/shared";
@@ -100,6 +100,7 @@ export function ScribeEditor({
   onDone: () => void;
 }) {
   const me = useMe();
+  const emailExample = useEmailExample();
   const canEditScribe = useCanEditScribe();
   const canEdit = canEditScribe(scribe.divisionIds);
   const requestMode = !canEdit;
@@ -226,7 +227,7 @@ export function ScribeEditor({
             <Input id="s-name" required autoComplete="off" value={form.name} onChange={(e) => set("name", e.target.value)} />
           </Field>
           <Field label="Work email (sign-in)" htmlFor="s-work">
-            <Input id="s-work" type="email" required placeholder="name@scribeamerica.com" value={form.workEmail} onChange={(e) => set("workEmail", e.target.value)} />
+            <Input id="s-work" type="email" required placeholder={emailExample} value={form.workEmail} onChange={(e) => set("workEmail", e.target.value)} />
           </Field>
           <Field label="Personal email" htmlFor="s-personal">
             <Input id="s-personal" type="email" aria-describedby="s-personal-hint" value={form.personalEmail} onChange={(e) => set("personalEmail", e.target.value)} />
@@ -470,6 +471,7 @@ export function AddScribeDialog({
 }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const emailExample = useEmailExample();
   const toast = useToast();
   const canEdit = useCan("edit_directory");
   useEffect(() => {
@@ -504,7 +506,7 @@ export function AddScribeDialog({
             <Input id="new-name" autoFocus autoComplete="off" required value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
           <Field label="Work email (sign-in)" htmlFor="new-email">
-            <Input id="new-email" type="email" required placeholder="name@scribeamerica.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <Input id="new-email" type="email" required placeholder={emailExample} value={email} onChange={(e) => setEmail(e.target.value)} />
           </Field>
           {dupes.length > 0 && (
             <div role="status" className="grid gap-inner">

@@ -14,6 +14,7 @@ import { loadGapRows, toTarget } from "./board";
 import { loadRanker } from "./facts";
 import { getCoverageSettings } from "./settings";
 import { orgZone, orgZonesForRun } from "../org-zone";
+import { companyAppUrl } from "../company/identity";
 
 /** Local hour in the org's time zone. */
 const hourIn = (at: Date, timeZone: string) => Number(dateFormat("en-US", { timeZone, hour: "numeric", hourCycle: "h23" }).format(at));
@@ -50,7 +51,7 @@ export async function sendDigest(env: Bindings, orgId: string, days: number, at 
     .from(schema.scribes)
     .where(and(eq(schema.scribes.orgId, orgId), eq(schema.scribes.active, true), isNotNull(schema.scribes.personalEmail)));
   const from = await adminName(env, orgId);
-  const appUrl = env.APP_URL.replace(/\/$/, "");
+  const appUrl = await companyAppUrl(env, orgId);
   let sent = 0;
   for (const p of people) {
     const list = forScribe.get(p.id);
