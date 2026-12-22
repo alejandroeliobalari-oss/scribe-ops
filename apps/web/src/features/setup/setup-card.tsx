@@ -119,17 +119,15 @@ export function SetupCard() {
   return (
     <Card id="setup" ref={card} role="region" aria-labelledby="setup-title" className="scroll-mt-20">
       <CardHeader>
-        <div className="flex flex-wrap items-start justify-between gap-stack">
-          <div className="min-w-0 flex-1 basis-64 space-y-1">
-            <CardTitle>
-              <h2 id="setup-title">Set up your company</h2>
-            </CardTitle>
-            <CardDescription>Do these in any order. Your progress is saved, so you can stop and come back.</CardDescription>
-          </div>
+        <div className="flex items-center justify-between gap-stack">
+          <CardTitle>
+            <h2 id="setup-title">Set up your company</h2>
+          </CardTitle>
           <Button variant="ghost" size="sm" loading={finish.isPending} onClick={() => close()}>
             Skip the rest
           </Button>
         </div>
+        <CardDescription>Do these in any order. Your progress is saved, so you can stop and come back.</CardDescription>
         <Progress value={v.done} max={v.total} label={setupProgressText(v)} className="mt-2" />
       </CardHeader>
       <CardContent className="px-0 pb-0">

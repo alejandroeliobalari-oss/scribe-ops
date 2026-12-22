@@ -12,6 +12,10 @@ _Avoid_: Tenant, workspace, account (in the app's words)
 The part before the Roster domain that names a company, such as `scribeamerica`. Sign-in on it admits only that company's people. The bare domain is the shared root, where "Pick your company" lives (docs/adr/0067).
 _Avoid_: Subdomain, slug (in the app's words)
 
+**Setup**:
+The checklist a company that signed up sees on Today until it's finished or put away: details, who it schedules for, a starter kit, structure, sites, people, managers and email. Steps tick themselves from the company's own data (docs/adr/0072).
+_Avoid_: Onboarding (that's a new scribe's first weeks), wizard
+
 **Admin**:
 Any of the three manager roles below, when the role doesn't matter: someone who uses the admin app rather than the Scribe Portal (docs/adr/0011).
 _Avoid_: Lead, user
