@@ -52,6 +52,8 @@ test("Publishing runs a pre-publish check and tells the scribe only what changed
   await page.goto("/");
   await page.getByRole("button", { name: "Publish…" }).click();
   const dialog = page.getByRole("dialog", { name: "Publish the schedule" });
+  // The dialog suggests the end of this month, which can come before `day`.
+  await dialog.getByLabel("Publish through").fill(day);
   await expect(dialog.getByRole("heading", { name: "Pre-publish check" })).toBeVisible();
   await expect(dialog.getByText(/Double bookings: [1-9]/)).toBeVisible();
   await dialog.getByText("Show each one").click();

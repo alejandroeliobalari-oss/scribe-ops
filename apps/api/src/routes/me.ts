@@ -29,6 +29,7 @@ export const meRoutes = new Hono<AppEnv>().get("/", requireSignedIn(), async (c)
     ...(u.viewAsBy ? { viewAsBy: u.viewAsBy } : {}),
     // User type switcher: local and staging only, for the senior roles (or whoever is acting as someone).
     ...(userSwitcherOn(c.env) && (u.viewAsBy || allowed(u, "view_as")) ? { userSwitcher: true } : {}),
+    ...(u.support ? { support: { staffName: u.support.staffName, endsAt: u.support.endsAt } } : {}),
     ...(u.coveringFor?.length ? { coveringFor: u.coveringFor } : {}),
   };
   // The company's words (docs/adr/0066); absent when they are Roster's defaults.

@@ -34,7 +34,7 @@ export type Admission =
   | { ok: true; action: "existing" | "bootstrap_admin" | "link_scribe" }
   | { ok: false; reason: AdmissionRefusal };
 
-export type AdmissionRefusal = "unverified" | "not_invited" | "wrong_domain" | "suspended";
+export type AdmissionRefusal = "unverified" | "not_invited" | "wrong_domain" | "suspended" | "closed";
 
 export function decideAdmission(i: AdmissionInput): Admission {
   const email = i.email.toLowerCase();
@@ -48,13 +48,13 @@ export function decideAdmission(i: AdmissionInput): Admission {
   } else if (i.invitedScribe) {
     action = "link_scribe";
   } else return { ok: false, reason: "not_invited" };
-  if (i.companyStatus && i.companyStatus !== "active") return { ok: false, reason: "suspended" };
+  if (i.companyStatus && i.companyStatus !== "active") return { ok: false, reason: i.companyStatus };
   if (!(action === "existing" && i.outsideLogin) && !emailMatchesDomains(email, i.signInDomains)) return { ok: false, reason: "wrong_domain" };
   return { ok: true, action };
 }
 
-/** When no company admits an email, the most useful reason to show: suspended, then wrong domain, then not invited. */
+/** When no company admits an email, the most useful reason to show: suspended, closed, then wrong domain, then not invited. */
 export function bestRefusal(reasons: readonly AdmissionRefusal[]): AdmissionRefusal {
-  for (const r of ["unverified", "suspended", "wrong_domain"] as const) if (reasons.includes(r)) return r;
+  for (const r of ["unverified", "suspended", "closed", "wrong_domain"] as const) if (reasons.includes(r)) return r;
   return "not_invited";
 }

@@ -2,6 +2,7 @@
  * Daily calendar job (GENERATOR_CRON): runs the Shift generator, then reminds managers about
  * regular schedules that end soon (SCH15). Owned by workstream 3: Calendar and scheduling.
  */
+import { inActiveCompany } from "../company/active";
 import { and, eq, gte, inArray, isNotNull, isNull, lte, or } from "drizzle-orm";
 import { DEFAULT_TIMEZONE, PATTERN_EXPIRY_NOTICE_DAYS, addDays, describeRepeat, shortDay } from "@scribe-ops/shared";
 import { db, schema, type DB } from "../db/client";
@@ -48,7 +49,7 @@ export async function tellScribesProviderEnding(env: Bindings, now = new Date())
     .select({ orgId: pr.orgId, providerId: pr.id, provider: pr.name, endDate: pr.endDate, scribeId: p.scribeId, validUntil: p.validUntil })
     .from(pr)
     .innerJoin(p, eq(p.providerId, pr.id))
-    .where(and(gte(pr.endDate, from), lte(pr.endDate, to), isNotNull(p.scribeId), or(isNull(p.validUntil), gte(p.validUntil, from))));
+    .where(and(inActiveCompany(pr.orgId), gte(pr.endDate, from), lte(pr.endDate, to), isNotNull(p.scribeId), or(isNull(p.validUntil), gte(p.validUntil, from))));
   const byProvider = new Map<string, { orgId: string; provider: string; endDate: string; scribeIds: Set<string> }>();
   for (const r of rows) {
     const today = todayOf(r.orgId);
@@ -97,7 +98,7 @@ export async function remindEndingPatterns(env: Bindings, now = new Date()): Pro
     .from(p)
     .innerJoin(schema.providers, eq(schema.providers.id, p.providerId))
     .innerJoin(schema.sites, eq(schema.sites.id, p.siteId))
-    .where(and(gte(p.validUntil, from), lte(p.validUntil, to)));
+    .where(and(inActiveCompany(p.orgId), gte(p.validUntil, from), lte(p.validUntil, to)));
   let sent = 0;
   for (const row of ending) {
     const today = todayOf(row.orgId);

@@ -5,7 +5,7 @@
  * - D1 rows read and written, Worker requests: read hourly from Cloudflare's GraphQL Analytics
  *   API for the whole account, only when CLOUDFLARE_API_TOKEN (Account Analytics: Read) and
  *   CLOUDFLARE_ACCOUNT_ID are set. Without them those rows show "not connected".
- * At 80% of a cap, senior roles get one notification a day.
+ * At 80% of a cap there is one notification a day (runLimitsWatch says who gets it).
  */
 import { and, eq, sql } from "drizzle-orm";
 import { USAGE_LIMITS, USAGE_METRICS, USAGE_WARN_AT, type UsageMetric, type UsageView } from "@scribe-ops/shared";
@@ -14,6 +14,7 @@ import type { Bindings } from "../env";
 import { notify } from "../notifications/notify";
 import { errorMessage } from "./errors";
 import { orgRowsForRun } from "./org-batch";
+import { alertStaff } from "../owner/alerts";
 
 export const utcDay = (d = new Date()) => d.toISOString().slice(0, 10);
 const ACCOUNT = "";
@@ -114,24 +115,30 @@ export async function usageView(env: Bindings, orgId: string, now = new Date()):
   };
 }
 
-/** Hourly: refresh Cloudflare numbers, then warn about anything at 80% or more (once per metric per day). */
+/**
+ * Hourly: refresh Cloudflare numbers, then warn about anything at 80% or more (once per metric per
+ * day). Gmail's limit is each company's own; Cloudflare's are the whole site's, so those go to
+ * Roster staff (docs/adr/0071), or to every company when no staff member has a login.
+ */
 export async function runLimitsWatch(env: Bindings, now = new Date()): Promise<void> {
   const orgs = await orgRowsForRun(env, "limits-watch");
-  const watching = orgs.map((o) => o.id);
   await refreshCloudflareUsage(env, now);
-  for (const orgId of watching) {
+  const toldStaff = new Map<string, boolean>();
+  for (const { id: orgId } of orgs) {
     const view = await usageView(env, orgId, now);
     for (const m of view.metrics.filter((x) => x.warn)) {
       const pct = Math.round((m.share ?? 0) * 100);
-      await notify(env, {
-        orgId,
-        to: { roles: ["account_manager", "senior_chief"] },
-        kind: "usage_warning",
+      const alert = {
+        kind: "usage_warning" as const,
         title: `${m.label}: ${pct}% of today's free limit`,
         body: `${m.value?.toLocaleString("en-US")} of ${m.limit.toLocaleString("en-US")} so far today (resets at midnight UTC). Past the limit, ${m.metric === "gmail_sends" ? "Gmail stops sending until tomorrow" : "Roster stops working until the reset"}.`,
-        link: "/system#limits",
         dedupeKey: `usage:${m.metric}:${view.day}`,
-      });
+      };
+      if (m.metric !== "gmail_sends") {
+        if (!toldStaff.has(m.metric)) toldStaff.set(m.metric, await alertStaff(env, alert));
+        if (toldStaff.get(m.metric)) continue;
+      }
+      await notify(env, { orgId, to: { roles: ["account_manager", "senior_chief"] }, ...alert, link: "/system#limits" });
     }
   }
 }

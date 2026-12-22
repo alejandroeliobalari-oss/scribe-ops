@@ -6,6 +6,7 @@
  *
  *   GET /api/feeds/scribe/:token.ics
  */
+import { inActiveCompany } from "../company/active";
 import { Hono } from "hono";
 import { and, eq, gte, lte } from "drizzle-orm";
 import { db, schema } from "../db/client";
@@ -83,7 +84,7 @@ export const feedRoutes = new Hono<AppEnv>().get("/scribe/:file", async (c) => {
   const token = c.req.param("file").replace(/\.ics$/, "");
   if (token.length < 20) return c.text("Not found", 404);
   const d = db(c.env.DB);
-  const scribe = await d.select({ id: scribes.id, orgId: scribes.orgId, name: scribes.name }).from(scribes).where(eq(scribes.calendarFeedToken, token)).get();
+  const scribe = await d.select({ id: scribes.id, orgId: scribes.orgId, name: scribes.name }).from(scribes).where(and(eq(scribes.calendarFeedToken, token), inActiveCompany(scribes.orgId))).get();
   if (!scribe) return c.text("Not found", 404);
   const from = new Date(Date.now() - FEED_PAST_DAYS * DAY_MS).toISOString();
   const to = new Date(Date.now() + FEED_FUTURE_DAYS * DAY_MS).toISOString();

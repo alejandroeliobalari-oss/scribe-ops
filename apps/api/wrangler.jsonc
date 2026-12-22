@@ -24,6 +24,8 @@
     // Multi-company addresses (docs/adr/0067): set to the Roster domain (e.g. "rosterapp.com") once it
     // routes *.<domain> to this Worker. Unset = one address for everything, as today.
     "ROSTER_DOMAIN": "",
+    // Roster staff, who can open the owner console at /owner (docs/adr/0071): emails with commas between.
+    // On the live site it's a secret, ROSTER_STAFF_EMAILS. Unset = FIRST_ADMIN_EMAIL only.
     "GOOGLE_CLIENT_ID": "",
     // User type switcher (docs/adr/0021): act as any user type without signing out. Local and
     // staging only; the live site never sets it, so there the switcher doesn't exist at all.

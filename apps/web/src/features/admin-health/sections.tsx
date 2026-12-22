@@ -15,7 +15,9 @@ import {
   type HandoverPart,
   type HandoverPreview,
   type DataHealthCheck,
+  type JobRunView,
   type SettingsChangeView,
+  type UsageView,
 } from "@scribe-ops/shared";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { SectionHeader } from "@/components/placeholder-page";
@@ -180,24 +182,7 @@ export function JobsSection() {
           <EmptyState icon={Clock} title="No runs recorded yet">Jobs record a run each time they finish. The first ones show up within 5 minutes of a deploy.</EmptyState>
         </Card>
       ) : (
-        <Card className="gap-0 py-0">
-          <ul className="divide-y">
-            {q.data!.map((j) => (
-              <li key={j.job} className="flex items-start gap-stack px-4 py-row">
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium">{j.label}</span>
-                  <span className="text-muted-foreground block text-xs">
-                    {every(j.everyMinutes)} · last ran {ago(j.lastFinishedAt)}
-                    {j.lastDurationMs != null && ` · took ${j.lastDurationMs < 1000 ? `${j.lastDurationMs} ms` : `${(j.lastDurationMs / 1000).toFixed(1)} s`}`}
-                    {j.orgsTotal != null && j.orgsTotal > 1 && ` · ${j.lastOrgCount === j.orgsTotal ? `all ${j.orgsTotal} companies` : `${j.lastOrgCount} of ${j.orgsTotal} companies, the rest take turns`}`}
-                  </span>
-                  {!j.lastOk && j.lastError && <span className="text-destructive block text-xs break-words">{j.lastError}</span>}
-                </span>
-                {j.overdue ? <Badge variant="destructive">Missed</Badge> : !j.lastOk ? <Badge variant="warning">Failed</Badge> : <Badge variant="success">OK</Badge>}
-              </li>
-            ))}
-          </ul>
-        </Card>
+        <JobsList jobs={q.data!} />
       )}
     </section>
   );
@@ -217,46 +202,77 @@ export function LimitsSection() {
       ) : q.isError ? (
         <QueryError onRetry={() => q.refetch()} />
       ) : (
-        <>
-          <Card className="gap-0 py-0">
-            <ul className="divide-y">
-              {q.data!.metrics.map((m) => {
-                const pct = m.share === null ? null : Math.min(100, Math.round(m.share * 100));
-                return (
-                  <li key={m.metric} className="space-y-1.5 px-4 py-row">
-                    <div className="flex items-baseline justify-between gap-stack text-sm">
-                      <span className="font-medium">{m.label}</span>
-                      <span className={m.warn ? "text-destructive font-medium tabular-nums" : "text-muted-foreground tabular-nums"}>
-                        {m.value === null ? "Not connected" : `${n(m.value)} of ${n(m.limit)}`}
-                      </span>
-                    </div>
-                    {pct !== null && (
-                      <div
-                        role="meter"
-                        aria-label={`${m.label}: ${pct}% of today's limit`}
-                        aria-valuenow={pct}
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        className="bg-muted h-1.5 overflow-hidden rounded-pill"
-                      >
-                        <div className={m.warn ? "bg-destructive h-full" : pct >= USAGE_WARN_AT * 100 * 0.75 ? "bg-warning h-full" : "bg-primary h-full"} style={{ width: `${pct}%` }} />
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </Card>
-          {!q.data!.cloudflareConnected && (
-            <p className="text-sm">
-              Database and Worker numbers come from Cloudflare. To turn them on, create a Cloudflare API token with <strong>Account Analytics: Read</strong> and set it as
-              the secret <code>CLOUDFLARE_API_TOKEN</code>, with your account id as <code>CLOUDFLARE_ACCOUNT_ID</code>. Gmail sends are counted by Roster already.
-            </p>
-          )}
-          {q.data!.lastCloudflareError && <p className="text-destructive text-sm">{q.data!.lastCloudflareError}</p>}
-        </>
+        <LimitsList usage={q.data!} />
       )}
     </section>
+  );
+}
+
+/** The jobs as rows. Also the owner console's Health page (docs/adr/0071). */
+export function JobsList({ jobs }: { jobs: JobRunView[] }) {
+  return (
+    <Card className="gap-0 py-0">
+      <ul className="divide-y">
+        {jobs.map((j) => (
+          <li key={j.job} className="flex items-start gap-stack px-4 py-row">
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-medium">{j.label}</span>
+              <span className="text-muted-foreground block text-xs">
+                {every(j.everyMinutes)} · last ran {ago(j.lastFinishedAt)}
+                {j.lastDurationMs != null && ` · took ${j.lastDurationMs < 1000 ? `${j.lastDurationMs} ms` : `${(j.lastDurationMs / 1000).toFixed(1)} s`}`}
+                {j.orgsTotal != null && j.orgsTotal > 1 && ` · ${j.lastOrgCount === j.orgsTotal ? `all ${j.orgsTotal} companies` : `${j.lastOrgCount} of ${j.orgsTotal} companies, the rest take turns`}`}
+              </span>
+              {!j.lastOk && j.lastError && <span className="text-destructive block text-xs break-words">{j.lastError}</span>}
+            </span>
+            {j.overdue ? <Badge variant="destructive">Missed</Badge> : !j.lastOk ? <Badge variant="warning">Failed</Badge> : <Badge variant="success">OK</Badge>}
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+/** Daily limits as meters. Also the owner console's Health page. */
+export function LimitsList({ usage }: { usage: UsageView }) {
+  return (
+    <>
+      <Card className="gap-0 py-0">
+        <ul className="divide-y">
+          {usage.metrics.map((m) => {
+            const pct = m.share === null ? null : Math.min(100, Math.round(m.share * 100));
+            return (
+              <li key={m.metric} className="space-y-1.5 px-4 py-row">
+                <div className="flex items-baseline justify-between gap-stack text-sm">
+                  <span className="font-medium">{m.label}</span>
+                  <span className={m.warn ? "text-destructive font-medium tabular-nums" : "text-muted-foreground tabular-nums"}>
+                    {m.value === null ? "Not connected" : `${n(m.value)} of ${n(m.limit)}`}
+                  </span>
+                </div>
+                {pct !== null && (
+                  <div
+                    role="meter"
+                    aria-label={`${m.label}: ${pct}% of today's limit`}
+                    aria-valuenow={pct}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    className="bg-muted h-1.5 overflow-hidden rounded-pill"
+                  >
+                    <div className={m.warn ? "bg-destructive h-full" : pct >= USAGE_WARN_AT * 100 * 0.75 ? "bg-warning h-full" : "bg-primary h-full"} style={{ width: `${pct}%` }} />
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </Card>
+      {!usage.cloudflareConnected && (
+        <p className="text-sm">
+          Database and Worker numbers come from Cloudflare. To turn them on, create a Cloudflare API token with <strong>Account Analytics: Read</strong> and set it as
+          the secret <code>CLOUDFLARE_API_TOKEN</code>, with your account id as <code>CLOUDFLARE_ACCOUNT_ID</code>. Gmail sends are counted by Roster already.
+        </p>
+      )}
+      {usage.lastCloudflareError && <p className="text-destructive text-sm">{usage.lastCloudflareError}</p>}
+    </>
   );
 }
 

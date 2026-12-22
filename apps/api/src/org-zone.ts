@@ -37,9 +37,9 @@ export async function orgZone(d: DB, orgId: string, now = Date.now()): Promise<s
   return tz;
 }
 
-/** Every company with its zone, for jobs that loop companies. */
+/** Every active company with its zone, for jobs that loop companies (suspended and closed ones are skipped, docs/adr/0071). */
 export async function orgsWithZones(d: DB): Promise<{ id: string; tz: string }[]> {
-  const rows = await d.select({ id: schema.orgs.id, tz: schema.orgs.timezone }).from(schema.orgs).all();
+  const rows = await d.select({ id: schema.orgs.id, tz: schema.orgs.timezone }).from(schema.orgs).where(eq(schema.orgs.status, "active")).all();
   const cache = cacheOf(d);
   const now = Date.now();
   return rows.map((r) => {

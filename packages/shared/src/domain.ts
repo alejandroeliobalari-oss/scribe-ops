@@ -242,6 +242,8 @@ export const Me = z.object({
   idleTimeoutMinutes: z.number().nullable(),
   /** View as (ADM5): the senior manager acting as this user in Roster. Absent normally. */
   viewAsBy: z.object({ userId: id, name: z.string() }).optional(),
+  /** Set while Roster support is looking at this company, read only (docs/adr/0071). */
+  support: z.object({ staffName: z.string(), endsAt: z.string() }).optional(),
   /** User type switcher (docs/adr/0021): true where it exists (local and staging) and this person may use it. */
   userSwitcher: z.boolean().optional(),
   /** Cover when away (ADM6): managers this user is covering for today. */
