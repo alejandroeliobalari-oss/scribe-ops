@@ -6,9 +6,10 @@
  */
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, max, ne, sql } from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
-import { ACTIVE_WORKER_DAYS, MANAGER_ROLES, type CompanyStatus, type OwnerCompanyDetail, type OwnerCompanyRow, type OwnerErrorView, type OwnerHealth, type OwnerSignUp } from "@scribe-ops/shared";
+import { ACTIVE_WORKER_DAYS, MANAGER_ROLES, type CompanyNumbersInput, type CompanyStatus, type OwnerCompanyDetail, type OwnerCompanyRow, type OwnerErrorView, type OwnerHealth, type OwnerSignUp } from "@scribe-ops/shared";
 import { recordActivity } from "../activity/record";
 import { companyUrl, multiCompany } from "../company/address";
+import { companyNumbers, numberViews, setCompanyNumbers, type SetNumbersResult } from "../company/numbers";
 import { db, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { emitLive } from "../live/hub";
@@ -74,7 +75,7 @@ export async function ownerCompany(env: Bindings, orgId: string, now = new Date(
   const [row] = await ownerCompanies(env, orgId, now);
   if (!row) return null;
   const since = new Date(now.getTime() - ACTIVE_WORKER_DAYS * 86_400_000).toISOString();
-  const [org, contacts, label, counts, usage, jobs, errors, starters, grant, log] = await Promise.all([
+  const [org, contacts, label, counts, usage, jobs, errors, starters, grant, log, numbers] = await Promise.all([
     d.select({ timezone: orgs.timezone, signInDomains: orgs.signInDomains }).from(orgs).where(eq(orgs.id, orgId)).get(),
     d
       .select({ name: users.name, email: users.email, role: users.role, roleId: users.roleId })
@@ -99,6 +100,7 @@ export async function ownerCompany(env: Bindings, orgId: string, now = new Date(
     starterOf(env.DB, orgId),
     activeGrant(env.DB, orgId, now.getTime()),
     ownerLog(env.DB, { orgId, limit: 20 }),
+    numberViews(env, orgId),
   ]);
   return {
     ...row,
@@ -106,6 +108,7 @@ export async function ownerCompany(env: Bindings, orgId: string, now = new Date(
     signInDomains: org!.signInDomains ?? [],
     contacts: contacts.map((c) => ({ name: c.name, email: c.email, role: label(c) })),
     counts: counts ?? { workers: 0, providers: 0, sites: 0, shiftsLast30: 0 },
+    numbers,
     emails: usage.metrics.find((m) => m.metric === "gmail_sends") ?? null,
     lastJobAt: jobs.filter((j) => j.list?.includes(`"${orgId}"`)).reduce<string | null>((x, j) => latest(x, j.at), null),
     errors,
@@ -136,6 +139,21 @@ export async function setCompanyStatus(env: Bindings, staff: Staff, orgId: strin
   // Open pages ask again who they are, so people see the notice without waiting for their next click.
   await emitLive(env, orgId, { entity: "schedule_settings", id: "company-status", op: "update" }).catch(() => undefined);
   return { changed: true, summary };
+}
+
+/**
+ * Gives a company its own text and WhatsApp numbers, or puts it back on the shared ones (docs/adr/0073).
+ * `did` says what they are now, for the staff log; null when nothing changed.
+ */
+export async function assignNumbers(env: Bindings, staff: Staff, orgId: string, input: CompanyNumbersInput): Promise<Exclude<SetNumbersResult, { ok: true }> | { ok: true; did: string | null }> {
+  const before = await companyNumbers(env, orgId);
+  if (before.smsNumber === input.smsNumber && before.whatsappPhoneNumberId === input.whatsappPhoneNumberId && before.whatsappNumber === input.whatsappNumber) return { ok: true, did: null };
+  const res = await setCompanyNumbers(env, orgId, input);
+  if (!res.ok) return res;
+  const did = `texts ${input.smsNumber ?? "shared"}, WhatsApp ${input.whatsappNumber ?? "shared"}`;
+  await recordActivity(env, { orgId, actor: { type: "system", userId: null, name: `${staff.name} (Roster support)` }, action: "company.numbers", entityType: "settings", entityId: null, summary: `Roster support set your messaging numbers: ${did}`, subject: null });
+  await emitLive(env, orgId, { entity: "company", id: orgId, op: "update" }).catch(() => undefined);
+  return { ok: true, did };
 }
 
 /** Who started each company (orgs.created_by_user_id), keyed by company. */

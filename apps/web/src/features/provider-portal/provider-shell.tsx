@@ -4,7 +4,7 @@
  * No navigation, chat, bell or live updates: a Provider login only ever sees its own Providers.
  */
 import { LogOut } from "lucide-react";
-import { BrandMark } from "@/components/brand";
+import { CompanyMark } from "@/features/company/company";
 import { Button } from "@/components/ui/button";
 import { PageTabs, usePageTab } from "@/components/ui/page-tabs";
 import { TabsContent } from "@/components/ui/tabs";
@@ -36,7 +36,7 @@ export function ProviderShell() {
       <header className="bg-card sticky top-0 z-sticky border-b">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-stack px-4">
           <div className="flex min-w-0 items-center gap-stack">
-            <BrandMark className="text-xl" />
+            <CompanyMark company={me.company} className="text-xl" />
             {who && <span className="text-muted-foreground truncate border-l pl-3 text-sm">{who}</span>}
           </div>
           <div className="flex items-center gap-inner">

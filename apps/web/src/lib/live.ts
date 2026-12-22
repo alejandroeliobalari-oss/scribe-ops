@@ -97,7 +97,7 @@ export function useLiveSync(enabled: boolean, myUserId?: string) {
         // A new direct message to me shows up as a notification first (features/chat).
         if (ev.entity === "notification") void qc.invalidateQueries({ queryKey: ["chat", "channels"] });
         // Feature flags and the company's words (docs/adr/0066; role renames come as "team") are resolved into /api/me.
-        if (ev.entity === "feature_flag" || ev.entity === "words" || ev.entity === "team") void qc.invalidateQueries({ queryKey: ["me"] });
+        if (ev.entity === "feature_flag" || ev.entity === "words" || ev.entity === "team" || ev.entity === "company") void qc.invalidateQueries({ queryKey: ["me"] });
       };
       ws.onclose = () => {
         clearInterval(ping);

@@ -98,7 +98,7 @@ export interface RequirementType extends RequirementTypeInput {
   id: string;
 }
 
-/** Starter list (Ale can rename or delete them in Settings > People). ScribeAmerica's entry rules stay as they were: managers only. */
+/** Starter list (a company can rename or delete them in Settings > People). Only managers add entries. */
 export const STARTER_REQUIREMENTS: RequirementTypeInput[] = [
   { name: "Site badge", renewalMonths: 12, remindDaysBefore: 30, requiredForStart: true, uploadRequired: false, workerMayAdd: false },
   { name: "HIPAA training", renewalMonths: 12, remindDaysBefore: 30, requiredForStart: true, uploadRequired: false, workerMayAdd: false },

@@ -17,6 +17,8 @@ import { getMessagingSettings, prefsFor } from "./settings";
 import { sendSms, smsConfigured, smsText, toE164 } from "./sms";
 import { sendPush, vapidFrom } from "./webpush";
 import { orgZone } from "../org-zone";
+import { companyAppUrl, companyIdentity } from "../company/identity";
+import { smsFromNumber } from "../company/numbers";
 
 export type Channel = "push" | "email" | "sms";
 export interface Job {
@@ -45,7 +47,7 @@ export async function fanOut(env: Bindings, orgId: string, rows: NotificationRow
     const available = {
       push: !!vapidFrom(env),
       email: true,
-      sms: settings.smsOn && smsConfigured(env, settings.smsProvider),
+      sms: settings.smsOn && smsConfigured(env, settings.smsProvider, await smsFromNumber(env, orgId)),
     };
     const jobs: Job[] = [];
     const held: Job[] = [];
@@ -195,7 +197,7 @@ export async function runJobs(env: Bindings, jobs: Job[]): Promise<JobResult[]> 
         results.push({ ok: true });
         continue;
       }
-      const url = `${env.APP_URL.replace(/\/$/, "")}${note.link ?? "/"}`;
+      const url = `${await companyAppUrl(env, note.orgId)}${note.link ?? "/"}`;
       const res = await deliver(env, {
         orgId: note.orgId,
         kind: "notification",
@@ -211,14 +213,16 @@ export async function runJobs(env: Bindings, jobs: Job[]): Promise<JobResult[]> 
     }
     // SMS
     const to = toE164(prefs?.get(note.userId)?.smsPhone) ?? toE164(person?.phone);
-    if (!to || !settings?.smsOn || !settings.smsProvider || !smsConfigured(env, settings.smsProvider)) {
+    const from = to && settings?.smsOn ? await smsFromNumber(env, note.orgId) : null;
+    if (!to || !from || !settings?.smsProvider || !smsConfigured(env, settings.smsProvider, from)) {
       results.push({ ok: true });
       continue;
     }
     // Reply YES (COM6, docs/adr/0026): an Open Shift text can be answered to take the Shift.
     const offerShift = note.kind === "open_shift" && person?.scribeId ? shiftIdFromOpenKey(note.dedupeKey) : null;
-    const res = await sendSms(env, settings.smsProvider, to, smsText(note.title, note.body, note.link, env.APP_URL, offerShift ? SMS_YES_LINE : undefined));
-    if (res.ok && offerShift && person?.scribeId) await recordOffer(env, { orgId: note.orgId, scribeId: person.scribeId, userId: note.userId, shiftId: offerShift, phone: to });
+    const company = await companyIdentity(env, note.orgId);
+    const res = await sendSms(env, settings.smsProvider, from, to, smsText(company.name, note.title, note.body, note.link, company.appUrl, offerShift ? SMS_YES_LINE : undefined));
+    if (res.ok && offerShift && person?.scribeId) await recordOffer(env, { orgId: note.orgId, scribeId: person.scribeId, userId: note.userId, shiftId: offerShift, phone: to, fromNumber: from });
     results.push(res.ok ? { ok: true } : { ok: false, error: res.error });
   }
 

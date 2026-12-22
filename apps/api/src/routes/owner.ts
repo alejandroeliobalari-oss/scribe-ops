@@ -4,12 +4,12 @@
  * touches a company also goes in that company's own Activity Log.
  */
 import { Hono, type Context } from "hono";
-import { CompanyStatusInput, slugFromName, type OwnerMe } from "@scribe-ops/shared";
+import { CompanyNumbersInput, CompanyStatusInput, slugFromName, type OwnerMe } from "@scribe-ops/shared";
 import { recordActivity } from "../activity/record";
 import { companyById, companyUrl, multiCompany } from "../company/address";
 import type { AppEnv } from "../env";
 import { customerExport } from "../export/customer";
-import { ownerCompanies, ownerCompany, ownerHealth, ownerSignUps, setCompanyStatus } from "../owner/companies";
+import { assignNumbers, ownerCompanies, ownerCompany, ownerHealth, ownerSignUps, setCompanyStatus } from "../owner/companies";
 import { logOwner, ownerLog } from "../owner/log";
 import { requireStaff } from "../owner/staff";
 import { openSupport } from "../owner/support";
@@ -31,6 +31,16 @@ export const ownerRoutes = new Hono<AppEnv>()
     if (input.status === "closed" && input.confirmName?.trim().toLowerCase() !== org.name.trim().toLowerCase()) return c.json({ error: "confirm_name", message: "Type the company's name exactly to close it." }, 422);
     const { changed, summary } = await setCompanyStatus(c.env, c.var.staff, org.id, input.status);
     if (changed) await logOwner(c.env.DB, c.var.staff, `company.${input.status}`, summary, org.id);
+    return c.json(await ownerCompany(c.env, org.id));
+  })
+  /** Its own text and WhatsApp numbers; nulls put it back on the shared ones (docs/adr/0073). */
+  .put("/companies/:id/numbers", async (c) => {
+    const input = CompanyNumbersInput.parse(await c.req.json());
+    const org = await companyById(c.env.DB, c.req.param("id"));
+    if (!org) return notFound(c);
+    const res = await assignNumbers(c.env, c.var.staff, org.id, input);
+    if (!res.ok) return c.json({ error: res.reason, field: res.field, message: res.message }, 409);
+    if (res.did) await logOwner(c.env.DB, c.var.staff, "company.numbers", `Set numbers for ${org.name}: ${res.did}`, org.id);
     return c.json(await ownerCompany(c.env, org.id));
   })
   /** The company's data as a zip, once it is closed: the leaving customer's copy (same file as their own export). */

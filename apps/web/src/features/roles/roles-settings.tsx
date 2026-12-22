@@ -2,7 +2,7 @@
  * Settings > Roles (readiness WS2, docs/adr/0065). Roles are org data: a name, what the role can
  * do (permissions from a fixed list) and how far it reaches (every group, or only the groups the
  * person is assigned in Settings > Structure). The three built-in manager roles start with
- * ScribeAmerica's setup; they can be renamed and their permissions changed (not the Senior Account
+ * Roster's starting setup; they can be renamed and their permissions changed (not the Senior Account
  * Manager's), and put back to the default. Scribe, Client and Provider logins stay fixed.
  *
  * Layout from the reference review (Mercury and incident.io role lists, Shopify and Appwrite

@@ -16,7 +16,7 @@ import type { AiRunner } from "../assistant/extract";
 import type { AppEnv } from "../env";
 import { tasksFromWhatsApp } from "../whatsapp/service";
 import { replyDraft, translateAnnouncement } from "../whatsapp/assist";
-import { handleInbound, validSignature, whatsappConfigured } from "../whatsapp/business";
+import { handleInbound, validSignature, whatsappKeysSet } from "../whatsapp/business";
 
 export const WhatsAppTasksInput = z.object({
   // Pasted messages are checked before the AI reads them (docs/adr/0015).
@@ -52,14 +52,14 @@ export const whatsappRoutes = new Hono<AppEnv>()
 /** Meta's webhook for the WhatsApp Business number. Answers 404 while it is switched off. */
 export const whatsappWebhook = new Hono<AppEnv>()
   .get("/", (c) => {
-    if (!whatsappConfigured(c.env)) return c.text("not found", 404);
+    if (!whatsappKeysSet(c.env)) return c.text("not found", 404);
     const mode = c.req.query("hub.mode");
     const token = c.req.query("hub.verify_token");
     if (mode === "subscribe" && token === c.env.WHATSAPP_VERIFY_TOKEN) return c.text(c.req.query("hub.challenge") ?? "");
     return c.text("forbidden", 403);
   })
   .post("/", async (c) => {
-    if (!whatsappConfigured(c.env)) return c.text("not found", 404);
+    if (!whatsappKeysSet(c.env)) return c.text("not found", 404);
     const raw = await c.req.text();
     if (!(await validSignature(c.env.WHATSAPP_APP_SECRET!, raw, c.req.header("x-hub-signature-256")))) return c.text("bad signature", 401);
     let body: unknown;

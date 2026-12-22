@@ -6,11 +6,11 @@ import { buildMimeMessage } from "./mime";
 const decodeB64 = (s: string) => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\r\n/g, "")), (c) => c.charCodeAt(0)));
 
 describe("email layout (PUB10)", () => {
-  it("renders a test email with the Roster wordmark and every word of the body", () => {
+  it("renders a test email with the company's name and every word of the body", () => {
     for (const t of Object.values(DEFAULT_SYSTEM_TEMPLATES)) {
       const body = renderTemplate(t.body, SAMPLE_VALUES).text;
-      const html = renderEmailHtml({ subject: renderTemplate(t.subject, SAMPLE_VALUES).text, body, appUrl: "https://roster.example.com" });
-      expect(html).toContain(">Roster<");
+      const html = renderEmailHtml({ subject: renderTemplate(t.subject, SAMPLE_VALUES).text, body, appUrl: "https://roster.example.com", company: { name: "Acme Care", logoUrl: null } });
+      expect(html).toContain(">Acme Care<");
       // Merge fields stay filled in: each sample value that the template uses appears in the HTML.
       for (const v of Object.values(SAMPLE_VALUES)) if (body.includes(v!.split("\n")[0]!)) expect(html).toContain(v!.split("\n")[0]!.split(" · ")[0]!);
     }

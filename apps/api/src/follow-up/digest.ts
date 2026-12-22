@@ -11,6 +11,7 @@ import { deliver } from "../email/outbox";
 import { prefsFor } from "../notifications/settings";
 import { getTunables } from "../tunables/service";
 import { orgZonesForRun } from "../org-zone";
+import { companyIdentity } from "../company/identity";
 
 export const DIGEST_HOUR = 7;
 /** Lines listed in one email; the rest are counted. */
@@ -50,13 +51,14 @@ export async function runNotificationDigest(env: Bindings, now = new Date()): Pr
       const mine = notes.filter((n) => n.userId === person.id && goesInDigest(n.kind as NotificationKind, n.urgent, pr));
       const to = person.personalEmail || person.email;
       if (!mine.length || !to) continue;
+      const company = await companyIdentity(env, person.orgId);
       const res = await deliver(env, {
         orgId: person.orgId,
         kind: "notification",
         to,
         toName: person.name,
-        subject: digestSubject(mine.length),
-        body: digestBody(mine.map((n) => n.title), env.APP_URL),
+        subject: digestSubject(company.name, mine.length),
+        body: digestBody(mine.map((n) => n.title), company.appUrl),
         subjectId: person.id,
         dedupeKey: `digest:${person.id}:${day}`,
       });
@@ -66,13 +68,13 @@ export async function runNotificationDigest(env: Bindings, now = new Date()): Pr
   return { sent };
 }
 
-export const digestSubject = (n: number) => `Roster: ${n} notification${n === 1 ? "" : "s"} from the last day`;
+export const digestSubject = (company: string, n: number) => `${company}: ${n} notification${n === 1 ? "" : "s"} from the last day`;
 
 export function digestBody(titles: string[], appUrl: string): string {
   const lines = titles.slice(0, MAX_LINES).map((t) => `- ${t}`);
   const more = titles.length > MAX_LINES ? [`…and ${titles.length - MAX_LINES} more.`] : [];
   return [
-    "Here's what Roster told you in the last 24 hours.",
+    "Here are your notifications from the last 24 hours.",
     "",
     ...lines,
     ...more,

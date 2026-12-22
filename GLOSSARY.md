@@ -12,6 +12,12 @@ _Avoid_: Tenant, workspace, account (in the app's words)
 The part before the Roster domain that names a company, such as `scribeamerica`. Sign-in on it admits only that company's people. The bare domain is the shared root, where "Pick your company" lives (docs/adr/0067).
 _Avoid_: Subdomain, slug (in the app's words)
 
+**Sign-in rule**:
+The email domains a company's managers and workers may sign in with. None means any. Client and provider logins are exempt. Set in Settings > Company (docs/adr/0073).
+
+**Shared number**:
+Roster's text or WhatsApp number used by every company without its own. Messages to it are matched to a company by the sender's phone (docs/adr/0073).
+
 **Roster staff**:
 The people who run Roster itself, listed by email in `ROSTER_STAFF_EMAILS`. Being staff gives no access to any company (docs/adr/0071).
 _Avoid_: Super admin, owner (for a person), Admin

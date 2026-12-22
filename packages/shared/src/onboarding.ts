@@ -191,13 +191,13 @@ export interface InviteSendResult {
 /** Sends happen in batches this size so a campaign stays within the Worker's limits. */
 export const INVITE_BATCH = 40;
 
-export function portalInviteEmail(s: { name: string; workEmail: string }, appUrl: string, opts: { welcome?: boolean; chiefName?: string } = {}) {
+export function portalInviteEmail(s: { name: string; workEmail: string }, company: { name: string; appUrl: string }, opts: { welcome?: boolean; chiefName?: string } = {}) {
   const first = s.name.trim().split(/\s+/)[0] || s.name;
   const lines = [
     `Hi ${first},`,
     "",
-    opts.welcome ? "Welcome to the team! You're set up in Roster, where you'll see your schedule and training shifts, pick up open shifts and ask for time off." : "You're set up in Roster, where you'll see your schedule, pick up open shifts and ask for time off.",
-    `Sign in at ${appUrl} with your work Google account (${s.workEmail}).`,
+    opts.welcome ? `Welcome to ${company.name}! You're set up in Roster, where you'll see your schedule and training shifts, pick up open shifts and ask for time off.` : `You're set up in Roster for ${company.name}, where you'll see your schedule, pick up open shifts and ask for time off.`,
+    `Sign in at ${company.appUrl} with your work Google account (${s.workEmail}).`,
     "",
     "On your phone, open that link and choose Add to Home screen to keep it one tap away.",
   ];
@@ -205,17 +205,17 @@ export function portalInviteEmail(s: { name: string; workEmail: string }, appUrl
     lines.push("", "Your first week, Roster shows a short checklist: put Roster on your phone, turn on notifications, add your phone number, read the handbook, see your training shifts and meet your chief.");
     if (opts.chiefName) lines.push("", `See you soon,`, opts.chiefName);
   }
-  return { subject: opts.welcome ? "Welcome! Your Roster sign-in" : "Your Roster sign-in", body: lines.join("\n") };
+  return { subject: opts.welcome ? `Welcome to ${company.name}! Your sign-in` : `Your ${company.name} sign-in`, body: lines.join("\n") };
 }
 
-export function chiefWelcomeEmail(c: { name: string; email: string }, appUrl: string, divisionNames: string[], fromName: string) {
+export function chiefWelcomeEmail(c: { name: string; email: string }, company: { name: string; appUrl: string }, divisionNames: string[], fromName: string) {
   const first = c.name.trim().split(/\s+/)[0] || c.name;
   const divs = divisionNames.length ? divisionNames.join(", ") : "your Divisions";
   const body = [
     `Hi ${first},`,
     "",
     `You're now a Chief Scribe in Roster for ${divs}.`,
-    `Sign in at ${appUrl} with ${c.email}.`,
+    `Sign in at ${company.appUrl} with ${c.email}.`,
     "",
     "Your first steps:",
     "1. Open Today to see your Divisions' shifts, gaps and requests.",
@@ -226,7 +226,7 @@ export function chiefWelcomeEmail(c: { name: string; email: string }, appUrl: st
     "",
     fromName,
   ].join("\n");
-  return { subject: "Welcome to Roster as a Chief Scribe", body };
+  return { subject: `Welcome to ${company.name} as a Chief Scribe`, body };
 }
 
 // ---------------------------------------------------------------------------

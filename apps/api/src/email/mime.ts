@@ -28,6 +28,8 @@ export function formatAddress(email: string, name?: string | null): string {
 export interface MimeInput {
   to: string;
   toName?: string | null;
+  /** Who it comes from. Without it Gmail uses the account's own name. The address must be the connected account's. */
+  from?: { email: string; name: string } | null;
   subject: string;
   body: string;
   /** The same email as HTML (email/layout.ts). Sent as multipart/alternative beside the text. */
@@ -37,7 +39,7 @@ export interface MimeInput {
 const b64Lines = (text: string) => utf8Base64(text.replace(/\r?\n/g, "\r\n")).replace(/.{1,76}/g, "$&\r\n");
 
 export function buildMimeMessage(input: MimeInput): string {
-  const head = [`To: ${formatAddress(input.to, input.toName)}`, `Subject: ${encodeHeader(input.subject)}`, "MIME-Version: 1.0"];
+  const head = [...(input.from ? [`From: ${formatAddress(input.from.email, input.from.name)}`] : []), `To: ${formatAddress(input.to, input.toName)}`, `Subject: ${encodeHeader(input.subject)}`, "MIME-Version: 1.0"];
   if (!input.html) {
     return [...head, 'Content-Type: text/plain; charset="UTF-8"', "Content-Transfer-Encoding: base64", "", b64Lines(input.body)].join("\r\n");
   }

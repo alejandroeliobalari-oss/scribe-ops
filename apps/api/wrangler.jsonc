@@ -19,7 +19,6 @@
   "vars": {
     "APP_URL": "http://localhost:5173",
     "API_URL": "http://localhost:8787",
-    "ALLOWED_EMAIL_DOMAIN": "scribeamerica.com",
     "FIRST_ADMIN_EMAIL": "",
     // Multi-company addresses (docs/adr/0067): set to the Roster domain (e.g. "rosterapp.com") once it
     // routes *.<domain> to this Worker. Unset = one address for everything, as today.
@@ -57,7 +56,6 @@
       "vars": {
         "APP_URL": "https://roster.alejandro6032.workers.dev",
         "API_URL": "https://roster.alejandro6032.workers.dev",
-        "ALLOWED_EMAIL_DOMAIN": "scribeamerica.com",
         // Report a problem → public feedback board intake (roster-hq, docs/adr/0055).
         "FEEDBACK_INTAKE_URL": "https://hq.alejandro6032.workers.dev/api/intake/reports"
       }
@@ -90,7 +88,6 @@
       "vars": {
         "APP_URL": "https://roster-staging.alejandro6032.workers.dev",
         "API_URL": "https://roster-staging.alejandro6032.workers.dev",
-        "ALLOWED_EMAIL_DOMAIN": "scribeamerica.com",
         "USER_SWITCHER": "1"
       }
       // Set with `wrangler secret put <NAME> --env staging` (use a NEW TOKEN_ENCRYPTION_KEY, not live's):

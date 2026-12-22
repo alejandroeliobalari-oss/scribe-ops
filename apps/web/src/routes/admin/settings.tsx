@@ -47,7 +47,7 @@ import { useSettingsHistory } from "@/features/admin-health/api";
 import { formatDateTime } from "@/features/directory/shared";
 import { DangerZone } from "@/features/settings/danger-zone";
 import { PersonalSettingsPanel } from "@/features/settings/personal";
-import { CompanyTimeZoneCard } from "@/features/company/time-zone-card";
+import { CompanyPage } from "@/features/settings/company";
 import { TunableCards } from "@/features/tunables/settings-card";
 import { SETTINGS_INDEX, canSeeSettingsPage, searchSettings, type SettingsIndexEntry } from "@/features/settings/settings-index";
 
@@ -56,7 +56,7 @@ type SettingsPage = SettingsIndexEntry & { render: () => React.ReactNode };
 /** What each page shows; names and search terms come from SETTINGS_INDEX (EVE6). */
 const RENDER: Record<string, () => React.ReactNode> = {
   you: () => <PersonalSettingsPanel />,
-  company: () => <CompanyTimeZoneCard />,
+  company: () => <CompanyPage />,
   team: () => (
     <>
       <TeamSettings />
@@ -331,7 +331,9 @@ function useUnsaved(root: React.RefObject<HTMLDivElement | null>, pageId: string
       if (t.closest("[data-no-dirty], [role=dialog], dialog, [role=menu]") || (t instanceof HTMLInputElement && t.type === "search") || t.getAttribute("role") === "combobox") return;
       const card = t.closest<HTMLElement>("[data-slot=card]");
       if (!card || !saveButtonOf(card)) return;
-      setCards((c) => (c.includes(card) ? c : [...c, card]));
+      // After React has handled the same event: redrawing the page in between would put a field's old
+      // value back, and the first change made in a card would be lost.
+      window.setTimeout(() => setCards((c) => (c.includes(card) ? c : [...c, card])), 0);
     };
     const onEdit = (e: Event) => mark(e.target);
     const onClick = (e: MouseEvent) => {

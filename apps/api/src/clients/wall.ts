@@ -4,7 +4,7 @@
  * and Scribe belongs to) and answers "may this person see that Site / Scribe" for routes, chat and
  * notifications.
  *
- * The wall sits at one Level of the org's structure, or none. ScribeAmerica's sits at Clients, so
+ * The wall sits at one Level of the org's structure, or none. By default it sits at Clients, so
  * a "group" is a Client there and every answer is the same as before. Two kinds of question:
  * - by "wall": who may see whom (Sites, Shifts, Scribes, chat). Groups are Nodes at the wall Level.
  * - by "client": which real Clients someone handles (client pages, reports, client logins). Groups
@@ -34,7 +34,7 @@ export type WallBy = "wall" | "client";
 export interface Wall {
   /** False while there is no wall Level, or it has no groups yet: nothing is walled. */
   on: boolean;
-  /** The wall Level's anchor: "client" for ScribeAmerica (the default), null for a company's own Level. */
+  /** The wall Level's anchor: "client" by default, null for a company's own Level. */
   anchor: LevelAnchor | null;
   levelId: string | null;
   /** The wall group each Site and Division is in. */
