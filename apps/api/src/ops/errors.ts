@@ -12,6 +12,7 @@ import { notify } from "../notifications/notify";
 import { sendEmail } from "../email/gmail";
 import { getSecuritySettings } from "./settings";
 import { orgRowsForRun } from "./org-batch";
+import { alertStaff } from "../owner/alerts";
 
 export const ALERT_EVERY_MS = 6 * 60 * 60 * 1000;
 
@@ -69,11 +70,20 @@ export async function reportError(env: Bindings, r: ErrorReport, now = new Date(
 }
 
 async function alert(env: Bindings, e: typeof schema.opsErrors.$inferSelect): Promise<void> {
-  const d = db(env.DB);
-  // Cron failures have no org: alert every org (there is one today; SaaS will add a platform inbox).
+  // An error outside any company is Roster's to fix: tell staff (docs/adr/0071). Without a staff login anywhere, every company.
   const orgIds = e.orgId ? [e.orgId] : (await orgRowsForRun(env, "error-alerts")).map((o) => o.id);
   const title = `Roster error: ${e.where}`;
   const body = `${e.message}${e.count > 1 ? ` (${e.count} times so far)` : ""}`;
+  if (!e.orgId) {
+    const told = await alertStaff(env, {
+      kind: "system_alert",
+      title,
+      body,
+      dedupeKey: `err:${e.signature}:${e.alertedAt}`,
+      email: [`Roster hit an error ${e.count > 1 ? `${e.count} times` : "once"} since ${e.firstAt}, outside any one company.`, "", `Where: ${e.where}`, `What: ${e.message}`, "", "Details are in Cloudflare (Workers & Pages > roster > Logs).", "You get at most one email per kind of error every 6 hours."].join("\n"),
+    });
+    if (told) return;
+  }
   for (const orgId of orgIds) {
     await notify(env, { orgId, to: { roles: ["account_manager", "senior_chief"] }, kind: "system_alert", title, body, link: "/settings#security", dedupeKey: `err:${e.signature}:${e.alertedAt}` });
     try {

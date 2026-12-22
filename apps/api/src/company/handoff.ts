@@ -7,6 +7,7 @@
  *    remembers the verified identity while the person picks one. Lives 10 minutes.
  *  - signup: the same ticket for someone starting a company (docs/adr/0072), before any company
  *    exists. Lives an hour, so there is time to fill in the form.
+ *  - support: Roster staff opening a company under a support grant (owner/support.ts). Lives 60 seconds.
  */
 import { and, eq, isNull, lt, gt } from "drizzle-orm";
 import { db, schema } from "../db/client";

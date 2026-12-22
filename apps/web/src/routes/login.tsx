@@ -23,7 +23,9 @@ const ERRORS: Record<string, string> = {
   state: "The sign-in took too long and expired. Sign in again.",
   idle: "You were signed out because Roster wasn't used for a while. Sign in to go back to where you were.",
   wrong_domain: "Your company only lets its own work email addresses sign in. Pick your work Google account.",
-  suspended: "Your company's Roster is paused. Ask your manager.",
+  suspended: "Your company's Roster is paused. Nothing was deleted. Ask your manager.",
+  closed: "Your company's Roster is closed. Ask your manager.",
+  support_ended: "Support access to that company has ended. Its manager can turn it on again in Settings.",
   unknown_company: "No company uses this address. Check the link you were sent.",
 };
 
@@ -72,7 +74,7 @@ export function LoginPage() {
   // On a company's own address (docs/adr/0067): its name and logo, and a notice when paused or unknown.
   const address = useAddressInfo().data;
   const company = address?.company ?? null;
-  const notice = address?.mode === "unknown" ? "unknown_company" : address?.status ? "suspended" : null;
+  const notice = address?.mode === "unknown" ? "unknown_company" : (address?.status ?? null);
   const shownError = error ?? notice;
 
   const devLogin = async (e: React.FormEvent) => {

@@ -107,6 +107,8 @@ import { runUnusualDaily } from "./manager-ai/unusual";
 import { chiefOpsRoutes, portalChiefOpsRoutes } from "./routes/chief-ops";
 import { tunablesRoutes } from "./routes/tunables";
 import { companyRoutes } from "./routes/company";
+import { ownerRoutes } from "./routes/owner";
+import { supportAccessRoutes } from "./routes/support-access";
 import { wordsRoutes } from "./routes/words";
 import { setupRoutes } from "./routes/setup";
 import { leadershipRoutes } from "./routes/leadership";
@@ -154,6 +156,8 @@ app.post("/auth/pick", rateLimit(SIGN_IN));
 // Starting a company (docs/adr/0072): the address is checked as it's typed; creating has its own limits too (company/sign-up.ts).
 app.get("/auth/signup/address", rateLimit(SIGN_UP_CHECK));
 app.post("/auth/signup", rateLimit(SIGN_IN));
+// Roster support opening a company that let them in (docs/adr/0071): one-time codes.
+app.get("/auth/support", rateLimit(SIGN_IN));
 // Provider read-only links and pulse (workstream 7): public, token in the URL.
 app.get("/api/public/*", rateLimit(BOOKING_READ));
 app.post("/api/public/*", rateLimit(BOOKING_WRITE));
@@ -179,7 +183,8 @@ app.get("/live", requireUser(), async (c) => {
   const headers = new Headers(c.req.raw.headers);
   for (const h of [LIVE_USER, LIVE_NAME, LIVE_CHANNELS]) headers.delete(h);
   let channels: string[] = [];
-  {
+  // Roster support (docs/adr/0071) gets page updates only: no chat, and nobody sees them as online.
+  if (!u.support) {
     channels = await liveChannelIds(db(c.env.DB), u).catch(() => []);
     headers.set(LIVE_USER, u.userId);
     headers.set(LIVE_NAME, encodeURIComponent(u.name).slice(0, 240));
@@ -294,6 +299,8 @@ const api = new Hono<AppEnv>()
   .route("/tunables", tunablesRoutes)
   // The company's own settings: its time zone (multi-company M2, docs/adr/0068).
   .route("/company", companyRoutes)
+  // Support access, the company's side (docs/adr/0071).
+  .route("/support-access", supportAccessRoutes)
   // Words and starter kits, readiness WS6 (docs/adr/0066).
   .route("/words", wordsRoutes)
   // First-run setup, multi-company M4 (docs/adr/0072).
@@ -302,6 +309,8 @@ const api = new Hono<AppEnv>()
   .route("/leadership", leadershipRoutes)
   // Notifications and follow-up, ideas round three WS3 (docs/adr/0044).
   .route("/follow-up", followUpRoutes);
+// Owner console for Roster staff: before the company API, so no company middleware runs on it.
+app.route("/api/owner", ownerRoutes);
 app.route("/api", api);
 
 export type Api = typeof api;

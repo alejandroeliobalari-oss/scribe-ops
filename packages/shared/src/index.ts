@@ -71,3 +71,4 @@ export * from "./words";
 export * from "./words-input";
 export * from "./company";
 export * from "./setup";
+export * from "./owner";

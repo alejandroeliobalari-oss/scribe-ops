@@ -4,6 +4,7 @@
  * then a notification brings it back. Deciding the item ends the snooze by itself (it leaves
  * the lists anyway), and the cron skips items that are no longer waiting.
  */
+import { inActiveCompany } from "../company/active";
 import { and, eq, gt, isNull, lte, sql, type SQL } from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import { type SnoozeInput, type SnoozeItemType, type SnoozeView } from "@scribe-ops/shared";
@@ -94,7 +95,7 @@ export function notSnoozed(userId: string, itemType: SnoozeItemType, idColumn: S
 /** Cron (every 5 minutes): snoozes that ran out come back with a notification. */
 export async function runSnoozeReturns(env: Bindings, now = new Date()): Promise<{ returned: number }> {
   const d = db(env.DB);
-  const due = await d.select().from(s).where(and(isNull(s.endedAt), lte(s.until, now.toISOString()))).limit(40);
+  const due = await d.select().from(s).where(and(isNull(s.endedAt), lte(s.until, now.toISOString()), inActiveCompany(s.orgId))).limit(40);
   let returned = 0;
   for (const r of due) {
     // Claim it first so two overlapping runs can't both notify.

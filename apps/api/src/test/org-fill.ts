@@ -25,7 +25,7 @@ const tables: Config[] = (Object.values(schema) as unknown[])
   .map((t) => getTableConfig(t));
 
 /** Tables that are not any company's data: sign-in plumbing and whole-app ops. */
-const GLOBAL = new Set(["orgs", "sessions", "oauth_states", "rate_limits", "job_runs", "job_org_cursors", "auth_handoffs"]);
+const GLOBAL = new Set(["orgs", "sessions", "oauth_states", "rate_limits", "job_runs", "job_org_cursors", "auth_handoffs", "staff_sessions", "owner_log"]);
 
 function fks(t: Config) {
   return t.foreignKeys.map((fk) => {

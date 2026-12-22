@@ -25,8 +25,6 @@ import { addressOf, companyUrl, multiCompany, rosterDomain, rootUrl } from "./ad
 import { createHandoff, createPick, readPick, returnPick, usePick } from "./handoff";
 import { createCompany, freeSlug, type CreateCompanyResult } from "./service";
 
-/** Set on the way to Google: this sign-in is for starting a company. */
-export const SIGN_UP_FOR_COOKIE = "so_oauth_for";
 /** The verified Google account of someone filling in the form. */
 export const SIGN_UP_TICKET_COOKIE = "so_signup";
 

@@ -7,14 +7,11 @@
 import { getTableConfig, type SQLiteTable } from "drizzle-orm/sqlite-core";
 import { toCsv, type ExportCell } from "@scribe-ops/shared";
 import { schema } from "../db/client";
+import { SECRET_TABLES } from "../ops/backup";
 import { zip } from "./zip";
 
-/** Tables never exported, and columns blanked out of the rest. */
-const SKIP_TABLES = new Set(["sessions", "google_connections"]);
-const SKIP_COLUMNS: Record<string, string[]> = {
-  users: ["google_sub"],
-  intro_meetings: ["booking_token_hash"],
-};
+/** Columns that work as a key to something (links, feeds, phones), whatever table they're in. */
+const SECRET_COLUMN = /(^|_)(token|secret|tokens)(_|$)|token_hash|_enc$|^(google_sub|endpoint|p256dh|auth)$/;
 
 /** Child tables without org_id: filtered through their parent. */
 const VIA_PARENT: Record<string, string> = {
@@ -33,8 +30,8 @@ export function exportedTables(): { name: string; where: string; columns: string
     } catch {
       continue;
     }
-    if (!cfg?.name || SKIP_TABLES.has(cfg.name)) continue;
-    const cols = cfg.columns.map((c) => c.name).filter((c) => !(SKIP_COLUMNS[cfg.name] ?? []).includes(c));
+    if (!cfg?.name || SECRET_TABLES.has(cfg.name)) continue;
+    const cols = cfg.columns.map((c) => c.name).filter((c) => !SECRET_COLUMN.test(c));
     const where = cfg.name === "orgs" ? "id = ?1" : cols.includes("org_id") ? "org_id = ?1" : VIA_PARENT[cfg.name];
     if (!where) continue;
     out.push({ name: cfg.name, where, columns: cols });

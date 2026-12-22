@@ -6,6 +6,7 @@
  *   so one run stays inside the free plan's 10 ms CPU and 50 sub-requests, and every company gets its
  *   turn. A job that must run for every company at a set hour then needs Workers Paid and a Queue
  *   (one message per company); the ADR says when.
+ * Suspended and closed companies are left out (docs/adr/0071).
  * job() (ops/heartbeat.ts) runs each job inside trackJobOrgs(), so the heartbeat records which
  * companies the run worked on and how many there are.
  */
@@ -47,7 +48,7 @@ export function nextSlice(ids: string[], after: string | null, size: number): st
  */
 export async function orgsForRun(env: Bindings, loop: string): Promise<string[]> {
   const d = db(env.DB);
-  const all = (await d.select({ id: schema.orgs.id }).from(schema.orgs).orderBy(asc(schema.orgs.id))).map((o) => o.id);
+  const all = (await d.select({ id: schema.orgs.id }).from(schema.orgs).where(eq(schema.orgs.status, "active")).orderBy(asc(schema.orgs.id))).map((o) => o.id);
   const size = orgsPerRun(env);
   let ids = all;
   if (all.length > size) {

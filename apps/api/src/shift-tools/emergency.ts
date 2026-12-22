@@ -4,6 +4,7 @@
  * restores them), every Scribe and Provider with a Shift there today is told, and the manager sees
  * who has read it. Scribes confirm with "Mark as read" in the portal; Providers on a link in the email.
  */
+import { inActiveCompany } from "../company/active";
 import { and, desc, eq, gte, inArray, isNull, lt, ne } from "drizzle-orm";
 import { addDays, localDate, type PortalEmergency, type SiteEmergencyInput, type SiteEmergencyView } from "@scribe-ops/shared";
 import { db, newId, nowIso, schema } from "../db/client";
@@ -194,7 +195,7 @@ export async function providerView(env: Bindings, token: string): Promise<{ orgI
     .from(rc)
     .innerJoin(em, eq(em.id, rc.emergencyId))
     .innerJoin(schema.sites, eq(schema.sites.id, em.siteId))
-    .where(eq(rc.tokenHash, await sha256Hex(token)))
+    .where(and(eq(rc.tokenHash, await sha256Hex(token)), inActiveCompany(em.orgId)))
     .get();
   return row ?? null;
 }

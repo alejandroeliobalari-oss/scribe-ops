@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SetupView } from "@scribe-ops/shared";
 import { app } from "../index";
 import type { Bindings } from "../env";
+import { ownerCompanies } from "../owner/companies";
 import { setupProgress } from "../setup/progress";
 import { testD1 } from "../test/d1";
 import { SIGN_UP_TTL_MS, createPick } from "./handoff";
@@ -111,6 +112,13 @@ describe("starting a company", () => {
     expect(landed.location).toBe("/today");
   });
 
+  it("remembers over the trip to Google whether it's for a new company, the owner console or signing in", async () => {
+    const forCookie = async (q: string) => (await call(multi, "GET", `/auth/google/login${q}`)).cookies.find((c) => c.startsWith("so_oauth_for="));
+    expect(await forCookie("?for=start")).toBe("so_oauth_for=start");
+    expect(await forCookie("?for=owner")).toBe("so_oauth_for=owner");
+    expect(await forCookie("")).toBe("so_oauth_for=");
+  });
+
   it("offers the local stand-in for Google only locally", async () => {
     expect((await call({ ...single, DEV_LOGIN: "" } as Bindings, "POST", "/auth/signup/dev", { body: { email: "a@b.example" } })).status).toBe(404);
   });
@@ -145,6 +153,10 @@ describe("first-run setup", () => {
     expect(state((await put("email", "skipped")).json)).toMatchObject({ email: "skipped" });
     expect((await setupProgress(t.DB, [orgId, "org_a"])).get(orgId)).toMatchObject({ done: 3, total: 8 });
     expect((await setupProgress(t.DB, [orgId, "org_a"])).has("org_a")).toBe(false);
+    // The owner console's Setup column (docs/adr/0071).
+    const console = await ownerCompanies(single);
+    expect(console.find((r) => r.id === orgId)?.setup).toMatchObject({ done: 3, total: 8 });
+    expect(console.find((r) => r.id === "org_a")?.setup).toBeNull();
     expect(state((await put("email", "todo")).json)).toMatchObject({ email: "todo" });
     expect((await put("nonsense", "done")).status).toBe(404);
   });

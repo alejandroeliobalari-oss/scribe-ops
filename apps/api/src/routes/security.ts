@@ -12,6 +12,7 @@
  *   GET    /errors                   recent errors (settings)
  *   GET    /activity.csv?from&to     Activity Log export for HR or client audits (team)
  */
+import { multiCompany } from "../company/address";
 import { Hono, type Context } from "hono";
 import { and, desc, eq, gte, isNull, lt, ne, or } from "drizzle-orm";
 import { z } from "zod";
@@ -137,8 +138,8 @@ export const securityRoutes = new Hono<AppEnv>()
     const rows = await db(c.env.DB)
       .select()
       .from(opsErrors)
-      // Errors from cron jobs have no org; they are shown to every org until Roster has a platform admin (docs/adr/0016).
-      .where(or(eq(opsErrors.orgId, c.var.user.orgId), isNull(opsErrors.orgId)))
+      // Errors outside any company belong to Roster staff's Health page (docs/adr/0071). While one company has the whole site, it sees them too.
+      .where(multiCompany(c.env) ? eq(opsErrors.orgId, c.var.user.orgId) : or(eq(opsErrors.orgId, c.var.user.orgId), isNull(opsErrors.orgId)))
       .orderBy(desc(opsErrors.lastAt))
       .limit(20);
     const out: OpsErrorView[] = rows.map((r) => ({ id: r.id, where: r.where, message: r.message, count: r.count, firstAt: r.firstAt, lastAt: r.lastAt, alertedAt: r.alertedAt }));
