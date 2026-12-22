@@ -24,6 +24,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 import { db, newId, nowIso, schema, type DB } from "../db/client";
 import { matchName, readEmployees, readShifts } from "./read";
 import { orgZone } from "../org-zone";
+import { emailsInOtherCompanies } from "../company/email";
 
 const { scribes, sites, providers, providerSites, siteTrainings, shifts, requirementTypes, scribeRequirements } = schema;
 
@@ -100,13 +101,14 @@ export async function planImport(d: DB, orgId: string, raw: RawInput, today: str
     const trained = scribeRows.length
       ? await d.select().from(siteTrainings).where(inArray(siteTrainings.scribeId, scribeRows.map((s) => s.id)))
       : [];
-    // Work emails are unique per company (docs/adr/0067): check the file's new ones against this company.
+    // One email, one company (docs/adr/0067): the file's new emails can't be in this company or another.
     const fileEmails = [...new Set(read.rows.map((r) => r.email).filter((e): e is string => !!e && !byEmail.has(e)))];
     const takenEmails = new Set<string>();
     for (let i = 0; i < fileEmails.length; i += 90) {
       const found = await d.select({ e: scribes.workEmail }).from(scribes).where(and(eq(scribes.orgId, orgId), inArray(scribes.workEmail, fileEmails.slice(i, i + 90))));
       for (const f of found) takenEmails.add(f.e.toLowerCase());
     }
+    for (const e of await emailsInOtherCompanies(d, orgId, fileEmails)) takenEmails.add(e);
     // Credential columns (docs/adr/0058): a later date than Roster's replaces it; an earlier one is left alone.
     const types = new Map((await d.select().from(requirementTypes).where(eq(requirementTypes.orgId, orgId))).map((t) => [t.id, t]));
     const haveCreds = new Map<string, { completedOn: string | null; expiresOn: string | null }>();

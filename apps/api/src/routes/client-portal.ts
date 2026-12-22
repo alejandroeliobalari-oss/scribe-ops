@@ -20,6 +20,7 @@ import { setActivity } from "../activity/middleware";
 import type { AppEnv } from "../env";
 import { clientScopeOf, loadWall } from "../clients/wall";
 import { loadClientDashboard } from "../client-portal/load";
+import { OTHER_COMPANY_EMAIL, emailInOtherCompany } from "../company/email";
 
 const { users, sessions, clients } = schema;
 type C = Context<AppEnv>;
@@ -85,6 +86,7 @@ export const clientPortalRoutes = new Hono<AppEnv>()
     }
     const scribe = await d.select({ id: schema.scribes.id }).from(schema.scribes).where(and(eq(schema.scribes.orgId, me.orgId), eq(schema.scribes.workEmail, input.email))).get();
     if (scribe) return c.json({ error: "email_taken", message: "That email belongs to a Scribe. Use the client contact's own email." }, 409);
+    if (await emailInOtherCompany(d, me.orgId, input.email)) return c.json({ error: "email_taken", message: OTHER_COMPANY_EMAIL }, 409);
     const userId = taken?.id ?? newId("usr");
     if (taken) await d.update(users).set({ name: input.name, clientId: client.id, removedAt: null }).where(eq(users.id, userId));
     else await d.insert(users).values({ id: userId, orgId: me.orgId, email: input.email, name: input.name, role: "client", clientId: client.id, googleSub: null });

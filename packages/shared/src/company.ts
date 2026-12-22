@@ -97,11 +97,6 @@ export const AddressInfo = z.object({
 });
 export type AddressInfo = z.infer<typeof AddressInfo>;
 
-/** GET /auth/pick: the companies one Google account may enter, to choose from. */
-export const CompanyChoice = z.object({ slug: z.string(), name: z.string(), logoUrl: z.string().nullable() });
-export type CompanyChoice = z.infer<typeof CompanyChoice>;
-export const PickCompanyInput = z.object({ slug: z.string().min(1).max(SLUG_MAX) });
-
 // ---------------------------------------------------------------------------
 // Settings > Company (multi-company M6, docs/adr/0073)
 

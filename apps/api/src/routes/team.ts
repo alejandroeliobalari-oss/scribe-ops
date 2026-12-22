@@ -37,6 +37,7 @@ import { db, newId, schema, type DB } from "../db/client";
 import { findRole, roleLabeller, roleOfUser } from "../roles/service";
 import { emitLive } from "../live/hub";
 import type { AppEnv } from "../env";
+import { OTHER_COMPANY_EMAIL, emailInOtherCompany } from "../company/email";
 
 type C = Context<AppEnv>;
 const { divisions, managerDivisions: md, users, providers, sessions } = schema;
@@ -109,6 +110,7 @@ export async function addManager(
   if (taken && !taken.removedAt) return { error: "email_taken", message: "Someone already signs in with that email.", status: 409 };
   const scribe = await d.select({ id: schema.scribes.id }).from(schema.scribes).where(and(eq(schema.scribes.orgId, me.orgId), eq(schema.scribes.workEmail, input.email))).get();
   if (scribe) return { error: "email_taken", message: "That email belongs to a Scribe. Use a different email for the manager account.", status: 409 };
+  if (await emailInOtherCompany(d, me.orgId, input.email)) return { error: "email_taken", message: OTHER_COMPANY_EMAIL, status: 409 };
   // Re-inviting someone who was removed brings their old account back.
   const userId = taken?.id ?? newId("usr");
   if (taken) await d.update(users).set({ name: input.name, role: picked.kind, roleId: picked.roleId, removedAt: null }).where(eq(users.id, userId));

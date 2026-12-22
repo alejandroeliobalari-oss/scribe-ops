@@ -3,16 +3,14 @@
  * stored only as a SHA-256 hash, like sessions.
  *  - handoff: Google sign-in finished on the root address; the code starts a session on the
  *    company's own address (cookies stay per company address). Lives 60 seconds.
- *  - pick: one Google account belongs to several companies; the code (in a root-address cookie)
- *    remembers the verified identity while the person picks one. Lives 10 minutes.
  *  - support: Roster staff opening a company under a support grant (owner/support.ts). Lives 60 seconds.
+ * (Pick your company and its "pick" tickets are gone: one email belongs to one company.)
  */
 import { and, eq, isNull, lt, gt } from "drizzle-orm";
 import { db, schema } from "../db/client";
 import { newToken, sha256Hex } from "../auth/session";
 
 export const HANDOFF_TTL_MS = 60_000;
-export const PICK_TTL_MS = 10 * 60_000;
 
 export interface Identity {
   email: string;
@@ -42,31 +40,6 @@ export async function redeemHandoff(DB: D1Database, code: string, orgId: string,
     .get();
   if (!row || !row.userId || row.orgId !== orgId) return null;
   return { userId: row.userId, next: row.next };
-}
-
-export async function createPick(DB: D1Database, identity: Identity, now = Date.now()): Promise<string> {
-  const code = newToken();
-  await db(DB).insert(schema.authHandoffs).values({ id: await sha256Hex(code), kind: "pick", identity, expiresAt: now + PICK_TTL_MS });
-  return code;
-}
-
-/**
- * The identity behind a pick ticket, while it is unused and unexpired. Pick tickets belong to no
- * company yet (that's what the person is choosing), so they are found by their secret code alone.
- */
-export async function readPick(DB: D1Database, code: string | undefined, now = Date.now()): Promise<Identity | null> {
-  if (!code || code.length > 200) return null;
-  const row = await db(DB)
-    .select({ identity: schema.authHandoffs.identity })
-    .from(schema.authHandoffs)
-    .where(and(eq(schema.authHandoffs.id, await sha256Hex(code)), eq(schema.authHandoffs.kind, "pick"), isNull(schema.authHandoffs.usedAt), gt(schema.authHandoffs.expiresAt, now)))
-    .get();
-  return row?.identity ?? null;
-}
-
-export async function usePick(DB: D1Database, code: string, now = Date.now()): Promise<void> {
-  // By the ticket's secret code alone: a pick ticket has no company (see readPick).
-  await db(DB).update(schema.authHandoffs).set({ usedAt: now }).where(eq(schema.authHandoffs.id, await sha256Hex(code)));
 }
 
 /** Drops codes that expired over a day ago (nightly ops). Every company's at once on purpose: it only deletes spent, expired codes. */

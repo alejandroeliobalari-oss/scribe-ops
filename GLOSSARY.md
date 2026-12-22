@@ -9,7 +9,7 @@ One business using Roster, with its own people, data and address (`<address>.<Ro
 _Avoid_: Tenant, workspace, account (in the app's words)
 
 **Company address**:
-The part before the Roster domain that names a company, such as `scribeamerica`. Sign-in on it admits only that company's people. The bare domain is the shared root, where "Pick your company" lives (docs/adr/0067).
+The part before the Roster domain that names a company, such as `scribeamerica`. Sign-in on it admits only that company's people. The bare domain is the shared root, where Google sign-in finishes; it sends each person on to their company by their email, since an email belongs to one company (docs/adr/0067).
 _Avoid_: Subdomain, slug (in the app's words)
 
 **Sign-in rule**:
