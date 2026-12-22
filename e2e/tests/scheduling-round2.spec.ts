@@ -20,6 +20,11 @@ async function call(page: Page, method: string, path: string, body?: unknown) {
   );
 }
 
+// Even when the publish test fails: with draft schedules left on, later flows' shifts would be hidden drafts.
+test.afterEach(async ({ page }) => {
+  expect((await call(page, "PUT", "/api/calendar/publishing", { enabled: false })).status).toBe(200);
+});
+
 const localDay = (page: Page, n: number) =>
   page.evaluate((n) => {
     const d = new Date();
@@ -52,6 +57,8 @@ test("Publishing runs a pre-publish check and tells the scribe only what changed
   await page.goto("/");
   await page.getByRole("button", { name: "Publish…" }).click();
   const dialog = page.getByRole("dialog", { name: "Publish the schedule" });
+  // The dialog suggests the end of this month, which can come before `day`.
+  await dialog.getByLabel("Publish through").fill(day);
   await expect(dialog.getByRole("heading", { name: "Pre-publish check" })).toBeVisible();
   await expect(dialog.getByText(/Double bookings: [1-9]/)).toBeVisible();
   await dialog.getByText("Show each one").click();

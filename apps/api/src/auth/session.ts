@@ -14,6 +14,7 @@ import { getSecuritySettings } from "../ops/settings";
 import { initialsOf, liveActor } from "../live/actor";
 import { coveringAsBackup } from "../chief-ops/backup";
 import { addressOf } from "../company/address";
+import { loadSupportUser } from "../owner/support";
 
 /** lastSeenAt is written at most this often, so most requests stay read-only (docs/adr/0016). */
 export const TOUCH_EVERY_MS = 5 * 60 * 1000;
@@ -72,6 +73,9 @@ function readToken(c: Context<AppEnv>): string | undefined {
 }
 
 export async function loadUser(c: Context<AppEnv>): Promise<SessionUser | null> {
+  // Roster support looking at this company, read only (docs/adr/0071). Before the person's own session.
+  const support = await loadSupportUser(c, (orgId, status) => checkCompany(c, orgId, status));
+  if (support) return support;
   const token = readToken(c);
   if (!token) return null;
   const d = db(c.env.DB);
@@ -145,10 +149,10 @@ export async function loadUser(c: Context<AppEnv>): Promise<SessionUser | null> 
  * bearer token could be replayed elsewhere). The shared root address has no signed-in pages.
  */
 async function checkCompany(c: Context<AppEnv>, orgId: string, status: "active" | "suspended" | "closed"): Promise<void> {
-  const refuse = (error: string) => {
-    throw new HTTPException(403, { res: Response.json({ error }, { status: 403 }) });
+  const refuse = (error: string, more = {}) => {
+    throw new HTTPException(403, { res: Response.json({ error, ...more }, { status: 403 }) });
   };
-  if (status !== "active") refuse("company_suspended");
+  if (status !== "active") refuse("company_suspended", { status });
   const a = await addressOf(c);
   if (a.mode === "single") return;
   if (a.mode !== "company" || a.org.id !== orgId) refuse("wrong_company");

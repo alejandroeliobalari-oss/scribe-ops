@@ -53,12 +53,12 @@ export const authHandoffs = sqliteTable(
     /** SHA-256 of the code; the raw code only travels in the redirect. */
     id: id(),
     /** "pick" (Pick your company) is retired: one email belongs to one company. Old rows expire and are purged. */
-    kind: text("kind", { enum: ["handoff", "pick"] }).notNull(),
+    kind: text("kind", { enum: ["handoff", "pick", "support"] }).notNull(),
     /** handoff: the user to start a session for. pick: null. */
     userId: text("user_id").references(() => users.id, { onDelete: "cascade" }),
     /** handoff: the user's company, checked against the address that redeems it. */
     orgId: text("org_id").references(() => orgs.id, { onDelete: "cascade" }),
-    /** pick: the verified Google identity, JSON { email, name, googleSub }. */
+    /** pick: the verified Google identity. support: the staff member (docs/adr/0071). JSON { email, name, googleSub }. */
     identity: text("identity", { mode: "json" }).$type<{ email: string; name: string; googleSub: string | null }>(),
     /** Where to go after: "gmail" when the first sign-in should connect Gmail (docs/adr/0037). */
     next: text("next"),
@@ -3471,4 +3471,82 @@ export const shiftRuleVersions = sqliteTable(
     updatedAt: text("updated_at"),
   },
   (t) => [uniqueIndex("shift_rule_version_uq").on(t.orgId, t.number), index("shift_rule_versions_org_idx").on(t.orgId, t.status)],
+);
+
+// ---- Owner console (multi-company M5, docs/adr/0071) ---------------------------------------------
+
+/** Roster staff signed in to the owner console. Separate from `sessions`: staff are not any company's user. */
+export const staffSessions = sqliteTable("staff_sessions", {
+  /** SHA-256 of the session token. */
+  id: id(),
+  email: text("email").notNull(),
+  name: text("name").notNull(),
+  expiresAt: integer("expires_at").notNull(),
+  createdAt: createdAt(),
+});
+
+/** What Roster staff did in the owner console. */
+export const ownerLog = sqliteTable(
+  "owner_log",
+  {
+    id: id(),
+    staffEmail: text("staff_email").notNull(),
+    staffName: text("staff_name").notNull(),
+    /** Stable key, e.g. "company.suspend". */
+    action: text("action").notNull(),
+    orgId: text("org_id").references(() => orgs.id, { onDelete: "set null" }),
+    summary: text("summary").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("owner_log_created_idx").on(t.createdAt), index("owner_log_org_idx").on(t.orgId, t.createdAt)],
+);
+
+/** A company lets Roster support look (read only) until `endsAt`, or until a manager ends it. */
+export const supportGrants = sqliteTable(
+  "support_grants",
+  {
+    id: id(),
+    orgId: orgId(),
+    grantedByUserId: text("granted_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    grantedByName: text("granted_by_name").notNull(),
+    reason: text("reason"),
+    endsAt: text("ends_at").notNull(),
+    endedAt: text("ended_at"),
+    endedByName: text("ended_by_name"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("support_grants_org_idx").on(t.orgId, t.createdAt)],
+);
+
+/** A staff member looking at a company under a grant. Stops working the moment the grant ends. */
+export const supportSessions = sqliteTable(
+  "support_sessions",
+  {
+    /** SHA-256 of the session token. */
+    id: id(),
+    orgId: orgId(),
+    grantId: text("grant_id").notNull().references(() => supportGrants.id, { onDelete: "cascade" }),
+    staffEmail: text("staff_email").notNull(),
+    staffName: text("staff_name").notNull(),
+    expiresAt: integer("expires_at").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("support_sessions_grant_idx").on(t.grantId)],
+);
+
+/** Everything support opened under a grant, one row per address and person, shown to the company. */
+export const supportViews = sqliteTable(
+  "support_views",
+  {
+    id: id(),
+    orgId: orgId(),
+    grantId: text("grant_id").notNull().references(() => supportGrants.id, { onDelete: "cascade" }),
+    staffEmail: text("staff_email").notNull(),
+    staffName: text("staff_name").notNull(),
+    path: text("path").notNull(),
+    views: integer("views").notNull().default(1),
+    firstAt: text("first_at").notNull(),
+    lastAt: text("last_at").notNull(),
+  },
+  (t) => [uniqueIndex("support_views_uq").on(t.grantId, t.staffEmail, t.path), index("support_views_org_idx").on(t.orgId, t.lastAt)],
 );

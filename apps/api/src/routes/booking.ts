@@ -6,6 +6,7 @@
  * slots; booking creates a Google Calendar event with a Meet link and Google sends the invite.
  * Only a hash of the link's token is stored.
  */
+import { inActiveCompany } from "../company/active";
 import { Hono } from "hono";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
@@ -61,7 +62,7 @@ async function listMeetings(env: Bindings, orgId: string, id?: string): Promise<
 async function meetingByToken(env: Bindings, token: string) {
   if (!token || token.length < 20) return null;
   const d = db(env.DB);
-  const meeting = await d.select().from(m).where(eq(m.bookingTokenHash, await sha256Hex(token))).get();
+  const meeting = await d.select().from(m).where(and(eq(m.bookingTokenHash, await sha256Hex(token)), inActiveCompany(m.orgId))).get();
   if (!meeting) return null;
   const scribe = await d.select().from(schema.scribes).where(and(eq(schema.scribes.id, meeting.scribeId), eq(schema.scribes.orgId, meeting.orgId))).get();
   return scribe ? { meeting, scribe } : null;

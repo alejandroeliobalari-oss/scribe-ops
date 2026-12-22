@@ -3,6 +3,7 @@
  * stored only as a SHA-256 hash, like sessions.
  *  - handoff: Google sign-in finished on the root address; the code starts a session on the
  *    company's own address (cookies stay per company address). Lives 60 seconds.
+ *  - support: Roster staff opening a company under a support grant (owner/support.ts). Lives 60 seconds.
  * (Pick your company and its "pick" tickets are gone: one email belongs to one company.)
  */
 import { and, eq, isNull, lt, gt } from "drizzle-orm";

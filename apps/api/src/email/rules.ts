@@ -5,6 +5,7 @@
  * run in the hourly email cron. Facts such as "was the provider told it was open" are read once
  * per change, before anything is sent, so two rules can't see each other's emails.
  */
+import { inActiveCompany } from "../company/active";
 import { and, asc, desc, eq, gt, inArray, isNull, like, lt, lte, notInArray, sql } from "drizzle-orm";
 import {
   EmailRuleConditions,
@@ -283,7 +284,7 @@ export async function handleShiftChange(env: Bindings, orgId: string, change: Sh
 export async function runQueuedEmailRules(env: Bindings, now = Date.now()): Promise<number> {
   const d = db(env.DB);
   const q = schema.emailRuleQueue;
-  const due = await d.select().from(q).where(lte(q.dueAt, new Date(now).toISOString())).orderBy(asc(q.dueAt)).limit(MAX_EMAILS_PER_RUN);
+  const due = await d.select().from(q).where(and(lte(q.dueAt, new Date(now).toISOString()), inActiveCompany(q.orgId))).orderBy(asc(q.dueAt)).limit(MAX_EMAILS_PER_RUN);
   let n = 0;
   for (const item of due) {
     await d.delete(q).where(eq(q.id, item.id));
@@ -305,7 +306,7 @@ export async function runDaysBeforeRules(env: Bindings, now = Date.now()): Promi
   const d = db(env.DB);
   const s = schema.shifts;
   let budget = MAX_EMAILS_PER_RUN;
-  const rules = (await d.select().from(r).where(and(eq(r.enabled, true), eq(r.trigger, "days_before"))).orderBy(asc(r.orgId), asc(r.position))).map((row) => ({ orgId: row.orgId, rule: toRule(row) }));
+  const rules = (await d.select().from(r).where(and(eq(r.enabled, true), eq(r.trigger, "days_before"), inActiveCompany(r.orgId))).orderBy(asc(r.orgId), asc(r.position))).map((row) => ({ orgId: row.orgId, rule: toRule(row) }));
   for (const { orgId, rule } of rules) {
     if (budget <= 0) break;
     const days = rule.daysBefore ?? 0;
