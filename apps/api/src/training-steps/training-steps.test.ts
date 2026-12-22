@@ -25,7 +25,7 @@ type Item = { key: string; done: boolean; auto: boolean; who: string };
 
 beforeAll(async () => {
   t = await testD1();
-  env = { DB: t.DB, APP_URL: "http://localhost:5173", API_URL: "http://localhost:8787", DEV_LOGIN: "0", FIRST_ADMIN_EMAIL: "", GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "", ALLOWED_EMAIL_DOMAIN: "" } as unknown as Bindings;
+  env = { DB: t.DB, APP_URL: "http://localhost:5173", API_URL: "http://localhost:8787", DEV_LOGIN: "0", FIRST_ADMIN_EMAIL: "", GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "" } as unknown as Bindings;
   const rows = [
     `INSERT INTO orgs (id, name) VALUES ('org_a', 'A'), ('org_b', 'B')`,
     `INSERT INTO users (id, org_id, email, name, role) VALUES ('usr_senior', 'org_a', 's@x.test', 'Senior', 'senior_chief'), ('usr_north', 'org_a', 'n@x.test', 'Chief North', 'chief_scribe'), ('usr_ana', 'org_a', 'ana@w.test', 'Ana Lopez', 'scribe'), ('usr_other', 'org_b', 'o@x.test', 'Other', 'senior_chief')`,

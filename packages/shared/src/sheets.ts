@@ -68,7 +68,7 @@ export const SHEET_FIELDS: Record<SheetKind, SheetFieldDef[]> = {
     { ...NAME[0]!, description: "scribe's full name", synonyms: ["name", "fullname", "scribe", "scribename", "employee", "employeename"] },
     NAME[1]!,
     NAME[2]!,
-    { key: "workEmail", label: "Work email", kind: "email", description: "company work email (usually @scribeamerica.com)", synonyms: ["workemail", "scribeamericaemail", "saemail", "companyemail", "email", "emailaddress"] },
+    { key: "workEmail", label: "Work email", kind: "email", description: "company work email", synonyms: ["workemail", "scribeamericaemail", "saemail", "companyemail", "email", "emailaddress"] },
     { key: "personalEmail", label: "Personal email", kind: "email", description: "personal email (gmail etc.)", synonyms: ["personalemail", "personal", "homeemail", "gmail"] },
     PHONE,
     { key: "startDate", label: "Start date", kind: "date", description: "date the scribe started / was hired", synonyms: ["startdate", "start", "hiredate", "datehired", "hired"] },

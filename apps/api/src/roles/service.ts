@@ -2,7 +2,7 @@
  * Roles as org data (readiness WS2, docs/adr/0065). A role is a name, a set of permissions from
  * the fixed list in access.ts and a reach ("all" groups, or only the ones assigned in Settings >
  * Structure). Every org has the three built-in manager roles; with no rows here they carry
- * ScribeAmerica's grants exactly, so nothing changes until someone edits a role. A row with
+ * Roster's default grants (access.ts) exactly, so nothing changes until someone edits a role. A row with
  * `builtin` set overrides a built-in's name, description and permissions; other rows are custom.
  *
  * users.role keeps the manager kind (kindOfRole) because scoping (which Providers, Scribes and
@@ -211,7 +211,7 @@ export async function updateRole(d: DB, me: Editor, id: string, patch: RolePatch
   return (await findRole(d, me.orgId, id))!;
 }
 
-/** Puts a built-in role back to ScribeAmerica's default name and permissions. */
+/** Puts a built-in role back to Roster's default name and permissions. */
 export async function resetRole(d: DB, me: Editor, id: string): Promise<ResolvedRole> {
   if (!isBuiltinRoleId(id)) throw new RoleError("Only built-in roles have a default to go back to.");
   const before = (await findRole(d, me.orgId, id))!;

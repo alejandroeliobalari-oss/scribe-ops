@@ -18,7 +18,7 @@
  *   a Node. A Site attached above the wall Level is shared by the groups under it, so open.
  * - Managers are assigned to Nodes; a Chief Scribe assigned to a Node runs every Division under it.
  *
- * ScribeAmerica's Clients > Divisions with the wall at Client is the default, so nothing changes
+ * Clients > Divisions with the wall at Client is the default, so nothing changes
  * for them. Pure rules, shared by the API and the web app.
  */
 import { z } from "zod";
@@ -44,7 +44,7 @@ export interface StructureNode {
   name: string;
 }
 
-/** The shape every org starts with (and ScribeAmerica keeps): Clients > Divisions, walled by Client. */
+/** The shape every org starts with (until it changes it): Clients > Divisions, walled by Client. */
 export const DEFAULT_LEVELS: readonly Omit<StructureLevel, "id">[] = [
   { name: "Client", plural: "Clients", position: 0, anchor: "client", walls: true },
   { name: "Division", plural: "Divisions", position: 1, anchor: "division", walls: false },
@@ -156,7 +156,7 @@ export function orderProblem(levels: readonly StructureLevel[], nodes: readonly 
 // ---------------------------------------------------------------------------
 // Companies with or without clients (multi-company M7, docs/adr/0070). Ale, 2026-12-20: some
 // companies schedule only their own staff at their own locations (a hospital float pool, a clinic
-// group); others, like ScribeAmerica or a cleaning service, staff many client businesses; some do
+// group); others, like a scribe or cleaning service, staff many client businesses; some do
 // both. The Client level is optional: the company has clients exactly when it has a Client level.
 // Client features show only then; nothing is a feature flag, it's read from the structure.
 

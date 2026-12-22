@@ -14,13 +14,15 @@ import { isYes, SMS_OFFER_HOURS, smsReplyText } from "@scribe-ops/shared";
 import { db, newId, nowIso, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { shiftLabel } from "../activity/record";
+import { inActiveCompany } from "../company/active";
+import { offerFrom, smsFromNumber } from "../company/numbers";
 import { getMessagingSettings } from "../notifications/settings";
 import { sendSms, smsConfigured, toE164 } from "../notifications/sms";
 import { takeShift } from "./pickup";
 
 const o = schema.smsOffers;
 
-export async function recordOffer(env: Bindings, r: { orgId: string; scribeId: string; userId: string; shiftId: string; phone: string }): Promise<void> {
+export async function recordOffer(env: Bindings, r: { orgId: string; scribeId: string; userId: string; shiftId: string; phone: string; fromNumber?: string | null }): Promise<void> {
   try {
     await db(env.DB).insert(o).values({ id: newId("smo"), ...r });
   } catch (err) {
@@ -40,6 +42,8 @@ export async function handleReply(
   body: string,
   exec: { waitUntil(p: Promise<unknown>): void },
   now = Date.now(),
+  /** The number they texted: only offers sent from it count, so companies never answer for each other. */
+  to: string | null = null,
 ): Promise<{ outcome: ReplyOutcome; reply: string | null; orgId: string | null }> {
   if (!isYes(body)) return { outcome: "ignored", reply: null, orgId: null };
   const phone = toE164(from);
@@ -50,7 +54,7 @@ export async function handleReply(
     .select({ id: o.id, orgId: o.orgId, scribeId: o.scribeId, userId: o.userId, shiftId: o.shiftId, name: schema.users.name })
     .from(o)
     .innerJoin(schema.users, eq(schema.users.id, o.userId))
-    .where(and(eq(o.phone, phone), isNull(o.answeredAt), gte(o.sentAt, since)))
+    .where(and(eq(o.phone, phone), offerFrom(env, to), isNull(o.answeredAt), gte(o.sentAt, since), inActiveCompany(o.orgId)))
     .orderBy(desc(o.sentAt))
     .get();
   if (!offer) return { outcome: "no_offer", reply: smsReplyText("no_offer", null), orgId: null };
@@ -77,17 +81,17 @@ const BLOCK_REASON: Record<string, string> = {
   waitlist_hold: "scribes on the waitlist have it for now",
 };
 
-/** Sends the reply text from the org's SMS number. */
-export async function sendReply(env: Bindings, orgId: string, to: string, text: string): Promise<void> {
+/** Sends the reply text, from the number they texted (else the company's). */
+export async function sendReply(env: Bindings, orgId: string, to: string, text: string, from: string | null = null): Promise<void> {
   const s = await getMessagingSettings(env, orgId);
-  if (!s.smsOn || !s.smsProvider || !smsConfigured(env, s.smsProvider)) return;
-  const res = await sendSms(env, s.smsProvider, to, text);
+  const number = from ?? (await smsFromNumber(env, orgId));
+  if (!s.smsOn || !s.smsProvider || !number || !smsConfigured(env, s.smsProvider, number)) return;
+  const res = await sendSms(env, s.smsProvider, number, to, text);
   if (!res.ok) console.error("sms reply failed", res.error);
 }
 
 /** Inbound texts are accepted only once a provider is configured (secrets present). */
 export function inboundProvider(env: Bindings): "twilio" | "telnyx" | null {
-  if (!env.SMS_FROM_NUMBER) return null;
   if (env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN) return "twilio";
   if (env.TELNYX_API_KEY && env.TELNYX_PUBLIC_KEY) return "telnyx";
   return null;

@@ -18,9 +18,9 @@ Multi-company M1, 2026-12-20. Ale chose one shared app for every company, each a
 
 ## One email, one company
 
-**Changed 2026-12-22 (Ale's card "Can one person belong to two companies with the same email?": "No, one email per company").** M1 first shipped the other answer: `users` and `scribes` unique per (`org_id`, email), with a "Pick your company" page for an email in several companies. Migration 0077 undoes that.
+**Changed 2026-12-22 (Ale's card "Can one person belong to two companies with the same email?": "No, one email per company").** M1 first shipped the other answer: `users` and `scribes` unique per (`org_id`, email), with a "Pick your company" page for an email in several companies. Migration 0079 undoes that.
 
-- `users.email` and `scribes.work_email` are unique across Roster again (`users_email_uq`, `scribes_work_email_uq`). Before it builds the indexes, 0077 counts emails already in two companies (users, Scribes, or a user in one and a Scribe in another) and stops the whole migration if it finds any, so they get sorted out by hand. Live has one company, so it finds none.
+- `users.email` and `scribes.work_email` are unique across Roster again (`users_email_uq`, `scribes_work_email_uq`). Before it builds the indexes, 0079 counts emails already in two companies (users, Scribes, or a user in one and a Scribe in another) and stops the whole migration if it finds any, so they get sorted out by hand. Live has one company, so it finds none.
 - Every "is this email taken" check still asks the company's own records first, then `emailInOtherCompany()` / `emailsInOtherCompanies()` (`apps/api/src/company/email.ts`): team invites, Client and Provider logins, new hire, the directory, profile changes and change requests, imports, Sheets, and the assistant. The refusal says "That email already belongs to another company on Roster. Use a different email." It never names the other company.
 - `createCompany()` refuses a first person whose email is already on Roster (`email_taken`). Sign-up (M4) checks the same.
 - The trade-off: a Scribe who works for two staffing companies needs a second email for the second one.
@@ -40,7 +40,7 @@ Every signed-in request checks that the session's company is the address's compa
 Google allows no wildcard redirect addresses, so every Google redirect (`/auth/google/callback`, `/api/email/google/callback`) is registered once, on the root.
 
 - **Starting on a company address** (the usual case): the OAuth `state` is `<slug>.<random>`. Google answers on the root, which sends the answer straight back to `<slug>.<domain>` with the same query; that address holds the state and PKCE verifier cookies, so only it can finish. The session cookie is set there. Settings > Email and Gmail for Task rules work the same way (`bounceToCompany`).
-- **Starting on the root**: Roster finds the email's company (there is only one) and a **handoff code** sends the person to that company's address. Pick your company, its `/pick-company` page, `/auth/pick` and the `so_pick` ticket cookie were retired with migration 0077; `auth_handoffs` keeps its `kind` and `identity` columns, and old pick rows expire and are purged.
+- **Starting on the root**: Roster finds the email's company (there is only one) and a **handoff code** sends the person to that company's address. Pick your company, its `/pick-company` page, `/auth/pick` and the `so_pick` ticket cookie were retired with migration 0079; `auth_handoffs` keeps its `kind` and `identity` columns, and old pick rows expire and are purged.
 
 Handoff codes (`auth_handoffs`, `company/handoff.ts`) are 32 random bytes, stored only as SHA-256, live 60 seconds, work once and only on their company's address. The used mark is set in the same UPDATE that checks it, so two tabs can't both use one code; a try on the wrong address leaves it unused. Spent codes are deleted nightly.
 

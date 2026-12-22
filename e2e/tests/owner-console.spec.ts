@@ -70,6 +70,43 @@ test("suspend from Sign-ups, then close, export and reopen", async ({ page, brow
   await theirs.context().close();
 });
 
+test("staff give a company its own numbers", async ({ page, browser }) => {
+  await staffSignIn(page);
+  await page.getByRole("table", { name: "Companies" }).getByRole("row").filter({ hasText: "Bright Clinics" }).click();
+  await page.getByRole("button", { name: "Change numbers" }).click();
+  const dialog = page.getByRole("dialog");
+  // A retry starts from whatever the last try saved.
+  await dialog.getByLabel("Text number").fill("555 1234");
+  await dialog.getByLabel("WhatsApp number").fill("+15557770002");
+  await dialog.getByLabel("WhatsApp phone number ID").fill("");
+  await dialog.getByRole("button", { name: "Save numbers" }).click();
+  await expect(dialog.getByText("Write the number like +15551234567.")).toBeVisible();
+  await expectAccessible(page);
+  await dialog.getByLabel("Text number").fill("+15557770001");
+  await dialog.getByRole("button", { name: "Save numbers" }).click();
+  await expect(dialog.getByText("WhatsApp needs both the number and its phone number id.")).toBeVisible();
+  await dialog.getByLabel("WhatsApp phone number ID").fill("7770002");
+  await dialog.getByRole("button", { name: "Save numbers" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Set numbers for Bright Clinics: texts +15557770001, WhatsApp +15557770002").first()).toBeVisible();
+  await expectAccessible(page);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/owner-numbers.png` });
+
+  // Its managers see them in their own Settings.
+  const theirs = await (await browser.newContext()).newPage();
+  await signIn(theirs, "dana@bright.example");
+  await theirs.goto("/settings?page=company");
+  await expect(theirs.locator("#company-numbers")).toContainText("+15557770001");
+  await theirs.context().close();
+
+  // Empty puts it back on the shared numbers.
+  await page.getByRole("button", { name: "Change numbers" }).click();
+  for (const label of ["Text number", "WhatsApp number", "WhatsApp phone number ID"]) await dialog.getByLabel(label).fill("");
+  await dialog.getByRole("button", { name: "Save numbers" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Set numbers for Bright Clinics: texts shared, WhatsApp shared").first()).toBeVisible();
+});
+
 test("support looks inside only while the company allows it", async ({ page, browser }) => {
   await signIn(page, ADMIN);
   // A retry starts from no access, whatever the last try left on.

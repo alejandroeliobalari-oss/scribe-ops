@@ -61,7 +61,7 @@ export const MANAGER_ROLES = ["account_manager", "senior_chief", "chief_scribe"]
 export type ManagerRole = (typeof MANAGER_ROLES)[number];
 export const ManagerRole = z.enum(MANAGER_ROLES);
 
-/** ScribeAmerica's three manager roles, as they were before roles became org data (the defaults). */
+/** The three built-in manager roles, as they were before roles became org data: every company's starting point. */
 const GRANTS: Record<Role, readonly Permission[]> = {
   account_manager: PERMISSIONS,
   senior_chief: PERMISSIONS.filter((p) => p !== "top_access"),
@@ -171,7 +171,7 @@ export interface RoleView {
   builtin: boolean;
   /** Managers who have it now. */
   holders: { userId: string; name: string }[];
-  /** True when a built-in role was changed from ScribeAmerica's default. */
+  /** True when a built-in role was changed from Roster's default. */
   changed: boolean;
 }
 

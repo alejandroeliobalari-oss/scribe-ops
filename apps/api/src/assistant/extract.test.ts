@@ -27,7 +27,7 @@ const fakeAi = (response: unknown): AiRunner & { calls: Record<string, unknown>[
 describe("extractSuggestions", () => {
   it("turns an LDA reply into an lda_update about the sender, whatever id the model guesses", async () => {
     const ai = fakeAi({ suggestions: [{ kind: "lda_update", summary: "Sam confirms LDA 2027-03-14", confidence: 92, lastDayAvailable: "2027-03-14", scribeId: "scr_other" }] });
-    const drafts = await extractSuggestions(ai, scribe, email, "scribeamerica.com");
+    const drafts = await extractSuggestions(ai, scribe, email, ["scribeamerica.com"]);
     expect(drafts).toHaveLength(1);
     expect(drafts[0]!.payload).toEqual({ kind: "lda_update", scribeId: "scr_1", lastDayAvailable: "2027-03-14" });
     expect(drafts[0]!.confidence).toBe(92);
@@ -36,7 +36,7 @@ describe("extractSuggestions", () => {
 
   it("maps 'not leaving' to a cleared LDA", async () => {
     const ai = fakeAi({ suggestions: [{ kind: "lda_update", summary: "Sam is staying", confidence: 80, notLeaving: true }] });
-    const [d] = await extractSuggestions(ai, scribe, email, "scribeamerica.com");
+    const [d] = await extractSuggestions(ai, scribe, email, ["scribeamerica.com"]);
     expect(d!.payload).toEqual({ kind: "lda_update", scribeId: "scr_1", lastDayAvailable: null });
   });
 
@@ -48,13 +48,13 @@ describe("extractSuggestions", () => {
         { kind: "provider_contact_update", summary: "x", confidence: 70, email: "a@b.com" },
       ],
     });
-    const drafts = await extractSuggestions(ai, scribe, email, "scribeamerica.com");
+    const drafts = await extractSuggestions(ai, scribe, email, ["scribeamerica.com"]);
     expect(drafts.map((d) => d.payload.kind)).toEqual(["shift_request"]);
   });
 
   it("keeps a drop request on the sender's own shift, with call-out flag", async () => {
     const ai = fakeAi({ suggestions: [{ kind: "drop_request", summary: "Sam calls out today", confidence: 88, shiftId: "shf_mine", isCallOut: true, reason: "sick" }] });
-    const [d] = await extractSuggestions(ai, scribe, email, "scribeamerica.com");
+    const [d] = await extractSuggestions(ai, scribe, email, ["scribeamerica.com"]);
     expect(d!.payload).toEqual({ kind: "drop_request", shiftId: "shf_mine", scribeId: "scr_1", reason: "sick", isCallOut: true });
   });
 
@@ -67,7 +67,7 @@ describe("extractSuggestions", () => {
         ],
       }),
     );
-    const drafts = await extractSuggestions(ai, provider, email, "scribeamerica.com");
+    const drafts = await extractSuggestions(ai, provider, email, ["scribeamerica.com"]);
     expect(drafts).toHaveLength(1);
     const p = drafts[0]!.payload;
     expect(p.kind).toBe("create_task");
@@ -84,17 +84,17 @@ describe("extractSuggestions", () => {
         { kind: "new_scribe", summary: "new", confidence: 60, newScribeName: "Pat Doe", newScribeWorkEmail: "pat@gmail.com" },
       ],
     });
-    expect(await extractSuggestions(ai, provider, email, "scribeamerica.com")).toEqual([]);
+    expect(await extractSuggestions(ai, provider, email, ["scribeamerica.com"])).toEqual([]);
   });
 
   it('asks for at least one suggestion and treats "none" as nothing to propose', async () => {
     const ai = fakeAi({ suggestions: [{ kind: "none", summary: "email needs no action", confidence: 100 }] });
-    expect(await extractSuggestions(ai, scribe, email, "scribeamerica.com")).toEqual([]);
+    expect(await extractSuggestions(ai, scribe, email, ["scribeamerica.com"])).toEqual([]);
     expect(ai.calls[0]!.response_format).toMatchObject({ json_schema: { properties: { suggestions: { minItems: 1 } } } });
   });
 
   it("throws on a malformed response so the caller can fall back", async () => {
-    await expect(extractSuggestions(fakeAi("not json"), scribe, email, "scribeamerica.com")).rejects.toThrow();
+    await expect(extractSuggestions(fakeAi("not json"), scribe, email, ["scribeamerica.com"])).rejects.toThrow();
   });
 });
 
@@ -133,7 +133,7 @@ describe("clinic schedule emails (AI3)", () => {
         { kind: "schedule_change", summary: "Dr. Lin moves to Tue/Thu", confidence: 85, siteId: "sit_north", weekdays: [4, 2, 2], startTime: "7:00", endTime: "15:30", validFrom: "2027-01-11", replacesPatternId: "pat_old" },
       ],
     });
-    const [d] = await extractSuggestions(ai, clinic, mail, "scribeamerica.com");
+    const [d] = await extractSuggestions(ai, clinic, mail, ["scribeamerica.com"]);
     expect(d!.payload).toEqual({
       kind: "schedule_change",
       providerId: "prv_1",
@@ -150,9 +150,9 @@ describe("clinic schedule emails (AI3)", () => {
 
   it("drops a schedule with bad times and ignores the kind when the feature is off", async () => {
     const bad = fakeAi({ suggestions: [{ kind: "schedule_change", summary: "x", confidence: 80, siteId: "sit_north", weekdays: [2], startTime: "7am", endTime: "15:30", validFrom: "2027-01-11" }] });
-    expect(await extractSuggestions(bad, clinic, mail, "scribeamerica.com")).toHaveLength(0);
+    expect(await extractSuggestions(bad, clinic, mail, ["scribeamerica.com"])).toHaveLength(0);
     const off = fakeAi({ suggestions: [{ kind: "schedule_change", summary: "x", confidence: 80, siteId: "sit_north", weekdays: [2], startTime: "07:00", endTime: "15:30", validFrom: "2027-01-11" }] });
-    expect(await extractSuggestions(off, provider, mail, "scribeamerica.com")).toHaveLength(0);
+    expect(await extractSuggestions(off, provider, mail, ["scribeamerica.com"])).toHaveLength(0);
     expect(String((off.calls[0]!.messages as { content: string }[])[0]!.content)).not.toContain("schedule_change:");
   });
 });

@@ -54,6 +54,6 @@ export const meRoutes = new Hono<AppEnv>().get("/", requireSignedIn(), async (c)
   }
   // Their company (docs/adr/0067), for the header.
   const org = await companyById(c.env.DB, u.orgId);
-  if (org) me.company = brandOf(org);
+  if (org) me.company = { ...brandOf(org), ...(org.signInDomains?.[0] && isManager(u.role) ? { emailDomain: org.signInDomains[0] } : {}) };
   return c.json(me);
 });

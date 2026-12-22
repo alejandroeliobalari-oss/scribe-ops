@@ -504,7 +504,7 @@ export async function addClientLevel(d: DB, orgId: string, input: { name?: strin
 
 /**
  * The starting shape for "Who do you schedule staff for?" (M4 setup), before the company has
- * built anything: clients = Client > Division walled by Client (ScribeAmerica's); own = Division
+ * built anything: clients = Client > Division walled by Client (the default); own = Division
  * only, no wall; both = Client > Division walled by Client, with an "Our own" client made.
  */
 export async function applyStartingShape(d: DB, orgId: string, mode: ClientMode): Promise<void> {

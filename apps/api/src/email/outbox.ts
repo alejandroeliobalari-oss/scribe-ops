@@ -74,7 +74,7 @@ export async function deliver(env: Bindings, input: DeliverInput): Promise<Deliv
 
   let result: DeliverResult;
   try {
-    const sent = await sendEmail(env, input.orgId, { to: input.to, toName: input.toName, subject: input.subject, body: input.body });
+    const sent = await sendEmail(env, input.orgId, { to: input.to, toName: input.toName, subject: input.subject, body: input.body }, { fromCompany: input.kind !== "manual" });
     const sentAt = nowIso();
     await d.update(schema.emailOutbox).set({ status: "sent", gmailMessageId: sent.id, sentAt }).where(eq(schema.emailOutbox.id, id));
     const auto = AUTOMATION_KIND[input.kind];
@@ -131,7 +131,7 @@ export async function retryEmail(env: Bindings, orgId: string, id: string): Prom
   if (row.status === "sent" || row.status === "opened_manually") return { status: "skipped", outboxId: id, composeUrl, error: "already sent" };
   let result: DeliverResult;
   try {
-    const sent = await sendEmail(env, orgId, { to: row.toEmail, toName: row.toName, subject: row.subject, body: row.body });
+    const sent = await sendEmail(env, orgId, { to: row.toEmail, toName: row.toName, subject: row.subject, body: row.body }, { fromCompany: row.kind !== "manual" });
     await d.update(schema.emailOutbox).set({ status: "sent", error: null, gmailMessageId: sent.id, sentAt: nowIso() }).where(eq(schema.emailOutbox.id, id));
     const auto = AUTOMATION_KIND[row.kind];
     if (auto) await d.insert(schema.automationLog).values({ id: newId("aut"), orgId, kind: auto, subjectId: row.subjectId });

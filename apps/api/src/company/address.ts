@@ -121,8 +121,9 @@ export function slugInState(state: string | undefined): string | null {
   return m ? m[1]! : null;
 }
 
-/** Public logo address on the company's own site (served by GET /auth/company/logo). */
-export const logoUrl = (org: Pick<CompanyRow, "logoKey">): string | null => (org.logoKey ? "/auth/company/logo" : null);
+/** Public logo address, the same on every address of the site (GET /auth/company/logo); `v` changes with the logo. */
+export const logoUrl = (org: Pick<CompanyRow, "logoKey" | "slug">): string | null =>
+  org.logoKey && org.slug ? `/auth/company/logo?c=${encodeURIComponent(org.slug)}&v=${encodeURIComponent(org.logoKey)}` : null;
 
 export function brandOf(org: CompanyRow): CompanyBrand {
   return { id: org.id, name: org.name, slug: org.slug, logoUrl: logoUrl(org), brandColor: org.brandColor };

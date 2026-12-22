@@ -17,7 +17,7 @@ import { CalendarDays, ChevronDown, CircleUser, Inbox, LogOut, Megaphone, Messag
 import { useChatUnread } from "@/features/chat/api";
 import { NotificationBell } from "@/features/notifications/bell";
 import { PortalNotices } from "@/features/notifications/portal-notices";
-import { BrandMark } from "@/components/brand";
+import { CompanyMark } from "@/features/company/company";
 import { Menu, MenuItem, MenuLabel, MenuSeparator } from "@/components/ui/menu";
 import { SwitchUserMenuItems } from "@/features/admin-tools/user-type-switcher";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -144,7 +144,7 @@ export function PortalShell() {
     <div className="flex min-h-svh flex-col">
       <header data-vt-static="header" className="bg-white/95 supports-[backdrop-filter]:bg-white/80 dark:bg-neutral-900/95 dark:supports-[backdrop-filter]:bg-neutral-900/80 border-neutral-900/8 dark:border-neutral-100/8 sticky top-0 z-panel border-b scroll-line pt-[env(safe-area-inset-top)] backdrop-blur">
         <div className={cn("mx-auto flex min-h-14 flex-wrap items-center justify-between gap-x-stack px-4", wide ? "max-w-form lg:max-w-page" : "max-w-form")}>
-          <BrandMark className="text-2xl" />
+          <CompanyMark company={me.company} className="text-2xl" />
           <div className="flex min-w-0 items-center gap-inner">
             <div className="flex items-center">
               <NotificationBell />

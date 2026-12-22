@@ -23,9 +23,9 @@ describe("briefingText", () => {
         overtimeHours: 0,
         pending: { pickups: 2, callOuts: 1, tasks: 0, suggestions: 0, timeOff: 0 },
       },
-      "https://roster.example",
+      { name: "Acme Care", appUrl: "https://roster.example" },
     );
-    expect(subject).toBe("Roster this week: 1 open shift, 2 things waiting");
+    expect(subject).toBe("Acme Care this week: 1 open shift, 2 things waiting");
     expect(body).toContain("Good morning Ale,");
     expect(body).toContain("EXPECTED GAPS, NEXT 4 WEEKS: 3");
     expect(body).toContain("• Sam, last day 2027-01-20");

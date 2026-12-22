@@ -1,11 +1,12 @@
 /**
  * PUB10: automatic and manual emails look like Roster. Every email still goes out as plain text
  * (the template wording and every merge field are unchanged); this builds the HTML version that
- * sits beside it: the Roster wordmark, links as Roster's teal button, and shift lines laid out
+ * sits beside it: the company's logo or name (docs/adr/0073), links as Roster's teal button, and shift lines laid out
  * like a shift in the app (day and time first, then the place and the people).
  *
  * Email clients ignore most CSS, so this is table layout with inline styles only, and system
- * fonts (no web fonts, no images: the wordmark is text, so it shows even with images blocked).
+ * fonts. The logo is the one image; its alt text is the company's name, so the name shows even with
+ * images blocked.
  */
 
 /** Roster's colors (apps/web/src/index.css, light theme), as hex for email clients. */
@@ -112,21 +113,27 @@ export interface EmailLayoutInput {
   body: string;
   /** The web app's address, to label links into Roster. */
   appUrl?: string;
+  /** Whose email this is. */
+  company: { name: string; logoUrl: string | null };
 }
 
-/** The whole HTML email: wordmark, the body as blocks, and a quiet footer. */
-export function renderEmailHtml({ subject, body, appUrl }: EmailLayoutInput): string {
+/** The whole HTML email: the company's logo or name, the body as blocks, and a quiet footer. */
+export function renderEmailHtml({ subject, body, appUrl, company }: EmailLayoutInput): string {
   const home = appUrl ? `<a href="${escapeHtml(appUrl)}" style="color:${C.brand};text-decoration:none">` : "";
+  // The style on the image dresses its alt text when images are blocked.
+  const mark = company.logoUrl
+    ? `<img src="${escapeHtml(company.logoUrl)}" alt="${escapeHtml(company.name)}" height="40" style="display:block;height:40px;max-width:240px;width:auto;border:0;font:600 24px/28px ${TITLE_FONT};color:${C.brand}">`
+    : escapeHtml(company.name);
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><title>${escapeHtml(subject)}</title></head>
 <body style="margin:0;padding:0;background:${C.page}">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${C.page}"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px">
-<tr><td style="padding:0 4px 12px;font:600 24px/28px ${TITLE_FONT};letter-spacing:-0.02em;color:${C.brand}">${home}Roster${home ? "</a>" : ""}</td></tr>
+<tr><td style="padding:0 4px 12px;font:600 24px/28px ${TITLE_FONT};letter-spacing:-0.02em;color:${C.brand}">${home}${mark}${home ? "</a>" : ""}</td></tr>
 <tr><td style="background:${C.card};border:1px solid ${C.border};border-radius:12px;padding:24px">
 ${bodyToHtml(body, appUrl)}
 </td></tr>
-<tr><td style="padding:12px 4px 0;font:12px/18px ${FONT};color:${C.muted}">Sent from Roster. Reply to this email to reach the person who sent it.</td></tr>
+<tr><td style="padding:12px 4px 0;font:12px/18px ${FONT};color:${C.muted}">Sent by ${escapeHtml(company.name)}. Reply to this email to reach the person who sent it.</td></tr>
 </table>
 </td></tr></table>
 </body></html>`;

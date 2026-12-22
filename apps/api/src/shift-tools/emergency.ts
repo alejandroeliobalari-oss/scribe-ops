@@ -12,6 +12,7 @@ import type { Bindings } from "../env";
 import { notify } from "../notifications/notify";
 import { deliver } from "../email/outbox";
 import { adminName } from "../email/context";
+import { companyAppUrl } from "../company/identity";
 import { createClosure } from "../shifts/closures";
 import { newToken, sha256Hex } from "../auth/session";
 import type { ProviderScope } from "../auth/scope";
@@ -105,8 +106,8 @@ async function tellScribes(env: Bindings, orgId: string, id: string, siteName: s
   });
 }
 
-function ackUrl(env: Bindings, token: string) {
-  return `${env.APP_URL.replace(/\/$/, "")}/emergency/${token}`;
+async function ackUrl(env: Bindings, orgId: string, token: string) {
+  return `${await companyAppUrl(env, orgId)}/emergency/${token}`;
 }
 
 async function emailProvider(env: Bindings, orgId: string, id: string, p: { id: string; name: string; email: string }, siteName: string, date: string, message: string, token: string, admin: string, again: string) {
@@ -116,7 +117,7 @@ async function emailProvider(env: Bindings, orgId: string, id: string, p: { id: 
     to: p.email,
     toName: p.name,
     subject: `${again}${siteName} is closed today (${date})`,
-    body: `Hello ${p.name},\n\n${siteName} is closed today. ${message}\n\nYour scribe shifts there today are cancelled.\n\nPlease confirm you got this: ${ackUrl(env, token)}\n\nThanks,\n${admin}`,
+    body: `Hello ${p.name},\n\n${siteName} is closed today. ${message}\n\nYour scribe shifts there today are cancelled.\n\nPlease confirm you got this: ${await ackUrl(env, orgId, token)}\n\nThanks,\n${admin}`,
     subjectId: id,
     dedupeKey: `emergency:${id}:${p.id}:${again ? Date.now() : "first"}`,
   });

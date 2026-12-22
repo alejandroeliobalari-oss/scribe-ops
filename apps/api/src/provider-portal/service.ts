@@ -31,6 +31,7 @@ import { raiseClientConcern } from "../client-success/service";
 import { loadScribes, type LinkedProvider } from "./load";
 import { orgZone } from "../org-zone";
 import { OTHER_COMPANY_EMAIL, emailInOtherCompany } from "../company/email";
+import { companyAppUrl } from "../company/identity";
 
 const { users, providers, providerLogins, providerRequests, tasks, managerDivisions, divisions, shifts, sites, signInLinks, kudos, sessions } = schema;
 
@@ -242,7 +243,7 @@ export async function answerRequest(env: Bindings, orgId: string, providerId: st
         to: sender.email,
         toName: sender.name,
         subject: `Your request: ${label}`,
-        body: [`Hi ${sender.name.split(/\s+/)[0]},`, "", `Your request for ${p?.name ?? "your provider"} (${label}) ${status}.`, reply ? `\n${reply}` : null, "", `See all your requests: ${env.APP_URL}/provider#requests`].filter((l) => l !== null).join("\n"),
+        body: [`Hi ${sender.name.split(/\s+/)[0]},`, "", `Your request for ${p?.name ?? "your provider"} (${label}) ${status}.`, reply ? `\n${reply}` : null, "", `See all your requests: ${await companyAppUrl(env, orgId)}/provider#requests`].filter((l) => l !== null).join("\n"),
         subjectId: row.id,
         sentBy: byUserId,
       });
@@ -317,7 +318,7 @@ export async function addLogin(env: Bindings, orgId: string, input: ProviderLogi
         "",
         `You can now see the scribe schedule for ${names}, see who your scribes are, and send us requests or feedback, all in one place.`,
         "",
-        `Open ${env.APP_URL}/login and choose "Email me a sign-in link". Use this email address. No password needed.`,
+        `Open ${await companyAppUrl(env, orgId)}/login and choose "Email me a sign-in link". Use this email address. No password needed.`,
       ].join("\n"),
       subjectId: userId,
       dedupeKey: `provider-welcome:${userId}:${nowIso().slice(0, 10)}`,
@@ -352,7 +353,7 @@ export async function sendSignInLink(env: Bindings, email: string, opts: { orgId
   // One email may be a Provider login in several companies (docs/adr/0067): on a company's own
   // address only that company's; elsewhere, a link for each, each pointing at its company's address.
   const rows = await d
-    .select({ id: users.id, orgId: users.orgId, name: users.name, role: users.role, removedAt: users.removedAt, slug: schema.orgs.slug, status: schema.orgs.status })
+    .select({ id: users.id, orgId: users.orgId, name: users.name, role: users.role, removedAt: users.removedAt, slug: schema.orgs.slug, orgName: schema.orgs.name, status: schema.orgs.status })
     .from(users)
     .innerJoin(schema.orgs, eq(schema.orgs.id, users.orgId))
     .where(opts.orgId ? and(eq(users.email, email), eq(users.orgId, opts.orgId)) : eq(users.email, email));
@@ -365,11 +366,11 @@ export async function sendSignInLink(env: Bindings, email: string, opts: { orgId
       kind: "sign_in_link",
       to: email,
       toName: u.name,
-      subject: "Your Roster sign-in link",
+      subject: `Your ${u.orgName} sign-in link`,
       body: [
         `Hi ${u.name.split(/\s+/)[0]},`,
         "",
-        "Open this link to sign in to Roster:",
+        `Open this link to sign in to ${u.orgName}:`,
         `${companyUrl(env, u.slug)}/sign-in/link#${token}`,
         "",
         `It works once, for ${SIGN_IN_LINK_MINUTES} minutes. If you didn't ask for it, you can ignore this email.`,
