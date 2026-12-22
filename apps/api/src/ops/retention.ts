@@ -39,5 +39,8 @@ export async function runRetention(env: Bindings, now = new Date()): Promise<Rec
   await d.delete(schema.rateLimits).where(lt(schema.rateLimits.expiresAt, now.getTime()));
   // Spent sign-in handoff and pick codes (docs/adr/0067).
   await purgeHandoffs(env.DB, now.getTime());
+  // Ended owner console and support sign-ins (docs/adr/0071), every company's at once: they no longer open anything.
+  await d.delete(schema.staffSessions).where(lt(schema.staffSessions.expiresAt, now.getTime()));
+  await d.delete(schema.supportSessions).where(lt(schema.supportSessions.expiresAt, now.getTime())); // all orgId on purpose
   return out;
 }

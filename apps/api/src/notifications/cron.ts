@@ -4,6 +4,7 @@
  * - every 5 minutes: send queued push/email/SMS, and due send-later Announcement reminders;
  * - hourly: the Provider Weekly Preview (when due) and the bounce check.
  */
+import { inActiveCompany } from "../company/active";
 import { and, eq, isNull, lte } from "drizzle-orm";
 import { db, nowIso, schema } from "../db/client";
 import type { Bindings } from "../env";
@@ -40,7 +41,7 @@ export async function runMessagingHourly(env: Bindings, now = new Date()): Promi
 export async function sendDueReminders(env: Bindings, now = new Date()): Promise<number> {
   const d = db(env.DB);
   const r = schema.announcementReminders;
-  const due = await d.select().from(r).where(and(isNull(r.sentAt), lte(r.remindAt, now.toISOString()))).limit(20);
+  const due = await d.select().from(r).where(and(isNull(r.sentAt), lte(r.remindAt, now.toISOString()), inActiveCompany(r.orgId))).limit(20);
   for (const row of due) {
     // Claim it first so two overlapping runs can't both send it.
     const claimed = await d.update(r).set({ sentAt: nowIso() }).where(and(isNull(r.sentAt), lte(r.remindAt, now.toISOString()), eq(r.id, row.id))).returning({ id: r.id });

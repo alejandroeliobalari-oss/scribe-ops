@@ -3,6 +3,7 @@
  * @scribe-ops/shared (talent.ts); this file loads facts from D1 and writes. Every manager reads;
  * who may write is decided in routes/talent.ts. Never patient information (docs/adr/0004).
  */
+import { inActiveCompany } from "../company/active";
 import { and, asc, desc, eq, gte, inArray, isNotNull, lt, lte, sql } from "drizzle-orm";
 import {
   allowed, DEFAULT_PEOPLE_SETTINGS,
@@ -241,7 +242,7 @@ const refOf = (token: string, scribeId: string) => sha256Hex(`rate|${token}|${sc
 
 async function providerByToken(d: DB, token: string) {
   if (!token || token.length < 20) return null;
-  return d.select().from(providers).where(eq(providers.shareTokenHash, await sha256Hex(token))).get();
+  return d.select().from(providers).where(and(eq(providers.shareTokenHash, await sha256Hex(token)), inActiveCompany(providers.orgId))).get();
 }
 
 /** Scribes who worked a finished Shift with the Provider in the last 7 days, first names only. */

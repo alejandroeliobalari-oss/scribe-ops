@@ -17,7 +17,7 @@ export async function runShiftReminders(env: Bindings, now = Date.now()): Promis
   const d = db(env.DB);
   const s = schema;
   const tally = { sent: 0, manual: 0, skipped: 0 };
-  const orgs = await d.select({ id: s.orgs.id }).from(s.orgs);
+  const orgs = await d.select({ id: s.orgs.id }).from(s.orgs).where(eq(s.orgs.status, "active"));
   for (const org of orgs) {
     const settings = await getEmailSettings(env, org.id);
     if (!settings.shiftRemindersOn) continue;

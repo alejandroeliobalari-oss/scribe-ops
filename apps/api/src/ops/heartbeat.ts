@@ -12,6 +12,7 @@ import { notify } from "../notifications/notify";
 import { errorMessage, reportError } from "./errors";
 import { trackJobOrgs, type JobOrgs } from "./org-batch";
 import { orgRowsForRun } from "./org-batch";
+import { alertStaff } from "../owner/alerts";
 
 /** Plain-English names for the Settings page; unknown jobs show their key. */
 export const JOB_LABELS: Record<string, string> = {
@@ -114,23 +115,21 @@ export async function jobViews(env: Bindings, now = new Date()): Promise<JobRunV
     .sort((a, b) => Number(b.overdue) - Number(a.overdue) || Number(a.lastOk) - Number(b.lastOk) || a.label.localeCompare(b.label));
 }
 
-/** Alerts senior roles about overdue jobs. The dedupe key holds the last finish, so one alert per outage. */
+/** Alerts Roster staff about overdue jobs (docs/adr/0071), or every company's senior roles when no staff member has a login. The dedupe key holds the last finish, so one alert per outage. */
 export async function checkMissedJobs(env: Bindings, now = new Date()): Promise<string[]> {
   const overdue = (await jobViews(env, now)).filter((j) => j.overdue);
   if (!overdue.length) return [];
-  const orgs = await orgRowsForRun(env, "missed-job-alerts");
-  for (const { id: orgId } of orgs) {
-    for (const j of overdue) {
-      await notify(env, {
-        orgId,
-        to: { roles: ["account_manager", "senior_chief"] },
-        kind: "job_missed",
-        title: `${j.label} hasn't run since ${j.lastFinishedAt?.slice(0, 16).replace("T", " ")} UTC`,
-        body: `It should run every ${j.everyMinutes >= 1440 ? "day" : j.everyMinutes >= 60 ? "hour" : `${j.everyMinutes} minutes`}. Check Cloudflare (Workers & Pages > roster > Settings > Triggers) and the free-plan limits.`,
-        link: "/system#jobs",
-        dedupeKey: `job-missed:${j.job}:${j.lastFinishedAt}`,
-      });
-    }
+  let orgs: { id: string }[] | null = null;
+  for (const j of overdue) {
+    const alert = {
+      kind: "job_missed" as const,
+      title: `${j.label} hasn't run since ${j.lastFinishedAt?.slice(0, 16).replace("T", " ")} UTC`,
+      body: `It should run every ${j.everyMinutes >= 1440 ? "day" : j.everyMinutes >= 60 ? "hour" : `${j.everyMinutes} minutes`}. Check Cloudflare (Workers & Pages > roster > Settings > Triggers) and the free-plan limits.`,
+      dedupeKey: `job-missed:${j.job}:${j.lastFinishedAt}`,
+    };
+    if (await alertStaff(env, alert)) continue;
+    orgs ??= await orgRowsForRun(env, "missed-job-alerts");
+    for (const { id: orgId } of orgs) await notify(env, { orgId, to: { roles: ["account_manager", "senior_chief"] }, ...alert, link: "/system#jobs" });
   }
   return overdue.map((j) => j.job);
 }

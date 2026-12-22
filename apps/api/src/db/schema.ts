@@ -3484,42 +3484,6 @@ export const staffSessions = sqliteTable("staff_sessions", {
   createdAt: createdAt(),
 });
 
-/** Codes that let someone start a new company (sign-up, M4). Roster staff make them; no company owns them. */
-export const inviteCodes = sqliteTable(
-  "invite_codes",
-  {
-    id: id(),
-    /** Stored without dashes, upper case. Readable on purpose, so staff can copy the link again. */
-    code: text("code").notNull(),
-    /** Who it's for, e.g. "Northside Hospital". Staff only. */
-    note: text("note"),
-    /** Only this email may use it; null = anyone with the code. */
-    email: text("email"),
-    maxUses: integer("max_uses").notNull().default(1),
-    uses: integer("uses").notNull().default(0),
-    /** ms; null = never expires. */
-    expiresAt: integer("expires_at"),
-    revokedAt: text("revoked_at"),
-    createdByEmail: text("created_by_email").notNull(),
-    createdAt: createdAt(),
-  },
-  (t) => [uniqueIndex("invite_codes_code_uq").on(t.code)],
-);
-
-/** One sign-up with an invite code. `orgId` is null while the company is being made. */
-export const inviteCodeUses = sqliteTable(
-  "invite_code_uses",
-  {
-    id: id(),
-    codeId: text("code_id").notNull().references(() => inviteCodes.id, { onDelete: "cascade" }),
-    email: text("email").notNull(),
-    companyName: text("company_name").notNull(),
-    orgId: text("org_id").references(() => orgs.id, { onDelete: "set null" }),
-    createdAt: createdAt(),
-  },
-  (t) => [index("invite_code_uses_code_idx").on(t.codeId), index("invite_code_uses_org_idx").on(t.orgId)],
-);
-
 /** What Roster staff did in the owner console. */
 export const ownerLog = sqliteTable(
   "owner_log",

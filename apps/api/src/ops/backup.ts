@@ -23,7 +23,7 @@ const isSearchIndex = (name: string) => name === "chat_messages_fts" || name.sta
  * Left out of an org's download: secrets that only matter on the server (sign-ins, Google tokens,
  * one-time codes, support sessions) and Roster staff's own records about the company (docs/adr/0071).
  */
-export const SECRET_TABLES = new Set(["sessions", "google_connections", "rule_inboxes", "auth_handoffs", "support_sessions", "staff_sessions", "invite_codes", "invite_code_uses", "owner_log"]);
+export const SECRET_TABLES = new Set(["sessions", "google_connections", "rule_inboxes", "auth_handoffs", "support_sessions", "staff_sessions", "owner_log"]);
 
 type Value = string | number | bigint | null | ArrayBuffer | number[] | Uint8Array;
 

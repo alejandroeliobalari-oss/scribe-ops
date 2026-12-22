@@ -1,6 +1,5 @@
 /**
- * Owner console for Roster staff (multi-company M5, docs/adr/0071): companies, sign-ups, invite
- * codes, health, and support access. Shared by the API and the web app.
+ * Owner console for Roster staff (multi-company M5, docs/adr/0071): companies, sign-ups, health, and support access. Shared by the API and the web app.
  */
 import { z } from "zod";
 import type { CompanyStatus } from "./company";
@@ -12,56 +11,6 @@ import { patientSafe } from "./patient-info";
 export interface OwnerMe {
   email: string;
   name: string;
-}
-
-// ---- Invite codes -----------------------------------------------------------
-
-/** Letters and digits that can't be mistaken for each other (no 0/O, 1/I/L, U/V). */
-export const INVITE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTVWXYZ";
-export const INVITE_LENGTH = 12;
-
-/** What a person typed or pasted, as stored: upper case, no spaces or dashes. */
-export const normalizeInviteCode = (code: string): string => code.slice(0, 100).toUpperCase().replace(/[^A-Z0-9]/g, "");
-
-/** "ABCDEFGHJKMN" → "ABCD-EFGH-JKMN". */
-export const formatInviteCode = (code: string): string => normalizeInviteCode(code).match(/.{1,4}/g)?.join("-") ?? "";
-
-export type InviteReason = "unknown" | "expired" | "used" | "revoked" | "other_email";
-
-/** What the person signing up reads when a code doesn't work. */
-export const INVITE_REASON_TEXT: Record<InviteReason, string> = {
-  unknown: "That code doesn't match an invite. Check it and try again.",
-  expired: "That invite code has expired. Ask Roster for a new one.",
-  used: "That invite code was already used. Ask Roster for a new one.",
-  revoked: "That invite code was turned off. Ask Roster for a new one.",
-  other_email: "That invite code is for a different email. Sign in with the email it was sent to.",
-};
-
-export type InviteStatus = "ready" | "used" | "expired" | "revoked";
-
-export const NewInviteCodeInput = z.object({
-  note: patientSafe(z.string().trim().max(120)).nullish(),
-  email: z.string().trim().toLowerCase().email().nullish().or(z.literal("").transform(() => null)),
-  maxUses: z.number().int().min(1).max(50).default(1),
-  /** Days until it expires; null = never. */
-  days: z.number().int().min(1).max(365).nullable().default(30),
-});
-export type NewInviteCodeInput = z.input<typeof NewInviteCodeInput>;
-
-export interface InviteCodeView {
-  id: string;
-  /** With dashes, ready to read out. */
-  code: string;
-  /** The sign-up page with the code filled in. */
-  link: string;
-  note: string | null;
-  email: string | null;
-  maxUses: number;
-  uses: number;
-  status: InviteStatus;
-  expiresAt: string | null;
-  createdBy: string;
-  createdAt: string;
 }
 
 // ---- Setup progress (recorded by first-run setup, M4) -------------------------
@@ -127,7 +76,8 @@ export interface OwnerCompanyDetail extends OwnerCompanyRow {
   /** The last time a scheduled job worked on this company. */
   lastJobAt: string | null;
   errors: OwnerErrorView[];
-  invite: { code: string; note: string | null; usedBy: string; usedAt: string } | null;
+  /** Who started the company, when known. */
+  startedBy: { name: string; email: string } | null;
   support: { id: string; grantedBy: string; reason: string | null; endsAt: string } | null;
   log: OwnerLogEntry[];
 }
@@ -138,16 +88,9 @@ export const CompanyStatusInput = z.object({
   confirmName: z.string().max(200).optional(),
 });
 
-export interface OwnerSignUp {
-  id: string;
-  companyName: string;
-  email: string;
-  at: string;
-  code: string;
-  codeNote: string | null;
-  /** Null when the sign-up stopped before the company was made, or the company is gone. */
-  company: { id: string; name: string; status: CompanyStatus } | null;
-  setup: SetupProgress | null;
+/** A company someone started themselves, for the Sign-ups page. */
+export interface OwnerSignUp extends OwnerCompanyRow {
+  startedBy: { name: string; email: string };
 }
 
 export interface OwnerHealth {

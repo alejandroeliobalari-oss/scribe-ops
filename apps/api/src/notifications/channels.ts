@@ -6,6 +6,7 @@
  * Workers cap outgoing requests and D1 queries per invocation, so notify() sends the first
  * few jobs right away and queues the rest in notification_queue; the 5-minute cron drains it.
  */
+import { inActiveCompany } from "../company/active";
 import { and, asc, count, eq, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { channelsFor, isLockedKind, quietUntil, shiftIdFromOpenKey, SMS_YES_LINE, type NotificationKind, type PushPayload } from "@scribe-ops/shared";
 import { recordOffer } from "../shift-tools/sms-reply";
@@ -86,7 +87,7 @@ export async function drainQueue(env: Bindings): Promise<{ sent: number; failed:
   const d = db(env.DB);
   const q = schema.notificationQueue;
   const due = or(isNull(q.notBefore), lte(q.notBefore, new Date().toISOString()));
-  const rows = await d.select().from(q).where(and(lt(q.attempts, MAX_ATTEMPTS), due)).orderBy(asc(q.createdAt)).limit(CRON_JOBS);
+  const rows = await d.select().from(q).where(and(lt(q.attempts, MAX_ATTEMPTS), due, inActiveCompany(q.orgId))).orderBy(asc(q.createdAt)).limit(CRON_JOBS);
   if (!rows.length) return { sent: 0, failed: 0 };
   const results = await runJobs(env, rows.map((r) => ({ notificationId: r.notificationId, channel: r.channel })));
   let sent = 0;

@@ -14,6 +14,7 @@ import { getSecuritySettings } from "../ops/settings";
 import { initialsOf, liveActor } from "../live/actor";
 import { coveringAsBackup } from "../chief-ops/backup";
 import { addressOf } from "../company/address";
+import { loadSupportUser } from "../owner/support";
 
 /** lastSeenAt is written at most this often, so most requests stay read-only (docs/adr/0016). */
 export const TOUCH_EVERY_MS = 5 * 60 * 1000;
@@ -72,6 +73,9 @@ function readToken(c: Context<AppEnv>): string | undefined {
 }
 
 export async function loadUser(c: Context<AppEnv>): Promise<SessionUser | null> {
+  // Roster support looking at this company, read only (docs/adr/0071). Before the person's own session.
+  const support = await loadSupportUser(c, (orgId, status) => checkCompany(c, orgId, status));
+  if (support) return support;
   const token = readToken(c);
   if (!token) return null;
   const d = db(c.env.DB);
