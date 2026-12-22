@@ -9,10 +9,14 @@ import { join, relative } from "node:path";
 import { getTableConfig, SQLiteTable } from "drizzle-orm/sqlite-core";
 import * as schema from "../db/schema";
 
+/** Roster staff's own records that only point at a company (docs/adr/0071): no company reads them, so nothing to wall off. */
+const STAFF_TABLES = new Set(["inviteCodeUses", "ownerLog"]);
+
 /** Schema export name -> whether its table has org_id. */
 const ORG_TABLES = new Map<string, boolean>(
   (Object.entries(schema) as [string, unknown][])
     .filter((e): e is [string, SQLiteTable] => e[1] instanceof SQLiteTable)
+    .filter(([name]) => !STAFF_TABLES.has(name))
     .map(([name, t]) => [name, getTableConfig(t).columns.some((c) => c.name === "org_id")]),
 );
 
