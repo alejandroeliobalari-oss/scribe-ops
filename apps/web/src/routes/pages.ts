@@ -13,6 +13,7 @@ export const TodayPage = lazyPage(() => import("@/routes/admin/today").then((m) 
 export const OpenShiftsRedirect = lazyPage(() => import("@/routes/admin/open-shifts").then((m) => m.OpenShiftsRedirect));
 export const ProviderShell = lazyPage(() => import("@/features/provider-portal/provider-shell").then((m) => m.ProviderShell));
 export const SignInLinkPage = lazyPage(() => import("@/features/provider-portal/sign-in-link").then((m) => m.SignInLinkPage));
+export const PickCompanyPage = lazyPage(() => import("@/routes/pick-company").then((m) => m.PickCompanyPage));
 export const ScribesPage = lazyPage(() => import("@/routes/admin/scribes").then((m) => m.ScribesPage));
 export const ScribeProfilePage = lazyPage(() => import("@/routes/admin/scribe-profile").then((m) => m.ScribeProfilePage));
 export const ChangeRequestsPage = lazyPage(() => import("@/routes/admin/change-requests").then((m) => m.ChangeRequestsPage));

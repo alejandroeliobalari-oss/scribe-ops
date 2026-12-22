@@ -20,7 +20,6 @@
     "settingsChanges": 1
   },
   "assistant/apply.ts": {
-    "scribes": 1,
     "weeklyPatterns": 1
   },
   "assistant/auto-close.ts": {
@@ -49,7 +48,7 @@
   },
   "auth/routes.ts": {
     "scribes": 1,
-    "users": 4
+    "users": 2
   },
   "auth/session.ts": {
     "delegations": 1,
@@ -94,6 +93,9 @@
   },
   "clients/wall.ts": {
     "managerNodes": 1
+  },
+  "company/handoff.ts": {
+    "authHandoffs": 3
   },
   "coverage/call-out.ts": {
     "callOuts": 5,
@@ -149,7 +151,7 @@
     "pageViews": 3
   },
   "import/plan.ts": {
-    "scribes": 2
+    "scribes": 1
   },
   "leadership/board.ts": {
     "providerBackups": 1
@@ -196,9 +198,9 @@
     "onboardingRuns": 1,
     "pushSubscriptions": 1,
     "savedViews": 1,
-    "scribes": 6,
+    "scribes": 5,
     "shifts": 1,
-    "users": 2
+    "users": 1
   },
   "ops/errors.ts": {
     "opsErrors": 1
@@ -213,8 +215,7 @@
     "providerLogins": 3,
     "providerRequests": 1,
     "providers": 1,
-    "scribes": 1,
-    "users": 3
+    "users": 2
   },
   "routes/activity.ts": {
     "activityLog": 1
@@ -237,7 +238,6 @@
     "chatMessages": 3
   },
   "routes/client-portal.ts": {
-    "scribes": 1,
     "users": 2
   },
   "routes/client-reports.ts": {
@@ -253,7 +253,7 @@
   },
   "routes/directory.ts": {
     "providers": 1,
-    "scribes": 3
+    "scribes": 1
   },
   "routes/ease.ts": {
     "problemReports": 2
@@ -323,7 +323,6 @@
   },
   "routes/team.ts": {
     "divisions": 1,
-    "scribes": 1,
     "users": 3
   },
   "scribe-portal/service.ts": {
@@ -334,11 +333,9 @@
     "divisions": 1,
     "notificationPrefs": 1,
     "scribeChangeRequests": 2,
-    "scribes": 2,
     "users": 1
   },
   "sheets/service.ts": {
-    "scribes": 1,
     "sheetSources": 1,
     "sheetTabReadings": 3
   },
