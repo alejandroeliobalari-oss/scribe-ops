@@ -14,6 +14,7 @@ import { syncPattern } from "../shifts/generate";
 import { dateIn } from "./util";
 import type { Bindings } from "../env";
 import { orgZone } from "../org-zone";
+import { OTHER_COMPANY_EMAIL, emailInOtherCompany } from "../company/email";
 
 export class ApplyError extends Error {
   constructor(public code: string, message: string) {
@@ -178,6 +179,7 @@ export async function applySuggestion(
       const s = schema.scribes;
       const exists = await d.select({ id: s.id }).from(s).where(and(eq(s.orgId, orgId), eq(s.workEmail, payload.scribe.workEmail))).get();
       if (exists) throw new ApplyError("duplicate", "A scribe with that work email already exists");
+      if (await emailInOtherCompany(d, orgId, payload.scribe.workEmail)) throw new ApplyError("duplicate", OTHER_COMPANY_EMAIL);
       const id = newId("scr");
       await d.insert(s).values({
         id,

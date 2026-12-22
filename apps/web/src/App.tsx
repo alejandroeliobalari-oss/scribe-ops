@@ -25,7 +25,6 @@ import {
   OpenShiftsRedirect,
   ProviderShell,
   SignInLinkPage,
-  PickCompanyPage,
   StartPage,
   OwnerApp,
   SupportBar,
@@ -115,8 +114,8 @@ function AppRoutes() {
   useEffect(() => {
     if (!signedOut) return;
     clearPersistedCache();
-    // Sign-in pages keep their own (which company this address is, Pick your company: docs/adr/0067).
-    qc.removeQueries({ predicate: (q) => !["me", "address-info", "pick-company", "sign-up"].includes(String(q.queryKey[0])) });
+    // The sign-in page keeps which company this address is (docs/adr/0067), and /start its own (docs/adr/0072).
+    qc.removeQueries({ predicate: (q) => !["me", "address-info", "sign-up"].includes(String(q.queryKey[0])) });
   }, [signedOut, qc]);
   // Client logins (docs/adr/0036) get no live updates: their dashboard refreshes on its own.
   useLiveSync(!!me.data && me.data.role !== "client", me.data?.userId);
@@ -137,8 +136,6 @@ function AppRoutes() {
   if (emergencyLink) return <Suspense fallback={null}><EmergencyPage token={decodeURIComponent(emergencyLink[1]!)} /></Suspense>;
   // Email sign-in link (docs/adr/0051): the person presses Sign in, then lands on /provider.
   if (window.location.pathname === "/sign-in/link") return <Suspense fallback={null}><SignInLinkPage /></Suspense>;
-  // Pick your company (docs/adr/0067): one Google account in several companies, before any session exists.
-  if (window.location.pathname === "/pick-company") return <Suspense fallback={null}><PickCompanyPage /></Suspense>;
   // Start Roster for your team (docs/adr/0072): a new company's sign-up, before any session exists.
   if (/^\/start\/?$/.test(window.location.pathname)) return <Suspense fallback={null}><StartPage /></Suspense>;
   const providerLink = window.location.pathname.match(/^\/(p|pulse)\/([^/]+)\/?$/);

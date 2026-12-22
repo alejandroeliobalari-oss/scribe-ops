@@ -35,6 +35,7 @@ import { bookTrainingShifts } from "../attendance/training";
 import { ownDivisions, ownSiteIds, replaceDivisions } from "../scribe-profiles/service";
 import { progressView, startPath, tickStep } from "../training-steps/service";
 import type { Bindings } from "../env";
+import { OTHER_COMPANY_EMAIL, emailInOtherCompany } from "../company/email";
 import { companyIdentity } from "../company/identity";
 
 const { scribes, users, divisions, scribeDivisions, onboardingRuns: runs } = schema;
@@ -164,6 +165,7 @@ export async function runNewHire(env: Bindings, ctx: Ctx, orgId: string, actor: 
   if (taken) return { error: "duplicate_work_email", message: "A scribe already signs in with that work email." };
   const manager = await d.select({ id: users.id }).from(users).where(and(eq(users.orgId, orgId), eq(users.email, input.workEmail))).get();
   if (manager) return { error: "duplicate_work_email", message: "A manager already signs in with that email." };
+  if (await emailInOtherCompany(d, orgId, input.workEmail)) return { error: "duplicate_work_email", message: OTHER_COMPANY_EMAIL };
   const id = newId("scr");
   await d.insert(scribes).values({
     id,

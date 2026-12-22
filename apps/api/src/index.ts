@@ -150,9 +150,8 @@ app.get("/auth/google/login", rateLimit(SIGN_IN));
 // Email sign-in links for Provider logins (docs/adr/0051): asking for one and using one.
 app.post("/auth/email-link", rateLimit(EMAIL_LINK));
 app.post("/auth/email-link/redeem", rateLimit(SIGN_IN));
-// Sign-in across company addresses (docs/adr/0067): handoff codes and Pick your company.
+// Sign-in across company addresses (docs/adr/0067): handoff codes.
 app.get("/auth/handoff", rateLimit(SIGN_IN));
-app.post("/auth/pick", rateLimit(SIGN_IN));
 // Starting a company (docs/adr/0072): the address is checked as it's typed; creating has its own limits too (company/sign-up.ts).
 app.get("/auth/signup/address", rateLimit(SIGN_UP_CHECK));
 app.post("/auth/signup", rateLimit(SIGN_IN));

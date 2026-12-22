@@ -5,6 +5,7 @@
 import { eq } from "drizzle-orm";
 import { normalizeDomains, slugProblem, type SlugProblem } from "@scribe-ops/shared";
 import { db, newId, schema } from "../db/client";
+import { emailOnRoster } from "./email";
 
 export interface NewCompany {
   name: string;
@@ -21,7 +22,7 @@ export interface NewCompany {
 
 export type CreateCompanyResult =
   | { ok: true; orgId: string; userId: string; slug: string }
-  | { ok: false; reason: SlugProblem | "taken" | "name" };
+  | { ok: false; reason: SlugProblem | "taken" | "name" | "email_taken" };
 
 export async function createCompany(DB: D1Database, input: NewCompany): Promise<CreateCompanyResult> {
   const name = input.name.trim();
@@ -31,6 +32,8 @@ export async function createCompany(DB: D1Database, input: NewCompany): Promise<
   if (problem) return { ok: false, reason: problem };
   const d = db(DB);
   if (await d.select({ id: schema.orgs.id }).from(schema.orgs).where(eq(schema.orgs.slug, slug)).get()) return { ok: false, reason: "taken" };
+  // One email, one company (docs/adr/0067): the first person must be new to Roster.
+  if (await emailOnRoster(d, input.owner.email)) return { ok: false, reason: "email_taken" };
   const orgId = newId("org");
   const userId = newId("usr");
   const domains = input.signInDomains ? normalizeDomains(input.signInDomains) : null;
@@ -44,6 +47,7 @@ export async function createCompany(DB: D1Database, input: NewCompany): Promise<
   } catch (e) {
     // Two sign-ups racing for one address: the unique index decides.
     if (String(e).includes("UNIQUE") && String(e).includes("slug")) return { ok: false, reason: "taken" };
+    if (String(e).includes("UNIQUE") && String(e).includes("email")) return { ok: false, reason: "email_taken" };
     throw e;
   }
   return { ok: true, orgId, userId, slug };

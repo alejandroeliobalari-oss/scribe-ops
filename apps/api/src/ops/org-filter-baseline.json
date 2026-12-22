@@ -96,10 +96,6 @@
   "company/handoff.ts": {
     "authHandoffs": 4
   },
-  "company/sign-up.ts": {
-    "scribes": 1,
-    "users": 1
-  },
   "coverage/call-out.ts": {
     "callOuts": 5,
     "scribes": 1
@@ -414,8 +410,5 @@
   "whatsapp/assist.ts": {
     "scribes": 1,
     "shifts": 1
-  },
-  "whatsapp/business.ts": {
-    "whatsappInbound": 1
   }
 }

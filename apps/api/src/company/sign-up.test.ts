@@ -11,7 +11,7 @@ import type { Bindings } from "../env";
 import { ownerCompanies } from "../owner/companies";
 import { setupProgress } from "../setup/progress";
 import { testD1 } from "../test/d1";
-import { SIGN_UP_TTL_MS, createPick } from "./handoff";
+import { SIGN_UP_TTL_MS, createSignUpTicket } from "./handoff";
 import { SIGN_UP_TICKET_COOKIE } from "./sign-up";
 
 let t: Awaited<ReturnType<typeof testD1>>;
@@ -38,7 +38,7 @@ async function call(env: Bindings, method: string, path: string, opts: { body?: 
   const res = await app.fetch(new Request(`https://${host}${path}`, { method, headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body), redirect: "manual" }), env, ctx);
   return { status: res.status, location: res.headers.get("location"), cookies: res.headers.getSetCookie().map((c) => c.split(";")[0]!), json: (await res.json().catch(() => null)) as any };
 }
-const ticket = async (email: string, at = Date.now()) => `${SIGN_UP_TICKET_COOKIE}=${await createPick(t.DB, { email, name: "New Person", googleSub: null }, at, "signup")}`;
+const ticket = async (email: string, at = Date.now()) => `${SIGN_UP_TICKET_COOKIE}=${await createSignUpTicket(t.DB, { email, name: "New Person", googleSub: null }, at)}`;
 const company = (slug: string, name = "New Co") => ({ name, slug, timezone: "America/Los_Angeles" });
 const orgs = async () => (await t.DB.prepare("SELECT COUNT(*) AS n FROM orgs").first<{ n: number }>())!.n;
 

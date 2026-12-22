@@ -22,7 +22,8 @@ import { db, schema } from "../db/client";
 import type { AppEnv } from "../env";
 import { SIGN_UP_PER_ACCOUNT, SIGN_UP_PER_IP, clientIp, hit } from "../ops/rate-limit";
 import { addressOf, companyUrl, multiCompany, rosterDomain, rootUrl } from "./address";
-import { createHandoff, createPick, readPick, returnPick, usePick } from "./handoff";
+import { emailOnRoster } from "./email";
+import { createHandoff, createSignUpTicket, readSignUpTicket, returnSignUpTicket, takeSignUpTicket } from "./handoff";
 import { createCompany, freeSlug, type CreateCompanyResult } from "./service";
 
 /** The verified Google account of someone filling in the form. */
@@ -30,24 +31,12 @@ export const SIGN_UP_TICKET_COOKIE = "so_signup";
 
 type C = Context<AppEnv>;
 const ticketOf = (c: C) => getCookie(c, SIGN_UP_TICKET_COOKIE);
-const whoIs = (c: C) => readPick(c.env.DB, ticketOf(c), Date.now(), "signup");
+const whoIs = (c: C) => readSignUpTicket(c.env.DB, ticketOf(c));
 const signedOut = (c: C) => c.json({ error: "expired", message: "That took too long. Continue with Google again." }, 401);
 const TAKEN = "Another company has that address.";
+/** One email belongs to one company (docs/adr/0067). Only told to the email's verified owner, without saying which company. */
 const IN_COMPANY = "This email is already in a company on Roster. Sign in, or use another Google account.";
 
-/**
- * Whether an email is someone's in any company: an email belongs to one company only (Ale,
- * 2026-12-22). Every company at once on purpose, and only ever answered to the email's own
- * verified owner, without saying which company.
- */
-async function inAnyCompany(DB: D1Database, email: string): Promise<boolean> {
-  const d = db(DB);
-  const [user, scribe] = await Promise.all([
-    d.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.email, email)).limit(1).get(),
-    d.select({ id: schema.scribes.id }).from(schema.scribes).where(eq(schema.scribes.workEmail, email)).limit(1).get(),
-  ]);
-  return !!(user || scribe);
-}
 const isTaken = async (c: C, slug: string) => !!(await db(c.env.DB).select({ id: schema.orgs.id }).from(schema.orgs).where(eq(schema.orgs.slug, slug)).get());
 
 export const signUpRoutes = new Hono<AppEnv>()
@@ -56,7 +45,7 @@ export const signUpRoutes = new Hono<AppEnv>()
     const domain = rosterDomain(c.env);
     if (a.mode === "company" || a.mode === "unknown") return c.json({ who: null, domain, goTo: `${rootUrl(c.env)}/start` } satisfies SignUpState);
     const who = await whoIs(c);
-    const inCompany = !!who && (await inAnyCompany(c.env.DB, who.email));
+    const inCompany = !!who && (await emailOnRoster(db(c.env.DB), who.email));
     return c.json({ who: who && { email: who.email, name: who.name }, domain, ...(inCompany ? { inCompany } : {}) } satisfies SignUpState);
   })
   .get("/address", async (c) => {
@@ -73,7 +62,7 @@ export const signUpRoutes = new Hono<AppEnv>()
     const who = await whoIs(c);
     if (!who) return signedOut(c);
     const input = SignUpInput.parse(await c.req.json());
-    if (await inAnyCompany(c.env.DB, who.email)) return c.json({ error: "in_company", message: IN_COMPANY }, 409);
+    if (await emailOnRoster(db(c.env.DB), who.email)) return c.json({ error: "in_company", message: IN_COMPANY }, 409);
     if (!(await hit(c.env.DB, SIGN_UP_PER_ACCOUNT, who.email)).ok) return c.json({ error: "rate_limited", message: "Too many tries. Wait an hour, then try again." }, 429);
     const problem = slugProblem(input.slug);
     if (problem) return c.json({ error: problem, field: "slug", message: SLUG_PROBLEM_TEXT[problem] }, 409);
@@ -86,16 +75,18 @@ export const signUpRoutes = new Hono<AppEnv>()
     }
     // One ticket, one company: a second press at the same moment finds it used.
     const ticket = ticketOf(c)!;
-    if (!(await usePick(c.env.DB, ticket))) return signedOut(c);
+    if (!(await takeSignUpTicket(c.env.DB, ticket))) return signedOut(c);
     let made: CreateCompanyResult;
     try {
       made = await createCompany(c.env.DB, { name: input.name, slug: input.slug, timezone: input.timezone, owner: who, setup: true });
     } catch (e) {
-      await returnPick(c.env.DB, ticket);
+      await returnSignUpTicket(c.env.DB, ticket);
       throw e;
     }
     if (!made.ok) {
-      await returnPick(c.env.DB, ticket);
+      await returnSignUpTicket(c.env.DB, ticket);
+      // Someone added this email to a company a moment ago.
+      if (made.reason === "email_taken") return c.json({ error: "in_company", message: IN_COMPANY }, 409);
       if (made.reason === "name") return c.json({ error: made.reason, field: "name", message: "Enter your company's name." }, 400);
       return c.json({ error: made.reason, field: "slug", message: made.reason === "taken" ? TAKEN : SLUG_PROBLEM_TEXT[made.reason] }, 409);
     }
@@ -114,14 +105,14 @@ export const signUpRoutes = new Hono<AppEnv>()
   })
   .post("/cancel", async (c) => {
     const ticket = ticketOf(c);
-    if (ticket) await usePick(c.env.DB, ticket);
+    if (ticket) await takeSignUpTicket(c.env.DB, ticket);
     deleteCookie(c, SIGN_UP_TICKET_COOKIE, { path: "/" });
     return c.json({ ok: true });
   })
   .post("/dev", async (c) => {
     if (c.env.DEV_LOGIN !== "1") return c.json({ error: "not_found" }, 404);
     const { email } = z.object({ email: z.string().email() }).parse(await c.req.json());
-    const ticket = await createPick(c.env.DB, { email: email.toLowerCase(), name: email.split("@")[0]!, googleSub: null }, Date.now(), "signup");
+    const ticket = await createSignUpTicket(c.env.DB, { email: email.toLowerCase(), name: email.split("@")[0]!, googleSub: null });
     setCookie(c, SIGN_UP_TICKET_COOKIE, ticket, { httpOnly: true, secure: multiCompany(c.env), sameSite: "Lax", path: "/", maxAge: 3600 });
     return c.json({ ok: true });
   });

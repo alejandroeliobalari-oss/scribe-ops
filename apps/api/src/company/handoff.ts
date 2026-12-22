@@ -3,21 +3,17 @@
  * stored only as a SHA-256 hash, like sessions.
  *  - handoff: Google sign-in finished on the root address; the code starts a session on the
  *    company's own address (cookies stay per company address). Lives 60 seconds.
- *  - pick: one Google account belongs to several companies; the code (in a root-address cookie)
- *    remembers the verified identity while the person picks one. Lives 10 minutes.
- *  - signup: the same ticket for someone starting a company (docs/adr/0072), before any company
- *    exists. Lives an hour, so there is time to fill in the form.
+ *  - signup: the verified Google account of someone starting a company (docs/adr/0072), before any
+ *    company exists. Lives an hour, so there is time to fill in the form.
  *  - support: Roster staff opening a company under a support grant (owner/support.ts). Lives 60 seconds.
+ * (Pick your company and its "pick" tickets are gone: one email belongs to one company.)
  */
 import { and, eq, isNull, lt, gt } from "drizzle-orm";
 import { db, schema } from "../db/client";
 import { newToken, sha256Hex } from "../auth/session";
 
 export const HANDOFF_TTL_MS = 60_000;
-export const PICK_TTL_MS = 10 * 60_000;
 export const SIGN_UP_TTL_MS = 60 * 60_000;
-
-type TicketKind = "pick" | "signup";
 
 export interface Identity {
   email: string;
@@ -49,36 +45,33 @@ export async function redeemHandoff(DB: D1Database, code: string, orgId: string,
   return { userId: row.userId, next: row.next };
 }
 
-export async function createPick(DB: D1Database, identity: Identity, now = Date.now(), kind: TicketKind = "pick"): Promise<string> {
+/** The verified Google account of someone starting a company, kept while they fill in the form (docs/adr/0072). */
+export async function createSignUpTicket(DB: D1Database, identity: Identity, now = Date.now()): Promise<string> {
   const code = newToken();
-  await db(DB).insert(schema.authHandoffs).values({ id: await sha256Hex(code), kind, identity, expiresAt: now + (kind === "pick" ? PICK_TTL_MS : SIGN_UP_TTL_MS) });
+  await db(DB).insert(schema.authHandoffs).values({ id: await sha256Hex(code), kind: "signup", identity, expiresAt: now + SIGN_UP_TTL_MS });
   return code;
 }
 
-/**
- * The identity behind a pick ticket, while it is unused and unexpired. Pick tickets belong to no
- * company yet (that's what the person is choosing), so they are found by their secret code alone.
- */
-export async function readPick(DB: D1Database, code: string | undefined, now = Date.now(), kind: TicketKind = "pick"): Promise<Identity | null> {
+/** Who a sign-up ticket is for, while it is unused and unexpired. There is no company yet, so it is found by its secret code alone. */
+export async function readSignUpTicket(DB: D1Database, code: string | undefined, now = Date.now()): Promise<Identity | null> {
   if (!code || code.length > 200) return null;
   const row = await db(DB)
     .select({ identity: schema.authHandoffs.identity })
     .from(schema.authHandoffs)
-    .where(and(eq(schema.authHandoffs.id, await sha256Hex(code)), eq(schema.authHandoffs.kind, kind), isNull(schema.authHandoffs.usedAt), gt(schema.authHandoffs.expiresAt, now)))
+    .where(and(eq(schema.authHandoffs.id, await sha256Hex(code)), eq(schema.authHandoffs.kind, "signup"), isNull(schema.authHandoffs.usedAt), gt(schema.authHandoffs.expiresAt, now)))
     .get();
   return row?.identity ?? null;
 }
 
 /** Marks a ticket used. True for the one caller that used it, so a double press can't do the work twice. */
-export async function usePick(DB: D1Database, code: string, now = Date.now()): Promise<boolean> {
-  // By the ticket's secret code alone: a pick ticket has no company (see readPick).
-  const id = await sha256Hex(code);
-  return !!(await db(DB).update(schema.authHandoffs).set({ usedAt: now }).where(and(eq(schema.authHandoffs.id, id), isNull(schema.authHandoffs.usedAt))).returning({ id: schema.authHandoffs.id }).get());
+export async function takeSignUpTicket(DB: D1Database, code: string, now = Date.now()): Promise<boolean> {
+  const mine = and(eq(schema.authHandoffs.id, await sha256Hex(code)), eq(schema.authHandoffs.kind, "signup"), isNull(schema.authHandoffs.usedAt));
+  return !!(await db(DB).update(schema.authHandoffs).set({ usedAt: now }).where(mine).returning({ id: schema.authHandoffs.id }).get());
 }
 
-/** Gives a ticket back when the work it was used for didn't happen. By its secret code alone, like usePick. */
-export async function returnPick(DB: D1Database, code: string): Promise<void> {
-  await db(DB).update(schema.authHandoffs).set({ usedAt: null }).where(eq(schema.authHandoffs.id, await sha256Hex(code)));
+/** Gives a ticket back when the company it was used for wasn't made. */
+export async function returnSignUpTicket(DB: D1Database, code: string): Promise<void> {
+  await db(DB).update(schema.authHandoffs).set({ usedAt: null }).where(and(eq(schema.authHandoffs.id, await sha256Hex(code)), eq(schema.authHandoffs.kind, "signup")));
 }
 
 /** Drops codes that expired over a day ago (nightly ops). Every company's at once on purpose: it only deletes spent, expired codes. */

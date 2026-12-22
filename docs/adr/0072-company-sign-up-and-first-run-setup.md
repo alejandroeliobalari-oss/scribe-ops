@@ -13,7 +13,7 @@ Ale decided (question cards, 2026-12-22): sign-up is open to anyone with a Googl
 ## Keeping it from being abused
 
 - A verified Google email, always. Address checks need the ticket, so nobody can list companies without signing in.
-- An email that is already a manager's, client's, provider's or worker's work email in any company can't start another. The page says so without naming the company, and only to the email's verified owner. The uniqueness across companies itself is a follow-up in the database (docs/adr/0067 allowed one email in several).
+- An email that is already a manager's, client's, provider's or worker's work email in any company can't start another. The page says so without naming the company, and only to the email's verified owner. The database enforces it too (docs/adr/0067, migration 0079).
 - Five companies an hour from one network, and 20 tries an hour from one account. The network is counted last, so fixing a form in a shared office doesn't use it up.
 - A ticket works once. It is marked used in the statement that checks it, so pressing twice makes one company, and it is given back if the company wasn't made.
 
