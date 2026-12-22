@@ -10,7 +10,7 @@
  * The API joins them into one `Words` object on /api/me, so every screen reads one thing.
  *
  * An org that changed nothing gets MEDICAL_SCRIBE_WORDS, which are exactly the words Roster used
- * before, so ScribeAmerica sees no change. A "starter kit" is a named set of words plus default
+ * before, so existing companies see no change. A "starter kit" is a named set of words plus default
  * lists (credential types, a training path, shift rules); Medical assistants is the second one.
  *
  * Zod-free on purpose: start-up code (the menu) reads it. Input schemas are in words-input.ts.
@@ -35,7 +35,7 @@ export type StarterKit = (typeof STARTER_KITS)[number];
 export type BuiltinRoleWord = "account_manager" | "senior_chief" | "chief_scribe";
 
 export interface Words {
-  /** The starter kit the company last applied; null when it never picked one (ScribeAmerica). */
+  /** The starter kit the company last applied; null when it never picked one. */
   kit: StarterKit | null;
   worker: Word;
   place: Word;
@@ -47,7 +47,7 @@ export interface Words {
   roles: Record<BuiltinRoleWord, string>;
 }
 
-/** Roster's words before WS6: ScribeAmerica's. The default for every company. */
+/** Roster's words before WS6, and the default until a company picks its own: the medical scribe kit's. */
 export const MEDICAL_SCRIBE_WORDS: Words = {
   kit: null,
   worker: { one: "scribe", many: "scribes" },
@@ -194,7 +194,7 @@ export const STARTER_KIT_INFO: Record<StarterKit, StarterKitInfo> = {
     words: { worker: MEDICAL_SCRIBE_WORDS.worker, place: MEDICAL_SCRIBE_WORDS.place, provider: MEDICAL_SCRIBE_WORDS.provider },
     levels: { client: { name: "Client", plural: "Clients" }, division: { name: "Division", plural: "Divisions" } },
     roles: MEDICAL_SCRIBE_WORDS.roles,
-    // ScribeAmerica's lists are already Roster's defaults (credential types seeded by Attendance,
+    // The medical scribe lists are already Roster's defaults (credential types seeded by Attendance,
     // the "New scribe" path, provider preference rule), so this kit only puts the words back.
     credentials: [],
     path: null,

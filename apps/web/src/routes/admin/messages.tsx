@@ -41,6 +41,7 @@ import { useSites } from "@/features/directory/shared";
 import { useDivisions } from "@/features/team/team-settings";
 import { ApiError, api, del, get, post } from "@/lib/api";
 import { useCan, useMe } from "@/lib/auth";
+import { CompanyMark } from "@/features/company/company";
 import { liveKey } from "@/lib/live";
 import { usePortalDocuments } from "@/features/scribe-portal/api";
 import { useDraft } from "@/lib/drafts";
@@ -415,12 +416,13 @@ function NewNotice({ onDone }: { onDone: () => void }) {
 
 /** A phone outline, for showing something as a scribe will see it. */
 function PhoneFrame({ children }: { children: React.ReactNode }) {
+  const me = useMe();
   return (
     <div className="flex justify-center">
       <div className="bg-foreground/90 w-full max-w-[18rem] rounded-[2rem] p-2 shadow-raised" role="figure" aria-label="Preview on a scribe's phone">
         <div className="bg-background overflow-hidden rounded-[1.5rem]">
           <div className="flex items-center justify-between border-b px-3 py-2">
-            <span className="text-brand font-title text-sm font-semibold">Roster</span>
+            <CompanyMark company={me.company} className="text-base" />
             <span className="bg-muted h-1.5 w-10 rounded-pill" aria-hidden />
           </div>
           <div className="max-h-96 overflow-y-auto p-3">{children}</div>

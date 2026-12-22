@@ -10,6 +10,8 @@ export const LIVE_ENTITIES = [
   "shift_rules",
   /** Settings > Words (docs/adr/0066): every client refetches /api/me, which carries the words. */
   "words",
+  /** Settings > Company (docs/adr/0073): name, logo, sign-in rule and numbers; every client refetches /api/me. */
+  "company",
   "site",
   "provider",
   "scribe",

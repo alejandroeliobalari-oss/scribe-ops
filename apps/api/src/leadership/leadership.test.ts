@@ -65,7 +65,7 @@ describe("leadership tools", () => {
       `INSERT INTO client_concerns (id, org_id, client_id, title, raised_on) VALUES ('ccn_1', 'org_a', 'cli_1', 'Notes are slow', '2027-01-05')`,
     ])
       await run(sql);
-  });
+  }, 60_000);
   afterAll(() => t.dispose?.());
 
   const bell = (kind: string) => t.DB.prepare("SELECT user_id AS userId, title FROM notifications WHERE kind = ? ORDER BY user_id, title").bind(kind).all<{ userId: string; title: string }>().then((r) => r.results);

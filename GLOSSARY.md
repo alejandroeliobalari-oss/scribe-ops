@@ -16,6 +16,12 @@ _Avoid_: Subdomain, slug (in the app's words)
 The checklist a company that signed up sees on Today until it's finished or put away: details, who it schedules for, a starter kit, structure, sites, people, managers and email. Steps tick themselves from the company's own data (docs/adr/0072).
 _Avoid_: Onboarding (that's a new scribe's first weeks), wizard
 
+**Sign-in rule**:
+The email domains a company's managers and workers may sign in with. None means any. Client and provider logins are exempt. Set in Settings > Company (docs/adr/0073).
+
+**Shared number**:
+Roster's text or WhatsApp number used by every company without its own. Messages to it are matched to a company by the sender's phone (docs/adr/0073).
+
 **Roster staff**:
 The people who run Roster itself, listed by email in `ROSTER_STAFF_EMAILS`. Being staff gives no access to any company (docs/adr/0071).
 _Avoid_: Super admin, owner (for a person), Admin

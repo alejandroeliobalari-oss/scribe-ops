@@ -1,6 +1,6 @@
 /** Owner console data (docs/adr/0071). Every key starts with "owner", which is never kept in the browser (lib/query-persist.ts). */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { CompanyStatus, OwnerCompanyDetail, OwnerCompanyRow, OwnerHealth, OwnerLogEntry, OwnerMe, OwnerSignUp } from "@scribe-ops/shared";
+import type { CompanyNumbersInput, CompanyStatus, OwnerCompanyDetail, OwnerCompanyRow, OwnerHealth, OwnerLogEntry, OwnerMe, OwnerSignUp } from "@scribe-ops/shared";
 import { API_URL, ApiError, api, get, post } from "@/lib/api";
 import { clearPersistedCache } from "@/lib/query-persist";
 
@@ -15,6 +15,14 @@ export function useSetStatus() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, ...body }: { id: string; status: CompanyStatus; confirmName?: string }) => api<OwnerCompanyDetail>(`/api/owner/companies/${encodeURIComponent(id)}/status`, { method: "PUT", body: JSON.stringify(body) }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["owner"] }),
+  });
+}
+
+export function useSetNumbers() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, numbers }: { id: string; numbers: CompanyNumbersInput }) => api<OwnerCompanyDetail>(`/api/owner/companies/${encodeURIComponent(id)}/numbers`, { method: "PUT", body: JSON.stringify(numbers) }),
     onSettled: () => qc.invalidateQueries({ queryKey: ["owner"] }),
   });
 }

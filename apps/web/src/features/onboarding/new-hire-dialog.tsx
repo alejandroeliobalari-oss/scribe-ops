@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { get } from "@/lib/api";
+import { useEmailExample } from "@/lib/auth";
 import { liveKey } from "@/lib/live";
 import { formatDay, formatTime } from "@/features/calendar/lib";
 import { SiteChecklist, useSites } from "@/features/directory/shared";
@@ -64,6 +65,7 @@ function Result({ run, onUpdated, onClose }: { run: OnboardingRunView; onUpdated
 }
 
 function NewHireForm({ onDone, onCancel }: { onDone: (r: OnboardingRunView) => void; onCancel: () => void }) {
+  const emailExample = useEmailExample();
   const [name, setName] = useState("");
   const [workEmail, setWorkEmail] = useState("");
   const [personalEmail, setPersonalEmail] = useState("");
@@ -132,7 +134,7 @@ function NewHireForm({ onDone, onCancel }: { onDone: (r: OnboardingRunView) => v
           <Field label="Name" error={errors.name}>
             <Input autoFocus autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
-          <Field label="Work email (sign-in)" hint="Example: name@scribeamerica.com" error={errors.workEmail}>
+          <Field label="Work email (sign-in)" hint={`Example: ${emailExample}`} error={errors.workEmail}>
             <Input type="email" autoComplete="off" value={workEmail} onChange={(e) => setWorkEmail(e.target.value)} />
           </Field>
           <Field label="Personal email" optional hint="The intro meeting link and welcome email go here." error={errors.personalEmail}>

@@ -59,7 +59,7 @@ async function staffCookie(env = single, host = HOST) {
 
 beforeAll(async () => {
   t = await testD1();
-  single = { DB: t.DB, APP_URL: "http://localhost:5173", API_URL: "http://localhost:8787", DEV_LOGIN: "1", FIRST_ADMIN_EMAIL: "", ROSTER_STAFF_EMAILS: ` ${STAFF.toUpperCase()} , second@roster.example`, GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "", ALLOWED_EMAIL_DOMAIN: "" } as unknown as Bindings;
+  single = { DB: t.DB, APP_URL: "http://localhost:5173", API_URL: "http://localhost:8787", DEV_LOGIN: "1", FIRST_ADMIN_EMAIL: "", SMS_FROM_NUMBER: "+15550000000", WHATSAPP_PHONE_NUMBER_ID: "10000", ROSTER_STAFF_EMAILS: ` ${STAFF.toUpperCase()} , second@roster.example`, GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "" } as unknown as Bindings;
   multi = { ...single, ROSTER_DOMAIN: "roster.test", APP_URL: "https://roster.test", API_URL: "https://roster.test" };
   const seed = execFileSync("npx", ["tsx", join(__dirname, "../../scripts/seed.ts")], { encoding: "utf8" });
   for (const line of seed.split("\n").filter((l) => l.trim() && !l.startsWith("--"))) await t.DB.prepare(line).run();
@@ -151,6 +151,35 @@ describe("companies", () => {
     const mine = (await call<{ summary: string }[]>("GET", "/api/owner/log", { cookie })).json.map((l) => l.summary);
     expect(mine).toEqual(["Reopened Second Co", "Exported Second Co's data", "Closed Second Co", "Resumed Second Co", "Suspended Second Co"]);
     expect((await one<{ n: number }>("SELECT count(*) n FROM activity_log WHERE org_id = 'org_two' AND actor_name LIKE '%Roster support%'"))!.n).toBe(5);
+  });
+
+  it("assigns a company's own numbers, and refuses shared, taken and half-filled ones", async () => {
+    const cookie = await staffCookie();
+    const put = (id: string, body: unknown, o: { cookie?: string; token?: string } = { cookie }) => call("PUT", `/api/owner/companies/${id}/numbers`, { ...o, body });
+    const own = { smsNumber: "+15551110000", whatsappPhoneNumberId: "20000", whatsappNumber: "+15551110001" };
+    const none = { smsNumber: null, whatsappPhoneNumberId: null, whatsappNumber: null };
+    // Never a company's own manager.
+    expect((await put("org_two", own, { token: "test-token-two" })).status).toBe(401);
+    expect((await put("nope", own)).status).toBe(404);
+    expect((await call<OwnerCompanyDetail>("GET", "/api/owner/companies/org_two", { cookie })).json.numbers).toMatchObject({ sms: { kind: "shared" }, whatsapp: { kind: "shared" }, own: none });
+
+    const set = await put("org_two", own);
+    expect(set.status).toBe(200);
+    expect(set.json.numbers).toMatchObject({ sms: { kind: "own", number: own.smsNumber }, whatsapp: { kind: "own", number: own.whatsappNumber }, own });
+    expect(set.json.log[0].summary).toBe("Set numbers for Second Co: texts +15551110000, WhatsApp +15551110001");
+    expect(await one("SELECT actor_name, summary FROM activity_log WHERE org_id = 'org_two' AND action = 'company.numbers'")).toEqual({ actor_name: "owner (Roster support)", summary: "Roster support set your messaging numbers: texts +15551110000, WhatsApp +15551110001" });
+    // Saving the same again records nothing.
+    expect((await put("org_two", own)).json.log).toHaveLength(set.json.log.length);
+
+    expect((await put("org_demo", { ...none, smsNumber: own.smsNumber })).json).toMatchObject({ error: "taken", field: "smsNumber" });
+    expect((await put("org_demo", { ...own, smsNumber: null })).json).toMatchObject({ error: "taken", field: "whatsappPhoneNumberId" });
+    expect((await put("org_demo", { ...none, smsNumber: "+15550000000" })).json).toMatchObject({ error: "shared_number", field: "smsNumber" });
+    expect((await put("org_demo", { ...none, whatsappNumber: "+15551110002" })).status).toBe(400);
+    expect((await put("org_demo", { ...none, smsNumber: "555 1234" })).status).toBe(400);
+
+    const back = await put("org_two", none);
+    expect(back.json.numbers.sms).toMatchObject({ kind: "shared", number: "+15550000000" });
+    expect(back.json.log[0].summary).toBe("Set numbers for Second Co: texts shared, WhatsApp shared");
   });
 });
 

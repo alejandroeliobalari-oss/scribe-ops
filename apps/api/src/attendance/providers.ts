@@ -14,6 +14,7 @@ import { deliver } from "../email/outbox";
 import { orgFlagOn } from "../ops/flags";
 import { getReportSettings } from "../metrics/settings";
 import { orgZone } from "../org-zone";
+import { companyAppUrl } from "../company/identity";
 
 const { providers, providerPulses: pp, shifts } = schema;
 const DAY_MS = 86_400_000;
@@ -59,7 +60,7 @@ export async function createShareLink(env: Bindings, orgId: string, providerId: 
     .set({ shareTokenHash: await sha256Hex(token), shareTokenCreatedAt: nowIso() })
     .where(and(eq(providers.id, providerId), eq(providers.orgId, orgId)))
     .returning({ id: providers.id });
-  return res.length ? `${env.APP_URL}/p/${token}` : null;
+  return res.length ? `${await companyAppUrl(env, orgId)}/p/${token}` : null;
 }
 
 export async function publicSchedule(env: Bindings, token: string): Promise<PublicProviderSchedule | null> {
@@ -112,7 +113,7 @@ export async function sendPulse(env: Bindings, orgId: string, providerId: string
   // A resend replaces the token: the old link stops working.
   if (existing) await d.update(pp).set({ tokenHash, sentAt: nowIso() }).where(eq(pp.id, existing.id));
   else await d.insert(pp).values({ id: newId("pls"), orgId, providerId, period, tokenHash, sentAt: nowIso() });
-  const url = `${env.APP_URL}/pulse/${token}`;
+  const url = `${await companyAppUrl(env, orgId)}/pulse/${token}`;
   const first = p.name.replace(/^dr\.?\s+/i, "");
   const res = await deliver(env, {
     orgId,

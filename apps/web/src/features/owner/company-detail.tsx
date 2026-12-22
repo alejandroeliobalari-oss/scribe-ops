@@ -20,6 +20,7 @@ import { Menu, MenuItem, MenuSeparator } from "@/components/ui/menu";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { Stat, StatStrip } from "@/components/ui/stat";
 import { ApiError } from "@/lib/api";
+import { NumbersCard } from "./numbers";
 import { problem, useCompany, useExportCompany, useOpenSupport, useSetStatus } from "./api";
 import { CompanyBadge, ErrorList, LogList, Setup, ago, day, until, useStatusActions } from "./parts";
 
@@ -129,6 +130,7 @@ function Company({ c }: { c: OwnerCompanyDetail }) {
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0 space-y-6">
           <SupportCard c={c} />
+          <NumbersCard c={c} />
           <section className="space-y-3">
             <SectionHeader title="Recent errors" />
             <ErrorList errors={c.errors} empty="No errors in this company." />

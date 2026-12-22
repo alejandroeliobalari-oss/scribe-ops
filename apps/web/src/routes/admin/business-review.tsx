@@ -5,10 +5,11 @@
 import { Link, useParams, useSearchParams } from "react-router";
 import { ArrowLeft, Printer } from "lucide-react";
 import { CONCERN_STATUS_LABELS, percentChange, quarterKey, quarterLabel, quarterOf, type ConcernStatus, type ReviewTotals } from "@scribe-ops/shared";
-import { BrandMark } from "@/components/brand";
+import { CompanyMark } from "@/features/company/company";
 import { QueryError } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useMe } from "@/lib/auth";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { cn } from "@/lib/utils";
 import { todayLocal } from "@/features/directory/shared";
@@ -19,6 +20,7 @@ const day = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US"
 const hoursText = (h: number | null) => (h === null ? "—" : h < 48 ? `${h}\u00a0h` : `${Math.round(h / 24)}\u00a0days`);
 
 export function BusinessReviewPage() {
+  const me = useMe();
   const { clientId } = useParams();
   const [params] = useSearchParams();
   const q = quarterKey.safeParse(params.get("quarter"));
@@ -52,7 +54,7 @@ export function BusinessReviewPage() {
                   {day(r.range.from)} to {day(r.range.to)}, {r.range.to.slice(0, 4)} · {r.sites.length} {r.sites.length === 1 ? "site" : "sites"}: {r.sites.map((s) => s.name).join(", ") || "none yet"}
                 </p>
               </div>
-              <BrandMark className="text-2xl" />
+              <CompanyMark company={me.company} className="text-2xl" />
             </header>
 
             <section aria-labelledby="qbr-headline" className="space-y-2">

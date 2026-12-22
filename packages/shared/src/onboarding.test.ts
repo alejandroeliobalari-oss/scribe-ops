@@ -18,7 +18,7 @@ describe("invites", () => {
     expect(inviteStage({ invitedAt: null, signedIn: true, installed: true, pushOn: true })).toBe("push_on");
   });
   it("writes the welcome version for new hires", () => {
-    const e = portalInviteEmail({ name: "Dana Reyes", workEmail: "dana@w.test" }, "https://roster.test", { welcome: true, chiefName: "Ale" });
+    const e = portalInviteEmail({ name: "Dana Reyes", workEmail: "dana@w.test" }, { name: "Acme Care", appUrl: "https://roster.test" }, { welcome: true, chiefName: "Ale" });
     expect(e.subject).toContain("Welcome");
     expect(e.body).toContain("Hi Dana,");
     expect(e.body).toContain("https://roster.test");

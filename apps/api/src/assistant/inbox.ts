@@ -17,6 +17,7 @@ import { getSettings, updateSettings } from "./settings";
 import { dateIn, shiftLabel } from "./util";
 import { orgFlagOn } from "../ops/flags";
 import { orgZone } from "../org-zone";
+import { companyIdentity } from "../company/identity";
 
 /** Upper bound per run, to keep each cron invocation short; the rest wait for the next run. */
 export const MAX_MESSAGES_PER_RUN = 20;
@@ -248,7 +249,7 @@ export async function processInbox(env: Bindings, orgId: string, ai: AiRunner, n
           ai,
           sender,
           { subject: h.subject, body, receivedAt: h.receivedAt, today: dateIn(now, zone) },
-          env.ALLOWED_EMAIL_DOMAIN,
+          (await companyIdentity(env, orgId)).signInDomains,
         );
         outcome = drafts.length ? "suggestions" : "ignored";
       } catch (e) {

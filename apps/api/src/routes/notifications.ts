@@ -34,6 +34,7 @@ import { notify } from "../notifications/notify";
 import { getMessagingSettings, prefsFor, savePrefs } from "../notifications/settings";
 import { smsConfigured, toE164 } from "../notifications/sms";
 import { vapidFrom } from "../notifications/webpush";
+import { smsFromNumber } from "../company/numbers";
 
 const n = schema.notifications;
 const subs = schema.pushSubscriptions;
@@ -79,7 +80,7 @@ export const notificationRoutes = new Hono<AppEnv>()
       scribeId ? d.select({ personalEmail: schema.scribes.personalEmail, phone: schema.scribes.phone }).from(schema.scribes).where(eq(schema.scribes.id, scribeId)).get() : null,
       d.select({ c: count() }).from(subs).where(eq(subs.userId, userId)).get(),
     ]);
-    const smsAvailable = settings.smsOn && smsConfigured(c.env, settings.smsProvider);
+    const smsAvailable = settings.smsOn && smsConfigured(c.env, settings.smsProvider, await smsFromNumber(c.env, c.var.user.orgId));
     const mine = prefs.get(userId)!;
     const body: NotificationPrefsView = {
       ...mine,

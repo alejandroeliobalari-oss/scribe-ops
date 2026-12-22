@@ -12,6 +12,7 @@ import { requireFlag } from "../ops/flags";
 import type { AppEnv } from "../env";
 import { loadScribeFacts, summarizeScribe } from "../assistant/scribe-summary";
 import { briefingFacts, briefingText, monthlyReportText } from "../assistant/briefing";
+import { companyIdentity } from "../company/identity";
 
 export const insightRoutes = new Hono<AppEnv>()
   .get("/scribes/:id/summary", requireAdmin(), requireFlag("scribe_summary"), async (c) => {
@@ -21,7 +22,7 @@ export const insightRoutes = new Hono<AppEnv>()
   })
   .get("/briefing/preview", requireAdmin(), requireFlag("briefing_email"), async (c) => {
     const f = await briefingFacts(c.env, c.var.user.orgId, await providerScope(c));
-    return c.json(briefingText(c.var.user.name, f, c.env.APP_URL.replace(/\/$/, "")) satisfies BriefingPreview);
+    return c.json(briefingText(c.var.user.name, f, await companyIdentity(c.env, c.var.user.orgId)) satisfies BriefingPreview);
   })
   .get("/monthly/preview", requireManager("settings"), async (c) => {
     const { subject, body } = await monthlyReportText(c.env, c.var.user.orgId);

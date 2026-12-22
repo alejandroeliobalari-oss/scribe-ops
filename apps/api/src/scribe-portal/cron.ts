@@ -16,6 +16,7 @@ import { published } from "../shifts/published";
 import { weekRange } from "../notifications/preview";
 import { exitSurveyCandidates, getPortalSettings } from "./service";
 import { orgZonesForRun, orgsWithZones } from "../org-zone";
+import { companyAppUrl } from "../company/identity";
 
 /** Emails per org per run; the rest go out the next hour (Workers cap outgoing requests). */
 export const WEEKLY_EMAILS_PER_RUN = 20;
@@ -110,7 +111,7 @@ export async function runWeeklyScheduleEmails(env: Bindings, now = new Date()): 
     const todo = people.filter((x) => x.active && x.email && !x.off && !done.has(`weekly_schedule:${x.id}:${week.from}`)).slice(0, WEEKLY_EMAILS_PER_RUN);
     const range = weekRange(week.from, week.to);
     for (const x of todo) {
-      const text = weeklyEmailText(x.name, range, rows.filter((r) => r.scribeId === x.id), env.APP_URL);
+      const text = weeklyEmailText(x.name, range, rows.filter((r) => r.scribeId === x.id), await companyAppUrl(env, org.id));
       const res = await deliver(env, {
         orgId: org.id,
         kind: "weekly_schedule",

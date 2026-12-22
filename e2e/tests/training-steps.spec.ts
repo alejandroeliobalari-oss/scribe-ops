@@ -17,7 +17,8 @@ test("add a path, add a step to its draft, preview and publish @phone", async ({
   await expectAccessible(page);
   await shot(page, "training-steps-default");
 
-  const name = `Float scribe ${tag()}`;
+  // A retry shares the database, so it needs its own name.
+  const name = `Float scribe ${tag()}${test.info().retry || ""}`;
   await page.getByLabel("New path name").fill(name);
   await page.getByRole("button", { name: "Add path" }).click();
   await expect(page.getByRole("button", { name: new RegExp(`${name} · draft`) })).toHaveAttribute("aria-pressed", "true");
@@ -45,6 +46,8 @@ test("add a path, add a step to its draft, preview and publish @phone", async ({
   const before = editor.getByRole("region", { name: "Before you publish" });
   await expect(before).toContainText("Added: HIPAA course");
   await expect(before).toContainText("New starts get version 1.");
+  // Check from the top: scrolled, the sticky phone header can cover part of a step's buttons.
+  await page.evaluate(() => window.scrollTo(0, 0));
   await expectAccessible(page);
   await shot(page, "training-steps-draft");
   await before.getByRole("button", { name: "Publish version 1" }).click();

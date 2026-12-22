@@ -2,7 +2,7 @@
  * Owner console for Roster staff (multi-company M5, docs/adr/0071): companies, sign-ups, health, and support access. Shared by the API and the web app.
  */
 import { z } from "zod";
-import type { CompanyStatus } from "./company";
+import type { CompanyNumber, CompanyNumbersInput, CompanyStatus } from "./company";
 import type { JobRunView, UsageMetricView } from "./admin-health";
 import type { SetupProgress } from "./setup";
 import { patientSafe } from "./patient-info";
@@ -62,6 +62,8 @@ export interface OwnerCompanyDetail extends OwnerCompanyRow {
   /** Who can change the company's settings: the people to contact. */
   contacts: { name: string; email: string; role: string }[];
   counts: { workers: number; providers: number; sites: number; shiftsLast30: number };
+  /** The numbers it uses now; `own` holds the ones staff assigned (null = the shared one). */
+  numbers: { sms: CompanyNumber; whatsapp: CompanyNumber; own: CompanyNumbersInput };
   /** Emails sent today against Gmail's daily limit. */
   emails: UsageMetricView | null;
   /** The last time a scheduled job worked on this company. */

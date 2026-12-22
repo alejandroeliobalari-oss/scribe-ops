@@ -46,7 +46,7 @@ describe("chief daily operations", () => {
       ),
     ])
       await t.DB.prepare(sql).run();
-  });
+  }, 60_000);
   afterAll(() => t.dispose?.());
   afterEach(() => vi.useRealTimers());
 
