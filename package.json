@@ -9,6 +9,7 @@
     "deploy:staging": "pnpm --filter @scribe-ops/web build && pnpm --filter @scribe-ops/api deploy:staging",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
+    "test:changed": "pnpm -r --no-bail --filter=!@scribe-ops/e2e exec vitest run --changed origin/main --passWithNoTests",
     "db:migrate:local": "pnpm --filter @scribe-ops/api db:migrate:local",
     "db:seed:local": "pnpm --filter @scribe-ops/api db:seed:local",
     "e2e": "pnpm --filter @scribe-ops/e2e e2e"
