@@ -10,3 +10,4 @@ e2e/playwright-report/
 
 # React Bits Pro source: licensed, fetched at build time, never committed (docs/adr/0053)
 apps/web/src/pro/
+.pro-cache/

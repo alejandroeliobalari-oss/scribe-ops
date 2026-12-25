@@ -7,7 +7,17 @@ on:
 permissions:
   contents: read
 jobs:
+  # Makes sure the encrypted React Bits Pro copy exists before the jobs below ask for it, so a new
+  # version is downloaded once and not by all of them at the same time. A few seconds when it does.
+  pro:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/react-bits-pro
+        with:
+          licence-key: ${{ secrets.REACTBITS_LICENSE_KEY }}
   check:
+    needs: pro
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -17,11 +27,11 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # React Bits Pro source is downloaded here and never committed (docs/adr/0053).
+      # React Bits Pro source is downloaded or unpacked here and never committed (docs/adr/0053).
       - name: Fetch React Bits Pro
-        run: pnpm --filter @scribe-ops/web fetch:pro
-        env:
-          REACTBITS_LICENSE_KEY: ${{ secrets.REACTBITS_LICENSE_KEY }}
+        uses: ./.github/actions/react-bits-pro
+        with:
+          licence-key: ${{ secrets.REACTBITS_LICENSE_KEY }}
       - name: No React Bits Pro source in git
         run: test -z "$(git ls-files apps/web/src/pro)" || { echo "::error::apps/web/src/pro/ must not be committed (React Bits Pro licence, docs/adr/0053)"; exit 1; }
       - run: pnpm typecheck
@@ -31,6 +41,7 @@ jobs:
       - run: pnpm --filter @scribe-ops/web check:size
   # Key flows in a real browser, with an accessibility check on each page (docs/adr/0016).
   e2e:
+    needs: pro
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -40,11 +51,11 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # React Bits Pro source is downloaded here and never committed (docs/adr/0053).
+      # React Bits Pro source is downloaded or unpacked here and never committed (docs/adr/0053).
       - name: Fetch React Bits Pro
-        run: pnpm --filter @scribe-ops/web fetch:pro
-        env:
-          REACTBITS_LICENSE_KEY: ${{ secrets.REACTBITS_LICENSE_KEY }}
+        uses: ./.github/actions/react-bits-pro
+        with:
+          licence-key: ${{ secrets.REACTBITS_LICENSE_KEY }}
       - run: pnpm --filter @scribe-ops/e2e exec playwright install --with-deps chromium
       - run: pnpm --filter @scribe-ops/e2e exec playwright test --trace off
         env:
@@ -87,9 +98,9 @@ jobs:
         run: pnpm install --frozen-lockfile
       - if: steps.token.outputs.ready
         name: Fetch React Bits Pro
-        run: pnpm --filter @scribe-ops/web fetch:pro
-        env:
-          REACTBITS_LICENSE_KEY: ${{ secrets.REACTBITS_LICENSE_KEY }}
+        uses: ./.github/actions/react-bits-pro
+        with:
+          licence-key: ${{ secrets.REACTBITS_LICENSE_KEY }}
       - if: steps.token.outputs.ready
         run: pnpm --filter @scribe-ops/web build
       - if: steps.token.outputs.ready
