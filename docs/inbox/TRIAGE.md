@@ -1,7 +1,7 @@
-# Roster inbox: how the hourly run works
+# Roster inbox: how each run works
 
 Ale files change requests as GitHub issues from the phone (template: "Change request", label `roster-inbox`).
-Once an hour Claude runs this playbook. Ale's how-to is `docs/inbox/HOW-TO-FILE.md`.
+Six times a day (every 3 hours, 6:53 AM to 9:53 PM Central) Claude runs this playbook. Ale's how-to is `docs/inbox/HOW-TO-FILE.md`.
 
 ## Safety first
 
