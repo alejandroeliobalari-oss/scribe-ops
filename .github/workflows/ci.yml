@@ -7,7 +7,17 @@ on:
 permissions:
   contents: read
 jobs:
+  # Makes sure the encrypted React Bits Pro copy exists before the jobs below ask for it, so a new
+  # version is downloaded once and not by all of them at the same time. A few seconds when it does.
+  pro:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/react-bits-pro
+        with:
+          licence-key: ${{ secrets.REACTBITS_LICENSE_KEY }}
   check:
+    needs: pro
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -17,11 +27,11 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # React Bits Pro source is downloaded here and never committed (docs/adr/0053).
+      # React Bits Pro source is downloaded or unpacked here and never committed (docs/adr/0053).
       - name: Fetch React Bits Pro
-        run: pnpm --filter @scribe-ops/web fetch:pro
-        env:
-          REACTBITS_LICENSE_KEY: ${{ secrets.REACTBITS_LICENSE_KEY }}
+        uses: ./.github/actions/react-bits-pro
+        with:
+          licence-key: ${{ secrets.REACTBITS_LICENSE_KEY }}
       - name: No React Bits Pro source in git
         run: test -z "$(git ls-files apps/web/src/pro)" || { echo "::error::apps/web/src/pro/ must not be committed (React Bits Pro licence, docs/adr/0053)"; exit 1; }
       - run: pnpm typecheck
@@ -33,6 +43,7 @@ jobs:
   # Split across machines, each with its own seeded database: a spec file may rely on the tests above it
   # in the same file, never on another file. To run one part locally: pnpm e2e --shard=2/6
   e2e:
+    needs: pro
     runs-on: ubuntu-latest
     strategy:
       # Let the other parts finish, so one push shows every failure.
@@ -47,11 +58,11 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # React Bits Pro source is downloaded here and never committed (docs/adr/0053).
+      # React Bits Pro source is downloaded or unpacked here and never committed (docs/adr/0053).
       - name: Fetch React Bits Pro
-        run: pnpm --filter @scribe-ops/web fetch:pro
-        env:
-          REACTBITS_LICENSE_KEY: ${{ secrets.REACTBITS_LICENSE_KEY }}
+        uses: ./.github/actions/react-bits-pro
+        with:
+          licence-key: ${{ secrets.REACTBITS_LICENSE_KEY }}
       - run: pnpm --filter @scribe-ops/e2e exec playwright install --with-deps chromium
       - run: pnpm --filter @scribe-ops/e2e exec playwright test --trace off --shard=${{ matrix.shard }}/${{ strategy.job-total }}
         env:
@@ -94,9 +105,9 @@ jobs:
         run: pnpm install --frozen-lockfile
       - if: steps.token.outputs.ready
         name: Fetch React Bits Pro
-        run: pnpm --filter @scribe-ops/web fetch:pro
-        env:
-          REACTBITS_LICENSE_KEY: ${{ secrets.REACTBITS_LICENSE_KEY }}
+        uses: ./.github/actions/react-bits-pro
+        with:
+          licence-key: ${{ secrets.REACTBITS_LICENSE_KEY }}
       - if: steps.token.outputs.ready
         run: pnpm --filter @scribe-ops/web build
       - if: steps.token.outputs.ready

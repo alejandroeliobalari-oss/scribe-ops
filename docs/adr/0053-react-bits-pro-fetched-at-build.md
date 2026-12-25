@@ -17,6 +17,7 @@ The React Bits Pro licence (v2.2, section 2.4) does not allow its source, or a s
   - npm packages that an item needs must already be in `apps/web/package.json` (public packages, committed). The script lists any that are missing and stops.
 - `apps/web/pro.lock.json` keeps a short hash of every downloaded file, with no source. A build fails when upstream changes a file. Run `fetch:pro --update` after checking the change, then commit the lock.
 - The key: GitHub repository secret `REACTBITS_LICENSE_KEY` for CI and the live publish. For local or cloud sessions, use an environment variable or `apps/web/.env.local` (git-ignored). `pnpm install` runs the fetch softly: without a key it only warns.
+- CI keeps one copy of the downloaded folder in the GitHub Actions cache, **encrypted with the licence key** (`.github/actions/react-bits-pro`), because the registry refuses several jobs downloading at once. The repository is public and so are its caches; without the key the copy can't be read. Never put the folder in a cache or an artifact unencrypted.
 - Live builds keep `sourcemap: false`, so the deployed site serves compiled code only. The licence allows that (the Product is used "as part of that application's interface").
 
 ## Using Pro in the kit
