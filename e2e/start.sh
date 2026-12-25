@@ -7,8 +7,10 @@ STATE="$PWD/e2e/.state"
 rm -rf "$STATE"
 export WRANGLER_SEND_METRICS=false
 ( cd apps/api
-  npx wrangler d1 migrations apply scribe-ops --local --persist-to "$STATE" >/dev/null
-  npx tsx scripts/seed.ts > "$STATE/seed.sql"
+  mkdir -p "$STATE"
+  # Every migration and the seed go in as one file: "wrangler d1 migrations apply" takes over half a minute.
+  for f in migrations/*.sql; do cat "$f"; echo; done > "$STATE/seed.sql"
+  npx tsx scripts/seed.ts >> "$STATE/seed.sql"
   # A second, self-started company for the owner console flows (docs/adr/0071). It has one manager and no data.
   cat >> "$STATE/seed.sql" <<'SQL'
 INSERT INTO orgs (id, name, slug) VALUES ('org_bright', 'Bright Clinics', 'bright-clinics');
