@@ -6,13 +6,26 @@ export const ADMIN = "admin@scribeamerica.com";
 export const CHIEF = "chief@scribeamerica.com";
 export const SCRIBE = "sam.rivera@scribeamerica.com";
 
-/** Signs in through the local dev login on the sign-in page. */
+/** Same key as KEY in apps/web/src/portal/tour.tsx. */
+const PORTAL_TOUR_KEY = "roster.portal-tour.v1";
+
+/**
+ * Signs in through the local dev login on the sign-in page. The scribe portal's first-visit tour is
+ * marked as seen first: waiting to see whether it opens cost 3 seconds on every manager sign-in.
+ * Specs that sign in another way still meet the tour and skip it with closeTour().
+ */
 export async function signIn(page: Page, email: string) {
+  await page.addInitScript((key) => {
+    try {
+      localStorage.setItem(key, "2026-01-01T00:00:00.000Z");
+    } catch {
+      // No storage on this page (about:blank): nothing to mark.
+    }
+  }, PORTAL_TOUR_KEY);
   await page.goto("/login");
   await page.getByLabel("Dev login (local only)").fill(email);
   await page.getByLabel("Dev login (local only)").press("Enter");
   await expect(page.getByLabel("Dev login (local only)")).toBeHidden();
-  await closeTour(page);
   await closeWhatsNew(page);
 }
 

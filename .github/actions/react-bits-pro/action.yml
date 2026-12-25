@@ -1,0 +1,38 @@
+name: React Bits Pro
+description: Puts the React Bits Pro source in apps/web/src/pro, from an encrypted cache when there is one.
+# The registry limits how often one licence key may download, so jobs that each fetch all 29 items at
+# once get refused (429). The first job to need a new version downloads it; every other job and run
+# unpacks that copy. This repository is public and its caches can be read by any pull request, so the
+# copy is encrypted with the licence key and is never stored in the clear (docs/adr/0053).
+inputs:
+  licence-key:
+    description: The REACTBITS_LICENSE_KEY secret
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: cache
+      uses: actions/cache/restore@v6
+      with:
+        path: .pro-cache/pro.tar.gz.enc
+        key: react-bits-pro-v1-${{ hashFiles('apps/web/pro.json', 'apps/web/pro.lock.json', 'apps/web/scripts/fetch-pro.mjs', 'apps/web/src/components/ui/pro.ts') }}
+    - if: steps.cache.outputs.cache-hit == 'true'
+      shell: bash
+      env:
+        REACTBITS_LICENSE_KEY: ${{ inputs.licence-key }}
+      run: |
+        rm -rf apps/web/src/pro
+        openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:REACTBITS_LICENSE_KEY -in .pro-cache/pro.tar.gz.enc | tar xz -C apps/web/src
+    - if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        REACTBITS_LICENSE_KEY: ${{ inputs.licence-key }}
+      run: |
+        node apps/web/scripts/fetch-pro.mjs
+        mkdir -p .pro-cache
+        tar cz -C apps/web/src pro | openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -pass env:REACTBITS_LICENSE_KEY -out .pro-cache/pro.tar.gz.enc
+    - if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: .pro-cache/pro.tar.gz.enc
+        key: ${{ steps.cache.outputs.cache-primary-key }}
