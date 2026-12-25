@@ -1,6 +1,6 @@
 # Send Roster changes from your phone
 
-Write what you want changed as a GitHub issue. Once an hour Claude reads new ones, writes and stress-tests a
+Write what you want changed as a GitHub issue. Every 3 hours in the daytime Claude reads new ones, writes and stress-tests a
 clear spec, asks you anything unclear (as question cards in the Claude project), asks your OK on bigger changes, builds the change as a pull request
 and tracks it until you merge.
 
@@ -30,7 +30,7 @@ Tips
 
 | You'll see label | Meaning |
 |---|---|
-| `status: inbox` | Waiting for the next hourly run |
+| `status: inbox` | Waiting for the next run |
 | `status: needs answer` | Claude asked you something (card in the project + comment) |
 | `status: awaiting OK` | Bigger change: tap Approve on the card to build it |
 | `status: ready` | Spec written, queued to build |
