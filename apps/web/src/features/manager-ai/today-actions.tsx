@@ -19,7 +19,7 @@ export function OpenSoonRows({ rows, label }: { rows: TodayRow[]; label: string 
     <ul className="divide-y text-sm" aria-label={label}>
       {rows.map((r) => (
         <li key={r.id} className="flex flex-wrap items-center gap-x-stack gap-y-inner py-row first:pt-0 last:pb-0">
-          <div className="min-w-48 flex-1">
+          <div className="min-w-[min(12rem,100%)] flex-1">
             <span className="font-medium">{r.title}</span>
             {r.detail && <p className="text-muted-foreground text-xs break-words">{r.detail}</p>}
           </div>
@@ -75,7 +75,7 @@ export function ApprovalsCard({ kinds, label, division }: { kinds: TodayApproval
         <ul className="divide-y text-sm" aria-label={label}>
           {items.map((it) => (
             <li key={it.key} className="flex flex-wrap items-center gap-x-stack gap-y-inner py-row first:pt-0">
-              <div className="min-w-48 flex-1">
+              <div className="min-w-[min(12rem,100%)] flex-1">
                 <Link to={it.link} className="font-medium hover:underline">
                   {it.who}, {it.what}
                 </Link>
