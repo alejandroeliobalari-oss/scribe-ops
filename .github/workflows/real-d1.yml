@@ -1,0 +1,32 @@
+# The API tests on local D1 itself (workerd). Pull requests run them on Node's built-in SQLite, which
+# is the same engine and far quicker (apps/api/src/test/d1.ts); this catches anything D1 does differently.
+name: Real D1
+on:
+  schedule:
+    - cron: "43 7 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - apps/api/src/test/d1.ts
+      - apps/api/src/import/memory-d1.ts
+      - .github/workflows/real-d1.yml
+permissions:
+  contents: read
+concurrency:
+  group: real-d1-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @scribe-ops/api test
+        env:
+          ROSTER_TEST_D1: workerd
