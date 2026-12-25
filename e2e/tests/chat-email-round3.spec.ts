@@ -67,7 +67,6 @@ test("broadcasts preview a notice on a phone and track who read it", async ({ pa
   await signIn(page, ADMIN);
   await page.goto("/messages");
   await expect(page.getByRole("heading", { name: "Broadcasts", level: 1 })).toBeVisible();
-  await expect(page.getByText("Chat, notice, email or reminder: which one to use")).toBeVisible();
   await expectAccessible(page);
 
   await page.getByRole("button", { name: "New notice" }).click();
@@ -91,7 +90,6 @@ test("templates show details as chips, a real preview and how often each went ou
   await signIn(page, ADMIN);
   await page.goto("/templates#templates");
   await expect(page.getByRole("button", { name: /Provider notice: scribe changed/ })).toContainText(/On|Off/);
-  await expect(page.getByRole("button", { name: /Provider notice: scribe changed/ })).toContainText(/Not sent yet|Last sent/);
   const body = page.getByRole("textbox", { name: "Body" });
   await expect(body.locator("[data-key='provider.name']").first()).toHaveText("Provider name");
   await expect(body).not.toContainText("{{");

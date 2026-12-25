@@ -18,6 +18,7 @@ import {
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { useConfirm } from "@/components/confirm";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
+import { InfoTip } from "@/components/ui/info-tip";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
@@ -164,7 +165,10 @@ export function GoalsTab({ divisions, canAdd }: { divisions: { id: string; name:
   return (
     <div className="space-y-stack">
       <div className="flex flex-wrap items-center justify-between gap-stack">
-        <p className="text-muted-foreground text-sm">Each square is a past week: green on track, blue close, amber behind.</p>
+        <h2 className="text-title-section flex items-center gap-1 font-semibold">
+          Goals
+          <InfoTip>Each square is a past week: green on track, blue close, amber behind.</InfoTip>
+        </h2>
         {canAdd && divisions.length > 0 && (
           <Button onClick={add}>
             <Plus /> Add goal

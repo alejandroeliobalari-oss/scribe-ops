@@ -36,20 +36,17 @@ test("client login: welcome, month report, next two weeks, requests; account man
     await signIn(page, CLIENT);
     const welcome = page.getByRole("dialog", { name: "Welcome to Roster" });
     await expect(welcome).toBeVisible();
-    await expect(welcome.getByText("Gaps filled")).toBeVisible();
     await expect(welcome.getByRole("checkbox", { name: /Email me a summary each month/ })).toBeChecked();
     await expectAccessible(page);
     await shot(page, "client-welcome-desktop");
-    await welcome.getByRole("button", { name: "Show me the dashboard" }).click();
+    await welcome.getByRole("button", { name: "See the dashboard" }).click();
     await expect(welcome).toBeHidden();
     await expect(page.getByRole("heading", { name: "Scribe support for University of Miami" })).toBeVisible();
 
-    // "What does this mean?" under each number.
-    await page.getByRole("button", { name: "What does this mean? Coverage", exact: true }).click();
-    const guide = page.getByRole("dialog", { name: "What the numbers mean" });
-    await expect(guide).toBeVisible();
-    await guide.getByRole("button", { name: "Close", exact: true }).last().click();
-    await expect(guide).toBeHidden();
+    // Each number explains itself in a tip.
+    await page.getByRole("button", { name: "About coverage", exact: true }).click();
+    await expect(page.getByText(/How often a provider who needed a scribe had one/)).toBeVisible();
+    await page.keyboard.press("Escape");
 
     // Any month, printed as a clean report.
     await page.getByLabel("Dates").selectOption("month");
@@ -108,7 +105,7 @@ test("client login: welcome, month report, next two weeks, requests; account man
 
     await openPageTab(page, "Monthly email");
     await expect(page.getByText("Olive Office")).toBeVisible();
-    await page.getByRole("button", { name: "Make draft" }).click();
+    await page.getByRole("button", { name: "Create draft" }).click();
     await expect(page.getByLabel("Subject")).toHaveValue(/University of Miami: your scribe summary for/);
     await expectAccessible(page);
     await shot(page, "client-page-monthly-email-desktop");

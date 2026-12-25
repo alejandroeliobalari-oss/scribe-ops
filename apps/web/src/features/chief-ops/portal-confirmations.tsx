@@ -11,13 +11,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { chiefOpsError, useConfirmShifts, usePortalConfirmations } from "./api";
 
-export function ConfirmShiftsCard() {
+export function ConfirmShiftsCard({ nextId }: { nextId?: string }) {
   const q = usePortalConfirmations();
   const confirm = useConfirmShifts();
   const toast = useToast();
   const todo = (q.data?.shifts ?? []).filter((s) => !s.confirmedAt);
-  // One shift has its own Confirm button on the schedule.
-  if (!q.data?.on || todo.length < 2) return null;
+  // The next shift has its own Confirm button at the top of the schedule.
+  if (!q.data?.on || !todo.some((s) => s.id !== nextId)) return null;
   return (
     <Card id="confirm" className="scroll-mt-24" role="region" aria-labelledby="confirm-title">
       <CardHeader>
@@ -37,7 +37,7 @@ export function ConfirmShiftsCard() {
         </ul>
         {confirm.error && <p className="text-destructive text-sm">{chiefOpsError(confirm.error)}</p>}
         <Button className="w-full sm:w-auto" loading={confirm.isPending} onClick={() => confirm.mutate(undefined, { onSuccess: (r) => toast(`Confirmed ${r.confirmed} shift${r.confirmed === 1 ? "" : "s"}. Thanks!`) })}>
-          <Check /> Confirm all {todo.length}
+          <Check /> {todo.length === 1 ? "Confirm shift" : `Confirm all ${todo.length}`}
         </Button>
       </CardContent>
     </Card>

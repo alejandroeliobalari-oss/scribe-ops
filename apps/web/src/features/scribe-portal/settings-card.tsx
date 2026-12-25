@@ -39,7 +39,7 @@ export function PortalSettingsCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Scribe portal</CardTitle>
+        <CardTitle>Emails and surveys</CardTitle>
       </CardHeader>
       <CardContent>
         <form

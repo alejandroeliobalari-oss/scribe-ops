@@ -187,7 +187,7 @@ function RequestForm({ onDone }: { onDone: () => void }) {
           )}
           <div className="space-y-2 sm:col-span-2">
             <NoPatientInfo value={details} />
-            <Field label="Details" optional={dated} note="Clinic hours, location, anything that helps. Never patient information.">
+            <Field label="Details" optional={dated}>
               <Textarea value={details} onChange={(e) => setDetails(e.target.value)} rows={3} maxLength={2000} />
             </Field>
           </div>

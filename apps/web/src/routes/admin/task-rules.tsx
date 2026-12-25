@@ -29,6 +29,7 @@ import { NoPatientInfo } from "@/components/no-patient-info";
 import { useConfirm } from "@/components/confirm";
 import { useToast } from "@/components/toast";
 import { Badge } from "@/components/ui/badge";
+import { InfoTip } from "@/components/ui/info-tip";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -498,12 +499,12 @@ function AiWatchCard() {
       <CardContent className="grid gap-stack">
         <div className="flex items-start gap-stack">
           <div className="min-w-0 flex-1">
-            <p id="ai-watch-label" className="text-sm font-medium">
-              AI watches my inbox and chat
-            </p>
-            <p className="text-muted-foreground text-sm">
-              AI reads new email from scribes, providers and leadership, plus chat messages sent to you or that @mention you. Anything that needs you becomes a task marked AI, for you to keep or dismiss. Patient details are hidden from AI, and messages aren't kept. Up to {perDay} emails and {perDay} chats a day for the whole team.
-            </p>
+            <div className="flex items-center gap-1 text-sm font-medium">
+              <span id="ai-watch-label">AI watches my inbox and chat</span>
+              <InfoTip>
+                AI reads new email from scribes, providers and leadership, plus chat messages sent to you or that @mention you. Anything that needs you becomes a task marked AI, for you to keep or dismiss. Patient details are hidden from AI, and messages aren't kept. Up to {perDay} emails and {perDay} chats a day for the whole team.
+              </InfoTip>
+            </div>
           </div>
           <Switch
             aria-labelledby="ai-watch-label"

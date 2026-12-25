@@ -14,7 +14,7 @@ export function InfoTip({ children, id, label = "More info", className }: { chil
         type="button"
         aria-label={label}
         className={cn(
-          "text-muted-foreground hover:text-foreground relative inline-flex size-5 shrink-0 items-center justify-center rounded-full align-middle after:absolute after:-inset-1 after:content-[''] pointer-coarse:after:-inset-3",
+          "text-muted-foreground hover:text-foreground relative -my-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full align-middle after:absolute after:inset-0 after:content-[''] pointer-coarse:after:-inset-2.5",
           className,
         )}
       >

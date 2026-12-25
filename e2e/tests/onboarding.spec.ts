@@ -45,15 +45,18 @@ test("invite scribes to the portal and see who confirmed their details @phone", 
   await signIn(page, ADMIN);
   await page.goto("/people#invites");
   await expect(page.getByText("Jamie Brooks").first()).toBeVisible();
-  const invite = page.getByRole("button", { name: /Invite \d* ?not yet invited/ });
-  if (await invite.isEnabled()) {
+  const invite = page.getByRole("button", { name: /^Invite \d+ scribes?$/ });
+  // Everyone may be invited already: a retry and the phone run share the database.
+  await expect(invite.or(page.getByRole("button", { name: /^Resend \d+ invites?$/ })).first()).toBeVisible();
+  if (await invite.isVisible()) {
     await invite.click();
-    await expect(page.getByText(/Gmail isn't connected, so these invites are ready/)).toBeVisible();
+    await expect(page.getByText(/Gmail isn't connected, so open each one below/)).toBeVisible();
   }
   await expectAccessible(page);
   await shot(page, "people-invites");
   await page.goto("/people#details");
-  await expect(page.getByText("Scribes confirm their phone, personal email and emergency contact")).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Details check", selected: true })).toBeVisible();
+  await expect(page.getByRole("tabpanel", { name: "Details check" }).getByLabel("Division")).toBeVisible();
   await expectAccessible(page);
   await shot(page, "people-details");
 });

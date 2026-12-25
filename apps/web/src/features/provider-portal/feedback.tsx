@@ -106,7 +106,7 @@ export function FeedbackView() {
             )}
             <div className="space-y-2 sm:col-span-2">
               <NoPatientInfo value={message} />
-              <Field label={kind === "concern" ? "What happened?" : "Your message to the scribe"} note="Never patient information.">
+              <Field label={kind === "concern" ? "What happened?" : "Your message to the scribe"}>
                 <Textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={4} maxLength={2000} />
               </Field>
             </div>

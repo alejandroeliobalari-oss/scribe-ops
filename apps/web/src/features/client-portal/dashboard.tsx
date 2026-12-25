@@ -10,7 +10,7 @@ import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useRememberRecord } from "@/features/ease/records";
 import { Download, Printer } from "lucide-react";
-import { CLIENT_RANGE_LABELS, CLIENT_RANGE_PRESETS, monthLabel, toCsv, type ClientDashboard, type ClientMetric, type ClientPoint, type ClientRangePreset, type ClientTotals, type ExportTable } from "@scribe-ops/shared";
+import { CLIENT_METRIC_GUIDE, CLIENT_RANGE_LABELS, CLIENT_RANGE_PRESETS, monthLabel, toCsv, type ClientDashboard, type ClientMetric, type ClientPoint, type ClientRangePreset, type ClientTotals, type ExportTable } from "@scribe-ops/shared";
 import { PageHeader } from "@/components/placeholder-page";
 import { QueryError } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
@@ -27,7 +27,6 @@ import { useMe } from "@/lib/auth";
 import { formatDate, formatDateRange } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { todayLocal } from "@/features/directory/shared";
-import { MetricHelp } from "./guide";
 import { urlParam, useSyncUrl, useUrlState } from "@/lib/url-state";
 
 type Grain = "day" | "week" | "month";
@@ -66,7 +65,7 @@ const VS = "vs previous period";
 
 function countChange(now: number | null, before: number | null): Change {
   if (now === null || before === null) return undefined;
-  if (before === 0) return now === 0 ? { value: `Same ${VS}`, direction: "flat" } : { value: `up from 0 ${VS}`, direction: "up", good: true };
+  if (before === 0) return undefined;
   const c = Math.round(((now - before) / before) * 100);
   if (c === 0) return { value: `Same ${VS}`, direction: "flat" };
   return { value: `${c > 0 ? "up" : "down"} ${Math.abs(c)}% ${VS}`, direction: c > 0 ? "up" : "down", good: c > 0 };
@@ -79,16 +78,15 @@ function pointsChange(now: number | null, before: number | null): Change {
   return { value: `${d > 0 ? "up" : "down"} ${Math.abs(d)} ${Math.abs(d) === 1 ? "point" : "points"} ${VS}`, direction: d > 0 ? "up" : "down", good: d > 0 };
 }
 
-function Tile({ info, value, metric, ...props }: Omit<React.ComponentProps<typeof Stat>, "value"> & { info: string; value: string | number | null; metric: ClientMetric }) {
+function Tile({ value, metric, ...props }: Omit<React.ComponentProps<typeof Stat>, "value"> & { value: string | number | null; metric: ClientMetric }) {
+  const guide = CLIENT_METRIC_GUIDE[metric];
   return (
     <div className="relative min-w-0">
-      <Stat {...props} value={value === null ? <span className="text-muted-foreground">–</span> : value} className="h-full pr-9 pb-8 print:pb-3" />
+      <Stat {...props} value={value === null ? <span className="text-muted-foreground">–</span> : value} className="h-full pr-9" />
       <span className="absolute top-3 right-3">
-        <InfoTip label={`How ${String(props.label).toLowerCase()} is worked out`}>{info}</InfoTip>
-      </span>
-      {/* ONB6: the plain meaning of each number, any time. */}
-      <span className="absolute bottom-2.5 left-4">
-        <MetricHelp metric={metric} />
+        <InfoTip label={`About ${guide.label.toLowerCase()}`}>
+          {guide.meaning} {guide.how}
+        </InfoTip>
       </span>
     </div>
   );
@@ -97,10 +95,10 @@ function Tile({ info, value, metric, ...props }: Omit<React.ComponentProps<typeo
 function Tiles({ t, p }: { t: ClientTotals; p: ClientTotals }) {
   return (
     <div className="grid grid-cols-2 gap-stack lg:grid-cols-4" data-testid="client-tiles">
-      <Tile metric="hours" label="Scribe hours" value={hrs(t.hours)} unit="h" change={countChange(t.hours, p.hours)} info="Scheduled hours of every shift a scribe covered for your providers in this range. Each scribe hour is an hour your provider didn't spend on documentation." />
-      <Tile metric="hoursPerWeek" label="Hours per week" value={hrs(t.hoursPerWeek)} unit="h" change={countChange(t.hoursPerWeek, p.hoursPerWeek)} info="Scribe hours divided by the number of weeks in the range." />
-      <Tile metric="coverage" label="Coverage" value={pct(t.coverage)} unit={t.coverage === null ? undefined : "%"} change={pointsChange(t.coverage, p.coverage)} hint={`${t.covered.toLocaleString()} of ${t.requested.toLocaleString()} shifts`} info="Shifts with a scribe out of every shift your providers needed one for. Cancelled shifts don't count." />
-      <Tile metric="providers" label="Providers supported" value={t.providers} change={countChange(t.providers, p.providers)} info="Providers who worked with a scribe at least once in this range." />
+      <Tile metric="hours" label="Scribe hours" value={hrs(t.hours)} unit="h" change={countChange(t.hours, p.hours)} />
+      <Tile metric="hoursPerWeek" label="Hours per week" value={hrs(t.hoursPerWeek)} unit="h" change={countChange(t.hoursPerWeek, p.hoursPerWeek)} />
+      <Tile metric="coverage" label="Coverage" value={pct(t.coverage)} unit={t.coverage === null ? undefined : "%"} change={pointsChange(t.coverage, p.coverage)} hint={`${t.covered.toLocaleString()} of ${t.requested.toLocaleString()} shifts`} />
+      <Tile metric="providers" label="Providers supported" value={t.providers} change={countChange(t.providers, p.providers)} />
       <Tile
         metric="fillRate"
         label="Gaps filled"
@@ -108,11 +106,10 @@ function Tiles({ t, p }: { t: ClientTotals; p: ClientTotals }) {
         unit={t.fillRate === null ? undefined : "%"}
         change={pointsChange(t.fillRate, p.fillRate)}
         hint={t.openedShifts ? `${t.filledShifts} of ${t.openedShifts} reopened shifts` : "No shifts reopened"}
-        info="When a scribe couldn't make a shift (time off, a call-out, a new provider), how often another scribe was found."
       />
-      <Tile metric="onTime" label="On-time starts" value={pct(t.onTimeRate)} unit={t.onTimeRate === null ? undefined : "%"} change={pointsChange(t.onTimeRate, p.onTimeRate)} info="Shifts where the scribe clocked in on time, out of shifts with a clock-in. Excused shifts don't count." />
-      <Tile metric="clinicDays" label="Clinic days" value={t.clinicDays} change={countChange(t.clinicDays, p.clinicDays)} info="Days with at least one scribe working for your providers." />
-      <Tile metric="scribes" label="Scribes on your team" value={t.scribes} info="Different scribes who worked with your providers in this range." />
+      <Tile metric="onTime" label="On-time starts" value={pct(t.onTimeRate)} unit={t.onTimeRate === null ? undefined : "%"} change={pointsChange(t.onTimeRate, p.onTimeRate)} />
+      <Tile metric="clinicDays" label="Clinic days" value={t.clinicDays} change={countChange(t.clinicDays, p.clinicDays)} />
+      <Tile metric="scribes" label="Scribes on your team" value={t.scribes} />
     </div>
   );
 }
@@ -235,7 +232,7 @@ function GroupCard({ id, title, info, rows, unitLabel }: { id: string; title: st
         rows: rows.map((r) => [r.name, r.hours, r.covered, r.requested, pct(r.coverage), Math.round(r.share * 100)]),
       })}
     >
-      <BarList label={title} unit="h" limit={8} empty="No shifts in this range." rows={rows.map((r) => ({ id: r.id, name: r.name, value: r.hours, colorKey: r.id, detail: `${Math.round(r.share * 100)}% of hours` }))} />
+      <BarList label={title} unit="h" limit={8} empty="No shifts in this range." rows={rows.map((r) => ({ id: r.id, name: r.name, value: r.hours, detail: `${Math.round(r.share * 100)}% of hours` }))} />
     </ChartCard>
   );
 }

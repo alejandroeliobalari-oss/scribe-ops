@@ -3,7 +3,7 @@
  * next Scribe, shown on the prep card. A Chief Scribe can hide one. No patient information.
  */
 import { useState } from "react";
-import { Lightbulb, Pencil, Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { HANDOFF_NOTE_MAX, type HandoffNoteView } from "@scribe-ops/shared";
 import { NoPatientInfo } from "@/components/no-patient-info";
 import { useToast } from "@/components/toast";
@@ -92,10 +92,7 @@ export function ProviderTips({ providerId, providerName }: { providerId: string 
   const mine = q.data.find((n) => n.mine) ?? null;
   return (
     <div className="space-y-1.5">
-      <div className="flex items-center gap-inner text-xs font-medium">
-        <Lightbulb className="size-3.5 text-warning" aria-hidden /> Tips from other scribes
-      </div>
-      {q.data.length === 0 && !editing && <p className="text-muted-foreground text-xs">No tips yet.</p>}
+      {q.data.length > 0 && <div className="text-xs font-medium">Tips from other scribes</div>}
       {q.data.length > 0 && <TipList notes={q.data} />}
       {editing ? (
         <TipEditor providerId={providerId} providerName={providerName} mine={mine} onDone={() => setEditing(false)} />

@@ -16,7 +16,6 @@ import {
   type PayPeriodCutoff,
   type TimeCardCorrectionView,
   type TimeCardSettings, dateFormat } from "@scribe-ops/shared";
-import { addDays } from "@scribe-ops/shared";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { NoPatientInfo } from "@/components/no-patient-info";
 import { PageHeader } from "@/components/placeholder-page";
@@ -73,9 +72,7 @@ export function TimeCardsPage() {
         </Card>
       ) : !q.data.length ? (
         <Card>
-          <EmptyState icon={Clock} title={filter === "pending" ? "No corrections waiting" : "No corrections yet"}>
-            {filter === "pending" && period ? <LastPeriod period={period} /> : "Scribes are reminded before each pay period closes."}
-          </EmptyState>
+          <EmptyState icon={Clock} title={filter === "pending" ? "No corrections waiting" : "No corrections yet"} />
         </Card>
       ) : (
         <div className="space-y-2">
@@ -89,18 +86,6 @@ export function TimeCardsPage() {
 }
 
 /** FLO3: "This pay period closes Dec 20 at 11:59 PM. 4 corrections came in last period." */
-function LastPeriod({ period }: { period: PayPeriodCutoff }) {
-  const all = useQuery({ queryKey: liveKey("time_card", "list", "all"), queryFn: () => get<TimeCardCorrectionView[]>("/api/time-cards?status=all") });
-  const lastEnd = addDays(period.start, -1);
-  const last = (all.data ?? []).filter((c) => c.periodEnd === lastEnd).length;
-  return (
-    <>
-      This pay period closes {day(period.end)} at 11:59 PM. Scribes are reminded before then.
-      {all.data && ` ${last === 0 ? "No corrections" : last === 1 ? "1 correction" : `${last} corrections`} came in last period.`}
-    </>
-  );
-}
-
 function CorrectionRow({ c }: { c: TimeCardCorrectionView }) {
   const qc = useQueryClient();
   const toast = useToast();

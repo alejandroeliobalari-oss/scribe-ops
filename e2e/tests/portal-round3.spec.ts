@@ -33,7 +33,7 @@ test("the portal has five labelled tabs and an account menu @phone", async ({ pa
 
 test("the schedule shows the saved copy with no signal @phone", async ({ page, context }) => {
   await signIn(page, SCRIBE);
-  await expect(page.getByRole("heading", { name: "Today" }).or(page.getByRole("heading", { name: "Tomorrow" })).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Next shift" })).toBeVisible();
   await context.setOffline(true);
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Pick up" }).click();
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Schedule" }).click();

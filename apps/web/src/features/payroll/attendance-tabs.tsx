@@ -72,7 +72,7 @@ export function PayPeriodCloseView() {
                       {formatDay(p.startsAt.slice(0, 10))}, {formatTime(p.startsAt, p.timezone)} to {formatTime(p.endsAt, p.timezone)}, {p.providerName}
                     </div>
                   </div>
-                  <Badge variant="warning">{p.problem === "no_clock_in" ? "No clock-in" : "No clock-out"}</Badge>
+                  <span className="text-muted-foreground text-sm">{p.problem === "no_clock_in" ? "No clock-in" : "No clock-out"}</span>
                 </li>
               ))}
             </ul>
@@ -105,10 +105,8 @@ function GroupCard({ g, periodEnd, mine }: { g: CloseChecklistGroup; periodEnd: 
             <Badge variant="success">
               <CheckCircle2 /> Signed off
             </Badge>
-          ) : left ? (
-            <Badge variant="warning">{plural(left, "item")} left</Badge>
           ) : (
-            <Badge variant="secondary">Nothing waiting</Badge>
+            !left && <span className="text-muted-foreground text-sm">Nothing waiting</span>
           )}
         </div>
         <ul className="space-y-1 text-sm">

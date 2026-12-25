@@ -10,6 +10,7 @@ import { COACHING_STATUS_LABELS, type CohortRow, type CoachingGoalView, type Hir
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { useToast } from "@/components/toast";
 import { Badge } from "@/components/ui/badge";
+import { InfoTip } from "@/components/ui/info-tip";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -30,13 +31,15 @@ export function HiringTab() {
   const q = useHiring(weeks);
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-stack">
-        <p className="max-w-reading text-sm">
-          Regular schedules nobody will work (no regular scribe, or theirs is leaving), plus open shifts, less trainees going solo, turned into people. Each hire must be solo by the week they're needed, so the offer goes out
-          {q.data ? ` ${q.data.settings.trainingWeeks + q.data.settings.recruitingWeeks}\u00a0weeks before` : " earlier"}. Change the numbers in Settings &gt; People.
-        </p>
+      <div className="flex flex-wrap items-end gap-stack">
         <div className="space-y-1">
-          <Label htmlFor="hire-weeks">Look ahead</Label>
+          <div className="flex items-center gap-1">
+            <Label htmlFor="hire-weeks">Look ahead</Label>
+            <InfoTip>
+          Regular schedules nobody will work (no regular scribe, or theirs is leaving), plus open shifts, less trainees going solo, turned into people. Each hire must be solo by the week they're needed, so the offer goes out
+          {q.data ? ` ${q.data.settings.trainingWeeks + q.data.settings.recruitingWeeks}\u00a0weeks before` : " earlier"}. Change the numbers in Settings, People.
+            </InfoTip>
+          </div>
           <NativeSelect id="hire-weeks" value={weeks} onChange={(e) => setWeeks(Number(e.target.value))} className="w-36">
             {[8, 12, 16, 26].map((w) => (
               <option key={w} value={w}>
@@ -203,12 +206,14 @@ export function QualityTab() {
   const shown = filter === "below" ? below : filter === "audited" ? rows.filter((r) => r.count || r.providerRatings) : rows;
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-end justify-between gap-stack">
-        <p className="max-w-reading text-sm">
-          Quality assurance audit (QAA) eval scores (target {fmtScore(settings.qualityTarget, settings.qualityScale)}) and providers' ratings from their schedule link. Log a QAA eval on the scribe's profile. Numbers and short notes only, never patient details.
-        </p>
+      <div className="flex flex-wrap items-end gap-stack">
         <div className="space-y-1">
-          <Label htmlFor="quality-filter">Show</Label>
+          <div className="flex items-center gap-1">
+            <Label htmlFor="quality-filter">Show</Label>
+            <InfoTip>
+          Quality assurance audit (QAA) eval scores (target {fmtScore(settings.qualityTarget, settings.qualityScale)}) and providers' ratings from their schedule link. Log a QAA eval on the scribe's profile. Numbers and short notes only, never patient details.
+            </InfoTip>
+          </div>
           <NativeSelect id="quality-filter" value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} className="w-48">
             <option value="below">Below target ({below.length})</option>
             <option value="audited">Audited or rated</option>

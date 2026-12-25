@@ -26,7 +26,7 @@ test("clients wall scribes off from each other and give each client a home chat"
     await expect(page.getByText("No clients yet")).toBeVisible();
     await addClient(page, "University of Miami", ["North Clinic", "Central Hospital ED"], ["North"]);
     await addClient(page, "Jackson Health", ["East Urgent Care"], ["South"]);
-    await expect(page.getByText("2 sites · 1 division")).toBeVisible();
+    await expect(page.getByText("2 sites, 1 division")).toBeVisible();
     await expectAccessible(page);
     await shot(page, "clients-page");
 

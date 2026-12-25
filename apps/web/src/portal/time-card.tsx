@@ -213,11 +213,11 @@ function CorrectionForm({ shifts }: { shifts: TimeCardShift[] }) {
                                 {day(locale, s.workDate)}, {s.providerName}
                               </span>
                               <span className="text-muted-foreground block text-xs tabular-nums">
-                                Scheduled {hm(locale, s.scheduledStart)} – {hm(locale, s.scheduledEnd)},{" "}
-                                {s.clockIn ? `clocked ${hm(locale, s.clockIn)} – ${s.clockOut ? hm(locale, s.clockOut) : "no clock-out"}` : "no clock-in"}
+                                Scheduled {hm(locale, s.scheduledStart)} – {hm(locale, s.scheduledEnd)}
+                                {s.clockIn && `, clocked ${hm(locale, s.clockIn)}${s.clockOut ? ` – ${hm(locale, s.clockOut)}` : ""}`}
                               </span>
                             </span>
-                            {(!s.clockIn || !s.clockOut) && <Badge variant="warning">{s.clockIn ? "Missing out" : "Missing in"}</Badge>}
+                            {(!s.clockIn || !s.clockOut) && <Badge variant="warning">{s.clockIn ? "No clock-out" : "No clock-in"}</Badge>}
                           </label>
                         </li>
                       ))}

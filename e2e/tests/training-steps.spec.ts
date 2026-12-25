@@ -21,7 +21,7 @@ test("add a path, add a step to its draft, preview and publish @phone", async ({
   const name = `Float scribe ${tag()}${test.info().retry || ""}`;
   await page.getByLabel("New path name").fill(name);
   await page.getByRole("button", { name: "Add path" }).click();
-  await expect(page.getByRole("button", { name: new RegExp(`${name} · draft`) })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: new RegExp(`${name}, draft`) })).toHaveAttribute("aria-pressed", "true");
   await expect(editor).toContainText("Draft, version 1");
 
   await editor.getByRole("button", { name: "Add step" }).click();

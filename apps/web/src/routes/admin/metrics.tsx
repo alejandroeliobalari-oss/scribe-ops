@@ -175,7 +175,7 @@ export function MetricsPage() {
                 mark={r ? { value: Math.round(r.weeklyHoursLimit * (rangeDays(range) / 7)), label: `Overtime past ${Math.round(r.weeklyHoursLimit * (rangeDays(range) / 7))} h` } : null}
                 info={r ? `Assigned hours in the range. The dashed line is the ${r.weeklyHoursLimit} h weekly limit times the weeks in the range.` : "Assigned hours in the range."}
               />
-              <HoursCard title="Hours per site" rows={m?.hoursBySite} series info="Assigned hours at each site in the range. Each site keeps its color on every chart." />
+              <HoursCard title="Hours per site" rows={m?.hoursBySite} info="Assigned hours at each site in the range." />
             </div>
             <LeavingSoonCard />
             <div className="grid items-start gap-group lg:grid-cols-2">
@@ -285,7 +285,7 @@ function FillByWeek({ m }: { m: MetricsSummary | undefined }) {
       actions={
         <label className="text-muted-foreground flex items-center gap-inner text-xs font-medium">
           Target
-          <NumberField aria-label="Fill rate target" className="w-24" unit="%" min={1} max={100} value={target} onValueChange={(v) => typeof v === "number" && v >= 1 && v <= 100 && setTarget(v)} />
+          <NumberField aria-label="Fill rate target" className="w-24 pointer-coarse:w-36" unit="%" min={1} max={100} value={target} onValueChange={(v) => typeof v === "number" && v >= 1 && v <= 100 && setTarget(v)} />
         </label>
       }
     >
@@ -409,7 +409,7 @@ function UnfilledCard({ m }: { m: MetricsSummary | undefined }) {
   );
 }
 
-function HoursCard({ title, rows, mark, info, series }: { title: string; rows: MetricsSummary["hoursByScribe"] | undefined; mark?: { value: number; label: string } | null; info: string; series?: boolean }) {
+function HoursCard({ title, rows, mark, info }: { title: string; rows: MetricsSummary["hoursByScribe"] | undefined; mark?: { value: number; label: string } | null; info: string }) {
   return (
     <ChartCard
       title={title}
@@ -420,7 +420,7 @@ function HoursCard({ title, rows, mark, info, series }: { title: string; rows: M
       {!rows ? (
         <Skeleton className="h-24" />
       ) : (
-        <BarList label={title} unit="h" mark={mark} rows={rows.map((r) => ({ id: r.id, name: r.name, value: r.hours, detail: `${r.shifts} shifts`, colorKey: series ? r.id : undefined }))} empty="No assigned shifts in this range." />
+        <BarList label={title} unit="h" mark={mark} rows={rows.map((r) => ({ id: r.id, name: r.name, value: r.hours, detail: `${r.shifts} shifts` }))} empty="No assigned shifts in this range." />
       )}
     </ChartCard>
   );

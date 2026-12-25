@@ -174,8 +174,6 @@ export interface BarRow {
   value: number;
   /** Text after the value, e.g. "12 shifts". */
   detail?: string;
-  /** Colors the bar by its series (COL6); defaults to the main chart color. */
-  colorKey?: string;
 }
 
 /**
@@ -218,7 +216,7 @@ export function BarList({
                 {r.name}
               </span>
               <span className="bg-muted relative h-2.5" aria-hidden>
-                <span className="absolute inset-y-0 left-0" style={{ width: pct(r.value), background: r.colorKey ? seriesColor(r.colorKey) : CHART_MAIN }} />
+                <span className="absolute inset-y-0 left-0" style={{ width: pct(r.value), background: CHART_MAIN }} />
                 {mark && <span className="absolute -inset-y-1 w-0 border-l-2 border-dashed" style={{ left: pct(mark.value), borderColor: CHART_MARK }} />}
               </span>
               <span className="w-20 text-right tabular-nums">

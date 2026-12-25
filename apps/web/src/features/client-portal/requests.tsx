@@ -253,7 +253,7 @@ function ConcernSection() {
       ) : concerns.isError ? (
         <QueryError className="rounded-card border" message="Couldn't load your concerns." onRetry={() => concerns.refetch()} />
       ) : concerns.data.length === 0 ? (
-        !adding && <p className="text-muted-foreground rounded-card border p-4 text-sm">No concerns raised. Good.</p>
+        !adding && <p className="text-muted-foreground text-sm">No concerns yet.</p>
       ) : (
         <ul className="space-y-2" aria-label="Your concerns">
           {concerns.data.map((c) => (

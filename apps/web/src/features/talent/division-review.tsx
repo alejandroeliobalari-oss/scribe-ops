@@ -189,7 +189,15 @@ export function DivisionReview() {
       <CardHeader className="gap-stack border-b px-5 pt-5 pb-4">
         <div className="flex flex-wrap items-start justify-between gap-stack">
           <div className="space-y-1">
-            <CardTitle>Division review</CardTitle>
+            <CardTitle
+              info={
+                period === "weekly"
+                  ? "Expected shifts count every published shift; with current scribe assignments counts providers who have a regular scribe. Worked is assigned shifts, less no-shows. Staffing is worked shifts out of expected ones. Need to hire comes from Onboarding and people, Hiring."
+                  : `Staff and the next 30 days are counted from ${q.data ? formatDay((q.data as MonthlyReview).asOf) : "today"}. Coverage is filled shifts out of all shifts. QAA numbers come from the QAA evals on scribe profiles that month.`
+              }
+            >
+              Division review
+            </CardTitle>
           </div>
           <div className="flex flex-wrap items-center gap-stack">
             <div role="group" aria-label="Period" className="bg-muted inline-flex rounded-control p-0.5">
@@ -237,13 +245,6 @@ export function DivisionReview() {
         {q.data && q.data.columns.length === 0 && <EmptyState title="No divisions yet" />}
         {period === "weekly" && weekly.data && weekly.data.columns.length > 0 && <WeeklyTable r={weekly.data} />}
         {period === "monthly" && monthly.data && monthly.data.columns.length > 0 && <MonthlyTable r={monthly.data} />}
-        {q.data && (
-          <p className="text-muted-foreground px-5 pt-3 pb-3 text-xs">
-            {period === "weekly"
-              ? "Expected shifts count every published shift; with current scribe assignments counts providers who have a regular scribe. Worked = assigned shifts, less no-shows (call-outs reopen the shift). Staffing % = worked ÷ expected. Need to hire comes from People > Hiring."
-              : `Staff and the next 30 days are counted from ${formatDay((q.data as MonthlyReview).asOf)}. Coverage = filled shifts ÷ all shifts. QAA numbers come from the QAA evals logged on scribe profiles that month.`}
-          </p>
-        )}
       </CardContent>
     </Card>
   );

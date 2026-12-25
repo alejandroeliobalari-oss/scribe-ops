@@ -14,7 +14,6 @@ test("makes a custom role and gives it to a Chief Scribe @phone", async ({ page 
     await page.goto("/settings?page=roles");
     const roles = page.getByRole("list").filter({ hasText: "Senior Account Manager" });
     await expect(roles.getByText("Chief Scribe", { exact: true })).toBeVisible();
-    await expect(roles.getByText("Built-in")).toHaveCount(3);
 
     // Add a role, starting from Chief Scribe, that can also edit the directory.
     await page.getByRole("button", { name: "Add role" }).click();

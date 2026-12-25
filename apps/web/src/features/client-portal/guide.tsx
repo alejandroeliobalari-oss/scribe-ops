@@ -1,14 +1,14 @@
 /**
- * The client portal's welcome (ONB6), "What does this mean?" for each number, and the quarterly
+ * The client portal's welcome (ONB6) and the quarterly
  * satisfaction question (CLI6), docs/adr/0046. Wording of each number lives in
  * CLIENT_METRIC_GUIDE (packages/shared/src/client-tools.ts) so the dashboard and welcome agree.
  */
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { CLIENT_METRICS, CLIENT_METRIC_GUIDE, SATISFACTION_QUESTION, SATISFACTION_SCALE, type ClientMetric } from "@scribe-ops/shared";
+import { SATISFACTION_QUESTION, SATISFACTION_SCALE } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { NoPatientInfo } from "@/components/no-patient-info";
@@ -17,52 +17,6 @@ import { post } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { errText } from "@/features/client-reports/api";
 import { CT, MINE_KEYS } from "@/features/client-tools/api";
-
-/** Every number on the dashboard in plain words. `focus` highlights one and scrolls to it. */
-export function MetricGuideList({ focus }: { focus?: ClientMetric | null }) {
-  const ref = useRef<HTMLDListElement>(null);
-  useEffect(() => {
-    if (focus) ref.current?.querySelector(`[data-metric="${focus}"]`)?.scrollIntoView({ block: "nearest" });
-  }, [focus]);
-  return (
-    <dl ref={ref} className="space-y-3 text-sm">
-      {CLIENT_METRICS.map((m) => {
-        const g = CLIENT_METRIC_GUIDE[m];
-        return (
-          <div key={m} data-metric={m} className={cn("rounded-card border p-3", focus === m && "border-primary bg-primary/5")}>
-            <dt className="font-semibold">{g.label}</dt>
-            <dd className="mt-0.5">{g.meaning}</dd>
-            <dd className="text-muted-foreground mt-1 text-xs">How it's worked out: {g.how}</dd>
-          </div>
-        );
-      })}
-    </dl>
-  );
-}
-
-/** "What does this mean?" under a number: the guide, opened at that number. */
-export function MetricHelp({ metric }: { metric: ClientMetric }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button type="button" className="text-link text-xs font-medium underline-offset-2 hover:underline print:hidden" onClick={() => setOpen(true)} aria-label={`What does this mean? ${CLIENT_METRIC_GUIDE[metric].label}`}>
-        What does this mean?
-      </button>
-      <Dialog open={open} onOpenChange={setOpen} dirty={false} aria-labelledby="metric-guide-title" className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle id="metric-guide-title">What the numbers mean</DialogTitle>
-          <DialogDescription>Every number comes from our own schedule and clock-ins. We never show scribe names, pay or personal details here.</DialogDescription>
-        </DialogHeader>
-        <DialogBody>
-          <MetricGuideList focus={open ? metric : null} />
-        </DialogBody>
-        <DialogFooter>
-          <Button onClick={() => setOpen(false)}>Close</Button>
-        </DialogFooter>
-      </Dialog>
-    </>
-  );
-}
 
 /** ONB6: shown once, on a client login's first visit. */
 export function WelcomeDialog({ clientName, onDone }: { clientName: string; onDone: () => void }) {
@@ -86,20 +40,16 @@ export function WelcomeDialog({ clientName, onDone }: { clientName: string; onDo
     <Dialog open onOpenChange={(o) => !o && void finish()} dirty={false} aria-labelledby="welcome-title" className="sm:max-w-lg">
       <DialogHeader>
         <DialogTitle id="welcome-title">Welcome to Roster</DialogTitle>
-        <DialogDescription>What each number means.</DialogDescription>
       </DialogHeader>
-      <DialogBody className="space-y-4">
-        <MetricGuideList />
-        <label className="flex items-start gap-inner rounded-card border p-3 text-sm">
+      <DialogBody>
+        <label className="flex items-start gap-inner text-sm">
           <Checkbox checked={monthly} onChange={(e) => setMonthly(e.target.checked)} className="mt-0.5" />
-          <span>
-            <span className="font-medium">Email me a summary each month</span>
-          </span>
+          Email me a summary each month
         </label>
       </DialogBody>
       <DialogFooter>
         <Button onClick={() => void finish()} loading={saving}>
-          Show me the dashboard
+          See the dashboard
         </Button>
       </DialogFooter>
     </Dialog>

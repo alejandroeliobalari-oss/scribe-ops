@@ -31,11 +31,13 @@ describe("settings search index", () => {
   it("lists every card title on a Settings page", () => {
     const all = new Set(SETTINGS_INDEX.flatMap((p) => p.terms));
     expect(Object.keys(SOURCES)).toHaveLength(19);
+    // In the same file as a Settings card, but shown on the Time off page.
+    const elsewhere = new Set(["Blackout dates"]);
     const missing: string[] = [];
     for (const [file, src] of Object.entries(SOURCES)) {
       for (const m of src.matchAll(/<CardTitle[^>]*>\s*([^<{]+?)\s*<\/CardTitle>/g)) {
         const title = m[1]!.replace(/\s+/g, " ");
-        if (!all.has(title)) missing.push(`${file}: ${title}`);
+        if (!all.has(title) && !elsewhere.has(title)) missing.push(`${file}: ${title}`);
       }
     }
     expect(missing).toEqual([]);

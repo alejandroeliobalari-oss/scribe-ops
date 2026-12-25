@@ -554,7 +554,7 @@ function ProviderForm({ provider, variant, onDone }: { provider?: DirectoryProvi
       <section
         id="directory-editor"
         aria-label={title}
-        className="bg-card rounded-card flex max-h-[calc(100svh-3rem)] flex-col border lg:sticky lg:top-6"
+        className="bg-card rounded-card flex max-h-[calc(100svh-3rem)] flex-col border lg:sticky lg:top-6 lg:z-sticky"
         onKeyDown={(e) => e.key === "Escape" && !(e.target as HTMLElement).closest("input, textarea, select") && onDone()}
       >
         <div className="flex items-center gap-stack border-b p-4">

@@ -195,7 +195,7 @@ export function describeDevice(ua: string): string {
     (ua.match(/Chrome\/(\d+)/) && `Chrome ${ua.match(/Chrome\/(\d+)/)![1]}`) ||
     (ua.match(/Version\/(\d+).*Safari/) && `Safari ${ua.match(/Version\/(\d+)/)![1]}`) ||
     "unknown browser";
-  return `${os} · ${browser}`;
+  return `${os}, ${browser}`;
 }
 
 export function feedbackTaskText(scribeName: string, input: FeedbackInput): { title: string; details: string } {

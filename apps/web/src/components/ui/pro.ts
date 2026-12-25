@@ -29,7 +29,8 @@ export const typeCaption = pro.typeCaption;
 export const typeHeadingXs = pro.typeHeadingXs;
 export const typeHeadingSm = pro.typeHeadingSm;
 
-export const primaryButton = `${flat(button(pro.primaryButton))} bg-primary`;
+// The text color is named so a text size passed by a page (text-base) can't merge it away.
+export const primaryButton = `${flat(button(pro.primaryButton))} bg-primary text-primary-foreground`;
 export const secondaryButton = flat(button(pro.secondaryButton));
 export const ghostButton = button(pro.ghostButton);
 export const dangerButton = flat(button(pro.dangerButton));

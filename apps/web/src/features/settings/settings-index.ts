@@ -152,7 +152,7 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
     description: "The Sunday schedule email, the monthly pulse, the exit survey and payday.",
     perm: "settings",
     areas: ["portal", "tunables"],
-    terms: ["Sunday schedule email", "Monthly pulse", "Exit survey", "Payday", "Scribe portal", "Send from", "Show a division's results from", "Days after a pay period ends", "Email each scribe their week", "Ask scribes one anonymous question a month", "Ask leaving scribes three questions", ...tunableTerms("portal")],
+    terms: ["Sunday schedule email", "Monthly pulse", "Exit survey", "Payday", "Emails and surveys", "Send from", "Show a division's results from", "Days after a pay period ends", "Email each scribe their week", "Ask scribes one anonymous question a month", "Ask leaving scribes three questions", ...tunableTerms("portal")],
   },
   {
     id: "reports",

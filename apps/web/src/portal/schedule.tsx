@@ -154,7 +154,7 @@ export function SchedulePage() {
               {t("To do")}
             </h2>
             <CheckOutCard />
-            <ConfirmShiftsCard />
+            <ConfirmShiftsCard nextId={next?.id} />
             <PortalOnboardingCards />
             <PortalCoverageCards />
             <ClockCard heroId={hero?.shiftId} part="free" />
@@ -242,8 +242,8 @@ function ShiftRow({ shift: s, inCard }: { shift: PortalShift; inCard?: boolean }
   const free = !cancelled && !s.timeOff && !s.postedAt;
 
   return (
-    <div className={inCard ? "space-y-2" : "space-y-2 px-4 py-3"}>
-      <div className="flex items-start justify-between gap-stack empty:hidden">
+    <div className={inCard ? "flex flex-wrap items-center gap-stack" : "space-y-2 px-4 py-3"}>
+      <div className={inCard ? "contents" : "flex items-start justify-between gap-stack"}>
         {!inCard && <div className="min-w-0">
           <div className={cancelled ? "text-muted-foreground font-medium tabular-nums line-through" : "font-medium tabular-nums"}>{when}</div>
           <div className="truncate text-sm">{s.providerName}</div>
@@ -251,7 +251,7 @@ function ShiftRow({ shift: s, inCard }: { shift: PortalShift; inCard?: boolean }
           {!cancelled && !!s.coworkers?.length && <div className="text-muted-foreground text-xs">Also there: {s.coworkers.join(", ")}</div>}
           <PostNote note={s.postNote} />
         </div>}
-        <div className={inCard ? "flex flex-wrap items-center gap-stack" : "flex shrink-0 flex-col items-end gap-inner"}>
+        <div className={inCard ? "contents" : "flex shrink-0 flex-col items-end gap-inner"}>
           {cancelled && <Badge variant="cancelled">{t("Cancelled")}</Badge>}
           {s.timeOff?.status === "pending_leave" ? (
             <Badge variant="requested">{t("Pending leave")}</Badge>
@@ -266,7 +266,7 @@ function ShiftRow({ shift: s, inCard }: { shift: PortalShift; inCard?: boolean }
       </div>
 
       {!cancelled && (
-        <div className="flex flex-wrap items-center gap-stack">
+        <div className={inCard ? "contents" : "flex flex-wrap items-center gap-stack"}>
           <RunningLate shift={s} />
           <CallOutButton shift={s} />
           {s.timeOff ? (
@@ -322,7 +322,11 @@ function ShiftRow({ shift: s, inCard }: { shift: PortalShift; inCard?: boolean }
           <AlertDescription>{t(error)}</AlertDescription>
         </Alert>
       )}
-      {!cancelled && comments && <ShiftComments shiftId={s.id} defaultOpen />}
+      {!cancelled && comments && (
+        <div className="w-full">
+          <ShiftComments shiftId={s.id} defaultOpen />
+        </div>
+      )}
       {swap && <SwapDialog shift={s} onClose={() => setSwap(false)} />}
     </div>
   );

@@ -7,8 +7,9 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { BarChart3, Building2, KeyRound, MessageCircle, Network, Plus, Trash2 } from "lucide-react";
+import { BarChart3, Building2, MessageCircle, Plus, Trash2 } from "lucide-react";
 import { ClientsOverview } from "@/features/client-success/overview";
+import { InfoTip } from "@/components/ui/info-tip";
 import { PageTabs, usePageTab } from "@/components/ui/page-tabs";
 import { TabsContent } from "@/components/ui/tabs";
 import type { ClientLoginView, ClientOverview, ClientsPage as ClientsPageData, Site } from "@scribe-ops/shared";
@@ -40,13 +41,6 @@ export function ClientsPage() {
       <PageHeader
         title={w.Clients}
         info="Scribes at one client never see another client's shifts, directory or chats. Announcements reach everyone. A Senior Account Manager sees every client, Senior Chief Scribes the ones assigned to them, Chief Scribes their own divisions."
-        actions={
-          <Button variant="outline" asChild>
-            <Link to="/organization">
-              <Network /> See the whole organization
-            </Link>
-          </Button>
-        }
       />
       <PageTabs
         label="Clients sections"
@@ -58,7 +52,7 @@ export function ClientsPage() {
         ]}
       >
         <TabsContent value="overview" className="space-y-4">
-          <ClientsOverview />
+          <ClientsOverview onAdd={() => setTab("setup")} />
         </TabsContent>
         <TabsContent value="setup" className="space-y-4">
           <ClientsSetup />
@@ -213,7 +207,7 @@ function ClientLogins({ client }: { client: ClientOverview }) {
     <div className="border-t pt-3">
       <div className="mb-1 flex items-center justify-between gap-stack">
         <div className="text-muted-foreground flex items-center gap-1 text-xs font-medium">
-          <KeyRound className="size-3.5" aria-hidden /> Client logins
+          Client logins <InfoTip>They never see scribe names, pay or attendance details.</InfoTip>
         </div>
         {!adding && (
           <Button variant="ghost" size="sm" onClick={() => setAdding(true)}>
@@ -221,7 +215,6 @@ function ClientLogins({ client }: { client: ClientOverview }) {
           </Button>
         )}
       </div>
-      <p className="text-muted-foreground mb-2 text-xs">They never see scribe names, pay or attendance details.</p>
       {list.isPending ? (
         <Skeleton className="h-6" />
       ) : list.data?.length ? (

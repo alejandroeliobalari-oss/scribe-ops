@@ -31,7 +31,7 @@ import { ReasonButton } from "@/components/ui/reason-button";
 import { SaveStatus } from "@/components/ui/save-status";
 import { FilterSheet } from "@/components/ui/sheet";
 import { SplitPane } from "@/components/ui/split-pane";
-import { Stat, StatGrid } from "@/components/ui/stat";
+import { Stat, StatStrip } from "@/components/ui/stat";
 import { CountBadge, InlineWarning, STATUSES, StatusBadge, Tag } from "@/components/ui/status-badge";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -564,11 +564,11 @@ function Feedback() {
         </Button>
       </Demo>
       <Demo title="Stats and progress">
-        <StatGrid className="w-full">
+        <StatStrip className="w-full">
           <Stat label="Fill rate" value="94" unit="%" change={{ value: "+3 points", direction: "up", good: true }} to="/metrics" />
           <Stat label="Unfilled shifts" value={2} change={{ value: "1 more than last week", direction: "up", good: false }} />
           <Stat label="Hours this week" value="27" unit="h" hint="40 h before overtime" />
-        </StatGrid>
+        </StatStrip>
         <div className="grid w-full max-w-form gap-3">
           <Progress label="Hours this week" value={27} max={40} showValue="27 of 40 h" />
           <Progress label="Onboarding" value={5} max={6} tone="success" showValue />

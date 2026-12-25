@@ -37,7 +37,7 @@ export function PageHeader({
           {info && <InfoTip>{info}</InfoTip>}
           <HelpButton inPage />
         </div>
-        {detail && <div className="mt-1 text-sm">{detail}</div>}
+        {detail && <div className="mt-1 text-sm break-words">{detail}</div>}
       </div>
       {actions && <div className="flex max-w-full min-w-0 flex-wrap items-center gap-stack">{actions}</div>}
     </div>

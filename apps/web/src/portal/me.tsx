@@ -14,6 +14,7 @@ import { DensityToggle } from "@/components/density-toggle";
 import { useToast } from "@/components/toast";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { InfoTip } from "@/components/ui/info-tip";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -47,12 +48,12 @@ function describe(t: ReturnType<typeof useT>, u: Pick<RecurringUnavailability, "
   return t("{day} (all day)", { day });
 }
 
-function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
+function Section({ title, info, children }: { title: string; info?: string; children: React.ReactNode }) {
   return (
     <section className="space-y-2">
-      <div>
+      <div className="flex items-center gap-1">
         <h3 className="text-title-card font-semibold">{title}</h3>
-        {description && <p className="text-muted-foreground text-sm">{description}</p>}
+        {info && <InfoTip>{info}</InfoTip>}
       </div>
       <Card className="py-0">
         <CardContent className="space-y-3 px-4 py-3">{children}</CardContent>
@@ -171,7 +172,7 @@ export function MePage() {
         <Section title="My work history">
           <WorkHistorySection />
         </Section>
-        <Section title="Provider tips" description="No patient information.">
+        <Section title="Provider tips" info="Never write patient information in a tip.">
           <MyTipsSection />
         </Section>
       </Group>
@@ -205,10 +206,10 @@ function OnFileSection() {
     ...(p.skills.length ? [[t("Skills"), p.skills.join(", ")] as [string, string]] : []),
   ];
   return (
-    <Section title={t("On file")} description={t("If something is wrong, tell your Chief Scribe.")}>
+    <Section title={t("On file")} info={t("If something is wrong, tell your Chief Scribe.")}>
       <dl className="divide-y text-sm">
         {rows.map(([label, value]) => (
-          <div key={label} className="grid grid-cols-[8rem_minmax(0,1fr)] gap-stack py-1.5">
+          <div key={label} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-stack py-1.5">
             <dt className="text-muted-foreground">{label}</dt>
             <dd className="min-w-0 break-words">{value}</dd>
           </div>
@@ -261,10 +262,7 @@ function ContactSection() {
         {directoryOn && (
           <label className="flex items-start gap-stack text-sm">
             <Checkbox className="mt-0.5" checked={!form.phoneHidden} onChange={(e) => setForm({ ...form, phoneHidden: !e.target.checked })} />
-            <span>
-              {t("Show my phone to other scribes")}
-              <span className="text-muted-foreground block text-xs">{t("So colleagues can call or text you about swaps. Managers always see it.")}</span>
-            </span>
+            {t("Show my phone to other scribes")}
           </label>
         )}
         {save.isError && (
@@ -296,7 +294,7 @@ function CalendarSection() {
   return (
     <Section
       title={t("Calendar link")}
-      description={t("Anyone with the link can see your shifts.")}
+      info={t("Anyone with the link can see your shifts.")}
     >
       {!url ? (
         <Button size="sm" loading={feedOn.isPending} onClick={() => feedOn.mutate()}>
@@ -544,7 +542,7 @@ function RecordSection() {
       ]
     : [];
   return (
-    <Section title={t("My record")} description={s ? t("The last {n} days.", { n: s.days }) : undefined}>
+    <Section title={t("My record")} info={s ? t("The last {n} days.", { n: s.days }) : undefined}>
       {stats.isPending ? (
         <Skeleton className="h-16" />
       ) : (

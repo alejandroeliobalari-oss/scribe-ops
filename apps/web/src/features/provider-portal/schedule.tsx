@@ -8,8 +8,6 @@ import { PROVIDER_SHIFT_STATE_LABELS, type ProviderSchedule, type ProviderShiftS
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Stat, statStrip } from "@/components/ui/stat";
-import { cn } from "@/lib/utils";
 import { StatusBadge, type Status } from "@/components/ui/status-badge";
 import { formatDate, formatDateRange, formatTimeRange } from "@/lib/format";
 import { useMySchedule } from "./api";
@@ -23,17 +21,11 @@ export function ScheduleView() {
   const s = q.data;
   const many = s.providers.length > 1;
   const days = [...new Set(s.shifts.map((x) => x.date))].sort();
-  const count = (st: ProviderShiftState) => s.shifts.filter((x) => x.state === st).length;
   return (
     <div className="space-y-6" data-testid="provider-schedule">
       <div>
         <h1 className="sr-only">My schedule</h1>
         <p className="text-muted-foreground text-sm">{formatDateRange(s.from, s.to)}</p>
-      </div>
-      <div className={cn(statStrip, "grid-cols-3")}>
-        <Stat label="Covered" value={count("covered")} />
-        <Stat label="Finding a scribe" value={count("finding")} />
-        <Stat label="Cancelled" value={count("cancelled")} />
       </div>
       <TimeOff s={s} />
       {days.length === 0 ? (

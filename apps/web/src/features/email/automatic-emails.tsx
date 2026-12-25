@@ -428,7 +428,7 @@ function CheckGroup({ legend, hint, options, value, onChange, scroll }: { legend
       <div className={scroll ? "mt-1 grid max-h-40 gap-x-group gap-y-2 overflow-y-auto sm:grid-cols-2" : "mt-1 flex flex-wrap gap-x-group gap-y-2"}>
         {options.length === 0 && <span className="text-muted-foreground text-sm">None yet.</span>}
         {options.map((o) => (
-          <label key={o.value} className="flex min-h-7 items-center gap-stack text-sm">
+          <label key={o.value} className="flex min-h-8 items-center gap-stack text-sm">
             <Checkbox checked={value.includes(o.value)} onChange={(e) => onChange(e.target.checked ? [...value, o.value] : value.filter((x) => x !== o.value))} />
             {o.label}
           </label>

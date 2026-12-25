@@ -198,7 +198,7 @@ describe("Sunday schedule email (POR2)", () => {
     const text = weeklyEmailText("Ana Lopez", "Dec 21 – Dec 27", [{ startsAt: "2026-12-21T13:00:00Z", endsAt: "2026-12-21T21:00:00Z", timezone: "America/New_York", providerName: "Dr. Lin", siteName: "North Clinic", remote: false }], "https://roster.test");
     expect(text.subject).toBe("Your shifts this week (Dec 21 – Dec 27)");
     expect(text.body).toContain("Hi Ana,");
-    expect(text.body).toContain("Dr. Lin, North Clinic");
+    expect(text.body).toContain("Dr. Lin · North Clinic");
     expect(text.body).toContain("Sunday schedule email");
   });
   it("sends on Sunday evening only to scribes with shifts who haven't opted out, once", async () => {

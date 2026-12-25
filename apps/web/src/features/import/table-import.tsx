@@ -51,8 +51,8 @@ export function TableImport() {
         </CardHeader>
         <CardContent>
           <ToggleGroup aria-label="What to import">
-            <ToggleGroupItem pressed={kind === "employees"} onClick={() => setKind("employees")}>1. Scribes</ToggleGroupItem>
-            <ToggleGroupItem pressed={kind === "shifts"} onClick={() => setKind("shifts")}>2. Shifts</ToggleGroupItem>
+            <ToggleGroupItem pressed={kind === "employees"} onClick={() => setKind("employees")}>Scribes</ToggleGroupItem>
+            <ToggleGroupItem pressed={kind === "shifts"} onClick={() => setKind("shifts")}>Shifts</ToggleGroupItem>
           </ToggleGroup>
         </CardContent>
       </Card>

@@ -15,16 +15,15 @@ import {
   type HealthStatus,
 } from "@scribe-ops/shared";
 import { EmptyState, QueryError } from "@/components/empty-state";
-import { SetupLink } from "@/features/setup/setup-link";
 import { useTunables } from "@/features/tunables/api";
 import { useCan } from "@/lib/auth";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import {  } from "@/features/reports/chart-kit";
 import { InfoTip } from "@/components/ui/info-tip";
 import { pct } from "@/features/client-reports/api";
 import { useClientsHealth } from "./api";
@@ -106,8 +105,9 @@ export function HealthWeights(_props: { weights?: Record<string, number> }) {
 
 const nextDate = (r: ClientOverviewRow) => [r.renewalOn, r.nextReviewOn].filter(Boolean).sort()[0] ?? null;
 
-export function ClientsOverview() {
+export function ClientsOverview({ onAdd }: { onAdd: () => void }) {
   const q = useClientsHealth();
+  const canEdit = useCan("edit_directory");
   const navigate = useNavigate();
   const columns: DataColumn<ClientOverviewRow>[] = [
     {
@@ -180,7 +180,7 @@ export function ClientsOverview() {
         {q.isPending && <Skeleton className="mx-6 mb-6 h-32" />}
         {q.isError && <QueryError className="mx-6 mb-6" message="Couldn't load the clients." onRetry={() => q.refetch()} />}
         {q.data && q.data.clients.length === 0 && (
-          <EmptyState icon={Building2} title="No clients yet" className="mb-6" action={<SetupLink step="structure" />} />
+          <EmptyState icon={Building2} title="No clients yet" className="mb-6" action={canEdit && <Button onClick={onAdd}>Set up clients</Button>} />
         )}
         {q.data && q.data.clients.length > 0 && (
           <DataTable

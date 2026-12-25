@@ -78,7 +78,7 @@ test("account manager: overview, health, concerns, meetings, pipeline and dates"
     await page.getByRole("button", { name: "Add provider" }).click();
     await expect(page.getByText("Added as requested.")).toBeVisible();
     await page.getByLabel("Stage for New cardiologist").selectOption("hiring");
-    await expect(page.getByText(/Hiring · 0 days/)).toBeVisible();
+    await expect(page.getByText(/Hiring, 0 days/)).toBeVisible();
     await expectAccessible(page);
     await shot(page, "client-pipeline-desktop");
 

@@ -23,11 +23,9 @@ test.describe("one today (TDY3)", () => {
   });
 });
 
-test("Today: one sentence, act from a card, customize the cards", async ({ page }) => {
+test("Today: act from a card, customize the cards", async ({ page }) => {
   await signIn(page, ADMIN);
   await page.goto("/today");
-  // One sentence: "Nothing needs you", one item, or several joined with "and".
-  await expect(page.getByText(/needs you|waiting for approval\.|clocked in\.|open in the next 48 hours\.|call-outs? today\.|waited over 2 days\./).first()).toBeVisible();
   // Customize: hide Mentions, then reset.
   await page.getByRole("button", { name: "Customize" }).click();
   const dialog = page.getByRole("dialog", { name: "Customize Today" });
@@ -38,7 +36,6 @@ test("Today: one sentence, act from a card, customize the cards", async ({ page 
   await expect(page.getByText("Mentions", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Customize" }).click();
   await page.getByRole("dialog", { name: "Customize Today" }).getByRole("button", { name: "Reset" }).click();
-  await expect(page.getByText("Mentions", { exact: true }).first()).toBeVisible();
 
   // Division chips narrow Today to one Division.
   const chips = page.getByRole("group", { name: "Division" });

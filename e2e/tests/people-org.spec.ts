@@ -9,7 +9,6 @@ test("scribes: editor in sections with a pinned Save, quick add warns about dupl
   await signIn(page, ADMIN);
   await page.goto("/scribes");
   await expect(page.getByRole("heading", { name: "Scribes", level: 1 })).toBeVisible();
-  await expect(page.getByText("Find and edit scribes: contact details")).toBeVisible();
   await expectAccessible(page);
 
   await page.getByRole("row", { name: "Edit Jamie Brooks" }).click();

@@ -11,7 +11,28 @@ Hard rules, checked in review:
 - No bare `z-10` to `z-50`. Use a named layer.
 - Every status (open, assigned, requested, draft, cancelled, late, call-out, done) uses its status token.
 - Sizes are in rem, so text follows the browser and phone text size. `e2e/tests/foundations.spec.ts` checks Today, Calendar and the portal at 200%.
-- New strings follow the word rules in `UI-ROUND3-BUILD-SPLIT.md` until `docs/design/words.md` lands.
+- New strings follow `docs/design/words.md`.
+- Every screen follows "Less on the screen" below.
+
+## Less on the screen
+
+Ale's rules (2026-12-25). They win over anything older.
+
+- **As little as the job needs.** Delete counts, timestamps, stat tiles and share bars nobody acts on. Look at the finished screen once more and delete again.
+- **One dominant element and one filled button per view.** Every other action is `outline` or `ghost`.
+- **Fewest borders.** A card has one border; rows inside it use `divide-y`. Never a bordered box inside a bordered box, never a colored edge.
+- **Badges are for exceptions** a person must notice (Not clocked in, Within 3 days). The normal state and plain facts are text; `Badge` draws its quiet variants as text for this reason.
+- **Color only for meaning.** One color for all bars in a chart unless the color says which series it is.
+- **No decoration.** No glows, gradients, pulsing dots, icons beside headings or names, and never the sparkles icon. An icon stands for an action or a kind of thing.
+- **Help is a tip.** `PageHeader`, `SectionHeader`, `CardTitle` and `Field` take the tip text; other places use `InfoTip`. Never a paragraph on the page.
+- **Hide what doesn't apply.** An empty state has a button only when the person can add what's missing.
+- **Related things sit together** and each control sits next to what it changes; larger gaps separate groups. The main content is visible without scrolling on a 14-inch laptop.
+- **Nothing moves.** Reserve space for loading and selected states, and never change font weight on selection. One skeleton per view, shaped like the result.
+- **Rows are clickable all the way across,** with a chevron or link color visible before hover. Long lists start short with Show more.
+- **No dialog opens another dialog.**
+- **Tabs and filters live in the address** (`usePageTab`, `useUrlState`, `useSyncUrl` in `lib/url-state.ts`), so a view can be shared and survives a refresh.
+- **Charts** use straight lines and square marks, and always show a point that stands alone.
+- **Brands show their logo** where we have one.
 
 ## Type
 
@@ -28,8 +49,8 @@ One variable typeface on every device: **Inter** for everything, **Space Grotesk
 | Display numbers (stat tiles) | `text-3xl` | 30px | semibold |
 
 - **Weights have jobs.** Regular for reading, medium for labels and buttons, semibold for headings. Don't bold a sentence to make it stand out; give it a heading or a status.
-- **Grey is for metadata only.** `text-muted-foreground` is for timestamps, counts, "Last edited by" and 12px helper lines. Descriptions and help text that a person needs to read are in the normal ink.
-- **Line height.** Body and 13px text run at 1.5, headings tighter. Card text stops at about 70 characters a line (automatic inside cards; use `measure` elsewhere).
+- **Grey is for metadata only.** `text-muted-foreground` is for timestamps, counts, "Last edited by" and 12px helper lines. Text a person needs to read is in the normal ink.
+- **Line height.** Body and 13px text run at 1.5, headings tighter. Text uses the width it has; don't cap it.
 - **Figures line up.** Tables, `<time>`, stats and number, date and time inputs use tabular figures automatically; add `figures` (or `tabular-nums`) to any other column of numbers.
 - **Details.** Ranges use an en dash with spaces (8:00 AM – 5:00 PM). A number and its unit never break apart: `27\u00a0h` in a template string, `{n}&nbsp;h` in JSX. Sentence case everywhere; no all-caps labels.
 
@@ -80,7 +101,7 @@ Native `<dialog>` uses the browser's top layer and ignores these. Only one overl
 | Width | Class | Size | Use |
 | --- | --- | --- | --- |
 | Form | `max-w-form` | 640px | forms, the scribe portal column, public pages |
-| Reading | `max-w-reading` | 720px | descriptions, help, long text |
+| Reading | `max-w-reading` | 720px | documents people read from start to end |
 | Page | `max-w-page` | 1280px | every admin page; pages marked `data-wide` (Calendar) use the full width |
 
 Smaller `max-w-xs` to `max-w-md` are fine for single fields and chips; they are not page widths.
@@ -99,7 +120,7 @@ Smaller `max-w-xs` to `max-w-md` are fine for single fields and chips; they are 
 - A disabled primary button is grey, so it reads as unavailable rather than as a lighter teal.
 - Icons: 16px (`size-4`) in controls, 20px (`size-5`) in navigation and tab bars, one stroke width.
 - Date and time inputs (`Input type="date" | "time" | "datetime-local"`) show the value the way the rest of the app writes it ("Sat, Dec 19", "9:00 AM", or "Pick a date") over the browser's own format, and a click opens the browser picker. The native field still does the typing, so keyboard entry, labels and tests are unchanged. A disabled field shows the browser's own text.
-- Counts on a page use one `StatStrip` (a single bordered band split by hairlines), not a row of separate tiles. Labels are 13px muted above a 24px number. `StatGrid` stays for cards that hold more than a number.
+- Numbers people act on use one `StatStrip` (a single bordered band split by hairlines), not a row of separate tiles. Labels are 13px muted above a 24px number.
 
 ## Density
 
@@ -123,9 +144,9 @@ Teal passes 4.5:1 on white and on the dark surfaces, and sits apart from the suc
 
 ### Selected
 
-One look for a selected row or card: a teal tint with a 3px teal edge. Use the `selected` class, or put `selectable` on the element and set `aria-selected="true"`, `aria-current="page"` or `data-selected="true"`. Keyboard highlight inside a list (command bar, pickers) stays the grey hover fill.
+One look for a selected row or card: a teal tint with a thin teal outline. Use the `selected` class, or put `selectable` on the element and set `aria-selected="true"`, `aria-current="page"` or `data-selected="true"`. Keyboard highlight inside a list (command bar, pickers) stays the grey hover fill.
 
-Pills and segments (filter pills, chip tabs, two-way switches) use `selected-pill` instead: the same tint, outlined all round, because a one-sided edge on a rounded pill looks like a mistake.
+Pills and segments (filter pills, chip tabs, two-way switches) use `selected-pill`, the same look for rounded shapes.
 
 ### Status colors
 

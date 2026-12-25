@@ -221,14 +221,13 @@ function RequestForm({ schedule }: { schedule: PortalShift[] }) {
               setStart(r.start);
               setEnd(r.end);
             }}
+            info={
+              <>
+                With {months} months' notice (from {day(locale, addMonths(today, months))}) it's approved at once. Sooner, you find coverage. Today and tomorrow
+                count as a call-out. A dot marks a day you work. For {TIME_OFF_MAX_DAYS} days or more, request a leave of absence in Workday.
+              </>
+            }
           />
-          {/* POR10: the rule, before anything is picked. */}
-          {!start && (
-            <p className="text-muted-foreground text-xs">
-              With {months} months' notice (from {day(locale, addMonths(today, months))}) it's approved at once. Sooner, you find coverage. Today and tomorrow
-              count as a call-out.
-            </p>
-          )}
           <div className="grid gap-stack sm:grid-cols-2">
             <div className="space-y-1">
               <Label htmlFor="to-start">{t("First day off")}</Label>

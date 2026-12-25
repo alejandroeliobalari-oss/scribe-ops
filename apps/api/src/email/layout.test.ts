@@ -26,8 +26,8 @@ describe("email layout (PUB10)", () => {
   it("lays shift lines out like the app", () => {
     const html = bodyToHtml(SAMPLE_VALUES["week.schedule"]!);
     expect(html).toContain("<table");
-    expect(html).toContain("Mon, Jan 4 · 8:00 AM – 5:00 PM");
-    expect(html).toContain("North Clinic · not yet assigned");
+    expect(html).toContain("Mon, Jan 4, 8:00 AM – 5:00 PM");
+    expect(html).toContain("North Clinic, not yet assigned");
   });
   it("sends text and HTML together", () => {
     const msg = buildMimeMessage({ to: "a@example.com", subject: "Hi", body: "Line 1", html: "<p>Line 1</p>" });

@@ -10,25 +10,18 @@ test("Today page answers a question and can be the start page @phone", async ({ 
   await signIn(page, CHIEF);
   await page.goto("/today");
   await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
-  // TDY1: cards with something in them at full size, the rest named in one All clear row.
-  await expect(page.getByRole("heading", { name: "All clear", level: 2 })).toBeVisible();
-  const names = ["Call-outs today", "Not clocked in", "Open in the next 48 hours", "Waiting for approval", "Waiting over 2 days", "Day notes and ops log", "Unusual patterns", "Mentions"];
-  for (const h of names) {
-    const card = page.getByRole("heading", { name: h, level: 2 });
-    const clear = page.getByRole("list", { name: "Nothing waiting" }).getByText(h, { exact: true });
-    await expect(card.or(clear)).toBeVisible();
-  }
+  await expect(page.getByRole("region", { name: "Today at a glance" })).toBeVisible();
   await expectAccessible(page);
   await shot(page, "today");
 
-  // Ask Roster: an example question gets a computed answer (the keyword reading when the AI isn't reachable).
-  await page.getByRole("button", { name: "Examples" }).click();
-  await page.getByRole("menuitem", { name: "What's open tomorrow?" }).click();
-  await expect(page.getByText(/^Open shifts · tomorrow/)).toBeVisible();
+  // Ask Roster: a question gets a computed answer (the keyword reading when the AI isn't reachable).
+  await page.getByLabel("Ask Roster a question").fill("What's open tomorrow?");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(page.getByText(/^Open shifts,? tomorrow/)).toBeVisible();
   await expect(page.getByText(/open shifts? tomorrow\.|No open shifts tomorrow\./i).first()).toBeVisible();
   await page.getByLabel("Ask Roster a question").fill("Who is working today?");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
-  await expect(page.getByText(/^Who is working · today/)).toBeVisible();
+  await expect(page.getByText(/^Who is working,? today/)).toBeVisible();
   await expectAccessible(page);
   await shot(page, "today-ask");
 
@@ -62,9 +55,9 @@ test("Mention a manager in a task; it shows on their Today page", async ({ page 
   await signIn(page, CHIEF);
   await page.goto("/today");
   const mentions = page.getByRole("list", { name: "Mentions" });
-  await expect(mentions.getByRole("link", { name: "Demo Senior Chief · Task" })).toBeVisible();
+  await expect(mentions.getByRole("link", { name: "Demo Senior Chief, Task" })).toBeVisible();
   // The chief can see the Task they were mentioned in.
-  await mentions.getByRole("link", { name: "Demo Senior Chief · Task" }).click();
+  await mentions.getByRole("link", { name: "Demo Senior Chief, Task" }).click();
   await expect(page.getByText("Check Friday coverage")).toBeVisible();
 });
 

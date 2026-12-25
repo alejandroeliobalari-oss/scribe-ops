@@ -819,7 +819,6 @@ function Calendar() {
               title={panel ? "Hide the open shifts list" : "Show open shifts beside the calendar"}
             >
               <PanelRight /> Open shifts
-              {openShifts.data && openShifts.data.length > 0 && <span className="bg-status-open text-status-open-foreground rounded-control px-1 text-xs tabular-nums">{openShifts.data.length}</span>}
             </Button>
             <Menu label="More calendar actions" placement="bottom-end">
               <MenuItem icon={MousePointerClick} shortcut="S" onSelect={() => (selecting ? stopSelecting() : setSelecting(true))}>

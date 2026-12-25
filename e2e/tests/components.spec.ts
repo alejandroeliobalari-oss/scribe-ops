@@ -36,13 +36,6 @@ for (const scheme of ["light", "dark"] as const) {
   });
 }
 
-test("the System health page links to the gallery", async ({ page }) => {
-  await signIn(page, ADMIN);
-  await page.goto("/system");
-  await page.getByRole("link", { name: "Component gallery" }).click();
-  await expect(page).toHaveURL(/\/system\/components/);
-});
-
 test("a dialog asks before discarding typed changes and keeps Save in view @phone", async ({ page }) => {
   await signIn(page, ADMIN);
   await open(page, "overlays");
@@ -73,7 +66,7 @@ test("Ctrl Enter saves a dialog, and a picked date shows its weekday", async ({ 
   await open(page, "overlays");
   await page.getByRole("button", { name: "Open a long form" }).click();
   const dialog = page.getByRole("dialog", { name: "New shift" });
-  await dialog.getByRole("button", { name: "Tomorrow" }).click();
+  await dialog.locator('input[type="date"]').first().fill(new Date(Date.now() + 86_400_000).toLocaleDateString("en-CA"));
   const tomorrow = new Date(Date.now() + 86_400_000).toLocaleDateString("en-US", { weekday: "short" });
   await expect(dialog.getByText(tomorrow, { exact: true })).toBeVisible();
   await dialog.getByLabel("Scribe name").focus();

@@ -69,7 +69,7 @@ test("summarize a provider's preference sheet and approve it", async ({ page }) 
   const section = page.getByRole("region", { name: /Preference sheet in 5 points/ });
   await section.getByLabel("From").selectOption({ label: "Pasted text" });
   await section.getByLabel("Preference sheet text").fill("Uses the SOAP note template.\nKeep the HPI short and in order.\nPend all orders for review.");
-  await section.getByRole("button", { name: "Summarize" }).click();
+  await section.getByRole("button", { name: "Create summary" }).click();
   await expect(section.getByLabel("Point 1")).toHaveValue(/SOAP/);
   await section.getByRole("button", { name: "Approve for scribes" }).click();
   await expect(section.getByText("Scribes see this")).toBeVisible();

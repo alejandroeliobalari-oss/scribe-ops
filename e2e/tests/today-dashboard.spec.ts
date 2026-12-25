@@ -17,12 +17,10 @@ test("Today dashboard: every section shows, tasks can be done, sections can be h
   for (const label of ["Shifts today", "Working now", "Open today", "Call-outs", "Not clocked in", "Time off today"]) await expect(glance.getByText(label)).toBeVisible();
   await expect(page.getByRole("region", { name: "My tasks" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Today's schedule" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Coming up, next 7 days" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Open shifts, next 14 days" })).toBeVisible();
   await expect(page.getByRole("list", { name: "Open shifts per day" }).getByRole("listitem")).toHaveCount(14);
   const metrics = page.getByRole("region", { name: "This pay period" });
   await expect(metrics.getByText("Fill rate")).toBeVisible();
-  await expect(metrics.getByText(/compared with/)).toBeVisible();
   // No Google account in e2e: the schedule offers to connect one.
   await expect(page.getByRole("link", { name: /Connect Google Calendar|Allow calendar access/ })).toBeVisible();
   await expectAccessible(page);
@@ -48,6 +46,8 @@ test("Today dashboard: every section shows, tasks can be done, sections can be h
 
 test("Today dashboard for a Chief Scribe: tasks and open shifts come before the numbers", async ({ page }) => {
   await signIn(page, CHIEF);
+  // My tasks shows only when there is one.
+  await page.request.post("/api/tasks", { data: { title: `Chief task ${Date.now()}` } });
   await page.goto("/today");
   const tasks = page.getByRole("region", { name: "My tasks" });
   const metrics = page.getByRole("region", { name: "This pay period" });

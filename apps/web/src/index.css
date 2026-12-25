@@ -354,9 +354,6 @@
 /* Rows in lists and tables follow the person's density (TYP10). */
 @utility py-row { padding-block: var(--row-y); }
 
-/* Reading length (TYP7): about 70 characters a line. */
-@utility measure { max-inline-size: 70ch; }
-
 /* Numbers that line up (TYP11). */
 @utility figures { font-variant-numeric: tabular-nums; }
 
@@ -386,8 +383,7 @@
   p { text-wrap: pretty; }
   /* Long emails and links wrap instead of pushing the page sideways at large text sizes. */
   p, li, dd, dt, td, h1, h2, h3, label { overflow-wrap: break-word; }
-  /* Longer than one line reads at 1.5 (TYP6); card text stops at about 70 characters (TYP7). */
-  [data-slot="card"] p, [data-slot="card-description"] { max-inline-size: 70ch; }
+  /* Longer than one line reads at 1.5 (TYP6). */
 
   /* Aligned figures in every table, stat and time (TYP11). */
   table, time, [data-slot="stat"], input[type="date"], input[type="time"], input[type="number"] { font-variant-numeric: tabular-nums; }

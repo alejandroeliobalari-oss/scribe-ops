@@ -147,7 +147,6 @@ function WeekDay({
   showEmpty: boolean;
 }) {
   const drop = useDrop((id) => onDropShift(id, date));
-  const open = list.filter((s) => s.status === "open").length;
   const isToday = date === todayLocal();
   const longDay = formatDay(date, { weekday: "long", month: "long", day: "numeric" });
   const empty = list.length === 0;
@@ -178,12 +177,6 @@ function WeekDay({
             <button type="button" onClick={() => menu.onNote(date)} className="text-info hover:bg-accent inline-flex size-7 items-center justify-center rounded-control" aria-label={`Note for ${longDay}`}>
               <StickyNote className="size-3.5" aria-hidden />
             </button>
-          )}
-          {open > 0 && (
-            <span className="bg-status-open text-status-open-foreground rounded-pill px-1.5 text-xs font-medium whitespace-nowrap tabular-nums">
-              {open}
-              <span className="@max-[9rem]:sr-only"> open</span>
-            </span>
           )}
           <DayActions date={date} menu={menu} hasNote={hasNote} />
         </div>

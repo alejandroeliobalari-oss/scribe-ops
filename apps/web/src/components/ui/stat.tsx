@@ -74,8 +74,3 @@ export const statStrip = cn(
 export function StatStrip({ className, ...props }: React.ComponentProps<"div">) {
   return <div data-slot="stat-strip" className={cn(statStrip, className)} {...props} />;
 }
-
-/** A row of stat tiles that wraps by the space it has, not the screen width. */
-export function StatGrid({ className, ...props }: React.ComponentProps<"div">) {
-  return <div className={cn("grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3", className)} {...props} />;
-}

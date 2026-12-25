@@ -186,14 +186,10 @@ export function BoardTab() {
                   {p.divisionName}
                   {p.trained.length > 0 && `, Knows them: ${p.trained.map((t) => t.name).join(", ")}`}
                 </div>
-                {p.flags.length > 0 && (
-                  <div className="mt-1 flex flex-wrap gap-1">
-                    {p.flags.map((f) => (
-                      <Badge key={f} variant="attention">
-                        {BOARD_FLAG_LABEL[f]}
-                      </Badge>
-                    ))}
-                  </div>
+                {p.flags.includes("one_trained") && (
+                  <Badge variant="attention" className="mt-1">
+                    {BOARD_FLAG_LABEL.one_trained}
+                  </Badge>
                 )}
               </div>
               <SlotCell provider={p} slot="regular" onPick={setPick} dragging={dragging} />
