@@ -44,9 +44,17 @@ jobs:
       # Start-up download budget (docs/performance.md).
       - run: pnpm --filter @scribe-ops/web check:size
   # Key flows in a real browser, with an accessibility check on each page (docs/adr/0016).
+  # Split across machines, each with its own seeded database: a spec may rely on the tests above it
+  # in its own file, never on another file (e2e/shard.mjs).
   e2e:
     needs: pro
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      # Let the other parts finish, so one push shows every failure.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -60,14 +68,21 @@ jobs:
         uses: ./.github/actions/react-bits-pro
         with:
           licence-key: ${{ secrets.REACTBITS_LICENSE_KEY }}
-      - run: pnpm --filter @scribe-ops/e2e exec playwright install --with-deps chromium
-      - run: pnpm --filter @scribe-ops/e2e exec playwright test --trace off
+      # The runner image already has the system libraries Chromium needs, so no --with-deps: its apt
+      # step takes 15 seconds a machine and sometimes hangs.
+      - run: pnpm --filter @scribe-ops/e2e exec playwright install --only-shell chromium
+      # A failure to list the files stops the step here, so a part can never pass by running nothing.
+      - run: |
+          files=$(node shard.mjs ${{ matrix.shard }}/${{ strategy.job-total }})
+          test -n "$files"
+          pnpm exec playwright test --trace off $files
+        working-directory: e2e
         env:
           CI: "1"
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: e2e-report
+          name: e2e-report-${{ matrix.shard }}
           path: e2e/playwright-report
           retention-days: 7
 
