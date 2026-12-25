@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Search as SearchIcon } from "lucide-react";
 import { orgToday } from "@/lib/org-zone";
+import { InfoTip } from "@/components/ui/info-tip";
 
 export function useSites() {
   return useQuery({ queryKey: liveKey("site"), queryFn: () => get<Site[]>("/api/sites") });
@@ -60,11 +61,18 @@ export function errorMessage(e: unknown): string {
   return "That didn't work. Check your connection and try again.";
 }
 
-/** A labelled form field. */
-export function Field({ label, htmlFor, children, className }: { label: string; htmlFor?: string; children: React.ReactNode; className?: string }) {
+/** A labelled form field. `hint` is a tip beside the label; give its control aria-describedby={`${htmlFor}-hint`}. */
+export function Field({ label, hint, htmlFor, children, className }: { label: string; hint?: React.ReactNode; htmlFor?: string; children: React.ReactNode; className?: string }) {
   return (
     <div className={cn("grid gap-inner", className)}>
-      <Label htmlFor={htmlFor}>{label}</Label>
+      {hint ? (
+        <div className="flex items-center gap-1">
+          <Label htmlFor={htmlFor}>{label}</Label>
+          <InfoTip id={htmlFor && `${htmlFor}-hint`}>{hint}</InfoTip>
+        </div>
+      ) : (
+        <Label htmlFor={htmlFor}>{label}</Label>
+      )}
       {children}
     </div>
   );

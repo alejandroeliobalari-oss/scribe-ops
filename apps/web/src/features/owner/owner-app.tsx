@@ -22,12 +22,12 @@ import { useDocumentTitle } from "@/lib/use-document-title";
 import { cn } from "@/lib/utils";
 import { Avatar } from "@/layouts/account-menu";
 import { ErrorBoundary } from "@/features/platform/error-boundary";
-import { GoogleMark } from "@/routes/login";
 import { useOwnerMe } from "./api";
 import { CompaniesPage } from "./companies";
 import { CompanyDetailPage } from "./company-detail";
 import { HealthPage, StaffLogPage } from "./health";
 import { SignUpsPage } from "./sign-ups";
+import { GoogleMark } from "@/components/ui/brand-marks";
 
 const NAV: { to: string; label: string; icon: LucideIcon }[] = [
   { to: "/owner", label: "Companies", icon: Building2 },

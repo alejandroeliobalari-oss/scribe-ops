@@ -4,12 +4,13 @@
  * remembered on this device per page.
  */
 import * as React from "react";
-import { Download, ExternalLink, FileSpreadsheet } from "lucide-react";
+import { Download, ExternalLink } from "lucide-react";
 import type { ExportCell } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { downloadTable, exportErrorMessage, tableToSheets } from "@/lib/export";
+import { GoogleSheetsMark } from "@/components/ui/brand-marks";
 
 export interface ExportColumn<T> {
   id: string;
@@ -109,7 +110,7 @@ export function ExportColumnsButton<T>({ page, title, rows, columns }: { page: s
         </DialogBody>
         <DialogFooter>
           <Button variant="outline" onClick={() => run("sheets")} disabled={!!busy || !cols.length} aria-busy={busy === "sheets"}>
-            <FileSpreadsheet /> {busy === "sheets" ? "Creating sheet…" : "Open in Google Sheets"}
+            <GoogleSheetsMark /> {busy === "sheets" ? "Creating sheet…" : "Open in Google Sheets"}
           </Button>
           <Button onClick={() => run("csv")} disabled={!!busy || !cols.length} aria-busy={busy === "csv"}>
             <Download /> {busy === "csv" ? "Preparing…" : "Download CSV"}

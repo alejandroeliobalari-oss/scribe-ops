@@ -15,7 +15,7 @@ import {
   type SnoozeView,
 } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/toast";
@@ -122,7 +122,6 @@ export function SnoozeDialog({ target, open, onOpenChange }: { target: SnoozeTar
     <Dialog open={open} onOpenChange={onOpenChange} aria-labelledby={titleId}>
       <DialogHeader>
         <DialogTitle id={titleId}>Snooze</DialogTitle>
-        <DialogDescription>It comes back with a notification.</DialogDescription>
       </DialogHeader>
       <div className="grid gap-stack" role="group" aria-label="Snooze until">
         {SNOOZE_CHOICES.map((c) => {

@@ -9,6 +9,7 @@
  * (a workspace form) is the same card of labelled fields, which the kit's Field, Input and
  * Combobox already draw in Pro's style, so nothing new was needed.
  */
+import { GoogleMark } from "@/components/ui/brand-marks";
 import { useEffect, useRef, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, ArrowRight, CheckCircle2 } from "lucide-react";
@@ -23,7 +24,6 @@ import { API_URL, ApiError, get, post } from "@/lib/api";
 import { clearPersistedCache } from "@/lib/query-persist";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { zoneOptions } from "@/features/company/zone-options";
-import { GoogleMark } from "@/routes/login";
 
 const ERRORS: Record<string, string> = {
   state: "The sign-in took too long. Continue with Google again.",

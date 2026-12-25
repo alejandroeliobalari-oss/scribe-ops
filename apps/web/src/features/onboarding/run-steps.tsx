@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/toast";
 import { cn } from "@/lib/utils";
 import { onboardingError, useRetryStep } from "./api";
+import { GmailMark } from "@/components/ui/brand-marks";
 
 const ICON = {
   done: { icon: CheckCircle2, cls: "text-success", label: "Done" },
@@ -33,7 +34,7 @@ function StepRow({ run, step, onUpdated }: { run: OnboardingRunView; step: Onboa
           {step.composeUrl && (
             <Button size="sm" variant="outline" asChild>
               <a href={step.composeUrl} target="_blank" rel="noreferrer">
-                <Mail /> Open in Gmail
+                <GmailMark /> Open in Gmail
               </a>
             </Button>
           )}

@@ -35,7 +35,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { SaveStatus } from "@/components/ui/save-status";
@@ -160,7 +160,7 @@ export function ShiftRulesSettings() {
                     variant="ghost"
                     loading={discard.isPending}
                     onClick={async () => {
-                      if (await confirm({ title: "Throw the draft away?", description: "The published rules stay as they are.", confirmLabel: "Discard draft", destructive: true }))
+                      if (await confirm({ title: "Discard the draft?", description: "The published rules stay as they are.", confirmLabel: "Discard draft", destructive: true }))
                         discard.mutate(undefined, { onError: (e) => toast(errorText(e)) });
                     }}
                   >
@@ -287,7 +287,7 @@ function PublishPanel({ view }: { view: ShiftRulesView }) {
               if (
                 !(await confirm({
                   title: `Publish version ${p.nextNumber} of the shift rules?`,
-                  description: "Pickups, assigning, Smart Assign and Coverage use them from now on. Shifts already given stay where they are.",
+                  description: "Pickups, assigning, suggested scribes and Coverage use them from now on. Shifts already given stay where they are.",
                   confirmLabel: "Publish",
                 }))
               )
@@ -344,7 +344,6 @@ function RuleDialog({ view, rule, mode: startMode, taken, onClose, onSave }: { v
       >
         <DialogHeader>
           <DialogTitle id="rule-dialog-title">{rule ? "Edit rule" : "Add rule"}</DialogTitle>
-          <DialogDescription>Saved to the draft. Nothing changes until you publish.</DialogDescription>
         </DialogHeader>
         <DialogBody className="grid gap-stack">
           <Field label="They need" hint={SHIFT_RULE_KIND_LABELS[kind].hint}>

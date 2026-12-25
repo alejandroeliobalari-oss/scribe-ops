@@ -66,6 +66,7 @@
   --google-green: #34a853;
   --google-yellow: #fbbc05;
   --google-red: #ea4335;
+  --whatsapp: #25d366;
 
   /* Status colors by meaning (TOK11): each is a tint (background) and an ink (text, icon, edge). */
   --status-open-foreground: oklch(50% 0.12 70);       /* amber: needs someone */

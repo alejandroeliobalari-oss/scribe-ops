@@ -101,7 +101,7 @@ export function SendChangeRequestDialog({
       >
         <DialogHeader>
           <DialogTitle id="scq-title">Ask to change {scribeName}</DialogTitle>
-          <DialogDescription>{scribeName} is in another division. {approvers} approves or declines it; nothing changes until then.</DialogDescription>
+          <DialogDescription>{approvers} approves it before anything changes.</DialogDescription>
         </DialogHeader>
         <ChangeLines lines={lines} />
         <div className="grid gap-inner">

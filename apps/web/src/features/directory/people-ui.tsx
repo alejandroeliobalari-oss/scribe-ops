@@ -280,7 +280,6 @@ export function SavedViewsBar<F>({
             <div className="grid gap-inner">
               <Label htmlFor="view-name">Name</Label>
               <Input id="view-name" autoFocus maxLength={40} placeholder="e.g. Leaving soon in North" value={name} onChange={(e) => setName(e.target.value)} />
-              <p className="text-muted-foreground text-xs">Saved on this device.</p>
             </div>
           </DialogBody>
           <DialogFooter>

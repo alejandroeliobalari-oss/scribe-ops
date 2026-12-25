@@ -32,7 +32,7 @@ export function ScribeSummaryButton({ scribeId, name }: { scribeId: string; name
         <DialogHeader>
           <DialogTitle>{name}: last 12 months</DialogTitle>
           <DialogDescription>
-            {state.data ? (state.data.byAi ? "Written by AI from Roster's records. Check it before you use it." : "The AI isn't available, so here are the facts as they are.") : "Writing…"}
+            {state.data ? (state.data.byAi ? "Written by AI. Check it before you use it." : "AI isn't available, so these are the plain facts.") : "Writing…"}
           </DialogDescription>
         </DialogHeader>
         {state.error && <p className="text-destructive text-sm">{state.error}</p>}

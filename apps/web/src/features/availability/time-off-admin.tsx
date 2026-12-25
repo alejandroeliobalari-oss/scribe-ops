@@ -200,8 +200,7 @@ export function BlackoutPanel() {
           </div>
           <div className="space-y-1">
             <Label htmlFor="bo-label">Reason scribes see</Label>
-            <Input id="bo-label" required maxLength={80} value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} />
-            <p className="text-muted-foreground text-xs">For example: Epic go-live.</p>
+            <Input id="bo-label" placeholder="e.g. Epic go-live" required maxLength={80} value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} />
           </div>
           <div className="space-y-1">
             <Label htmlFor="bo-div">For</Label>

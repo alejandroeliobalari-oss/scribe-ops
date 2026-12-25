@@ -428,7 +428,7 @@ export function ShiftDialog({
             </div>
 
             <NoPatientInfo value={form.notes} />
-            <KitField label="Notes" optional id="sf-notes" hint="Only admins see these notes.">
+            <KitField label="Notes" optional id="sf-notes" hint="Only managers see these notes.">
               <Textarea value={form.notes} onChange={(e) => set({ notes: e.target.value })} />
             </KitField>
           </div>

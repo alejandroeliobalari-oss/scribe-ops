@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { MailWarning } from "lucide-react";
 import type { EmailStatus } from "@scribe-ops/shared";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { get } from "@/lib/api";
 import { liveKey } from "@/lib/live";
+import { GoogleMark } from "@/components/ui/brand-marks";
 
 export function useEmailStatus() {
   return useQuery({ queryKey: liveKey("email", "status"), queryFn: () => get<EmailStatus>("/api/email/status") });
@@ -59,7 +59,7 @@ export function GoogleStatusBanner({ calendar = false }: { calendar?: boolean })
         </div>
       }
     >
-      <MailWarning />
+      <GoogleMark />
       <AlertTitle>{google ? "Google needs to be reconnected" : "Google isn't connected yet"}</AlertTitle>
       <AlertDescription>
         {calendar

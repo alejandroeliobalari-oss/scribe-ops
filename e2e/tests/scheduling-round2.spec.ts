@@ -122,7 +122,7 @@ test("Planning moved to Coverage; Year view, remote shifts and keyboard shortcut
   await page.getByRole("heading", { level: 1 }).click();
   await page.keyboard.press("?");
   await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
-  await page.getByRole("button", { name: "Got it" }).click();
+  await page.getByRole("button", { name: "Close" }).click();
   await page.keyboard.press("n");
   const add = page.getByRole("dialog");
   await add.getByText("More options").click();

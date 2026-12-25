@@ -4,8 +4,9 @@
  * Float Scribes and home ZIP codes (OPE8, PRO7), Site Emergencies (COM1) and Running Late
  * notices (OPE3).
  */
+import { InfoTip } from "@/components/ui/info-tip";
 import { useState } from "react";
-import { AlertTriangle, Bell, Map, MapPin, Scissors, Timer } from "lucide-react";
+import { AlertTriangle, Bell, Map, Scissors, Timer } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   addDays,
@@ -28,7 +29,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -159,7 +160,6 @@ export function SiteEmergencyButton() {
       <Dialog open={open} onOpenChange={(o) => (o ? setOpen(true) : close())} aria-labelledby="emergency-title">
         <DialogHeader>
           <DialogTitle id="emergency-title">{step === "write" ? "Close a site for today" : `Close ${siteName} today?`}</DialogTitle>
-          <DialogDescription>{step === "write" ? "You'll see who is told before anything is sent." : "Nothing is sent until you press Close site and send."}</DialogDescription>
         </DialogHeader>
         {step === "write" ? (
           <>
@@ -340,12 +340,14 @@ export function ScribeCoverageFields({ scribeId }: { scribeId: string }) {
       <label className="flex items-start gap-stack text-sm">
         <Checkbox className="mt-0.5" checked={row.isFloat} onChange={(e) => save.mutate({ isFloat: e.target.checked })} />
         <span>
-          Float scribe
-          <span className="text-muted-foreground block text-xs">Works across divisions.</span>
+          Float scribe, works across divisions
         </span>
       </label>
       <div className="space-y-1">
-        <Label htmlFor={`zip-${scribeId}`}>Home ZIP code</Label>
+        <div className="flex items-center gap-1">
+          <Label htmlFor={`zip-${scribeId}`}>Home ZIP code</Label>
+          <InfoTip>For same-day gaps, scribes who live near the site are suggested first. Sites need a map pin.</InfoTip>
+        </div>
         <div className="flex gap-stack">
           <Input id={`zip-${scribeId}`} inputMode="numeric" maxLength={5} className="w-28" value={value} aria-invalid={!valid} onChange={(e) => setZip(e.target.value.replace(/\D/g, ""))} />
           <Button
@@ -359,9 +361,6 @@ export function ScribeCoverageFields({ scribeId }: { scribeId: string }) {
             Save
           </Button>
         </div>
-        <p className="text-muted-foreground text-xs">
-          <MapPin className="inline size-3" aria-hidden /> Only the ZIP. For same-day gaps, Smart assign favours scribes who live near the site (sites need a map pin).
-        </p>
       </div>
     </fieldset>
   );

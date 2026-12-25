@@ -9,7 +9,7 @@ import { useToast } from "@/components/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ApiError } from "@/lib/api";
@@ -83,8 +83,7 @@ function NumbersDialog({ c, onClose }: { c: OwnerCompanyDetail; onClose: () => v
     <Dialog open onOpenChange={(o) => !o && onClose()} dirty={(Object.keys(start) as Key[]).some((k) => v[k] !== start[k])} aria-labelledby="numbers-h" className="sm:max-w-md">
       <form className="contents" onSubmit={submit} noValidate>
         <DialogHeader>
-          <DialogTitle id="numbers-h">Numbers for {c.name}</DialogTitle>
-          <DialogDescription>Leave a number empty to use the shared one.</DialogDescription>
+          <DialogTitle id="numbers-h" info="Leave a number empty to use the shared one.">Numbers for {c.name}</DialogTitle>
         </DialogHeader>
         <DialogBody className="space-y-4">
           <Field label="Text number" error={errors.smsNumber} hint="With the country code, like +15551234567.">

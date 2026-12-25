@@ -312,7 +312,7 @@ function CallOutDialog({ shift: s, onClose }: { shift: PortalShift; onClose: () 
         }}
       >
         <DialogHeader>
-          <DialogTitle>{step === "reason" ? "Can't make it?" : "Call out of this shift?"}</DialogTitle>
+          <DialogTitle>{step === "reason" ? "Can't make it?" : "Tell your Chief Scribe you can't make it?"}</DialogTitle>
           <DialogDescription>
             {formatShiftWhen(s)}, {s.providerName}, {s.siteName}
           </DialogDescription>
@@ -384,7 +384,7 @@ function CallOutDialog({ shift: s, onClose }: { shift: PortalShift; onClose: () 
             <Button type="submit">Next</Button>
           ) : (
             <Button type="submit" variant="destructive" loading={a.callOut.isPending}>
-              Call out
+              I can't make it
             </Button>
           )}
         </DialogFooter>
@@ -417,9 +417,9 @@ export function SwapDialog({ shift: s, onClose }: { shift: PortalShift; onClose:
         }}
       >
         <DialogHeader>
-          <DialogTitle>Swap this shift</DialogTitle>
+          <DialogTitle info="Your colleague agrees, then a manager approves. To give the shift away, post it for pickup instead.">Swap this shift</DialogTitle>
           <DialogDescription>
-            Trade {formatShiftWhen(s)}, {s.providerName} for a colleague's shift. They agree, then a manager approves. To just give a shift away, post it for pickup instead.
+            {formatShiftWhen(s)}, {s.providerName}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-1">

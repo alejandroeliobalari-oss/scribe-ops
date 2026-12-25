@@ -5,7 +5,7 @@
  */
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ExternalLink, FileSpreadsheet } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import type { FieldProvenance, Provenance, SheetFlags, SheetKind, SheetSource } from "@scribe-ops/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { Separator } from "@/components/ui/separator";
 import { ApiError, get } from "@/lib/api";
 import { liveKey } from "@/lib/live";
 import { cn } from "@/lib/utils";
+import { GoogleSheetsMark } from "@/components/ui/brand-marks";
 
 export const SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets.readonly";
 
@@ -35,7 +36,7 @@ export function SheetButton() {
   return (
     <Button variant="outline" asChild>
       <Link to="/sheets">
-        <FileSpreadsheet /> Sheets
+        <GoogleSheetsMark /> Sheets
       </Link>
     </Button>
   );

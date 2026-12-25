@@ -388,7 +388,7 @@ export function TrainingSection({ scribeId, canEdit }: { scribeId: string; canEd
                 ))}
               </div>
             </div>
-            <p className="text-muted-foreground text-xs">No days picked means any day.{me ? ` Training ${me.currentTrainees} now.` : ""}</p>
+            {me && <p className="text-muted-foreground text-xs">Training {me.currentTrainees} now.</p>}
             <div className="flex gap-stack">
               <Button size="sm" disabled={save.isPending} onClick={() => save.mutate(undefined, { onSuccess: () => toast(me ? "Trainer details saved." : "Added as a trainer."), onError: (e) => toast(errText(e)) })}>
                 {me ? "Save" : "Make a trainer"}

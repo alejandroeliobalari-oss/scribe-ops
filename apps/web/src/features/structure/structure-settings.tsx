@@ -309,8 +309,7 @@ function ClientsDialog({ p, change, onClose }: { p: StructurePage; change: Chang
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()} aria-labelledby="clients-title" dirty={false} fullScreenOnPhone className="sm:max-w-2xl">
       <DialogHeader>
-        <DialogTitle id="clients-title">Who do you schedule staff for?</DialogTitle>
-        <DialogDescription>Client pages, client logins and client reports show only when you have clients.</DialogDescription>
+        <DialogTitle id="clients-title" info="Client pages, client logins and client reports show only when you have clients.">Who do you schedule staff for?</DialogTitle>
       </DialogHeader>
       <DialogBody className="grid gap-group">
         <OptionTiles
@@ -353,8 +352,7 @@ function LevelsDialog({ p, change, open, onOpenChange }: { p: StructurePage; cha
   return (
     <Dialog open={open} onOpenChange={onOpenChange} aria-labelledby="levels-title" dirty={false} fullScreenOnPhone className="sm:max-w-2xl">
       <DialogHeader>
-        <DialogTitle id="levels-title">Edit levels</DialogTitle>
-        <DialogDescription>Providers and Chief Scribes belong to the lowest level. Renames save when you leave the box.</DialogDescription>
+        <DialogTitle id="levels-title" info="Providers and Chief Scribes belong to the lowest level. Renames save when you leave the box.">Edit levels</DialogTitle>
       </DialogHeader>
       <DialogBody className="grid gap-group">
         <ol className="grid gap-stack">
@@ -511,7 +509,7 @@ function WallDialog({ p, change, onClose }: { p: StructurePage; change: Change; 
       >
         <DialogHeader>
           <DialogTitle id="wall-title">Where workers are walled apart</DialogTitle>
-          <DialogDescription>Workers in different groups at this level never see each other's open shifts, names or chats. Managers still see the groups they're assigned to.</DialogDescription>
+          <DialogDescription>Workers in different groups at this level never see each other's open shifts, names or chats. </DialogDescription>
         </DialogHeader>
         <DialogBody>
           <fieldset className="grid gap-stack">

@@ -33,7 +33,7 @@ export function NewChiefDialog({ open, onOpenChange, scribeId }: { open: boolean
         <>
           <DialogHeader>
             <DialogTitle id="new-chief-title">{run.subjectName} is a Chief Scribe</DialogTitle>
-            <DialogDescription>{runOutcome(run.steps) === "done" ? "Every step worked." : "Some steps need you."}</DialogDescription>
+            {runOutcome(run.steps) !== "done" && <DialogDescription>Some steps need you.</DialogDescription>}
           </DialogHeader>
           <DialogBody>
             <RunSteps run={run} onUpdated={setRun} />

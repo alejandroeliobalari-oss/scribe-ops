@@ -1,7 +1,7 @@
 /** Compose: pick a template, recipients and (optionally) a Shift, review every email, send. */
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { CheckCircle2, ExternalLink, Search, TriangleAlert } from "lucide-react";
+import { CheckCircle2, Search, TriangleAlert } from "lucide-react";
 import type { EmailRecipient, EmailRecipientRef, EmailTemplate, RenderedEmail, SendEmailInput, SendEmailResult } from "@scribe-ops/shared";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +14,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { get, post } from "@/lib/api";
 import { liveKey } from "@/lib/live";
+import { GmailMark } from "@/components/ui/brand-marks";
 
 interface ShiftOption {
   id: string;
@@ -273,7 +274,7 @@ function SendResults({ result, onAgain }: { result: SendEmailResult; onAgain: ()
               {r.composeUrl ? (
                 <Button size="sm" variant="outline" asChild>
                   <a href={r.composeUrl} target="_blank" rel="noreferrer">
-                    <ExternalLink /> Open in Gmail
+                    <GmailMark /> Open in Gmail
                   </a>
                 </Button>
               ) : (

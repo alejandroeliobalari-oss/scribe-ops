@@ -1,11 +1,12 @@
 /** Owned by workstream: AI assistant. Scribes due an LDA Request today, with send-now or compose fallback. */
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Copy, Mail, Send } from "lucide-react";
+import { Copy, Send } from "lucide-react";
 import { useToast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { post } from "@/lib/api";
 import { formatDate, useAssistantStatus, useLdaDue } from "./api";
+import { GmailMark } from "@/components/ui/brand-marks";
 
 export function LdaRequestsCard({ className }: { className?: string }) {
   const due = useLdaDue();
@@ -43,7 +44,7 @@ export function LdaRequestsCard({ className }: { className?: string }) {
               {!connected && s.composeUrl && (
                 <Button asChild size="sm" variant="outline">
                   <a href={s.composeUrl} target="_blank" rel="noreferrer" onClick={() => markSent.mutate(s.scribeId)}>
-                    <Mail /> Write in Gmail
+                    <GmailMark /> Write in Gmail
                   </a>
                 </Button>
               )}

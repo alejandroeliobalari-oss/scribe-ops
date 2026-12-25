@@ -30,6 +30,7 @@ import { useAct } from "@/features/attendance/api";
 import { errText } from "@/features/people/scribe-panel";
 import { useDivisions } from "@/features/team/team-settings";
 import { put, useMatrix, useSignoffs, useTraineeSignoffs, useTrainers } from "./api";
+import { InfoTip } from "@/components/ui/info-tip";
 
 const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 const shiftDay = (s: Pick<SignoffView, "startsAt" | "timezone">) => new Date(s.startsAt).toLocaleDateString("en-CA", { timeZone: s.timezone });
@@ -254,6 +255,10 @@ export function TrainersCard() {
               <Input id="new-trainer-max" type="number" min={1} max={10} className="w-20" value={max} onChange={(e) => setMax(Number(e.target.value) || 1)} />
             </div>
           </div>
+          <div className="grid gap-inner">
+            <div className="flex items-center gap-1 text-sm font-medium">
+              Days <InfoTip>With none chosen, they can train any day.</InfoTip>
+            </div>
           <div role="group" aria-label="Days they can train" className="flex flex-wrap gap-inner">
             {WEEK_ORDER.map((d) => (
               <Button key={d} type="button" size="sm" variant={days.includes(d) ? "default" : "outline"} aria-pressed={days.includes(d)} onClick={() => setDays(days.includes(d) ? days.filter((x) => x !== d) : [...days, d])}>
@@ -261,7 +266,7 @@ export function TrainersCard() {
               </Button>
             ))}
           </div>
-          <p className="text-muted-foreground text-xs">No days picked means any day.</p>
+          </div>
           </DialogBody>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => setAdding(false)}>

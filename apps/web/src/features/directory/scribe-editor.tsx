@@ -31,6 +31,7 @@ import { SendChangeRequestDialog } from "@/features/scribe-profiles/change-reque
 import { SuggestChangeButton } from "@/features/team/change-request";
 import { ScribePeoplePanel } from "@/features/people/scribe-panel";
 import { ScribeCoverageFields } from "@/features/open-shifts/shift-tools";
+import { InfoTip } from "@/components/ui/info-tip";
 
 interface FormState {
   name: string;
@@ -240,7 +241,14 @@ export function ScribeEditor({
 
         <TabsContent value="work" className="grid gap-stack">
           <fieldset className="grid gap-inner" aria-describedby="s-division-hint">
-            <legend className="mb-1.5 text-sm leading-none font-medium">Divisions</legend>
+            <legend className="mb-1.5 flex items-center gap-1 text-sm leading-none font-medium">
+              Divisions
+              <InfoTip id="s-division-hint">
+                {canSetDivision
+                  ? "The Chief Scribes of these divisions manage this scribe. Scribes still pick up shifts in any division."
+                  : "Only the Senior Chief Scribe or Account Manager changes a scribe's divisions."}
+              </InfoTip>
+            </legend>
             <div className="flex flex-wrap gap-x-group gap-y-stack">
               {(divisions ?? []).map((d) => (
                 <label key={d.id} className="flex min-h-9 items-center gap-stack text-sm">
@@ -254,11 +262,6 @@ export function ScribeEditor({
               ))}
               {!divisions?.length && <span className="text-muted-foreground text-sm">No divisions yet</span>}
             </div>
-            <p id="s-division-hint" className="text-muted-foreground text-xs">
-              {canSetDivision
-                ? "The Chief Scribes of these divisions manage this scribe. Scribes still pick up shifts in any division."
-                : "Only the Senior Chief Scribe or Account Manager changes a scribe's divisions."}
-            </p>
           </fieldset>
           <div className="grid grid-cols-2 gap-stack">
             <Field label="Start date" htmlFor="s-start">
@@ -277,29 +280,29 @@ export function ScribeEditor({
             )}
           </div>
           <div className="grid grid-cols-2 gap-stack">
-            <Field label="Other languages" htmlFor="s-langs">
-              <Input id="s-langs" placeholder="e.g. Spanish" aria-describedby="s-match-hint" value={form.languages} onChange={(e) => set("languages", e.target.value)} />
+            <Field label="Other languages" htmlFor="s-langs" hint="Used only to match providers who need a language.">
+              <Input id="s-langs" placeholder="e.g. Spanish" aria-describedby="s-langs-hint" value={form.languages} onChange={(e) => set("languages", e.target.value)} />
             </Field>
-            <Field label="Gender" htmlFor="s-gender">
-              <NativeSelect id="s-gender" aria-describedby="s-match-hint" value={form.gender} onChange={(e) => set("gender", e.target.value as FormState["gender"])}>
+            <Field label="Gender" htmlFor="s-gender" hint="Used only to match providers who prefer a scribe's gender.">
+              <NativeSelect id="s-gender" aria-describedby="s-gender-hint" value={form.gender} onChange={(e) => set("gender", e.target.value as FormState["gender"])}>
                 <option value="">Not on file</option>
                 <option value="female">Female</option>
                 <option value="male">Male</option>
               </NativeSelect>
             </Field>
-            <p id="s-match-hint" className="text-muted-foreground col-span-2 -mt-1 text-xs">Used only to match providers who need a language or prefer a scribe's gender.</p>
+            
           </div>
           <ScribeCoverageFields scribeId={scribe.id} />
         </TabsContent>
 
         <TabsContent value="training" className="grid gap-stack">
-          <Field label="Solo from" htmlFor="s-solo">
+          <Field label="Solo date" htmlFor="s-solo" hint="First day working solo. Leave empty if they're past training.">
             <Input id="s-solo" type="date" aria-describedby="s-solo-hint" value={form.soloFrom} onChange={(e) => set("soloFrom", e.target.value)} />
-            <p id="s-solo-hint" className="text-muted-foreground text-xs">First day working solo. Leave empty if they're past training.</p>
           </Field>
           <div className="grid gap-inner">
-            <div className="text-sm font-medium">Site training</div>
-            <p className="text-muted-foreground text-xs">{canEdit ? "Ticks save straight away." : "Ticks go into your change request."}</p>
+            <div className="flex items-center gap-1 text-sm font-medium">
+              Site training <InfoTip>{canEdit ? "Ticks save straight away." : "Ticks are sent with your other changes."}</InfoTip>
+            </div>
             <SiteChecklist
               sites={sites.data ?? []}
               value={trainings}

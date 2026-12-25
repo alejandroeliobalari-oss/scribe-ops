@@ -414,7 +414,7 @@ export function ClientDashboardView({ clientId, preview }: { clientId?: string; 
             <ProvidersCard d={d} />
             <GroupCard id="divisions" title="Divisions" info="Each provider's division. Providers not in a division are grouped as No division." rows={d.byDivision} unitLabel="Division" />
             <GroupCard id="departments" title="Departments" info="The specialty on each provider's profile. Providers without one are grouped as Not set." rows={d.byDepartment} unitLabel="Department" />
-            <GroupCard id="sites" title="Locations" info="Where each covered shift was worked." rows={d.bySite} unitLabel="Location" />
+            <GroupCard id="sites" title="Sites" info="Where each covered shift was worked." rows={d.bySite} unitLabel="Site" />
           </div>
           <WeekdaysCard d={d} />
           <MonthlySummary d={d} />

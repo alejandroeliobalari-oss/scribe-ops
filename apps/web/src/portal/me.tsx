@@ -35,6 +35,7 @@ import { MyTipsSection } from "./handoff";
 import { DocumentsLink, PhotoSection, WeeklyEmailSection, WorkHistorySection } from "./me-extras";
 import { FeedbackButton } from "./feedback";
 import { CredentialsSection } from "./credentials";
+import { GoogleCalendarMark } from "@/components/ui/brand-marks";
 
 const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
 const WEEKDAY_PLURAL = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
@@ -199,7 +200,7 @@ function OnFileSection() {
     [t("Chief Scribe"), p.chiefs.length ? p.chiefs.join(", ") : t("Senior Chief Scribe")],
     [t("Employee ID"), p.employeeId ?? t("Not on file")],
     [t("Start date"), day(p.startDate)],
-    ...(p.soloFrom ? [[t("Solo from"), day(p.soloFrom)] as [string, string]] : []),
+    ...(p.soloFrom ? [[t("Solo date"), day(p.soloFrom)] as [string, string]] : []),
     ...(p.lastDayAvailable ? [[t("Last day"), day(p.lastDayAvailable)] as [string, string]] : []),
     [t("Trained at"), p.sites.length ? p.sites.map((s) => s.name).join(", ") : t("No site training yet")],
     [t("Other languages"), p.languages.length ? p.languages.join(", ") : t("None")],
@@ -311,7 +312,7 @@ function CalendarSection() {
           <div className="flex flex-wrap gap-stack">
             <Button size="sm" variant="outline" asChild>
               <a href={`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(webcal ?? "")}`} target="_blank" rel="noreferrer">
-                {t("Add to Google Calendar")}
+                <GoogleCalendarMark /> {t("Add to Google Calendar")}
               </a>
             </Button>
             <Button size="sm" variant="outline" asChild>

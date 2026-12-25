@@ -447,23 +447,22 @@ function ProviderForm({ provider, variant, onDone }: { provider?: DirectoryProvi
           </div>
           <div className="grid grid-cols-2 gap-stack">
             <Field label="Email" htmlFor="p-email" className="col-span-2">
-              <Input id="p-email" type="email" aria-describedby="p-email-hint" value={form.email} onChange={(e) => set("email", e.target.value)} />
-              <p id="p-email-hint" className="text-muted-foreground text-xs">Provider notices go here.</p>
+              <Input id="p-email" type="email" value={form.email} onChange={(e) => set("email", e.target.value)} />
             </Field>
-            <Field label="Team emails" htmlFor="p-team" className="col-span-2">
+            <Field label="Team emails" hint="Their office manager or medical assistants. They get a copy of every provider email." htmlFor="p-team" className="col-span-2">
               <Input
                 id="p-team"
-                aria-describedby="p-team-hint"
+                aria-describedby={badTeam.length ? "p-team-error" : "p-team-hint"}
                 placeholder="office@clinic.com, ma@clinic.com"
                 value={form.teamEmails}
                 aria-invalid={badTeam.length > 0 || undefined}
                 onChange={(e) => set("teamEmails", e.target.value)}
               />
-              <p id="p-team-hint" className={badTeam.length ? "text-destructive text-xs" : "text-muted-foreground text-xs"}>
-                {badTeam.length
-                  ? `Check ${badTeam.join(", ")}: that isn't an email address.`
-                  : "Their office manager or medical assistants. They get a copy of every provider email (see Automatic emails)."}
-              </p>
+              {badTeam.length > 0 && (
+                <p id="p-team-error" className="text-destructive text-xs">
+                  Check {badTeam.join(", ")}: that isn't an email address.
+                </p>
+              )}
             </Field>
             <Field label="Phone" htmlFor="p-phone">
               <Input id="p-phone" type="tel" value={form.phone} onChange={(e) => set("phone", e.target.value)} />
@@ -477,7 +476,7 @@ function ProviderForm({ provider, variant, onDone }: { provider?: DirectoryProvi
               ))}
             </NativeSelect>
           </Field>
-          <Field label="Locations they work at">
+          <Field label="Sites">
             <SiteChecklist sites={sites.data ?? []} value={form.siteIds} onChange={(v) => set("siteIds", v)} disabled={!canEdit} />
           </Field>
           </fieldset>

@@ -71,7 +71,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
       {
         id: "time-off", to: "/time-off", label: "Time off", menuLabel: "Time and attendance", menuShort: "Time", icon: CalendarX, count: "time_cards",
         sections: [
-          { id: "time-cards", to: "/time-cards", label: "Time cards", icon: Clock, count: "time_cards" },
+          { id: "time-cards", to: "/time-cards", label: "Time card corrections", short: "Corrections", icon: Clock, count: "time_cards" },
           { id: "attendance", to: "/attendance", label: "Attendance", icon: Timer, flag: "attendance" },
         ],
       },

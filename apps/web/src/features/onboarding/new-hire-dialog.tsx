@@ -48,7 +48,7 @@ function Result({ run, onUpdated, onClose }: { run: OnboardingRunView; onUpdated
     <>
       <DialogHeader>
         <DialogTitle id="new-hire-title">{ok ? `${run.subjectName} is all set` : `${run.subjectName} is added`}</DialogTitle>
-        <DialogDescription>{ok ? "Every step worked." : "Some steps need you."}</DialogDescription>
+        {!ok && <DialogDescription>Some steps need you.</DialogDescription>}
       </DialogHeader>
       <DialogBody>
         <RunSteps run={run} onUpdated={onUpdated} />

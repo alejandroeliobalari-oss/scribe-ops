@@ -145,7 +145,7 @@ function Profile({ p }: { p: ScribeProfileView }) {
             </Row>
             <Row label="Employee ID">{p.employeeId ?? none}</Row>
             <Row label="Start date">{p.startDate ? formatDate(p.startDate) : none}</Row>
-            <Row label="Solo from">{p.soloFrom ? `${formatDate(p.soloFrom)}${inTraining ? " (in training)" : ""}` : <span className="text-muted-foreground">Past training</span>}</Row>
+            <Row label="Solo date">{p.soloFrom ? `${formatDate(p.soloFrom)}${inTraining ? " (in training)" : ""}` : <span className="text-muted-foreground">Past training</span>}</Row>
             {p.onboardingStage && <Row label="Onboarding">{STAGE[p.onboardingStage] ?? p.onboardingStage}</Row>}
             <Row label="Last day available">{p.lastDayAvailable ? formatDate(p.lastDayAvailable) : <span className="text-muted-foreground">None set</span>}</Row>
             <Row label="Probation">{p.onProbation ? p.probationReason || "Yes" : "No"}</Row>

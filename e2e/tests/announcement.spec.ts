@@ -8,7 +8,7 @@ test("a manager drafts a WhatsApp Announcement of open shifts", async ({ page })
   await page.getByRole("tab", { name: /^Open shifts/ }).click();
   await page.getByRole("checkbox", { name: /include .* in announcement/i }).first().check();
   await page.getByRole("button", { name: /announce/i }).first().click();
-  const text = page.getByLabel("Announcement text");
+  const text = page.getByRole("textbox", { name: "WhatsApp message" });
   await expect(text).toBeVisible();
   await expect(text).toHaveValue(/Okafor|Patel/);
   await expect(page.getByRole("button", { name: /open whatsapp/i })).toBeEnabled();

@@ -117,7 +117,7 @@ export function ReportProblemDialog({ open, onOpenChange }: { open: boolean; onO
     <Dialog open={open} onOpenChange={onOpenChange} aria-labelledby="report-title" className="sm:max-w-lg">
       <DialogHeader>
         <DialogTitle id="report-title">Report a problem or idea</DialogTitle>
-        <DialogDescription>It's posted on a public feedback board once it's reviewed, without your name. The page and your device are sent too, but only the reviewer sees them.</DialogDescription>
+        <DialogDescription>Posted on a public board after review, without your name. Only the reviewer sees which page and device you're on.</DialogDescription>
       </DialogHeader>
       <DialogBody>
         <div className="grid gap-inner">
@@ -140,7 +140,7 @@ export function ReportProblemDialog({ open, onOpenChange }: { open: boolean; onO
           <Checkbox checked={withShot} onChange={(e) => setWithShot(e.target.checked)} className="mt-0.5" />
           <span>
             Include a screenshot of this page
-            <span className="text-muted-foreground block text-xs">Kept in Roster for managers only. It's never sent to the board.</span>
+            <span className="text-muted-foreground block text-xs">Only managers see it.</span>
           </span>
         </label>
         {withShot && (

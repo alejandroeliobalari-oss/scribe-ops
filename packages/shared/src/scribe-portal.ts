@@ -179,7 +179,7 @@ export const FeedbackInput = z.object({
 });
 export type FeedbackInput = z.infer<typeof FeedbackInput>;
 
-/** "Android 14 · Chrome 131" from a user agent; good enough for a support Task. */
+/** "Android 14, Chrome 131" from a user agent; good enough for a support Task. */
 export function describeDevice(ua: string): string {
   const os =
     ua.match(/Android [\d.]+/)?.[0] ??
@@ -193,7 +193,7 @@ export function describeDevice(ua: string): string {
     (ua.match(/SamsungBrowser\/(\d+)/) && `Samsung Internet ${ua.match(/SamsungBrowser\/(\d+)/)![1]}`) ||
     (ua.match(/Firefox\/(\d+)/) && `Firefox ${ua.match(/Firefox\/(\d+)/)![1]}`) ||
     (ua.match(/Chrome\/(\d+)/) && `Chrome ${ua.match(/Chrome\/(\d+)/)![1]}`) ||
-    (ua.match(/Version\/(\d+).*Safari/) && `Safari ${ua.match(/Version\/(\d+)/)![1]}`) ||
+    (ua.includes("Safari") && ua.match(/Version\/(\d+)/) && `Safari ${ua.match(/Version\/(\d+)/)![1]}`) ||
     "unknown browser";
   return `${os}, ${browser}`;
 }

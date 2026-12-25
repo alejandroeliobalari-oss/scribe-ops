@@ -4,7 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import { addDays, type CopyResult } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { useToast } from "@/components/toast";
@@ -54,8 +54,7 @@ export function CopyDialog({ state, onClose }: { state: CopyDialogState; onClose
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()} aria-labelledby="copy-title" className="sm:max-w-md">
       <DialogHeader>
-        <DialogTitle id="copy-title">Copy {state.mode}</DialogTitle>
-        <DialogDescription>Shifts already there for the same provider are skipped.</DialogDescription>
+        <DialogTitle id="copy-title" info="Shifts already there for the same provider are skipped.">Copy {state.mode}</DialogTitle>
       </DialogHeader>
       <form className="grid gap-stack" onSubmit={(e) => (e.preventDefault(), copy.mutate())}>
         <div className="grid grid-cols-2 gap-stack">

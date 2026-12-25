@@ -6,7 +6,7 @@ import { useConfirm } from "@/components/confirm";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { CheckCircle2, ExternalLink, RefreshCw, TriangleAlert, Unplug } from "lucide-react";
+import { CheckCircle2, RefreshCw, TriangleAlert, Unplug } from "lucide-react";
 import type { EmailSettingsInput, OutboxEmail } from "@scribe-ops/shared";
 import { useEmailStatus } from "@/components/email/google-status";
 import { SendTestButton } from "@/features/settings/kit";
@@ -19,6 +19,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { API_URL, del, get, post, api } from "@/lib/api";
 import { liveKey } from "@/lib/live";
+import { GmailMark, GoogleMark } from "@/components/ui/brand-marks";
 
 const CONNECT_MESSAGES: Record<string, { ok: boolean; text: string }> = {
   connected: { ok: true, text: "Google connected. Emails now send from your Gmail." },
@@ -51,7 +52,7 @@ function GoogleConnectionCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle info="The app sends email from your work Gmail and reads your work calendar for booking links. Your company's Google Workspace admin may need to approve the app first.">Google account</CardTitle>
+        <CardTitle info="The app sends email from your work Gmail and reads your work calendar for booking links. Your company's Google Workspace admin may need to approve the app first." className="flex items-center gap-inner"><GoogleMark /> Google account</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         {msg && (
@@ -105,8 +106,10 @@ function GoogleConnectionCard() {
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-stack">
               <p className="text-sm">Not connected. Automatic emails wait below.</p>
-              <Button asChild>
-                <a href={`${API_URL}/api/email/google/connect`}>Connect Google</a>
+              <Button variant="outline" asChild>
+                <a href={`${API_URL}/api/email/google/connect`}>
+                  <GoogleMark /> Connect Google
+                </a>
               </Button>
             </div>
           ))}
@@ -289,7 +292,7 @@ function OutboxCard() {
                 <div className="flex gap-inner">
                   <Button size="sm" variant="outline" asChild>
                     <a href={e.composeUrl} target="_blank" rel="noreferrer" onClick={() => opened.mutate(e.id)}>
-                      <ExternalLink /> Open in Gmail
+                      <GmailMark /> Open in Gmail
                     </a>
                   </Button>
                   <Button size="sm" variant="ghost" onClick={() => retry.mutate(e.id)} loading={retry.isPending && retry.variables === e.id}>

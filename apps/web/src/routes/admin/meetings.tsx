@@ -8,7 +8,7 @@ import { useToast } from "@/components/toast";
 import { useConfirm } from "@/components/confirm";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { CalendarClock, Check, Copy, ExternalLink, Link2, Video, X } from "lucide-react";
+import { CalendarClock, Check, Copy, Link2, Video, X } from "lucide-react";
 import type { CreateBookingLinkResult, EmailRecipient, IntroMeeting } from "@scribe-ops/shared";
 import { PageHeader } from "@/components/placeholder-page";
 import { GoogleStatusBanner } from "@/components/email/google-status";
@@ -22,6 +22,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { get, post } from "@/lib/api";
 import { liveKey } from "@/lib/live";
+import { GmailMark } from "@/components/ui/brand-marks";
 
 const STATUS: Record<IntroMeeting["status"], { label: string; variant: "secondary" | "success" | "outline" | "warning" }> = {
   link_sent: { label: "Link sent", variant: "warning" },
@@ -49,7 +50,7 @@ export function MeetingsPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Meetings" />
+      <PageHeader title="Intro meetings" />
       <GoogleStatusBanner calendar />
 
       <Card>
@@ -92,7 +93,7 @@ export function MeetingsPage() {
             {meetings.isPending && <Skeleton className="m-4 h-6" />}
             {meetings.isError && <QueryError message="Couldn't load meetings." onRetry={() => meetings.refetch()} />}
             {meetings.data && upcoming.length === 0 && (
-              <EmptyState icon={CalendarClock} title="No meetings coming up" />
+              <EmptyState icon={CalendarClock} title="No intro meetings coming up" />
             )}
             {upcoming.map((m) => (
               <MeetingRow
@@ -192,7 +193,7 @@ function CreatedLink({ result }: { result: CreateBookingLinkResult }) {
             <span>
               Google isn't connected, so the email wasn't sent.{" "}
               <a href={email.composeUrl} target="_blank" rel="noreferrer" className="text-link inline-flex items-center gap-inner underline underline-offset-4">
-                Open it in Gmail <ExternalLink className="size-3" />
+                <GmailMark className="size-3.5" /> Open it in Gmail
               </a>
             </span>
           </AlertDescription>

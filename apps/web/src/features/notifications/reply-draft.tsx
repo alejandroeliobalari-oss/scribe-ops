@@ -5,13 +5,14 @@
  */
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Check, Copy, MessageCircleReply, MessageCircle } from "lucide-react";
+import { Check, Copy, MessageCircleReply } from "lucide-react";
 import type { ReplyDraft } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/toast";
 import { post } from "@/lib/api";
 import { shareAnnouncement } from "@/features/open-shifts/share";
+import { WhatsAppMark } from "@/components/ui/brand-marks";
 
 export function ReplyDraftButton({ taskId }: { taskId: string }) {
   const toast = useToast();
@@ -33,7 +34,7 @@ export function ReplyDraftButton({ taskId }: { taskId: string }) {
       <Textarea aria-label="WhatsApp reply" value={text} onChange={(e) => setText(e.target.value)} className="min-h-20 text-sm" />
       <div className="flex flex-wrap gap-stack">
         <Button size="sm" onClick={() => shareAnnouncement(text)}>
-          <MessageCircle /> Open WhatsApp
+          <WhatsAppMark className="fill-current" /> Open WhatsApp
         </Button>
         <Button
           size="sm"

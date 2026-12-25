@@ -399,7 +399,7 @@ export const ES: Record<string, string> = {
   "Senior Chief Scribe": "Escriba jefe sénior",
   "Employee ID": "Número de empleado",
   "Start date": "Fecha de inicio",
-  "Solo from": "Solo desde",
+  "Solo date": "Solo desde",
   "Last day": "Último día",
   "Trained at": "Capacitado en",
   "Other languages": "Otros idiomas",

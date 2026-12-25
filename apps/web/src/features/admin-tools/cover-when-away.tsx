@@ -6,7 +6,7 @@ import { useToast } from "@/components/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -113,8 +113,7 @@ export function CoverDialog({ open, onOpenChange }: { open: boolean; onOpenChang
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogHeader>
-        <DialogTitle>Cover while I'm away</DialogTitle>
-        <DialogDescription>{EXPLAIN}</DialogDescription>
+        <DialogTitle info={EXPLAIN}>Cover while I'm away</DialogTitle>
       </DialogHeader>
       {open && <CoverForm onDone={() => onOpenChange(false)} allowOthers={false} />}
       <div className="grid gap-inner">

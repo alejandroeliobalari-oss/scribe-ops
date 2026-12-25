@@ -9,7 +9,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ExternalLink, FileSpreadsheet, Plus, Printer, RefreshCw, Save, Trash2 } from "lucide-react";
+import { Plus, Printer, RefreshCw, Save, Trash2 } from "lucide-react";
 import {
   DATASET_OPTIONS,
   DEFAULT_REPORT_SPEC,
@@ -54,6 +54,7 @@ import { liveKey } from "@/lib/live";
 import { cn } from "@/lib/utils";
 import { todayLocal } from "@/features/directory/shared";
 import { BASE, errText, put, useAct, useClients, useRunReport, useSavedReports } from "@/features/client-reports/api";
+import { GoogleSheetsMark } from "@/components/ui/brand-marks";
 
 const TABS = ["builder", "division", "cancellations", "check-outs", "review"] as const;
 type Tab = (typeof TABS)[number];
@@ -173,7 +174,7 @@ function ReportBuilder() {
                 >
                   <div className="flex items-center gap-inner font-medium">
                     {s.name}
-                    {s.liveSheet && <FileSpreadsheet className="text-success size-3.5" aria-label="Kept in a Google Sheet" />}
+                    {s.liveSheet && <span role="img" aria-label="Kept in a Google Sheet"><GoogleSheetsMark className="size-3.5" /></span>}
                   </div>
                   <div className="text-muted-foreground text-xs">{s.createdBy ? `By ${s.createdBy}` : ""}</div>
                 </button>
@@ -341,7 +342,7 @@ function ReportBuilder() {
                 <>
                   <Button asChild variant="outline">
                     <a href={fresh.liveSheet.url} target="_blank" rel="noreferrer">
-                      <ExternalLink /> Open the sheet
+                      <GoogleSheetsMark /> Open the sheet
                     </a>
                   </Button>
                   <Button variant="ghost" loading={refreshSheet.isPending} onClick={() => refreshSheet.mutate(undefined, { onSuccess: () => toast("Sheet refreshed."), onError: (e) => toast(errText(e)) })}>
@@ -365,7 +366,7 @@ function ReportBuilder() {
                     })
                   }
                 >
-                  <FileSpreadsheet /> Keep in a Google Sheet
+                  <GoogleSheetsMark /> Keep in a Google Sheet
                 </Button>
               )}
             </CardContent>

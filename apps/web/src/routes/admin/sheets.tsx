@@ -6,7 +6,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useMutation } from "@tanstack/react-query";
-import { ExternalLink, FileSpreadsheet, Plus, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
+import { ExternalLink, Plus, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
 import {
   SHEET_FIELDS,
   SHEET_KINDS,
@@ -33,6 +33,7 @@ import { api, del, post } from "@/lib/api";
 import { useConfirm } from "@/components/confirm";
 import { formatDateTime } from "@/features/directory/shared";
 import { CellLink, SHEETS_SCOPE, sheetErrorMessage, useSheetSources } from "@/features/sheets/shared";
+import { GoogleMark, GoogleSheetsMark } from "@/components/ui/brand-marks";
 
 export function SheetsPage() {
   const sources = useSheetSources();
@@ -64,7 +65,7 @@ function GoogleAccess() {
   if (g && g.scopes.includes(SHEETS_SCOPE)) return null;
   return (
     <Alert variant="setup">
-      <TriangleAlert />
+      <GoogleMark />
       <AlertTitle>{g ? "Reconnect Google to allow Sheets" : "Connect your Google account first"}</AlertTitle>
       <AlertDescription>
         <span>
@@ -127,7 +128,7 @@ function SourceBlock({ source }: { source: SheetSource }) {
     <div className="rounded-control border">
       <div className="flex flex-wrap items-center justify-between gap-stack border-b px-3 py-2">
         <div className="flex min-w-0 items-center gap-stack">
-          <FileSpreadsheet className="text-success size-4 shrink-0" />
+          <GoogleSheetsMark />
           <span className="truncate font-medium">{source.title}</span>
           <span className="text-muted-foreground text-xs">
             {source.lastCheckedAt ? `checked ${formatDateTime(source.lastCheckedAt)}` : "not checked yet"}

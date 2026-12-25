@@ -197,7 +197,7 @@ function AskForm({ onDone }: { onDone: () => void }) {
             <DateField value={toDate} onValueChange={setToDate} min={fromDate || todayLocal()} />
           </Field>
           {(picks.data?.sites.length ?? 0) > 0 && (
-            <Field label="Location" optional className="sm:col-span-2">
+            <Field label="Site" optional className="sm:col-span-2">
               <NativeSelect value={siteId} onChange={(e) => setSiteId(e.target.value)} className="w-full">
                 <NativeSelectOption value="">Not sure yet</NativeSelectOption>
                 {picks.data!.sites.map((s) => (

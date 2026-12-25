@@ -70,7 +70,7 @@ export function ClientPage() {
               <div className="flex flex-wrap gap-inner">
                 <Button asChild variant="outline" size="sm">
                   <Link to={`/business-review/${id}`}>
-                    <FileText /> Business review pack
+                    <FileText /> Business review
                   </Link>
                 </Button>
                 <Button asChild variant="outline" size="sm">
@@ -456,7 +456,7 @@ function ConcernCard({ c, d }: { c: ConcernView; d: ClientSuccessDetail }) {
                 variant="ghost"
                 className="text-destructive ml-auto"
                 onClick={async () =>
-                  (await confirm({ title: "Delete this concern?", description: "It goes from the client page and the business review pack. To keep a record, resolve it instead.", confirmLabel: "Delete concern", destructive: true })) &&
+                  (await confirm({ title: "Delete this concern?", description: "It goes from the client page and the business review. To keep a record, resolve it instead.", confirmLabel: "Delete concern", destructive: true })) &&
                   remove.mutate(undefined, { onSuccess: () => toast("Concern deleted."), onError: (err) => toast(errText(err)) })
                 }
               >

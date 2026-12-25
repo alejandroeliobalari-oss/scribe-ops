@@ -3,6 +3,7 @@
  * schedule, coming up in the next 7 days, open shifts over 14 days, and a metrics snapshot for this
  * pay period against the last one. Each heading opens the page where the work happens.
  */
+import { GoogleCalendarMark } from "@/components/ui/brand-marks";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -238,7 +239,9 @@ export function ScheduleCard({ schedule, isError }: { schedule: TodaySchedule | 
               {note.text && <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{note.text}</span>}
               {note.button && (
                 <Button size="sm" variant="outline" className="h-auto max-w-full py-1.5 whitespace-normal" asChild>
-                  <a href={connect}>{note.button}</a>
+                  <a href={connect}>
+                    <GoogleCalendarMark /> {note.button}
+                  </a>
                 </Button>
               )}
             </div>

@@ -30,7 +30,25 @@ Hard rules, checked in review:
 - **Sentence case.** Capitalize the first word and proper names only: people, sites, providers, clients, months, days, Roster, Google, WhatsApp, Workday.
 - **App terms are common nouns.** Open shift, posted shift, shift request, time off, time card correction, site training, shift reminder, booking link, intro meeting, day note, weekly pattern, fill mode, call-out, standby. They take a capital only at the start of a sentence.
 - **Role names are names.** Senior Account Manager, Senior Chief Scribe and Chief Scribe keep their capitals, because they are job titles people recognize.
-- **Feature names that are names keep them.** Ask Roster, Smart assign (one capital), Roster.
+- **Feature names that are names keep them.** Ask Roster, Roster.
+
+## One term per idea
+
+| Say | Not |
+| --- | --- |
+| Time card corrections | Time cards (for the page of corrections) |
+| Intro meetings | Meetings (a client's own meetings stay "Meetings") |
+| Suggest a scribe, suggested scribes | Smart assign |
+| solo date | Solo from, Solo From |
+| business review | review pack, QBR |
+| site | location (except the phone's own location) |
+| manager | admin |
+| can't make it (the button), call-out (the record) | call out |
+| company setting | org setting |
+
+## Brands
+
+Show the service's logo beside its name on a button, title or row about it: Google, Gmail, Google Sheets, Google Calendar, WhatsApp. They live in `components/ui/brand-marks.tsx`.
 
 ## Abbreviations
 

@@ -51,11 +51,11 @@ function PickDialog({ pick, board, onClose }: { pick: Pick; board: RegularScribe
         <DialogTitle id="board-pick-title">
           {slot === "regular" ? "Regular scribe" : "Backup scribe"} for {provider.name}
         </DialogTitle>
-        <DialogDescription>
-          {slot === "regular"
-            ? `Changes all ${provider.patterns} of ${provider.name}'s regular schedules. Future shifts move to the new scribe and both scribes get the usual schedule change notice.`
-            : "The backup is who you ask first when the regular is out. Nothing on the schedule changes."}
-        </DialogDescription>
+        {slot === "regular" && (
+          <DialogDescription>
+            Future shifts on {provider.patterns === 1 ? "1 regular schedule" : `${provider.patterns} regular schedules`} move to the new scribe. Both scribes are told.
+          </DialogDescription>
+        )}
       </DialogHeader>
       <form
         onSubmit={(e) => {

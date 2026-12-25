@@ -307,12 +307,9 @@ export function SnoozeDialog({ channel, open, onOpenChange }: { channel: ChatCha
   return (
     <Dialog open={open} onOpenChange={onOpenChange} aria-labelledby={titleId}>
       <DialogHeader>
-        <DialogTitle id={titleId}>{t("Snooze alerts")}</DialogTitle>
-        <DialogDescription>
-          {status ? t(status) : t("No alerts for new messages in {name}. Unread counts still go up.", { name: channel.name })}
-        </DialogDescription>
+        <DialogTitle id={titleId} info={t("Unread counts still go up. @mentions still alert you.")}>{t("Snooze alerts")}</DialogTitle>
+        {status && <DialogDescription>{t(status)}</DialogDescription>}
       </DialogHeader>
-      {channel.kind === "announcements" && <p className="text-muted-foreground text-xs">{t("Announcements may be urgent.")}</p>}
       <div className="grid gap-stack" role="group" aria-label={t("Snooze for")}>
         {SNOOZE_CHOICES.map((o) => (
           <Button
@@ -369,8 +366,7 @@ export function SnoozeAllDialog({ channels, open, onOpenChange }: { channels: Ch
   return (
     <Dialog open={open} onOpenChange={onOpenChange} aria-labelledby={titleId}>
       <DialogHeader>
-        <DialogTitle id={titleId}>{t("Snooze all chats")}</DialogTitle>
-        <DialogDescription>{t("No alerts for new messages in any chat. @mentions still alert you, and chats you snoozed for good stay snoozed.")}</DialogDescription>
+        <DialogTitle id={titleId} info={t("@mentions still alert you. Chats you snoozed for good stay snoozed.")}>{t("Snooze all chats")}</DialogTitle>
       </DialogHeader>
       <div className="grid gap-stack" role="group" aria-label={t("Snooze all for")}>
         {(["1h", "8h", "24h"] as const).map((s) => (

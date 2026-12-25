@@ -34,7 +34,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { InfoTip } from "@/components/ui/info-tip";
 import { Input } from "@/components/ui/input";
 import { OptionTiles } from "@/components/ui/option-tiles";
@@ -118,7 +118,6 @@ export function KitDialog({ kit, onClose, onApplied, choosing = false }: { kit: 
     <Dialog open onOpenChange={(o) => !o && onClose()} aria-labelledby="kit-title" className="sm:max-w-xl">
       <DialogHeader>
         <DialogTitle id="kit-title">Use {info.name}?</DialogTitle>
-        <DialogDescription>Drafts wait for you to publish them.</DialogDescription>
       </DialogHeader>
       <DialogBody className="space-y-4">
         {preview.isPending && <Skeleton className="h-40" />}

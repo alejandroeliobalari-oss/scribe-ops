@@ -46,6 +46,7 @@ import { liveKey } from "@/lib/live";
 import { usePortalDocuments } from "@/features/scribe-portal/api";
 import { useDraft } from "@/lib/drafts";
 import { DraftRestore } from "@/components/ui/draft-restore";
+import { GoogleMark } from "@/components/ui/brand-marks";
 
 const TABS = ["notices", "send", "reminders", "delivery", "contacts"] as const;
 type Tab = (typeof TABS)[number];
@@ -625,7 +626,9 @@ function DeliveryTab({ q }: { q: ReturnType<typeof useQuery<DeliveryProblem[]>> 
                   )}
                   {why.fix === "connect" && (
                     <Button asChild size="sm" variant="outline">
-                      <Link to="/settings?page=email">Connect Google</Link>
+                      <Link to="/settings?page=email">
+                        <GoogleMark /> Connect Google
+                      </Link>
                     </Button>
                   )}
                   <Button size="sm" variant={why.fix === "retry" ? "default" : "ghost"} onClick={() => retry.mutate(p.id)} loading={retry.isPending && retry.variables === p.id}>

@@ -1,7 +1,6 @@
 /** Calendar keyboard shortcuts (SCH11, docs/adr/0025): the help dialog. Computers only. */
 import { CALENDAR_SHORTCUTS } from "@scribe-ops/shared";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 /** A mouse or trackpad: the shortcuts are for computers, not phones. */
 export const finePointer = () => typeof window !== "undefined" && window.matchMedia?.("(pointer: fine)").matches;
@@ -22,9 +21,6 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
           </div>
         ))}
       </dl>
-      <DialogFooter>
-        <Button type="button" onClick={onClose}>Got it</Button>
-      </DialogFooter>
     </Dialog>
   );
 }

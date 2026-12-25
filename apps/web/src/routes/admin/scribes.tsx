@@ -298,7 +298,7 @@ export function ScribesPage() {
                 { id: "sites", label: "Site training", value: (s) => sitesOf(s).join(", ") },
                 { id: "lda", label: "Last day available", value: (s) => s.lastDayAvailable },
                 { id: "start", label: "Start date", value: (s) => s.startDate, defaultOn: false },
-                { id: "solo", label: "Solo from", value: (s) => s.soloFrom, defaultOn: false },
+                { id: "solo", label: "Solo date", value: (s) => s.soloFrom, defaultOn: false },
                 { id: "languages", label: "Languages", value: (s) => s.languages.join(", "), defaultOn: false },
                 { id: "probation", label: "On probation", value: (s) => (s.onProbation ? "Yes" : "No"), defaultOn: false },
                 { id: "active", label: "Active", value: (s) => (s.active ? "Yes" : "No"), defaultOn: false },

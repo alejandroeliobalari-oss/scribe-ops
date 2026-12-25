@@ -163,7 +163,7 @@ function NotificationPanel({ items, unread, onClose, onSettings }: { items: Noti
     <div className="space-y-3">
       <DialogHeader>
         <DialogTitle>Notifications</DialogTitle>
-        <DialogDescription>{unread ? `${unread} unread` : "You're all caught up."}</DialogDescription>
+        {unread > 0 && <DialogDescription>{unread} unread</DialogDescription>}
       </DialogHeader>
       <div className="flex flex-wrap gap-stack">
         {unread > 0 && (

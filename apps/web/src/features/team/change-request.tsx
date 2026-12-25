@@ -10,7 +10,7 @@ import type { ChangeRequestInput } from "@scribe-ops/shared";
 import { NoPatientInfo } from "@/components/no-patient-info";
 import { useToast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { post } from "@/lib/api";
@@ -67,7 +67,6 @@ export function SuggestChangeButton({ target, size = "default", variant = "outli
         >
           <DialogHeader>
             <DialogTitle id="cr-title">{name ? `Suggest a change to ${name}` : "Suggest a change"}</DialogTitle>
-            <DialogDescription>Your note becomes a task for a senior role.</DialogDescription>
           </DialogHeader>
           <div className="grid gap-inner">
             <Label htmlFor="cr-details">What changed?</Label>

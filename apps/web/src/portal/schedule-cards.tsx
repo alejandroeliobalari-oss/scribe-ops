@@ -5,7 +5,7 @@
  * and site info (POR2, POR9).
  */
 import { useState, type ReactNode } from "react";
-import { CalendarPlus, Car, DoorOpen, FileText, GraduationCap, IdCard, MapPin, Monitor, Navigation, Phone, Users } from "lucide-react";
+import { Car, DoorOpen, FileText, GraduationCap, IdCard, MapPin, Monitor, Navigation, Phone, Users } from "lucide-react";
 import { directionsUrl, GENDER_PREFERENCE_LABEL, type PortalShift } from "@scribe-ops/shared";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +14,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { fmtDay, fmtShiftWhen, useLocale, useT } from "@/lib/i18n";
 import { openDocument, useHours, usePrep, useTraining } from "./api";
 import { ProviderTips } from "./handoff";
+import { GoogleCalendarMark } from "@/components/ui/brand-marks";
 
 export function TrainingCard() {
   const t = useT();
@@ -151,7 +152,7 @@ export function PrepCardView({ hero, heroShiftId, shifts, anchor, children }: { 
         <div className="flex flex-wrap gap-stack">
           <Button size="sm" variant="outline" asChild>
             <a href={googleCalendarUrl(p)} target="_blank" rel="noreferrer">
-              <CalendarPlus /> Add to Google Calendar
+              <GoogleCalendarMark /> Add to Google Calendar
             </a>
           </Button>
           {!p.remote && p.site.address && (

@@ -14,7 +14,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { MENTION_HINT, useMentionPicker } from "@/features/manager-ai/mention-picker";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { ArrowUpNarrowWide, CalendarClock, Check, CheckSquare, ExternalLink, Hand, Hourglass, Mail, Pencil, Plus, UserRoundCheck, MessageCircle, MessageSquarePlus, MessagesSquare, MessageSquareText, RotateCcw, Stethoscope, ThumbsUp, Trash2, X, Zap } from "lucide-react";
+import { ArrowUpNarrowWide, CalendarClock, Check, CheckSquare, ExternalLink, Hand, Hourglass, Mail, Pencil, Plus, UserRoundCheck, MessageSquarePlus, MessagesSquare, MessageSquareText, RotateCcw, Stethoscope, ThumbsUp, Trash2, X, Zap } from "lucide-react";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { useConfirm } from "@/components/confirm";
 import { useToast } from "@/components/toast";
@@ -42,6 +42,7 @@ import { ChangedMark, ChangedProvider, ChangesSince } from "@/features/follow-up
 import { SnoozeButton, SnoozedNote, useSnoozedKeys } from "@/features/follow-up/snooze";
 import { orgToday, orgZone } from "@/lib/org-zone";
 import { useUrlState } from "@/lib/url-state";
+import { WhatsAppMark } from "@/components/ui/brand-marks";
 
 const TABS = ["open", "snoozed", "done", "dismissed"] as const;
 type Tab = (typeof TABS)[number];
@@ -189,7 +190,7 @@ function EditTask({ t, onDone }: { t: TaskView; onDone: () => void }) {
 function SourceTag({ t }: { t: TaskView }) {
   const [Icon, text] =
     t.source === "email" ? [Mail, "From email"]
-    : t.source === "whatsapp" ? [MessageCircle, "From WhatsApp"]
+    : t.source === "whatsapp" ? [WhatsAppMark, "From WhatsApp"]
     : t.source === "change_request" ? [MessageSquarePlus, `Change request${t.createdByName ? ` from ${t.createdByName}` : ""}`]
     : t.source === "feedback" ? [MessagesSquare, `Feedback${t.scribeName ? ` from ${t.scribeName}` : " from a scribe"}`]
     : t.source === "rule" ? [Zap, "From your rule"]
@@ -454,7 +455,7 @@ function Tasks() {
               </Link>
             </Button>
             <Button variant={whatsapp ? "secondary" : "outline"} aria-expanded={whatsapp} onClick={() => setWhatsapp((v) => !v)}>
-              <MessageCircle /> Add from WhatsApp
+              <WhatsAppMark /> Add from WhatsApp
             </Button>
           </>
         }

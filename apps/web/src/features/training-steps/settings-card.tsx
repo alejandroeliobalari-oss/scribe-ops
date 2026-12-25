@@ -29,7 +29,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, NumberField } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -270,7 +270,7 @@ function StepsCard({ path }: { path: TrainingPathView }) {
                 variant="ghost"
                 loading={discard.isPending}
                 onClick={async () => {
-                  if (await confirm({ title: "Throw the draft away?", description: path.published ? `Steps go back to version ${path.published.number}.` : "This path has no published version yet.", confirmLabel: "Discard draft", destructive: true }))
+                  if (await confirm({ title: "Discard the draft?", description: path.published ? `Steps go back to version ${path.published.number}.` : "This path has no published version yet.", confirmLabel: "Discard draft", destructive: true }))
                     discard.mutate(path.id, { onError: (e) => toast(errorText(e)) });
                 }}
               >
@@ -452,7 +452,6 @@ function StepDialog({
       >
         <DialogHeader>
           <DialogTitle id="step-dialog-title">{step ? "Edit step" : "Add step"}</DialogTitle>
-          <DialogDescription>Saved to the draft. Nobody sees it until you publish.</DialogDescription>
         </DialogHeader>
         <DialogBody className="grid gap-stack">
           <Field label="Step" error={errors.title}>
@@ -532,7 +531,7 @@ function StepDialog({
                   <Field label="Sign-off checklist, one item per line" error={errors.signoff}>
                     <Textarea value={items} onChange={(e) => setItems(e.target.value)} rows={4} />
                   </Field>
-                  <Field label="Full sign-offs to finish this step" hint="Also when Roster suggests a Solo From date.">
+                  <Field label="Full sign-offs to finish this step" hint="Also when Roster suggests a solo date.">
                     <NumberField value={needed} onValueChange={setNeeded} min={1} max={20} />
                   </Field>
                 </>

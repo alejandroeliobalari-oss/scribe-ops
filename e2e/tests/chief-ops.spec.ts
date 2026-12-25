@@ -21,7 +21,7 @@ test("set the on-call rota, repeat it, and name a backup @phone", async ({ page 
   await page.getByLabel(`North, ${orgWeekday()}`).selectOption({ label: "Demo Chief Scribe" });
   await expect(page.getByText(`Demo Chief Scribe is on call ${orgWeekday()}.`)).toBeVisible();
   await page.getByRole("button", { name: "Repeat this week" }).click();
-  const repeat = page.getByRole("dialog", { name: "Repeat this week" });
+  const repeat = page.getByRole("dialog", { name: /^Repeat the week of/ });
   await repeat.getByRole("button", { name: "Repeat" }).click();
   await expect(page.getByText(/Copied to the next 4 weeks\.|Nothing to copy/)).toBeVisible();
 

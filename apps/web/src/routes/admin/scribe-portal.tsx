@@ -39,6 +39,7 @@ import { useDocumentTitle } from "@/lib/use-document-title";
 import { adminError, useExitSurveys, useHandoffNotes, usePortalAdminActions, usePortalDocuments, usePulseResults } from "@/features/scribe-portal/api";
 import { useWords } from "@/lib/words";
 import { usePageTab } from "@/components/ui/page-tabs";
+import { InfoTip } from "@/components/ui/info-tip";
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 const monthLabel = (period: string) => new Date(`${period}-15T12:00:00Z`).toLocaleDateString(undefined, { month: "long", year: "numeric", timeZone: "UTC" });
@@ -146,9 +147,11 @@ function DocumentDialog({ doc, onClose }: { doc: PortalDocumentView | "new"; onC
         </div>
         {f.kind === "link" ? (
           <div className="space-y-1">
-            <Label htmlFor="doc-url">Link</Label>
+            <div className="flex items-center gap-1">
+              <Label htmlFor="doc-url">Link</Label>
+              <InfoTip>Scribes need access to it. Share Google files with "anyone with the link".</InfoTip>
+            </div>
             <Input id="doc-url" type="url" inputMode="url" required maxLength={1000} placeholder="https://" value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} />
-            <p className="text-muted-foreground text-xs">A Google Doc, Drive file or web page. Scribes need access to it: share it with "anyone with the link" if they don't use your Google account.</p>
           </div>
         ) : (
           <div className="space-y-1">

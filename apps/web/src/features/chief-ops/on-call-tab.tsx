@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DateField } from "@/components/ui/date-field";
-import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, NumberField } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -183,8 +183,7 @@ function RepeatDialog({ weekStart, onClose }: { weekStart: string; onClose: () =
         }}
       >
         <DialogHeader>
-          <DialogTitle id="repeat-on-call-title">Repeat this week</DialogTitle>
-          <DialogDescription>Copy the week of {shortDay(weekStart)} to the weeks after it, day by day.</DialogDescription>
+          <DialogTitle id="repeat-on-call-title">Repeat the week of {shortDay(weekStart)}</DialogTitle>
         </DialogHeader>
         <Field label="How many weeks">
           <NumberField className="w-32" unit="weeks" min={1} max={12} value={weeks} onValueChange={setWeeks} />
