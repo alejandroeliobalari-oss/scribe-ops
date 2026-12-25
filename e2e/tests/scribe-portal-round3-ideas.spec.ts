@@ -11,7 +11,25 @@ const shot = async (page: Page, name: string) => {
 };
 const DREW = "drew.nguyen@scribeamerica.com";
 
-test("a scribe orders pick up For you, asks for more hours and gets directions @phone", async ({ page }) => {
+test("a scribe orders pick up For you, asks for more hours and gets directions @phone", async ({ page, browser }) => {
+  // Two open shifts of its own: the order buttons only show when there is more than one to order.
+  const ctx = await browser.newContext();
+  const admin = await ctx.newPage();
+  await signIn(admin, ADMIN);
+  const hour = test.info().project.name === "phone" ? 18 : 13;
+  const made = await admin.evaluate(async (h) => {
+    const out: number[] = [];
+    for (const days of [9, 10]) {
+      const start = new Date(Date.now() + days * 86_400_000);
+      start.setUTCHours(h, 0, 0, 0);
+      const body = { providerId: "prv_2", siteId: "site_central", scribeId: null, startsAt: start.toISOString(), endsAt: new Date(start.getTime() + 4 * 3_600_000).toISOString() };
+      out.push((await fetch("/api/shifts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).status);
+    }
+    return out;
+  }, hour);
+  expect(made).toEqual([201, 201]);
+  await ctx.close();
+
   await signIn(page, SCRIBE);
   // SCR4: Directions, parking and badge notes on a shift at North Clinic.
   await expect(page.getByRole("link", { name: "Directions" }).first()).toHaveAttribute("href", /google\.com\/maps\/dir\/\?api=1&destination=100%20N%20Main/);
@@ -34,6 +52,8 @@ test("a scribe orders pick up For you, asks for more hours and gets directions @
   await page.getByRole("link", { name: "Me", exact: true }).click();
   const more = page.getByRole("switch", { name: "I want more hours" });
   await more.scrollIntoViewIfNeeded();
+  // It reads as off until the saved answer has loaded, and is disabled until then.
+  await expect(more).toBeEnabled();
   if ((await more.getAttribute("aria-checked")) === "true") {
     await more.click();
     await expect(more).toHaveAttribute("aria-checked", "false");
