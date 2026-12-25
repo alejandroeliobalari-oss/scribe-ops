@@ -34,19 +34,15 @@ export function UpcomingView({ clientId }: { clientId?: string }) {
     <div className="space-y-4" data-testid="client-upcoming">
       <div>
         <h2 className="text-lg font-semibold">Next two weeks</h2>
-        <p className="text-muted-foreground text-sm">
-          {formatDateRange(u.from, u.to)}. Each clinic day for your providers: covered, being filled (we're finding a scribe), or clinic closed.
-        </p>
+        <p className="text-muted-foreground text-sm">{formatDateRange(u.from, u.to)}</p>
       </div>
       <div className="grid grid-cols-3 gap-stack">
-        <Stat label="Covered" value={u.totals.covered} hint="clinic days" />
-        <Stat label="Being filled" value={u.totals.filling} hint="clinic days" />
-        <Stat label="Clinic closed" value={u.totals.closed} hint="clinic days" />
+        <Stat label="Covered" value={u.totals.covered} />
+        <Stat label="Being filled" value={u.totals.filling} />
+        <Stat label="Clinic closed" value={u.totals.closed} />
       </div>
       {u.providers.length === 0 ? (
-        <EmptyState icon={CalendarDays} title="No clinics in the next two weeks">
-          When your providers have scribe shifts coming up, they show here.
-        </EmptyState>
+        <EmptyState icon={CalendarDays} title="No clinics in the next two weeks" />
       ) : (
         <>
           <Grid u={u} />
@@ -95,7 +91,7 @@ function Grid({ u }: { u: ClientUpcoming }) {
                       </StatusBadge>
                     ) : (
                       <span className="text-muted-foreground" aria-label={`${formatDate(d)}: no clinic`}>
-                        ·
+                       ,
                       </span>
                     )}
                   </TableCell>

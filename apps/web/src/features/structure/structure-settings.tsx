@@ -24,7 +24,7 @@ import { useToast } from "@/components/toast";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Combobox } from "@/components/ui/combobox";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -149,7 +149,6 @@ function ShapeCard({ p, change }: { p: StructurePage; change: Change }) {
     <Card>
       <CardHeader>
         <CardTitle>Your structure</CardTitle>
-        <CardDescription>How your company is organized, top first, and where workers are walled apart.</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-group">
         <ol aria-label="Levels" className="flex flex-wrap items-center gap-inner">
@@ -165,7 +164,7 @@ function ShapeCard({ p, change }: { p: StructurePage; change: Change }) {
           ))}
         </ol>
         <div className="flex flex-wrap items-start justify-between gap-stack">
-          <p className="flex max-w-reading items-start gap-inner text-sm">
+          <p className="flex items-start gap-inner text-sm">
             {wall ? <Lock className="text-brand mt-0.5 size-4 shrink-0" aria-hidden /> : <Unlock className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden />}
             <span>
               {wall ? (
@@ -212,7 +211,7 @@ function ClientsRow({ p, change }: { p: StructurePage; change: Change }) {
   const mode = modeOf(p);
   return (
     <div className="flex flex-wrap items-start justify-between gap-stack border-t pt-group">
-      <p className="flex max-w-reading items-start gap-inner text-sm">
+      <p className="flex items-start gap-inner text-sm">
         <Building className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden />
         <span>
           <strong>You schedule staff for: {lower(CLIENT_MODE_INFO[mode].label)}.</strong> {CLIENT_MODE_INFO[mode].description}
@@ -240,7 +239,7 @@ function ClientsDialog({ p, change, onClose }: { p: StructurePage; change: Chang
   const ourOwn = p.nodes.find((n) => n.ourOwn);
   const wall = wallOf(p);
 
-  let body: React.ReactNode = <p className="text-muted-foreground text-sm">This is how you're set up now.</p>;
+  let body: React.ReactNode = null;
   let action: { label: string; destructive?: boolean; disabled?: boolean; go: () => Promise<boolean> } | null = null;
   if (now === "own" && mode !== "own") {
     body = (
@@ -355,10 +354,7 @@ function LevelsDialog({ p, change, open, onOpenChange }: { p: StructurePage; cha
     <Dialog open={open} onOpenChange={onOpenChange} aria-labelledby="levels-title" dirty={false} fullScreenOnPhone className="sm:max-w-2xl">
       <DialogHeader>
         <DialogTitle id="levels-title">Edit levels</DialogTitle>
-        <DialogDescription>
-          Top first. Providers and Chief Scribes belong to the lowest level, {bottom ? lower(bottom.plural) : "divisions"}. Add your own levels, like regions or health systems, anywhere above
-          it. Renames save when you leave the box.
-        </DialogDescription>
+        <DialogDescription>Providers and Chief Scribes belong to the lowest level. Renames save when you leave the box.</DialogDescription>
       </DialogHeader>
       <DialogBody className="grid gap-group">
         <ol className="grid gap-stack">
@@ -628,7 +624,7 @@ function GroupsCard({ p, change, selected, onSelect }: { p: StructurePage; chang
         ),
         text: n.name,
         badge: unplaced(p, n) ? <Badge variant="attention">Not placed</Badge> : n.ourOwn ? <Badge variant="secondary">{OUR_OWN_NAME}</Badge> : undefined,
-        meta: parts.join(" · "),
+        meta: parts.join(", "),
         children: kids.map(toItem),
       };
     };
@@ -642,15 +638,12 @@ function GroupsCard({ p, change, selected, onSelect }: { p: StructurePage; chang
   const panel = node ? (
     <GroupPanel key={node.id} p={p} change={change} node={node} onSelect={onSelect} onAddInside={(levelId) => setAdding({ levelId, parentId: node.id })} />
   ) : (
-    <EmptyState icon={FolderTree} title="Pick a group" size="compact">
-      Its sites, managers and the groups inside it show here.
-    </EmptyState>
+    <EmptyState icon={FolderTree} title="Pick a group" size="compact" />
   );
   return (
     <Card>
       <CardHeader>
         <CardTitle>Groups</CardTitle>
-        <CardDescription>Every client, division and group of your own, inside the one above it. Pick one to change it.</CardDescription>
       </CardHeader>
       <CardContent className={cn("grid gap-group", isWide && "md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]")}>
         <div className="grid content-start gap-stack">
@@ -792,7 +785,7 @@ function GroupPanel({
             <span id={`our-own-${node.id}`} className="text-sm font-medium">
               Our own locations
             </span>
-            <span className="text-muted-foreground text-sm">Your company's own sites and people, not a client. No client logins, emails, surveys or health score.</span>
+            <span className="text-muted-foreground text-sm">No client logins, emails, surveys or health score.</span>
           </div>
           <Switch
             aria-labelledby={`our-own-${node.id}`}
@@ -956,7 +949,7 @@ function GroupPanel({
 function PanelSection({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
   return (
     <section className="grid gap-inner">
-      <h4 className="text-muted-foreground flex items-center gap-1.5 text-xs font-semibold tracking-wide uppercase">
+      <h4 className="text-muted-foreground flex items-center gap-1.5 text-xs font-semibold">
         {title} <span className="tabular-nums">{count}</span>
       </h4>
       {children}
@@ -979,7 +972,6 @@ function AddGroupDialog({
   const [parentId, setParentId] = React.useState(initial.parentId);
   const [name, setName] = React.useState("");
   const parents = parentsFor(p, levelId);
-  const level = p.levels.find((l) => l.id === levelId);
   const levels = [...p.levels].sort((a, b) => a.position - b.position);
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()} aria-labelledby="add-group-title" className="sm:max-w-md">
@@ -992,7 +984,6 @@ function AddGroupDialog({
       >
         <DialogHeader>
           <DialogTitle id="add-group-title">Add group</DialogTitle>
-          <DialogDescription>{level?.anchor === "client" ? "A new client, with its own client page." : level?.anchor === "division" ? "A new division for providers and chiefs." : "A group of your own."}</DialogDescription>
         </DialogHeader>
         <DialogBody className="grid gap-group">
           <Field label="Level" htmlFor="group-level">
@@ -1051,8 +1042,7 @@ function PeopleCard({ p, change, onPick }: { p: StructurePage; change: Change; o
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Who's assigned where</CardTitle>
-        <CardDescription>A Chief Scribe runs every division inside the groups they're given. A Senior Chief Scribe with no groups sees everything. Senior Account Managers always see everything.</CardDescription>
+        <CardTitle info="A Chief Scribe runs every division inside the groups they're given. A Senior Chief Scribe with no groups sees everything. Senior Account Managers always see everything.">Who's assigned where</CardTitle>
       </CardHeader>
       <CardContent>
         {people.length ? (
@@ -1124,7 +1114,6 @@ function AssignDialog({ p, person, onClose, onSave }: { p: StructurePage; person
       >
         <DialogHeader>
           <DialogTitle id="assign-title">Where {person.name} is assigned</DialogTitle>
-          <DialogDescription>They reach everything inside each group you tick.</DialogDescription>
         </DialogHeader>
         <DialogBody className="grid gap-stack">
           <Input type="search" aria-label="Find a group" placeholder="Find a group" value={query} onChange={(e) => setQuery(e.target.value)} />

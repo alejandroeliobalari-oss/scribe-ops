@@ -4,9 +4,9 @@
  * Uses the kit's Combobox (no new component): US zones first, then every other zone the browser knows.
  */
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { tzLabel, zoneAbbreviation } from "@scribe-ops/shared";
+import { tzLabel } from "@scribe-ops/shared";
 import { useToast } from "@/components/toast";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Combobox } from "@/components/ui/combobox";
 import { Field } from "@/components/ui/field";
 import { api } from "@/lib/api";
@@ -31,13 +31,10 @@ export function CompanyTimeZoneCard() {
   return (
     <Card id="time-zone">
       <CardHeader>
-        <CardTitle>Time zone</CardTitle>
-        <CardDescription>
-          "Today", the hours reminders and emails go out at, pay period cutoffs and dates across Roster follow this zone. Each site keeps its own zone for its shift times.
-        </CardDescription>
+        <CardTitle info={<>"Today", the hours reminders and emails go out at, pay period cutoffs and dates across Roster follow this zone. Each site keeps its own zone for its shift times.</>}>Time zone</CardTitle>
       </CardHeader>
       <CardContent>
-        <Field id="company-tz" label="Company time zone" hint={`Now ${zoneAbbreviation(zone)}.`} className="max-w-md">
+        <Field id="company-tz" label="Company time zone" className="max-w-md">
           <Combobox
             value={zone}
             options={zoneOptions(zone)}

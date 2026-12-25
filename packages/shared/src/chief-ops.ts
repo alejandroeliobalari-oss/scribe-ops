@@ -267,7 +267,7 @@ export const CallList = z.object({
 });
 export type CallList = z.infer<typeof CallList>;
 
-/** "Hi Drew, can you cover Thu, Dec 18 · 8:00 AM to 4:00 PM · Dr. Okafor? Reply here." */
+/** "Hi Drew, can you cover Thu, Dec 18, 8:00 AM to 4:00 PM, Dr. Okafor? Reply here." */
 export function callListText(firstName: string, label: string): string {
   return `Hi ${firstName}, can you cover ${label}? Please reply to let me know.`;
 }

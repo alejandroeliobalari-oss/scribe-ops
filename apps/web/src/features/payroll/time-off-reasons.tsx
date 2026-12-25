@@ -4,7 +4,7 @@
  */
 import { useState } from "react";
 import { TIME_OFF_REASON_CATEGORY_LABEL, type TimeOffReasonCategory } from "@scribe-ops/shared";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTimeOffReasons } from "./api";
@@ -28,8 +28,7 @@ export function TimeOffReasonsPanel() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Time off by kind, {year}</CardTitle>
-        <CardDescription>Scribes can pick a kind when they ask. Only these totals are shown, never who picked what.</CardDescription>
+        <CardTitle info="Scribes can pick a kind when they ask. Only these totals are shown, never who picked what.">Time off by kind, {year}</CardTitle>
       </CardHeader>
       <CardContent>
         {!open ? (
@@ -47,7 +46,7 @@ export function TimeOffReasonsPanel() {
                 <div className="flex justify-between gap-stack">
                   <span>{label(c as TimeOffReasonCategory | "none")}</span>
                   <span className="text-muted-foreground tabular-nums">
-                    {t.days} day{t.days === 1 ? "" : "s"} · {t.requests} request{t.requests === 1 ? "" : "s"}
+                    {t.days} day{t.days === 1 ? "" : "s"}, {t.requests} request{t.requests === 1 ? "" : "s"}
                   </span>
                 </div>
                 <div className="bg-muted h-1.5 rounded-pill" aria-hidden>

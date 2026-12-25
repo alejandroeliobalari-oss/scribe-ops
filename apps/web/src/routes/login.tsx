@@ -95,7 +95,6 @@ export function LoginPage() {
       <div className="w-full max-w-sm">
         {/* L1: wordmark and tagline centered together over the card (Workable, Productboard). */}
         <CompanyMark company={company} className="flex justify-center text-5xl" />
-        <p className="mt-2 text-center text-sm">Shifts, open shifts and scribes, in one place.</p>
 
         <div className="bg-card mt-8 space-y-4 rounded-sheet border p-6">
           <h1 className="text-lg font-semibold">{company ? `Sign in to ${company.name}` : "Sign in to Roster"}</h1>
@@ -124,7 +123,7 @@ export function LoginPage() {
               <GoogleMark /> {leaving ? "Opening Google…" : "Continue with Google"}
             </a>
           </Button>
-          <p className="text-muted-foreground text-xs">Use the Google account your admin invited. Roster never sees your password.</p>
+          <p className="text-muted-foreground text-xs">Use the Google account your admin invited.</p>
           <details className="text-sm" open={error === "not_invited" || undefined}>
             <summary className="text-link cursor-pointer">Not working?</summary>
             <ul className="text-muted-foreground mt-2 list-disc space-y-1 pl-5 text-xs">

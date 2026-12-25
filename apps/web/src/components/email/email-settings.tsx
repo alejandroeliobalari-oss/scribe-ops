@@ -2,7 +2,6 @@
 import { NativeSelect } from "@/components/ui/native-select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { tzLabel, tzOptions } from "@/lib/timezones";
-import { useToast } from "@/components/toast";
 import { useConfirm } from "@/components/confirm";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -11,7 +10,7 @@ import { CheckCircle2, ExternalLink, RefreshCw, TriangleAlert, Unplug } from "lu
 import type { EmailSettingsInput, OutboxEmail } from "@scribe-ops/shared";
 import { useEmailStatus } from "@/components/email/google-status";
 import { SendTestButton } from "@/features/settings/kit";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,7 +19,6 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { API_URL, del, get, post, api } from "@/lib/api";
 import { liveKey } from "@/lib/live";
-import { cn } from "@/lib/utils";
 
 const CONNECT_MESSAGES: Record<string, { ok: boolean; text: string }> = {
   connected: { ok: true, text: "Google connected. Emails now send from your Gmail." },
@@ -34,7 +32,6 @@ const CONNECT_MESSAGES: Record<string, { ok: boolean; text: string }> = {
 export function EmailSettingsSection() {
   return (
     <section className="space-y-4">
-      <h2 className="text-title-card font-semibold">Email</h2>
       <GoogleConnectionCard />
       <EmailPreferencesCard />
       <OutboxCard />
@@ -54,11 +51,7 @@ function GoogleConnectionCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Google account</CardTitle>
-        <CardDescription>
-          The app sends email from your work Gmail and reads your work calendar for booking links. Your company's Google Workspace admin may need to
-          approve the app first.
-        </CardDescription>
+        <CardTitle info="The app sends email from your work Gmail and reads your work calendar for booking links. Your company's Google Workspace admin may need to approve the app first.">Google account</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         {msg && (
@@ -111,7 +104,7 @@ function GoogleConnectionCard() {
             </div>
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-stack">
-              <p className="text-sm">Not connected. Emails open as prefilled Gmail drafts, and automatic emails wait below.</p>
+              <p className="text-sm">Not connected. Automatic emails wait below.</p>
               <Button asChild>
                 <a href={`${API_URL}/api/email/google/connect`}>Connect Google</a>
               </Button>
@@ -144,13 +137,7 @@ function EmailPreferencesCard() {
         <CardTitle>Booking links</CardTitle>
       </CardHeader>
       <CardContent className="space-y-5">
-        <p className="text-sm">
-          Which emails go out on their own when shifts change, and when, is on the{" "}
-          <Link className="text-link" to="/templates">
-            Automatic emails
-          </Link>{" "}
-          page.
-        </p>
+        <p className="text-sm"><Link className="text-link" to="/templates">Choose which emails go out</Link></p>
         <div className="flex flex-wrap items-center gap-stack text-sm">
           <span className="text-muted-foreground">See a sample shift reminder</span>
           <SendTestButton what="Shift reminder" title="Your shift tomorrow" body="Tomorrow 8:00 AM to 5:00 PM at North Clinic with Dr. Patel. Reply if you can't make it." />
@@ -279,13 +266,11 @@ function OutboxCard() {
     <Card className="pb-0">
       <CardHeader>
         <CardTitle>Recent emails</CardTitle>
-        <CardDescription>
-          {waiting.length > 0 ? `${waiting.length} waiting for you. Open each in Gmail and press Send, or retry once Google is connected.` : "The last 100 emails the app sent or prepared."}
-        </CardDescription>
+        <CardDescription>{waiting.length > 0 && `${waiting.length} waiting to send`}</CardDescription>
       </CardHeader>
       <CardContent className="divide-y border-t px-0">
         {outbox.isPending && <Skeleton className="m-4 h-6" />}
-        {outbox.data?.length === 0 && <p className="px-5 py-4 text-sm">No emails yet. Provider notices, shift reminders and booking links show up here once they go out.</p>}
+        {outbox.data?.length === 0 && <p className="px-5 py-4 text-sm">No emails yet.</p>}
         {outbox.data?.map((e) => {
           const s = STATUS_BADGE[e.status];
           return (
@@ -296,8 +281,8 @@ function OutboxCard() {
                   <Badge variant={s.variant}>{s.label}</Badge>
                 </div>
                 <div className="text-muted-foreground truncate text-xs">
-                  {KIND_LABEL[e.kind]} · to {e.toName ? `${e.toName} <${e.toEmail}>` : e.toEmail} · {new Date(e.sentAt ?? e.createdAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
-                  {e.status === "failed" && e.error ? ` · ${e.error}` : ""}
+                  {KIND_LABEL[e.kind]}, to {e.toName ? `${e.toName} <${e.toEmail}>` : e.toEmail}, {new Date(e.sentAt ?? e.createdAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+                  {e.status === "failed" && e.error ? `, ${e.error}` : ""}
                 </div>
               </div>
               {(e.status === "needs_manual" || e.status === "failed") && (

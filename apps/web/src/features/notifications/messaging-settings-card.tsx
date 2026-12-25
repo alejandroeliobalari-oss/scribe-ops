@@ -9,7 +9,7 @@ import { WEEKDAY_SHORT, type MessagingSettings, type MessagingSettingsView } fro
 import { useToast } from "@/components/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
@@ -59,15 +59,12 @@ export function MessagingSettingsCard() {
     <Card>
       <CardHeader>
         <CardTitle>Notifications and messaging</CardTitle>
-        <CardDescription>
-          Everyone picks their own channels (phone, email, texts) from the bell. These settings are for the whole team.
-        </CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
         <Row id="ms-push" title="Phone notifications" control={<Badge variant={info.pushConfigured ? "success" : "secondary"}>{info.pushConfigured ? "Ready" : "Not set up"}</Badge>}>
           {info.pushConfigured
-            ? "Managers and scribes can turn them on from the bell, on Android, desktop, and iPhone with Roster on the home screen."
-            : "Needs the VAPID keys set as Worker secrets (see the deploy notes) before anyone can turn them on."}
+            ? null
+            : "Nobody can turn them on until the server is set up for them."}
           {/* STG9: see what a notification looks like where you get yours. */}
           <div className="mt-2">
             <SendTestButton what="notification" title="An open shift needs a scribe" body="Tomorrow 8:00 AM to 5:00 PM at North Clinic with Dr. Patel. Tap to see it." />
@@ -75,7 +72,7 @@ export function MessagingSettingsCard() {
         </Row>
 
         <Row id="ms-preview" title="Provider weekly preview" control={<Switch checked={v.providerPreviewOn} onCheckedChange={(x) => set({ providerPreviewOn: x })} aria-labelledby="ms-preview" />}>
-          Each provider gets one email listing their scribe for every shift next week. You can edit the wording in Templates.
+          Each provider gets one email with next week's shifts and scribes.
           {v.providerPreviewOn && (
             <div className="mt-2 flex flex-wrap items-center gap-stack">
               <Label htmlFor="ms-day" className="sr-only">Day</Label>
@@ -97,7 +94,7 @@ export function MessagingSettingsCard() {
         </Row>
 
         <Row id="ms-clinic" title="Clinic coverage emails" control={<Switch checked={v.clinicNoticesOn} onCheckedChange={(x) => set({ clinicNoticesOn: x })} aria-labelledby="ms-clinic" />}>
-          Clinic contacts who asked for it hear when a shift at their site in the next 7 days changes scribe or has none. Add contacts on Messages.
+          Clinic contacts hear when a shift in the next 7 days changes scribe or has none.
           <div className="mt-2">
             <SendTestButton what="clinic notice" title="Coverage change at North Clinic" body="Tuesday 8:00 AM to 5:00 PM: Sam Rivera now scribes for Dr. Patel instead of Alex Kim." />
           </div>
@@ -108,7 +105,7 @@ export function MessagingSettingsCard() {
           title="Text messages"
           control={<Switch checked={v.smsOn} onCheckedChange={(x) => set({ smsOn: x })} disabled={!info.smsConfigured && !v.smsOn} aria-labelledby="ms-sms" />}
         >
-          Urgent alerts by text (call-outs, same-day open shifts), only to people who turn texts on for themselves. Costs about a cent per text.
+          Call-outs and same-day open shifts, to people who turn texts on. About a cent per text.
           <div className="mt-2 flex flex-wrap items-center gap-stack">
             <Label htmlFor="ms-sms-provider">Provider</Label>
             <NativeSelect
@@ -121,7 +118,7 @@ export function MessagingSettingsCard() {
               <NativeSelectOption value="telnyx">Telnyx</NativeSelectOption>
               <NativeSelectOption value="twilio">Twilio</NativeSelectOption>
             </NativeSelect>
-            {!info.smsConfigured && <span className="text-xs">Needs an account, a number, US 10DLC registration and the API key as a Worker secret.</span>}
+            {!info.smsConfigured && <span className="text-xs">Needs a Telnyx or Twilio account and a registered US number.</span>}
           </div>
         </Row>
 
@@ -130,13 +127,13 @@ export function MessagingSettingsCard() {
           title="WhatsApp Business number"
           control={<Switch checked={v.whatsappNumberOn} onCheckedChange={(x) => set({ whatsappNumberOn: x })} disabled={!info.whatsappConfigured && !v.whatsappNumberOn} aria-labelledby="ms-wa" />}
         >
-          Scribes message a dedicated number one to one and their shift requests become tasks, without you sharing anything.
+          Shift requests scribes send to this number become tasks.
           {info.whatsappConfigured ? (
             <p className="mt-1 text-xs">
               Webhook URL for the Meta app: <code className="font-mono">{info.whatsappWebhookUrl}</code>
             </p>
           ) : (
-            <p className="mt-1 text-xs">Needs a Meta Business account, a dedicated number, and the app secret, verify token, access token and phone number id as Worker secrets.</p>
+            <p className="mt-1 text-xs">Needs a Meta Business account and a dedicated number.</p>
           )}
         </Row>
 

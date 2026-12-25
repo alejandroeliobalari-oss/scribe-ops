@@ -5,7 +5,7 @@
  */
 import { useState } from "react";
 import { Link } from "react-router";
-import { Mail, MessageCircleHeart, Send, Sparkles, UserPlus } from "lucide-react";
+import { Mail, MessageCircleHeart, Send, UserPlus } from "lucide-react";
 import { COVERAGE_ASK_STATUSES, COVERAGE_ASK_STATUS_LABELS, monthLabel, type CoverageAskStatus, type CoverageAskView, type MonthlyEmailView } from "@scribe-ops/shared";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { NoPatientInfo } from "@/components/no-patient-info";
@@ -30,6 +30,7 @@ import { csKeys } from "@/features/client-success/api";
 import { recentMonths } from "@/features/client-portal/dashboard";
 import { todayLocal } from "@/features/directory/shared";
 import { CT, asksKey, emailKey, useClientAsks, useClientEmail, useClientVoice, voiceKey } from "./api";
+import { useUrlState } from "@/lib/url-state";
 
 const ASK_BADGE: Record<CoverageAskStatus, Status> = { received: "requested", in_progress: "open", done: "done", declined: "cancelled" };
 
@@ -42,13 +43,8 @@ export function ClientAsksTab({ clientId, clientName }: { clientId: string; clie
   if (q.isError) return <QueryError message={errText(q.error)} onRetry={() => q.refetch()} />;
   return (
     <>
-      <p className="text-muted-foreground text-sm">
-        What {clientName}'s logins asked for from their portal. Each one made a task for the account manager; a new provider also joined New providers. They see the status and your note.
-      </p>
       {q.data.length === 0 ? (
-        <EmptyState icon={UserPlus} title="No requests from this client">
-          When someone at {clientName} asks for a new provider or an extra clinic day, it shows here.
-        </EmptyState>
+        <EmptyState icon={UserPlus} title="No requests from this client" />
       ) : (
         <ul className="space-y-2">
           {q.data.map((a) => (
@@ -82,9 +78,9 @@ function AskCard({ a, clientId }: { a: CoverageAskView; clientId: string }) {
         <CardDescription>
           From {formatDate(a.fromDate)}
           {a.toDate && a.toDate !== a.fromDate ? ` to ${formatDate(a.toDate)}` : ""}
-          {a.site ? ` at ${a.site}` : ""} · asked {formatDate(a.askedOn)}
+          {a.site ? ` at ${a.site}` : ""}, asked {formatDate(a.askedOn)}
           {a.askedBy ? ` by ${a.askedBy}` : ""}
-          {a.pipelineStage ? ` · New providers: ${a.pipelineStage}` : ""}
+          {a.pipelineStage ? `, New providers: ${a.pipelineStage}` : ""}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
@@ -135,17 +131,13 @@ export function ClientVoiceTab({ clientId, clientName }: { clientId: string; cli
   const s = q.data;
   return (
     <>
-      <p className="text-muted-foreground text-sm">
-        Once a quarter, {clientName}'s logins are asked “How happy are you with your scribe support?” (1 to 5) when they sign in. The last six months' average counts towards client health.
-      </p>
+      <p className="text-muted-foreground text-sm">Each login is asked once a quarter, on a 1 to 5 scale.</p>
       <div className="grid grid-cols-2 gap-stack sm:grid-cols-4">
         <Stat label="Average, last 6 months" value={s.average ?? "–"} unit={s.average === null ? undefined : "of 5"} />
         <Stat label="Answers, last 6 months" value={s.answers} />
       </div>
       {s.byQuarter.length === 0 ? (
-        <EmptyState icon={MessageCircleHeart} title="No answers yet">
-          The question appears a week after a login first signs in, then once each quarter.
-        </EmptyState>
+        <EmptyState icon={MessageCircleHeart} title="No answers yet" />
       ) : (
         <>
           <Card>
@@ -160,7 +152,7 @@ export function ClientVoiceTab({ clientId, clientName }: { clientId: string; cli
                   <li key={b.quarter} className="flex items-center justify-between gap-stack py-2">
                     <span>{b.quarter.replace("-", " ")}</span>
                     <span className="tabular-nums">
-                      {b.average === null ? "No score" : `${b.average} of 5`} · {b.answers} {b.answers === 1 ? "answer" : "answers"}
+                      {b.average === null ? "No score" : `${b.average} of 5`}, {b.answers} {b.answers === 1 ? "answer" : "answers"}
                       {b.skipped ? `, ${b.skipped} not now` : ""}
                     </span>
                   </li>
@@ -179,7 +171,7 @@ export function ClientVoiceTab({ clientId, clientName }: { clientId: string; cli
                     <div className="flex flex-wrap items-center justify-between gap-inner">
                       <span className="font-semibold tabular-nums">{r.score} of 5</span>
                       <span className="text-muted-foreground text-xs">
-                        {r.by ?? "A client login"} · {formatDate(r.on)}
+                        {r.by ?? "A client login"}, {formatDate(r.on)}
                       </span>
                     </div>
                     {r.comment && <p>{r.comment}</p>}
@@ -204,7 +196,7 @@ export function ClientEmailTab({ clientId, clientName }: { clientId: string; cli
   const canEdit = useCan("edit_directory");
   const keys = [[...emailKey(clientId)], [...voiceKey(clientId)], ...csKeys(clientId)];
   const months = recentMonths(todayLocal(), 12).slice(1);
-  const [month, setMonth] = useState(months[0]!);
+  const [month, setMonth] = useUrlState("month", months[0]!, months);
   const draft = useAct(() => post(`${CT}/clients/${clientId}/email/draft`, { month }), keys);
   const auto = useAct((on: boolean) => put(`${CT}/clients/${clientId}/email/settings`, { autoSend: on }), keys);
   if (q.isPending) return <Skeleton className="h-40" />;
@@ -215,20 +207,17 @@ export function ClientEmailTab({ clientId, clientName }: { clientId: string; cli
     <>
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">
+          <CardTitle info="On the 2nd of each month Roster drafts last month's summary: the numbers are computed, the assistant only words the highlights. Read it, change anything, and send it to their logins." className="text-base">
             <h2 className="flex items-center gap-inner">
-              <Mail className="size-4" aria-hidden /> Monthly email to {clientName}
+              Monthly email to {clientName}
             </h2>
           </CardTitle>
-          <CardDescription>
-            On the 2nd of each month Roster drafts last month's summary: the numbers are computed, the assistant only words the highlights. Read it, change anything, and send it to their logins.
-          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4 text-sm">
           <div>
             <p className="font-medium">Goes to</p>
             {d.recipients.length === 0 ? (
-              <p className="text-muted-foreground">Nobody yet: add a client login on the Clients page (Setup).</p>
+              <p className="text-muted-foreground">Nobody yet. Add a client login in Setup.</p>
             ) : (
               <ul className="mt-1 flex flex-wrap gap-inner">
                 {d.recipients.map((r) => (
@@ -247,7 +236,6 @@ export function ClientEmailTab({ clientId, clientName }: { clientId: string; cli
               <span id="auto-send-label" className="font-medium">
                 Send without review
               </span>
-              <span className="text-muted-foreground block">Off: you get a notification to review each month's draft. On: it goes out on the 2nd by itself.</span>
             </span>
             <Switch
               checked={d.autoSend}
@@ -273,15 +261,13 @@ export function ClientEmailTab({ clientId, clientName }: { clientId: string; cli
               </NativeSelect>
             </Field>
             <Button type="submit" variant="outline" loading={draft.isPending}>
-              <Sparkles /> Make draft
+              Create draft
             </Button>
           </form>
         </CardContent>
       </Card>
       {d.emails.length === 0 ? (
-        <EmptyState icon={Mail} title="No monthly emails yet">
-          The first draft arrives on the 2nd, or make one now above.
-        </EmptyState>
+        <EmptyState icon={Mail} title="No monthly emails yet" />
       ) : (
         d.emails.map((e) => <EmailCard key={e.id} e={e} clientId={clientId} keys={keys} recipients={getting.length} confirm={confirm} />)
       )}
@@ -310,8 +296,8 @@ function EmailCard({ e, clientId, keys, recipients, confirm }: { e: MonthlyEmail
             <StatusBadge status="done">Sent</StatusBadge>
           </div>
           <CardDescription>
-            {e.sentAt ? formatDate(e.sentAt.slice(0, 10)) : ""} · to {e.sentTo} {e.sentTo === 1 ? "person" : "people"}
-            {e.sentBy ? ` · ${e.sentBy}` : ""}
+            {e.sentAt ? formatDate(e.sentAt.slice(0, 10)) : ""}, to {e.sentTo} {e.sentTo === 1 ? "person" : "people"}
+            {e.sentBy ? `, ${e.sentBy}` : ""}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -331,7 +317,7 @@ function EmailCard({ e, clientId, keys, recipients, confirm }: { e: MonthlyEmail
           </CardTitle>
           <StatusBadge status="draft">Draft</StatusBadge>
         </div>
-        <CardDescription>{e.byAi ? "Highlights worded by the assistant from Roster's numbers. Check them before sending." : "Highlights written from Roster's numbers."}</CardDescription>
+        <CardDescription>{e.byAi && "AI wrote the highlights. Check them before sending."}</CardDescription>
       </CardHeader>
       <CardContent>
         <form

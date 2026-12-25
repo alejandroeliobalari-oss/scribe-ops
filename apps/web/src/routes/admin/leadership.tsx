@@ -7,7 +7,6 @@
  * New scribe check-ins (CHF4) are on Today; preference sheet summaries (CHF5) on each provider.
  */
 import { useSearchParams } from "react-router";
-import { seesAllDivisions } from "@scribe-ops/shared";
 import { PageHeader } from "@/components/placeholder-page";
 import { PageTabs, usePageTab } from "@/components/ui/page-tabs";
 import { TabsContent } from "@/components/ui/tabs";
@@ -27,7 +26,6 @@ export function LeadershipPage() {
   const me = useMe();
   const [params] = useSearchParams();
   const [tab, setTab] = usePageTab(TABS, "pack");
-  const senior = seesAllDivisions(me.role);
   const isChief = me.role === "chief_scribe";
   const board = useBoard();
   const today = orgToday();
@@ -35,7 +33,6 @@ export function LeadershipPage() {
     <div className="space-y-4">
       <PageHeader
         title="Leadership"
-        description={senior ? "Weekly check-ins with each chief, regular scribes, division goals and end-of-day summaries." : "Your weekly check-in pack, regular scribes, division goals and end-of-day summary."}
       />
       <PageTabs
         label="Leadership sections"

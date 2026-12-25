@@ -104,7 +104,6 @@ export function ExitSurveyCard() {
           <div className="flex items-center gap-inner text-xs font-semibold">
             <HeartHandshake className="text-link size-3.5" aria-hidden /> Before you go
           </div>
-          <p className="text-sm">Three quick questions about your time here. Leadership reads the answers to make the job better.</p>
         </div>
         <form
           className="space-y-3"

@@ -19,7 +19,7 @@ interface Toast extends Required<Pick<ToastOptions, "tone" | "duration">> {
   action?: ToastOptions["action"];
 }
 
-/** toast("Shift claimed") · toast("Couldn't save", "error") · toast("Shift moved", { action: { label: "Undo", onClick } }) */
+/** toast("Shift claimed"), toast("Couldn't save", "error"), toast("Shift moved", { action: { label: "Undo", onClick } }) */
 export type ShowToast = (message: string, toneOrOptions?: ToastTone | ToastOptions) => void;
 
 const ToastContext = createContext<ShowToast | null>(null);

@@ -4,7 +4,7 @@
  * chief edits and approves them, and only then do scribes see them on their Prep Card.
  */
 import { useEffect, useState } from "react";
-import { Check, Sparkles, Trash2 } from "lucide-react";
+import { Check, Trash2 } from "lucide-react";
 import { PREFERENCE_POINT_MAX, type PreferenceDocument } from "@scribe-ops/shared";
 import { useTunables } from "@/features/tunables/api";
 import { NoPatientInfo } from "@/components/no-patient-info";
@@ -60,7 +60,7 @@ export function PreferenceSummaryPanel({ providerId, documents, canEdit }: { pro
           <p className="text-muted-foreground text-xs">
             {s.byAi ? (
               <span className="inline-flex items-center gap-1">
-                <Sparkles className="size-3" aria-hidden /> Made by AI from {s.fileName ?? "pasted text"}.
+                Written by AI from {s.fileName ?? "pasted text"}.
               </span>
             ) : (
               `From the first lines of ${s.fileName ?? "the pasted text"} (the AI wasn't available).`
@@ -97,7 +97,7 @@ export function PreferenceSummaryPanel({ providerId, documents, canEdit }: { pro
       ) : null}
       {canEdit && (
         <details className="group" open={!s}>
-          <summary className="text-link cursor-pointer text-sm">{s ? "Make a new summary" : "Make a summary"}</summary>
+          <summary className="text-link cursor-pointer text-sm">{s ? "Create a new summary" : "Create a summary"}</summary>
           <div className="mt-2 grid gap-inner">
             <Field label="From">
               <NativeSelect value={source} onChange={(e) => setSource(e.target.value)}>
@@ -118,7 +118,7 @@ export function PreferenceSummaryPanel({ providerId, documents, canEdit }: { pro
               </>
             )}
             <Button type="button" variant="outline" className="justify-self-start" disabled={busy || (source === "text" && text.trim().length < 20)} loading={summarize.isPending} onClick={make}>
-              <Sparkles /> Summarize
+              Create summary
             </Button>
           </div>
         </details>

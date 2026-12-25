@@ -97,7 +97,7 @@ export async function buildSchedule(env: Bindings, u: SessionUser, v: Viewer, no
       end: t.endsAt,
       allDay: false,
       title: `${t.kind === "reverse_shadow" ? "Reverse shadow" : "Training"}: ${t.trainee}`,
-      where: `${t.provider} · ${t.site}`,
+      where: `${t.provider}, ${t.site}`,
       source: "roster" as const,
       kind: "training" as const,
       link: `/?view=day&date=${today}&shift=${t.id}`,

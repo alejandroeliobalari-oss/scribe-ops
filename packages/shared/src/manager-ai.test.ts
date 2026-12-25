@@ -85,6 +85,6 @@ describe("rules", () => {
     }
   });
   it("tells a shift's story plainly", () => {
-    expect(storyFacts("Mon Dec 18 · Dr. Lee", [], "open", null)).toBe("Mon Dec 18 · Dr. Lee. Nothing has happened to this shift since it was created. It is open now.");
+    expect(storyFacts("Mon Dec 18, Dr. Lee", [], "open", null)).toBe("Mon Dec 18, Dr. Lee. Nothing has happened to this shift since it was created. It is open now.");
   });
 });

@@ -5,7 +5,7 @@
  * eligible scribes first, the rest under their own heading, and each one's hours that week.
  */
 import { useState } from "react";
-import { Ban, Heart, Sparkles, UserRoundCheck } from "lucide-react";
+import { Ban, Heart, UserRoundSearch, UserRoundCheck } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Candidate } from "@scribe-ops/shared";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -24,7 +24,7 @@ export function SmartAssignButton({ shiftId, title, size = "sm", variant = "outl
   return (
     <>
       <Button size={size} variant={variant} onClick={() => setOpen(true)} aria-label={`Suggest a scribe for ${title}`}>
-        <Sparkles /> Suggest
+        <UserRoundSearch /> Suggest a scribe
       </Button>
       {open && <SmartAssignDialog shiftId={shiftId} title={title} onClose={() => setOpen(false)} />}
     </>
@@ -78,7 +78,7 @@ function SmartAssignDialog({ shiftId, title, onClose }: { shiftId: string; title
     <Dialog open onOpenChange={(o) => !o && onClose()} className="sm:max-w-lg">
       <DialogHeader>
         <DialogTitle>Suggested scribes</DialogTitle>
-        <DialogDescription>{title}. Ranked by who knows the provider, site training, standby, and hours that week.</DialogDescription>
+        <DialogDescription>{title}</DialogDescription>
       </DialogHeader>
       <div className="max-h-[60vh] space-y-3 overflow-y-auto">
         {q.isPending && <Skeleton className="h-24" />}
@@ -96,7 +96,6 @@ function SmartAssignDialog({ shiftId, title, onClose }: { shiftId: string; title
             <h3 id={`others-${shiftId}`} className="text-sm font-medium">
               Not a good fit ({others.length})
             </h3>
-            <p className="text-muted-foreground text-xs">You can still assign them; each says why they weren't suggested.</p>
             {others.map((c) => row(c, 1))}
           </section>
         )}
@@ -140,7 +139,7 @@ function CandidateRow({ c, top, loading, onAssign }: { c: Candidate; top: boolea
         {c.why ? (
           <div className="text-warning-foreground text-xs">Not suggested: {c.why}</div>
         ) : (
-          <div className="text-muted-foreground text-xs">{c.reasons.filter((r) => !/ h that week$/.test(r)).slice(0, 3).join(" · ")}</div>
+          <div className="text-muted-foreground text-xs">{c.reasons.filter((r) => !/ h that week$/.test(r)).slice(0, 3).join(", ")}</div>
         )}
         <div className="text-muted-foreground text-xs tabular-nums">{weekHours(c)} h scheduled that week</div>
         <ShiftWarnings warnings={c.warnings.filter((w) => w.kind.startsWith("overtime"))} />

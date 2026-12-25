@@ -17,12 +17,6 @@ import { useChangeRequests, type Box } from "@/features/scribe-profiles/api";
 import { errorMessage } from "@/features/directory/shared";
 import { SnoozeButton, SnoozedNote, useSnoozedKeys } from "@/features/follow-up/snooze";
 
-const EMPTY: Record<Box, string> = {
-  inbox: "No profile changes waiting. When a Chief Scribe in another division asks to change one of your scribes, it shows up here.",
-  sent: "No profile changes sent. Open a scribe in another division, edit their details and send the change.",
-  all: "No profile changes yet. Edits other chiefs ask for, and the ones you send, show up here.",
-};
-
 export function ChangeRequestsPage() {
   const on = useFlag("scribe_profiles");
   const senior = useCan("edit_directory");
@@ -37,12 +31,11 @@ export function ChangeRequestsPage() {
   const rows = box === "inbox" ? (list.data ?? []).filter((r) => !isSnoozed(r.id)) : (list.data ?? []);
   const snoozedRows = box === "inbox" ? (list.data ?? []).filter((r) => isSnoozed(r.id)) : [];
 
-  if (!on) return <PageHeader title="Profile changes" description="Scribe profiles are turned off for your organization." />;
+  if (!on) return <PageHeader title="Profile changes" detail="Scribe profiles are turned off." />;
   return (
     <div className="space-y-4">
       <PageHeader
         title="Profile changes"
-        description="Approve or decline the edits other chiefs want to make to scribes in your divisions."
       />
       <Tabs value={box} onValueChange={(v) => setParams(v === "inbox" ? {} : { box: v }, { replace: true })}>
         <TabsList aria-label="Profile changes">
@@ -56,14 +49,12 @@ export function ChangeRequestsPage() {
           {list.isPending ? (
             <Skeleton className="h-28" />
           ) : list.isError ? (
-            <Card className="max-w-row py-0">
+            <Card className="py-0">
               <QueryError message={errorMessage(list.error)} onRetry={() => list.refetch()} />
             </Card>
           ) : rows.length === 0 && !snoozedRows.length ? (
-            <Card className="max-w-row py-0">
-              <EmptyState icon={GitPullRequestArrow} title={box === "inbox" ? "No profile changes waiting" : "No profile changes"}>
-                {EMPTY[box]}
-              </EmptyState>
+            <Card className="py-0">
+              <EmptyState icon={GitPullRequestArrow} title={box === "inbox" ? "No profile changes waiting" : "No profile changes"} />
             </Card>
           ) : (
             <>
@@ -71,14 +62,14 @@ export function ChangeRequestsPage() {
                 <div key={r.id} className="space-y-1">
                   <ChangeRequestCard request={r} />
                   {box === "inbox" && r.status === "pending" && (
-                    <div className="flex max-w-row justify-end">
+                    <div className="flex justify-end">
                       <SnoozeButton target={{ itemType: "scribe_change", itemId: r.id, title: `Profile change for ${r.scribeName}`, link: "/change-requests" }} />
                     </div>
                   )}
                 </div>
               ))}
               {snoozedRows.length > 0 && (
-                <details className="max-w-row">
+                <details>
                   <summary className="text-muted-foreground cursor-pointer text-sm">Snoozed ({snoozedRows.length})</summary>
                   <ul className="mt-2 divide-y rounded-card border" aria-label="Snoozed profile changes">
                     {snoozedRows.map((r) => (

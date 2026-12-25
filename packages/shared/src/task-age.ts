@@ -72,7 +72,7 @@ export type DeadlineLevel = 0 | 1 | 2;
 const dayDiff = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
 
 /**
- * The deadline chip: "Overdue 3 h", "Overdue 2 days", "Due today", "Due 3:00 PM · in 2 h",
+ * The deadline chip: "Overdue 3 h", "Overdue 2 days", "Due today", "Due 3:00 PM, in 2 h",
  * "Due tomorrow 9:00 AM", "Due Friday", "Due Dec 30". `today` is the org's date.
  */
 export function deadlineChip(dueDate: string, dueTime: string | null | undefined, now: Date, today: string, timeZone: string): { label: string; level: DeadlineLevel } {
@@ -88,7 +88,7 @@ export function deadlineChip(dueDate: string, dueTime: string | null | undefined
     return { label: `Overdue ${late}`, level: 2 };
   }
   const d = dayDiff(today, dueDate);
-  if (d === 0) return { label: dueTime ? `Due${time} · in ${durationLabel(left)}` : "Due today", level: 1 };
+  if (d === 0) return { label: dueTime ? `Due${time}, in ${durationLabel(left)}` : "Due today", level: 1 };
   if (d === 1) return { label: `Due tomorrow${time}`, level: dueTime && left < 24 * 3_600_000 ? 1 : 0 };
   const date = new Date(`${dueDate}T12:00:00Z`);
   const opts: Intl.DateTimeFormatOptions = d < 7 ? { weekday: "long", timeZone: "UTC" } : { month: "short", day: "numeric", timeZone: "UTC" };

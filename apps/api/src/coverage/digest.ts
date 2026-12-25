@@ -56,7 +56,7 @@ export async function sendDigest(env: Bindings, orgId: string, days: number, at 
   for (const p of people) {
     const list = forScribe.get(p.id);
     if (!list?.length || pickupBlock(p, today) || !p.personal) continue;
-    const lines = list.slice(0, 15).map((g) => `• ${formatShiftWhen(g)} · ${g.providerName} · ${g.siteName}${shiftPerks({ incentiveCents: g.incentiveCents })}`);
+    const lines = list.slice(0, 15).map((g) => `• ${formatShiftWhen(g)}, ${g.providerName}, ${g.siteName}${shiftPerks({ incentiveCents: g.incentiveCents })}`);
     const more = list.length > 15 ? `\n…and ${list.length - 15} more.` : "";
     const res = await deliver(env, {
       orgId,

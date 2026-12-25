@@ -63,7 +63,7 @@ export function RecentRecords({ onNavigate }: { onNavigate: () => void }) {
         Recent
       </h3>
       {list.length === 0 ? (
-        <p className="text-muted-foreground text-sm">Scribes, providers, shifts and clients you open show here.</p>
+        <p className="text-muted-foreground text-sm">Nothing opened yet.</p>
       ) : (
         <ul className="-mx-2 max-h-56 overflow-y-auto">
           {list.map((r) => {
@@ -118,10 +118,10 @@ export function PinnedRecordLink({ record, onNavigate, tip }: { record: RecordRe
   );
 }
 
-/** A shift as a Recent entry: "Mon, Dec 22, 8:00 AM · Dr. Lee", opening that day with the shift. */
+/** A shift as a Recent entry: "Mon, Dec 22, 8:00 AM, Dr. Lee", opening that day with the shift. */
 export function shiftRecord(s: { id: string; startsAt: string; providerName: string; siteName: string; siteTimezone: string }): Omit<RecordRef, "at"> {
   const day = dateIn(s.startsAt, s.siteTimezone);
-  return { kind: "shift", id: s.id, title: `${formatDate(day)}, ${formatTime(s.startsAt, s.siteTimezone)} · ${s.providerName}`, to: `/?view=day&date=${day}&shift=${s.id}` };
+  return { kind: "shift", id: s.id, title: `${formatDate(day)}, ${formatTime(s.startsAt, s.siteTimezone)}, ${s.providerName}`, to: `/?view=day&date=${day}&shift=${s.id}` };
 }
 
 /** The YYYY-MM-DD a moment falls on in a time zone. */

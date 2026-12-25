@@ -21,7 +21,7 @@ import {
 } from "@scribe-ops/shared";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -31,6 +31,7 @@ import { formatDay, todayLocal } from "@/features/calendar/lib";
 import { get } from "@/lib/api";
 import { liveKey } from "@/lib/live";
 import { cn } from "@/lib/utils";
+import { urlParam, useSyncUrl, useUrlState } from "@/lib/url-state";
 
 const fmt = (key: string, v: number | null) => (v === null ? "–" : key.endsWith("Pct") ? `${v}%` : String(v));
 const monthLabel = (ym: string) => new Date(`${ym}-01T00:00:00Z`).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
@@ -55,7 +56,7 @@ function Lines({ lines }: { lines: OpenProviderLine[] }) {
         <li key={l.providerId}>
           <span className="font-medium">{l.name}</span>{" "}
           <span className="text-muted-foreground">
-            {l.dates.length} · {l.dates.map((d) => formatDay(d)).join(", ")}
+            {l.dates.length}, {l.dates.map((d) => formatDay(d)).join(", ")}
           </span>
         </li>
       ))}
@@ -166,9 +167,10 @@ function MonthlyTable({ r }: { r: MonthlyReview }) {
 }
 
 export function DivisionReview() {
-  const [period, setPeriod] = useState<"weekly" | "monthly">("weekly");
-  const [week, setWeek] = useState(() => mondayOfIso(todayLocal()));
-  const [month, setMonth] = useState(() => todayLocal().slice(0, 7));
+  const [period, setPeriod] = useUrlState<"weekly" | "monthly">("period", "weekly", ["weekly", "monthly"]);
+  const [week, setWeek] = useState(() => urlParam("week") ?? mondayOfIso(todayLocal()));
+  const [month, setMonth] = useState(() => urlParam("month") ?? todayLocal().slice(0, 7));
+  useSyncUrl(period === "weekly" ? { week, month: undefined } : { month, week: undefined });
   const weekly = useQuery({
     queryKey: liveKey("shift", "division-review", "weekly", week),
     queryFn: () => get<WeeklyReview>(`/api/talent/review/weekly?week=${week}`),
@@ -188,11 +190,6 @@ export function DivisionReview() {
         <div className="flex flex-wrap items-start justify-between gap-stack">
           <div className="space-y-1">
             <CardTitle>Division review</CardTitle>
-            <CardDescription>
-              {period === "weekly"
-                ? "Staffing for the week: expected, worked and open shifts, trained scribes and hires needed."
-                : "The monthly numbers: shifts, coverage, staff, leavers and quality assurance audit (QAA) evals."}
-            </CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-stack">
             <div role="group" aria-label="Period" className="bg-muted inline-flex rounded-control p-0.5">
@@ -237,7 +234,7 @@ export function DivisionReview() {
       <CardContent className="px-0 pb-2">
         {q.isPending && <Skeleton className="m-5 h-40" />}
         {q.isError && <QueryError message="Couldn't load the division review." onRetry={() => q.refetch()} />}
-        {q.data && q.data.columns.length === 0 && <EmptyState title="No divisions yet">Add divisions in Settings, under Team, to see their numbers here.</EmptyState>}
+        {q.data && q.data.columns.length === 0 && <EmptyState title="No divisions yet" />}
         {period === "weekly" && weekly.data && weekly.data.columns.length > 0 && <WeeklyTable r={weekly.data} />}
         {period === "monthly" && monthly.data && monthly.data.columns.length > 0 && <MonthlyTable r={monthly.data} />}
         {q.data && (

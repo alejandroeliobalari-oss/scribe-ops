@@ -178,7 +178,6 @@ function Probation({ scribeId, on, reason, reviewOn }: { scribeId: string; on: b
           }
         />
         <Label htmlFor={`prob-${scribeId}`}>On probation</Label>
-        <span className="text-muted-foreground text-xs">Can't pick up shifts in the portal.</span>
       </div>
       {on && (
         <div className="space-y-2">
@@ -218,7 +217,7 @@ function Requirements({
     <section className="space-y-2">
       <div className="text-sm font-medium">Credentials</div>
       <p className="text-muted-foreground text-xs">Dates and documents only. Never results or health details.</p>
-      <div className="divide-y rounded-control border">
+      <div className="divide-y">
         {rows.map((r) => (
           <div key={r.typeId} className="flex flex-wrap items-center gap-stack px-3 py-2">
             <div className="min-w-32 flex-1 text-sm">{r.name}</div>
@@ -273,7 +272,7 @@ function Notes({ scribeId, notes }: { scribeId: string; notes: { id: string; bod
             <div className="whitespace-pre-wrap">{n.body}</div>
             <div className="text-muted-foreground mt-1 flex items-center justify-between text-xs">
               <span>
-                {n.authorName} · {formatDay(n.createdAt.slice(0, 10))}
+                {n.authorName}, {formatDay(n.createdAt.slice(0, 10))}
               </span>
               {(n.authorName === me.name || me.role === "senior_chief" || me.role === "account_manager") && (
                 <Button size="icon" variant="ghost" className="size-6" aria-label="Delete note" onClick={() => remove.mutate(n.id)}>

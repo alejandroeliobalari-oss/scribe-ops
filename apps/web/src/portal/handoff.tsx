@@ -95,7 +95,7 @@ export function ProviderTips({ providerId, providerName }: { providerId: string 
       <div className="flex items-center gap-inner text-xs font-medium">
         <Lightbulb className="size-3.5 text-warning" aria-hidden /> Tips from other scribes
       </div>
-      {q.data.length === 0 && !editing && <p className="text-muted-foreground text-xs">No tips yet. After your shift, leave one for the next scribe.</p>}
+      {q.data.length === 0 && !editing && <p className="text-muted-foreground text-xs">No tips yet.</p>}
       {q.data.length > 0 && <TipList notes={q.data} />}
       {editing ? (
         <TipEditor providerId={providerId} providerName={providerName} mine={mine} onDone={() => setEditing(false)} />

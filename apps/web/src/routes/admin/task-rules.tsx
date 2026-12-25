@@ -4,7 +4,7 @@
  * or a Roster event, and adds a task for you. Nobody else sees your rules.
  */
 import { useState } from "react";
-import { ArrowDown, ArrowUp, ChevronDown, FlaskConical, Pencil, Plus, Sparkles, Trash2, X, Zap } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, FlaskConical, Pencil, Plus, Trash2, X, Zap } from "lucide-react";
 import { Link } from "react-router";
 import {
   EMAIL_FROM,
@@ -30,10 +30,10 @@ import { useConfirm } from "@/components/confirm";
 import { useToast } from "@/components/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Combobox } from "@/components/ui/combobox";
-import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -148,7 +148,7 @@ function MultiPick({ label, hint, all, value, onChange, noun }: { label: string;
             <ul className="flex flex-wrap gap-2" aria-label={`Chosen ${noun}s`}>
               {value.map((id) => (
                 <li key={id}>
-                  <Badge variant="secondary" className="gap-1 pr-1">
+                  <Badge variant="chip" className="gap-1 pr-1">
                     {byId.get(id) ?? id}
                     <button type="button" className="rounded-full p-0.5 hover:bg-black/10" aria-label={`Remove ${byId.get(id) ?? id}`} onClick={() => onChange(value.filter((x) => x !== id))}>
                       <X className="size-3" />
@@ -234,7 +234,6 @@ function RuleEditor({ open, onClose, id, initial, options }: { open: boolean; on
       >
         <DialogHeader>
           <DialogTitle id="rule-editor-title">{id ? "Edit rule" : "New rule"}</DialogTitle>
-          <DialogDescription>When this happens, Roster adds a task for you.</DialogDescription>
         </DialogHeader>
         <DialogBody>
           {!id && draft.saved && <DraftRestore what="rule" onRestore={() => setD(draft.restore())} onDiscard={draft.discard} />}
@@ -262,7 +261,6 @@ function RuleEditor({ open, onClose, id, initial, options }: { open: boolean; on
           {email ? (
             <fieldset className="grid gap-4">
               <legend className="text-title-card mb-2 font-semibold">{chat ? "Which messages" : "Which emails"}</legend>
-              {chat && <p className="text-muted-foreground text-sm">Direct messages to you, and chat messages that @mention you.</p>}
               <Field label="From">
                 <NativeSelect className="w-full" value={d.from} onChange={(e) => set("from", e.target.value as EmailFrom)}>
                   {(chat ? CHAT_FROM : EMAIL_FROM).map((f) => (
@@ -303,7 +301,7 @@ function RuleEditor({ open, onClose, id, initial, options }: { open: boolean; on
               <div className="grid gap-inner rounded-control border p-3">
                 <label className="flex items-center gap-2 text-sm font-medium">
                   <Checkbox checked={d.useAi} onChange={(e) => set("useAi", e.target.checked)} />
-                  <Sparkles className="size-4" aria-hidden /> Let AI decide
+                  Let AI decide
                 </label>
                 {d.useAi && (
                   <Field label={chat ? "Which messages, in your words" : "Which emails, in your words"} hint={`After the checks above, AI reads the ${chat ? "message" : "email"}, decides if it fits, and writes the task's title, details and due date. Patient details are hidden from it, and the ${chat ? "message" : "email"} isn't kept.`}>
@@ -409,7 +407,7 @@ function RuleActivity({ id }: { id: string }) {
   const act = useRuleActivity(id, true);
   if (act.isPending) return <Skeleton className="h-5" />;
   if (act.isError) return <p className="text-destructive text-xs">Couldn't load what this rule did.</p>;
-  if (!act.data.length) return <p className="text-muted-foreground text-xs">Nothing yet. Emails that don't match aren't listed.</p>;
+  if (!act.data.length) return <p className="text-muted-foreground text-xs">Nothing yet.</p>;
   return (
     <ul className="grid gap-1 text-xs" aria-label="Recent activity">
       {act.data.map((a, i) => (
@@ -499,13 +497,12 @@ function AiWatchCard() {
     <Card>
       <CardContent className="grid gap-stack">
         <div className="flex items-start gap-stack">
-          <Sparkles className="text-primary mt-0.5 size-5 shrink-0" aria-hidden />
           <div className="min-w-0 flex-1">
             <p id="ai-watch-label" className="text-sm font-medium">
               AI watches my inbox and chat
             </p>
             <p className="text-muted-foreground text-sm">
-              AI reads new email from scribes, providers and leadership, plus chat messages sent to you or that @mention you. Anything that needs you becomes a task marked AI, for you to keep or dismiss. Email from leadership always becomes a task, and general announcements become FYI tasks with no due date. Your own rules go first. Patient details are hidden from AI, and messages aren't kept. Up to {perDay} emails and {perDay} chats a day for the whole team.
+              AI reads new email from scribes, providers and leadership, plus chat messages sent to you or that @mention you. Anything that needs you becomes a task marked AI, for you to keep or dismiss. Patient details are hidden from AI, and messages aren't kept. Up to {perDay} emails and {perDay} chats a day for the whole team.
             </p>
           </div>
           <Switch
@@ -568,10 +565,9 @@ export function TaskRulesPage() {
   const edit = (id: string | null, r?: TaskRuleInput) => setEditing((e) => ({ id, draft: toDraft(r), n: (e?.n ?? 0) + 1 }));
 
   return (
-    <div className="max-w-row space-y-4">
+    <div className="space-y-4">
       <PageHeader
         title="Task rules"
-        description="Add tasks for yourself when an email, a chat message to you or an event comes in."
         actions={
           <Button onClick={() => edit(null)}>
             <Plus /> New rule
@@ -585,9 +581,7 @@ export function TaskRulesPage() {
           {rules.isPending && <Skeleton className="m-4 h-6" />}
           {rules.isError && <QueryError message="Couldn't load your rules." onRetry={() => rules.refetch()} />}
           {rules.data?.length === 0 && (
-            <EmptyState icon={Zap} title="No rules yet">
-              Start from an example below, or make a new rule.
-            </EmptyState>
+            <EmptyState icon={Zap} title="No rules yet" />
           )}
           {!!rules.data?.length && (
             <>
@@ -596,7 +590,7 @@ export function TaskRulesPage() {
                   <RuleRow key={r.id} r={r} onEdit={() => edit(r.id, r)} onMove={(by) => move(i, by)} first={i === 0} last={i === rules.data.length - 1} />
                 ))}
               </ul>
-              {rules.data.length > 1 && <div className="text-muted-foreground border-t px-4 py-row text-xs">Rules run top to bottom. When one email matches several, only the first adds a task.</div>}
+              {rules.data.length > 1 && <div className="text-muted-foreground border-t px-4 py-row text-xs">Rules run top to bottom. The first match adds the task.</div>}
             </>
           )}
         </CardContent>
@@ -604,12 +598,11 @@ export function TaskRulesPage() {
       <Card>
         <CardHeader>
           <CardTitle>Start from an example</CardTitle>
-          <CardDescription>Opens the rule so you can change it before you save.</CardDescription>
         </CardHeader>
         <CardContent>
-          <ul className="grid gap-stack sm:grid-cols-2" aria-label="Examples">
+          <ul className="divide-y" aria-label="Examples">
             {TASK_RULE_STARTERS.map((s) => (
-              <li key={s.id} className="flex items-center gap-stack rounded-control border px-3 py-row">
+              <li key={s.id} className="flex items-center gap-stack py-row">
                 <p className="min-w-0 flex-1 text-sm font-medium">{s.title}</p>
                 <Button size="sm" variant="outline" aria-label={`Use example: ${s.title}`} onClick={() => edit(null, s.input)}>
                   Use

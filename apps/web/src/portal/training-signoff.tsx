@@ -5,7 +5,6 @@
  */
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ClipboardCheck } from "lucide-react";
 import type { SignoffView } from "@scribe-ops/shared";
 import { NoPatientInfo } from "@/components/no-patient-info";
 import { useToast } from "@/components/toast";
@@ -36,7 +35,7 @@ function SignoffItem({ s }: { s: SignoffView }) {
         <span className="font-medium">{s.traineeName}</span>
         <span className="text-muted-foreground">
           {" "}
-          · {fmtDay(locale, day)} {fmtTime(locale, s.startsAt, s.timezone)} · {s.providerName}
+         , {fmtDay(locale, day)} {fmtTime(locale, s.startsAt, s.timezone)}, {s.providerName}
         </span>
       </div>
       <form
@@ -82,9 +81,8 @@ export function TrainingSignoffSection() {
     <section id="training" className="scroll-mt-16 space-y-2">
       <div>
         <h2 className="flex items-center gap-inner text-title-card font-semibold">
-          <ClipboardCheck className="size-4" aria-hidden /> {t("Training sign-offs")}
+          {t("Training sign-offs")}
         </h2>
-        <p className="text-muted-foreground text-xs">{t("After each training shift you lead, tick what your trainee did on their own. It helps set their solo date.")}</p>
       </div>
       <Card className="py-0">
         <CardContent className="px-4">
@@ -102,7 +100,7 @@ export function TrainingSignoffSection() {
               {q.data.signed.map((s) => (
                 <li key={s.shiftId} className="flex items-center justify-between gap-stack py-row">
                   <span>
-                    {s.traineeName} · {fmtDay(locale, new Date(s.startsAt).toLocaleDateString("en-CA", { timeZone: s.timezone }))}
+                    {s.traineeName}, {fmtDay(locale, new Date(s.startsAt).toLocaleDateString("en-CA", { timeZone: s.timezone }))}
                   </span>
                   <Badge variant="success">{t("{n} of {total}", { n: s.items.filter((i) => i.checked).length, total: s.items.length })}</Badge>
                 </li>

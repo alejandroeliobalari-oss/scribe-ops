@@ -99,7 +99,7 @@ const list = (refs: ShiftRef[]) => (refs.length ? refs.map((s) => `- ${s.id}: ${
 export function buildPrompt(text: string, ctx: WhatsAppContext): { system: string; user: string } {
   const from = ctx.fromScribeId ? ctx.scribes.find((s) => s.id === ctx.fromScribeId)?.name : undefined;
   const nameOf = new Map(ctx.scribes.map((s) => [s.id, s.name]));
-  const assigned = ctx.assignedShifts.map((s) => ({ id: s.id, label: `${s.label} · scribe ${nameOf.get(s.scribeId) ?? "unknown"}` }));
+  const assigned = ctx.assignedShifts.map((s) => ({ id: s.id, label: `${s.label}, scribe ${nameOf.get(s.scribeId) ?? "unknown"}` }));
   const system = `You help the Admin of a team of medical scribes. The Admin shares WhatsApp messages from scribes. Find every request about a shift and return JSON.
 Kinds:
 - pick_up: someone wants to work an extra or open shift.

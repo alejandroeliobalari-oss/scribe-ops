@@ -9,7 +9,7 @@
 import { useState } from "react";
 import { Missing } from "@/components/ui/text";
 import { Link } from "react-router";
-import { BellRing, Check, ContactRound, ListChecks } from "lucide-react";
+import { BellRing, Check } from "lucide-react";
 import type { FirstWeekItemView } from "@scribe-ops/shared";
 import { useToast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,6 @@ import { formatDate } from "@/features/directory/shared";
 import { enablePush } from "@/features/notifications/push";
 import { onboardingError, useConfirmDetails, useMyDetails, useMyFirstWeek, useTickFirstWeek } from "@/features/onboarding/api";
 
-const SMALL: Record<number, string> = { 1: "One", 2: "Two", 3: "Three", 4: "Four", 5: "Five", 6: "Six", 7: "Seven", 8: "Eight", 9: "Nine", 10: "Ten" };
 
 export function PortalOnboardingCards() {
   const week = useMyFirstWeek();
@@ -49,11 +48,9 @@ function FirstWeekCard() {
     <Card data-testid="first-week" aria-labelledby="first-week-title">
       <CardHeader>
         <CardTitle id="first-week-title" className="flex items-center gap-stack">
-          <ListChecks className="size-4" aria-hidden /> Your first week
+          Your first week
         </CardTitle>
-        <CardDescription>
-          {w.worker.done} of {w.worker.total} done. {SMALL[w.worker.total] ?? `${w.worker.total}`} small things to get set up.
-        </CardDescription>
+        <CardDescription>{w.worker.done} of {w.worker.total} done</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         <Progress value={w.worker.total ? (w.worker.done / w.worker.total) * 100 : 100} aria-label={`${w.worker.done} of ${w.worker.total} done`} />
@@ -71,7 +68,6 @@ function FirstWeekCard() {
                 <p className={i.done ? "text-muted-foreground text-sm line-through" : "text-sm font-medium"}>{i.label}</p>
                 {!i.done && i.hint && <p className="text-muted-foreground text-sm">{i.hint}</p>}
                 {!i.done && i.dueOn && <p className={i.overdue ? "text-warning-foreground text-xs" : "text-muted-foreground text-xs"}>{i.overdue ? "Overdue: was due" : "Due"} {formatDate(i.dueOn)}</p>}
-                {i.auto && <p className="text-muted-foreground text-xs">Roster ticked this for you.</p>}
               </div>
               {!i.done && i.kind === "automatic" && i.key === "push" && (
                 <Button size="sm" variant="outline" loading={busy} onClick={() => void turnOnPush(i)}>
@@ -117,9 +113,8 @@ function ConfirmDetailsCard() {
     <Card data-testid="confirm-details" aria-labelledby="confirm-details-title">
       <CardHeader>
         <CardTitle id="confirm-details-title" className="flex items-center gap-stack">
-          <ContactRound className="size-4" aria-hidden /> Are these still right?
+          Are these still right?
         </CardTitle>
-        <CardDescription>Your chief uses these to reach you, or someone close to you in an emergency.</CardDescription>
       </CardHeader>
       <CardContent>
         {editing ? (

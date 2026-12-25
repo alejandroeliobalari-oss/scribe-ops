@@ -90,7 +90,7 @@ export const clientPortalRoutes = new Hono<AppEnv>()
     const userId = taken?.id ?? newId("usr");
     if (taken) await d.update(users).set({ name: input.name, clientId: client.id, removedAt: null }).where(eq(users.id, userId));
     else await d.insert(users).values({ id: userId, orgId: me.orgId, email: input.email, name: input.name, role: "client", clientId: client.id, googleSub: null });
-    setActivity(c, { entityType: "settings", entityId: userId, summary: `Gave ${input.name} a client login for ${client.name}`, subject: `${input.name} · Client` });
+    setActivity(c, { entityType: "settings", entityId: userId, summary: `Gave ${input.name} a client login for ${client.name}`, subject: `${input.name}, Client` });
     c.executionCtx.waitUntil(emitLive(c.env, me.orgId, { entity: "team", id: userId, op: "create" }));
     return c.json((await loginViews(d, me.orgId, client.id)).find((l) => l.userId === userId), 201);
   })

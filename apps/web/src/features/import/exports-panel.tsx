@@ -3,21 +3,24 @@ import { useState } from "react";
 import { Archive } from "lucide-react";
 import { addDays, type ExportDataset } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useConfirm } from "@/components/confirm";
 import { ExportButton } from "@/features/export/export-button";
 import { todayLocal } from "@/features/directory/shared";
 import { downloadCustomerData, exportErrorMessage } from "@/lib/export";
+import { InfoTip } from "@/components/ui/info-tip";
 import { useCan } from "@/lib/auth";
 
 function Row({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-stack py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-end sm:justify-between">
       <div className="space-y-1">
-        <p className="text-sm font-medium">{title}</p>
-        <p className="text-sm">{description}</p>
+        <p className="flex items-center gap-1 text-sm font-medium">
+          {title}
+          <InfoTip>{description}</InfoTip>
+        </p>
       </div>
       <div className="flex flex-wrap items-end gap-stack">{children}</div>
     </div>
@@ -81,7 +84,6 @@ export function ExportsPanel() {
       <Card>
         <CardHeader>
           <CardTitle>Exports</CardTitle>
-          <CardDescription>Download as CSV for Excel, or open as a new Google Sheet. List pages (Scribes, Providers, Sites, Metrics) have an Export button too.</CardDescription>
         </CardHeader>
         <CardContent className="divide-y">
           <Row title="Shifts" description="Every shift in the dates you pick, with site, provider, scribe and hours.">
@@ -111,8 +113,7 @@ export function ExportsPanel() {
       {settings && (
         <Card>
           <CardHeader>
-            <CardTitle>Full data export</CardTitle>
-            <CardDescription>Everything your organization has in Roster, one CSV per table in a zip. For audits, or for a customer who is leaving.</CardDescription>
+            <CardTitle info="Everything your organization has in Roster, one CSV per table in a zip. For audits, or for a customer who is leaving.">Full data export</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
             <Button variant="outline" onClick={downloadAll} disabled={zipBusy} aria-busy={zipBusy}>

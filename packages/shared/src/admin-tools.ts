@@ -13,7 +13,7 @@ export interface SearchHit {
   kind: SearchKind;
   id: string;
   title: string;
-  /** Second line, e.g. an email or "Mon Dec 18 · North". */
+  /** Second line, e.g. an email or "Mon Dec 18, North". */
   detail: string | null;
   /** Where to go in the admin app. */
   href: string;

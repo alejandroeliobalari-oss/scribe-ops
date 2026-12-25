@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { DEFAULT_TUNABLES, TUNABLE_CARDS, TUNABLE_FIELDS, tunableProblems, type TunableField, type Tunables } from "@scribe-ops/shared";
 import { useToast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, NumberField } from "@/components/ui/field";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { DefaultNote, HourSelect, hourLabel } from "@/features/settings/kit";
@@ -54,8 +54,7 @@ export function TunableCard({ card }: { card: string }) {
   return (
     <Card id={`settings-${card}`}>
       <CardHeader>
-        <CardTitle>{meta.title}</CardTitle>
-        <CardDescription>{meta.description}</CardDescription>
+        <CardTitle info={meta.description}>{meta.title}</CardTitle>
       </CardHeader>
       <CardContent>
         <form
@@ -70,14 +69,9 @@ export function TunableCard({ card }: { card: string }) {
             {fields.map((f) => {
               const def = (DEFAULT_TUNABLES as Values)[f.key]!;
               const set = (x: number | string) => setV((o) => ({ ...o, [f.key]: x }));
-              const note = (
-                <>
-                  {f.hint && <span className="block">{f.hint}</span>}
-                  <DefaultNote value={v[f.key]} def={def} format={(x) => show(f, x as number | string)} onReset={() => set(def)} />
-                </>
-              );
+              const note = v[f.key] !== def && <DefaultNote value={v[f.key]} def={def} format={(x) => show(f, x as number | string)} onReset={() => set(def)} />;
               return (
-                <Field key={f.key} id={id(f.key)} label={f.kind === "hour" ? `${f.label} (${orgZoneShort()})` : f.label} hint={note}>
+                <Field key={f.key} id={id(f.key)} label={f.kind === "hour" ? `${f.label} (${orgZoneShort()})` : f.label} hint={f.hint} note={note}>
                   {f.kind === "hour" ? (
                     <HourSelect id={id(f.key)} value={Number(v[f.key])} onValueChange={set} />
                   ) : f.kind === "choice" ? (

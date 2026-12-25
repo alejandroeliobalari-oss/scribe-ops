@@ -65,7 +65,6 @@ function AskSection() {
           <h2 id="asks-title" className="text-lg font-semibold">
             Ask for coverage
           </h2>
-          <p className="text-muted-foreground text-sm">A scribe for a new provider, or for an extra clinic day. Your account manager gets it straight away.</p>
         </div>
         {!adding && (
           <Button onClick={() => setAdding(true)}>
@@ -80,9 +79,7 @@ function AskSection() {
         <QueryError className="rounded-card border" message="Couldn't load your requests." onRetry={() => asks.refetch()} />
       ) : asks.data.length === 0 ? (
         !adding && (
-          <EmptyState icon={UserPlus} title="No requests yet">
-            Ask here when a new provider joins or a provider adds a clinic day.
-          </EmptyState>
+          <EmptyState icon={UserPlus} title="No requests yet" />
         )
       ) : (
         <ul className="space-y-2" aria-label="Your requests">
@@ -99,9 +96,9 @@ function AskSection() {
                   <p className="text-muted-foreground">
                     From {formatDate(a.fromDate)}
                     {a.toDate && a.toDate !== a.fromDate ? ` to ${formatDate(a.toDate)}` : ""}
-                    {a.site ? ` at ${a.site}` : ""} · asked {formatDate(a.askedOn)}
+                    {a.site ? ` at ${a.site}` : ""}, asked {formatDate(a.askedOn)}
                     {a.askedBy ? ` by ${a.askedBy}` : ""}
-                    {a.pipelineStage && a.status === "in_progress" ? ` · ${a.pipelineStage.toLowerCase()}` : ""}
+                    {a.pipelineStage && a.status === "in_progress" ? `, ${a.pipelineStage.toLowerCase()}` : ""}
                   </p>
                   {a.statusNote && <p className="bg-muted rounded-control p-2">{a.statusNote}</p>}
                 </CardContent>
@@ -196,7 +193,7 @@ function AskForm({ onDone }: { onDone: () => void }) {
           <Field label={kind === "new_provider" ? "Starting" : "Clinic day"}>
             <DateField value={fromDate} onValueChange={setFromDate} min={todayLocal()} />
           </Field>
-          <Field label={kind === "new_provider" ? "Until" : "Last day"} optional hint={kind === "extra_day" ? "For more than one day in a row." : undefined}>
+          <Field label={kind === "new_provider" ? "Until" : "Last day"} optional>
             <DateField value={toDate} onValueChange={setToDate} min={fromDate || todayLocal()} />
           </Field>
           {(picks.data?.sites.length ?? 0) > 0 && (
@@ -213,7 +210,7 @@ function AskForm({ onDone }: { onDone: () => void }) {
           )}
           <div className="space-y-2 sm:col-span-2">
             <NoPatientInfo value={notes} />
-            <Field label="Notes" optional hint="Clinic hours, language, anything that helps us find the right scribe.">
+            <Field label="Notes" optional>
               <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} maxLength={1000} />
             </Field>
           </div>
@@ -243,7 +240,6 @@ function ConcernSection() {
           <h2 id="concerns-title" className="text-lg font-semibold">
             Concerns
           </h2>
-          <p className="text-muted-foreground text-sm">Tell us when something isn't right. Your account manager owns it until it's resolved.</p>
         </div>
         {!adding && (
           <Button variant="outline" onClick={() => setAdding(true)}>

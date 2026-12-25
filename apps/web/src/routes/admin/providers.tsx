@@ -32,7 +32,7 @@ import { liveKey } from "@/lib/live";
 import { PreferenceSummaryPanel } from "@/features/leadership/preference-summary";
 import { DocumentList, DocumentUpload } from "@/features/directory/documents";
 import { Field, SearchInput, SiteChecklist, errorMessage, useSites } from "@/features/directory/shared";
-import { EmptyState, QueryError } from "@/components/empty-state";
+import { EmptyState } from "@/components/empty-state";
 import { SetupLink } from "@/features/setup/setup-link";
 import { useConfirm } from "@/components/confirm";
 import { useToast } from "@/components/toast";
@@ -46,6 +46,7 @@ import { SuggestChangeButton } from "@/features/team/change-request";
 import { useDivisions } from "@/features/team/team-settings";
 import { Peek } from "@/features/ease/peek-card";
 import { useWords } from "@/lib/words";
+import { useSyncUrl } from "@/lib/url-state";
 
 type Selection = { mode: "new" } | { mode: "edit"; id: string } | null;
 
@@ -64,7 +65,8 @@ export function ProvidersPage() {
   const toast = useToast();
   const [params] = useSearchParams();
   const [q, setQ] = useState("");
-  const [filters, setFilters] = useState<ProviderFilters>(() => ({ ...NO_FILTERS, site: params.get("site") ?? "", division: params.get("division") ?? "" }));
+  const [filters, setFilters] = useState<ProviderFilters>(() => ({ ...NO_FILTERS, site: params.get("site") ?? "", division: params.get("division") ?? "", quick: (params.get("quick")?.split(",") ?? []) as ProviderQuick[] }));
+  useSyncUrl({ division: filters.division, site: filters.site, quick: filters.quick.join(",") });
   const [draft, setDraft] = useState<ProviderFilters>(filters);
   const [selection, setSelection] = useState<Selection>(null);
   useUrlSelection((id) => setSelection({ mode: "edit", id }));
@@ -129,7 +131,7 @@ export function ProvidersPage() {
               {notInSheet.data?.has(p.id) && <NotInSheetBadge />}
             </span>
             <span className="text-muted-foreground text-xs">
-              {[p.specialty, p.language && `Needs ${p.language}`, p.divisionId ? divisionName.get(p.divisionId) : divisions.data?.length ? "No division" : null].filter(Boolean).join(" · ")}
+              {[p.specialty, p.language && `Needs ${p.language}`, p.divisionId ? divisionName.get(p.divisionId) : divisions.data?.length ? "No division" : null].filter(Boolean).join(", ")}
             </span>
           </span>
         </span>
@@ -199,11 +201,6 @@ export function ProvidersPage() {
     <div className="space-y-4">
       <PageHeader
         title={w.Providers}
-        description={
-          canEdit
-            ? `Keep each clinician's details, ${w.workers} and preference documents up to date.`
-            : `Find clinicians at your ${w.places} and their preference documents. If something changes, open the ${w.provider} and suggest a change.`
-        }
         actions={
           <div className="flex flex-wrap gap-stack">
             <ExportColumnsButton
@@ -261,13 +258,14 @@ export function ProvidersPage() {
               </NativeSelect>
             </KitField>
           </FilterSheet>
-          {providers.data && (
+          {providers.data && rows.length < providers.data.length && (
             <span className="text-muted-foreground ml-auto text-xs tabular-nums" aria-live="polite">
               {rows.length} of {providers.data.length} providers
             </span>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Quick filters">
+        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="contents" role="group" aria-label="Quick filters">
           <FilterChip on={filters.quick.includes("language")} onToggle={() => setFilters((f) => ({ ...f, quick: f.quick.includes("language") ? f.quick.filter((x) => x !== "language") : [...f.quick, "language"] }))}>
             Needs a language
           </FilterChip>
@@ -280,6 +278,7 @@ export function ProvidersPage() {
           onSave={(name) => (saved.save(name, filters), toast(`View “${name}” saved on this device.`))}
           onRemove={saved.remove}
         />
+        </div>
       </div>
 
       <SplitPane id="providers" side={editor} sideLabel="Provider editor" showSide={isWide && !!editor} stackBelow={0} maxShare={0.5}>
@@ -295,9 +294,7 @@ export function ProvidersPage() {
                 q || anyFilter ? (
                   <EmptyState title="No providers match" action={<Button variant="outline" onClick={() => (setQ(""), setFilters(NO_FILTERS))}>Clear search and filters</Button>} />
                 ) : (
-                  <EmptyState icon={Stethoscope} title="No providers yet" action={<SetupLink step="people" />}>
-                    Add your first provider, or connect a Google Sheet that lists them.
-                  </EmptyState>
+                  <EmptyState icon={Stethoscope} title="No providers yet" action={<SetupLink step="people" />} />
                 )
               }
               onRowClick={(p) => setSelection({ mode: "edit", id: p.id })}
@@ -310,7 +307,7 @@ export function ProvidersPage() {
                 line: (p) =>
                   [p.specialty, p.divisionId ? divisionName.get(p.divisionId) : null, regulars.get(p.id)?.regular ? `Regular: ${regulars.get(p.id)!.regular}` : "No regular scribe"]
                     .filter(Boolean)
-                    .join(" · "),
+                    .join(", "),
               }}
               columns={columns}
             />
@@ -447,7 +444,6 @@ function ProviderForm({ provider, variant, onDone }: { provider?: DirectoryProvi
                 <option value="male">Prefers a male scribe</option>
               </NativeSelect>
             </Field>
-            <p className="text-muted-foreground col-span-2 -mt-1 text-xs">Shown to scribes on every shift with this provider. Information only: it never stops anyone from picking up.</p>
           </div>
           <div className="grid grid-cols-2 gap-stack">
             <Field label="Email" htmlFor="p-email" className="col-span-2">
@@ -480,7 +476,6 @@ function ProviderForm({ provider, variant, onDone }: { provider?: DirectoryProvi
                 <option key={d.id} value={d.id}>{d.name}</option>
               ))}
             </NativeSelect>
-            <p id="p-division-hint" className="text-muted-foreground text-xs">That division's Chief Scribes run this provider's shifts at every location.</p>
           </Field>
           <Field label="Locations they work at">
             <SiteChecklist sites={sites.data ?? []} value={form.siteIds} onChange={(v) => set("siteIds", v)} disabled={!canEdit} />

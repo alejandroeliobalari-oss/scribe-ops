@@ -19,7 +19,7 @@ export function HealthPage() {
   const trouble = [missed && `${many(missed, "job")} missed a run`, failed && `${many(failed, "job")} failed last time`, near && `${many(near, "daily limit")} at 80% or more`].filter(Boolean);
   return (
     <div className="space-y-6">
-      <PageHeader title="Health" description="Scheduled jobs, Cloudflare's daily limits and errors, for every company together. Staff get a notification when a job stops or a limit is close." />
+      <PageHeader title="Health" />
       {q.isPending ? (
         <SkeletonRows />
       ) : !v ? (
@@ -39,16 +39,16 @@ export function HealthPage() {
           )}
           <div className="grid items-start gap-6 lg:grid-cols-2">
             <section className="min-w-0 space-y-3">
-              <SectionHeader title="Recent errors" description="A company's own errors carry its name." />
+              <SectionHeader title="Recent errors" />
               <ErrorList errors={v.errors} empty="No errors recorded." />
             </section>
             <section className="min-w-0 space-y-3">
-              <SectionHeader title="Limits today" description="Cloudflare's daily caps for the whole site. They reset at midnight UTC." />
-              <LimitsList usage={v.usage} />
+              <SectionHeader title="Limits today" info="Cloudflare's daily caps for the whole site. They reset at midnight UTC." />
+              <LimitsList usage={v.usage} setup />
             </section>
           </div>
           <section className="space-y-3">
-            <SectionHeader title="Jobs" description="When each scheduled job last ran." />
+            <SectionHeader title="Jobs" />
             {v.jobs.length ? <JobsList jobs={v.jobs} /> : <p className="text-muted-foreground text-sm">Jobs show here after their first run.</p>}
           </section>
         </>
@@ -61,7 +61,7 @@ export function StaffLogPage() {
   const q = useStaffLog();
   return (
     <div className="space-y-6">
-      <PageHeader title="Staff log" description="What Roster staff did in this console, newest first. The company sees its own entries in its activity log." />
+      <PageHeader title="Staff log" />
       {q.isPending ? <SkeletonRows /> : q.isError ? <QueryError message="Couldn't load the log." onRetry={() => q.refetch()} /> : <LogList entries={q.data} empty="Nothing yet." withCompany />}
     </div>
   );

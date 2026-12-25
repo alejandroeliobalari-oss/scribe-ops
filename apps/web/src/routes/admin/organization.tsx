@@ -7,13 +7,12 @@
 import { useMemo } from "react";
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Building2, ChevronRight, Hospital, Layers, MapPin, Network, Stethoscope, Users } from "lucide-react";
+import { ChevronRight, Network } from "lucide-react";
 import type { ClientsPage as ClientsPageData, DirectoryProvider, DirectoryScribe, DivisionView, Site } from "@scribe-ops/shared";
 import { PageHeader } from "@/components/placeholder-page";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { SetupLink } from "@/features/setup/setup-link";
 import { Card, CardContent } from "@/components/ui/card";
-import { Stat, StatStrip } from "@/components/ui/stat";
 import { Skeleton } from "@/components/ui/skeleton";
 import { get } from "@/lib/api";
 import { useCan, useMe } from "@/lib/auth";
@@ -53,7 +52,6 @@ export function OrganizationPage() {
     <div className="space-y-4">
       <PageHeader
         title="Organization"
-        description={`See every ${noClients ? "" : "client, "}division and site, and who works where. Tap a count to open that list.`}
       />
       {loading ? (
         <Skeleton className="h-64" />
@@ -63,14 +61,6 @@ export function OrganizationPage() {
         </Card>
       ) : (
         <>
-          <StatStrip>
-            {!noClients && <Stat label="Clients" value={data.clients.length} to="/clients" />}
-            <Stat label="Divisions" value={divisions.data?.length ?? 0} to={divisionLink} />
-            <Stat label="Sites" value={sites.data?.length ?? 0} to="/sites" />
-            <Stat label="Providers" value={providers.data?.length ?? "–"} to="/providers" />
-            <Stat label="Active scribes" value={scribes.data ? counts.activeScribes : "–"} to="/scribes" />
-          </StatStrip>
-
           {!data.clients.length && !(divisions.data ?? []).length && !(sites.data ?? []).length ? (
             <Card>
               <EmptyState icon={Network} title={noClients ? "No divisions or sites yet" : "No clients, divisions or sites yet"} action={<SetupLink step="structure" />}>
@@ -82,7 +72,6 @@ export function OrganizationPage() {
               {data.clients.map((c) => (
                 <Branch
                   key={c.id}
-                  icon={Hospital}
                   title={c.name}
                   to={c.internal ? undefined : "/clients"}
                   meta={[`${c.divisions.length} ${c.divisions.length === 1 ? "division" : "divisions"}`, `${c.sites.length} ${c.sites.length === 1 ? "site" : "sites"}`, `${c.scribeCount} ${c.scribeCount === 1 ? "scribe" : "scribes"}`]}
@@ -93,10 +82,9 @@ export function OrganizationPage() {
               ))}
               {(data.clients.length === 0 || data.unplacedDivisions.length > 0 || data.unplacedSites.length > 0) && (
                 <Branch
-                  icon={Layers}
                   title={data.clients.length ? "Not in a client yet" : "Everything"}
                   to={data.clients.length ? "/clients" : undefined}
-                  meta={[data.clients.length ? "Open to every scribe until placed" : noClients ? "Your own divisions and sites" : "Add a client to wall scribes off by client"]}
+                  meta={[data.clients.length ? "Open to every scribe until placed" : ""]}
                 >
                   <DivisionList
                     ids={data.clients.length ? data.unplacedDivisions.map((d) => d.id) : (divisions.data ?? []).map((d) => d.id)}
@@ -123,13 +111,11 @@ type Counts = {
 };
 
 function Branch({
-  icon: Icon,
   title,
   to,
   meta,
   children,
 }: {
-  icon: typeof Hospital;
   title: string;
   to?: string;
   meta: string[];
@@ -141,26 +127,24 @@ function Branch({
         <details open className="group/branch">
           <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-stack gap-y-inner px-4 py-3 [&::-webkit-details-marker]:hidden">
             <ChevronRight className="text-muted-foreground size-4 transition-transform group-open/branch:rotate-90" aria-hidden />
-            <Icon className="text-brand size-5" aria-hidden />
             <h2 className="text-title-card font-semibold">{title}</h2>
-            <span className="text-muted-foreground text-xs">{meta.join(" · ")}</span>
+            <span className="text-muted-foreground text-xs">{meta.join(", ")}</span>
             {to && (
               <Link to={to} className="text-link ml-auto text-sm font-medium hover:underline" onClick={(e) => e.stopPropagation()}>
                 Open
               </Link>
             )}
           </summary>
-          <CardContent className="grid gap-group border-t px-4 pt-3 pb-4 md:grid-cols-2">{children}</CardContent>
+          <CardContent className="grid gap-group px-4 pb-4 md:grid-cols-2">{children}</CardContent>
         </details>
       </Card>
     </li>
   );
 }
 
-function CountLink({ n, one, many, to, icon: Icon }: { n: number; one: string; many: string; to: string; icon: typeof Users }) {
+function CountLink({ n, one, many, to}: { n: number; one: string; many: string; to: string}) {
   return (
     <Link to={to} className="text-link inline-flex min-h-6 items-center gap-inner text-xs font-medium tabular-nums hover:underline">
-      <Icon className="size-3.5" aria-hidden />
       {n} {n === 1 ? one : many}
     </Link>
   );
@@ -170,17 +154,17 @@ function DivisionList({ ids, byId, counts, to }: { ids: string[]; byId: Map<stri
   return (
     <section aria-label="Divisions" className="grid content-start gap-inner">
       <h3 className="text-muted-foreground flex items-center gap-inner text-xs font-medium">
-        <Layers className="size-3.5" aria-hidden /> Divisions
+        Divisions
       </h3>
       {ids.length === 0 ? (
         <p className="text-muted-foreground text-sm">None</p>
       ) : (
-        <ul className="divide-y rounded-control border">
+        <ul className="divide-y">
           {ids.map((id) => {
             const d = byId.get(id);
             if (!d) return null;
             return (
-              <li key={id} className="grid gap-0.5 px-3 py-2">
+              <li key={id} className="grid gap-0.5 py-2">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-stack">
                   {to ? (
                     <Link to={to} className="font-medium hover:underline">
@@ -192,8 +176,8 @@ function DivisionList({ ids, byId, counts, to }: { ids: string[]; byId: Map<stri
                   <span className="text-muted-foreground text-xs">{d.chiefs.length ? `Chief: ${d.chiefs.map((c) => c.name).join(", ")}` : "No Chief Scribe yet"}</span>
                 </div>
                 <div className="flex flex-wrap gap-x-group gap-y-0.5">
-                  <CountLink n={counts.divisionProviders(id)} one="provider" many="providers" to={`/providers?division=${id}`} icon={Stethoscope} />
-                  <CountLink n={counts.divisionScribes(id)} one="scribe" many="scribes" to={`/scribes?division=${id}`} icon={Users} />
+                  <CountLink n={counts.divisionProviders(id)} one="provider" many="providers" to={`/providers?division=${id}`} />
+                  <CountLink n={counts.divisionScribes(id)} one="scribe" many="scribes" to={`/scribes?division=${id}`} />
                 </div>
               </li>
             );
@@ -208,31 +192,30 @@ function SiteList({ ids, byId, counts }: { ids: string[]; byId: Map<string, Site
   return (
     <section aria-label="Sites" className="grid content-start gap-inner">
       <h3 className="text-muted-foreground flex items-center gap-inner text-xs font-medium">
-        <Building2 className="size-3.5" aria-hidden /> Sites
+        Sites
       </h3>
       {ids.length === 0 ? (
         <p className="text-muted-foreground text-sm">None</p>
       ) : (
-        <ul className="divide-y rounded-control border">
+        <ul className="divide-y">
           {ids.map((id) => {
             const s = byId.get(id);
             if (!s) return null;
             return (
-              <li key={id} className="grid gap-0.5 px-3 py-2">
+              <li key={id} className="grid gap-0.5 py-2">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-stack">
                   <Link to={`/sites?id=${id}`} className="font-medium hover:underline">
                     {s.name}
                   </Link>
                   {s.address && (
                     <span className="text-muted-foreground inline-flex items-center gap-inner text-xs">
-                      <MapPin className="size-3" aria-hidden />
                       {s.address}
                     </span>
                   )}
                 </div>
                 <div className="flex flex-wrap gap-x-group gap-y-0.5">
-                  <CountLink n={counts.siteProviders(id)} one="provider" many="providers" to={`/providers?site=${id}`} icon={Stethoscope} />
-                  <CountLink n={counts.siteScribes(id)} one="trained scribe" many="trained scribes" to={`/scribes?site=${id}`} icon={Users} />
+                  <CountLink n={counts.siteProviders(id)} one="provider" many="providers" to={`/providers?site=${id}`} />
+                  <CountLink n={counts.siteScribes(id)} one="trained scribe" many="trained scribes" to={`/scribes?site=${id}`} />
                 </div>
               </li>
             );

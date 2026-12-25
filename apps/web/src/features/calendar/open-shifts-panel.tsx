@@ -110,10 +110,10 @@ export function OpenShiftsPanel({
         <div className="flex items-center justify-between gap-stack">
           <ToggleGroup aria-label="Which open shifts">
             <ToggleGroupItem className="px-2 text-xs" pressed={scope === "view"} onClick={() => onScope("view")}>
-              On calendar{open.data ? ` (${inView.length})` : ""}
+              On calendar
             </ToggleGroupItem>
             <ToggleGroupItem className="px-2 text-xs" pressed={scope === "all"} onClick={() => onScope("all")}>
-              All upcoming{open.data ? ` (${matching.length})` : ""}
+              All upcoming
             </ToggleGroupItem>
           </ToggleGroup>
         </div>
@@ -203,7 +203,7 @@ function PanelRow({
 }) {
   const [expanded, setExpanded] = useState(false);
   const picker = useArmedPicker();
-  const title = `${formatDay(shiftDate(s))} ${formatRange(s)} · ${s.providerName}`;
+  const title = `${formatDay(shiftDate(s))} ${formatRange(s)}, ${s.providerName}`;
   return (
     <li
       className="hover:bg-accent/40 focus-within:bg-accent/40 space-y-1.5 px-3 py-row transition-colors"
@@ -215,7 +215,7 @@ function PanelRow({
         <div className="min-w-0 flex-1">
           <div className="text-sm font-medium tabular-nums">{formatRange(s)}</div>
           <div className="text-muted-foreground truncate text-xs">
-            {s.providerName} · {s.siteName}
+            {s.providerName}, {s.siteName}
           </div>
         </div>
         <Button variant="ghost" size="icon-sm" aria-label={`Show ${title} on the calendar`} title="Show on calendar" onClick={onShow}>

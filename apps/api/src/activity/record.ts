@@ -75,8 +75,7 @@ export function shiftWhen(startsAt: string, timeZone: string): string {
   return f.format(new Date(startsAt));
 }
 
-/** A one-line description of a Shift: "Dr. Lee · Mon Dec 18, 8:00 AM · Sam Rivera". */
-export async function shiftLabel(d: DB, orgId: string, shiftId: string): Promise<string | null> {
+async function describeShift(d: DB, orgId: string, shiftId: string): Promise<{ subject: string; who: string } | null> {
   const zone = await orgZone(d, orgId);
   const { shifts, providers, sites, scribes } = schema;
   const row = await d
@@ -89,7 +88,18 @@ export async function shiftLabel(d: DB, orgId: string, shiftId: string): Promise
     .get();
   if (!row) return null;
   const who = row.status === "cancelled" ? "cancelled" : row.scribe ?? "open";
-  return `${row.provider} · ${shiftWhen(row.startsAt, row.tz || zone)} · ${who}`;
+  return { subject: `${row.provider}, ${shiftWhen(row.startsAt, row.tz || zone)}`, who };
+}
+
+/** A one-line description of a Shift: "Dr. Lee, Mon Dec 18, 8:00 AM, Sam Rivera". */
+export async function shiftLabel(d: DB, orgId: string, shiftId: string): Promise<string | null> {
+  const l = await describeShift(d, orgId, shiftId);
+  return l && `${l.subject}, ${l.who}`;
+}
+
+/** The same without the scribe, for messages that already say who: "Dr. Lee, Mon Dec 18, 8:00 AM". */
+export async function shiftSubject(d: DB, orgId: string, shiftId: string): Promise<string | null> {
+  return (await describeShift(d, orgId, shiftId))?.subject ?? null;
 }
 
 async function nameOf(d: DB, table: typeof schema.scribes | typeof schema.providers | typeof schema.sites, orgId: string, id: string) {

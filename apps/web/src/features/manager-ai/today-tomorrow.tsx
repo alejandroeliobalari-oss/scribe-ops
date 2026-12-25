@@ -4,7 +4,7 @@
  */
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { ArrowRight, Sunrise } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { addDays } from "@scribe-ops/shared";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CountBadge } from "@/components/ui/status-badge";
@@ -35,7 +35,6 @@ export function TomorrowCard({ today }: { today: string }) {
     <Card role="region" aria-labelledby="today-tomorrow">
       <CardHeader className="pb-0">
         <CardTitle className="flex items-center gap-stack text-sm">
-          <Sunrise className="text-muted-foreground size-4" aria-hidden />
           <h2 id="today-tomorrow" className="font-semibold">
             <Link to={`/?view=day&date=${day}`} className="group inline-flex items-center gap-inner hover:underline">
               Tomorrow
@@ -60,8 +59,8 @@ export function TomorrowCard({ today }: { today: string }) {
                 <ul className="space-y-1" aria-label="First shifts tomorrow">
                   {first.map((s) => (
                     <li key={s.id} className="tabular-nums">
-                      {formatRange(s)} · {s.providerName}
-                      <span className="text-muted-foreground"> · {s.scribeName ?? "Open"}</span>
+                      {formatRange(s)}, {s.providerName}
+                      <span className="text-muted-foreground">, {s.scribeName ?? "Open"}</span>
                     </li>
                   ))}
                 </ul>
@@ -76,7 +75,7 @@ export function TomorrowCard({ today }: { today: string }) {
                   {open.slice(0, 4).map((s) => (
                     <li key={s.id}>
                       <Link to={`/?view=day&date=${day}&shift=${s.id}`} className="tabular-nums hover:underline">
-                        {formatRange(s)} · {s.providerName}
+                        {formatRange(s)}, {s.providerName}
                       </Link>
                     </li>
                   ))}

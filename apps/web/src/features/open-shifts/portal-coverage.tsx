@@ -8,7 +8,7 @@
  */
 import { usePortalOnCall } from "@/features/chief-ops/api";
 import { useEffect, useState } from "react";
-import { ArrowLeft, Hand, MessageSquare, PhoneOff } from "lucide-react";
+import { ArrowLeft, MessageSquare, PhoneOff } from "lucide-react";
 import { addDays, formatShiftWhen, nextDates, type CallOutView, type PortalShift, type SwapView } from "@scribe-ops/shared";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -82,10 +82,10 @@ function CallOutCard({ c }: { c: CallOutView }) {
     <Card className="border-warning/60">
       <CardHeader>
         <CardTitle className="flex items-center gap-stack">
-          <PhoneOff className="size-4" aria-hidden /> Call-out waiting for your Chief Scribe
+          Call-out waiting for your Chief Scribe
         </CardTitle>
         <CardDescription>
-          {formatShiftWhen(c)} · {c.providerName}. Your Chief Scribe has been told. You're still on the shift until they approve.
+          {formatShiftWhen(c)}, {c.providerName}. Your Chief Scribe has been told. You're still on the shift until they approve.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -154,7 +154,7 @@ function SwapRow({ s, mine }: { s: SwapView; mine: boolean }) {
       <div>
         {mine ? `You asked ${other} to swap.` : `${other} wants to swap with you.`}
         <div className="text-muted-foreground text-xs">
-          You'd give {formatShiftWhen(give)} · {give.providerName}, and take {formatShiftWhen(get)} · {get.providerName}.
+          You'd give {formatShiftWhen(give)}, {give.providerName}, and take {formatShiftWhen(get)}, {get.providerName}.
         </div>
         {s.note && <div className="text-muted-foreground mt-0.5 text-xs">“{s.note}”</div>}
       </div>
@@ -203,7 +203,7 @@ export function StandbyCard({ busyDates }: { busyDates: string[] }) {
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-stack">
         <div className="min-w-0">
           <CardTitle className="flex items-center gap-stack">
-            <Hand className="size-4" aria-hidden /> Standby
+            Standby
           </CardTitle>
           <CardDescription>
             {dates.length ? `You're on standby ${dates.length === 1 ? `on ${fmt(dates[0]!)}` : `${dates.length}\u00a0days`}. You'll be asked first when someone calls out.` : "Free on a day? Go on standby and you'll be asked first when someone calls out."}
@@ -314,7 +314,7 @@ function CallOutDialog({ shift: s, onClose }: { shift: PortalShift; onClose: () 
         <DialogHeader>
           <DialogTitle>{step === "reason" ? "Can't make it?" : "Call out of this shift?"}</DialogTitle>
           <DialogDescription>
-            {formatShiftWhen(s)} · {s.providerName}, {s.siteName}
+            {formatShiftWhen(s)}, {s.providerName}, {s.siteName}
           </DialogDescription>
         </DialogHeader>
         {step === "reason" ? (
@@ -419,7 +419,7 @@ export function SwapDialog({ shift: s, onClose }: { shift: PortalShift; onClose:
         <DialogHeader>
           <DialogTitle>Swap this shift</DialogTitle>
           <DialogDescription>
-            Trade {formatShiftWhen(s)} · {s.providerName} for a colleague's shift. They agree, then a manager approves. To just give a shift away, post it for pickup instead.
+            Trade {formatShiftWhen(s)}, {s.providerName} for a colleague's shift. They agree, then a manager approves. To just give a shift away, post it for pickup instead.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-1">
@@ -428,7 +428,7 @@ export function SwapDialog({ shift: s, onClose }: { shift: PortalShift; onClose:
             <NativeSelectOption value="">{q.isPending ? "Loading…" : q.data?.length ? "Choose a shift" : "No shifts to swap with"}</NativeSelectOption>
             {q.data?.map((o) => (
               <NativeSelectOption key={o.id} value={o.id}>
-                {o.scribeName}: {formatShiftWhen(o)} · {o.providerName}
+                {o.scribeName}: {formatShiftWhen(o)}, {o.providerName}
               </NativeSelectOption>
             ))}
           </NativeSelect>

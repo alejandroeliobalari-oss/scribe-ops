@@ -17,7 +17,6 @@ export function ForecastCard() {
   return (
     <ChartCard
       title="Coverage forecast"
-      description="Expected gaps for the next 8 weeks."
       info="Expected gaps add up shifts that are open now, shifts of scribes leaving before them, and shifts on approved time off."
       chart
       table={
@@ -86,7 +85,6 @@ export function UnfilledRiskCard({ limit = 10 }: { limit?: number }) {
   return (
     <ChartCard
       title="Likely to go unfilled"
-      description="Open shifts in the next 3 weeks that rarely fill."
       info="Judged from how similar shifts (same site and weekday, similar notice) went in the last 6 months. A statistic, not a promise."
       table={q.data && (() => ({ title: "Likely to go unfilled", columns: ["When", "Provider", "Site", "Chance unfilled", "Why"], rows: rows.map((r) => [formatDateTime(r.startsAt), r.provider.name, r.site.name, `${Math.round(r.risk * 100)}%`, r.reasons.join(". ")]) }))}
     >
@@ -102,7 +100,7 @@ export function UnfilledRiskCard({ limit = 10 }: { limit?: number }) {
                   <Badge variant={LEVEL[r.level].variant}>{LEVEL[r.level].label}</Badge>
                   <span className="font-medium">{formatDateTime(r.startsAt)}</span>
                   <span>
-                    {r.provider.name} · {r.site.name}
+                    {r.provider.name}, {r.site.name}
                   </span>
                   <span className="text-muted-foreground tabular-nums">{Math.round(r.risk * 100)}% chance unfilled</span>
                 </div>

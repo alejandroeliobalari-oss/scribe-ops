@@ -65,7 +65,7 @@ export function SignUpsPage() {
   ];
   return (
     <div className="space-y-6">
-      <PageHeader title="Sign-ups" description="Companies people started themselves, newest first. Anyone with a Google account can start one, so suspend any that don't belong." />
+      <PageHeader title="Sign-ups" info="Anyone with a Google account can start one. Suspend any that don't belong." />
       <div className="space-y-3">
         <SearchField aria-label="Search sign-ups" placeholder="Search company, name or email" value={q} onValueChange={setQ} className="w-full sm:w-72" />
         <DataTable
@@ -79,7 +79,7 @@ export function SignUpsPage() {
           loading={list.isPending}
           error={list.isError ? { message: "Couldn't load the sign-ups.", onRetry: () => list.refetch() } : null}
           defaultSort={{ id: "at", dir: "desc" }}
-          empty={<EmptyState icon={UserPlus} title={all.length ? "No sign-ups match" : "No sign-ups yet"}>{all.length ? "Try another name or email." : "Companies show here as soon as someone starts one."}</EmptyState>}
+          empty={<EmptyState icon={UserPlus} title={all.length ? "No sign-ups match" : "No sign-ups yet"} />}
         />
       </div>
     </div>

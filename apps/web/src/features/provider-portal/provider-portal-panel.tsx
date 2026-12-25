@@ -19,7 +19,7 @@ import { NoPatientInfo } from "@/components/no-patient-info";
 import { useToast } from "@/components/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -39,7 +39,6 @@ export function ProviderPortalPanel({ providerId, providerName, providerEmail, t
     <Card id="portal">
       <CardHeader>
         <CardTitle>Provider portal</CardTitle>
-        <CardDescription>What {providerName} and their team see at /provider, and what they've sent us.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         <PortalRequests providerId={providerId} />
@@ -61,7 +60,7 @@ function PortalRequests({ providerId }: { providerId: string }) {
       {q.isPending ? (
         <Skeleton className="h-12" />
       ) : !q.data?.length ? (
-        <p className="text-muted-foreground text-sm">Nothing yet. Requests, concerns and thank-yous from the provider portal show here.</p>
+        <p className="text-muted-foreground text-sm">Nothing sent yet.</p>
       ) : (
         <ul className="space-y-2">
           {[...open, ...rest].map((r) => (
@@ -98,12 +97,12 @@ function PortalRequestRow({ providerId, r }: { providerId: string; r: ProviderRe
       <div className="flex flex-wrap items-start justify-between gap-inner">
         <span className="font-medium">
           {providerItemLabel(r.kind)}
-          {r.scribeName ? ` · ${r.scribeName}` : ""}
+          {r.scribeName ? `, ${r.scribeName}` : ""}
         </span>
         {r.kind === "compliment" ? <StatusBadge status="done">Shout-out sent</StatusBadge> : <StatusBadge status={REQUEST_BADGE[r.status]}>{PROVIDER_REQUEST_STATUS_LABELS[r.status]}</StatusBadge>}
       </div>
       <p className="text-muted-foreground">
-        {r.fromDate ? `${formatDate(r.fromDate)}${r.toDate && r.toDate !== r.fromDate ? ` to ${formatDate(r.toDate)}` : ""} · ` : ""}
+        {r.fromDate ? `${formatDate(r.fromDate)}${r.toDate && r.toDate !== r.fromDate ? ` to ${formatDate(r.toDate)}` : ""}, ` : ""}
         {r.createdByName}, {formatRelative(r.createdAt)}
       </p>
       {r.details && <p className="mt-1 whitespace-pre-line">{r.details}</p>}
@@ -203,7 +202,7 @@ function PortalLogins({ providerId, providerName, suggestions }: { providerId: s
           </Button>
         )}
       </div>
-      <p className="text-muted-foreground text-xs">They sign in with a one-time email link, no password. They see this provider's next two weeks, their scribes' names, work email and phone, and time off, and can send requests and feedback.</p>
+      <p className="text-muted-foreground text-xs">They sign in with a one-time email link.</p>
       {q.isPending ? (
         <Skeleton className="h-10" />
       ) : (
@@ -212,8 +211,8 @@ function PortalLogins({ providerId, providerName, suggestions }: { providerId: s
             <li key={l.userId} className="flex flex-wrap items-center justify-between gap-inner text-sm">
               <span className="min-w-0">
                 <span className="font-medium">{l.name}</span> <span className="text-muted-foreground break-all">{l.email}</span>
-                {!l.hasSignedIn && <span className="text-muted-foreground"> · invited, not signed in yet</span>}
-                {l.providers.length > 1 && <span className="text-muted-foreground"> · also {l.providers.filter((p) => p.id !== providerId).map((p) => p.name).join(", ")}</span>}
+                {!l.hasSignedIn && <span className="text-muted-foreground">, invited, not signed in yet</span>}
+                {l.providers.length > 1 && <span className="text-muted-foreground">, also {l.providers.filter((p) => p.id !== providerId).map((p) => p.name).join(", ")}</span>}
               </span>
               <Button size="icon-sm" variant="ghost" aria-label={`Remove ${l.name}`} onClick={() => void remove(l.userId, l.name)}>
                 <Trash2 />

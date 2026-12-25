@@ -19,12 +19,13 @@ import { SetupLink } from "@/features/setup/setup-link";
 import { useTunables } from "@/features/tunables/api";
 import { useCan } from "@/lib/auth";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { InfoTip } from "@/features/reports/chart-kit";
+import {  } from "@/features/reports/chart-kit";
+import { InfoTip } from "@/components/ui/info-tip";
 import { pct } from "@/features/client-reports/api";
 import { useClientsHealth } from "./api";
 
@@ -41,7 +42,7 @@ export function HealthBadge({ health, className }: { health: ClientHealth; class
   return (
     <Badge variant={b.variant} className={cn("gap-1 tabular-nums", className)}>
       <Icon className="size-3.5" aria-hidden />
-      {HEALTH_LABELS[health.status]} · {health.score}
+      {HEALTH_LABELS[health.status]}, {health.score}
     </Badge>
   );
 }
@@ -168,7 +169,6 @@ export function ClientsOverview() {
           <CardTitle className="text-base">
             <h2>All clients</h2>
           </CardTitle>
-          <CardDescription>This month so far, the ones that need you first.</CardDescription>
         </div>
         {q.data && (
           <InfoTip label="How health is worked out">
@@ -180,9 +180,7 @@ export function ClientsOverview() {
         {q.isPending && <Skeleton className="mx-6 mb-6 h-32" />}
         {q.isError && <QueryError className="mx-6 mb-6" message="Couldn't load the clients." onRetry={() => q.refetch()} />}
         {q.data && q.data.clients.length === 0 && (
-          <EmptyState icon={Building2} title="No clients yet" className="mb-6" action={<SetupLink step="structure" />}>
-            Add a client under Setup to see its health here.
-          </EmptyState>
+          <EmptyState icon={Building2} title="No clients yet" className="mb-6" action={<SetupLink step="structure" />} />
         )}
         {q.data && q.data.clients.length > 0 && (
           <DataTable

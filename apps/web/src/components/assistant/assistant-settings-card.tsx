@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { AssistantSettingsInput } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
@@ -39,7 +39,6 @@ export function AssistantSettingsCard({ className }: { className?: string }) {
     <Card className={className}>
       <CardHeader>
         <CardTitle>Assistant settings</CardTitle>
-        <CardDescription>The assistant only proposes changes; you approve each one.</CardDescription>
       </CardHeader>
       <CardContent>
         <form
@@ -53,14 +52,12 @@ export function AssistantSettingsCard({ className }: { className?: string }) {
             <Checkbox className="mt-0.5" checked={form.inboxEnabled} onChange={(e) => set("inboxEnabled", e.target.checked)} />
             <span>
               Read email from known providers and scribes
-              <span className="text-muted-foreground block text-xs">Turns what they write into suggested changes for you to approve.</span>
             </span>
           </label>
           <label className="flex items-start gap-stack">
             <Checkbox className="mt-0.5" checked={form.ldaRequestsEnabled} onChange={(e) => set("ldaRequestsEnabled", e.target.checked)} />
             <span>
               Send last day available (LDA) requests automatically
-              <span className="text-muted-foreground block text-xs">Asks each scribe to confirm their last day available on the schedule below.</span>
             </span>
           </label>
           <fieldset disabled={!form.ldaRequestsEnabled} className="grid gap-stack disabled:opacity-60 sm:grid-cols-2">

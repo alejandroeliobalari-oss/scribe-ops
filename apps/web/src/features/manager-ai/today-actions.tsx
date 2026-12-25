@@ -5,7 +5,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { ApiError } from "@/lib/api";
-import { ArrowRight, Check, X } from "lucide-react";
 import type { TodayApproval, TodayRow } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
 import { CountBadge } from "@/components/ui/status-badge";
@@ -20,14 +19,14 @@ export function OpenSoonRows({ rows, label }: { rows: TodayRow[]; label: string 
     <ul className="divide-y text-sm" aria-label={label}>
       {rows.map((r) => (
         <li key={r.id} className="flex flex-wrap items-center gap-x-stack gap-y-inner py-row first:pt-0 last:pb-0">
-          <div className="min-w-0 flex-1">
+          <div className="min-w-48 flex-1">
             <span className="font-medium">{r.title}</span>
             {r.detail && <p className="text-muted-foreground text-xs break-words">{r.detail}</p>}
           </div>
           <div className="flex items-center gap-inner">
             <SmartAssignButton shiftId={r.id} title={`${r.title}${r.detail ? `, ${r.detail}` : ""}`} />
             {r.link && (
-              <Button size="sm" asChild>
+              <Button size="sm" variant="outline" asChild>
                 <Link to={r.link} aria-label={`Assign ${r.title}${r.detail ? `, ${r.detail}` : ""}`}>
                   Assign
                 </Link>
@@ -76,31 +75,31 @@ export function ApprovalsCard({ kinds, label, division }: { kinds: TodayApproval
         <ul className="divide-y text-sm" aria-label={label}>
           {items.map((it) => (
             <li key={it.key} className="flex flex-wrap items-center gap-x-stack gap-y-inner py-row first:pt-0">
-              <div className="min-w-0 flex-1">
+              <div className="min-w-48 flex-1">
                 <Link to={it.link} className="font-medium hover:underline">
-                  {it.who} · {it.what}
+                  {it.who}, {it.what}
                 </Link>
                 <p className="text-muted-foreground text-xs break-words">
                   {it.when}
-                  {it.flag ? ` · ${it.flag}` : ""}
+                  {it.flag ? `, ${it.flag}` : ""}
                 </p>
               </div>
               <div className="flex items-center gap-inner">
-                <Button size="sm" variant="outline" loading={busy === `${it.key}:false`} disabled={!!busy} onClick={() => void run(it, false)} aria-label={`${it.denyLabel}: ${it.who}, ${it.what}`}>
-                  <X /> {it.denyLabel}
+                <Button size="sm" variant="ghost" loading={busy === `${it.key}:false`} disabled={!!busy} onClick={() => void run(it, false)} aria-label={`${it.denyLabel}: ${it.who}, ${it.what}`}>
+                  {it.denyLabel}
                 </Button>
-                <Button size="sm" loading={busy === `${it.key}:true`} disabled={!!busy} onClick={() => void run(it, true)} aria-label={`${it.approveLabel}: ${it.who}, ${it.what}`}>
-                  <Check /> {it.approveLabel}
+                <Button size="sm" variant="outline" loading={busy === `${it.key}:true`} disabled={!!busy} onClick={() => void run(it, true)} aria-label={`${it.approveLabel}: ${it.who}, ${it.what}`}>
+                  {it.approveLabel}
                 </Button>
               </div>
             </li>
           ))}
         </ul>
       )}
-      <ul className="flex flex-wrap gap-inner text-sm" aria-label="Waiting by kind">
+      <ul className="flex flex-wrap gap-x-stack gap-y-inner text-sm" aria-label="Waiting by kind">
         {kinds.map((a) => (
           <li key={a.key}>
-            <Link to={a.link} className="hover:bg-accent inline-flex items-center gap-inner rounded-pill border px-2.5 py-1">
+            <Link to={a.link} className="text-link inline-flex items-center gap-inner hover:underline">
               {a.label} <CountBadge count={a.count} />
             </Link>
           </li>
@@ -108,7 +107,7 @@ export function ApprovalsCard({ kinds, label, division }: { kinds: TodayApproval
       </ul>
       {!division && approvals.items.length > SHOWN && (
         <Link to="/approvals" className="text-link inline-flex items-center gap-inner text-sm hover:underline">
-          All {approvals.items.length} on Approvals <ArrowRight className="size-3.5" aria-hidden />
+          View all approvals
         </Link>
       )}
     </div>

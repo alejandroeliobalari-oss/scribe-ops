@@ -37,7 +37,7 @@ export async function dataHealth(env: Bindings, orgId: string, today: string, no
     pattern_no_scribe: patterns.map((p) => ({
       id: p.id,
       name: providerName.get(p.providerId) ?? "Provider",
-      detail: `${siteName.get(p.siteId) ?? "Site"} · ${p.startTime}–${p.endTime}`,
+      detail: `${siteName.get(p.siteId) ?? "Site"}, ${p.startTime}–${p.endTime}`,
       href: `/?tab=patterns&provider=${p.providerId}`,
     })),
     scribe_no_phone: current.filter((s) => blank(s.phone)).map((s) => ({ id: s.id, name: s.name, detail: null, href: `/scribes?id=${s.id}` })),

@@ -49,7 +49,7 @@ export function PhotoSection() {
     <div className="flex flex-wrap items-center gap-group">
       <ScribeAvatar name={me.name} photoUrl={q.data?.photoUrl} size="lg" />
       <div className="space-y-2">
-        <p className="text-muted-foreground text-xs">Optional. Colleagues see it in Scribes, and your managers next to your name.</p>
+        <p className="text-muted-foreground text-xs">Colleagues and managers see it.</p>
         <input
           ref={input}
           type="file"
@@ -96,7 +96,7 @@ export function WeeklyEmailSection() {
     <div className="flex items-start justify-between gap-stack">
       <Label htmlFor="weekly-email" className="block font-normal">
         Sunday schedule email
-        <span className="text-muted-foreground block text-xs">Every Sunday evening, your shifts for the week ahead, sent to your personal email.</span>
+        <span className="text-muted-foreground block text-xs">Every Sunday evening, to your personal email.</span>
       </Label>
       <Switch id="weekly-email" checked={on} disabled={weeklyEmail.isPending} onCheckedChange={(v: boolean) => weeklyEmail.mutate(!v)} />
     </div>
@@ -148,7 +148,6 @@ export function WorkHistorySection() {
           <Input id="history-to" type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
         </div>
       </div>
-      {!valid && <p className="text-muted-foreground text-xs">Pick up to a year at a time.</p>}
       {error && (
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
@@ -196,7 +195,6 @@ export function PayCalendarSection() {
         <h2 id="pay-calendar-title" className="text-title-card font-semibold">
           Pay calendar
         </h2>
-        <p className="text-muted-foreground text-xs">Send time card corrections by 11:59 PM on the cutoff day so they make that paycheck.</p>
       </div>
       <ul className="grid gap-inner sm:grid-cols-2">
         {periods.map((p) => (

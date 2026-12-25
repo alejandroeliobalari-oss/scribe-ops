@@ -21,7 +21,7 @@ import type { Bindings } from "../env";
 import { emitLive } from "../live/hub";
 import { publish } from "../events/bus";
 import { notify } from "../notifications/notify";
-import { shiftLabel } from "../activity/record";
+import { shiftSubject } from "../activity/record";
 import { warningsFor } from "../shifts/warnings";
 import { pickupProblem, recordClaim } from "../coverage/pickup-rules";
 import { dateIn } from "../assistant/util";
@@ -149,10 +149,10 @@ export async function requestShift(env: Bindings, a: Actor, scribeId: string, sh
   return { ok: true, kind: "requested", requestId: row.id };
 }
 
-/** " · part: 1:00 PM – 5:00 PM" in the Site's time zone is shown by the web app; the bell gets plain UTC-free text. */
+/** ", part: 1:00 PM – 5:00 PM" in the Site's time zone is shown by the web app; the bell gets plain UTC-free text. */
 function partText(part: PartialPickupInput, shift: { startsAt: string; endsAt: string }): string {
   const h = (a: string, b: string) => Math.round(((Date.parse(b) - Date.parse(a)) / 3_600_000) * 10) / 10;
-  return ` · part: ${h(part.startsAt, part.endsAt)} of ${h(shift.startsAt, shift.endsAt)} hours`;
+  return `, part: ${h(part.startsAt, part.endsAt)} of ${h(shift.startsAt, shift.endsAt)} hours`;
 }
 
 /** Take an Open Shift in First Claim mode, or a Shift Posted for time off (atomic: the first claim wins). */
@@ -238,7 +238,7 @@ export function tellManagers(
   const link = kind === "shift_claimed" ? "/" : "/open-shifts";
   a.exec.waitUntil(
     (async () => {
-      const label = ((await shiftLabel(db(env.DB), orgId, shiftId)) ?? "").replace(/ · [^·]+$/, "");
+      const label = ((await shiftSubject(db(env.DB), orgId, shiftId)) ?? "");
       const warn = warnings.length ? ` ⚠ ${warnings.map((w) => w.message).join("; ")}` : "";
       await notify(env, { orgId, to: { managersOfShift: shiftId }, kind, title, body: `${label}${extra}${warn}`, link, dedupeKey: `${kind}:${shiftId}:${a.userId}:${Date.now()}`, actions });
     })(),

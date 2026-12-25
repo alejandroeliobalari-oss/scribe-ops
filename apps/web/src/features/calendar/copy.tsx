@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { useToast } from "@/components/toast";
 import { post } from "@/lib/api";
-import { errorMessage, formatDay } from "./lib";
+import { errorMessage } from "./lib";
 import { useRefreshShifts } from "./api";
 import { useUndo } from "./undo";
 import { Field } from "./shift-dialog";
@@ -51,15 +51,11 @@ export function CopyDialog({ state, onClose }: { state: CopyDialogState; onClose
     onError: (e) => setError(errorMessage(e)),
   });
   if (!state) return <Dialog open={false} onOpenChange={onClose} />;
-  const what = state.mode === "week" ? `the week of ${formatDay(state.from, { month: "short", day: "numeric" })}` : formatDay(state.from, { weekday: "long", month: "short", day: "numeric" });
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()} aria-labelledby="copy-title" className="sm:max-w-md">
       <DialogHeader>
         <DialogTitle id="copy-title">Copy {state.mode}</DialogTitle>
-        <DialogDescription>
-          Copies every shift on {what}
-          {state.filterLabel ? ` (${state.filterLabel})` : ""} as one-off shifts. Anything already there for the same provider is skipped.
-        </DialogDescription>
+        <DialogDescription>Shifts already there for the same provider are skipped.</DialogDescription>
       </DialogHeader>
       <form className="grid gap-stack" onSubmit={(e) => (e.preventDefault(), copy.mutate())}>
         <div className="grid grid-cols-2 gap-stack">

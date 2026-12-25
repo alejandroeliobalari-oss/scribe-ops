@@ -13,7 +13,7 @@ import { zonedParts, type CallOutView, type TimeOffInput } from "@scribe-ops/sha
 import { db, newId, nowIso, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { addDays, dateIn } from "../assistant/util";
-import { shiftLabel } from "../activity/record";
+import { shiftSubject } from "../activity/record";
 import { createTimeOff, partialHeld, shiftsInRange } from "../time-off/service";
 import { getTimeOffRules } from "../portal/rules";
 import { notify } from "../notifications/notify";
@@ -29,7 +29,7 @@ type WaitUntil = (p: Promise<unknown>) => void;
 
 export type CallOutError = "not_your_shift" | "too_far_ahead" | "already_called_out" | "overlaps_time_off" | "not_pending" | "too_soon" | "failed" | "not_found";
 
-const label = async (env: Bindings, orgId: string, shiftId: string) => ((await shiftLabel(db(env.DB), orgId, shiftId)) ?? "a shift").replace(/ · [^·]+$/, "");
+const label = async (env: Bindings, orgId: string, shiftId: string) => ((await shiftSubject(db(env.DB), orgId, shiftId)) ?? "a shift");
 
 /** Step 1: record the call-out and tell the chief. */
 export async function requestCallOut(

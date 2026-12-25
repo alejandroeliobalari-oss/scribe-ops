@@ -8,7 +8,6 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { BarChart3, Building2, KeyRound, MessageCircle, Network, Plus, Trash2 } from "lucide-react";
-import { ClientWallDiagram } from "@/features/directory/client-wall";
 import { ClientsOverview } from "@/features/client-success/overview";
 import { PageTabs, usePageTab } from "@/components/ui/page-tabs";
 import { TabsContent } from "@/components/ui/tabs";
@@ -40,7 +39,7 @@ export function ClientsPage() {
     <div className="space-y-4">
       <PageHeader
         title={w.Clients}
-        description={`How each health system you staff is doing, and how they're set up. ${w.Workers} of one ${w.client} never see another ${w.client}'s shifts, people or chats.`}
+        info="Scribes at one client never see another client's shifts, directory or chats. Announcements reach everyone. A Senior Account Manager sees every client, Senior Chief Scribes the ones assigned to them, Chief Scribes their own divisions."
         actions={
           <Button variant="outline" asChild>
             <Link to="/organization">
@@ -78,7 +77,7 @@ function ClientsSetup() {
   const allDivisions = data ? [...data.clients.flatMap((c) => c.divisions.map((d) => ({ id: d.id, name: d.name, client: c.name }))), ...data.unplacedDivisions.map((d) => ({ ...d, client: null }))] : [];
   return (
     <div className="space-y-4">
-      {canEdit && !editing && (
+      {canEdit && !editing && !!data?.clients.length && (
         <Button onClick={() => setEditing("new")}>
           <Plus /> Add client
         </Button>
@@ -98,10 +97,8 @@ function ClientsSetup() {
         <EmptyState
           icon={Building2}
           title="No clients yet"
-          action={<ClientWallDiagram className="max-w-form text-left" />}
-        >
-          Until you add one, every scribe sees every site. Add a client, give it its sites and divisions, and its scribes get their own home chat.
-        </EmptyState>
+          action={canEdit && <Button onClick={() => setEditing("new")}><Plus /> Add client</Button>}
+        />
       )}
       <div className="grid gap-stack lg:grid-cols-2">
         {data?.clients.map((c) => (
@@ -110,18 +107,6 @@ function ClientsSetup() {
       </div>
       {data && data.clients.length > 0 && <Unplaced data={data} />}
       {data && data.seniorChiefs.length > 0 && data.clients.length > 0 && <SeniorChiefs data={data} />}
-      {data && data.clients.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">
-              <h2>Who sees what</h2>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ClientWallDiagram names={data.clients.length > 1 ? [data.clients[0]!.name, data.clients[1]!.name] : [data.clients[0]!.name, "Another client"]} className="max-w-form" />
-          </CardContent>
-        </Card>
-      )}
     </div>
   );
 }
@@ -147,7 +132,7 @@ function ClientCard({ client, canEdit, onEdit }: { client: ClientOverview; canEd
             </h2>
           </CardTitle>
           <CardDescription>
-            {client.sites.length} {client.sites.length === 1 ? "site" : "sites"} · {client.divisions.length} {client.divisions.length === 1 ? "division" : "divisions"} · {client.scribeCount}{" "}
+            {client.sites.length} {client.sites.length === 1 ? "site" : "sites"}, {client.divisions.length} {client.divisions.length === 1 ? "division" : "divisions"}, {client.scribeCount}{" "}
             {client.scribeCount === 1 ? "scribe" : "scribes"}
           </CardDescription>
         </div>
@@ -179,7 +164,7 @@ function ClientCard({ client, canEdit, onEdit }: { client: ClientOverview; canEd
               {client.divisions.map((d) => (
                 <li key={d.id}>
                   <span className="font-medium">{d.name}</span>
-                  <span className="text-muted-foreground"> · {d.chiefs.length ? d.chiefs.join(", ") : "no Chief Scribe yet"}</span>
+                  <span className="text-muted-foreground">, {d.chiefs.length ? d.chiefs.join(", ") : "no Chief Scribe yet"}</span>
                 </li>
               ))}
             </ul>
@@ -236,7 +221,7 @@ function ClientLogins({ client }: { client: ClientOverview }) {
           </Button>
         )}
       </div>
-      <p className="text-muted-foreground mb-2 text-xs">People at {client.name} who sign in with Google to see this client's dashboard. They never see scribe names, pay or attendance details.</p>
+      <p className="text-muted-foreground mb-2 text-xs">They never see scribe names, pay or attendance details.</p>
       {list.isPending ? (
         <Skeleton className="h-6" />
       ) : list.data?.length ? (
@@ -314,12 +299,9 @@ function Unplaced({ data }: { data: ClientsPageData }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">
+        <CardTitle info="Sites here stay open to every scribe. A scribe joins a client through their home division, a site they're trained for, or a provider they're assigned to." className="text-base">
           <h2>Not in a client yet</h2>
         </CardTitle>
-        <CardDescription>
-          Sites here stay open to every scribe. A scribe joins a client through their home division, a site they're trained for, or a provider they're assigned to.
-        </CardDescription>
       </CardHeader>
       <CardContent className="space-y-2 text-sm">
         {sites.length > 0 && (
@@ -347,12 +329,9 @@ function SeniorChiefs({ data }: { data: ClientsPageData }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">
+        <CardTitle info="Each Senior Chief Scribe sees only the clients ticked here. With none ticked they see every client. The Senior Account Manager always sees every client." className="text-base">
           <h2>Senior Chief Scribes</h2>
         </CardTitle>
-        <CardDescription>
-          Each Senior Chief Scribe sees only the clients ticked here. With none ticked they see every client. The Senior Account Manager always sees every client.
-        </CardDescription>
       </CardHeader>
       <CardContent className="divide-y px-0">
         {data.seniorChiefs.map((s) => (

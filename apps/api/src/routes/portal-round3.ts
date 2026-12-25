@@ -42,7 +42,7 @@ import { db, newId, nowIso, schema, type DB } from "../db/client";
 import { emitLive } from "../live/hub";
 import { notify } from "../notifications/notify";
 import { setActivity } from "../activity/middleware";
-import { shiftLabel } from "../activity/record";
+import { shiftSubject } from "../activity/record";
 import { visibleScribeIds } from "../clients/wall";
 import { published } from "../shifts/published";
 import type { AppEnv } from "../env";
@@ -56,7 +56,7 @@ const Range = z.object({ from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), to: z.st
 
 const scribeOf = (c: C) => c.var.user.scribeId;
 const label = async (d: DB, orgId: string, shiftId: string | null) =>
-  shiftId ? ((await shiftLabel(d, orgId, shiftId)) ?? "").replace(/ · [^·]+$/, "") || null : null;
+  shiftId ? ((await shiftSubject(d, orgId, shiftId)) ?? "") || null : null;
 
 /** May the signed-in user see this Scribe (the client wall, docs/adr/0035)? */
 async function canSee(d: DB, c: C, scribeId: string): Promise<boolean> {
@@ -163,7 +163,7 @@ export const portalRound3Routes = new Hono<AppEnv>()
           to: { managersOfShift: shiftId },
           kind: "check_out_issue",
           title: `${name}: ${what}`,
-          body: [`${shift.providerName}`, row.note].filter(Boolean).join(" · "),
+          body: [`${shift.providerName}`, row.note].filter(Boolean).join(", "),
           link: "/reports?tab=check-outs",
           dedupeKey: `check_out:${row.id}`,
           exceptUserId: c.var.user.userId,

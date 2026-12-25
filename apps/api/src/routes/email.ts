@@ -412,7 +412,7 @@ export const emailRoutes = new Hono<AppEnv>()
           id: r.id,
           providerId: r.providerId,
           scribeId: r.scribeId,
-          label: `${formatShiftDate(r.startsAt, r.tz)}, ${formatShiftTimeRange(r.startsAt, r.endsAt, r.tz)} · ${r.providerName} · ${r.siteName} · ${r.scribeName ?? "Open"}`,
+          label: `${formatShiftDate(r.startsAt, r.tz)}, ${formatShiftTimeRange(r.startsAt, r.endsAt, r.tz)}, ${r.providerName}, ${r.siteName}, ${r.scribeName ?? "Open"}`,
         })),
     );
   })

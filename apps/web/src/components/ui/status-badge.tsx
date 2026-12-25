@@ -7,19 +7,19 @@ import { cn } from "@/lib/utils";
  * - StatusBadge: where a thing is in its life (open, assigned, requested…). Status color from the
  *   W1 status tokens plus an icon, so it reads in grayscale and for colorblind people (LOO).
  * - CountBadge: a number (waiting items). Round, neutral unless it needs attention.
- * - Tag: a plain label (a site, a skill). Outline only, never looks like a button.
+ * - Tag: a plain label (a site, a skill). Plain text, never looks like a button.
  */
 export type Status = "open" | "assigned" | "requested" | "draft" | "cancelled" | "late" | "callout" | "done";
 
 const STATUS: Record<Status, { label: string; icon: LucideIcon; cls: string }> = {
   open: { label: "Open", icon: CircleDashed, cls: "bg-status-open text-status-open-foreground" },
-  assigned: { label: "Assigned", icon: CheckCircle2, cls: "bg-status-assigned text-status-assigned-foreground" },
+  assigned: { label: "Assigned", icon: CheckCircle2, cls: "text-muted-foreground px-0" },
   requested: { label: "Requested", icon: Send, cls: "bg-status-requested text-status-requested-foreground" },
   draft: { label: "Draft", icon: CircleDot, cls: "bg-status-draft text-status-draft-foreground" },
   cancelled: { label: "Cancelled", icon: XCircle, cls: "bg-status-cancelled text-status-cancelled-foreground" },
   late: { label: "Late", icon: Clock, cls: "bg-status-late text-status-late-foreground" },
   callout: { label: "Call-out", icon: PhoneOff, cls: "bg-status-callout text-status-callout-foreground" },
-  done: { label: "Done", icon: CheckCircle2, cls: "bg-status-done text-status-done-foreground" },
+  done: { label: "Done", icon: CheckCircle2, cls: "text-muted-foreground px-0" },
 };
 
 export const STATUSES = Object.keys(STATUS) as Status[];
@@ -71,7 +71,7 @@ export function CountBadge({
 
 export function Tag({ children, icon: Icon, className }: { children: React.ReactNode; icon?: LucideIcon; className?: string }) {
   return (
-    <span data-slot="tag" className={cn("text-muted-foreground inline-flex w-fit max-w-full items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs break-words", className)}>
+    <span data-slot="tag" className={cn("text-muted-foreground inline-flex w-fit max-w-full items-center gap-1 text-xs break-words", className)}>
       {Icon && <Icon className="size-3.5 shrink-0" aria-hidden />}
       {children}
     </span>

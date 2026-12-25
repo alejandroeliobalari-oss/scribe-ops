@@ -27,7 +27,7 @@ export function GmailStatusLine() {
       {i?.source ? (
         <>
           Email rules read <span className="text-foreground font-medium">{i.email}</span>
-          {i.error ? <Badge variant="warning">{i.error}</Badge> : i.lastCheckedAt ? <span>· checked {formatDateTime(i.lastCheckedAt)}</span> : null}
+          {i.error ? <Badge variant="warning">{i.error}</Badge> : i.lastCheckedAt ? <span>checked {formatDateTime(i.lastCheckedAt)}</span> : null}
         </>
       ) : (
         <>
@@ -50,10 +50,7 @@ export function YourGmailCard() {
     <Card>
       <CardHeader>
         <CardTitle>Your Gmail</CardTitle>
-        <CardDescription>
-          Your <Link className="text-primary underline underline-offset-4" to="/tasks/rules">task rules</Link> read new email here to add tasks, and Today shows your meetings
-          from its calendar. Roster only reads them and never keeps the email or meetings themselves.
-        </CardDescription>
+        <CardDescription>Roster reads new email for your task rules and shows your meetings on Today. It never keeps either.</CardDescription>
       </CardHeader>
       <CardContent>
         {inbox.isPending ? (

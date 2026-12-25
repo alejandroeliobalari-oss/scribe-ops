@@ -7,7 +7,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { EyeOff, Send } from "lucide-react";
 import { addDays, endOfMonth, type PublishResult, type PublishingState } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -105,11 +105,7 @@ function PublishDialog({ open, state, onClose }: { open: boolean; state: Publish
     <Dialog open={open} onOpenChange={(o) => !o && onClose()} aria-labelledby="publish-title" className="sm:max-w-md">
       <DialogHeader>
         <DialogTitle id="publish-title">{state.draftCount ? "Publish the schedule" : "Send schedule changes"}</DialogTitle>
-        <DialogDescription>
-          {state.draftCount
-            ? "Draft shifts up to this date become visible to scribes at once. Each scribe gets one notice with only what's new or changed for them, and open shifts go up for pickup. Later shifts stay drafts."
-            : "No new drafts. Each scribe whose shifts changed since the last publish gets one notice with only those changes. Scribes with no changes hear nothing."}
-        </DialogDescription>
+        <DialogDescription>{state.draftCount ? "Scribes are told what's new or changed for them. Later shifts stay drafts." : "Scribes whose shifts changed are told."}</DialogDescription>
       </DialogHeader>
       <form
         className="grid gap-stack"
@@ -156,9 +152,7 @@ export function DraftSchedulesSetting() {
       <div className="flex items-start justify-between gap-group">
         <div>
           <p className="text-sm font-medium" id="drafts-label">Draft schedules</p>
-          <p className="text-muted-foreground text-xs">
-            Build next month privately, then publish it to scribes at once with one notification. Shifts after the date you pick start as drafts.
-          </p>
+          <p className="text-muted-foreground text-xs">Shifts after this date start as drafts.</p>
         </div>
         <Switch
           aria-labelledby="drafts-label"
@@ -209,7 +203,6 @@ function TravelSetting() {
       }}
     >
       <Label htmlFor="travel-min">Travel time between sites <span className="text-muted-foreground font-normal">(minutes, blank = off)</span></Label>
-      <p className="text-muted-foreground text-xs">Warn when a scribe's back-to-back shifts at different sites leave less time than this to get there.</p>
       <div className="flex gap-stack">
         <Input id="travel-min" type="number" min={5} max={240} className="w-28" value={minutes} onChange={(e) => setMinutes(e.target.value)} />
         <Button type="submit" variant="outline" loading={save.isPending}>Save</Button>
@@ -224,7 +217,6 @@ export function CalendarSettingsCard() {
     <Card>
       <CardHeader>
         <CardTitle>Calendar</CardTitle>
-        <CardDescription>Publishing schedules to scribes, and travel time between sites.</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-6">
         <DraftSchedulesSetting />

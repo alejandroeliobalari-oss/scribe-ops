@@ -48,7 +48,7 @@ function CoverForm({ onDone, allowOthers }: { onDone?: () => void; allowOthers: 
           <NativeSelect id="cover-from" className="w-full" value={from} onChange={(e) => setFrom(e.target.value)}>
             {people.map((p) => (
               <NativeSelectOption key={p.userId} value={p.userId}>
-                {p.userId === me.userId ? `Me (${p.name})` : `${p.name} · ${p.roleLabel}`}
+                {p.userId === me.userId ? `Me (${p.name})` : `${p.name}, ${p.roleLabel}`}
               </NativeSelectOption>
             ))}
           </NativeSelect>
@@ -62,7 +62,7 @@ function CoverForm({ onDone, allowOthers }: { onDone?: () => void; allowOthers: 
             .filter((p) => p.userId !== from)
             .map((p) => (
               <NativeSelectOption key={p.userId} value={p.userId}>
-                {p.name} · {p.roleLabel}
+                {p.name}, {p.roleLabel}
               </NativeSelectOption>
             ))}
         </NativeSelect>

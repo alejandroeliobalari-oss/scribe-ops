@@ -8,7 +8,7 @@ import { useId, useState } from "react";
 import { Download, ExternalLink, FileSpreadsheet } from "lucide-react";
 import { EXPORT_DATASET_LABELS, type ExportDataset, type ExportParams, type ExportTable } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { datasetToSheets, downloadDataset, downloadTable, exportErrorMessage, tableToSheets } from "@/lib/export";
 
 type Source = { dataset: ExportDataset; params?: ExportParams; table?: never } | { table: () => ExportTable; dataset?: never; params?: never };
@@ -67,7 +67,6 @@ export function useExportDialog(props: Source) {
       <Dialog open={open} onOpenChange={setOpen} aria-labelledby={titleId}>
         <DialogHeader>
           <DialogTitle id={titleId}>Export {title.toLowerCase()}</DialogTitle>
-          <DialogDescription>Save a CSV for Excel, or open it as a new Google Sheet in your connected Google account.</DialogDescription>
         </DialogHeader>
         {error && <p role="alert" className="text-destructive text-sm">{error}</p>}
         {sheetUrl && (

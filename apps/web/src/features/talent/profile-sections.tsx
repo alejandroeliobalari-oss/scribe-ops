@@ -4,13 +4,13 @@
  * capacity (PEO6). Managers only. Free text is patient-safe (docs/adr/0004).
  */
 import { useState } from "react";
-import { GraduationCap, Plus, Star, Trash2 } from "lucide-react";
+import { Plus, Star, Trash2 } from "lucide-react";
 import { QAA_CATEGORIES, QAA_CATEGORY_LABELS, QAA_ITEMS, qaaTotal, scaleMax, scaleMin, WEEKDAY_SHORT, signoffComplete } from "@scribe-ops/shared";
 import { NoPatientInfo } from "@/components/no-patient-info";
 import { useToast } from "@/components/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -101,7 +101,6 @@ export function QualitySection({ scribeId }: { scribeId: string }) {
           Quality assurance audits (QAA)
           {summary.belowTarget && <Badge variant="warning">Below target</Badge>}
         </CardTitle>
-        <CardDescription>Monthly chart audits: charts reviewed and infractions found, plus provider ratings. Only managers see this.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-stack text-sm">
@@ -160,7 +159,6 @@ export function QualitySection({ scribeId }: { scribeId: string }) {
                 <Input id="audit-date" type="date" required value={form.auditedOn} max={todayLocal()} onChange={(e) => setForm({ ...form, auditedOn: e.target.value })} />
               </div>
             </div>
-            <p className="text-muted-foreground text-xs">Count each infraction. Leave the rest at 0.</p>
             {QAA_CATEGORIES.map((cat) => (
               <fieldset key={cat} className="rounded-control border px-3 pt-1 pb-2">
                 <legend className="px-1 text-sm font-medium">{QAA_CATEGORY_LABELS[cat]}</legend>
@@ -234,10 +232,10 @@ export function QualitySection({ scribeId }: { scribeId: string }) {
                       </span>
                       <span className="text-muted-foreground">
                         {" "}
-                        · {formatDay(a.auditedOn)}
-                        {a.charts ? ` · ${a.charts} charts` : ""}
-                        {a.score !== null ? ` · score ${fmtScore(a.score, settings.qualityScale)}` : ""}
-                        {a.providerName ? ` · ${a.providerName}` : ""} · {a.auditorName}
+                       , {formatDay(a.auditedOn)}
+                        {a.charts ? `, ${a.charts} charts` : ""}
+                        {a.score !== null ? `, score ${fmtScore(a.score, settings.qualityScale)}` : ""}
+                        {a.providerName ? `, ${a.providerName}` : ""}, {a.auditorName}
                       </span>
                     </div>
                     {found.length > 0 && (
@@ -268,7 +266,7 @@ export function QualitySection({ scribeId }: { scribeId: string }) {
                   <span className="font-medium tabular-nums">{r.rating} / 5</span>
                   <span className="text-muted-foreground">
                     {" "}
-                    · {r.providerName} · week of {formatDay(r.week)}
+                   , {r.providerName}, week of {formatDay(r.week)}
                   </span>
                   {r.comment && <div className="text-muted-foreground text-xs">{r.comment}</div>}
                 </li>
@@ -291,7 +289,6 @@ export function CoachingSection({ scribeId }: { scribeId: string }) {
     <Card>
       <CardHeader>
         <CardTitle>Coaching</CardTitle>
-        <CardDescription>Goals with a follow-up date. You get a reminder on the day.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         <form
@@ -343,9 +340,8 @@ export function TrainingSection({ scribeId, canEdit }: { scribeId: string; canEd
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-stack">
-          <GraduationCap className="size-4" aria-hidden /> Training
+          Training
         </CardTitle>
-        <CardDescription>Sign-offs from their trainers, and whether they train others.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {list.length > 0 && (
@@ -354,7 +350,7 @@ export function TrainingSection({ scribeId, canEdit }: { scribeId: string; canEd
               <li key={s.shiftId} className="py-row">
                 <div className="flex flex-wrap items-center justify-between gap-stack">
                   <span>
-                    {formatDay(s.startsAt.slice(0, 10))} · {s.providerName} · with {s.trainerName}
+                    {formatDay(s.startsAt.slice(0, 10))}, {s.providerName}, with {s.trainerName}
                   </span>
                   {s.signedAt ? (
                     <Badge variant={signoffComplete(s.items) ? "success" : "warning"}>

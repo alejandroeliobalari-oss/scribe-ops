@@ -67,7 +67,7 @@ export function SuggestChangeButton({ target, size = "default", variant = "outli
         >
           <DialogHeader>
             <DialogTitle id="cr-title">{name ? `Suggest a change to ${name}` : "Suggest a change"}</DialogTitle>
-            <DialogDescription>Only senior roles edit sites, providers and scribes. Your note becomes a task for them.</DialogDescription>
+            <DialogDescription>Your note becomes a task for a senior role.</DialogDescription>
           </DialogHeader>
           <div className="grid gap-inner">
             <Label htmlFor="cr-details">What changed?</Label>

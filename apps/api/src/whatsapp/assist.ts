@@ -10,7 +10,7 @@ import { and, eq } from "drizzle-orm";
 import { templateReply, type ReplyDraft } from "@scribe-ops/shared";
 import { AI_MODEL, readResponse, type AiRunner } from "../assistant/extract";
 import { maskPatientIdentifiers } from "../assistant/scrub";
-import { shiftLabel } from "../activity/record";
+import { shiftSubject } from "../activity/record";
 import { db, schema } from "../db/client";
 import type { Bindings } from "../env";
 
@@ -36,7 +36,7 @@ export async function replyDraft(env: Bindings, orgId: string, taskId: string, a
     task.scribeId ? d.select({ name: schema.scribes.name }).from(schema.scribes).where(eq(schema.scribes.id, task.scribeId)).get() : null,
     task.shiftId ? d.select({ scribeId: schema.shifts.scribeId }).from(schema.shifts).where(eq(schema.shifts.id, task.shiftId)).get() : null,
   ]);
-  const label = task.shiftId ? ((await shiftLabel(d, orgId, task.shiftId)) ?? "").replace(/ · [^·]+$/, "") : null;
+  const label = task.shiftId ? ((await shiftSubject(d, orgId, task.shiftId)) ?? "") : null;
   const base = templateReply({
     scribeFirstName: scribe?.name.trim().split(/\s+/)[0] ?? null,
     kind: kindOf(task.title),

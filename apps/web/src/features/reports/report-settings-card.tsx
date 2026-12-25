@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { REPORT_RECIPIENTS, REPORT_RECIPIENT_LABELS, type BriefingPreview, type ReportRecipients, type ReportSettings } from "@scribe-ops/shared";
 import { useToast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -42,10 +42,7 @@ export function ReportSettingsCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Report emails</CardTitle>
-        <CardDescription>
-          Sent from your connected Google account. Each stays off until you turn it on here.
-        </CardDescription>
+        <CardTitle info="Sent from your connected Google account. Each stays off until you turn it on here.">Report emails</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-5">
         <div className="grid gap-stack">
@@ -53,7 +50,7 @@ export function ReportSettingsCard() {
             <Label htmlFor="rep-brief">Monday briefing to every manager</Label>
             <Switch id="rep-brief" checked={v.briefingOn} onCheckedChange={(briefingOn) => set({ briefingOn })} />
           </div>
-          <p className="text-muted-foreground text-xs">Gaps this week, expected gaps for 4 weeks, departures, overtime risk and what's waiting. Chief Scribes get only their own divisions.</p>
+          <p className="text-muted-foreground text-xs">Gaps, departures, overtime risk and what's waiting.</p>
           <DependsOn on={v.briefingOn}>
             <div className="flex flex-wrap items-center gap-stack">
               <Label htmlFor="rep-hour" className="font-normal">Sends Mondays at ({orgZoneShort()})</Label>
@@ -71,7 +68,7 @@ export function ReportSettingsCard() {
             <Label htmlFor="rep-month">Monthly leadership report on the 1st</Label>
             <Switch id="rep-month" checked={v.monthlyReportOn} onCheckedChange={(monthlyReportOn) => set({ monthlyReportOn })} />
           </div>
-          <p className="text-muted-foreground text-xs">Last month's coverage, call-outs, overtime and incentives, headcount and hours saved, by division. Goes out an hour after the briefing time.</p>
+          <p className="text-muted-foreground text-xs">Last month's coverage, call-outs, overtime, headcount and hours saved.</p>
           <DependsOn on={v.monthlyReportOn}>
             <div className="flex flex-wrap items-center gap-stack">
               <Label htmlFor="rep-to" className="font-normal">Goes to</Label>
@@ -95,14 +92,14 @@ export function ReportSettingsCard() {
             <Label htmlFor="rep-pulse">Monthly provider pulse on the 1st</Label>
             <Switch id="rep-pulse" checked={v.providerPulseOn} onCheckedChange={(providerPulseOn) => set({ providerPulseOn })} />
           </div>
-          <p className="text-muted-foreground text-xs">Emails every provider with an email address a one-question rating link. You can still send one provider a pulse by hand from their page.</p>
+          <p className="text-muted-foreground text-xs">A one-question rating link to every provider with an email address.</p>
         </div>
         <div className="grid gap-stack">
           <div className="flex items-center justify-between gap-stack">
             <Label htmlFor="rep-intros">Scribe intros to providers</Label>
             <Switch id="rep-intros" checked={v.scribeIntrosOn} onCheckedChange={(scribeIntrosOn) => set({ scribeIntrosOn })} />
           </div>
-          <p className="text-muted-foreground text-xs">A week before a new regular scribe starts with a provider, email the provider a short intro. You can still send one by hand from the provider's page.</p>
+          <p className="text-muted-foreground text-xs">A short intro a week before a new regular scribe starts.</p>
         </div>
       </CardContent>
       <Dialog open={!!preview} onOpenChange={(o) => !o && setPreview(null)} className="sm:max-w-2xl">

@@ -275,15 +275,6 @@ export const ASK_RANGE_LABELS: Record<AskRange, string> = {
   next_30_days: "the next 30 days",
 };
 
-/** Example questions shown under the box. */
-export const ASK_EXAMPLES = [
-  "What's open tomorrow?",
-  "Who called out this week?",
-  "Who is off next week?",
-  "Who hasn't clocked in today?",
-  "What was our coverage last month?",
-];
-
 export interface AskPlan {
   intent: AskIntent;
   range: AskRange;
@@ -425,7 +416,7 @@ export function rangeDates(range: AskRange, today: string): { from: string; to: 
 export interface AskAnswer {
   question: string;
   plan: AskPlan | null;
-  /** "Open shifts · tomorrow · Northside Clinic". */
+  /** "Open shifts, tomorrow, Northside Clinic". */
   heading: string | null;
   /** The answer in words: AI-worded when byAi, otherwise the computed sentence. */
   answer: string;

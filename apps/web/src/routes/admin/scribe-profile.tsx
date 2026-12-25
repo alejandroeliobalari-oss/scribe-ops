@@ -6,7 +6,7 @@
  */
 import { Link, useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Eye, ListChecks, Mail, Pencil, Phone, Send } from "lucide-react";
+import { Eye, Mail, Pencil, Phone, Send } from "lucide-react";
 import type { DirectoryScribe } from "@scribe-ops/shared";
 import { ScribeAvatar } from "@/components/scribe-avatar";
 import { get } from "@/lib/api";
@@ -61,7 +61,7 @@ export function ScribeProfilePage() {
   const { id } = useParams();
   const on = useFlag("scribe_profiles");
   const profile = useScribeProfile(on ? id : undefined);
-  if (!on) return <PageHeader title="Scribe profile" description="Scribe profiles are turned off for your organization." />;
+  if (!on) return <PageHeader title="Scribe profile" detail="Scribe profiles are turned off." />;
   if (profile.isPending) return <Skeleton className="h-64" />;
   if (profile.isError)
     return (
@@ -80,11 +80,6 @@ function Profile({ p }: { p: ScribeProfileView }) {
   const approvers = p.divisionChiefs.length ? p.divisionChiefs.map((c) => c.name).join(" or ") : "the Senior Chief Scribe";
   return (
     <div className="space-y-4">
-      <Button variant="ghost" size="sm" className="-ml-2" asChild>
-        <Link to="/scribes">
-          <ArrowLeft /> Scribes
-        </Link>
-      </Button>
       {p.photoUrl ? (
         <ScribePhotoRow id={p.id} name={p.name} photoUrl={p.photoUrl} canEdit={p.canEdit} />
       ) : (
@@ -92,17 +87,9 @@ function Profile({ p }: { p: ScribeProfileView }) {
       )}
       <PageHeader
         title={p.name}
-        description={
-          <span className="flex flex-wrap items-center gap-inner">
-            {p.divisions.length ? (
-              p.divisions.map((d) => (
-                <Badge key={d.id} variant="secondary">
-                  {d.name} division
-                </Badge>
-              ))
-            ) : (
-              <Badge variant="secondary">No division</Badge>
-            )}
+        detail={
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span>{p.divisions.length ? `${p.divisions.map((d) => d.name).join(", ")} division${p.divisions.length === 1 ? "" : "s"}` : "No division"}</span>
             {!p.active && <Badge variant="cancelled">Inactive</Badge>}
             {p.onProbation && <Badge variant="attention">Probation</Badge>}
             {inTraining && <Badge variant="info">In training</Badge>}
@@ -165,7 +152,7 @@ function Profile({ p }: { p: ScribeProfileView }) {
           </dl>
         </Section>
 
-        <Section title="Skills and matching" description="Used to match providers who need a language or prefer a scribe's gender.">
+        <Section title="Skills and matching">
           <dl className="divide-y">
             <Row label="Other languages">{p.languages.length ? p.languages.join(", ") : <span className="text-muted-foreground">English only</span>}</Row>
             <Row label="Gender">{p.gender === "female" ? "Female" : p.gender === "male" ? "Male" : none}</Row>
@@ -207,7 +194,7 @@ function Profile({ p }: { p: ScribeProfileView }) {
                 <li key={s.id} className="grid gap-0.5 py-1.5">
                   <span className="font-medium">{formatDateTime(s.startsAt)}</span>
                   <span className="text-muted-foreground text-xs">
-                    {s.providerName} · {s.siteName}
+                    {s.providerName}, {s.siteName}
                   </span>
                 </li>
               ))}
@@ -253,7 +240,7 @@ function Profile({ p }: { p: ScribeProfileView }) {
           history.data.map((r) => <ChangeRequestCard key={r.id} request={r} showScribe={false} />)
         ) : (
           <Card className="py-0">
-            <EmptyState title="No profile changes">Edits that Chief Scribes in other divisions ask for show up here.</EmptyState>
+            <EmptyState title="No profile changes" />
           </Card>
         )}
       </section>
@@ -274,11 +261,8 @@ function CompleteProfile({ p }: { p: ScribeProfileView }) {
     <Card className="border-dashed" data-print="hide">
       <CardHeader>
         <CardTitle className="flex items-center gap-stack">
-          <ListChecks className="size-4" aria-hidden /> Complete profile
+          Complete profile
         </CardTitle>
-        <CardDescription>
-          {missing.length === 1 ? "One thing is" : `${missing.length} things are`} missing from {p.name.split(/\s+/)[0]}'s record.
-        </CardDescription>
       </CardHeader>
       <CardContent>
         <ul className="flex flex-wrap gap-stack">

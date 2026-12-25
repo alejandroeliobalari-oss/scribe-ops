@@ -59,9 +59,7 @@ export function SignInAgain({ expired }: { expired: boolean }) {
     <Dialog open={open} onOpenChange={() => undefined} dirty={false} role="alertdialog" aria-labelledby="again-title" className="sm:max-w-sm">
       <DialogHeader>
         <DialogTitle id="again-title">Sign in again to keep going</DialogTitle>
-        <DialogDescription>
-          Your session ended. Sign in and you'll be right back here, with anything you were typing still on the page.
-        </DialogDescription>
+        <DialogDescription>Your session ended. What you were typing is still here.</DialogDescription>
       </DialogHeader>
       {waiting && (
         <p role="status" className="text-sm">

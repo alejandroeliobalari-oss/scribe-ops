@@ -15,7 +15,7 @@ import { QueryError } from "@/components/empty-state";
 import { useToast } from "@/components/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { FileDrop } from "@/components/ui/file-drop";
 import { Input } from "@/components/ui/input";
@@ -88,7 +88,6 @@ export function CompanyDetailsCard() {
     <Card id="company-details">
       <CardHeader>
         <CardTitle>Company details</CardTitle>
-        <CardDescription>Your name appears in emails, texts and invites, and on your sign-in page.</CardDescription>
       </CardHeader>
       <CardContent>
         {!saved ? (
@@ -156,7 +155,6 @@ export function CompanyLogoCard() {
     <Card id="company-logo">
       <CardHeader>
         <CardTitle>Logo</CardTitle>
-        <CardDescription>Shown at the top of the app, on client and provider pages, on your sign-in page and in emails.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         {!q.data ? (
@@ -228,10 +226,7 @@ export function SignInRuleCard() {
   return (
     <Card id="sign-in-rule">
       <CardHeader>
-        <CardTitle>Sign-in rule</CardTitle>
-        <CardDescription>
-          Limit which email addresses your managers and workers sign in with. People still need an invite. Client and provider logins aren't limited.
-        </CardDescription>
+        <CardTitle info="Limit which email addresses your managers and workers sign in with. People still need an invite. Client and provider logins aren't limited.">Sign-in rule</CardTitle>
       </CardHeader>
       <CardContent>
         {!q.data ? (
@@ -266,8 +261,7 @@ export function NumbersCard() {
   return (
     <Card id="company-numbers">
       <CardHeader>
-        <CardTitle>Messaging numbers</CardTitle>
-        <CardDescription>The numbers your team gets texts from and sends WhatsApp messages to. Roster sets these up; ask Roster support for a number of your own.</CardDescription>
+        <CardTitle info="The numbers your team gets texts from and sends WhatsApp messages to. Roster sets these up; ask Roster support for a number of your own.">Messaging numbers</CardTitle>
       </CardHeader>
       <CardContent>
         {!rows ? (

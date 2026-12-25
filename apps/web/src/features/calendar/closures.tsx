@@ -7,7 +7,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { CalendarOff, Trash2 } from "lucide-react";
 import { CLOSURE_KIND_LABELS, describeClosure, localDate, localTime, zonedTimeToUtc, type CalendarLookups, type ClosureKind, type ClosureResult, type ClosureView } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -110,13 +110,12 @@ export function ClosuresDialog({ state, lookups, onClose }: { state: ClosuresDia
     <Dialog open={!!state} onOpenChange={(o) => !o && onClose()} aria-labelledby="closures-title">
       <DialogHeader>
         <DialogTitle id="closures-title">Holidays and closures</DialogTitle>
-        <DialogDescription>No shifts are made on these days. Regular schedules skip them, and shifts already there can be cancelled in one step.</DialogDescription>
       </DialogHeader>
 
       {upcoming.length > 0 && (
-        <ul className="divide-y rounded-control border text-sm" aria-label="Upcoming holidays and closures">
+        <ul className="divide-y text-sm" aria-label="Upcoming holidays and closures">
           {upcoming.map((c) => (
-            <li key={c.id} className="flex items-center gap-stack px-3 py-1.5">
+            <li key={c.id} className="flex items-center gap-stack py-1.5">
               <CalendarOff className="text-muted-foreground size-4 shrink-0" aria-hidden />
               <span className="min-w-0 flex-1 truncate">{describeClosure(c)}</span>
               <span className="text-muted-foreground shrink-0 text-xs tabular-nums">{range(c)}</span>
@@ -186,7 +185,6 @@ export function ClosuresDialog({ state, lookups, onClose }: { state: ClosuresDia
               <Checkbox className="mt-0.5" checked={form.cancelledClinic} onChange={(e) => set({ cancelledClinic: e.target.checked })} />
               <span>
                 The provider cancelled their clinic
-                <span className="text-muted-foreground block text-xs">Not a planned absence. Counts in Reports, Provider cancellations, with how much notice they gave.</span>
               </span>
             </label>
             {form.cancelledClinic && (

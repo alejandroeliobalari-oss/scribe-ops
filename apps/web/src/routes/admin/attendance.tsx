@@ -42,6 +42,7 @@ import { RunningLateList } from "@/features/open-shifts/shift-tools";
 import { PayPeriodCloseView, PointsView } from "@/features/payroll/attendance-tabs";
 import { post, useAct, useAttendance, useAttendanceSettings, useFreeClocks, useOvertime, useReliability, useTimesheet } from "@/features/attendance/api";
 import { orgToday, orgZone } from "@/lib/org-zone";
+import { urlParam, useSyncUrl, useUrlState } from "@/lib/url-state";
 
 const STATE_VARIANT: Record<AttendanceRow["state"], "success" | "secondary" | "info" | "outline"> = {
   present: "success",
@@ -73,7 +74,6 @@ export function AttendancePage() {
     <div className="space-y-4">
       <PageHeader
         title="Attendance"
-        description="Check who is late, missing or hasn't clocked in, and send the timesheet to payroll."
       />
       <PageTabs
         label="Attendance sections"
@@ -167,7 +167,6 @@ function DayView() {
               value={count(t.key)}
               onClick={() => setTile(tile === t.key ? null : t.key)}
               className={cn(tile === t.key && "selected")}
-              hint={tile === t.key ? "Showing only these. Tap again for all." : undefined}
             />
           ))}
         </StatStrip>
@@ -180,9 +179,7 @@ function DayView() {
         </Card>
       ) : !rows.length ? (
         <Card>
-          <EmptyState icon={Clock} title="No shifts this day">
-            Shifts with a scribe show here once the day comes.
-          </EmptyState>
+          <EmptyState icon={Clock} title="No shifts this day" />
         </Card>
       ) : (
         <Card className="py-0">
@@ -204,7 +201,7 @@ function DayView() {
                       {formatTime(r.startsAt, r.timezone)} to {formatTime(r.endsAt, r.timezone)}
                     </span>
                     <span className="text-muted-foreground text-xs">
-                      {r.providerName} · {r.siteName}
+                      {r.providerName}, {r.siteName}
                     </span>
                   </span>
                 ),
@@ -306,7 +303,8 @@ function PeriodPicker({ start, end, onChange }: { start: string; end: string; on
 }
 
 function usePeriod() {
-  const [period, setPeriod] = useState<{ start?: string; end?: string }>({});
+  const [period, setPeriod] = useState<{ start?: string; end?: string }>(() => ({ start: urlParam("start"), end: urlParam("end") }));
+  useSyncUrl({ start: period.start, end: period.end });
   const q = useTimesheet(period.start, period.end);
   return { q, start: q.data?.period.start ?? period.start ?? "", end: q.data?.period.end ?? period.end ?? "", set: (start: string, end: string) => setPeriod({ start, end }) };
 }
@@ -326,9 +324,6 @@ function TimesheetView() {
           />
         )}
       </div>
-      {t && !t.correctionsIncluded && (
-        <p className="text-muted-foreground text-xs">Approved time card corrections will be used here once that feature is live.</p>
-      )}
       {q.isPending ? (
         <Skeleton className="h-40" />
       ) : q.isError ? (
@@ -399,10 +394,7 @@ function ReviewView() {
         : `${l.differenceMinutes > 0 ? "+" : ""}${l.differenceMinutes}\u00a0min against the schedule`;
   return (
     <div className="space-y-3">
-      <p className="text-sm">
-        Shifts nobody clocked, clock times more than {minutes} minutes off the schedule, and clock-ins with no shift (staff meetings, trainings). Clock-ins with no shift count
-        right away; mark them reviewed or take them off.
-      </p>
+      <p className="text-sm">Clock-ins with no shift count right away. Mark them reviewed or take them off.</p>
       {start && <PeriodPicker start={start} end={end} onChange={set} />}
       {q.isPending ? (
         <Skeleton className="h-40" />
@@ -435,7 +427,7 @@ function ReviewView() {
                   <TableRow key={l.shiftId}>
                     <TableCell className="font-medium">{l.scribeName}</TableCell>
                     <TableCell className="tabular-nums">
-                      {formatDay(l.date)} · {formatTime(l.clockInAt ?? l.startsAt, l.timezone)}
+                      {formatDay(l.date)}, {formatTime(l.clockInAt ?? l.startsAt, l.timezone)}
                       {l.providerName && <div className="text-muted-foreground text-xs">{l.providerName}</div>}
                     </TableCell>
                     <TableCell>{l.timeCode ?? "–"}</TableCell>
@@ -479,7 +471,8 @@ function ReviewView() {
 // ---- Reliability -------------------------------------------------------------
 
 function ReliabilityView() {
-  const [days, setDays] = useState(30);
+  const [daysParam, setDaysParam] = useUrlState("days", "30", ["30", "60", "90"]);
+  const days = Number(daysParam);
   const to = dayStart(addDaysIso(todayIso(), 1));
   const from = dayStart(addDaysIso(todayIso(), -days + 1));
   const q = useReliability(from, to);
@@ -487,7 +480,7 @@ function ReliabilityView() {
     <div className="space-y-3">
       <div className="flex gap-inner">
         {[30, 60, 90].map((n) => (
-          <Button key={n} size="sm" variant={days === n ? "secondary" : "ghost"} aria-pressed={days === n} onClick={() => setDays(n)}>
+          <Button key={n} size="sm" variant={days === n ? "secondary" : "ghost"} aria-pressed={days === n} onClick={() => setDaysParam(String(n) as "30")}>
             Last {n}&nbsp;days
           </Button>
         ))}
@@ -550,9 +543,7 @@ function OvertimeView() {
   if (!q.data?.length)
     return (
       <Card>
-        <EmptyState icon={Check} title="No overtime to approve">
-          When a shift goes over the overtime limit, it waits here for a Senior Chief Scribe or Account Manager.
-        </EmptyState>
+        <EmptyState icon={Check} title="No overtime to approve" />
       </Card>
     );
   return (

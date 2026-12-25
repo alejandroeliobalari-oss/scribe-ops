@@ -21,6 +21,7 @@ import { patch } from "@/lib/api";
 import { useAct } from "@/features/attendance/api";
 import { errText } from "@/features/people/scribe-panel";
 import { fmtScore, useCoaching, useCohorts, useHiring, useQuality } from "./api";
+import { useUrlState } from "@/lib/url-state";
 
 // ---- Hiring (PEO2) and retention by hiring month (PEO9) --------------------------
 
@@ -84,7 +85,7 @@ function DivisionHiring({ d }: { d: HiringDivision }) {
               <li key={p.n} className="flex flex-wrap items-baseline gap-x-stack">
                 <span className="font-medium">Hire {p.n}:</span>
                 <span>offer by {formatDay(p.offerBy)}</span>
-                <span className="text-muted-foreground">· start {formatDay(p.startBy)} · solo {formatDay(p.soloBy)}</span>
+                <span className="text-muted-foreground">start {formatDay(p.startBy)}, solo {formatDay(p.soloBy)}</span>
                 {p.late && <Badge variant="late">Late</Badge>}
               </li>
             ))}
@@ -100,7 +101,7 @@ function DivisionHiring({ d }: { d: HiringDivision }) {
             />
           ))}
         </div>
-        <p className="text-muted-foreground text-xs">Uncovered hours per week, from this week. Orange weeks need a hire.</p>
+        <p className="text-muted-foreground text-xs">Orange weeks need a hire.</p>
       </CardContent>
     </Card>
   );
@@ -145,8 +146,7 @@ function Cohorts() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Retention by hiring month</CardTitle>
-        <CardDescription>Of the scribes who started each month, how many were still here 90 and 180 days later. Uses Start date and last day available; trainer and site come from their training shifts.</CardDescription>
+        <CardTitle info="Of the scribes who started each month, how many were still here 90 and 180 days later. Uses Start date and last day available; trainer and site come from their training shifts.">Retention by hiring month</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="space-y-1">
@@ -190,7 +190,7 @@ export function TrendIcon({ trend }: { trend: "up" | "down" | "flat" | null }) {
 
 export function QualityTab() {
   const q = useQuality();
-  const [filter, setFilter] = useState<"all" | "below" | "audited">("below");
+  const [filter, setFilter] = useUrlState<"all" | "below" | "audited">("show", "below", ["all", "below", "audited"]);
   if (q.isPending) return <Skeleton className="h-40" />;
   if (q.isError)
     return (
@@ -218,9 +218,7 @@ export function QualityTab() {
       </div>
       {!shown.length ? (
         <Card>
-          <EmptyState icon={BadgeCheck} title={filter === "below" ? "No scribes below target" : "No QAA evals yet"}>
-            Open a scribe's profile and choose Log a QAA eval.
-          </EmptyState>
+          <EmptyState icon={BadgeCheck} title={filter === "below" ? "No scribes below target" : "No QAA evals yet"} />
         </Card>
       ) : (
         <ul className="grid gap-stack md:grid-cols-2 xl:grid-cols-3">
@@ -285,8 +283,8 @@ export function CoachingRow({ g, showScribe = true }: { g: CoachingGoalView; sho
         )}
         <div className="text-sm">{g.goal}</div>
         <div className="text-muted-foreground text-xs">
-          {g.status === "open" ? `Follow up ${formatDay(g.followUpOn)}` : `${COACHING_STATUS_LABELS[g.status]}${g.closedAt ? ` ${formatDay(g.closedAt.slice(0, 10))}` : ""}`} · {g.ownerName}
-          {g.outcome ? ` · ${g.outcome}` : ""}
+          {g.status === "open" ? `Follow up ${formatDay(g.followUpOn)}` : `${COACHING_STATUS_LABELS[g.status]}${g.closedAt ? ` ${formatDay(g.closedAt.slice(0, 10))}` : ""}`}, {g.ownerName}
+          {g.outcome ? `, ${g.outcome}` : ""}
         </div>
       </div>
       <div className="flex items-center gap-inner">
@@ -327,12 +325,9 @@ export function CoachingTab() {
     );
   return (
     <div className="space-y-3">
-      <p className="text-sm">Open coaching goals, soonest follow-up first. You get a reminder on the day. Add goals on a scribe's profile.</p>
       {!q.data.length ? (
         <Card>
-          <EmptyState icon={Target} title="No open coaching goals">
-            Open a scribe's profile and add a goal with a follow-up date.
-          </EmptyState>
+          <EmptyState icon={Target} title="No open coaching goals" />
         </Card>
       ) : (
         <Card className="py-0">

@@ -5,7 +5,7 @@
  */
 import { useState } from "react";
 import { Link, useParams } from "react-router";
-import { BarChart3, CalendarClock, FileText, MessageSquare, Plus, Trash2, UserPlus, Users } from "lucide-react";
+import { BarChart3, FileText, MessageSquare, Plus, Trash2, UserPlus, Users } from "lucide-react";
 import {
   CONCERN_STATUSES,
   CONCERN_STATUS_LABELS,
@@ -28,7 +28,7 @@ import { useConfirm } from "@/components/confirm";
 import { useToast } from "@/components/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DateField } from "@/components/ui/date-field";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -65,7 +65,7 @@ export function ClientPage() {
         <>
           <PageHeader
             title={d.row.name}
-            description={<HealthBadge health={d.row.health} />}
+            detail={<HealthBadge health={d.row.health} />}
             actions={
               <div className="flex flex-wrap gap-inner">
                 <Button asChild variant="outline" size="sm">
@@ -203,10 +203,9 @@ function DatesCard({ d }: { d: ClientSuccessDetail }) {
       <CardHeader>
         <CardTitle className="text-base">
           <h2 className="flex items-center gap-inner">
-            <CalendarClock className="size-4" aria-hidden /> Contract and review dates
+            Contract and review dates
           </h2>
         </CardTitle>
-        <CardDescription>You get a reminder 60 days and 14 days before each date.</CardDescription>
       </CardHeader>
       <CardContent>
         {canEdit ? (
@@ -263,9 +262,7 @@ function ConcernsTab({ d }: { d: ClientSuccessDetail }) {
         </Button>
       )}
       {d.concerns.length === 0 && !adding && (
-        <EmptyState icon={MessageSquare} title="No concerns logged">
-          When {d.row.name} raises something, log it here with an owner and a due date. Open ones show in the business review pack.
-        </EmptyState>
+        <EmptyState icon={MessageSquare} title="No concerns logged" />
       )}
       {open.length > 0 && (
         <section aria-labelledby="concerns-open" className="space-y-2">
@@ -385,9 +382,9 @@ function ConcernCard({ c, d }: { c: ConcernView; d: ClientSuccessDetail }) {
             <div className="font-medium">{c.title}</div>
             <div className="text-muted-foreground text-xs">
               Raised {formatDate(c.raisedOn)}
-              {c.provider && ` · ${c.provider.name}`}
-              {c.owner ? ` · ${c.owner.name}` : " · no owner"}
-              {c.status === "resolved" ? ` · resolved in ${c.days} ${c.days === 1 ? "day" : "days"}` : c.dueOn ? ` · due ${formatDate(c.dueOn)}` : ""}
+              {c.provider && `, ${c.provider.name}`}
+              {c.owner ? `, ${c.owner.name}` : ", no owner"}
+              {c.status === "resolved" ? `, resolved in ${c.days} ${c.days === 1 ? "day" : "days"}` : c.dueOn ? `, due ${formatDate(c.dueOn)}` : ""}
             </div>
           </div>
           <div className="flex flex-wrap gap-inner">
@@ -443,7 +440,7 @@ function ConcernCard({ c, d }: { c: ConcernView; d: ClientSuccessDetail }) {
                 <Textarea value={resolution} onChange={(e) => setResolution(e.target.value)} maxLength={2000} rows={2} />
               </Field>
             </div>
-            <Field label="What the client sees" optional hint="Shown to the client's logins when they raised it themselves. Leave empty to share nothing." className="sm:col-span-3">
+            <Field label="What the client sees" optional note="Shown to the client's logins when they raised it themselves. Leave empty to share nothing." className="sm:col-span-3">
               <Textarea value={shared} onChange={(e) => setShared(e.target.value)} maxLength={1000} rows={2} />
             </Field>
             <div className="flex flex-wrap gap-stack sm:col-span-3">
@@ -559,9 +556,7 @@ function MeetingsTab({ d }: { d: ClientSuccessDetail }) {
         </Button>
       )}
       {d.meetings.length === 0 && !adding && (
-        <EmptyState icon={Users} title="No meetings logged">
-          Keep notes from each call or visit with {d.row.name}. A follow-up date adds a task so nothing slips.
-        </EmptyState>
+        <EmptyState icon={Users} title="No meetings logged" />
       )}
       <ul className="space-y-2">
         {d.meetings.map((m) => (
@@ -571,11 +566,11 @@ function MeetingsTab({ d }: { d: ClientSuccessDetail }) {
                 <div className="flex flex-wrap items-start justify-between gap-stack">
                   <div>
                     <div className="font-medium">
-                      {MEETING_KIND_LABELS[m.kind]} · {formatDate(m.metOn, "dayYear")}
+                      {MEETING_KIND_LABELS[m.kind]}, {formatDate(m.metOn, "dayYear")}
                     </div>
                     <div className="text-muted-foreground text-xs">
                       {m.attendees ? `With ${m.attendees}` : "No attendees noted"}
-                      {m.by && ` · logged by ${m.by}`}
+                      {m.by && `, logged by ${m.by}`}
                     </div>
                   </div>
                   <Button
@@ -595,7 +590,7 @@ function MeetingsTab({ d }: { d: ClientSuccessDetail }) {
                 {m.followUpOn && (
                   <p className="text-muted-foreground text-xs">
                     Follow up {formatDate(m.followUpOn)}
-                    {m.followUp && `: ${m.followUp}`} {m.taskDone ? "· done" : m.taskId ? "· on Tasks" : ""}
+                    {m.followUp && `: ${m.followUp}`} {m.taskDone ? ", done" : m.taskId ? ", on Tasks" : ""}
                   </p>
                 )}
               </CardContent>
@@ -706,9 +701,7 @@ function PipelineTab({ d }: { d: ClientSuccessDetail }) {
           </Button>
         ))}
       {d.pipeline.length === 0 && !adding && (
-        <EmptyState icon={UserPlus} title="No new providers in the works">
-          When {d.row.name} asks for a new provider, track them here from request to their first covered clinic.
-        </EmptyState>
+        <EmptyState icon={UserPlus} title="No new providers in the works" />
       )}
       {active.length > 0 && (
         <section aria-labelledby="pipe-active" className="space-y-2">
@@ -753,17 +746,17 @@ function PipelineCard({ p, d, canEdit }: { p: PipelineView; d: ClientSuccessDeta
           <div className="min-w-0">
             <div className="font-medium">
               {p.provider?.name ?? p.providerName}
-              {p.specialty && <span className="text-muted-foreground font-normal"> · {p.specialty}</span>}
+              {p.specialty && <span className="text-muted-foreground font-normal">, {p.specialty}</span>}
             </div>
             <div className="text-muted-foreground text-xs">
-              {[p.site?.name, p.division?.name, p.wantedFrom && `wanted from ${formatDate(p.wantedFrom)}`].filter(Boolean).join(" · ") || "No site or division yet"}
-              {p.source === "client" && " · asked for by the client"}
+              {[p.site?.name, p.division?.name, p.wantedFrom && `wanted from ${formatDate(p.wantedFrom)}`].filter(Boolean).join(", ") || "No site or division yet"}
+              {p.source === "client" && ", asked for by the client"}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-inner">
             {p.slow && <Badge variant="attention">Slow</Badge>}
             <Badge variant={STAGE_BADGE[p.stage]}>
-              {PIPELINE_STAGE_LABELS[p.stage]} · {p.daysInStage} {p.daysInStage === 1 ? "day" : "days"}
+              {PIPELINE_STAGE_LABELS[p.stage]}, {p.daysInStage} {p.daysInStage === 1 ? "day" : "days"}
             </Badge>
           </div>
         </div>
@@ -771,7 +764,7 @@ function PipelineCard({ p, d, canEdit }: { p: PipelineView; d: ClientSuccessDeta
         <p className="text-muted-foreground text-xs">
           {PIPELINE_STAGES.filter((s) => p.stageDates[s])
             .map((s) => `${PIPELINE_STAGE_LABELS[s]} ${formatDate(p.stageDates[s]!)}`)
-            .join(" → ")}
+            .join(", ")}
         </p>
         {canEdit && (
           <div className="flex flex-wrap items-end gap-stack">
@@ -835,9 +828,7 @@ function PipelineCard({ p, d, canEdit }: { p: PipelineView; d: ClientSuccessDeta
 function RiskTab({ d }: { d: ClientSuccessDetail }) {
   if (!d.risks.length)
     return (
-      <EmptyState icon={Users} title="No staffing risks">
-        Every provider with upcoming clinics has at least two scribes who know them, no regular scribe leaves in the next 60 days, and nobody is still in training.
-      </EmptyState>
+      <EmptyState icon={Users} title="No staffing risks" />
     );
   return (
     <>

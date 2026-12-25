@@ -32,7 +32,7 @@ import { publish } from "../events/bus";
 import type { AppEnv } from "../env";
 import { warningsForScribe } from "../shifts/warnings";
 import { notify } from "../notifications/notify";
-import { shiftLabel } from "../activity/record";
+import { shiftSubject } from "../activity/record";
 import { detailColumns, shiftDetails } from "../time-off/service";
 import { logCoverage } from "../coverage/board";
 import { splitShift } from "../shifts/split";
@@ -362,7 +362,7 @@ function tellDenied(c: C, scribeIds: string[], shiftId: string, kind: "request_d
   const { orgId } = c.var.user;
   c.executionCtx.waitUntil(
     (async () => {
-      const label = ((await shiftLabel(db(c.env.DB), orgId, shiftId)) ?? "").replace(/ · [^·]+$/, "");
+      const label = ((await shiftSubject(db(c.env.DB), orgId, shiftId)) ?? "");
       await notify(c.env, { orgId, to: { scribeIds }, kind, title, body: label, link: kind === "request_denied" ? "/open-shifts" : "/", dedupeKey: `${kind}:${shiftId}:${Date.now()}` });
     })(),
   );

@@ -52,7 +52,7 @@ export function DayNotesLine({ day, data, onOpen, className }: { day: string; da
     >
       <StickyNote className="text-info mt-px size-3.5 shrink-0" aria-hidden />
       <span className="sr-only">Note for {dayName}: </span>
-      <span className="line-clamp-2 min-w-0 flex-1">{notes.length ? notes.map((n) => (n.divisionName ? `${n.divisionName}: ${n.body}` : n.body)).join(" · ") : "Ops log"}</span>
+      <span className="line-clamp-2 min-w-0 flex-1">{notes.length ? notes.map((n) => (n.divisionName ? `${n.divisionName}: ${n.body}` : n.body)).join(", ") : "Ops log"}</span>
       {logs > 0 && (
         <span className="text-muted-foreground inline-flex shrink-0 items-center gap-0.5 tabular-nums">
           <NotebookPen className="size-3" aria-hidden />

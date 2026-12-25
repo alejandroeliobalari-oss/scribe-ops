@@ -176,9 +176,7 @@ function NotificationPanel({ items, unread, onClose, onSettings }: { items: Noti
         </Button>
       </div>
       {items.length === 0 ? (
-        <EmptyState icon={Bell} title="No notifications yet">
-          Pickup requests, posted shifts, time-off requests and schedule changes show up here.
-        </EmptyState>
+        <EmptyState icon={Bell} title="No notifications yet" />
       ) : (
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList aria-label="Notifications">

@@ -15,7 +15,7 @@ import { GoogleStatusBanner } from "@/components/email/google-status";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -49,13 +49,12 @@ export function MeetingsPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Meetings" description="Send your booking link to new scribes and see the intro meetings they book." />
+      <PageHeader title="Meetings" />
       <GoogleStatusBanner calendar />
 
       <Card>
         <CardHeader>
           <CardTitle>Send a booking link</CardTitle>
-          <CardDescription>The scribe gets an email at their personal address and picks a time from your free calendar slots.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           <form
@@ -93,7 +92,7 @@ export function MeetingsPage() {
             {meetings.isPending && <Skeleton className="m-4 h-6" />}
             {meetings.isError && <QueryError message="Couldn't load meetings." onRetry={() => meetings.refetch()} />}
             {meetings.data && upcoming.length === 0 && (
-              <EmptyState icon={CalendarClock} title="No meetings coming up">Send a booking link above when a new scribe joins.</EmptyState>
+              <EmptyState icon={CalendarClock} title="No meetings coming up" />
             )}
             {upcoming.map((m) => (
               <MeetingRow
@@ -142,7 +141,7 @@ function MeetingRow({ m, onCancel, onDone }: { m: IntroMeeting; onCancel?: () =>
         </div>
         <div className="text-muted-foreground text-xs">
           {m.startsAt ? when(m.startsAt) : `Link created ${when(m.createdAt)}`}
-          {m.scribeEmail ? ` · ${m.scribeEmail}` : ""}
+          {m.scribeEmail ? `, ${m.scribeEmail}` : ""}
         </div>
       </div>
       <div className="flex gap-inner">
@@ -204,7 +203,7 @@ function CreatedLink({ result }: { result: CreateBookingLinkResult }) {
           <AlertDescription>{email.error}</AlertDescription>
         </Alert>
       )}
-      <p className="text-muted-foreground text-xs">This link is shown once. Creating a new link for the same scribe replaces it.</p>
+      <p className="text-muted-foreground text-xs">This link is shown once.</p>
     </div>
   );
 }

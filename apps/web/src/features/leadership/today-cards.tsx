@@ -5,14 +5,13 @@
  */
 import { useState } from "react";
 import { Link } from "react-router";
-import { MessageCircleHeart, Target } from "lucide-react";
 import { CHECK_IN_LABEL, type CheckInView } from "@scribe-ops/shared";
 import { QueryError } from "@/components/empty-state";
 import { NoPatientInfo } from "@/components/no-patient-info";
 import { useToast } from "@/components/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
@@ -31,7 +30,6 @@ function CheckInDialog({ c, onClose }: { c: CheckInView; onClose: () => void }) 
         <DialogTitle id="check-in-title">
           {CHECK_IN_LABEL[c.milestone]} check-in with {c.scribe.name}
         </DialogTitle>
-        <DialogDescription>How is it going? A note is saved to {c.scribe.name.split(" ")[0]}'s Manager Notes.</DialogDescription>
       </DialogHeader>
       <form
         onSubmit={(e) => {
@@ -65,7 +63,7 @@ export function CheckInsCard() {
   if (q.data && !q.data.length) return null;
   return (
     <div id="today-check-ins" className="scroll-mt-20">
-      <DashCard id="today-check-ins-title" title="New scribe check-ins" icon={MessageCircleHeart} action={q.data ? <Badge variant="attention">{q.data.length} due</Badge> : undefined}>
+      <DashCard id="today-check-ins-title" title="New scribe check-ins">
         {q.isError ? (
           <QueryError onRetry={() => q.refetch()} />
         ) : !q.data ? (
@@ -78,7 +76,7 @@ export function CheckInsCard() {
                   <Link to={`/scribes/${c.scribe.id}`} className="hover:underline">
                     {c.scribe.name}
                   </Link>
-                  <span className="text-muted-foreground"> · {CHECK_IN_LABEL[c.milestone]}, due {formatDate(c.dueDate)}</span>
+                  <span className="text-muted-foreground">, {CHECK_IN_LABEL[c.milestone]}, due {formatDate(c.dueDate)}</span>
                 </span>
                 <Button size="sm" variant="outline" onClick={() => setOpen(c)} aria-label={`Do the ${CHECK_IN_LABEL[c.milestone].toLowerCase()} check-in with ${c.scribe.name}`}>
                   Done
@@ -98,7 +96,7 @@ export function GoalsCard({ division }: { division: string | null }) {
   if (q.data && !q.data.length) return null;
   const behind = (q.data ?? []).filter((g) => g.status === "behind").length;
   return (
-    <DashCard id="today-goals" title="Division goals" icon={Target} to="/leadership#goals" action={behind ? <Badge variant="attention">{behind} behind</Badge> : undefined}>
+    <DashCard id="today-goals" title="Division goals" to="/leadership#goals" action={behind ? <Badge variant="attention">{behind} behind</Badge> : undefined}>
       {q.isError ? <QueryError onRetry={() => q.refetch()} /> : !q.data ? <Skeleton className="h-12" /> : <GoalsList goals={q.data} />}
     </DashCard>
   );

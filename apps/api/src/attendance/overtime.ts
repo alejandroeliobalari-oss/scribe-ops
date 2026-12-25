@@ -11,7 +11,7 @@ import { subscribe } from "../events/bus";
 import { db, newId, nowIso, schema, type DB } from "../db/client";
 import type { Bindings } from "../env";
 import { warningsFor } from "../shifts/warnings";
-import { shiftLabel } from "../activity/record";
+import { shiftLabel, shiftSubject } from "../activity/record";
 import { notify, SENIOR_MANAGERS } from "../notifications/notify";
 import { emitLive } from "../live/hub";
 
@@ -97,7 +97,7 @@ export async function listOvertime(d: DB, orgId: string, status?: "pending"): Pr
       shiftId: r.a.shiftId,
       scribeId: r.a.scribeId,
       scribeName: r.scribeName,
-      shiftLabel: ((await shiftLabel(d, orgId, r.a.shiftId)) ?? "").replace(/ · [^·]+$/, ""),
+      shiftLabel: ((await shiftSubject(d, orgId, r.a.shiftId)) ?? ""),
       startsAt: r.startsAt,
       reason: r.a.reason,
       status: r.a.status,

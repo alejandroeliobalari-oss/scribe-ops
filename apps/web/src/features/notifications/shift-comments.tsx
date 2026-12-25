@@ -62,7 +62,7 @@ function Thread({ shiftId }: { shiftId: string }) {
                 <p className="whitespace-pre-wrap break-words">{c.body}</p>
                 <p className="text-muted-foreground text-xs">
                   {c.mine ? "You" : c.authorName}
-                  {c.authorRole === "manager" && !c.mine ? " (manager)" : ""} · {timeAgo(c.createdAt)}
+                  {c.authorRole === "manager" && !c.mine ? " (manager)" : ""}, {timeAgo(c.createdAt)}
                 </p>
               </div>
               {c.mine && (
@@ -74,7 +74,7 @@ function Thread({ shiftId }: { shiftId: string }) {
           ))}
         </ul>
       ) : (
-        <p className="text-muted-foreground text-xs">{q.isPending ? "Loading…" : "No comments yet. Managers and the scribe on this shift see them."}</p>
+        <p className="text-muted-foreground text-xs">{q.isPending ? "Loading…" : "No comments yet."}</p>
       )}
       {/* Not a <form>: the admin shift dialog is already one, and forms can't nest. */}
       <div className="relative flex gap-stack">

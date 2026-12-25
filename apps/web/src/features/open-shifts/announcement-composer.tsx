@@ -40,9 +40,7 @@ export function AnnouncementComposer({ shifts, onClose }: { shifts: OpenShiftVie
       <CardHeader className="flex items-start justify-between">
         <div className="space-y-1">
           <CardTitle>Announcement</CardTitle>
-          <CardDescription>
-            Edit if you like, then open WhatsApp and pick the scribe group. Nothing is sent until you tap send there.
-          </CardDescription>
+          <CardDescription>Nothing is sent until you tap send in WhatsApp.</CardDescription>
         </div>
         <Button variant="ghost" size="icon" aria-label="Close announcement" onClick={onClose}>
           <X />

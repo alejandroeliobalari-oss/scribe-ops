@@ -10,7 +10,7 @@ import { subscribe } from "../events/bus";
 import { scribesForSite } from "../clients/wall";
 import { db, schema } from "../db/client";
 import { dateIn } from "../assistant/util";
-import { shiftLabel } from "../activity/record";
+import { shiftSubject } from "../activity/record";
 import { notify } from "./notify";
 import { postShiftCard } from "../chat/cards";
 import type { Bindings } from "../env";
@@ -26,7 +26,7 @@ export const URGENT_WITHIN_HOURS = 36;
 subscribe("shift.scribe_changed", async (e, { env, orgId }) => {
   const d = db(env.DB);
   // Without the trailing Scribe name: the recipient knows who they are.
-  const label = ((await shiftLabel(d, orgId, e.shiftId)) ?? "a shift").replace(/ · [^·]+$/, "");
+  const label = ((await shiftSubject(d, orgId, e.shiftId)) ?? "a shift");
   const toName = e.toScribeId
     ? (await d.select({ name: schema.scribes.name }).from(schema.scribes).where(eq(schema.scribes.id, e.toScribeId)).get())?.name
     : null;
@@ -126,7 +126,7 @@ export async function notifyOpenShift(
       wantsOpenShiftAlert({ alerts: s.alerts, follows: followers.has(s.id), daysAhead, usualDays: OPEN_SHIFT_NOTICE_DAYS }),
   );
   if (!eligible.length) return;
-  const label = ((await shiftLabel(d, orgId, shiftId)) ?? "").replace(/ · [^·]+$/, "");
+  const label = ((await shiftSubject(d, orgId, shiftId)) ?? "");
   const poster = postedByScribeId
     ? (await d.select({ name: schema.scribes.name }).from(schema.scribes).where(eq(schema.scribes.id, postedByScribeId)).get())?.name
     : null;

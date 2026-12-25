@@ -34,7 +34,7 @@ import { useToast } from "@/components/toast";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -88,7 +88,8 @@ export function ShiftRulesSettings() {
     <>
       <Card data-testid="shift-rules-editor">
         <CardHeader>
-          <CardTitle className="flex flex-wrap items-center gap-stack">
+          <CardTitle info={<>What someone needs before they work a shift. A hard block stops everyone, managers too. Pickups only keeps people from taking the shift themselves; managers can still assign it and see a warning.
+            {!draft && view.published.publishedAt && ` Published ${formatDate(view.published.publishedAt.slice(0, 10))}${view.published.publishedByName ? ` by ${view.published.publishedByName}` : ""}.`}</>} className="flex flex-wrap items-center gap-stack">
             Shift rules
             {draft ? (
               <Badge variant="attention">Draft, version {draft.number}</Badge>
@@ -96,10 +97,6 @@ export function ShiftRulesSettings() {
               <Badge variant="secondary">{view.published.number === 0 ? "Roster's defaults" : `Version ${view.published.number}, published`}</Badge>
             )}
           </CardTitle>
-          <CardDescription>
-            What someone needs before they work a shift. A hard block stops everyone, managers too. Pickups only keeps people from taking the shift themselves; managers can still assign it and see a warning.
-            {!draft && view.published.publishedAt && ` Published ${formatDate(view.published.publishedAt.slice(0, 10))}${view.published.publishedByName ? ` by ${view.published.publishedByName}` : ""}.`}
-          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
           {GROUPS.map((g) => {

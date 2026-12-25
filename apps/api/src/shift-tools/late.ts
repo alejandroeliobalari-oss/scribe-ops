@@ -9,7 +9,7 @@ import { canSayLate, lateText, type LateNoticeView, type RunningLateInput } from
 import { db, newId, nowIso, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { notify } from "../notifications/notify";
-import { shiftLabel } from "../activity/record";
+import { shiftSubject } from "../activity/record";
 import { deliver } from "../email/outbox";
 import { adminName } from "../email/context";
 import { getMessagingSettings } from "../notifications/settings";
@@ -44,7 +44,7 @@ export async function sayRunningLate(
     .onConflictDoUpdate({ target: late.shiftId, set: { minutes: input.minutes, createdAt: nowIso() } })
     .returning({ id: late.id, clinicToldAt: late.clinicToldAt });
   const noticeId = saved[0]?.id ?? id;
-  const label = ((await shiftLabel(d, a.orgId, shiftId)) ?? "").replace(/ · [^·]+$/, "");
+  const label = ((await shiftSubject(d, a.orgId, shiftId)) ?? "");
   await notify(env, {
     orgId: a.orgId,
     to: { managersOfShift: shiftId },

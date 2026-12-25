@@ -1,11 +1,11 @@
 /**
  * One row of actions for an Open Shift, used by Coverage and Open Shifts alike (round 2 FIL1, FIL2,
  * round 3 CVG7 to CVG9):
- * - The best match as one button with the reason under it ("Why Drew: trained here · 27 h that week").
+ * - The best match as one button with the reason under it ("Why Drew: trained here, 27 h that week").
  * - Suggest (ranked list), Call list (CHF3: tap to call or text, one tap per outcome), Ask standby, Announce.
  * - The bonus as a chip on the same row; tap it to add or change it (FIL6).
  * - Optional labelled selects "How it's filled" and "Assign to" (CVG8).
- * After an assign the row collapses to "Assigned to Drew · Undo" for a few seconds (CVG9), via
+ * After an assign the row collapses to "Assigned to Drew, Undo" for a few seconds (CVG9), via
  * useRecentAssignments() on the page. A small "What happened" timeline sits under it (FIL8).
  */
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -28,13 +28,13 @@ import { cn } from "@/lib/utils";
 import { SmartAssignButton } from "./smart-assign";
 import { CallListButton } from "@/features/chief-ops/call-list";
 
-/** How long the "Assigned to Drew · Undo" row stays before it goes. */
+/** How long the "Assigned to Drew, Undo" row stays before it goes. */
 export const UNDO_ASSIGN_MS = 6000;
 
 /** What a row needs to know about its Shift. */
 export interface ActionShift {
   id: string;
-  /** "Thu, Dec 18 · 8:00 AM to 4:00 PM · Dr. Okafor": names the Shift for screen readers and dialogs. */
+  /** "Thu, Dec 18, 8:00 AM to 4:00 PM, Dr. Okafor": names the Shift for screen readers and dialogs. */
   label: string;
   siteId: string;
   incentiveCents: number | null;
@@ -121,7 +121,7 @@ export function AssignedRow({ a, label, onUndo, className }: { a: RecentAssignme
       <span className="min-w-0">
         <Check className="text-success mr-1.5 inline size-4" aria-hidden />
         Assigned to <span className="font-medium">{a.name}</span>
-        <span className="text-muted-foreground"> · {label}</span>
+        <span className="text-muted-foreground">, {label}</span>
       </span>
       <Button size="sm" variant="outline" onClick={onUndo}>
         <Undo2 /> Undo
@@ -130,9 +130,9 @@ export function AssignedRow({ a, label, onUndo, className }: { a: RecentAssignme
   );
 }
 
-/** "Why Drew: trained here · 27 h that week · worked with Dr. Okafor 4×" (FIL3). */
+/** "Why Drew: trained here, 27 h that week, worked with Dr. Okafor 4×" (FIL3). */
 export function whyLine(name: string, reasons: string[]) {
-  return reasons.length ? `Why ${name.split(" ")[0]}: ${reasons.slice(0, 3).join(" · ")}` : null;
+  return reasons.length ? `Why ${name.split(" ")[0]}: ${reasons.slice(0, 3).join(", ")}` : null;
 }
 
 export function ShiftActions({
@@ -178,7 +178,7 @@ export function ShiftActions({
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-inner">
         {best && (
-          <Button size="sm" loading={assigning} aria-describedby={why ? `why-${s.id}` : undefined} onClick={() => onAssign(best.scribeId, best.name)}>
+          <Button size="sm" variant="outline" loading={assigning} aria-describedby={why ? `why-${s.id}` : undefined} onClick={() => onAssign(best.scribeId, best.name)}>
             Assign {best.name.split(" ")[0]}
           </Button>
         )}
@@ -208,7 +208,7 @@ export function ShiftActions({
         </p>
       )}
       {(onFillMode || scribes) && (
-        <div className="grid gap-stack sm:grid-cols-2 lg:max-w-xl">
+        <div className="grid gap-stack sm:grid-cols-2">
           {onFillMode && !s.postedByScribeId && s.fillMode && (
             <div className="space-y-1">
               <Label htmlFor={`fill-${s.id}`} className="text-muted-foreground text-xs font-normal">
@@ -261,7 +261,7 @@ function BonusChip({ cents, suggested, onClick, label }: { cents: number | null;
       title={hint}
       className={cn(
         "inline-flex h-8 items-center gap-inner rounded-pill border px-3 text-xs font-medium pointer-coarse:h-11 [&>svg]:size-3.5",
-        cents ? "bg-success/15 text-success border-transparent" : suggested?.cents ? "border-dashed text-foreground hover:bg-accent" : "text-muted-foreground hover:bg-accent",
+        cents ? "bg-success/15 text-success border-transparent" : "border-transparent text-muted-foreground hover:bg-accent hover:text-foreground",
       )}
     >
       <BadgeDollarSign aria-hidden />
@@ -303,7 +303,7 @@ function BonusDialog({ shift: s, suggested, onClose }: { shift: ActionShift; sug
       >
         <DialogHeader>
           <DialogTitle>{s.precharted === undefined ? "Bonus" : "Bonus and precharting"}</DialogTitle>
-          <DialogDescription>{s.label}. Scribes see it when picking up. Leave it empty for no bonus.</DialogDescription>
+          <DialogDescription>{s.label}</DialogDescription>
         </DialogHeader>
         <div className="space-y-1">
           <Label htmlFor={`bonus-${s.id}`}>Bonus ($)</Label>
@@ -312,7 +312,6 @@ function BonusDialog({ shift: s, suggested, onClose }: { shift: ActionShift; sug
         <div className="space-y-1">
           <Label htmlFor={`bonus-note-${s.id}`}>Bonus note (optional)</Label>
           <Input id={`bonus-note-${s.id}`} maxLength={120} disabled={!dollarsToCents(bonus)} value={note} onChange={(e) => setNote(e.target.value)} />
-          <p className="text-muted-foreground text-xs">For example: per hour, or if picked up by Friday.</p>
         </div>
         {s.precharted !== undefined && (
           <label className="flex min-h-11 items-center gap-stack text-sm">
@@ -354,13 +353,12 @@ export function ShiftTimeline({ steps, id }: { steps: TimelineStep[]; id: string
         aria-controls={`timeline-${id}`}
         onClick={() => setOpen((v) => !v)}
       >
-        <History className="size-3.5" aria-hidden /> {open ? "Hide what happened" : `What happened (${sorted.length})`}
+        <History className="size-3.5" aria-hidden /> {open ? "Hide what happened" : "What happened"}
       </button>
       {open && (
-        <ol id={`timeline-${id}`} className="border-border mt-1 ml-1.5 space-y-1 border-l pl-3">
+        <ol id={`timeline-${id}`} className="mt-1 space-y-1">
           {sorted.map((st, i) => (
-            <li key={i} className="relative">
-              <span className="bg-muted-foreground absolute top-1.5 -left-[0.95rem] size-1.5 rounded-pill" aria-hidden />
+            <li key={i}>
               {st.text} <span className="text-muted-foreground" title={new Date(st.at).toLocaleString()}>{timeAgo(st.at)}</span>
             </li>
           ))}

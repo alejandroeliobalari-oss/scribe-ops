@@ -4,7 +4,7 @@
  * (OFF2, OFF5, POR4).
  */
 import { useEffect, useState } from "react";
-import { Ban, Heart, Plus, Trash2, Users } from "lucide-react";
+import { Heart, Plus, Trash2, Users } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatShiftWhen, type Blackout, type TimeOffImpact, type TimeOffRules } from "@scribe-ops/shared";
 import { NoPatientInfo } from "@/components/no-patient-info";
@@ -13,7 +13,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -86,7 +86,6 @@ export function ThanksButton({ scribeId, scribeName, shiftId }: { scribeId: stri
       <Dialog open={open} onOpenChange={setOpen} aria-labelledby="kudos-title">
         <DialogHeader>
           <DialogTitle id="kudos-title">Thank {scribeName}</DialogTitle>
-          <DialogDescription>They see it in their portal, with a notification.</DialogDescription>
         </DialogHeader>
         <form
           className="space-y-3"
@@ -145,10 +144,9 @@ export function BlackoutPanel() {
     <Card>
       <CardHeader className="flex flex-wrap items-start justify-between gap-stack">
         <div className="space-y-1">
-          <CardTitle className="flex items-center gap-stack">
-            <Ban className="size-4" aria-hidden /> Blackout dates
+          <CardTitle info="Days when coverage is thin, like holidays or a go-live. Scribes can't plan time off on them; sudden call-outs still go through." className="flex items-center gap-stack">
+            Blackout dates
           </CardTitle>
-          <CardDescription>Days when coverage is thin, like holidays or a go-live. Scribes can't plan time off on them; sudden call-outs still go through.</CardDescription>
         </div>
         <Button variant="outline" onClick={() => setAdding(true)}>
           <Plus /> Add blackout
@@ -160,13 +158,13 @@ export function BlackoutPanel() {
         ) : !list.data?.length ? (
           <p className="text-muted-foreground text-sm">No blackout dates.</p>
         ) : (
-          <ul className="divide-y rounded-control border text-sm">
+          <ul className="divide-y text-sm">
             {list.data.map((b) => (
-              <li key={b.id} className="flex items-center justify-between gap-stack px-3 py-1.5">
+              <li key={b.id} className="flex items-center justify-between gap-stack py-1.5">
                 <span>
                   <span className="font-medium">{b.label}</span>{" "}
                   <span className="text-muted-foreground">
-                    {b.startDate === b.endDate ? day(b.startDate) : `${day(b.startDate)} to ${day(b.endDate)}`} · {b.divisionName ?? "Everyone"}
+                    {b.startDate === b.endDate ? day(b.startDate) : `${day(b.startDate)} to ${day(b.endDate)}`}, {b.divisionName ?? "Everyone"}
                   </span>
                 </span>
                 {(!mine || (b.divisionId && mine.includes(b.divisionId))) && (
@@ -189,7 +187,6 @@ export function BlackoutPanel() {
         >
           <DialogHeader>
             <DialogTitle>Add blackout dates</DialogTitle>
-            <DialogDescription>Scribes can't plan time off on these days. Leave To empty for a single day.</DialogDescription>
           </DialogHeader>
           <div className="grid gap-stack sm:grid-cols-2">
             <div className="space-y-1">
@@ -258,11 +255,7 @@ export function TimeOffRulesCard() {
     <Card>
       <CardHeader>
         <CardTitle>Time off rules</CardTitle>
-        <CardDescription>
-          Requests with enough notice are approved at once and the Chief Scribe finds coverage. With less, the scribe finds coverage and it's approved
-          once every shift is taken. Call-outs (today or soon after) work the same way, but the Chief Scribe is told at once, they can't be denied, and
-          blackout dates don't stop them. Requests that touch no shifts are always approved at once.
-        </CardDescription>
+        <CardDescription>Requests with enough notice are approved at once and the Chief Scribe finds coverage. With less notice, the scribe finds coverage first.</CardDescription>
       </CardHeader>
       <CardContent>
         <form

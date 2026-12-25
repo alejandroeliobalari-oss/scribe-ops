@@ -5,7 +5,7 @@
  */
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { Check, CheckCircle2, ClipboardList, Heart, Printer, Sparkles } from "lucide-react";
+import { Check, CheckCircle2, ClipboardList, Heart, Printer } from "lucide-react";
 import { formatGoalValue, type CheckInPack } from "@scribe-ops/shared";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { NoPatientInfo } from "@/components/no-patient-info";
@@ -156,7 +156,7 @@ export function PackView({ pack }: { pack: CheckInPack }) {
             {pack.chief.name}: weekly check-in
           </h2>
           <p className="text-muted-foreground text-sm">
-            {pack.divisions.map((d) => d.name).join(", ") || "No divisions"} · {formatDate(pack.from)} to {formatDate(pack.to)}
+            {pack.divisions.map((d) => d.name).join(", ") || "No divisions"}, {formatDate(pack.from)} to {formatDate(pack.to)}
           </p>
         </div>
         <Button variant="outline" className="print:hidden" onClick={() => window.print()}>
@@ -166,10 +166,10 @@ export function PackView({ pack }: { pack: CheckInPack }) {
 
       <Card>
         <CardContent className="space-y-1 pt-4">
-          <p className="max-w-[75ch] text-sm leading-relaxed">{pack.summary}</p>
+          <p className="text-sm leading-relaxed">{pack.summary}</p>
           {pack.byAi && (
             <p className="text-muted-foreground inline-flex items-center gap-1 text-xs">
-              <Sparkles className="size-3" aria-hidden /> Worded by AI from the numbers below.
+              Written by AI from the numbers below.
             </p>
           )}
         </CardContent>
@@ -179,7 +179,7 @@ export function PackView({ pack }: { pack: CheckInPack }) {
         <Stat label="Fill rate" value={formatGoalValue("fill_rate", n.fillRate)} hint={`${n.assigned} of ${n.total} shifts`} change={change(n.fillRate, p.fillRate, true, (x) => `${Math.round(x * 100)} points`)} />
         <Stat label="Time to fill" value={n.timeToFill === null ? "–" : Math.round(n.timeToFill)} unit={n.timeToFill === null ? undefined : "h"} hint="Median, open to filled" change={change(n.timeToFill, p.timeToFill, false, (x) => `${Math.round(x)} h`)} />
         <Stat label="Call-outs" value={n.callOuts} change={change(n.callOuts, p.callOuts, false, (x) => String(x))} />
-        <Stat label="Late corrections" value={pack.lateCorrections} hint="Time card corrections after the cutoff" change={change(n.lateCorrections, p.lateCorrections, false, (x) => String(x))} />
+        <Stat label="Late corrections" value={pack.lateCorrections} change={change(n.lateCorrections, p.lateCorrections, false, (x) => String(x))} />
       </div>
 
       {/* References review D2: only sections with something in them get a card; the rest share one "All clear" line (like Today). */}
@@ -207,9 +207,7 @@ export function PackTab({ myUserId, isChief }: { myUserId: string; isChief: bool
   if (chiefs.isError) return <QueryError onRetry={() => chiefs.refetch()} />;
   if (chiefs.data && !chiefs.data.length)
     return (
-      <EmptyState icon={ClipboardList} title="No chiefs to check in with" size="compact">
-        Packs appear for Chief Scribes with divisions. Add them in Settings, Team.
-      </EmptyState>
+      <EmptyState icon={ClipboardList} title="No chiefs to check in with" size="compact" />
     );
   return (
     <div className="space-y-group">

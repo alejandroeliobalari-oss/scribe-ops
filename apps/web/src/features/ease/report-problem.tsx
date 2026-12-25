@@ -133,7 +133,7 @@ export function ReportProblemDialog({ open, onOpenChange }: { open: boolean; onO
           </ToggleGroup>
         </div>
         <NoPatientInfo value={text} />
-        <Field label={kind === "bug" ? "What happened?" : "What would you like?"} hint="Anyone can read the board, so leave out names of scribes, providers, sites and patients." error={error ?? undefined}>
+        <Field label={kind === "bug" ? "What happened?" : "What would you like?"} note="Anyone can read the board, so leave out names of scribes, providers, sites and patients." error={error ?? undefined}>
           <Textarea rows={5} value={text} onChange={(e) => setText(e.target.value)} placeholder={kind === "bug" ? "The site names are cut off on my phone…" : "It would help if…"} />
         </Field>
         <label className="flex items-start gap-stack text-sm">

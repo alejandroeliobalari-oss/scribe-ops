@@ -13,7 +13,7 @@ import { canSetScribeDivision, scribeChangeLines, scribeChangesFrom, type Direct
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { InlineWarning } from "@/components/ui/status-badge";
@@ -231,9 +231,6 @@ export function ScribeEditor({
           </Field>
           <Field label="Personal email" htmlFor="s-personal">
             <Input id="s-personal" type="email" aria-describedby="s-personal-hint" value={form.personalEmail} onChange={(e) => set("personalEmail", e.target.value)} />
-            <p id="s-personal-hint" className="text-muted-foreground text-xs">
-              Shift reminders and booking links go here.
-            </p>
           </Field>
           <Field label="Phone" htmlFor="s-phone">
             <Input id="s-phone" type="tel" value={form.phone} onChange={(e) => set("phone", e.target.value)} />
@@ -290,9 +287,7 @@ export function ScribeEditor({
                 <option value="male">Male</option>
               </NativeSelect>
             </Field>
-            <p id="s-match-hint" className="text-muted-foreground col-span-2 -mt-1 text-xs">
-              Used only to match providers who need a language or prefer a scribe's gender. Scribes who don't match can't pick up those shifts in the portal; you can still assign them.
-            </p>
+            <p id="s-match-hint" className="text-muted-foreground col-span-2 -mt-1 text-xs">Used only to match providers who need a language or prefer a scribe's gender.</p>
           </div>
           <ScribeCoverageFields scribeId={scribe.id} />
         </TabsContent>
@@ -300,16 +295,11 @@ export function ScribeEditor({
         <TabsContent value="training" className="grid gap-stack">
           <Field label="Solo from" htmlFor="s-solo">
             <Input id="s-solo" type="date" aria-describedby="s-solo-hint" value={form.soloFrom} onChange={(e) => set("soloFrom", e.target.value)} />
-            <p id="s-solo-hint" className="text-muted-foreground text-xs">
-              First day working solo. Until then they're in training and can't pick up shifts. Leave empty if they're past training.
-            </p>
+            <p id="s-solo-hint" className="text-muted-foreground text-xs">First day working solo. Leave empty if they're past training.</p>
           </Field>
           <div className="grid gap-inner">
             <div className="text-sm font-medium">Site training</div>
-            <p className="text-muted-foreground text-xs">
-              Trained scribes are listed first when you assign a shift at that site.
-              {canEdit ? " Ticks save straight away." : " Ticks go into your change request."}
-            </p>
+            <p className="text-muted-foreground text-xs">{canEdit ? "Ticks save straight away." : "Ticks go into your change request."}</p>
             <SiteChecklist
               sites={sites.data ?? []}
               value={trainings}
@@ -335,7 +325,6 @@ export function ScribeEditor({
             <Checkbox className="mt-0.5" checked={form.active} onChange={(e) => set("active", e.target.checked)} />
             <span>
               Active
-              <span className="text-muted-foreground block text-xs">Inactive scribes are hidden from scheduling lists.</span>
             </span>
           </label>
         </TabsContent>
@@ -499,7 +488,6 @@ export function AddScribeDialog({
       >
         <DialogHeader>
           <DialogTitle id="add-scribe-title">Add a scribe</DialogTitle>
-          <DialogDescription>Two fields now. Phone, divisions, site training and the rest can wait until you have them.</DialogDescription>
         </DialogHeader>
         <DialogBody>
           <Field label="Name" htmlFor="new-name">

@@ -11,7 +11,6 @@ import { Link, NavLink, useNavigate, useParams, useSearchParams } from "react-ro
 import {
   ArrowDown,
   ArrowLeft,
-  AtSign,
   Bell,
   BellOff,
   CalendarPlus,
@@ -21,7 +20,6 @@ import {
   Megaphone,
   MessageCircle,
   MessagesSquare,
-  MessageSquareReply,
   Pin,
   Plus,
   Search,
@@ -50,7 +48,7 @@ import { patientInfoMessage } from "@/lib/patient-info";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { cn } from "@/lib/utils";
 import { ApiError, get } from "@/lib/api";
-import { flatMessages, useChannels, useChatActions, useChatBase, useChatMentionable, useMessages, useThreads } from "./api";
+import { flatMessages, useChannels, useChatActions, useChatBase, useChatMentionable, useMessages } from "./api";
 import { ThreadPanel } from "./thread-panel";
 import { MentionsView, ThreadsView } from "./views";
 import { deliver, removeFromOutbox, useOutbox, useOutboxFlusher } from "./outbox";
@@ -111,9 +109,7 @@ export function ChatPage({ variant }: { variant: Variant }) {
       ) : (
         twoPane && (
           <div className="hidden min-w-0 flex-1 min-[600px]:flex">
-            <EmptyState icon={MessagesSquare} title={t("Choose a conversation")} className="flex-1 justify-center rounded-card border py-16">
-              {t("Or start one with New message.")}
-            </EmptyState>
+            <EmptyState icon={MessagesSquare} title={t("Choose a conversation")} className="flex-1 justify-center rounded-card border py-16" />
           </div>
         )
       )}
@@ -492,9 +488,7 @@ function Conversation({ channelId, variant, wide }: { channelId: string; variant
               {t("Back to chat")}
             </Link>
           }
-        >
-          {t("It may have been archived, or it's for another division.")}
-        </EmptyState>
+         />
       </section>
     );
   }
@@ -601,9 +595,7 @@ function Conversation({ channelId, variant, wide }: { channelId: string; variant
           )}
           {messages.isError && <QueryError message={t("Couldn't load messages.")} onRetry={() => messages.refetch()} />}
           {messages.isSuccess && list.length === 0 && (
-            <EmptyState icon={MessageCircle} title={t("No messages yet")} className="h-full justify-center">
-              {channel?.canPost ? t("Say hello, or share a shift someone could pick up.") : t("Messages from the managers show up here.")}
-            </EmptyState>
+            <EmptyState icon={MessageCircle} title={t("No messages yet")} className="h-full justify-center" />
           )}
           {channel &&
             list.map((m, i) => {
@@ -729,9 +721,7 @@ function ConversationDetails({ channel, list }: { channel: ChatChannelView; list
     <aside aria-label={t("About this chat")} className="hidden w-[var(--panel-width,360px)] shrink-0 flex-col gap-group overflow-y-auto rounded-card border p-4 lg:flex">
       <section className="space-y-2">
         <h2 className="text-title-card font-semibold">{t("Shared shifts")}</h2>
-        {shifts.length === 0 ? (
-          <p className="text-muted-foreground text-sm">{t("Shifts shared here show up in this list.")}</p>
-        ) : (
+        {shifts.length === 0 ? null : (
           <ul className="space-y-1">
             {shifts.map((m) => (
               <li key={m.id}>
@@ -742,7 +732,7 @@ function ConversationDetails({ channel, list }: { channel: ChatChannelView; list
                 >
                   <span className="block text-sm font-medium tabular-nums">{fmtShiftWhen(locale, m.shift!)}</span>
                   <span className="text-muted-foreground block truncate text-xs">
-                    {m.shift!.siteName} · {t(SHIFT_STATE[m.shift!.state])}
+                    {m.shift!.siteName}, {t(SHIFT_STATE[m.shift!.state])}
                   </span>
                 </button>
               </li>
@@ -973,7 +963,6 @@ export function Composer({ channel, parentId }: { channel: ChatChannelView; pare
               <CalendarPlus /> {t("Share a shift")}
             </Button>
           )}
-          {keyboard && <span className="text-muted-foreground ml-auto hidden truncate text-xs @md:inline">{t("Enter to send, shift+Enter for a new line")}</span>}
           <Button type="submit" size="sm" className={cn("ml-auto rounded-pill whitespace-nowrap", keyboard && "@md:ml-0")} disabled={blocked}>
             <SendHorizontal /> {t("Send")}
           </Button>

@@ -36,7 +36,7 @@ export function CustomizeNav({ open, onOpenChange, groups }: { open: boolean; on
     <Dialog open={open} onOpenChange={onOpenChange} aria-labelledby="custom-title" className="sm:max-w-lg">
       <DialogHeader>
         <DialogTitle id="custom-title">Phone tabs and pinned pages</DialogTitle>
-        <DialogDescription>Choose {PHONE_TAB_COUNT} pages for the tab bar on your phone; everything else stays under More. Pinned pages sit at the top of the menu.</DialogDescription>
+        <DialogDescription>Choose {PHONE_TAB_COUNT} pages for the tab bar. Pinned pages sit at the top of the menu.</DialogDescription>
       </DialogHeader>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">

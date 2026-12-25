@@ -188,9 +188,9 @@ export function formatShiftTime(iso: string, timeZone: string): string {
   return dateFormat("en-US", { timeZone, hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\s/g, " ");
 }
 
-/** "Mon, Jan 4 · 8:00 AM – 5:00 PM" */
+/** "Mon, Jan 4, 8:00 AM – 5:00 PM" */
 export function formatShiftWhen(s: { startsAt: string; endsAt: string; siteTimezone: string }): string {
-  return `${formatShiftDay(s.startsAt, s.siteTimezone)} · ${formatShiftTime(s.startsAt, s.siteTimezone)} – ${formatShiftTime(s.endsAt, s.siteTimezone)}`;
+  return `${formatShiftDay(s.startsAt, s.siteTimezone)}, ${formatShiftTime(s.startsAt, s.siteTimezone)} – ${formatShiftTime(s.endsAt, s.siteTimezone)}`;
 }
 
 export type AnnouncementShift = Pick<
@@ -204,7 +204,7 @@ export type AnnouncementShift = Pick<
 const GENDER_TEXT = { female: "prefers a female scribe", male: "prefers a male scribe" } as const;
 
 /**
- * " · 💵 +$50 bonus · 🤝 $20 paid personally by Sam · precharted · 🗣 Spanish · prefers a female scribe"
+ * ", 💵 +$50 bonus, 🤝 $20 paid personally by Sam, precharted, 🗣 Spanish, prefers a female scribe"
  * for a one-line shift description. A Personal Incentive is the posting Scribe's own money and
  * never reads like a company bonus.
  */
@@ -231,7 +231,7 @@ export function shiftPerks(s: {
     s.genderPreference ? GENDER_TEXT[s.genderPreference] : null,
   ]
     .filter(Boolean)
-    .map((x) => ` · ${x}`)
+    .map((x) => `, ${x}`)
     .join("");
 }
 
@@ -249,7 +249,7 @@ export function formatAnnouncement(shifts: AnnouncementShift[], opts: { appUrl?:
     lines.push("", `*${site}*`);
     for (const s of list) {
       const mode = s.fillMode === "first_claim" ? " — first to claim gets it" : "";
-      lines.push(`• ${formatShiftWhen(s)} · ${s.providerName}${shiftPerks({ ...s, personalFrom: s.postedBy?.name })}${mode}`);
+      lines.push(`• ${formatShiftWhen(s)}, ${s.providerName}${shiftPerks({ ...s, personalFrom: s.postedBy?.name })}${mode}`);
       if (s.postNote) lines.push(`  _${s.postNote}_`);
     }
   }
@@ -270,7 +270,7 @@ export function formatTimeOffPost(
   const sorted = [...shifts].sort((a, b) => a.startsAt.localeCompare(b.startsAt));
   const lines = [`*${opts.scribeName} needs coverage (${sorted.length} shift${sorted.length === 1 ? "" : "s"})*`];
   for (const s of sorted) {
-    lines.push(`• ${formatShiftWhen(s)} · ${s.providerName} · ${s.siteName}${shiftPerks({ ...s, personalFrom: opts.scribeName })}`);
+    lines.push(`• ${formatShiftWhen(s)}, ${s.providerName}, ${s.siteName}${shiftPerks({ ...s, personalFrom: opts.scribeName })}`);
     if (s.postNote) lines.push(`  _${s.postNote}_`);
   }
   lines.push("", opts.appUrl ? `Take it in Roster: ${opts.appUrl.replace(/\/$/, "")}/open-shifts` : "Take it in Roster under Pick up.");

@@ -18,7 +18,7 @@ export function NotFoundPage({ links }: { links?: { to: string; label: string }[
   ];
   return (
     <div className="space-y-6">
-      <PageHeader title="Page not found" description={<>There's nothing at <code className="bg-muted rounded-control px-1 text-sm break-all">{pathname}</code>. The link may be old, or the page moved.</>} />
+      <PageHeader title="Page not found" detail={<>There's nothing at <code className="bg-muted rounded-control px-1 text-sm break-all">{pathname}</code>.</>} />
       <div className="flex flex-wrap gap-stack">
         <Button onClick={() => openShell("palette")}>
           <Search /> Search Roster

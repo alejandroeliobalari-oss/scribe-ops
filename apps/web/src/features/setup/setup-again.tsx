@@ -23,9 +23,7 @@ export function SetupAgainCard() {
     <Card id="setup-again">
       <CardHeader>
         <CardTitle>Setup</CardTitle>
-        <CardDescription>
-          {left === 1 ? "1 setup step isn't done." : `${left} setup steps aren't done.`} Bring the checklist back to Today to finish.
-        </CardDescription>
+        <CardDescription>{left === 1 ? "1 setup step isn't done." : `${left} setup steps aren't done.`}</CardDescription>
       </CardHeader>
       <CardContent>
         <Button

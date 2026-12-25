@@ -23,7 +23,6 @@ export function NumbersCard({ c }: { c: OwnerCompanyDetail }) {
     <Card>
       <CardHeader
         title="Messaging numbers"
-        description="The numbers it texts from and gets WhatsApp messages on."
         action={
           <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
             Change numbers
@@ -85,7 +84,7 @@ function NumbersDialog({ c, onClose }: { c: OwnerCompanyDetail; onClose: () => v
       <form className="contents" onSubmit={submit} noValidate>
         <DialogHeader>
           <DialogTitle id="numbers-h">Numbers for {c.name}</DialogTitle>
-          <DialogDescription>Use numbers that are already on Roster's own accounts. Leave a number empty to use the shared one. Its managers see the change in their Activity Log.</DialogDescription>
+          <DialogDescription>Leave a number empty to use the shared one.</DialogDescription>
         </DialogHeader>
         <DialogBody className="space-y-4">
           <Field label="Text number" error={errors.smsNumber} hint="With the country code, like +15551234567.">

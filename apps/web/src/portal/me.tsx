@@ -52,7 +52,7 @@ function Section({ title, description, children }: { title: string; description?
     <section className="space-y-2">
       <div>
         <h3 className="text-title-card font-semibold">{title}</h3>
-        {description && <p className="text-muted-foreground text-xs">{description}</p>}
+        {description && <p className="text-muted-foreground text-sm">{description}</p>}
       </div>
       <Card className="py-0">
         <CardContent className="space-y-3 px-4 py-3">{children}</CardContent>
@@ -116,14 +116,14 @@ export function MePage() {
   if (!me.scribeId) {
     return (
       <div className="space-y-4">
-        <PageHeader title={t("Me")} description={me.email} />
+        <PageHeader title={t("Me")} detail={me.email} />
         <HelpButtons />
       </div>
     );
   }
   return (
     <div className="space-y-5">
-      <PageHeader title={me.name} description={me.email} />
+      <PageHeader title={me.name} detail={me.email} />
       <nav aria-label="Sections on this page" className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none]">
         <ul className="flex gap-inner">
           {GROUPS.map((g) => (
@@ -146,11 +146,11 @@ export function MePage() {
       </Group>
       <Group id="work">
         <PreferencesSection />
-        <Section title="I want more hours" description="Dates and a weekly limit are optional. Picking up works the same either way.">
+        <Section title="I want more hours">
           <MoreHoursSection />
         </Section>
         <UnavailableSection />
-        <Section title={t("Open shift alerts")} description={t("Follow the providers and sites you like working with.")}>
+        <Section title={t("Open shift alerts")}>
           <FollowSection />
         </Section>
         <Section title={t("Shifts near you")}>
@@ -162,16 +162,16 @@ export function MePage() {
         <Section title="Emails">
           <WeeklyEmailSection />
         </Section>
-        <Section title="Display" description="Applies to Roster on this device.">
+        <Section title="Display">
           <DensityToggle />
         </Section>
       </Group>
       <Group id="record">
         <RecordSection />
-        <Section title="My work history" description="Your worked shifts and hours for any dates, as a spreadsheet.">
+        <Section title="My work history">
           <WorkHistorySection />
         </Section>
-        <Section title="Provider tips" description="Leave a tip for the next scribe who works with a provider. No patient information.">
+        <Section title="Provider tips" description="No patient information.">
           <MyTipsSection />
         </Section>
       </Group>
@@ -205,7 +205,7 @@ function OnFileSection() {
     ...(p.skills.length ? [[t("Skills"), p.skills.join(", ")] as [string, string]] : []),
   ];
   return (
-    <Section title={t("On file")} description={t("What Roster has about you. If something is wrong, tell your Chief Scribe.")}>
+    <Section title={t("On file")} description={t("If something is wrong, tell your Chief Scribe.")}>
       <dl className="divide-y text-sm">
         {rows.map(([label, value]) => (
           <div key={label} className="grid grid-cols-[8rem_minmax(0,1fr)] gap-stack py-1.5">
@@ -230,7 +230,7 @@ function ContactSection() {
   }, [profile.data]);
   if (profile.isPending) return <Skeleton className="h-28" />;
   return (
-    <Section title={t("Contact details")} description={t("Your Chief Scribe uses these to reach you. Your work email can't be changed here.")}>
+    <Section title={t("Contact details")}>
       <form
         className="space-y-3"
         onSubmit={(e) => {
@@ -296,7 +296,7 @@ function CalendarSection() {
   return (
     <Section
       title={t("Calendar link")}
-      description={t("Your shifts in Google or Apple Calendar, updated on their own. Anyone with the link can see your shifts, so keep it to yourself.")}
+      description={t("Anyone with the link can see your shifts.")}
     >
       {!url ? (
         <Button size="sm" loading={feedOn.isPending} onClick={() => feedOn.mutate()}>
@@ -349,7 +349,6 @@ function PreferencesSection() {
   return (
     <Section
       title="When I'd like to work"
-      description="Your Chief Scribe sees this when offering shifts, and Pick up marks the ones that fit. Leave anything blank for no preference."
     >
       <form
         className="space-y-3"
@@ -457,12 +456,11 @@ function UnavailableSection() {
   return (
     <Section
       title={t("Times I'm usually not available")}
-      description={t("For school or a second job, e.g. every Tuesday after 3 pm. Your Chief Scribe sees it when scheduling. It doesn't stop you picking up shifts.")}
     >
       {list.data && list.data.length > 0 && (
-        <ul className="divide-y rounded-control border text-sm">
+        <ul className="divide-y text-sm">
           {list.data.map((u) => (
-            <li key={u.id} className="flex items-center justify-between gap-stack px-3 py-1.5">
+            <li key={u.id} className="flex items-center justify-between gap-stack py-1.5">
               <span>
                 {describe(t, u)}
                 {u.note && <span className="text-muted-foreground ml-2 text-xs">{u.note}</span>}
@@ -570,8 +568,8 @@ function RecordSection() {
                 <p>“{k.message}”</p>
                 <p className="text-muted-foreground text-xs">
                   {k.fromName}
-                  {k.peer && " (shout-out)"} · {fmtDay(locale, k.createdAt.slice(0, 10))}
-                  {k.shiftLabel && ` · ${k.shiftLabel}`}
+                  {k.peer && " (shout-out)"}, {fmtDay(locale, k.createdAt.slice(0, 10))}
+                  {k.shiftLabel && `, ${k.shiftLabel}`}
                 </p>
               </li>
             ))}

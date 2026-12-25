@@ -8,7 +8,7 @@
  */
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { CalendarCheck2, CalendarRange, HeartPulse, Repeat, UserMinus, X } from "lucide-react";
+import { CalendarCheck2, Repeat, X } from "lucide-react";
 import {
   shortDay,
   type CalendarLookups,
@@ -20,7 +20,7 @@ import {
 } from "@scribe-ops/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -57,8 +57,7 @@ function HealthCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-stack"><HeartPulse className="size-4" aria-hidden /> Regular schedule health</CardTitle>
-        <CardDescription>Regular schedules whose scribe is leaving, isn't trained at the site, or is off most of next month, and providers starting or ending soon.</CardDescription>
+        <CardTitle info="Regular schedules whose scribe is leaving, isn't trained at the site, or is off most of next month, and providers starting or ending soon." className="flex items-center gap-stack">Regular schedule health</CardTitle>
       </CardHeader>
       <CardContent>
         {q.isPending ? (
@@ -91,8 +90,7 @@ function DeparturesCard({ lookups }: { lookups: CalendarLookups }) {
   return (
     <Card id="departures">
       <CardHeader>
-        <CardTitle className="flex items-center gap-stack"><UserMinus className="size-4" aria-hidden /> Departure planner</CardTitle>
-        <CardDescription>For each scribe with a last day set, their regular schedules after it and a suggested replacement. Nothing changes until you approve.</CardDescription>
+        <CardTitle info="For each scribe with a last day set, their regular schedules after it and a suggested replacement. Nothing changes until you approve." className="flex items-center gap-stack">Departure planner</CardTitle>
       </CardHeader>
       <CardContent>
         {q.isPending ? (
@@ -163,8 +161,7 @@ function SuggestionsCard({ lookups }: { lookups: CalendarLookups }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-stack"><Repeat className="size-4" aria-hidden /> Suggested regular schedules</CardTitle>
-        <CardDescription>One-off shifts with the same provider, site, day and times 3 or more weeks in a row. Make them a regular schedule so they keep coming.</CardDescription>
+        <CardTitle info="One-off shifts with the same provider, site, day and times 3 or more weeks in a row. Make them a regular schedule so they keep coming." className="flex items-center gap-stack">Suggested regular schedules</CardTitle>
       </CardHeader>
       <CardContent>
         {q.isPending ? (
@@ -237,8 +234,7 @@ function ProviderDatesCard({ lookups }: { lookups: CalendarLookups }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-stack"><CalendarRange className="size-4" aria-hidden /> Provider start and end dates</CardTitle>
-        <CardDescription>No shifts are made for a provider before their first day or after their last. Their regular scribes hear 14 days before the last day.</CardDescription>
+        <CardTitle info="No shifts are made for a provider before their first day or after their last. Their regular scribes hear 14 days before the last day." className="flex items-center gap-stack">Provider start and end dates</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-group">
         {dated.length > 0 && (

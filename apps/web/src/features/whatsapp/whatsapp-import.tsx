@@ -5,12 +5,11 @@
 import { patientInfoMessage } from "@/lib/patient-info";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { MessageCircle } from "lucide-react";
 import { NoPatientInfo } from "@/components/no-patient-info";
 import { useToast } from "@/components/toast";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
@@ -51,12 +50,9 @@ export function WhatsAppImport({ initialText = "", onDone }: { initialText?: str
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-stack">
-          <MessageCircle className="size-4" aria-hidden /> Shift requests from WhatsApp
+        <CardTitle info="Paste or share messages from a WhatsApp chat. Each shift request in them becomes a task linked to the scribe and shift. Nothing on the schedule changes until you assign it." className="flex items-center gap-stack">
+          Shift requests from WhatsApp
         </CardTitle>
-        <CardDescription>
-          Paste or share messages from a WhatsApp chat. Each shift request in them becomes a task linked to the scribe and shift. Nothing on the schedule changes until you assign it.
-        </CardDescription>
       </CardHeader>
       <CardContent>
         <form

@@ -29,7 +29,6 @@ import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMe } from "@/lib/auth";
 import { errorMessage, formatDateTime } from "@/features/directory/shared";
@@ -80,31 +79,13 @@ const SERIOUSNESS: Record<DataHealthCheck, number> = {
 };
 const SERIOUS = new Set<DataHealthCheck>(["provider_no_division", "pattern_no_scribe"]);
 
-/** "3 of 7 fixed": counts against the most problems seen in the last 14 days on this device. */
-function useFixedProgress(total: number | undefined) {
-  const KEY = "roster.dataHealth.baseline";
-  if (total === undefined) return null;
-  let base = { total, at: Date.now() };
-  try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? "null") as { total: number; at: number } | null;
-    if (saved && saved.total >= total && Date.now() - saved.at < 14 * 86_400_000 && total > 0) base = saved;
-    if (!saved || saved.total !== base.total || saved.at !== base.at) localStorage.setItem(KEY, JSON.stringify(base));
-  } catch {
-    /* private mode */
-  }
-  return { fixed: base.total - total, of: base.total };
-}
-
 export function DataHealthSection() {
   const q = useDataHealth();
-  const progress = useFixedProgress(q.data?.total);
   return (
     <section className="space-y-3" aria-labelledby="data-health-h">
       <SectionHeader
         id="data-health-h"
         title="Data health"
-        description="Records missing something Roster needs. Open one to fix it; the list updates as you go."
-        actions={q.data && <span className="text-muted-foreground text-xs">Checked {ago(q.data.checkedAt)}</span>}
       />
       {q.isLoading ? (
         <Loading />
@@ -112,19 +93,10 @@ export function DataHealthSection() {
         <QueryError onRetry={() => q.refetch()} />
       ) : q.data!.total === 0 ? (
         <Card className="border-success/40 bg-success/5 [&_[data-slot=empty-state]_svg]:text-success">
-          <EmptyState icon={CheckCircle2} title="All clear">Every provider has a division, every regular schedule has a scribe, and contact details and site addresses are filled in.</EmptyState>
+          <EmptyState icon={CheckCircle2} title="All clear" />
         </Card>
       ) : (
         <div className="space-y-3">
-          {progress && progress.of > 0 && (
-            <Progress
-              label={progress.fixed ? `${n(progress.fixed)} of ${n(progress.of)} fixed` : `${n(q.data!.total)} to fix`}
-              value={progress.fixed}
-              max={progress.of}
-              tone="success"
-              className="max-w-form"
-            />
-          )}
           {q.data!.groups
             .filter((g) => g.count > 0)
             .sort((a, b) => SERIOUSNESS[a.check] - SERIOUSNESS[b.check])
@@ -172,14 +144,14 @@ export function JobsSection() {
   const q = useJobs();
   return (
     <section className="space-y-3" aria-labelledby="jobs-h">
-      <SectionHeader id="jobs-h" title="Background jobs" description="When each scheduled job last ran. If one misses its run, senior managers get a notification." />
+      <SectionHeader id="jobs-h" title="Background jobs" />
       {q.isLoading ? (
         <Loading />
       ) : q.isError ? (
         <QueryError onRetry={() => q.refetch()} />
       ) : !q.data!.length ? (
         <Card>
-          <EmptyState icon={Clock} title="No runs recorded yet">Jobs record a run each time they finish. The first ones show up within 5 minutes of a deploy.</EmptyState>
+          <EmptyState icon={Clock} title="No runs recorded yet" />
         </Card>
       ) : (
         <JobsList jobs={q.data!} />
@@ -195,7 +167,7 @@ export function LimitsSection() {
       <SectionHeader
         id="limits-h"
         title="Free-plan limits today"
-        description="Usage against the daily free caps, which reset at midnight UTC. Senior managers get a warning at 80%."
+        info="Usage against the daily free caps, which reset at midnight UTC. Senior managers get a warning at 80%."
       />
       {q.isLoading ? (
         <Loading />
@@ -218,9 +190,9 @@ export function JobsList({ jobs }: { jobs: JobRunView[] }) {
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-medium">{j.label}</span>
               <span className="text-muted-foreground block text-xs">
-                {every(j.everyMinutes)} · last ran {ago(j.lastFinishedAt)}
-                {j.lastDurationMs != null && ` · took ${j.lastDurationMs < 1000 ? `${j.lastDurationMs} ms` : `${(j.lastDurationMs / 1000).toFixed(1)} s`}`}
-                {j.orgsTotal != null && j.orgsTotal > 1 && ` · ${j.lastOrgCount === j.orgsTotal ? `all ${j.orgsTotal} companies` : `${j.lastOrgCount} of ${j.orgsTotal} companies, the rest take turns`}`}
+                {every(j.everyMinutes)}, last ran {ago(j.lastFinishedAt)}
+                {j.lastDurationMs != null && `, took ${j.lastDurationMs < 1000 ? `${j.lastDurationMs} ms` : `${(j.lastDurationMs / 1000).toFixed(1)} s`}`}
+                {j.orgsTotal != null && j.orgsTotal > 1 && `, ${j.lastOrgCount === j.orgsTotal ? `all ${j.orgsTotal} companies` : `${j.lastOrgCount} of ${j.orgsTotal} companies, the rest take turns`}`}
               </span>
               {!j.lastOk && j.lastError && <span className="text-destructive block text-xs break-words">{j.lastError}</span>}
             </span>
@@ -233,12 +205,12 @@ export function JobsList({ jobs }: { jobs: JobRunView[] }) {
 }
 
 /** Daily limits as meters. Also the owner console's Health page. */
-export function LimitsList({ usage }: { usage: UsageView }) {
+export function LimitsList({ usage, setup }: { usage: UsageView; setup?: boolean }) {
   return (
     <>
       <Card className="gap-0 py-0">
         <ul className="divide-y">
-          {usage.metrics.map((m) => {
+          {usage.metrics.filter((m) => setup || m.value !== null).map((m) => {
             const pct = m.share === null ? null : Math.min(100, Math.round(m.share * 100));
             return (
               <li key={m.metric} className="space-y-1.5 px-4 py-row">
@@ -265,7 +237,7 @@ export function LimitsList({ usage }: { usage: UsageView }) {
           })}
         </ul>
       </Card>
-      {!usage.cloudflareConnected && (
+      {setup && !usage.cloudflareConnected && (
         <p className="text-sm">
           Database and Worker numbers come from Cloudflare. To turn them on, create a Cloudflare API token with <strong>Account Analytics: Read</strong> and set it as
           the secret <code>CLOUDFLARE_API_TOKEN</code>, with your account id as <code>CLOUDFLARE_ACCOUNT_ID</code>. Gmail sends are counted by Roster already.
@@ -288,7 +260,7 @@ function ChangeRow({ c }: { c: SettingsChangeView }) {
         <span className="min-w-0">
           <span className="block text-sm font-medium">{c.revertOf ? `${c.areaLabel} put back` : c.areaLabel}</span>
           <span className="text-muted-foreground block text-xs">
-            {c.changedBy ?? "Someone"} · {formatDateTime(c.changedAt)}
+            {c.changedBy ?? "Someone"}, {formatDateTime(c.changedAt)}
           </span>
         </span>
         {c.revertedAt ? (
@@ -323,14 +295,14 @@ export function SettingsHistorySection() {
   const q = useSettingsHistory();
   return (
     <section className="space-y-3" aria-labelledby="history-h">
-      <SectionHeader id="history-h" title="Settings history" description="Who changed which setting, and what it was before. Put back undoes the latest change to a setting." />
+      <SectionHeader id="history-h" title="Settings history" />
       {q.isLoading ? (
         <Loading />
       ) : q.isError ? (
         <QueryError onRetry={() => q.refetch()} />
       ) : !q.data!.length ? (
         <Card>
-          <EmptyState icon={Clock} title="No settings changes yet">Changes made in Settings from now on show here.</EmptyState>
+          <EmptyState icon={Clock} title="No settings changes yet" />
         </Card>
       ) : (
         <Card className="gap-0 py-0">
@@ -360,7 +332,6 @@ export function AccessReviewSection() {
       <SectionHeader
         id="access-h"
         title={v ? `Access review ${v.quarter.replace("-", " ")}` : "Access review"}
-        description="Once a quarter, check that every manager still needs their role and divisions. Keep or remove each one."
         actions={v && (v.completedAt ? <Badge variant="success">Done {formatDateTime(v.completedAt)}</Badge> : <Badge variant="warning">{left} to review</Badge>)}
       />
       {q.isLoading ? (
@@ -377,7 +348,7 @@ export function AccessReviewSection() {
                     <span className="block text-sm font-medium">{p.name}</span>
                     <span className="text-muted-foreground block text-xs break-words">
                       {p.roleLabel}
-                      {p.divisions.length ? ` · ${p.divisions.join(", ")}` : ""} · last signed in {p.lastSeenAt ? ago(p.lastSeenAt) : "never"}
+                      {p.divisions.length ? `, ${p.divisions.join(", ")}` : ""}, last signed in {p.lastSeenAt ? ago(p.lastSeenAt) : "never"}
                     </span>
                     {p.decision && (
                       <span className="text-muted-foreground block text-xs">
@@ -464,7 +435,7 @@ export function HandoverSection() {
 
   return (
     <section className="space-y-3" aria-labelledby="handover-h">
-      <SectionHeader id="handover-h" title="Manager handover" description="When a manager leaves or changes job, move their work to another manager in one step. You see what moves before anything changes." />
+      <SectionHeader id="handover-h" title="Manager handover" />
       <Card className="gap-group px-4 py-4">
         <div className="grid gap-stack sm:grid-cols-2">
           <div className="grid gap-inner">
@@ -473,7 +444,7 @@ export function HandoverSection() {
               <NativeSelectOption value="">Choose a manager</NativeSelectOption>
               {list.map((m) => (
                 <NativeSelectOption key={m.userId} value={m.userId}>
-                  {m.name} · {ROLE_LABELS[m.role]}
+                  {m.name}, {ROLE_LABELS[m.role]}
                 </NativeSelectOption>
               ))}
             </NativeSelect>
@@ -486,7 +457,7 @@ export function HandoverSection() {
                 .filter((m) => m.userId !== from)
                 .map((m) => (
                   <NativeSelectOption key={m.userId} value={m.userId}>
-                    {m.name} · {ROLE_LABELS[m.role]}
+                    {m.name}, {ROLE_LABELS[m.role]}
                   </NativeSelectOption>
                 ))}
             </NativeSelect>

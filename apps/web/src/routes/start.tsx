@@ -98,7 +98,6 @@ function SignInStep({ onDone }: { onDone: () => void }) {
     <>
       <div className="space-y-1">
         <h1 className="text-lg font-semibold">Start Roster for your team</h1>
-        <p className="text-muted-foreground text-sm">Schedule your people, fill open shifts and keep credentials up to date, in one place for your company.</p>
       </div>
       {error && (
         <div role="alert" className="text-destructive flex gap-stack text-sm">
@@ -111,7 +110,7 @@ function SignInStep({ onDone }: { onDone: () => void }) {
           <GoogleMark /> {leaving ? "Opening Google…" : "Continue with Google"}
         </a>
       </Button>
-      <p className="text-muted-foreground text-xs">Use your work Google account. Next you'll name your company and choose its address.</p>
+      <p className="text-muted-foreground text-xs">Use your work Google account.</p>
       {import.meta.env.DEV && <DevSignIn onDone={onDone} />}
     </>
   );

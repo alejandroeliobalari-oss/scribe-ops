@@ -11,14 +11,13 @@ import { INVITE_STAGE_LABELS, inviteStage, type InviteStatusRow } from "@scribe-
 import { useToast } from "@/components/toast";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { NativeSelect } from "@/components/ui/native-select";
 import { StatusBadge, Tag } from "@/components/ui/status-badge";
-import { Stat } from "@/components/ui/stat";
 import { formatDate } from "@/features/directory/shared";
 import { useDivisions } from "@/features/team/team-settings";
 import { onboardingError, useDetailsStatus, useInvites, useSendInvites } from "./api";
+import { useUrlState } from "@/lib/url-state";
 
 function DivisionFilter({ value, onChange, id }: { value: string; onChange: (v: string) => void; id: string }) {
   const divisions = useDivisions();
@@ -39,10 +38,8 @@ function DivisionFilter({ value, onChange, id }: { value: string; onChange: (v: 
   );
 }
 
-const yes = (on: boolean, label: string) => (on ? <StatusBadge status="done">{label}</StatusBadge> : <span className="text-muted-foreground text-sm">Not yet</span>);
-
 export function InvitesTab() {
-  const [division, setDivision] = useState("");
+  const [division, setDivision] = useUrlState<string>("division", "");
   const rows = useInvites(division);
   const send = useSendInvites();
   const toast = useToast();
@@ -50,11 +47,6 @@ export function InvitesTab() {
   const data = rows.data ?? [];
   const notInvited = data.filter((r) => !r.invitedAt && !r.signedIn).length;
   const waiting = data.filter((r) => r.invitedAt && !r.signedIn).length;
-  const counts = {
-    signedIn: data.filter((r) => r.signedIn).length,
-    installed: data.filter((r) => r.installed).length,
-    push: data.filter((r) => r.pushOn).length,
-  };
   const run = (input: Parameters<typeof send.mutate>[0], what: string) =>
     send.mutate(input, {
       onSuccess: (r) => {
@@ -76,7 +68,7 @@ export function InvitesTab() {
     { id: "division", header: "Division", cell: (r) => r.divisionNames.join(", ") || "None", sortValue: (r) => r.divisionNames[0] ?? "", priority: 3 },
     {
       id: "stage",
-      header: "Where they are",
+      header: "Status",
       cell: (r) => {
         const s = inviteStage(r);
         return <StatusBadge status={s === "not_invited" ? "draft" : s === "invited" ? "requested" : "done"}>{INVITE_STAGE_LABELS[s]}</StatusBadge>;
@@ -84,9 +76,6 @@ export function InvitesTab() {
       sortValue: (r) => ["not_invited", "invited", "signed_in", "installed", "push_on"].indexOf(inviteStage(r)),
     },
     { id: "invited", header: "Invited", cell: (r) => (r.invitedAt ? `${formatDate(r.invitedAt.slice(0, 10))}${r.inviteCount > 1 ? ` (${r.inviteCount}×)` : ""}` : "Never"), sortValue: (r) => r.invitedAt ?? "", priority: 2 },
-    { id: "signed", header: "Signed in", cell: (r) => yes(r.signedIn, "Yes"), sortValue: (r) => Number(r.signedIn), priority: 2 },
-    { id: "installed", header: "On their phone", cell: (r) => yes(r.installed, "Yes"), sortValue: (r) => Number(r.installed), priority: 3 },
-    { id: "push", header: "Notifications", cell: (r) => yes(r.pushOn, "On"), sortValue: (r) => Number(r.pushOn), priority: 3 },
     {
       id: "act",
       header: <span className="sr-only">Actions</span>,
@@ -106,24 +95,18 @@ export function InvitesTab() {
       <div className="flex flex-wrap items-end justify-between gap-stack">
         <DivisionFilter id="inv-division" value={division} onChange={setDivision} />
         <div className="flex flex-wrap gap-inner">
-          <Button disabled={!notInvited} loading={send.isPending && !send.variables?.scribeIds && !!send.variables?.onlyNotInvited} onClick={() => run({ divisionId: division || undefined, onlyNotInvited: true }, "invites")}>
-            <Mail /> Invite {notInvited || ""} not yet invited
-          </Button>
-          <Button variant="outline" disabled={!waiting} loading={send.isPending && !send.variables?.scribeIds && !send.variables?.onlyNotInvited} onClick={() => run({ divisionId: division || undefined, onlyNotInvited: false }, "invites")}>
-            Resend to {waiting || ""} not signed in
-          </Button>
+          {notInvited > 0 && <Button loading={send.isPending && !send.variables?.scribeIds && !!send.variables?.onlyNotInvited} onClick={() => run({ divisionId: division || undefined, onlyNotInvited: true }, "invites")}>
+            <Mail /> Invite {notInvited} {notInvited === 1 ? "scribe" : "scribes"}
+          </Button>}
+          {waiting > 0 && <Button variant="outline" loading={send.isPending && !send.variables?.scribeIds && !send.variables?.onlyNotInvited} onClick={() => run({ divisionId: division || undefined, onlyNotInvited: false }, "invites")}>
+            Resend {waiting} {waiting === 1 ? "invite" : "invites"}
+          </Button>}
         </div>
-      </div>
-      <div className="grid grid-cols-2 gap-stack sm:grid-cols-4">
-        <Stat label="Scribes" value={data.length} />
-        <Stat label="Signed in" value={counts.signedIn} />
-        <Stat label="On their phone" value={counts.installed} />
-        <Stat label="Notifications on" value={counts.push} />
       </div>
       {manual.length > 0 && (
         <Alert>
           <AlertDescription className="space-y-2">
-            <p>Gmail isn't connected, so these invites are ready to send from your own Gmail. Connect Gmail in Settings to send them all at once next time.</p>
+            <p>Gmail isn't connected, so send these invites from your own Gmail.</p>
             <ul className="flex flex-wrap gap-inner">
               {manual.map((m) => (
                 <li key={m.scribeId}>
@@ -153,23 +136,14 @@ export function InvitesTab() {
 }
 
 export function DetailsTab() {
-  const [division, setDivision] = useState("");
+  const [division, setDivision] = useUrlState<string>("division", "");
   const rows = useDetailsStatus(division);
   const data = rows.data ?? [];
-  const overdue = data.filter((r) => r.overdue).length;
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-stack">
         <DivisionFilter id="det-division" value={division} onChange={setDivision} />
-        <p className="text-muted-foreground text-sm">Scribes confirm their phone, personal email and emergency contact in the portal every 6 months.</p>
       </div>
-      <Card>
-        <CardContent className="flex flex-wrap gap-group py-3">
-          <Stat label="Overdue" value={overdue} />
-          <Stat label="Up to date" value={data.length - overdue} />
-          <Stat label="No emergency contact" value={data.filter((r) => !r.hasEmergencyContact).length} />
-        </CardContent>
-      </Card>
       <DataTable
         label="Details check"
         rows={data}

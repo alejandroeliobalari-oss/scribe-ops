@@ -17,14 +17,14 @@ export function daysBetween(fromIso: string, toIso: string): number {
   return Math.round((Date.parse(`${toIso}T00:00:00Z`) - Date.parse(`${fromIso}T00:00:00Z`)) / 86_400_000);
 }
 
-/** "Tue Jan 5, 13:00-22:00 · Central Hospital ED · Dr. Jordan Patel" */
+/** "Tue Jan 5, 13:00-22:00, Central Hospital ED, Dr. Jordan Patel" */
 export function shiftLabel(s: { startsAt: string; endsAt: string; siteName: string; providerName: string; timezone: string }): string {
   const tz = s.timezone;
-  if (Number.isNaN(Date.parse(s.startsAt)) || Number.isNaN(Date.parse(s.endsAt))) return `${s.startsAt} · ${s.siteName} · ${s.providerName}`;
+  if (Number.isNaN(Date.parse(s.startsAt)) || Number.isNaN(Date.parse(s.endsAt))) return `${s.startsAt}, ${s.siteName}, ${s.providerName}`;
   const day = dateFormat("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric" }).format(new Date(s.startsAt));
   const t = (iso: string) =>
     dateFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
-  return `${day}, ${t(s.startsAt)}-${t(s.endsAt)} · ${s.siteName} · ${s.providerName}`;
+  return `${day}, ${t(s.startsAt)}-${t(s.endsAt)}, ${s.siteName}, ${s.providerName}`;
 }
 
 /** Fills {{a.b}} placeholders; unknown ones are left as-is so the Admin notices. */

@@ -86,7 +86,7 @@ export function WelcomeDialog({ clientName, onDone }: { clientName: string; onDo
     <Dialog open onOpenChange={(o) => !o && void finish()} dirty={false} aria-labelledby="welcome-title" className="sm:max-w-lg">
       <DialogHeader>
         <DialogTitle id="welcome-title">Welcome to Roster</DialogTitle>
-        <DialogDescription>Here you can see the scribe support {clientName} gets, what's coming up, and ask us for anything. This is what each number means.</DialogDescription>
+        <DialogDescription>What each number means.</DialogDescription>
       </DialogHeader>
       <DialogBody className="space-y-4">
         <MetricGuideList />
@@ -94,7 +94,6 @@ export function WelcomeDialog({ clientName, onDone }: { clientName: string; onDo
           <Checkbox checked={monthly} onChange={(e) => setMonthly(e.target.checked)} className="mt-0.5" />
           <span>
             <span className="font-medium">Email me a summary each month</span>
-            <span className="text-muted-foreground block">On the 2nd, the month's numbers and highlights from your account manager. Turn it off any time.</span>
           </span>
         </label>
       </DialogBody>
@@ -131,7 +130,6 @@ export function SatisfactionDialog({ quarter, onDone }: { quarter: string; onDon
     <Dialog open onOpenChange={(o) => !o && void send(null)} dirty={false} aria-labelledby="satisfaction-title" className="sm:max-w-md">
       <DialogHeader>
         <DialogTitle id="satisfaction-title">{SATISFACTION_QUESTION}</DialogTitle>
-        <DialogDescription>One quick question, once a quarter ({quarter.replace("-", " ")}).</DialogDescription>
       </DialogHeader>
       <DialogBody className="space-y-4">
         <div role="radiogroup" aria-label="Your rating, 1 to 5" className="grid grid-cols-5 gap-inner">

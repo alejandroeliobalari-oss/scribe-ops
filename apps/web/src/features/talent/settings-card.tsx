@@ -2,12 +2,12 @@
  * Settings > People (workstream 5, docs/adr/0029): chart quality scale and target (PEO3), hiring
  * numbers (PEO2), trainer sign-off checklist (PEO5) and departed scribe data cleanup (ADM6).
  */
-import { Link } from "react-router";
 import { useEffect, useState } from "react";
 import { DEFAULT_PEOPLE_SETTINGS, QUALITY_SCALES, QUALITY_SCALE_LABELS, type PeopleSettings } from "@scribe-ops/shared";
 import { useToast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { InfoTip } from "@/components/ui/info-tip";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -22,9 +22,11 @@ import { put, useCleanup, usePeopleSettings } from "./api";
 function Num({ id, label, value, min, max, onChange, hint }: { id: string; label: string; value: number; min: number; max: number; onChange: (n: number) => void; hint?: string }) {
   return (
     <div className="space-y-1">
-      <Label htmlFor={id}>{label}</Label>
-      <Input id={id} type="number" inputMode="numeric" min={min} max={max} value={value} onChange={(e) => onChange(Number(e.target.value))} className="w-28" />
-      {hint && <p className="text-muted-foreground text-xs">{hint}</p>}
+      <div className="flex items-center gap-1">
+        <Label htmlFor={id}>{label}</Label>
+        {hint && <InfoTip id={`${id}-hint`}>{hint}</InfoTip>}
+      </div>
+      <Input id={id} aria-describedby={hint ? `${id}-hint` : undefined} type="number" inputMode="numeric" min={min} max={max} value={value} onChange={(e) => onChange(Number(e.target.value))} className="w-28" />
     </div>
   );
 }
@@ -61,7 +63,6 @@ export function PeopleSettingsSection() {
       <Card>
         <CardHeader>
           <CardTitle>Quality, hiring and training</CardTitle>
-          <CardDescription>How quality assurance audit (QAA) eval scores work, the numbers behind the hiring planner, and what trainers tick after each training shift.</CardDescription>
         </CardHeader>
         <CardContent>
           <form
@@ -100,16 +101,6 @@ export function PeopleSettingsSection() {
               <Num id="ps-recruit" label="Weeks to recruit" value={form.recruitingWeeks} min={0} max={26} onChange={(n) => set("recruitingWeeks", n)} hint="Offer to start." />
             </fieldset>
             <fieldset className="space-y-1">
-              <legend className="mb-2 text-sm font-medium">Trainer sign-off</legend>
-              <p className="text-muted-foreground max-w-reading text-sm">
-                The sign-off checklist and how many full sign-offs come before Solo From are now a step of each training path, in{" "}
-                <Link className="text-link hover:underline" to="/settings?page=training">
-                  Settings, Training steps
-                </Link>
-                .
-              </p>
-            </fieldset>
-            <fieldset className="space-y-1">
               <legend className="mb-2 text-sm font-medium">Departed scribes</legend>
               <Num
                 id="ps-cleanup"
@@ -142,8 +133,7 @@ function CleanupCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Departed scribe data</CardTitle>
-        <CardDescription>Every night, Roster removes the phone and personal email of scribes whose last day available was more than {months} months ago.</CardDescription>
+        <CardTitle info={<>Every night, Roster removes the phone and personal email of scribes whose last day available was more than {months} months ago.</>}>Departed scribe data</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         {due.length > 0 ? (

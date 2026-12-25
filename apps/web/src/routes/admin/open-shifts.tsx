@@ -4,7 +4,7 @@
  * Shifts that Scribes Posted for pickup, the Shift Requests on both, and the WhatsApp Announcement
  * composer. Scribes act in the scribe portal. Round 3 (W5): the same action row as Coverage
  * (shift-actions.tsx, FIL2), actions stacked under the shift on phones (PHO1), labelled selects
- * (CVG8), "Assigned to Drew · Undo" after an assign (CVG9) and a "What happened" timeline (FIL8).
+ * (CVG8), "Assigned to Drew, Undo" after an assign (CVG9) and a "What happened" timeline (FIL8).
  * Issue #60 (Ale, 2026-12-19): no longer its own page. It is the "Open shifts" tab on Coverage
  * (/coverage#open-shifts); /open-shifts redirects there, keeping ?announce= links working.
  */
@@ -79,7 +79,7 @@ function OpenShifts() {
   const recent = useRecentAssignments();
   const seen = useRef(new Map<string, OpenShiftView>());
   const live = open.data ?? [];
-  // Rows just assigned stay in place, as "Assigned to Drew · Undo", for a few seconds (CVG9).
+  // Rows just assigned stay in place, as "Assigned to Drew, Undo", for a few seconds (CVG9).
   const shifts = useMemo(() => keepRecent(live, seen.current, recent.recent), [live, recent.recent]);
   // A send-later reminder links here with ?announce=ids (workstream 6).
   const openIds = useMemo(() => live.map((s) => s.id), [live]);
@@ -113,16 +113,10 @@ function OpenShifts() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-stack">
-        <p className="text-muted-foreground max-w-prose text-sm">Pick who gets each open or posted shift, decide scribes' requests, or announce shifts on WhatsApp.</p>
           <div className="flex flex-col items-start gap-inner sm:items-end">
             <Button disabled={chosen.length === 0} onClick={() => setComposing(true)} aria-describedby="announce-hint">
               <Megaphone /> Announce{chosen.length ? ` ${chosen.length}` : ""} on WhatsApp
             </Button>
-            {live.length > 0 && chosen.length === 0 && (
-              <span id="announce-hint" className="text-muted-foreground text-xs">
-                Tick shifts to announce them
-              </span>
-            )}
           </div>
       </div>
       <ChangesSince />
@@ -141,8 +135,8 @@ function OpenShifts() {
 
       {(drops.data?.length ?? 0) > 0 && (
         <section className="space-y-2">
-          <SectionHeader title="Older time-off requests" description="Sent before time off requests moved to the Time off page. Approving opens the shift." />
-          <Card className="max-w-row py-0">
+          <SectionHeader title="Older time-off requests" />
+          <Card className="py-0">
             <CardContent className="divide-y px-0">
               {drops.data?.map((d) => (
                 <div key={d.id} className="flex flex-wrap items-center justify-between gap-stack px-4 py-2.5">
@@ -156,7 +150,7 @@ function OpenShifts() {
                       )}
                     </div>
                     <div className="text-muted-foreground text-xs">
-                      {formatShiftWhen(d)} · {d.providerName} · {d.siteName}
+                      {formatShiftWhen(d)}, {d.providerName}, {d.siteName}
                     </div>
                     {d.reason && <div className="mt-0.5 text-sm">“{d.reason}”</div>}
                   </div>
@@ -197,14 +191,12 @@ function OpenShifts() {
             </label>
           )}
         </div>
-        <Card className="max-w-row py-0">
+        <Card className="py-0">
           <CardContent className="divide-y px-0">
             {open.isPending && <Skeleton className="m-4 h-6" />}
             {open.isError && <QueryError message="Couldn't load open shifts." onRetry={() => open.refetch()} />}
             {open.data?.length === 0 && (
-              <EmptyState icon={CheckCircle2} title="Every shift has a scribe">
-                Shifts show up here when they have no scribe, or when a scribe posts one for pickup.
-              </EmptyState>
+              <EmptyState icon={CheckCircle2} title="Every shift has a scribe" />
             )}
             {shifts.slice(0, reveal.shown).map((s) => {
               const r = recent.recent.get(s.id);
@@ -276,11 +268,12 @@ function OpenShiftRow({
             {when}
             {s.postedBy && <Badge variant="open">{s.forTimeOff ? `Time off for ${s.postedBy.name}` : `Posted by ${s.postedBy.name}`}</Badge>}
             {((s.postedBy && !s.forTimeOff) || (!s.postedBy && s.fillMode === "request")) &&
-              (requests.length ? <Badge variant="requested">{requests.length} {requests.length === 1 ? "request" : "requests"}</Badge> : <span className="text-muted-foreground text-xs font-normal">No requests yet</span>)}
+              (requests.length ? <Badge variant="requested">{requests.length} {requests.length === 1 ? "request" : "requests"}</Badge> : null)}
             <ChangedMark id={s.id} ids={requests.map((r) => r.id)} />
           </div>
-          <div className="text-muted-foreground flex flex-wrap items-center gap-x-1 text-xs">
-            <Peek kind="provider" id={s.providerId} name={s.providerName} /> · <Peek kind="site" id={s.siteId} name={s.siteName} />
+          <div className="text-muted-foreground flex flex-wrap items-center gap-x-stack text-xs">
+            <Peek kind="provider" id={s.providerId} name={s.providerName} />
+            <Peek kind="site" id={s.siteId} name={s.siteName} />
           </div>
           {(hasPerks(s) || s.coverageOwner || s.openReason || !!s.waitlist) && (
             <div className="mt-1 flex flex-wrap items-center gap-inner">
@@ -342,7 +335,7 @@ function OpenShiftRow({
         <ShiftActions
           shift={{
             id: s.id,
-            label: `${when} · ${s.providerName}`,
+            label: `${when}, ${s.providerName}`,
             siteId: s.siteId,
             incentiveCents: s.incentiveCents,
             incentiveNote: s.incentiveNote,

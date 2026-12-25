@@ -102,19 +102,15 @@ export function OpenReasonsCard() {
   });
   if (!q.data || !q.data.total) return null;
   const rows = q.data.counts.filter((c) => c.n > 0);
-  const max = Math.max(...rows.map((c) => c.n), 1);
   return (
     <section className="space-y-2">
-      <SectionHeader title="Why shifts opened" description={`Last 90 days: ${q.data.total} ${q.data.total === 1 ? "shift" : "shifts"} opened.`} />
+      <SectionHeader title="Why shifts opened" info={`Last 90 days: ${q.data.total} ${q.data.total === 1 ? "shift" : "shifts"} opened.`} />
       <Card className="py-0">
-        <CardContent className="space-y-2 px-4 py-3">
+        <CardContent className="divide-y px-4">
           {rows.map((c) => (
-            <div key={c.reason} className="grid grid-cols-[minmax(6rem,8rem)_1fr] items-center gap-x-stack gap-y-inner text-sm sm:grid-cols-[8rem_1fr_auto]">
+            <div key={c.reason} className="flex items-center justify-between gap-stack py-row text-sm">
               <span>{c.label}</span>
-              <span className="bg-muted h-2 overflow-hidden rounded-pill" aria-hidden>
-                <span className="bg-primary block h-full rounded-pill" style={{ width: `${(c.n / max) * 100}%` }} />
-              </span>
-              <span className="text-muted-foreground col-start-2 tabular-nums sm:col-start-auto">
+              <span className="text-muted-foreground tabular-nums">
                 {c.n} opened, {c.filled} filled
               </span>
             </div>
@@ -163,11 +159,7 @@ export function SiteEmergencyButton() {
       <Dialog open={open} onOpenChange={(o) => (o ? setOpen(true) : close())} aria-labelledby="emergency-title">
         <DialogHeader>
           <DialogTitle id="emergency-title">{step === "write" ? "Close a site for today" : `Close ${siteName} today?`}</DialogTitle>
-          <DialogDescription>
-            {step === "write"
-              ? "Choose the site and write the message. You'll see who is told before anything is sent."
-              : "Nothing is sent until you press Close site and send. Delete the closure on the Calendar to bring the shifts back."}
-          </DialogDescription>
+          <DialogDescription>{step === "write" ? "You'll see who is told before anything is sent." : "Nothing is sent until you press Close site and send."}</DialogDescription>
         </DialogHeader>
         {step === "write" ? (
           <>
@@ -186,7 +178,6 @@ export function SiteEmergencyButton() {
               <Label htmlFor="emergency-message">Message</Label>
               <NoPatientInfo value={message} />
               <Textarea id="emergency-message" rows={3} maxLength={500} value={message} onChange={(e) => setMessage(e.target.value)} />
-              <p className="text-muted-foreground text-xs">For example: Power outage, the clinic is closed. Please don't come in.</p>
             </div>
           </>
         ) : (
@@ -264,7 +255,7 @@ export function SiteEmergencies() {
   if (!q.data?.length) return null;
   return (
     <section className="space-y-2" aria-label="Site emergencies">
-      <SectionHeader title="Site emergencies" description="Sites closed at short notice this week, and who has read the message." />
+      <SectionHeader title="Site emergencies" />
       {q.data.map((e) => {
         const sc = readCount(e.recipients, "scribe");
         const pr = readCount(e.recipients, "provider");
@@ -278,7 +269,7 @@ export function SiteEmergencies() {
                     {e.siteName} closed {new Date(`${e.date}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" })}
                   </div>
                   <p className="text-muted-foreground text-xs">
-                    By {e.createdByName} · {e.cancelled} shifts cancelled
+                    By {e.createdByName}, {e.cancelled} shifts cancelled
                   </p>
                   <p className="mt-1 text-sm whitespace-pre-line">{e.message}</p>
                 </div>
@@ -350,7 +341,7 @@ export function ScribeCoverageFields({ scribeId }: { scribeId: string }) {
         <Checkbox className="mt-0.5" checked={row.isFloat} onChange={(e) => save.mutate({ isFloat: e.target.checked })} />
         <span>
           Float scribe
-          <span className="text-muted-foreground block text-xs">Works across divisions. Smart assign puts them first when a division's own scribes can't take a shift.</span>
+          <span className="text-muted-foreground block text-xs">Works across divisions.</span>
         </span>
       </label>
       <div className="space-y-1">
@@ -401,10 +392,10 @@ export function RunningLateList() {
           {list.map((l) => (
             <li key={l.id} className="flex flex-wrap justify-between gap-stack">
               <span>
-                <span className="font-medium">{l.scribeName}</span> · {l.providerName}, {l.siteName} ({formatRange({ startsAt: l.startsAt, endsAt: l.startsAt, siteTimezone: l.siteTimezone }).split(" – ")[0]})
+                <span className="font-medium">{l.scribeName}</span>, {l.providerName}, {l.siteName} ({formatRange({ startsAt: l.startsAt, endsAt: l.startsAt, siteTimezone: l.siteTimezone }).split(" – ")[0]})
               </span>
               <span className="text-muted-foreground text-xs">
-                {l.minutes >= 30 ? "30+ min" : `~${l.minutes}\u00a0min`} late{l.clinicTold ? " · clinic told" : ""} · said at {formatTime(l.createdAt, l.siteTimezone)}
+                {l.minutes >= 30 ? "30+ min" : `~${l.minutes}\u00a0min`} late{l.clinicTold ? ", clinic told" : ""}, said at {formatTime(l.createdAt, l.siteTimezone)}
               </span>
             </li>
           ))}

@@ -6,7 +6,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useMutation } from "@tanstack/react-query";
-import { ExternalLink, FileSpreadsheet, Plus, RefreshCw, Sparkles, Trash2, TriangleAlert } from "lucide-react";
+import { ExternalLink, FileSpreadsheet, Plus, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
 import {
   SHEET_FIELDS,
   SHEET_KINDS,
@@ -40,7 +40,6 @@ export function SheetsPage() {
     <div className="space-y-4">
       <PageHeader
         title="Sheets"
-        description="Connect Google spreadsheets that list sites, providers or scribes. Press Check to read them; nothing changes until you apply."
       />
       <GoogleAccess />
       {sources.isPending ? (
@@ -159,9 +158,7 @@ function SourceBlock({ source }: { source: SheetSource }) {
           </Button>
         </div>
       </div>
-      {source.tabs.length === 0 ? (
-        <p className="px-3 py-2 text-sm">Tabs are read when you press Check.</p>
-      ) : (
+      {source.tabs.length === 0 ? null : (
         <ul className="divide-y">
           {source.tabs.map((t) => (
             <TabRow key={t.sheetId} tab={t} onToggle={(on) => toggle(t.sheetId, on)} busy={setExcluded.isPending} />
@@ -190,9 +187,8 @@ function TabRow({ tab, onToggle, busy }: { tab: TabReading; onToggle: (on: boole
           )}
           {!tab.excluded && (
             <span className="text-muted-foreground inline-flex items-center gap-inner text-xs" title={tab.by === "ai" ? "Read by the AI" : "The AI wasn't available; read by header names"}>
-              {tab.by === "ai" ? <Sparkles className="size-3" /> : null}
               {tab.by === "ai" ? "AI" : "Header names"}
-              {tab.note && ` · ${tab.note}`}
+              {tab.note && `, ${tab.note}`}
             </span>
           )}
         </div>
@@ -257,7 +253,6 @@ function CheckCard() {
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-stack">
         <div className="space-y-1">
           <CardTitle>Check for changes</CardTitle>
-          <CardDescription>Reads every switched-on tab now and lists what's new or different.</CardDescription>
         </div>
         <Button onClick={() => check.mutate()} disabled={check.isPending || apply.isPending}>
           <RefreshCw className={check.isPending ? "animate-spin" : undefined} /> {check.isPending ? "Reading Sheets…" : "Check Sheets"}
@@ -277,7 +272,7 @@ function CheckCard() {
                 result.skipped ? `${result.skipped} skipped because the Sheets changed since the check; check again to see them` : null,
               ]
                 .filter(Boolean)
-                .join(" · ")}
+                .join(", ")}
             </AlertDescription>
           </Alert>
         )}
@@ -285,9 +280,9 @@ function CheckCard() {
         {p && (
           <>
             <p className="text-sm">
-              Read {SHEET_KINDS.map((k) => `${p.recordsRead[k]} ${SHEET_KIND_LABEL[k].toLowerCase()}`).join(", ")} ·{" "}
-              {SHEET_KINDS.reduce((n, k) => n + p.unchanged[k], 0)} already up to date · {applicable.length} to apply
-              {blocked > 0 && ` · ${blocked} need fixing in the Sheet`}
+              Read {SHEET_KINDS.map((k) => `${p.recordsRead[k]} ${SHEET_KIND_LABEL[k].toLowerCase()}`).join(", ")},{" "}
+              {SHEET_KINDS.reduce((n, k) => n + p.unchanged[k], 0)} already up to date, {applicable.length} to apply
+              {blocked > 0 && `, ${blocked} need fixing in the Sheet`}
             </p>
             {p.warnings.map((w) => (
               <Alert key={w} variant="warning">
@@ -317,7 +312,6 @@ function CheckCard() {
           <Button disabled={apply.isPending} onClick={() => apply.mutate()}>
             {apply.isPending ? "Applying…" : selected.size > 0 ? `Apply ${selected.size} ${selected.size === 1 ? "change" : "changes"}` : "Mark as checked"}
           </Button>
-          {selected.size === 0 && <span className="text-muted-foreground text-xs">Links records to the Sheets and updates Not in Sheet flags, without changing anyone.</span>}
         </CardFooter>
       )}
     </Card>

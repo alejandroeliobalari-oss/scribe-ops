@@ -19,7 +19,6 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { get } from "@/lib/api";
-import { useEmailExample } from "@/lib/auth";
 import { liveKey } from "@/lib/live";
 import { formatDay, formatTime } from "@/features/calendar/lib";
 import { SiteChecklist, useSites } from "@/features/directory/shared";
@@ -49,7 +48,7 @@ function Result({ run, onUpdated, onClose }: { run: OnboardingRunView; onUpdated
     <>
       <DialogHeader>
         <DialogTitle id="new-hire-title">{ok ? `${run.subjectName} is all set` : `${run.subjectName} is added`}</DialogTitle>
-        <DialogDescription>{ok ? "Every step worked." : "Some steps need you. Fix them here or come back to them later on this page."}</DialogDescription>
+        <DialogDescription>{ok ? "Every step worked." : "Some steps need you."}</DialogDescription>
       </DialogHeader>
       <DialogBody>
         <RunSteps run={run} onUpdated={onUpdated} />
@@ -65,7 +64,6 @@ function Result({ run, onUpdated, onClose }: { run: OnboardingRunView; onUpdated
 }
 
 function NewHireForm({ onDone, onCancel }: { onDone: (r: OnboardingRunView) => void; onCancel: () => void }) {
-  const emailExample = useEmailExample();
   const [name, setName] = useState("");
   const [workEmail, setWorkEmail] = useState("");
   const [personalEmail, setPersonalEmail] = useState("");
@@ -126,7 +124,6 @@ function NewHireForm({ onDone, onCancel }: { onDone: (r: OnboardingRunView) => v
     >
       <DialogHeader>
         <DialogTitle id="new-hire-title">Add a new hire</DialogTitle>
-        <DialogDescription>One form for everything a new scribe needs. Each step shows as done or failed after you add them.</DialogDescription>
       </DialogHeader>
       <DialogBody className="grid gap-group">
         <fieldset className="grid gap-stack sm:grid-cols-2">
@@ -134,7 +131,7 @@ function NewHireForm({ onDone, onCancel }: { onDone: (r: OnboardingRunView) => v
           <Field label="Name" error={errors.name}>
             <Input autoFocus autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
-          <Field label="Work email (sign-in)" hint={`Example: ${emailExample}`} error={errors.workEmail}>
+          <Field label="Work email (sign-in)" error={errors.workEmail}>
             <Input type="email" autoComplete="off" value={workEmail} onChange={(e) => setWorkEmail(e.target.value)} />
           </Field>
           <Field label="Personal email" optional hint="The intro meeting link and welcome email go here." error={errors.personalEmail}>
@@ -153,7 +150,7 @@ function NewHireForm({ onDone, onCancel }: { onDone: (r: OnboardingRunView) => v
 
         <fieldset className="grid gap-stack">
           <legend className="mb-2 text-sm font-semibold">Where</legend>
-          <Field label="Home Division" optional hint="Its Chief Scribes manage this scribe.">
+          <Field label="Home Division" optional>
             <NativeSelect value={division} onChange={(e) => setDivision(e.target.value)}>
               <option value="">No Division yet</option>
               {(divisions.data ?? []).map((d) => (
@@ -171,7 +168,7 @@ function NewHireForm({ onDone, onCancel }: { onDone: (r: OnboardingRunView) => v
 
         <fieldset className="grid gap-stack">
           <legend className="mb-2 text-sm font-semibold">Training shifts</legend>
-          <Field label="Trainer" optional hint="Pick a trainer, then the shifts the new hire shadows.">
+          <Field label="Trainer" optional>
             <NativeSelect value={trainer} onChange={(e) => (setTrainer(e.target.value), setPicked(new Set()))}>
               <option value="">Book training later</option>
               {(scribes.data ?? [])
@@ -200,7 +197,7 @@ function NewHireForm({ onDone, onCancel }: { onDone: (r: OnboardingRunView) => v
                         {formatDay(new Date(s.startsAt).toLocaleDateString("en-CA", { timeZone: s.timezone }))} {formatTime(s.startsAt, s.timezone)}
                       </span>
                       <span className="text-muted-foreground truncate">
-                        {s.providerName} · {s.siteName}
+                        {s.providerName}, {s.siteName}
                       </span>
                     </label>
                   ))}
@@ -209,7 +206,7 @@ function NewHireForm({ onDone, onCancel }: { onDone: (r: OnboardingRunView) => v
         </fieldset>
 
         {paths.length > 1 && (
-          <Field label="Training steps" hint="The steps they work through. Change them in Settings > Training steps.">
+          <Field label="Training steps">
             <NativeSelect value={pathId || paths.find((p) => p.isDefault)?.id || ""} onChange={(e) => setPathId(e.target.value)}>
               {paths.map((p) => (
                 <option key={p.id} value={p.id}>

@@ -35,7 +35,7 @@ export function DirectoryPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title={t("Scribes")} description={t("Who works where. Call, text or email a colleague about a swap.")} />
+      <PageHeader title={t("Scribes")} />
       <div className="flex flex-wrap gap-stack">
         <div className="relative min-w-0 flex-1">
           <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" aria-hidden />

@@ -102,7 +102,7 @@ export function SidebarSections({ entry, counts, hrefFor, onNavigate }: { entry:
                 {...prefetchProps(to)}
                 className={cn(
                   "text-muted-foreground hover:text-foreground hover:bg-accent flex h-7 items-center gap-stack rounded-control px-2 text-[13px]",
-                  active && "text-foreground font-medium",
+                  active && "text-foreground",
                 )}
               >
                 <span className="truncate">{p.label}</span>

@@ -8,6 +8,7 @@ import { useLocation } from "react-router";
 import { CircleHelp } from "lucide-react";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Tooltip } from "@/components/ui/tooltip";
 import { helpFor, type HelpTopic } from "./help-content";
 
 // ONB7: the question box loads only when the drawer opens.
@@ -78,13 +79,15 @@ function HelpBody({ topic }: { topic: HelpTopic }) {
   );
 }
 
-/** "How this works", shown by PageHeader when the page has help. */
-export function HelpButton() {
+/** "How this works": beside the page title, and in the top bar on phones (index.css hides the page's own there). */
+export function HelpButton({ inPage }: { inPage?: boolean }) {
   const help = useContext(HelpContext);
   if (!help) return null;
   return (
-    <Button variant="ghost" size="sm" onClick={help.open} className="text-muted-foreground -ml-2 h-8 px-2" aria-haspopup="dialog">
-      <CircleHelp /> How this works
-    </Button>
+    <Tooltip content="How this works">
+      <Button variant="ghost" size="icon-sm" onClick={help.open} className="text-muted-foreground" data-page-help={inPage || undefined} aria-label="How this works" aria-haspopup="dialog">
+        <CircleHelp />
+      </Button>
+    </Tooltip>
   );
 }

@@ -59,7 +59,7 @@ export function TimeCardPage() {
   const q = useMyTimeCards();
   return (
     <div className="space-y-4">
-      <PageHeader title={t("Time card")} description={t("Missed a clock-in or clock-out, or worked different hours? Send a correction to your Chief Scribe.")} />
+      <PageHeader title={t("Time card")} />
       {!me.scribeId ? (
         <Card>
           <EmptyState icon={Clock} title={t("Your account isn't linked to a scribe profile yet")}>
@@ -171,9 +171,7 @@ function CorrectionForm({ shifts }: { shifts: TimeCardShift[] }) {
   if (!shifts.length) {
     return (
       <Card>
-        <EmptyState icon={Clock} title={t("No recent shifts to correct")}>
-          {t("Shifts you've worked in this pay period and the two before it show up here.")}
-        </EmptyState>
+        <EmptyState icon={Clock} title={t("No recent shifts to correct")} />
       </Card>
     );
   }
@@ -200,7 +198,7 @@ function CorrectionForm({ shifts }: { shifts: TimeCardShift[] }) {
                 list.length > 0 && (
                   <div key={title} className="space-y-1">
                     <div className="text-muted-foreground text-xs font-medium">{t(title)}</div>
-                    <ul className="divide-y rounded-control border">
+                    <ul className="divide-y">
                       {(more || list.length <= 6 ? list : list.slice(0, 6)).map((s) => (
                         <li key={s.id}>
                           <label
@@ -212,10 +210,10 @@ function CorrectionForm({ shifts }: { shifts: TimeCardShift[] }) {
                             <input type="radio" name="tc-shift" className="accent-brand size-4 shrink-0" value={s.id} checked={shiftId === s.id} onChange={() => pick(s.id)} />
                             <span className="min-w-0 flex-1">
                               <span className="block font-medium break-words">
-                                {day(locale, s.workDate)} · {s.providerName}
+                                {day(locale, s.workDate)}, {s.providerName}
                               </span>
                               <span className="text-muted-foreground block text-xs tabular-nums">
-                                Scheduled {hm(locale, s.scheduledStart)} – {hm(locale, s.scheduledEnd)} ·{" "}
+                                Scheduled {hm(locale, s.scheduledStart)} – {hm(locale, s.scheduledEnd)},{" "}
                                 {s.clockIn ? `clocked ${hm(locale, s.clockIn)} – ${s.clockOut ? hm(locale, s.clockOut) : "no clock-out"}` : "no clock-in"}
                               </span>
                             </span>
@@ -232,7 +230,6 @@ function CorrectionForm({ shifts }: { shifts: TimeCardShift[] }) {
                 Show all shifts
               </Button>
             )}
-            {choices.length < shifts.length && <p className="text-muted-foreground text-xs">{t("Shifts you've already sent a correction for aren't listed.")}</p>}
           </fieldset>
           {shift?.closed && (
             <Alert variant="warning">
@@ -320,11 +317,11 @@ function CorrectionCard({ c }: { c: TimeCardCorrectionView }) {
         </div>
         <div className="text-sm tabular-nums">
           {hm(locale, c.clockIn)} – {hm(locale, c.clockOut)}
-          {c.breakMinutes > 0 && <span className="text-muted-foreground"> · {t("{n} min break", { n: c.breakMinutes })}</span>}
-          <span className="text-muted-foreground"> · {t("{h} h", { h: fmtH(c.hours) })}</span>
+          {c.breakMinutes > 0 && <span className="text-muted-foreground">, {t("{n} min break", { n: c.breakMinutes })}</span>}
+          <span className="text-muted-foreground">, {t("{h} h", { h: fmtH(c.hours) })}</span>
         </div>
         <div className="text-muted-foreground text-xs">
-          {t("Scheduled {from} – {to}", { from: hm(locale, c.scheduledStart), to: hm(locale, c.scheduledEnd) })} · {c.providerName ?? ""} · {t(TIME_CARD_REASON_LABEL[c.reason])}
+          {t("Scheduled {from} – {to}", { from: hm(locale, c.scheduledStart), to: hm(locale, c.scheduledEnd) })}, {c.providerName ?? ""}, {t(TIME_CARD_REASON_LABEL[c.reason])}
         </div>
         {c.note && <p className="text-sm">{c.note}</p>}
         {c.late && c.status !== "withdrawn" && <p className="text-muted-foreground text-xs">{t(LATE_CORRECTION_MESSAGE)}</p>}

@@ -5,7 +5,6 @@
  * Shift reminders stay built in (they follow each site's time of day).
  */
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
-import { Link } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, FlaskConical, PenLine, Plus, RotateCcw, Trash2 } from "lucide-react";
 import {
@@ -37,6 +36,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
+import { InfoTip } from "@/components/ui/info-tip";
 import { Input } from "@/components/ui/input";
 import { Menu, MenuItem } from "@/components/ui/menu";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -52,7 +52,6 @@ import { useFormDraft } from "@/lib/drafts";
 
 const RULES_KEY = liveKey("email", "rules");
 const hourLabel = (h: number) => dateFormat(undefined, { hour: "numeric" }).format(new Date(2027, 0, 1, h));
-const link = "text-link underline underline-offset-2";
 
 function useNames() {
   const sites = useSites();
@@ -92,16 +91,10 @@ export function AutomaticEmails({ templates, stats, onEdit }: { templates: Email
 
   return (
     <div className="space-y-group">
-      <p className="text-muted-foreground max-w-reading text-sm">
-        Roster sends these emails on its own when shifts change. Each one is a rule you can change: when it goes out, for which shifts, which email, and who gets it.
-        Emails go from your Gmail once Google is connected; until then they wait in <Link className={link} to="/settings?page=email">Settings › Email</Link> for you to send.
-      </p>
-
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-stack">
           <div className="space-y-1">
             <CardTitle>Email rules</CardTitle>
-            <CardDescription>The first eight are starter rules: the emails Roster has always sent. Change, copy or delete them, or add your own.</CardDescription>
           </div>
           <Button onClick={() => setEditing("new")}>
             <Plus /> New rule
@@ -124,7 +117,7 @@ export function AutomaticEmails({ templates, stats, onEdit }: { templates: Email
                     {!name && <Badge variant="warning">No email chosen</Badge>}
                   </div>
                   <p className="text-sm">{emailRuleSentence(r, name, names)}</p>
-                  <p className="text-muted-foreground text-xs">{st?.lastSentAt ? `This email last went out ${formatRelative(st.lastSentAt)} · ${st.sentThisMonth} this month` : "This email hasn't gone out yet"}</p>
+                  {st?.lastSentAt && <p className="text-muted-foreground text-xs">Last sent {formatRelative(st.lastSentAt)}, {st.sentThisMonth} this month</p>}
                 </div>
                 <div className="flex shrink-0 items-center gap-inner">
                   <Button size="sm" variant="outline" onClick={() => setEditing(r)}>
@@ -169,11 +162,6 @@ export function AutomaticEmails({ templates, stats, onEdit }: { templates: Email
 
       <ReminderCard />
 
-      <p className="text-muted-foreground text-sm">
-        The provider's team is everyone under Team emails on a provider's page (office manager, medical assistants); add them on the{" "}
-        <Link className={link} to="/providers">Providers</Link> page. Also automatic: the provider weekly preview and clinic contact notices, in{" "}
-        <Link className={link} to="/settings?page=messaging">Settings › Messaging</Link>.
-      </p>
 
       {editing && (
         <RuleEditor
@@ -381,7 +369,7 @@ function RuleEditor({ rule, templates, onClose, onSaved }: { rule: EmailRule | n
 
           <fieldset className="grid gap-stack">
             <legend className="mb-1 text-sm font-semibold">Send</legend>
-            <Field label="Email" hint="Write a new one on the Templates tab; it shows up here.">
+            <Field label="Email">
               <NativeSelect className="w-full" value={form.templateId} onChange={(e) => set("templateId", e.target.value)}>
                 <option value="">Choose an email…</option>
                 {templates.map((t) => (
@@ -433,12 +421,10 @@ function CheckGroup({ legend, hint, options, value, onChange, scroll }: { legend
   const id = useId();
   return (
     <fieldset aria-describedby={hint ? `${id}-hint` : undefined}>
-      <legend className="text-sm font-medium">{legend}</legend>
-      {hint && (
-        <p id={`${id}-hint`} className="text-muted-foreground text-xs">
-          {hint}
-        </p>
-      )}
+      <legend className="flex items-center gap-1 text-sm font-medium">
+        {legend}
+        {hint && <InfoTip id={`${id}-hint`}>{hint}</InfoTip>}
+      </legend>
       <div className={scroll ? "mt-1 grid max-h-40 gap-x-group gap-y-2 overflow-y-auto sm:grid-cols-2" : "mt-1 flex flex-wrap gap-x-group gap-y-2"}>
         {options.length === 0 && <span className="text-muted-foreground text-sm">None yet.</span>}
         {options.map((o) => (
@@ -511,7 +497,7 @@ function EmailPreview({ who, to, subject, body }: { who: string; to: ReactNode; 
   return (
     <details className="rounded-card border px-3 py-2 text-sm">
       <summary className="cursor-pointer">
-        <span className="font-medium">{who}</span> · {to}
+        <span className="font-medium">{who}</span>, {to}
       </summary>
       <div className="mt-2 font-medium">{subject}</div>
       <pre className="text-muted-foreground mt-1 font-sans whitespace-pre-wrap">{body}</pre>

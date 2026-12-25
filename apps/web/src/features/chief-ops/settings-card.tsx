@@ -6,14 +6,13 @@ import { useEffect, useState } from "react";
 import { DEFAULT_CHIEF_OPS_SETTINGS, type ChiefOpsSettings } from "@scribe-ops/shared";
 import { useToast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, NumberField } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { WeekdayPicker } from "@/components/ui/weekday-picker";
-import { DefaultNote, DependsOn, Effect, HourSelect, SettingSwitch, SubHeading, hourLabel } from "@/features/settings/kit";
+import { DefaultNote, DependsOn, HourSelect, SettingSwitch, SubHeading } from "@/features/settings/kit";
 import { useCan } from "@/lib/auth";
 import { chiefOpsError, useChiefOpsActions, useChiefOpsSettings } from "./api";
-import { officeHoursText } from "./on-call-tab";
 import { orgZoneShort } from "@/lib/org-zone";
 
 export function ChiefOpsSettingsCard() {
@@ -35,7 +34,6 @@ export function ChiefOpsSettingsCard() {
     <Card>
       <CardHeader>
         <CardTitle>Chief daily operations</CardTitle>
-        <CardDescription>Office hours for the on-call chief, the afternoon check of tomorrow, and asking scribes to confirm their shifts.</CardDescription>
       </CardHeader>
       <CardContent>
         <form
@@ -55,14 +53,10 @@ export function ChiefOpsSettingsCard() {
               <Field id="co-end" label={`Office closes (${orgZoneShort()})`}>
                 <Input type="time" className="w-36" value={s.officeEnd} onChange={(e) => setS({ ...s, officeEnd: e.target.value })} />
               </Field>
-              <Field id="co-first" label="On-call chief has first" hint={def("onCallFirstMinutes", "minutes")}>
+              <Field id="co-first" label="On-call chief has first" note={def("onCallFirstMinutes", "minutes")}>
                 <NumberField className="w-32" unit="min" min={5} max={240} value={s.onCallFirstMinutes} onValueChange={num("onCallFirstMinutes")} />
               </Field>
             </div>
-            <Effect>
-              Outside {officeHoursText(s)}, call-outs and urgent notices go to the division's on-call chief first (Coverage, On call). If a call-out is still waiting after {s.onCallFirstMinutes} minutes, the division's other chiefs get it
-              too.
-            </Effect>
           </fieldset>
 
           <fieldset className="space-y-3" disabled={!canEdit}>
@@ -70,33 +64,28 @@ export function ChiefOpsSettingsCard() {
             <SettingSwitch label="Send each chief tomorrow's risks" hint="Open shifts, unconfirmed shifts, new scribes, a provider's first day, training shifts and overtime." checked={s.riskCheckOn} onCheckedChange={(v) => setS({ ...s, riskCheckOn: v })} />
             <DependsOn on={s.riskCheckOn}>
               <div className="flex flex-wrap gap-x-group gap-y-stack">
-                <Field id="co-hour" label={`Send at (${orgZoneShort()})`} hint={def("riskCheckHour", "o'clock")}>
+                <Field id="co-hour" label={`Send at (${orgZoneShort()})`} note={def("riskCheckHour", "o'clock")}>
                   <HourSelect value={s.riskCheckHour} onValueChange={(h) => setS({ ...s, riskCheckHour: h })} />
                 </Field>
-                <Field id="co-new" label="A scribe is new until they've worked" hint={def("newScribeShifts", "shifts")}>
+                <Field id="co-new" label="A scribe is new until they've worked" note={def("newScribeShifts", "shifts")}>
                   <NumberField className="w-32" unit="shifts" min={1} max={50} value={s.newScribeShifts} onValueChange={num("newScribeShifts")} />
                 </Field>
               </div>
-              <Effect>Every day at {hourLabel(s.riskCheckHour)}, each Chief Scribe gets tomorrow's risky shifts in their divisions. Nothing is sent when tomorrow looks fine. Today shows the same list all day.</Effect>
             </DependsOn>
           </fieldset>
 
           <fieldset className="space-y-3" disabled={!canEdit}>
             <SubHeading as="legend">Shift confirmations</SubHeading>
-            <SettingSwitch label="Ask scribes to confirm their shifts" hint="In the portal, and with a Confirm all button on a 10 AM reminder." checked={s.confirmationsOn} onCheckedChange={(v) => setS({ ...s, confirmationsOn: v })} />
+            <SettingSwitch label="Ask scribes to confirm their shifts" checked={s.confirmationsOn} onCheckedChange={(v) => setS({ ...s, confirmationsOn: v })} />
             <DependsOn on={s.confirmationsOn}>
               <div className="flex flex-wrap gap-x-group gap-y-stack">
-                <Field id="co-ahead" label="Confirm shifts up to" hint={def("confirmDaysAhead", "days ahead")}>
+                <Field id="co-ahead" label="Confirm shifts up to" note={def("confirmDaysAhead", "days ahead")}>
                   <NumberField className="w-32" unit="days" min={1} max={21} value={s.confirmDaysAhead} onValueChange={num("confirmDaysAhead")} />
                 </Field>
-                <Field id="co-warn" label="Show unconfirmed shifts on Coverage within" hint={def("unconfirmedWarnDays", "days")}>
+                <Field id="co-warn" label="Show unconfirmed shifts on Coverage within" note={def("unconfirmedWarnDays", "days")}>
                   <NumberField className="w-32" unit="days" min={1} max={14} value={s.unconfirmedWarnDays} onValueChange={num("unconfirmedWarnDays")} />
                 </Field>
               </div>
-              <Effect>
-                Scribes confirm the next {s.confirmDaysAhead} days of shifts. One still unconfirmed {s.unconfirmedWarnDays} day{s.unconfirmedWarnDays === 1 ? "" : "s"} out shows on Coverage and in the risk check, and the scribe gets one more
-                reminder.
-              </Effect>
             </DependsOn>
           </fieldset>
 

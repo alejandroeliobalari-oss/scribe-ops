@@ -14,12 +14,12 @@ import { PageHeader } from "@/components/placeholder-page";
 import { useToast } from "@/components/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DataTable } from "@/components/ui/data-table";
-import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Menu, MenuItem } from "@/components/ui/menu";
 import { Progress } from "@/components/ui/progress";
 import { formatDay, formatTime } from "@/features/calendar/lib";
@@ -40,7 +40,6 @@ export function TrainingPage() {
     <div className="space-y-4">
       <PageHeader
         title="Training"
-        description="Plan who shadows whom and see where each trainee is on the way to solo."
         actions={
           <Button onClick={() => setPlanning(true)}>
             <Plus /> Plan training
@@ -51,7 +50,6 @@ export function TrainingPage() {
       <Card>
         <CardHeader>
           <CardTitle>Trainees</CardTitle>
-          <CardDescription>Scribes before their solo date, or in training on the onboarding board.</CardDescription>
         </CardHeader>
         <CardContent>
           {q.isPending ? (
@@ -59,9 +57,7 @@ export function TrainingPage() {
           ) : q.isError ? (
             <QueryError message="Couldn't load trainees." onRetry={() => q.refetch()} />
           ) : !q.data?.trainees.length ? (
-            <EmptyState icon={GraduationCap} title="No trainees right now">
-              Trainees show up here once you set a scribe's solo date or onboarding stage.
-            </EmptyState>
+            <EmptyState icon={GraduationCap} title="No trainees right now" />
           ) : (
             <ul className="grid gap-group sm:grid-cols-2 xl:grid-cols-3">
               {q.data.trainees.map((t) => {
@@ -76,7 +72,7 @@ export function TrainingPage() {
                     </div>
                     <Progress value={t.done} max={Math.max(1, total)} aria-label={`${t.name} training shifts done`} />
                     <div className="text-muted-foreground text-xs">
-                      {t.done} done · {t.scheduled} scheduled
+                      {t.done} done, {t.scheduled} scheduled
                     </div>
                   </li>
                 );
@@ -111,7 +107,7 @@ export function TrainingPage() {
                 sortValue: (s) => s.startsAt,
                 cell: (s) => (
                   <span className="tabular-nums">
-                    {formatDay(new Date(s.startsAt).toLocaleDateString("en-CA", { timeZone: s.timezone }))} · {formatTime(s.startsAt, s.timezone)} to {formatTime(s.endsAt, s.timezone)}
+                    {formatDay(new Date(s.startsAt).toLocaleDateString("en-CA", { timeZone: s.timezone }))}, {formatTime(s.startsAt, s.timezone)} to {formatTime(s.endsAt, s.timezone)}
                   </span>
                 ),
               },
@@ -174,7 +170,6 @@ function Builder({ onDone }: { onDone: () => void }) {
     <>
       <DialogHeader>
         <DialogTitle id="plan-training-title">Plan training</DialogTitle>
-        <DialogDescription>Choose a trainee and a trainer, then the trainer's shifts to shadow.</DialogDescription>
       </DialogHeader>
       <DialogBody>
         <div className="grid gap-stack sm:grid-cols-2">
@@ -241,7 +236,7 @@ function Builder({ onDone }: { onDone: () => void }) {
                     {formatDay(new Date(s.startsAt).toLocaleDateString("en-CA", { timeZone: s.timezone }))} {formatTime(s.startsAt, s.timezone)}
                   </span>
                   <span className="text-muted-foreground truncate">
-                    {s.providerName} · {s.siteName}
+                    {s.providerName}, {s.siteName}
                   </span>
                 </label>
               ))}

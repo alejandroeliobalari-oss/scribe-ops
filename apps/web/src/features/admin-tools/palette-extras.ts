@@ -1,5 +1,5 @@
 /** Extra command palette actions from other features (workstream 8). */
-import { Sparkles } from "lucide-react";
+import { MessageCircleQuestion } from "lucide-react";
 import { useNavigate } from "react-router";
 import { useToast } from "@/components/toast";
 import { useFlag } from "@/lib/flags";
@@ -26,7 +26,7 @@ export function usePaletteExtras(): PaletteExtra[] {
   return [
     {
       id: "ai-command",
-      icon: Sparkles,
+      icon: MessageCircleQuestion,
       label: (q) => `Propose this change: “${q}”`,
       when: looksLikeCommand,
       run: (q) => {

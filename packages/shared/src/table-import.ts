@@ -148,7 +148,7 @@ export interface ImportPlanRow {
   /** 1-based row in the file, header = row 1. */
   row: number;
   action: ImportAction;
-  /** e.g. "Sam Rivera" or "Dr. Lee · Main Clinic · Mon Dec 18 9:00-17:00 · Sam Rivera". */
+  /** e.g. "Sam Rivera" or "Dr. Lee, Main Clinic, Mon Dec 18 9:00-17:00, Sam Rivera". */
   label: string;
   /** Why it is skipped or a problem, or what changes. */
   detail?: string;

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/components/toast";
 import { moveCard, TODAY_CARD_TITLE, TODAY_SECTION_TITLE, TODAY_SECTIONS, type TodayLayout } from "./today-layout";
 
@@ -18,14 +18,13 @@ export function CustomizeTodayDialog({ open, layout, onSave, onClose }: { open: 
     <Dialog open={open} onOpenChange={(o) => !o && onClose()} aria-labelledby="today-customize-title" className="sm:max-w-md">
       <DialogHeader>
         <DialogTitle id="today-customize-title">Customize Today</DialogTitle>
-        <DialogDescription>Choose which sections and cards show, and the order of the cards. Cards with nothing in them fold into the All clear row.</DialogDescription>
       </DialogHeader>
       <h3 className="text-sm font-semibold">Sections</h3>
-      <ul className="divide-y rounded-control border" aria-label="Sections">
+      <ul className="divide-y" aria-label="Sections">
         {TODAY_SECTIONS.map((id) => {
           const on = !draft.hiddenSections.includes(id);
           return (
-            <li key={id} className="px-3 py-1.5">
+            <li key={id} className="py-1.5">
               <label className="flex items-center gap-stack text-sm">
                 <Checkbox
                   checked={on}
@@ -38,12 +37,12 @@ export function CustomizeTodayDialog({ open, layout, onSave, onClose }: { open: 
         })}
       </ul>
       <h3 className="text-sm font-semibold">Cards that need you</h3>
-      <ol className="divide-y rounded-control border" aria-label="Cards">
+      <ol className="divide-y" aria-label="Cards">
         {draft.order.map((id, i) => {
           const on = !draft.hidden.includes(id);
           const title = TODAY_CARD_TITLE[id];
           return (
-            <li key={id} className="flex items-center gap-stack px-3 py-1.5">
+            <li key={id} className="flex items-center gap-stack py-1.5">
               <label className="flex min-w-0 flex-1 items-center gap-stack text-sm">
                 <Checkbox
                   checked={on}

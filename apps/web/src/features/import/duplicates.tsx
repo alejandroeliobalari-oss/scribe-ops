@@ -5,7 +5,7 @@ import { CopyCheck } from "lucide-react";
 import { DUPLICATE_REASON_LABELS, type DuplicatePair, type DuplicateReport } from "@scribe-ops/shared";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { get } from "@/lib/api";
 import { liveKey } from "@/lib/live";
@@ -23,11 +23,7 @@ export function Duplicates() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Possible duplicates</CardTitle>
-        <CardDescription>
-          People and places that look entered twice: the same email or phone, the same name written differently, or names one typo apart. Open the directory to fix or
-          remove the extra one.
-        </CardDescription>
+        <CardTitle info="People and places that look entered twice: the same email or phone, the same name written differently, or names one typo apart. Open the directory to fix or remove the extra one.">Possible duplicates</CardTitle>
       </CardHeader>
       <CardContent className="space-y-5">
         {q.isPending ? (
@@ -35,14 +31,14 @@ export function Duplicates() {
         ) : q.isError ? (
           <QueryError onRetry={() => q.refetch()} />
         ) : total === 0 ? (
-          <EmptyState icon={CopyCheck} title="No duplicates found">Every scribe, provider and site looks unique.</EmptyState>
+          <EmptyState icon={CopyCheck} title="No duplicates found" />
         ) : (
           SECTIONS.filter((s) => q.data[s.key].length).map((s) => (
             <section key={s.key} className="space-y-2">
               <h3 className="text-title-card font-semibold">
                 {s.title} <span className="text-muted-foreground font-normal">({q.data[s.key].length})</span>
               </h3>
-              <ul className="divide-y rounded-control border">
+              <ul className="divide-y">
                 {q.data[s.key].map((p) => <PairRow key={`${p.a.id}-${p.b.id}`} pair={p} to={s.to} />)}
               </ul>
             </section>

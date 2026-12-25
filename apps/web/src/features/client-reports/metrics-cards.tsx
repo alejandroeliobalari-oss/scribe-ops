@@ -47,20 +47,18 @@ export function CommitmentsCard() {
   const canEdit = useCan("edit_directory");
   const toast = useToast();
   const remove = useAct((id: string) => del(`${BASE}/commitments/${id}`), [["shift", "commitments"]]);
-  const month = q.data?.[0]?.month;
   return (
     <ChartCard
       id="commitments"
       flush
       title="Coverage commitments"
-      description={<>Target coverage for a provider, site or client{month ? ` in ${new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" })}` : " this month"}.</>}
       info="So far counts shifts up to today; Whole month counts the month as it's scheduled now. Managers get an alert when the whole month is below target."
       table={q.data && (() => ({ title: "Coverage commitments", columns: ["For", "Kind", "Target", "So far", "Whole month", "Status"], rows: q.data.map((c) => [c.name, COMMITMENT_KIND_LABELS[c.kind], `${c.targetPct}%`, pct(c.soFar), pct(c.projected), STATE_BADGE[c.state].label]) }))}
     >
       <div className="space-y-3">
         {q.isError && <QueryError message={errText(q.error)} onRetry={() => q.refetch()} />}
         {q.isPending && <Skeleton className="mx-5 mb-5 h-16" />}
-        {q.data?.length === 0 && <p className="px-5 text-sm">No targets yet.{canEdit ? " Add one below." : ""}</p>}
+        {q.data?.length === 0 && <p className="px-5 text-sm">No targets yet.</p>}
         {!!q.data?.length && (
           <div>
             <Table scrollLabel="Coverage commitments table">
@@ -79,7 +77,7 @@ export function CommitmentsCard() {
                   <TableRow key={c.id}>
                     <TableCell className="pl-5">
                       <div className="font-medium">{c.name}</div>
-                      <div className="text-muted-foreground text-xs">{COMMITMENT_KIND_LABELS[c.kind]} · {c.covered} of {c.shifts} shifts covered</div>
+                      <div className="text-muted-foreground text-xs">{COMMITMENT_KIND_LABELS[c.kind]}, {c.covered} of {c.shifts} shifts covered</div>
                     </TableCell>
                     <TableCell className="text-right tabular-nums">{c.targetPct}%</TableCell>
                     <TableCell className="text-right tabular-nums">{pct(c.soFar)}</TableCell>
@@ -164,16 +162,16 @@ export function UtilisationCard({ range }: { range: Range }) {
   return (
     <ChartCard
       flush
-      title="Utilisation"
-      description={<>Scheduled hours a week against the hours each scribe asked for. {q.data && `${counts.room} want more work; ${counts.unknown} haven't said.`}</>}
+      title="Utilization"
+      description={q.data && `${counts.room} want more work; ${counts.unknown} haven't said.`}
       info="Scheduled a week is assigned hours in the range divided by its weeks. Would like is what the scribe set under My preferences in the portal."
-      table={q.data && (() => ({ title: "Utilisation", columns: ["Scribe", "Scheduled a week (h)", "Would like (h)", "Fit"], rows: rows.map((r) => [r.scribe.name, r.scheduledHoursPerWeek, r.preferredHours, UTILISATION_BAND_LABELS[r.band]]) }))}
+      table={q.data && (() => ({ title: "Utilization", columns: ["Scribe", "Scheduled a week (h)", "Would like (h)", "Fit"], rows: rows.map((r) => [r.scribe.name, r.scheduledHoursPerWeek, r.preferredHours, UTILISATION_BAND_LABELS[r.band]]) }))}
     >
         {q.isError && <QueryError message={errText(q.error)} onRetry={() => q.refetch()} />}
         {q.isPending && <Skeleton className="mx-5 mb-5 h-24" />}
-        {q.data && shown.length === 0 && <p className="px-5 pb-5 text-sm">No scribe has said how many hours they'd like yet. They set it under My preferences in the portal.</p>}
+        {q.data && shown.length === 0 && <p className="px-5 pb-5 text-sm">No scribe has said how many hours they'd like yet.</p>}
         {shown.length > 0 && (
-          <Table scrollLabel="Utilisation table">
+          <Table scrollLabel="Utilization table">
             <TableHeader>
               <TableRow>
                 <TableHead className="pl-5">Scribe</TableHead>
@@ -220,7 +218,6 @@ export function WorkloadCard({ range }: { range: Range }) {
     <ChartCard
       flush
       title="Chief workload"
-      description="What each manager did in this range, and open shifts in their divisions over the next 14 days."
       info="Counted from the activity log: approvals, tasks closed and scheduling changes each manager made."
       table={q.data && (() => ({ title: "Chief workload", columns: ["Manager", "Role", "Approvals", "Tasks", "Scheduling", "Total", "Open shifts ahead"], rows: q.data.map((r) => [r.user.name, ROLE_LABELS[r.role as Role] ?? r.role, r.approvals, r.tasks, r.scheduling, r.total, r.openGaps]) }))}
     >
@@ -245,7 +242,7 @@ export function WorkloadCard({ range }: { range: Range }) {
                     <TableCell className="pl-5">
                       <div className="font-medium">{r.user.name}</div>
                       <div className="text-muted-foreground text-xs">
-                        {ROLE_LABELS[r.role as Role] ?? r.role} · {r.divisions.join(", ") || "No divisions"}
+                        {ROLE_LABELS[r.role as Role] ?? r.role}, {r.divisions.join(", ") || "No divisions"}
                       </div>
                     </TableCell>
                     <TableCell className="text-right"><Num value={r.approvals} /></TableCell>
@@ -269,7 +266,6 @@ export function LeadTimeCard({ range }: { range: Range }) {
     <ChartCard
       flush
       title="Publish lead time"
-      description={<>How far ahead each division's shifts were visible to scribes, and its call-out rate.</>}
       info={`Days between a shift being published and its start, middle value per division. Short notice is under ${SHORT_NOTICE_DAYS} days. Call-outs per 100 covered shifts.`}
       table={q.data && (() => ({ title: "Publish lead time", columns: ["Division", "Shifts", "Median days ahead", "Short notice", "Call-outs per 100"], rows: q.data.map((r) => [r.division.name, r.shifts, r.medianDays, pct(r.shortShare), r.callOutRate]) }))}
     >

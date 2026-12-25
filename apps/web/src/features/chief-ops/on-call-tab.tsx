@@ -4,14 +4,14 @@
  * Division's shifts go to its on-call chief first; on a chief's day off their backup covers them.
  */
 import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, CalendarOff, Moon, Repeat2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, CalendarOff, Repeat2, X } from "lucide-react";
 import { addDays, formatShiftDay, onCallDateAt, startOfWeek, type BackupRow, type ChiefOpsSettings, type OnCallWeek } from "@scribe-ops/shared";
 import { SectionHeader } from "@/components/placeholder-page";
 import { QueryError } from "@/components/empty-state";
 import { useToast } from "@/components/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DateField } from "@/components/ui/date-field";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -49,7 +49,7 @@ export function OnCallTab() {
         <SectionHeader
           id="on-call-rota"
           title="On-call rota"
-          description={
+          info={
             <>
               Who answers outside office hours{settings.data ? ` (${officeHoursText(settings.data)})` : ""}. Call-outs and urgent notices about a division's shifts go to its on-call chief first; its other chiefs get a quiet copy, and an urgent one if
               the call-out is still waiting after {settings.data?.onCallFirstMinutes ?? 15} minutes. Each day covers that evening and the night after.
@@ -93,7 +93,7 @@ function RotaGrid({ data, settings }: { data: OnCallWeek; settings: ChiefOpsSett
       { dates: [date], divisionIds, userId: userId || null },
       { onSuccess: () => toast(userId ? `${data.people.find((p) => p.userId === userId)?.name ?? "They"} is on call ${dayName(date)}.` : `Cleared ${dayName(date)}.`) },
     );
-  if (!data.divisions.length) return <p className="text-muted-foreground text-sm">You don't look after any divisions yet, so there's no rota to set.</p>;
+  if (!data.divisions.length) return <p className="text-muted-foreground text-sm">You don't look after any divisions yet.</p>;
   const error = chiefOpsError(setOnCall.error);
   return (
     <div className="space-y-3">
@@ -102,7 +102,7 @@ function RotaGrid({ data, settings }: { data: OnCallWeek; settings: ChiefOpsSett
           <div className="flex items-center gap-inner text-sm">
             <Checkbox id="on-call-same" checked={same} onChange={(e) => setSame(e.target.checked)} />
             <Label htmlFor="on-call-same" className="font-normal">
-              Same person for all {data.divisions.length} divisions
+              Same person for every division
             </Label>
           </div>
         ) : (
@@ -115,15 +115,15 @@ function RotaGrid({ data, settings }: { data: OnCallWeek; settings: ChiefOpsSett
       {error && <p className="text-destructive text-sm">{error}</p>}
       <ol className="grid gap-stack sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-7" aria-label={`On-call rota, week of ${shortDay(data.weekStart)}`}>
         {days.map((date) => {
-          const groups = same ? [{ key: "all", label: "All divisions", ids: data.divisions.map((x) => x.id) }] : data.divisions.map((x) => ({ key: x.id, label: x.name, ids: [x.id] }));
+          const groups = same ? [{ key: "all", label: "", ids: data.divisions.map((x) => x.id) }] : data.divisions.map((x) => ({ key: x.id, label: x.name, ids: [x.id] }));
           const now = date === tonight;
           return (
-            <li key={date} className={cn("bg-card space-y-2 rounded-card border p-3", now && "border-brand/50 selected")}>
+            <li key={date} className={cn("bg-card space-y-2 rounded-card border p-3")}>
               <div className="flex items-center justify-between gap-inner text-sm font-medium">
                 <span>{shortDay(date)}</span>
                 {now && (
                   <Badge variant="brand">
-                    <Moon /> {onCallDateAt(new Date(), settings, orgZone()) ? "Now" : "Tonight"}
+                    {onCallDateAt(new Date(), settings, orgZone()) ? "Now" : "Tonight"}
                   </Badge>
                 )}
               </div>
@@ -134,8 +134,8 @@ function RotaGrid({ data, settings }: { data: OnCallWeek; settings: ChiefOpsSett
                 const id = `oncall-${date}-${g.key}`;
                 return (
                   <div key={g.key} className="space-y-1">
-                    <Label htmlFor={id} className="text-muted-foreground text-xs font-normal">
-                      {g.label}
+                    <Label htmlFor={id} className={cn("text-muted-foreground text-xs font-normal", !g.label && "sr-only")}>
+                      {g.label || "On call"}
                       <span className="sr-only">, {dayName(date)}</span>
                     </Label>
                     <NativeSelect id={id} className="w-full" value={value} disabled={setOnCall.isPending} onChange={(e) => e.target.value !== MIXED && save(date, g.ids, e.target.value)}>
@@ -154,7 +154,6 @@ function RotaGrid({ data, settings }: { data: OnCallWeek; settings: ChiefOpsSett
           );
         })}
       </ol>
-      <p className="text-muted-foreground text-xs">Nobody on call for a division means urgent notices go to all its chiefs at once, as before. Chiefs can be on call for divisions they look after; senior managers for any.</p>
       {repeatOpen && <RepeatDialog weekStart={data.weekStart} onClose={() => setRepeatOpen(false)} />}
     </div>
   );
@@ -221,11 +220,8 @@ export function BackupsCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Backup on days off</CardTitle>
-        <CardDescription>
-          {senior ? "Each chief's backup. " : "Your backup. "}On a day off (marked here, or approved time off on your own scribe record) your backup gets your call-outs, requests and notifications, and sees your divisions, without anyone
-          setting it up that day.
-        </CardDescription>
+        <CardTitle info={<>{senior ? "Each chief's backup. " : "Your backup. "}On a day off (marked here, or approved time off on your own scribe record) your backup gets your call-outs, requests and notifications, and sees your divisions, without anyone
+          setting it up that day.</>}>Backup on days off</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         {q.isError && <QueryError onRetry={() => q.refetch()} />}
@@ -244,7 +240,7 @@ function BackupLine({ row, managers, self }: { row: BackupRow; managers: OnCallW
   const error = chiefOpsError(setBackup.error ?? setDaysOff.error);
   return (
     <div className="space-y-2 border-b pb-3 last:border-b-0 last:pb-0">
-      <div className="flex flex-wrap items-end gap-stack">
+      <div className="flex flex-wrap items-center gap-stack">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-inner font-medium">
             {self ? `${row.name} (you)` : row.name}
@@ -252,7 +248,7 @@ function BackupLine({ row, managers, self }: { row: BackupRow; managers: OnCallW
           </div>
         </div>
         <div className="space-y-1">
-          <Label htmlFor={id} className="text-muted-foreground text-xs font-normal">
+          <Label htmlFor={id} className="sr-only">
             Backup<span className="sr-only"> for {row.name}</span>
           </Label>
           <NativeSelect
@@ -283,7 +279,7 @@ function BackupLine({ row, managers, self }: { row: BackupRow; managers: OnCallW
               <Badge variant="outline" className="gap-1">
                 {formatShiftDay(`${d.date}T12:00:00Z`, "UTC")}
                 {d.source === "time_off" ? (
-                  <span className="text-muted-foreground">· time off</span>
+                  <span className="text-muted-foreground">time off</span>
                 ) : (
                   <button
                     type="button"
@@ -336,7 +332,6 @@ function DaysOffDialog({ name, onSave, onClose }: { name: string; onSave: (dates
       >
         <DialogHeader>
           <DialogTitle id="days-off-title">Mark days off</DialogTitle>
-          <DialogDescription>Days {name === "you" ? "you're" : `${name} is`} off. The backup covers each one automatically.</DialogDescription>
         </DialogHeader>
         <Field label="From">
           <DateField value={from} min={today} onValueChange={(v) => (setFrom(v), v > to && setTo(v))} />

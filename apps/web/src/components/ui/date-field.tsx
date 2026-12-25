@@ -4,7 +4,7 @@ import { markEdited } from "@/components/ui/dialog";
 
 /**
  * FRM13: one date field. The browser's own date picker (best on Android and iPhone), the weekday
- * written beside the date so a wrong day stands out ("Fri"), and one-tap shortcuts: Today,
+ * written beside the date so a wrong day stands out ("Fri"), and one-tap shortcuts where asked for: Today,
  * Tomorrow and Next Monday. Value is YYYY-MM-DD, "" when empty.
  *
  *   <Field label="Date"><DateField value={date} onValueChange={setDate} /></Field>
@@ -43,7 +43,7 @@ export function weekdayOf(ymd: string) {
 export function DateField({
   value,
   onValueChange,
-  shortcuts = true,
+  shortcuts = false,
   min,
   max,
   className,
@@ -51,7 +51,7 @@ export function DateField({
 }: Omit<React.ComponentProps<"input">, "value" | "onChange" | "type"> & {
   value: string;
   onValueChange: (v: string) => void;
-  /** Show Today / Tomorrow / Next Monday. Hidden when outside min and max. */
+  /** Offer Today / Tomorrow / Next Monday, for picking one coming day. Those outside min and max are left out. */
   shortcuts?: boolean;
   min?: string;
   max?: string;
@@ -71,7 +71,7 @@ export function DateField({
           {...props}
         />
         {weekday && (
-          <span aria-hidden className="text-muted-foreground border-l px-3 text-sm font-medium">
+          <span aria-hidden className="text-muted-foreground pr-3 text-sm font-medium">
             {weekday}
           </span>
         )}

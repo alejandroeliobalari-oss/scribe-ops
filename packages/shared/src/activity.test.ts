@@ -72,7 +72,7 @@ describe("Shift Incentive and Precharted", () => {
     expect(describeIncentive({ incentiveCents: null })).toBeNull();
   });
   it("adds perks to one-line shift descriptions", () => {
-    expect(shiftPerks({ incentiveCents: 5000, precharted: true })).toBe(" · 💵 +$50 bonus · precharted");
+    expect(shiftPerks({ incentiveCents: 5000, precharted: true })).toBe(", 💵 +$50 bonus, precharted");
     expect(shiftPerks({ incentiveCents: null, precharted: false })).toBe("");
   });
 });

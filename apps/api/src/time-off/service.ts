@@ -27,7 +27,7 @@ import { db, newId, nowIso, schema, type DB } from "../db/client";
 import { addDays, dateIn} from "../assistant/util";
 import { notify, SENIOR_MANAGERS } from "../notifications/notify";
 import { approvalActions } from "../notifications/actions";
-import { shiftLabel } from "../activity/record";
+import { shiftSubject } from "../activity/record";
 import { emitLive } from "../live/hub";
 import type { Bindings } from "../env";
 import { getTimeOffRules } from "../portal/rules";
@@ -316,7 +316,7 @@ export async function createTimeOff(
   waitUntil(
     (async () => {
       for (const shiftId of taken) {
-        const label = ((await shiftLabel(d, orgId, shiftId)) ?? "").replace(/ · [^·]+$/, "");
+        const label = ((await shiftSubject(d, orgId, shiftId)) ?? "");
         await notify(env, {
           orgId,
           to: { managersOfShift: shiftId },

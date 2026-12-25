@@ -22,7 +22,6 @@ import {
   previousQuarter,
   quarterLabel,
   quarterOf,
-  type ClientView,
   type DirectoryProvider,
   type DivisionView,
   type ReportSpec,
@@ -34,7 +33,6 @@ import { formatDateRange } from "@/lib/format";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { useConfirm } from "@/components/confirm";
 import { useToast } from "@/components/toast";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -50,27 +48,26 @@ import { Num } from "@/features/reports/chart-kit";
 import { DivisionReview } from "@/features/talent/division-review";
 import { ProviderCancellations } from "@/features/reports/provider-cancellations";
 import { CheckOutIssues } from "@/features/portal-round3/manager";
-import { del, get, patch, post } from "@/lib/api";
+import { del, get, post } from "@/lib/api";
 import { useCan, useMe } from "@/lib/auth";
 import { liveKey } from "@/lib/live";
 import { cn } from "@/lib/utils";
 import { todayLocal } from "@/features/directory/shared";
 import { BASE, errText, put, useAct, useClients, useRunReport, useSavedReports } from "@/features/client-reports/api";
 
-const TABS = ["builder", "division", "cancellations", "check-outs", "review", "clients"] as const;
+const TABS = ["builder", "division", "cancellations", "check-outs", "review"] as const;
 type Tab = (typeof TABS)[number];
 
 export function ReportsPage() {
   const [params, setParams] = useSearchParams();
-  // A company with no clients (docs/adr/0070) has no business review or Clients tab.
+  // A company with no clients (docs/adr/0070) has no business review.
   const noClients = !!useMe().noClients;
   const asked = (TABS as readonly string[]).includes(params.get("tab") ?? "") ? (params.get("tab") as Tab) : "builder";
-  const tab = noClients && (asked === "review" || asked === "clients") ? "builder" : asked;
+  const tab = noClients && asked === "review" ? "builder" : asked;
   return (
     <div className="space-y-4">
       <PageHeader
         title="Reports"
-        description={`Build and save your own reports, review each division weekly and monthly, see which providers cancel clinics and what scribes flag at check-out${noClients ? "." : ", and print a quarterly business review for each client."}`}
       />
       <Tabs value={tab} onValueChange={(v) => setParams(v === "builder" ? {} : { tab: v }, { replace: true })}>
         <TabsList aria-label="Reports">
@@ -79,7 +76,6 @@ export function ReportsPage() {
           <TabsTrigger value="cancellations">Provider cancellations</TabsTrigger>
           <TabsTrigger value="check-outs">Check-out issues</TabsTrigger>
           {!noClients && <TabsTrigger value="review">Business review</TabsTrigger>}
-          {!noClients && <TabsTrigger value="clients">Clients</TabsTrigger>}
         </TabsList>
         <TabsContent value="builder" className="pt-4">
           <ReportBuilder />
@@ -95,14 +91,6 @@ export function ReportsPage() {
         </TabsContent>
         <TabsContent value="review" className="pt-4">
           <ReviewPicker />
-        </TabsContent>
-        <TabsContent value="clients" className="pt-4">
-          <p className="text-sm">
-            Clients, with their sites, divisions and scribes, now have their own page.{" "}
-            <Link to="/clients" className="text-link underline-offset-2 hover:underline">
-              Go to Clients
-            </Link>
-          </p>
         </TabsContent>
       </Tabs>
     </div>
@@ -173,7 +161,7 @@ function ReportBuilder() {
           </div>
           {saved.isPending && <Skeleton className="m-4 h-6" />}
           {saved.isError && <QueryError message="Couldn't load saved reports." onRetry={() => saved.refetch()} />}
-          {saved.data?.length === 0 && <p className="px-4 py-3 text-sm">No saved reports. Build one and press Save.</p>}
+          {saved.data?.length === 0 && <p className="px-4 py-3 text-sm">No saved reports.</p>}
           <ul className="divide-y">
             {saved.data?.map((s) => (
               <li key={s.id}>
@@ -201,7 +189,6 @@ function ReportBuilder() {
         <Card>
           <CardHeader>
             <CardTitle>{fresh ? fresh.name : "New report"}</CardTitle>
-            <CardDescription>Choose what to count, how to group it and which dates. The result updates as you choose. You see shifts in the divisions you look after.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {!fresh && (
@@ -348,7 +335,6 @@ function ReportBuilder() {
           <Card>
             <CardHeader>
               <CardTitle>Live Google Sheet</CardTitle>
-              <CardDescription>Roster rewrites the sheet every night with the latest numbers for this report's dates, so leadership can keep it open in Sheets.</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-wrap items-center gap-stack">
               {fresh.liveSheet ? (
@@ -394,7 +380,7 @@ function ReportBuilder() {
               <CardTitle>{name.trim() || "Results"}</CardTitle>
               <CardDescription>
                 {r ? `${formatDateRange(r.range.from, r.range.to)}${r.yearAgo ? `, compared with ${formatDateRange(r.yearAgo.from, r.yearAgo.to)}` : ""}` : "…"}
-                {run.isFetching && r && <span role="status"> · Updating…</span>}
+                {run.isFetching && r && <span role="status">, Updating…</span>}
               </CardDescription>
             </div>
             {r && <ExportButton size="sm" table={() => ({ title: name.trim() || `Report ${r.range.from} to ${r.range.to}`, columns: r.columns.map((c) => c || "Group"), rows: r.rows })} />}
@@ -495,7 +481,6 @@ function ReviewPicker() {
     <Card>
       <CardHeader>
         <CardTitle>Quarterly business review</CardTitle>
-        <CardDescription>A printable page for a client: coverage, fill rate, time to fill, provider pulse and new scribes for the quarter. Print it or save it as a PDF.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-wrap items-end gap-stack">
         <Field label="Client" id="qbr-client" className="min-w-0 flex-1 basis-56">

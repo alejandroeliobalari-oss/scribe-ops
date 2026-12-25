@@ -100,7 +100,7 @@ function pickupItems(requests: ShiftRequestView[], open: OpenShiftView[]): Appro
         who: r.scribeName,
         what: r.part ? "wants part of a shift" : s?.postedBy ? `wants ${s.postedBy.name}'s shift` : "wants to pick up a shift",
         when: s ? formatShiftWhen(r.part ? { ...s, ...r.part } : s) : "Open shift",
-        detail: s ? `${s.providerName} · ${s.siteName}` : null,
+        detail: s ? `${s.providerName}, ${s.siteName}` : null,
         outcome,
         warnings: r.warnings,
         createdAt: r.createdAt,
@@ -124,8 +124,8 @@ function timeCardItems(rows: TimeCardCorrectionView[]): ApprovalItem[] {
       id: r.id,
       who: r.scribeName,
       what: "corrected a time card",
-      when: `${r.workDate} · ${r.clockIn}–${r.clockOut}${r.breakMinutes ? `, ${r.breakMinutes}\u00a0min break` : ""} (${r.hours}\u00a0h)`,
-      detail: `${[r.providerName, r.siteName].filter(Boolean).join(" · ")}${r.providerName || r.siteName ? " · " : ""}scheduled ${r.scheduledStart}–${r.scheduledEnd}`,
+      when: `${r.workDate}, ${r.clockIn}–${r.clockOut}${r.breakMinutes ? `, ${r.breakMinutes}\u00a0min break` : ""} (${r.hours}\u00a0h)`,
+      detail: `${[r.providerName, r.siteName].filter(Boolean).join(", ")}${r.providerName || r.siteName ? ", " : ""}scheduled ${r.scheduledStart}–${r.scheduledEnd}`,
       outcome: `Approving changes pay for ${r.workDate} to ${r.hours}\u00a0hours${r.late ? "; enter it in Workday as a historical correction" : ""}.`,
       warnings: [],
       createdAt: r.periodEnd,
@@ -168,7 +168,7 @@ function timeOffItems(rows: TimeOffView[]): ApprovalItem[] {
     .filter((r) => r.notice === "short" && r.status === "finding_coverage" && !r.okayed)
     .map((r) => {
       const range = r.startDate === r.endDate ? r.startDate : `${r.startDate} to ${r.endDate}`;
-      const hours = r.startTime && r.endTime ? ` · ${r.startTime}–${r.endTime}` : "";
+      const hours = r.startTime && r.endTime ? `, ${r.startTime}–${r.endTime}` : "";
       return {
         key: `time_off:${r.id}`,
         kind: "time_off",
@@ -200,7 +200,7 @@ function callOutItems(rows: CallOutView[]): ApprovalItem[] {
       who: r.scribeName,
       what: "is calling out",
       when: formatShiftWhen(r),
-      detail: `${r.providerName} · ${r.siteName}${r.reason ? ` · “${r.reason}”` : ""}`,
+      detail: `${r.providerName}, ${r.siteName}${r.reason ? `, “${r.reason}”` : ""}`,
       outcome: "Approving opens the shift as urgent and tells the scribes who could cover.",
       warnings: [],
       createdAt: r.createdAt,
@@ -268,11 +268,11 @@ function credentialItems(rows: CredentialSubmissionView[]): ApprovalItem[] {
       id: r.id,
       who: r.scribeName,
       what: `added their ${r.typeName}`,
-      when: `Done ${r.completedOn}${r.expiresOn ? ` · expires ${r.expiresOn}` : " · no expiry"}`,
+      when: `Done ${r.completedOn}${r.expiresOn ? `, expires ${r.expiresOn}` : ", no expiry"}`,
       detail: [
         r.current.completedOn ? `On file now: ${r.current.completedOn}${r.current.expiresOn ? `, expires ${r.current.expiresOn}` : ""}` : "Nothing on file yet",
         r.fileName ? `Document: ${r.fileName}` : "No document",
-      ].join(" · "),
+      ].join(", "),
       outcome: credentialOutcome(r),
       warnings: [],
       createdAt: r.submittedAt,

@@ -10,7 +10,7 @@ import { useConfirm } from "@/components/confirm";
 import { useToast } from "@/components/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -49,7 +49,6 @@ export function ProviderToolsPanel({ providerId }: { providerId: string }) {
     <Card>
       <CardHeader>
         <CardTitle>Provider setup</CardTitle>
-        <CardDescription>Onboarding, the skills their scribe needs, and what the provider sees.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         <section className="space-y-2">

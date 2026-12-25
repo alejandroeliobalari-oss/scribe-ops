@@ -11,6 +11,7 @@ import { Stat, StatStrip } from "@/components/ui/stat";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useCompanies } from "./api";
 import { CompanyBadge, CompanyName, Setup, ago, day, matches } from "./parts";
+import { useUrlState } from "@/lib/url-state";
 
 const FILTERS: { value: "all" | CompanyStatus; label: string }[] = [
   { value: "all", label: "All" },
@@ -33,14 +34,14 @@ export function CompaniesPage() {
   const list = useCompanies();
   const navigate = useNavigate();
   const [q, setQ] = useState("");
-  const [filter, setFilter] = useState<"all" | CompanyStatus>("all");
+  const [filter, setFilter] = useUrlState<"all" | CompanyStatus>("status", "all");
   const all = list.data ?? [];
   const count = (s: CompanyStatus) => all.filter((c) => c.status === s).length;
   const rows = all.filter((c) => (filter === "all" || c.status === filter) && matches(q, c.name, c.slug));
   const settingUp = all.filter((c) => c.status === "active" && c.setup && !c.setup.finishedAt && c.setup.done < c.setup.total).length;
   return (
     <div className="space-y-6">
-      <PageHeader title="Companies" description={`Active workers are people with a published shift in the last ${ACTIVE_WORKER_DAYS} days: the number a price would use. Nothing is charged today.`} />
+      <PageHeader title="Companies" info={`Active workers are people with a published shift in the last ${ACTIVE_WORKER_DAYS} days: the number a price would use. Nothing is charged today.`} />
       {list.data && (
         <StatStrip>
           <Stat label="Active companies" value={count("active").toLocaleString()} />
@@ -71,7 +72,7 @@ export function CompaniesPage() {
           loading={list.isPending}
           error={list.isError ? { message: "Couldn't load the companies.", onRetry: () => list.refetch() } : null}
           defaultSort={{ id: "created", dir: "desc" }}
-          empty={<EmptyState icon={Building2} title={all.length ? "No companies match" : "No companies yet"}>{all.length ? "Try another name or status." : "They show here as soon as someone signs up."}</EmptyState>}
+          empty={<EmptyState icon={Building2} title={all.length ? "No companies match" : "No companies yet"} />}
         />
       </div>
     </div>

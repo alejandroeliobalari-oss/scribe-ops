@@ -4,7 +4,6 @@
  * checklist rows (onboarding-3) through the kit. Starting picks a path when there is more than one.
  */
 import { useState } from "react";
-import { ListChecks } from "lucide-react";
 import { STEP_WHO_LABELS, type FirstWeekView } from "@scribe-ops/shared";
 import { useToast } from "@/components/toast";
 import { Badge } from "@/components/ui/badge";
@@ -34,7 +33,7 @@ export function TrainingStepsCard({ scribeId, firstWeek }: { scribeId: string; f
     <Card data-testid="training-steps-card">
       <CardHeader>
         <CardTitle className="flex items-center gap-stack">
-          <ListChecks className="size-4" aria-hidden /> Training steps
+          Training steps
         </CardTitle>
         <CardDescription>
           {w ? (
@@ -65,9 +64,9 @@ export function TrainingStepsCard({ scribeId, firstWeek }: { scribeId: string; f
                     <p className={cn(itemTitle, !i.done && "text-muted-foreground")}>{i.label}</p>
                     <p className={itemDescription}>
                       {i.who === "worker" ? words.Worker : STEP_WHO_LABELS[i.who]}
-                      {i.signoffs && ` · ${i.signoffs.done} of ${i.signoffs.needed} full sign-offs`}
-                      {i.auto && " · Roster ticked this"}
-                      {!i.done && i.dueOn && ` · due ${formatDate(i.dueOn)}`}
+                      {i.signoffs && `, ${i.signoffs.done} of ${i.signoffs.needed} full sign-offs`}
+                      {i.auto && ", Roster ticked this"}
+                      {!i.done && i.dueOn && `, due ${formatDate(i.dueOn)}`}
                     </p>
                   </div>
                   {i.overdue && <Badge variant="attention">Overdue</Badge>}

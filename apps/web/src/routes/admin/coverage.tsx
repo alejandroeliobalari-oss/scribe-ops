@@ -10,7 +10,7 @@
 import { ChangedMark, ChangedProvider, ChangesSince } from "@/features/follow-up/changes";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
-import { ArrowLeft, ArrowLeftRight, CheckCircle2, ListChecks, PhoneOff, Sparkles, TriangleAlert, Users } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, CheckCircle2, TriangleAlert, Users } from "lucide-react";
 import { useQueries } from "@tanstack/react-query";
 import {
   addDays,
@@ -39,7 +39,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { JobProgress } from "@/components/ui/job-progress";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -71,6 +71,7 @@ import { OnCallTab } from "@/features/chief-ops/on-call-tab";
 import { UnconfirmedShifts } from "@/features/chief-ops/unconfirmed-card";
 import { AssignedRow, gapSteps, keepRecent, ShiftActions, ShiftTimeline, useRecentAssignments, whyLine } from "@/features/open-shifts/shift-actions";
 import { useShiftRequests } from "@/features/open-shifts/api";
+import { useUrlState } from "@/lib/url-state";
 
 const OpenShiftsTab = lazy(() => import("./open-shifts").then((m) => ({ default: m.OpenShiftsTab })));
 
@@ -123,7 +124,6 @@ function Coverage() {
     <div className="space-y-4">
       <PageHeader
         title="Coverage"
-        description="Fill every shift that still needs a scribe, and decide call-outs and swaps."
         actions={<SiteEmergencyButton />}
       />
       <ChangesSince />
@@ -184,30 +184,30 @@ function CallOutsWaiting() {
   const error = coverageError(a.approveCallOut.error ?? a.denyCallOut.error);
   return (
     <section className="space-y-2">
-      <SectionHeader title="Call-outs to approve" description="Approving posts the scribe's shift as urgent and tells the scribes who could cover. If nobody answers in time, the scribe confirms they told you and it posts anyway." />
+      <SectionHeader title="Call-outs to approve" info="Approving posts the scribe's shift as urgent and tells the scribes who could cover. If nobody answers in time, the scribe confirms they told you and it posts anyway." />
       {error && (
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
-      <Card className="max-w-row py-0">
+      <Card className="py-0">
         <CardContent className="divide-y px-0">
           {waiting.map((c) => (
-            <div key={c.id} className="border-l-status-callout-foreground flex flex-wrap items-center justify-between gap-stack border-l-4 px-4 py-2.5">
+            <div key={c.id} className="flex flex-wrap items-center justify-between gap-stack px-4 py-2.5">
               <div className="min-w-0">
                 <div className="flex items-center gap-stack font-medium">
-                  <PhoneOff className="text-status-callout-foreground size-4" aria-hidden /> {c.scribeName}
+                  {c.scribeName}
                   <span className="text-muted-foreground text-xs font-normal" title={new Date(c.createdAt).toLocaleString()}>
                     {timeAgo(c.createdAt)}
                   </span>
                 </div>
                 <div className="text-muted-foreground text-xs">
-                  {formatShiftWhen(c)} · {c.providerName} · {c.siteName}
+                  {formatShiftWhen(c)}, {c.providerName}, {c.siteName}
                 </div>
                 {c.reason && <div className="mt-0.5 text-sm">“{c.reason}”</div>}
               </div>
               <div className="flex flex-wrap gap-stack">
-                <CallListButton shiftId={c.shiftId} title={`${formatShiftWhen(c)} · ${c.providerName}`} variant="ghost" />
+                <CallListButton shiftId={c.shiftId} title={`${formatShiftWhen(c)}, ${c.providerName}`} variant="ghost" />
                 <Button size="sm" variant="outline" loading={a.denyCallOut.isPending && a.denyCallOut.variables === c.id} onClick={() => a.denyCallOut.mutate(c.id, { onSuccess: () => toast(`Denied. ${c.scribeName} keeps the shift.`) })}>
                   Deny
                 </Button>
@@ -233,13 +233,13 @@ function SwapsWaiting() {
   const error = coverageError(a.approveSwap.error ?? a.denySwap.error);
   return (
     <section className="space-y-2">
-      <SectionHeader title="Shift swaps to approve" description="Both scribes agreed. Approving trades their shifts." />
+      <SectionHeader title="Shift swaps to approve" />
       {error && (
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
-      <Card className="max-w-row py-0">
+      <Card className="py-0">
         <CardContent className="divide-y px-0">
           {q.data.map((s) => (
             <div key={s.id} className="flex flex-wrap items-center justify-between gap-stack px-4 py-2.5">
@@ -247,7 +247,7 @@ function SwapsWaiting() {
                 <div>
                   <div className="font-medium">{s.from.name}</div>
                   <div className="text-muted-foreground text-xs">
-                    gives {formatShiftWhen(s.from.shift)} · {s.from.shift.providerName}
+                    gives {formatShiftWhen(s.from.shift)}, {s.from.shift.providerName}
                   </div>
                   <ShiftWarnings warnings={s.warnings?.from} className="mt-1" />
                 </div>
@@ -255,7 +255,7 @@ function SwapsWaiting() {
                 <div>
                   <div className="font-medium">{s.to.name}</div>
                   <div className="text-muted-foreground text-xs">
-                    gives {formatShiftWhen(s.to.shift)} · {s.to.shift.providerName}
+                    gives {formatShiftWhen(s.to.shift)}, {s.to.shift.providerName}
                   </div>
                   <ShiftWarnings warnings={s.warnings?.to} className="mt-1" />
                 </div>
@@ -279,11 +279,10 @@ function SwapsWaiting() {
 
 // ---- Gaps -----------------------------------------------------------------
 
-/** Urgency by edge color and words (FIL4): red-orange within 24 hours, amber within 3 days. */
+/** Urgency in words (FIL4): red-orange within 24 hours, amber within 3 days. */
 const URGENCY = {
-  today: { label: "Within 24 hours", variant: "callout", edge: "border-l-status-callout-foreground" },
-  soon: { label: "Within 3 days", variant: "open", edge: "border-l-status-open-foreground" },
-  later: { label: "Later", variant: "secondary", edge: "border-l-transparent" },
+  today: { label: "Within 24 hours", variant: "callout" },
+  soon: { label: "Within 3 days", variant: "open" },
 } as const;
 
 type GapFilter = "all" | "today" | "soon" | "past";
@@ -324,7 +323,7 @@ function RangePicker({ range, onChange }: { range: CoverageRangeQuery; onChange:
   return (
     <div className="flex flex-wrap items-end gap-stack">
       <div className="space-y-1">
-        <Label htmlFor="coverage-range">Show coverage for</Label>
+        <Label htmlFor="coverage-range">Dates</Label>
         <NativeSelect
           id="coverage-range"
           value={isCustom ? CUSTOM : String(range.days)}
@@ -363,7 +362,7 @@ function Gaps({ range, onRangeChange }: { range: CoverageRangeQuery; onRangeChan
   const toast = useToast();
   const recent = useRecentAssignments();
   const seen = useRef(new Map<string, CoverageGap>());
-  const [filter, setFilter] = useState<GapFilter>("all");
+  const [filter, setFilter] = useUrlState<GapFilter>("gaps", "all", ["all", "today", "soon", "past"]);
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [reviewing, setReviewing] = useState(false);
   const all = useMemo(() => keepRecent(q.data?.gaps ?? [], seen.current, recent.recent), [q.data, recent.recent]);
@@ -407,14 +406,12 @@ function Gaps({ range, onRangeChange }: { range: CoverageRangeQuery; onRangeChan
     return (
       <>
         {picker}
-        <Card className="max-w-row py-0"><QueryError message="Couldn't load coverage." onRetry={() => q.refetch()} /></Card>
+        <Card className="py-0"><QueryError message="Couldn't load coverage." onRetry={() => q.refetch()} /></Card>
       </>
     );
-  const open = all.filter((g) => !g.past).length;
   const standbyDays = Object.entries(q.data.standby).sort(([x], [y]) => x.localeCompare(y));
   const words = rangeWords(q.data);
   const custom = q.data.days == null;
-  const where = custom ? words : `in ${words}`;
   const row = (g: CoverageGap, showDivision = false) => {
     const r = recent.recent.get(g.id);
     if (r) return <AssignedRow key={g.id} a={r} label={formatShiftWhen(g)} onUndo={() => recent.undo(r)} />;
@@ -423,6 +420,7 @@ function Gaps({ range, onRangeChange }: { range: CoverageRangeQuery; onRangeChan
         key={g.id}
         g={g}
         showDivision={showDivision}
+        urgentSection={showDivision}
         standby={q.data.standby[localDate(g.startsAt, g.siteTimezone)]?.length ?? 0}
         ticked={ticked.has(g.id)}
         onTick={batchable(g) ? () => toggle(g.id) : undefined}
@@ -436,16 +434,8 @@ function Gaps({ range, onRangeChange }: { range: CoverageRangeQuery; onRangeChan
   return (
     <>
       {picker}
-      {/* CVG3: the counts in one sentence; FIL10: the same counts as filters. */}
-      <div className={cn("space-y-2 transition-opacity", q.isPlaceholderData && "opacity-60")} aria-live="polite">
-        <p className="text-sm">
-          {open
-            ? `${plural(open, "shift")}${q.data.truncated ? " or more" : ""} ${open === 1 ? "needs" : "need"} a scribe ${where}${counts.today ? `; ${counts.today} ${counts.today === 1 ? "starts" : "start"} within 24 hours` : ""}.`
-            : counts.past
-              ? `Nothing left to fill ${where}.`
-              : null}
-          {counts.past > 0 && ` ${plural(counts.past, "shift")} went unfilled.`}
-        </p>
+      {/* FIL10: the counts are filters. */}
+      <div className={cn("transition-opacity empty:hidden", q.isPlaceholderData && "opacity-60")} aria-live="polite">
         {all.length > 0 && (counts.today > 0 || counts.soon > 0 || counts.past > 0) && (
           <ToggleGroup variant="pills" aria-label="Show">
             <ToggleGroupItem pressed={filter === "all"} onClick={() => setFilter("all")}>
@@ -476,40 +466,34 @@ function Gaps({ range, onRangeChange }: { range: CoverageRangeQuery; onRangeChan
       )}
       {all.length === 0 && (
         <Card>
-          <EmptyState icon={CheckCircle2} title={custom ? `Every shift ${words} ${q.data.to < todayLocal() ? "had" : "has"} a scribe` : `Every shift in ${words} has a scribe`}>
-            Unfilled shifts, and shifts a scribe posted for time off, show up here.
-          </EmptyState>
+          <EmptyState icon={CheckCircle2} title={custom ? `Every shift ${words} ${q.data.to < todayLocal() ? "had" : "has"} a scribe` : `Every shift in ${words} has a scribe`} />
         </Card>
       )}
       {urgent.length > 0 && (
         <section className="space-y-2">
-          <SectionHeader title="Within 24 hours" description={`${plural(urgent.length, "shift")} across every division. Fill these first.`} />
-          <Card className="max-w-row py-0">
+          <SectionHeader title="Within 24 hours" />
+          <Card className="py-0">
             <CardContent className="divide-y px-0">{urgent.map((g) => row(g, true))}</CardContent>
           </Card>
         </section>
       )}
       {groups.map(([division, list]) => (
         <section key={division} className="space-y-2">
-          <SectionHeader title={division} description={sectionCount(list)} />
-          <Card className="max-w-row py-0">
+          <SectionHeader title={division} />
+          <Card className="py-0">
             <CardContent className="divide-y px-0">{list.map((g) => row(g))}</CardContent>
           </Card>
         </section>
       ))}
       {standbyDays.length > 0 && (
         <section className="space-y-2">
-          <SectionHeader title="On standby" description="Scribes who said they're free to be called on these days." />
-          <Card className="max-w-row py-0">
+          <SectionHeader title="On standby" />
+          <Card className="py-0">
             <CardContent className="divide-y px-0">
               {standbyDays.map(([date, people]) => (
                 <div key={date} className="flex flex-wrap items-center gap-stack px-4 py-2 text-sm">
                   <span className="w-28 font-medium tabular-nums">{new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" })}</span>
-                  {people.map((p) => (
-                    <Badge key={p.scribeId} variant="outline">
-                      {p.name}
-                    </Badge>
-                  ))}
+                  <span>{people.map((p) => p.name).join(", ")}</span>
                 </div>
               ))}
             </CardContent>
@@ -525,7 +509,7 @@ function Gaps({ range, onRangeChange }: { range: CoverageRangeQuery; onRangeChan
                 Clear
               </Button>
               <Button onClick={() => setReviewing(true)}>
-                <ListChecks /> Review {chosen.length} suggested
+                Review suggested scribes
               </Button>
             </div>
           </div>
@@ -549,15 +533,9 @@ function Gaps({ range, onRangeChange }: { range: CoverageRangeQuery; onRangeChan
   );
 }
 
-/** "3 to fill", "2 went unfilled", or both. */
-function sectionCount(list: CoverageGap[]) {
-  const missed = list.filter((g) => g.past).length;
-  const open = list.length - missed;
-  return [open && `${open} to fill`, missed && `${missed} went unfilled`].filter(Boolean).join(" · ");
-}
-
 function GapRow({
   g,
+  urgentSection,
   standby,
   showDivision,
   ticked,
@@ -568,6 +546,8 @@ function GapRow({
   onAskStandby,
 }: {
   g: CoverageGap;
+  /** Under the "Within 24 hours" heading, which already says so. */
+  urgentSection?: boolean;
   standby: number;
   showDivision?: boolean;
   ticked: boolean;
@@ -578,11 +558,11 @@ function GapRow({
   onAskStandby: () => void;
 }) {
   const when = formatShiftWhen(g);
-  const u = URGENCY[g.urgency];
+  const u = URGENCY[g.urgency === "today" ? "today" : "soon"];
   const last = g.history[0];
   const steps = gapSteps(g);
   return (
-    <div className={cn("flex gap-stack border-l-4 px-4 py-3", g.past ? "border-l-transparent" : u.edge, ticked && "selected")}>
+    <div className={cn("flex gap-stack px-4 py-3", ticked && "selected")}>
       {onTick ? (
         <Checkbox className="mt-0.5" checked={ticked} onChange={onTick} aria-label={`Tick ${when} to assign ${g.best?.name ?? "the suggested scribe"}`} />
       ) : (
@@ -592,15 +572,15 @@ function GapRow({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-stack font-medium">
             {when}
-            {g.past ? <Badge variant="secondary">Went unfilled</Badge> : <Badge variant={u.variant}>{u.label}</Badge>}
+            {g.past ? <span className="text-muted-foreground text-xs font-normal">Went unfilled</span> : !urgentSection && g.urgency !== "later" && <Badge variant={u.variant}>{u.label}</Badge>}
             {g.postedBy && <Badge variant="info">Time off for {g.postedBy}</Badge>}
             <ChangedMark id={g.id} />
           </div>
           <div className="text-muted-foreground text-xs">
-            {g.providerName} · {g.siteName}
-            {showDivision && g.divisionName && ` · ${g.divisionName}`}
-            {g.requestCount > 0 && ` · ${plural(g.requestCount, "request")}`}
-            {" · "}
+            {g.providerName}, {g.siteName}
+            {showDivision && g.divisionName && `, ${g.divisionName}`}
+            {g.requestCount > 0 && `, ${plural(g.requestCount, "request")}`}
+            {", "}
             {last
               ? `${COVERAGE_LOG_LABEL[last.kind]} ${timeAgo(last.at)}`
               : g.past
@@ -612,7 +592,7 @@ function GapRow({
         </div>
         {!g.past && (
           <ShiftActions
-            shift={{ id: g.id, label: `${when} · ${g.providerName}`, siteId: g.siteId, incentiveCents: g.incentiveCents }}
+            shift={{ id: g.id, label: `${when}, ${g.providerName}`, siteId: g.siteId, incentiveCents: g.incentiveCents }}
             best={g.postedBy ? null : g.best}
             suggestedBonus={g.suggestion}
             standby={standby}
@@ -639,13 +619,12 @@ function BatchAssignDialog({ gaps, onClose, run }: { gaps: CoverageGap[]; onClos
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()} className="sm:max-w-lg" dirty={false}>
       <DialogHeader>
         <DialogTitle>Assign {plural(gaps.length, "shift")}?</DialogTitle>
-        <DialogDescription>Each shift goes to its best match. Roster checks each one again as it saves, so a shift someone filled meanwhile is skipped.</DialogDescription>
       </DialogHeader>
-      <ul className="max-h-[50vh] divide-y overflow-y-auto rounded-control border text-sm">
+      <ul className="max-h-[50vh] divide-y overflow-y-auto text-sm">
         {gaps.map((g) => (
-          <li key={g.id} className="space-y-0.5 px-3 py-2">
+          <li key={g.id} className="space-y-0.5 py-2">
             <div>
-              <span className="font-medium">{g.best!.name}</span> → {formatShiftWhen(g)} · {g.providerName}
+              <span className="font-medium">{g.best!.name}</span>, {formatShiftWhen(g)}, {g.providerName}
             </div>
             <div className="text-muted-foreground text-xs">{whyLine(g.best!.name, g.best!.reasons)}</div>
             {(perScribe.get(g.best!.scribeId) ?? 0) > 1 && (
@@ -752,11 +731,8 @@ function DraftWeek() {
                 });
               }}
             >
-              <Sparkles /> Draft this week
+              Draft assignments
             </Button>
-            <p className="text-muted-foreground basis-full text-xs">
-              Roster picks the best free scribe for each open shift that week, never double-booking anyone. Nothing changes until you approve.
-            </p>
             {a.autoDraft.isPending && (
               <JobProgress
                 className="basis-full"
@@ -780,7 +756,7 @@ function DraftWeek() {
       {q.isPending ? (
         <Skeleton className="h-24" />
       ) : q.isError ? (
-        <Card className="max-w-row py-0">
+        <Card className="py-0">
           <QueryError message="Couldn't load drafted assignments." onRetry={() => q.refetch()} />
         </Card>
       ) : rows.length > 0 ? (
@@ -803,17 +779,17 @@ function DraftWeek() {
                   )
                 }
               >
-                <CheckCircle2 /> Approve {chosen.length ? chosen.length : "all"}
+                Approve {chosen.length ? chosen.length : "all"}
               </Button>
             </div>
           </div>
           {byDay.map(([day, list]) => (
             <section key={day} className="space-y-1.5">
               <h3 className="text-title-card font-semibold">{day}</h3>
-              <Card className="max-w-row py-0">
+              <Card className="py-0">
                 <CardContent className="divide-y px-0">
                   {list.map((r) => (
-                    <label key={r.id} className={cn("flex min-h-11 cursor-pointer items-start gap-stack px-4 py-2.5", picked.has(r.id) && "selected", flagged.has(r.id) && "border-l-status-open-foreground border-l-4")}>
+                    <label key={r.id} className={cn("flex min-h-11 cursor-pointer items-start gap-stack px-4 py-2.5", picked.has(r.id) && "selected")}>
                       <Checkbox
                         checked={picked.has(r.id)}
                         onChange={() =>
@@ -828,10 +804,10 @@ function DraftWeek() {
                       />
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm">
-                          <span className="font-medium">{r.scribeName}</span> → {formatShiftWhen(r)} · {r.providerName}
+                          <span className="font-medium">{r.scribeName}</span>, {formatShiftWhen(r)}, {r.providerName}
                         </span>
                         <span className="text-muted-foreground block text-xs">
-                          {r.siteName} · {r.reasons.join(" · ")}
+                          {r.siteName}, {r.reasons.join(", ")}
                         </span>
                         {flagged.has(r.id) && (
                           <span className="text-warning-foreground mt-0.5 flex items-center gap-inner text-xs">
@@ -864,9 +840,6 @@ function Pairings() {
   const picked = providers.find((p) => p.id === providerId);
   return (
     <div className="space-y-3">
-      <p className="text-muted-foreground text-sm">
-        Who scribes for each provider most, and who they prefer or shouldn't be paired with. Do-not-pair scribes are never suggested and can't pick up that provider's shifts.
-      </p>
       {picked ? (
         <PairingDetail providerId={picked.id} providerName={picked.name} onBack={() => setProviderId("")} />
       ) : lookups.isPending ? (
@@ -890,9 +863,7 @@ function PairingOverview({ providers, onPick }: { providers: { id: string; name:
   if (!providers.length)
     return (
       <Card>
-        <EmptyState icon={Users} title="No providers yet" action={<SetupLink step="people" />}>
-          Add providers to see who usually scribes for them.
-        </EmptyState>
+        <EmptyState icon={Users} title="No providers yet" action={<SetupLink step="people" />} />
       </Card>
     );
   return (
@@ -957,7 +928,7 @@ function PairingDetail({ providerId, providerName, onBack }: { providerId: strin
         <h3 className="text-title-card font-semibold">{providerName}</h3>
       </div>
       {coverageError(a.setPairing.error) && <p className="text-destructive text-sm">{coverageError(a.setPairing.error)}</p>}
-      <Card className="max-w-row py-0">
+      <Card className="py-0">
         <CardContent className="divide-y px-0">
           {q.isPending && <Skeleton className="m-4 h-6" />}
           {q.isError && <QueryError message="Couldn't load pairings." onRetry={() => q.refetch()} />}

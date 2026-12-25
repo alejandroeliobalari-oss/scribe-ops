@@ -28,7 +28,7 @@ import { CallOutButton, PortalCoverageCards, StandbyCard, SwapDialog, useShiftCo
 import { useMe } from "@/lib/auth";
 import { fmtDay, fmtTime, useLocale, useT } from "@/lib/i18n";
 import { useDocumentTitle } from "@/lib/use-document-title";
-import { portalError, useMySchedule, usePortalActions } from "./api";
+import { portalError, useMySchedule, usePortalActions, usePrep } from "./api";
 import { HoursCard, PrepCardView, TrainingCard } from "./schedule-cards";
 import { ExitSurveyCard, PulseCard } from "./check-ins";
 import { ClockCard, ClockHero, useHeroClock } from "./clock";
@@ -72,12 +72,17 @@ export function SchedulePage() {
   const me = useMe();
   const shifts = useMySchedule();
   const hero = useHeroClock();
+  const prep = usePrep();
   const online = useOnline();
   const wide = useWide();
   const list = shifts.data ?? [];
   const today = todayLocal();
+  // The next shift has its own card with its actions, so the list below leaves it out.
+  const next = list.find((s) => s.id === prep.data?.shiftId);
+  const days = new Map<string, PortalShift[]>();
+  for (const s of list) days.set(shiftDate(s), [...(days.get(shiftDate(s)) ?? []), s]);
   const groups = new Map<string, PortalShift[]>();
-  for (const s of list) groups.set(shiftDate(s), [...(groups.get(shiftDate(s)) ?? []), s]);
+  for (const s of list) if (s !== next) groups.set(shiftDate(s), [...(groups.get(shiftDate(s)) ?? []), s]);
   const working = list.filter((s) => s.status === "assigned" && !s.timeOff).map(shiftDate);
   const saved = !!shifts.data && (!online || shifts.isRefetchError) && shifts.dataUpdatedAt > 0;
 
@@ -92,7 +97,9 @@ export function SchedulePage() {
         </Card>
       ) : (
         <>
-          <PrepCardView hero={hero ? <ClockHero s={hero} /> : null} heroShiftId={hero?.shiftId ?? null} shifts={list} />
+          <PrepCardView hero={hero ? <ClockHero s={hero} /> : null} heroShiftId={hero?.shiftId ?? null} shifts={list} anchor={next && !groups.has(shiftDate(next)) ? `day-${shiftDate(next)}` : undefined}>
+            {next && <ShiftRow shift={next} inCard />}
+          </PrepCardView>
           <ClockCard heroId={hero?.shiftId} part="shifts" />
           {saved && (
             <p role="status" className="text-muted-foreground flex items-center gap-inner text-xs">
@@ -118,13 +125,11 @@ export function SchedulePage() {
                     </Link>
                   </Button>
                 }
-              >
-                {t("Shifts you pick up show here.")}
-              </EmptyState>
+               />
             </Card>
           ) : (
             <>
-              <WeekStrip today={today} days={groups} />
+              <WeekStrip today={today} days={days} />
               <div className="space-y-4">
                 {[...groups.entries()].map(([day, items]) => (
                   <section key={day} id={`day-${day}`} aria-labelledby={`day-${day}-title`} className="scroll-mt-32">
@@ -221,7 +226,8 @@ function WeekStrip({ today, days }: { today: string; days: Map<string, PortalShi
   );
 }
 
-function ShiftRow({ shift: s }: { shift: PortalShift }) {
+/** One shift with its actions. `inCard`: only what the Next shift card doesn't say already. */
+function ShiftRow({ shift: s, inCard }: { shift: PortalShift; inCard?: boolean }) {
   const actions = usePortalActions();
   const toast = useToast();
   const t = useT();
@@ -236,16 +242,16 @@ function ShiftRow({ shift: s }: { shift: PortalShift }) {
   const free = !cancelled && !s.timeOff && !s.postedAt;
 
   return (
-    <div className="space-y-2 px-4 py-3">
-      <div className="flex items-start justify-between gap-stack">
-        <div className="min-w-0">
+    <div className={inCard ? "space-y-2" : "space-y-2 px-4 py-3"}>
+      <div className="flex items-start justify-between gap-stack empty:hidden">
+        {!inCard && <div className="min-w-0">
           <div className={cancelled ? "text-muted-foreground font-medium tabular-nums line-through" : "font-medium tabular-nums"}>{when}</div>
           <div className="truncate text-sm">{s.providerName}</div>
           <div className="text-muted-foreground truncate text-xs">{s.siteName}</div>
           {!cancelled && !!s.coworkers?.length && <div className="text-muted-foreground text-xs">Also there: {s.coworkers.join(", ")}</div>}
           <PostNote note={s.postNote} />
-        </div>
-        <div className="flex shrink-0 flex-col items-end gap-inner">
+        </div>}
+        <div className={inCard ? "flex flex-wrap items-center gap-stack" : "flex shrink-0 flex-col items-end gap-inner"}>
           {cancelled && <Badge variant="cancelled">{t("Cancelled")}</Badge>}
           {s.timeOff?.status === "pending_leave" ? (
             <Badge variant="requested">{t("Pending leave")}</Badge>
@@ -310,7 +316,7 @@ function ShiftRow({ shift: s }: { shift: PortalShift }) {
       )}
 
       {/* SCR4: directions, parking and badge notes on every shift card (not for remote shifts). */}
-      {!cancelled && !s.remote && <DirectionsLink address={s.siteAddress} parking={s.siteParking} badge={s.siteBadge} />}
+      {!cancelled && !s.remote && !inCard && <DirectionsLink address={s.siteAddress} parking={s.siteParking} badge={s.siteBadge} />}
       {error && (
         <Alert variant="destructive">
           <AlertDescription>{t(error)}</AlertDescription>

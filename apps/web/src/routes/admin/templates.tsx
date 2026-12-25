@@ -52,7 +52,7 @@ export function TemplatesPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Automatic emails" description="Choose which emails Roster sends on its own when shifts change, and write the emails you reuse." />
+      <PageHeader title="Automatic emails" />
       <GoogleStatusBanner />
       <PageTabs
         label="Email sections"
@@ -115,7 +115,7 @@ function TemplateStatus({ template, stats }: { template: EmailTemplate; stats?: 
   const settings = useEmailStatus().data?.settings;
   const sw = template.systemKey ? SYSTEM_TEMPLATE_SWITCH[template.systemKey] : undefined;
   const on = sw && settings ? settings[sw] : null;
-  const used = stats?.lastSentAt ? `Last sent ${formatRelative(stats.lastSentAt)} · ${stats.sentThisMonth} this month` : "Not sent yet";
+  const used = stats?.lastSentAt ? `Last sent ${formatRelative(stats.lastSentAt)}, ${stats.sentThisMonth} this month` : null;
   return (
     <span className="flex flex-wrap items-center gap-inner">
       {template.systemKey &&
@@ -126,7 +126,7 @@ function TemplateStatus({ template, stats }: { template: EmailTemplate; stats?: 
         ) : (
           <Badge variant="outline">Off</Badge>
         ))}
-      <span className="text-muted-foreground text-xs">{used}</span>
+      {used && <span className="text-muted-foreground text-xs">{used}</span>}
     </span>
   );
 }
@@ -306,9 +306,6 @@ function TemplateForm({
             />
           </div>
           <div className="space-y-1.5" role="group" aria-labelledby="tpl-insert-hint">
-            <div id="tpl-insert-hint" className="text-muted-foreground text-xs">
-              Insert a detail at the cursor. Roster fills it in for each email.
-            </div>
             <div className="flex flex-wrap gap-inner">
               {PLACEHOLDERS.filter((p) => !allowed || (allowed as string[]).includes(p.key)).map((p) => (
                 <Button

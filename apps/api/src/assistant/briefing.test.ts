@@ -17,7 +17,7 @@ describe("briefingText", () => {
       "Ale Rivera",
       {
         today: "2027-01-04",
-        open: ["Tue Jan 5, 08:00-16:00 · North · Dr. Lin"],
+        open: ["Tue Jan 5, 08:00-16:00, North, Dr. Lin"],
         forecast: { asOf: "2027-01-04", weeks: [{ weekStart: "2027-01-04", shifts: 10, open: 1, departing: 2, timeOff: 0, expectedGaps: 3 }], departures: [] },
         leaving: [{ name: "Sam", lda: "2027-01-20" }],
         overtimeHours: 0,

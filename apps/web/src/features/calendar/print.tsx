@@ -99,7 +99,7 @@ export function PrintSchedule({ weekStart: initialWeek, siteId, lookups, onSite,
             })}
           </tbody>
         </table>
-        <p className="mt-3 text-xs text-black/60">Printed from Roster. Times are local to the site. Changes after printing are in Roster.</p>
+        <p className="mt-3 text-xs text-black/60">Times are local to the site.</p>
       </div>
     </div>
   );

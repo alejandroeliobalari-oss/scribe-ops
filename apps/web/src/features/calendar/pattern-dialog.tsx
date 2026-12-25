@@ -2,14 +2,13 @@
 import { useEffect, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import {
-  GENERATION_WEEKS,
   WEEKDAY_SHORT,
   addDays,
   describeRepeat,
   expandPattern,
   type CalendarLookups, type GenerateResult, type PatternPreview, type WeeklyPatternView } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -136,9 +135,6 @@ export function PatternDialog({
     <Dialog open={!!state} onOpenChange={(o) => !o && onClose()} aria-labelledby="pattern-dialog-title" fullScreenOnPhone>
       <DialogHeader>
         <DialogTitle id="pattern-dialog-title">{editing ? "Edit regular schedule" : "New regular schedule"}</DialogTitle>
-        <DialogDescription>
-          Shifts are created {GENERATION_WEEKS} weeks ahead. Changes reach future shifts you haven't edited by hand.
-        </DialogDescription>
       </DialogHeader>
       <form
         className="grid gap-stack"
@@ -243,7 +239,6 @@ export function PatternDialog({
           <Checkbox className="mt-0.5" checked={form.remote} onChange={(e) => { set({ remote: e.target.checked }); setPreview(null); }} />
           <span>
             Virtual (remote) shifts
-            <span className="text-muted-foreground block text-xs">Worked from home. No travel time and no clock-in location check.</span>
           </span>
         </label>
         {preview && <PreviewList preview={preview} />}
@@ -274,13 +269,13 @@ function PreviewList({ preview }: { preview: PatternPreview }) {
     <div className="bg-muted/50 grid gap-stack rounded-control p-3 text-sm" aria-live="polite">
       <p className="font-medium">{parts.length ? `Saving will: ${parts.join(", ")}` : "Saving won't change any future shifts."}</p>
       {preview.items.length > 0 && (
-        <ul className="max-h-48 divide-y overflow-auto rounded-control border bg-background text-xs">
+        <ul className="max-h-48 divide-y overflow-auto text-xs">
           {preview.items.map((i, n) => (
             <li key={n} className="grid grid-cols-[5.5rem_4.5rem_1fr] gap-stack px-2 py-1">
               <span className="tabular-nums">{formatDay(i.date, { weekday: "short", month: "short", day: "numeric" })}</span>
               <span className={i.change === "remove" ? "text-destructive font-medium" : i.change === "add" ? "text-success font-medium" : "font-medium"}>{CHANGE_LABEL[i.change]}</span>
               <span className="text-muted-foreground">
-                {i.before && i.after ? `${t(i.before)} → ${t(i.after)}` : t(i.after ?? i.before)}
+                {i.before && i.after ? `${t(i.before)} to ${t(i.after)}` : t(i.after ?? i.before)}
               </span>
             </li>
           ))}

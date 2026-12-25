@@ -7,7 +7,6 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Departures } from "@scribe-ops/shared";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -40,11 +39,7 @@ export function LeavingSoonCard() {
       <CardHeader className="gap-stack sm:grid-cols-[1fr_auto]">
         <div className="grid gap-inner">
           <CardTitle>Leaving soon</CardTitle>
-          <CardDescription>
-            {totals && totals.scribes > 0
-              ? `${totals.scribes} scribe${totals.scribes === 1 ? "" : "s"} leaving in the next ${days}\u00a0days, about ${Math.round(totals.weeklyHours)} hours a week to cover.`
-              : "Scribes with a last day available coming up."}
-          </CardDescription>
+          <CardDescription>{totals && totals.scribes > 0 && `${totals.scribes} scribe${totals.scribes === 1 ? "" : "s"} leaving in the next ${days}\u00a0days, about ${Math.round(totals.weeklyHours)} hours a week to cover.`}</CardDescription>
         </div>
         <ToggleGroup aria-label="Look ahead">
           {WINDOWS.map((w) => (

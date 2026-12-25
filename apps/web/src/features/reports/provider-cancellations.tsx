@@ -20,11 +20,13 @@ import { get } from "@/lib/api";
 import { liveKey } from "@/lib/live";
 import { ChartCard } from "./chart-kit";
 import { shiftDays } from "./range-bar";
+import { urlParam, useSyncUrl } from "@/lib/url-state";
 
 const noticeBadge = (kind: "same_day" | "prior_day" | "advance") => (kind === "same_day" ? "late" : kind === "prior_day" ? "attention" : "secondary");
 
 export function ProviderCancellations() {
-  const [range, setRange] = useState({ from: shiftDays(todayLocal(), -29), to: todayLocal() });
+  const [range, setRange] = useState(() => ({ from: urlParam("from") ?? shiftDays(todayLocal(), -29), to: urlParam("to") ?? todayLocal() }));
+  useSyncUrl(range);
   const q = useQuery({
     queryKey: liveKey("shift", "provider-cancellations", range.from, range.to),
     enabled: !!range.from && !!range.to && range.from <= range.to,
@@ -61,9 +63,7 @@ export function ProviderCancellations() {
         <Field label="To">
           <DateField value={range.to} min={range.from} onValueChange={(to: string) => setRange((x) => ({ ...x, to }))} />
         </Field>
-        <p className="text-muted-foreground max-w-prose text-sm">
-          Record one from a shift: Cancel shift, then Provider cancelled clinic. For several days, use Provider out of office and tick "The provider cancelled their clinic".
-        </p>
+        <p className="text-muted-foreground text-sm">To add one, cancel a shift and choose Provider cancelled clinic.</p>
       </div>
 
       {q.isError ? (
@@ -71,9 +71,7 @@ export function ProviderCancellations() {
       ) : !r ? (
         <Skeleton className="h-40 w-full" />
       ) : r.totals.total === 0 ? (
-        <EmptyState icon={CalendarX2} title="No provider cancellations in this range">
-          When a provider cancels their clinic, cancel the shift with the reason Provider cancelled clinic and it shows here.
-        </EmptyState>
+        <EmptyState icon={CalendarX2} title="No provider cancellations in this range" />
       ) : (
         <>
           <div className="grid grid-cols-2 gap-stack sm:grid-cols-5">
@@ -84,7 +82,7 @@ export function ProviderCancellations() {
             <Stat label="Scribe hours lost" value={r.totals.hours} unit="h" />
           </div>
 
-          <ChartCard title="By provider" description="Most cancellations first." table={byProviderTable} flush>
+          <ChartCard title="By provider" table={byProviderTable} flush>
             <Table scrollLabel="Provider cancellations by provider">
               <TableHeader>
                 <TableRow>
@@ -126,7 +124,7 @@ export function ProviderCancellations() {
                 {r.rows.map((x) => (
                   <TableRow key={x.shiftId}>
                     <TableCell className="pl-5 whitespace-nowrap tabular-nums">
-                      {formatDay(localDate(x.startsAt, x.siteTimezone))} · {formatRange(x)}
+                      {formatDay(localDate(x.startsAt, x.siteTimezone))}, {formatRange(x)}
                     </TableCell>
                     <TableCell>{x.providerName}</TableCell>
                     <TableCell>{x.siteName}</TableCell>

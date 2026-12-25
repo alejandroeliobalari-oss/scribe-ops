@@ -56,11 +56,7 @@ export function ComponentsPage() {
     <div className="space-y-6" data-gallery>
       <PageHeader
         title="Components"
-        description={
-          <>
-            Every shared part of Roster in its states. Build screens from these. Back to <Link to="/system" className="underline underline-offset-4">System health</Link>.
-          </>
-        }
+        detail={<Link to="/system" className="text-link underline-offset-4 hover:underline">Back to System health</Link>}
         actions={
           <label className="flex items-center gap-2 text-sm">
             <Switch

@@ -6,7 +6,7 @@
  *   quietly showing an old screen until it's reopened.
  */
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { RotateCcw, Sparkles, WifiOff, X } from "lucide-react";
+import { RotateCcw, WifiOff, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getLiveStatus, reconnectLive, subscribeLiveStatus } from "@/lib/live";
 import { isUpdateReady, onUpdateReady } from "@/lib/sw-register";
@@ -66,8 +66,7 @@ export function UpdatePrompt() {
       role="status"
       className="bg-popover text-popover-foreground fixed inset-x-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-toast flex items-center gap-stack rounded-card border p-3 shadow-raised md:inset-x-auto md:right-6 md:bottom-6 md:w-96"
     >
-      <Sparkles className="text-brand size-4 shrink-0" aria-hidden />
-      <p className="flex-1 text-sm">A new version of Roster is ready.</p>
+      <p className="flex-1 text-sm">Roster has an update.</p>
       <Button size="sm" onClick={() => window.location.reload()}>
         Reload
       </Button>

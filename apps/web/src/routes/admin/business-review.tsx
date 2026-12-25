@@ -48,10 +48,10 @@ export function BusinessReviewPage() {
           <>
             <header className="flex items-start justify-between gap-group border-b pb-4">
               <div>
-                <p className="text-sm">Quarterly business review · {quarterLabel(r.quarter)}</p>
+                <p className="text-sm">Quarterly business review, {quarterLabel(r.quarter)}</p>
                 <h1 className="text-title-page font-semibold">{r.client.name}</h1>
                 <p className="mt-1 text-sm">
-                  {day(r.range.from)} to {day(r.range.to)}, {r.range.to.slice(0, 4)} · {r.sites.length} {r.sites.length === 1 ? "site" : "sites"}: {r.sites.map((s) => s.name).join(", ") || "none yet"}
+                  {day(r.range.from)} to {day(r.range.to)}, {r.range.to.slice(0, 4)}, {r.sites.length} {r.sites.length === 1 ? "site" : "sites"}: {r.sites.map((s) => s.name).join(", ") || "none yet"}
                 </p>
               </div>
               <CompanyMark company={me.company} className="text-2xl" />
@@ -91,7 +91,7 @@ export function BusinessReviewPage() {
                 <h2 id="qbr-commit" className="font-semibold">Coverage commitments</h2>
                 <SimpleTable
                   head={["", "Target", "This quarter"]}
-                  rows={r.commitments.map((c) => [c.label, `${c.targetPct}%`, c.actualPct === null ? "—" : `${c.actualPct}%${c.actualPct >= c.targetPct ? " · met" : " · below"}`])}
+                  rows={r.commitments.map((c) => [c.label, `${c.targetPct}%`, c.actualPct === null ? "—" : `${c.actualPct}%${c.actualPct >= c.targetPct ? ", met" : ", below"}`])}
                 />
               </section>
             )}

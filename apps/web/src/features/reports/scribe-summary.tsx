@@ -1,6 +1,6 @@
 /** Scribe history summary (AI7), workstream 8, flag "scribe_summary": one paragraph for a review or reference. */
 import { useState } from "react";
-import { Copy, Sparkles } from "lucide-react";
+import { Copy, ScrollText } from "lucide-react";
 import type { ScribeSummary } from "@scribe-ops/shared";
 import { useToast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
@@ -26,7 +26,7 @@ export function ScribeSummaryButton({ scribeId, name }: { scribeId: string; name
   return (
     <>
       <Button type="button" variant="outline" size="sm" onClick={run}>
-        <Sparkles /> Summarize history
+        <ScrollText /> Summarize history
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogHeader>

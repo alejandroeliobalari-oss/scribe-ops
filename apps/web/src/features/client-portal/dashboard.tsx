@@ -20,13 +20,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Stat } from "@/components/ui/stat";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { BarList, CHART_MAIN, ChartCard, InfoTip, Num, tooFewPoints } from "@/features/reports/chart-kit";
+import { BarList, CHART_MAIN, ChartCard, Num, tooFewPoints } from "@/features/reports/chart-kit";
+import { InfoTip } from "@/components/ui/info-tip";
 import { ApiError, get } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { formatDate, formatDateRange } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { todayLocal } from "@/features/directory/shared";
 import { MetricHelp } from "./guide";
+import { urlParam, useSyncUrl, useUrlState } from "@/lib/url-state";
 
 type Grain = "day" | "week" | "month";
 const GRAIN_LABELS: Record<Grain, string> = { day: "Day", week: "Week", month: "Month" };
@@ -108,7 +110,7 @@ function Tiles({ t, p }: { t: ClientTotals; p: ClientTotals }) {
         hint={t.openedShifts ? `${t.filledShifts} of ${t.openedShifts} reopened shifts` : "No shifts reopened"}
         info="When a scribe couldn't make a shift (time off, a call-out, a new provider), how often another scribe was found."
       />
-      <Tile metric="onTime" label="On-time starts" value={pct(t.onTimeRate)} unit={t.onTimeRate === null ? undefined : "%"} change={pointsChange(t.onTimeRate, p.onTimeRate)} hint={t.onTimeBase ? `${t.onTimeBase} shifts with a clock-in` : "No clock-ins yet"} info="Shifts where the scribe clocked in on time, out of shifts with a clock-in. Excused shifts don't count." />
+      <Tile metric="onTime" label="On-time starts" value={pct(t.onTimeRate)} unit={t.onTimeRate === null ? undefined : "%"} change={pointsChange(t.onTimeRate, p.onTimeRate)} info="Shifts where the scribe clocked in on time, out of shifts with a clock-in. Excused shifts don't count." />
       <Tile metric="clinicDays" label="Clinic days" value={t.clinicDays} change={countChange(t.clinicDays, p.clinicDays)} info="Days with at least one scribe working for your providers." />
       <Tile metric="scribes" label="Scribes on your team" value={t.scribes} info="Different scribes who worked with your providers in this range." />
     </div>
@@ -144,7 +146,7 @@ function Columns({ points }: { points: ClientPoint[] }) {
               <span className={cn("bg-popover pointer-events-none absolute bottom-full left-1/2 z-sticky mb-1 -translate-x-1/2 rounded-control border px-2 py-1 text-xs whitespace-nowrap shadow-raised print:hidden", open ? "block" : "hidden group-hover:block group-focus-visible:block")}>
                 <span className="block font-medium">{hrs(p.hours)} h</span>
                 <span className="text-muted-foreground block">
-                  {p.label} · {p.covered} of {p.requested} shifts
+                  {p.label}, {p.covered} of {p.requested} shifts
                 </span>
               </span>
             </button>
@@ -170,7 +172,6 @@ function HoursOverTime({ d }: { d: ClientDashboard }) {
     <ChartCard
       id="hours-over-time"
       title="Scribe hours over time"
-      description="Hours of scribe support your providers got, by day, week (starting Monday) or month."
       info="For each day, week or month: the scheduled hours of every shift a scribe covered."
       chart={!tooFewPoints(points.length)}
       table={() => ({ title: `Scribe hours by ${grain}`, columns: [GRAIN_LABELS[grain], "Scribe hours", "Shifts covered", "Shifts needed"], rows: points.map((p) => [p.label, p.hours, p.covered, p.requested]) })}
@@ -208,7 +209,6 @@ function ProvidersCard({ d }: { d: ClientDashboard }) {
     <ChartCard
       id="providers"
       title="Providers who rely on scribes most"
-      description="Ranked by scribe hours in this range."
       info="Scribe hours per provider, with their share of all your scribe hours and how many of their shifts had a scribe."
       chart
       table={() => ({
@@ -222,12 +222,11 @@ function ProvidersCard({ d }: { d: ClientDashboard }) {
   );
 }
 
-function GroupCard({ id, title, description, info, rows, unitLabel }: { id: string; title: string; description: string; info: string; rows: ClientDashboard["byDivision"] | ClientDashboard["bySite"]; unitLabel: string }) {
+function GroupCard({ id, title, info, rows, unitLabel }: { id: string; title: string; info: string; rows: ClientDashboard["byDivision"] | ClientDashboard["bySite"]; unitLabel: string }) {
   return (
     <ChartCard
       id={id}
       title={title}
-      description={description}
       info={info}
       chart
       table={() => ({
@@ -246,7 +245,6 @@ function WeekdaysCard({ d }: { d: ClientDashboard }) {
     <ChartCard
       id="weekdays"
       title="Busiest days of the week"
-      description="Average scribe hours on each weekday."
       info="Scribe hours on that weekday divided by how many of that weekday fall in the range."
       chart
       table={() => ({ title: "Average scribe hours by weekday", columns: ["Weekday", "Average scribe hours", "Shifts covered"], rows: d.byWeekday.map((w) => [w.label, w.avgHours, w.covered]) })}
@@ -288,7 +286,7 @@ function downloadSummary(d: ClientDashboard) {
 function MonthlySummary({ d }: { d: ClientDashboard }) {
   const t = monthlyTable(d);
   return (
-    <ChartCard id="monthly-summary" title="Monthly summary" description="Month by month, ready for your business review." info="The same numbers as above, one row per month. Download it as a spreadsheet or print it as a PDF." flush table={() => t}>
+    <ChartCard id="monthly-summary" title="Monthly summary" info="The same numbers as above, one row per month. Download it as a spreadsheet or print it as a PDF." flush table={() => t}>
       <Table scrollLabel="Monthly summary table">
         <TableHeader>
           <TableRow>
@@ -319,10 +317,11 @@ function MonthlySummary({ d }: { d: ClientDashboard }) {
 
 export function ClientDashboardView({ clientId, preview }: { clientId?: string; preview?: boolean }) {
   const companyName = useMe().company?.name ?? "Roster";
-  const [preset, setPreset] = useState<ClientRangePreset>("last_3_months");
-  const [custom, setCustom] = useState<{ from: string; to: string }>({ from: "", to: "" });
+  const [preset, setPreset] = useUrlState<ClientRangePreset>("range", "last_3_months");
+  const [custom, setCustom] = useState<{ from: string; to: string }>(() => ({ from: urlParam("from") ?? "", to: urlParam("to") ?? "" }));
+  useSyncUrl(custom);
   const months = recentMonths(todayLocal());
-  const [month, setMonth] = useState(months[1]!);
+  const [month, setMonth] = useUrlState("month", months[1]!, months);
   const q = useClientDashboard({ clientId, preset, ...custom, month });
   // EVE4: managers previewing a Client's dashboard get it in Recent and can pin it.
   useRememberRecord(preview && q.data ? { kind: "client", id: q.data.client.id, title: q.data.client.name, to: `/clients/${q.data.client.id}/dashboard` } : null);
@@ -333,11 +332,6 @@ export function ClientDashboardView({ clientId, preview }: { clientId?: string; 
     <div className="space-y-4" data-testid="client-dashboard">
       <PageHeader
         title={d ? (preview ? `${d.client.name} dashboard` : `Scribe support for ${d.client.name}`) : "Scribe support"}
-        description={
-          preview
-            ? "What this client sees when they sign in: metrics only, no scribe names, pay or attendance details."
-            : "How much scribe time your providers get, who relies on it most, and how reliably shifts are covered."
-        }
         actions={
           <div className="flex flex-wrap gap-inner print:hidden">
             <Button variant="outline" disabled={!d} onClick={() => d && downloadSummary(d)}>
@@ -398,7 +392,7 @@ export function ClientDashboardView({ clientId, preview }: { clientId?: string; 
             Scribe support report: {d.client.name}, {preset === "month" ? monthLabel(month) : formatDateRange(d.range.from, d.range.to)}
           </p>
           <p className="text-sm">
-            {formatDateRange(d.range.from, d.range.to)}, compared with {formatDateRange(d.previousRange.from, d.previousRange.to)} · generated {formatDate(d.generatedOn, "dayYear")} · prepared by {companyName}
+            {formatDateRange(d.range.from, d.range.to)}, compared with {formatDateRange(d.previousRange.from, d.previousRange.to)}, generated {formatDate(d.generatedOn, "dayYear")}, prepared by {companyName}
           </p>
         </div>
       )}
@@ -421,9 +415,9 @@ export function ClientDashboardView({ clientId, preview }: { clientId?: string; 
           <HoursOverTime key={`${d.range.from}-${d.range.to}`} d={d} />
           <div className="grid gap-4 lg:grid-cols-2">
             <ProvidersCard d={d} />
-            <GroupCard id="divisions" title="Divisions" description="Scribe hours by division." info="Each provider's division. Providers not in a division are grouped as No division." rows={d.byDivision} unitLabel="Division" />
-            <GroupCard id="departments" title="Departments" description="Scribe hours by specialty." info="The specialty on each provider's profile. Providers without one are grouped as Not set." rows={d.byDepartment} unitLabel="Department" />
-            <GroupCard id="sites" title="Locations" description="Scribe hours at each of your sites." info="Where each covered shift was worked." rows={d.bySite} unitLabel="Location" />
+            <GroupCard id="divisions" title="Divisions" info="Each provider's division. Providers not in a division are grouped as No division." rows={d.byDivision} unitLabel="Division" />
+            <GroupCard id="departments" title="Departments" info="The specialty on each provider's profile. Providers without one are grouped as Not set." rows={d.byDepartment} unitLabel="Department" />
+            <GroupCard id="sites" title="Locations" info="Where each covered shift was worked." rows={d.bySite} unitLabel="Location" />
           </div>
           <WeekdaysCard d={d} />
           <MonthlySummary d={d} />

@@ -700,7 +700,7 @@ export function TimelineView({
                     {t?.count ? (
                       <>
                         <span className="text-foreground block font-medium">
-                          {t.count} {t.count === 1 ? "shift" : "shifts"} · {roundHours(t.hours)} h
+                          {t.count} {t.count === 1 ? "shift" : "shifts"}, {roundHours(t.hours)} h
                         </span>
                         {t.open > 0 && <span className="text-status-open-foreground block">{t.open} open</span>}
                       </>

@@ -73,9 +73,7 @@ export function ExportColumnsButton<T>({ page, title, rows, columns }: { page: s
       <Dialog open={open} onOpenChange={setOpen} dirty={false} aria-labelledby={`${page}-export-title`}>
         <DialogHeader>
           <DialogTitle id={`${page}-export-title`}>Export {title.toLowerCase()}</DialogTitle>
-          <DialogDescription>
-            {rows.length} {rows.length === 1 ? "row" : "rows"}, as the list shows them now. Choose the columns, then save a CSV or open a Google Sheet.
-          </DialogDescription>
+          <DialogDescription>{rows.length} {rows.length === 1 ? "row" : "rows"}</DialogDescription>
         </DialogHeader>
         <DialogBody>
           <fieldset className="grid gap-inner sm:grid-cols-2">

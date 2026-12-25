@@ -196,7 +196,7 @@ export function ComposePanel({ templates, initialTemplateId }: { templates: Emai
           <div className="space-y-1.5">
             <Label htmlFor="compose-body">Body</Label>
             <Textarea id="compose-body" rows={12} value={body} onChange={(e) => setBody(e.target.value)} />
-            <p className="text-muted-foreground text-xs">Placeholders like {"{{provider.name}}"} are filled per recipient. Edits here don't change the template.</p>
+            <p className="text-muted-foreground text-xs">Placeholders like {"{{provider.name}}"} are filled per recipient.</p>
           </div>
           <div className="flex items-center gap-stack">
             <Button onClick={() => preview.mutate()} disabled={!subject.trim() || !body.trim() || selected.size === 0 || preview.isPending}>
@@ -247,7 +247,6 @@ export function ComposePanel({ templates, initialTemplateId }: { templates: Emai
 
 function SendResults({ result, onAgain }: { result: SendEmailResult; onAgain: () => void }) {
   const sent = result.results.filter((r) => r.status === "sent").length;
-  const manual = result.results.filter((r) => r.composeUrl);
   return (
     <div className="space-y-3">
       {result.mode === "gmail" ? (
@@ -284,7 +283,6 @@ function SendResults({ result, onAgain }: { result: SendEmailResult; onAgain: ()
           ))}
         </CardContent>
       </Card>
-      {manual.length > 0 && <p className="text-muted-foreground text-xs">These drafts also wait in Settings › Email until you mark them done.</p>}
       <Button variant="outline" onClick={onAgain}>
         Write another
       </Button>

@@ -83,7 +83,6 @@ export function SheetProvenance({ kind, id }: { kind: SheetKind; id: string }) {
       <div className="grid gap-stack">
         <div>
           <div className="text-sm font-medium">From Google Sheets</div>
-          <p className="text-muted-foreground text-xs">The cell each value was last applied from. Edits made here since then aren't shown.</p>
         </div>
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-stack gap-y-inner text-sm">
           {q.data.map((p) => (

@@ -23,7 +23,7 @@ import { hoverFill, navGroupLabel, navItem, sidebarSurface, typeCaption } from "
 import { NotificationBell } from "@/features/notifications/bell";
 import { CommandPalette, SearchButton, useCommandPaletteShortcut } from "@/features/admin-tools/command-palette";
 import { usePaletteExtras } from "@/features/admin-tools/palette-extras";
-import { HelpProvider } from "@/features/help/help-drawer";
+import { HelpButton, HelpProvider } from "@/features/help/help-drawer";
 import { ErrorBoundary } from "@/features/platform/error-boundary";
 import { ConnectionStatus, UpdatePrompt } from "@/features/platform/status";
 import { ShortcutsSheet, useGlobalShortcuts } from "@/features/platform/shortcuts";
@@ -96,7 +96,7 @@ function SidebarLink({ item, count, onNavigate, pinned, tip }: { item: NavItem; 
         navItem,
         "relative gap-stack rounded-control px-2.5 lg:h-7 pointer-coarse:h-11",
         "md:max-lg:size-10 md:max-lg:justify-center md:max-lg:px-0",
-        active && "selected text-foreground dark:text-foreground font-medium",
+        active && "selected text-foreground dark:text-foreground",
       )}
     >
       <item.icon className={cn("size-4 shrink-0", active && "text-brand dark:text-brand")} aria-hidden />
@@ -243,7 +243,7 @@ function Sidebar({ groups, settings, pinned, counts, countOf, onSearch, onAccoun
           type="button"
           onClick={onAccount}
           aria-haspopup="dialog"
-          title={`${me.name} · ${me.email}`}
+          title={`${me.name}, ${me.email}`}
           className={cn(hoverFill, "flex w-full items-center gap-stack rounded-control p-1.5 text-left md:max-lg:w-auto md:max-lg:p-1")}
         >
           <Avatar name={me.name} />
@@ -313,6 +313,7 @@ function PhoneHeader({ title, back, onSearch, onAccount }: { title: string; back
       <p className="min-w-0 flex-1 truncate text-base font-semibold" aria-hidden>
         {title}
       </p>
+      <HelpButton />
       <Button variant="ghost" size="icon-sm" aria-label="Search or ask" onClick={onSearch}>
         <Search />
       </Button>
@@ -510,7 +511,7 @@ export function AppShell() {
   const chatUnread = useChatUnread(all.some((i) => i.id === "chat"));
   const countOf = useCallback((i: NavItem) => (i.id === "chat" ? chatUnread : menuCount(i, counts)), [chatUnread, counts]);
 
-  // SHL13: "(3) Approvals · Roster" in the window title.
+  // SHL13: "(3) Approvals, Roster" in the window title.
   useEffect(() => {
     setTitleCount(counts.approvals);
     return () => setTitleCount(0);
@@ -602,6 +603,7 @@ export function AppShell() {
       <Sidebar groups={groups} settings={settings} pinned={pinned} counts={counts} countOf={countOf} onSearch={openPalette} onAccount={() => setAccount(true)} />
 
       <div className={cn("flex min-w-0 flex-1 flex-col", `${LANDSCAPE}:pl-18`)}>
+        <HelpProvider>
         <PhoneHeader title={title ?? current?.label ?? "Roster"} back={parent} onSearch={openPalette} onAccount={() => setAccount(true)} />
         <main
           id="main"
@@ -632,7 +634,6 @@ export function AppShell() {
           <ErrorBoundary key={location.pathname}>
             <Suspense fallback={<PageLoading />}>
               <PageChromeContext.Provider value={chrome}>
-              <HelpProvider>
                 {/* PHO8: pull down to refresh on phones. Chat scrolls its own way, so it's left out. */}
                 {location.pathname.startsWith("/chat") ? (
                   <Outlet />
@@ -641,11 +642,11 @@ export function AppShell() {
                     <Outlet />
                   </PullToRefresh>
                 )}
-              </HelpProvider>
               </PageChromeContext.Provider>
             </Suspense>
           </ErrorBoundary>
         </main>
+        </HelpProvider>
         <PhoneTabs tabs={tabs} countOf={countOf} moreActive={inMore} moreCount={moreCount} onMore={() => setMore(true)} />
       </div>
 

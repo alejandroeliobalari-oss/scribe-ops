@@ -4,7 +4,7 @@
  * it as its "You" page; the account menu (W3) links to /settings?page=you or opens this panel.
  */
 import { DensityToggle } from "@/components/density-toggle";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CoverCard } from "@/features/admin-tools/cover-when-away";
 import { NotificationPrefsPanel } from "@/features/notifications/prefs";
 import { SessionsCard } from "@/features/platform/security-settings";
@@ -17,8 +17,7 @@ export function PersonalSettingsPanel() {
     <div className="space-y-4">
       <Card>
         <CardHeader>
-          <CardTitle>Display on this device</CardTitle>
-          <CardDescription>Only changes this browser.</CardDescription>
+          <CardTitle info="Only changes this browser.">Display on this device</CardTitle>
         </CardHeader>
         <CardContent>
           <DensityToggle />
@@ -28,7 +27,6 @@ export function PersonalSettingsPanel() {
       <Card id="notifications" className="scroll-mt-24">
         <CardHeader>
           <CardTitle>My notifications</CardTitle>
-          <CardDescription>How Roster reaches you, when it stays quiet, and a switch for every kind of notification.</CardDescription>
         </CardHeader>
         <CardContent>
           <NotificationPrefsPanel embedded />

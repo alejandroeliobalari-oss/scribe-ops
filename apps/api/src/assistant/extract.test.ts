@@ -6,8 +6,8 @@ const scribe: Sender = {
   scribeId: "scr_1",
   name: "Sam Rivera",
   lastDayAvailable: null,
-  myShifts: [{ id: "shf_mine", label: "Tue Jan 5, 13:00-22:00 · North Clinic · Dr. Avery Lin" }],
-  openShifts: [{ id: "shf_open", label: "Wed Jan 6, 07:00-19:00 · Central Hospital ED · Dr. Jordan Patel" }],
+  myShifts: [{ id: "shf_mine", label: "Tue Jan 5, 13:00-22:00, North Clinic, Dr. Avery Lin" }],
+  openShifts: [{ id: "shf_open", label: "Wed Jan 6, 07:00-19:00, Central Hospital ED, Dr. Jordan Patel" }],
   ldaRequestSentRecently: true,
 };
 const provider: Sender = {

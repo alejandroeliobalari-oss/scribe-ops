@@ -38,7 +38,7 @@ describe("task deadlines", () => {
     expect(clock12("15:00")).toBe("3:00\u00a0PM");
     expect(clock12("00:30")).toBe("12:30\u00a0AM");
     expect(deadlineChip("2026-12-18", null, now, today, NY)).toEqual({ label: "Due today", level: 1 });
-    expect(deadlineChip("2026-12-18", "09:00", now, today, NY)).toEqual({ label: "Due 9:00\u00a0AM · in 2 h", level: 1 });
+    expect(deadlineChip("2026-12-18", "09:00", now, today, NY)).toEqual({ label: "Due 9:00\u00a0AM, in 2 h", level: 1 });
     expect(deadlineChip("2026-12-18", "06:00", now, today, NY)).toEqual({ label: "Overdue 1 h", level: 2 });
     expect(deadlineChip("2026-12-16", null, now, today, NY)).toEqual({ label: "Overdue 2 days", level: 2 });
     expect(deadlineChip("2026-12-17", null, now, today, NY)).toEqual({ label: "Overdue 1 day", level: 2 });

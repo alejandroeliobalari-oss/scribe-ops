@@ -9,7 +9,7 @@ import { scribesForSite } from "../clients/wall";
 import { db, schema } from "../db/client";
 import type { Bindings } from "../env";
 
-import { shiftLabel } from "../activity/record";
+import { shiftSubject } from "../activity/record";
 import { notify } from "../notifications/notify";
 import { notifyOpenShift } from "../notifications/subscribers";
 import { fillHistory, loadGapRows, logCoverage } from "./board";
@@ -20,7 +20,7 @@ import { orgRowsForRun } from "../ops/org-batch";
 const { shifts, coverageLog } = schema;
 
 const label = async (env: Bindings, orgId: string, shiftId: string) =>
-  ((await shiftLabel(db(env.DB), orgId, shiftId)) ?? "a shift").replace(/ · [^·]+$/, "");
+  ((await shiftSubject(db(env.DB), orgId, shiftId)) ?? "a shift");
 
 /** Asks the Scribes on standby for the Shift's day to take it. Returns how many were asked. */
 export async function pingStandby(env: Bindings, orgId: string, shiftId: string, userId: string | null): Promise<number> {
@@ -90,7 +90,7 @@ export async function runEscalation(env: Bindings, now = Date.now()): Promise<{ 
             to: { managersOfShift: g.id },
             kind: "coverage_alert",
             title: `Still no scribe, starts in ${hoursLeft} h`,
-            body: `${g.providerName} · ${g.siteName}${tip?.cents ? `. Suggested bonus: ${formatIncentive(tip.cents)} (${tip.reason.toLowerCase()})` : ""}`,
+            body: `${g.providerName}, ${g.siteName}${tip?.cents ? `. Suggested bonus: ${formatIncentive(tip.cents)} (${tip.reason.toLowerCase()})` : ""}`,
             link: "/coverage",
             dedupeKey: `escalate:${g.id}:${openedAt}`,
           });

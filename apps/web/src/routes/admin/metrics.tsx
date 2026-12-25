@@ -32,12 +32,14 @@ import { cn } from "@/lib/utils";
 import { LeavingSoonCard } from "@/features/directory/departures";
 import { errorMessage, formatDateTime } from "@/features/directory/shared";
 import { useReports } from "@/features/reports/api";
-import { BarList, CHART_MAIN, CHART_MARK, ChartCard, InfoTip, Num, tooFewPoints } from "@/features/reports/chart-kit";
+import { BarList, CHART_MAIN, CHART_MARK, ChartCard, Num, tooFewPoints } from "@/features/reports/chart-kit";
+import { InfoTip } from "@/components/ui/info-tip";
 import { ForecastCard, UnfilledRiskCard } from "@/features/reports/forecast-card";
 import { PRESETS, RangeBar, previousRange, rangeDays, type Range } from "@/features/reports/range-bar";
 import { CallOutsCard, DivisionsCard, HeadcountCard, ProvidersCard, RoiCard, SpendCard } from "@/features/reports/reports-section";
 import { openSummary } from "@/features/reports/share-summary";
 import { CommitmentsCard, LeadTimeCard, UtilisationCard, WorkloadCard } from "@/features/client-reports/metrics-cards";
+import { urlParam, useSyncUrl } from "@/lib/url-state";
 
 export const AUTOMATION_LABELS: Record<AutomationKind, string> = {
   provider_notice: "Provider notices",
@@ -67,7 +69,11 @@ const useMetrics = (range: Range, enabled = true) =>
   });
 
 export function MetricsPage() {
-  const [range, setRange] = useState<Range>(PRESETS[0]!.range());
+  const [range, setRange] = useState<Range>(() => {
+    const [from, to] = [urlParam("from"), urlParam("to")];
+    return from && to ? { from, to } : PRESETS[0]!.range();
+  });
+  useSyncUrl({ from: range.from, to: range.to });
   const [tab, setTab] = usePageTab(TABS, "coverage");
   const metrics = useMetrics(range);
   const m = metrics.data;
@@ -87,7 +93,6 @@ export function MetricsPage() {
     <div className="space-y-4">
       <PageHeader
         title="Metrics"
-        description="See how well shifts are covered, how the team is doing, and how much admin time automation saves."
         actions={
           <Button variant="outline" disabled={!m} onClick={() => m && openSummary({ m, b, vs, range, reports: r })}>
             <Share2 /> Share a summary
@@ -104,7 +109,7 @@ export function MetricsPage() {
         value={tab}
         onValueChange={setTab}
         items={[
-          { value: "coverage", label: "Coverage", count: m?.shifts.open },
+          { value: "coverage", label: "Coverage" },
           { value: "divisions", label: "Divisions" },
           { value: "people", label: "People" },
           { value: "automation", label: "Automation" },
@@ -126,7 +131,6 @@ export function MetricsPage() {
                 label="Unfilled shifts"
                 info="Shifts in the range that are still open."
                 value={m ? m.shifts.open : null}
-                hint={m && (m.shifts.open ? "Show them" : "Every shift is covered")}
                 change={m && b ? countChange(m.shifts.open, b.shifts.open, true, vs) : undefined}
                 onClick={() => jump("coverage", "unfilled")}
               />
@@ -135,7 +139,6 @@ export function MetricsPage() {
                 info="Middle value of the time from a shift opening to a scribe taking it, over open shifts filled in this range. Half filled faster, half slower."
                 value={m ? hoursValue(m.timeToFill.medianHours).value : null}
                 unit={m ? hoursValue(m.timeToFill.medianHours).unit : undefined}
-                hint={m && (m.timeToFill.filled ? `Middle of ${m.timeToFill.filled} filled open shifts` : "No open shifts filled yet")}
                 change={m && b ? countChange(m.timeToFill.medianHours, b.timeToFill.medianHours, true, vs) : undefined}
               />
             </div>
@@ -276,7 +279,6 @@ function FillByWeek({ m }: { m: MetricsSummary | undefined }) {
     <ChartCard
       id="fill-by-week"
       title="Fill rate by week"
-      description={`Share of shifts with a scribe, weeks starting Monday.${tooFewPoints(weeks.length) ? "" : " The dashed line is your target."}`}
       info="For each week: shifts with a scribe assigned out of all shifts that week that weren't cancelled."
       chart={!tooFewPoints(weeks.length)}
       table={m && (() => ({ title: "Fill rate by week", columns: ["Week of", "Fill rate (%)", "Covered", "Shifts"], rows: weeks.map((w) => [formatDate(w.weekStart, "dayYear"), rate(w), w.assigned, w.total]) }))}
@@ -341,7 +343,7 @@ function WeekBars({ weeks, target, rate }: { weeks: MetricsSummary["weekly"]; ta
               <span className={cn("bg-popover pointer-events-none absolute bottom-full left-1/2 z-sticky mb-1 -translate-x-1/2 rounded-control border px-2 py-1 text-xs whitespace-nowrap shadow-raised", open ? "block" : "hidden group-hover:block group-focus-visible:block")}>
                 <span className="block font-medium">{v}%</span>
                 <span className="text-muted-foreground block">
-                  {formatDate(w.weekStart)} · {w.assigned} of {w.total}
+                  {formatDate(w.weekStart)}, {w.assigned} of {w.total}
                 </span>
               </span>
             </button>
@@ -368,7 +370,6 @@ function UnfilledCard({ m }: { m: MetricsSummary | undefined }) {
       id="unfilled"
       flush
       title="Unfilled shifts"
-      description="Open shifts in this range, soonest first."
       info="Shifts in the range with no scribe assigned. Cancelled shifts aren't counted."
       table={m && (() => ({ title: "Unfilled shifts", columns: ["When", "Site", "Provider"], rows: m.unfilled.map((s) => [formatDateTime(s.startsAt), s.site.name, s.provider.name]) }))}
     >
@@ -434,7 +435,6 @@ function AutomationCard({ m }: { m: MetricsSummary | undefined }) {
     <ChartCard
       flush
       title="What Roster did on its own"
-      description="Minutes saved per item are estimates."
       info="Each kind counts the times Roster sent or did it in this range, times the minutes the same task takes by hand."
       table={m && (() => ({ title: "Automation", columns: ["Kind", "Count", "Minutes each", "Minutes saved"], rows: rows.map(({ k, n }) => [AUTOMATION_LABELS[k], n, MINUTES_SAVED_PER_AUTOMATION[k], n * MINUTES_SAVED_PER_AUTOMATION[k]]) }))}
     >

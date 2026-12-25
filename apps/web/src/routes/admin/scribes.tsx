@@ -50,6 +50,7 @@ import { BulkBar } from "@/features/talent/bulk-bar";
 import { FloatBadge, useScribeCoverage } from "@/features/open-shifts/shift-tools";
 import { Peek } from "@/features/ease/peek-card";
 import { useWords } from "@/lib/words";
+import { useSyncUrl } from "@/lib/url-state";
 
 type Quick = "probation" | "training" | "noLda" | "noPhone" | "leaving60" | "inactive";
 interface Filters {
@@ -89,7 +90,8 @@ export function ScribesPage() {
 
   const [params] = useSearchParams();
   const [q, setQ] = useState("");
-  const [filters, setFilters] = useState<Filters>(() => ({ ...NO_FILTERS, division: params.get("division") ?? "all", site: params.get("site") ?? "" }));
+  const [filters, setFilters] = useState<Filters>(() => ({ ...NO_FILTERS, division: params.get("division") ?? "all", site: params.get("site") ?? "", quick: (params.get("quick")?.split(",") ?? []) as Quick[] }));
+  useSyncUrl({ division: filters.division === "all" ? undefined : filters.division, site: filters.site, quick: filters.quick.join(",") });
   const [draft, setDraft] = useState<Filters>(filters);
   const [editing, setEditing] = useState<string | null>(null);
   // DIR9: "Complete profile" links open the editor at the section that holds the missing field.
@@ -281,11 +283,6 @@ export function ScribesPage() {
     <div className="space-y-4">
       <PageHeader
         title={w.Workers}
-        description={
-          canAdd
-            ? `Find and edit ${w.workers}: contact details, last day available (LDA) and site training.`
-            : `Edit the ${w.workers} in your ${w.divisions}. For anyone else, make the edit and Roster sends it to their ${w.words.roles.chief_scribe}.`
-        }
         actions={
           <div className="flex flex-wrap gap-stack">
             <ExportColumnsButton
@@ -368,13 +365,14 @@ export function ScribesPage() {
               </NativeSelect>
             </Field>
           </FilterSheet>
-          {scribes.data && (
+          {scribes.data && rows.length < scribes.data.length && (
             <span className="text-muted-foreground ml-auto text-xs tabular-nums" aria-live="polite">
               {rows.length} of {scribes.data.length} scribes
             </span>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Quick filters">
+        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="contents" role="group" aria-label="Quick filters">
           {QUICK.map((f) => (
             <FilterChip key={f.key} on={filters.quick.includes(f.key)} onToggle={() => toggleQuick(f.key)}>
               {f.label}
@@ -389,6 +387,7 @@ export function ScribesPage() {
           onSave={(name) => (saved.save(name, filters), toast(`View “${name}” saved on this device.`))}
           onRemove={saved.remove}
         />
+        </div>
       </div>
 
       {ticked.size > 0 && <BulkBar ids={[...ticked]} divisions={divisions.data ?? []} onClear={() => setTicked(new Set())} />}
@@ -413,9 +412,7 @@ export function ScribesPage() {
                     }
                   />
                 ) : (
-                  <EmptyState icon={Users} title="No scribes yet" action={<SetupLink step="people" />}>
-                    Add your first scribe, or connect a Google Sheet that lists them.
-                  </EmptyState>
+                  <EmptyState icon={Users} title="No scribes yet" action={<SetupLink step="people" />} />
                 )
               }
               onRowClick={open}
@@ -436,7 +433,7 @@ export function ScribesPage() {
                     floats.has(s.id) && "Float",
                   ]
                     .filter(Boolean)
-                    .join(" · "),
+                    .join(", "),
               }}
               columns={columns}
             />

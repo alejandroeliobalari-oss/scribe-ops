@@ -97,14 +97,14 @@ function googleCalendarUrl(p: { startsAt: string; endsAt: string; providerName: 
  * The next shift, first on the schedule. `hero` is the big Clock in button: it goes inside this card
  * when it's for this shift, and in its own card above it otherwise.
  */
-export function PrepCardView({ hero, heroShiftId, shifts }: { hero?: ReactNode; heroShiftId?: string | null; shifts?: PortalShift[] }) {
+export function PrepCardView({ hero, heroShiftId, shifts, anchor, children }: { hero?: ReactNode; heroShiftId?: string | null; shifts?: PortalShift[]; /** Where the week strip jumps for this day. */ anchor?: string; /** This shift's actions. */ children?: ReactNode }) {
   const t = useT();
   const locale = useLocale();
   const q = usePrep();
   const [docError, setDocError] = useState(false);
   const p = q.data;
   const ownHero = hero && (!p || p.shiftId !== heroShiftId) ? (
-    <Card className="selected border-brand/40 py-0">
+    <Card className="py-0">
       <CardContent className="px-4 py-3">{hero}</CardContent>
     </Card>
   ) : null;
@@ -121,16 +121,16 @@ export function PrepCardView({ hero, heroShiftId, shifts }: { hero?: ReactNode; 
   return (
     <>
     {ownHero}
-    <Card className="selected border-brand/40 py-0" aria-labelledby="next-shift-title">
+    <Card id={anchor} className="scroll-mt-32 py-0" aria-labelledby="next-shift-title">
       <CardContent className="space-y-3 px-4 py-3">
         <div>
-          <h2 id="next-shift-title" className="text-brand text-xs font-semibold">
+          <h2 id="next-shift-title" className="text-title-card mb-1 font-semibold">
             {t("Next shift")}
           </h2>
           <div className="font-medium tabular-nums">{fmtShiftWhen(locale, p)}</div>
           <div className="text-sm">
             {p.providerName}
-            {p.specialty && <span className="text-muted-foreground"> · {p.specialty}</span>}
+            {p.specialty && <span className="text-muted-foreground">, {p.specialty}</span>}
           </div>
           <div className="text-muted-foreground text-xs">{p.siteName}</div>
           <div className="mt-1.5 flex flex-wrap gap-inner">
@@ -147,6 +147,7 @@ export function PrepCardView({ hero, heroShiftId, shifts }: { hero?: ReactNode; 
           )}
         </div>
         {!ownHero && hero}
+        {children}
         <div className="flex flex-wrap gap-stack">
           <Button size="sm" variant="outline" asChild>
             <a href={googleCalendarUrl(p)} target="_blank" rel="noreferrer">

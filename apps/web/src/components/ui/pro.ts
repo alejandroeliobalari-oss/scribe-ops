@@ -17,6 +17,8 @@ const strip = (c: string, drop: string[] = []) =>
   c.split(/\s+/).filter((t) => t && !OWN_FOCUS.test(t) && !drop.includes(t)).join(" ");
 // Roster's buttons wrap a long label at large text sizes instead of running off the screen (ACC1).
 const button = (c: string) => strip(c, ["whitespace-nowrap", "shrink-0"]);
+// Buttons are flat: no gradient, gloss or shadow.
+const flat = (c: string) => c.split(" ").filter((t) => !/(^|:)(shadow-\[|bg-\[linear-gradient|bg-linear-)/.test(t)).join(" ");
 
 export const text1 = pro.text1;
 export const text2 = pro.text2;
@@ -27,10 +29,10 @@ export const typeCaption = pro.typeCaption;
 export const typeHeadingXs = pro.typeHeadingXs;
 export const typeHeadingSm = pro.typeHeadingSm;
 
-export const primaryButton = button(pro.primaryButton);
-export const secondaryButton = button(pro.secondaryButton);
+export const primaryButton = `${flat(button(pro.primaryButton))} bg-primary`;
+export const secondaryButton = flat(button(pro.secondaryButton));
 export const ghostButton = button(pro.ghostButton);
-export const dangerButton = button(pro.dangerButton);
+export const dangerButton = flat(button(pro.dangerButton));
 export const linkButton = button(pro.linkButton);
 
 // Kit fields are bare <input>s next to an absolutely placed icon: no `relative`, or the field paints over it.

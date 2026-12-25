@@ -108,7 +108,7 @@ function Shell({ me }: { me: OwnerMe }) {
         </div>
         <nav aria-label="Main" className="flex-1 space-y-px px-2">
           {NAV.map((i) => (
-            <Link key={i.to} to={i.to} aria-current={active(i.to) ? "page" : undefined} className={cn(navItem, "gap-stack rounded-control px-2.5 lg:h-7 pointer-coarse:h-11", active(i.to) && "selected text-foreground dark:text-foreground font-medium")}>
+            <Link key={i.to} to={i.to} aria-current={active(i.to) ? "page" : undefined} className={cn(navItem, "gap-stack rounded-control px-2.5 lg:h-7 pointer-coarse:h-11", active(i.to) && "selected text-foreground dark:text-foreground")}>
               <i.icon className={cn("size-4 shrink-0", active(i.to) && "text-brand dark:text-brand")} aria-hidden />
               {i.label}
             </Link>

@@ -52,9 +52,7 @@ export function CallListDialog({ shiftId, title, onClose }: { shiftId: string; t
     <Dialog open onOpenChange={(o) => !o && onClose()} className="sm:max-w-xl" fullScreenOnPhone aria-labelledby="call-list-title">
       <DialogHeader>
         <DialogTitle id="call-list-title">Call list</DialogTitle>
-        <DialogDescription>
-          {q.data?.label ?? title}. Best match first. Tap to call or text, then tap what happened so the next person knows.
-        </DialogDescription>
+        <DialogDescription>{q.data?.label ?? title}</DialogDescription>
       </DialogHeader>
       <div className="space-y-2">
         {q.isPending && <Skeleton className="h-40" />}
@@ -65,7 +63,7 @@ export function CallListDialog({ shiftId, title, onClose }: { shiftId: string; t
           </p>
         )}
         {error && <p className="text-destructive text-sm">{error}</p>}
-        {q.data && shown.length === 0 && <p className="text-muted-foreground py-2 text-sm">Nobody is free for this shift without a conflict. Show everyone to call anyway.</p>}
+        {q.data && shown.length === 0 && <p className="text-muted-foreground py-2 text-sm">Nobody is free without a conflict.</p>}
         <ol className="space-y-2" aria-label="Scribes to call, best first">
           {shown.map((e) => (
             <CallRow
@@ -142,8 +140,8 @@ function CallRow({
             )}
           </div>
           <div className="text-muted-foreground text-xs">
-            {e.why ? `Not suggested: ${e.why}` : e.reasons.join(" · ") || "No history with this provider"}
-            {e.last && ` · ${e.last.byName.split(" ")[0]}, ${timeAgo(e.last.at)}`}
+            {e.why ? `Not suggested: ${e.why}` : e.reasons.join(", ") || "No history with this provider"}
+            {e.last && `, ${e.last.byName.split(" ")[0]}, ${timeAgo(e.last.at)}`}
           </div>
         </div>
         {tel ? (

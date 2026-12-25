@@ -104,7 +104,7 @@ export function Peek({ kind, id, name, children, className }: { kind: PeekKind; 
 
 function PeekBody({ kind, name, q, onNavigate }: { kind: PeekKind; name: string; q: ReturnType<typeof usePeek>; onNavigate: () => void }) {
   if (q.isPending) return <p className="text-muted-foreground" role="status">Loading {name}…</p>;
-  if (q.isError || !q.data) return <p className="text-muted-foreground">Not available. It may be outside the divisions or clients you look after.</p>;
+  if (q.isError || !q.data) return <p className="text-muted-foreground">Not available.</p>;
   const p = q.data;
   return (
     <div className="grid gap-inner">
@@ -128,7 +128,7 @@ function PeekBody({ kind, name, q, onNavigate }: { kind: PeekKind; name: string;
           <span className="text-muted-foreground">No shifts in the next 60 days.</span>
         )}
       </p>
-      {p.facts.length > 0 && <p className="text-muted-foreground text-xs">{p.facts.join(" · ")}</p>}
+      {p.facts.length > 0 && <p className="text-muted-foreground text-xs">{p.facts.join(", ")}</p>}
       <Link to={p.href} onClick={onNavigate} className="text-link text-sm font-medium underline-offset-4 hover:underline">
         Open {KIND_WORD[kind]}
       </Link>

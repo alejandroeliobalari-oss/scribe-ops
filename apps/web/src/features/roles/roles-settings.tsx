@@ -25,11 +25,10 @@ import {
 import { useConfirm } from "@/components/confirm";
 import { QueryError } from "@/components/empty-state";
 import { useToast } from "@/components/toast";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -58,10 +57,7 @@ export function RolesSettings() {
       <Card>
         <CardHeader className="grid-cols-[1fr_auto]">
           <div className="grid gap-inner">
-            <CardTitle>Manager roles</CardTitle>
-            <CardDescription>
-              The built-in roles start as Roster has always worked. Change them, or add roles of your own. Scribe, client and provider logins are fixed.
-            </CardDescription>
+            <CardTitle info="The built-in roles start as Roster has always worked. Change them, or add roles of your own. Scribe, client and provider logins are fixed.">Manager roles</CardTitle>
           </div>
           {page.canEdit && (
             <Button variant="outline" onClick={() => setEditing("new")}>
@@ -70,7 +66,7 @@ export function RolesSettings() {
           )}
         </CardHeader>
         <CardContent>
-          <ul className="divide-y rounded-control border">
+          <ul className="divide-y">
             {page.roles.map((r) => (
               <RoleRow key={r.id} role={r} canEdit={page.canEdit} onEdit={() => setEditing(r)} />
             ))}
@@ -90,15 +86,11 @@ function RoleRow({ role: r, canEdit, onEdit }: { role: RoleView; canEdit: boolea
       <div className="grid min-w-0 flex-1 basis-64 gap-0.5">
         <div className="flex flex-wrap items-center gap-stack">
           <span className="font-medium">{r.name}</span>
-          <Badge variant="secondary">{r.builtin ? "Built-in" : "Custom"}</Badge>
-          {r.changed && <Badge variant="outline">Changed</Badge>}
         </div>
         {r.description && <p className="text-muted-foreground text-sm">{r.description}</p>}
-        <p className="text-muted-foreground flex flex-wrap items-center gap-x-stack text-xs">
+        <p className="text-muted-foreground flex flex-wrap items-center gap-x-4 text-xs">
           <span>{r.reach === "all" ? "Every group" : "Assigned groups"}</span>
-          <span aria-hidden>·</span>
           <span>{plural(r.permissions.length, "permission", "permissions")} of {PERMISSIONS.length}</span>
-          <span aria-hidden>·</span>
           <span className="inline-flex items-center gap-1" title={names.join(", ")}>
             <Users className="size-3.5" aria-hidden />
             {names.length ? (names.length <= 3 ? names.join(", ") : `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`) : "Nobody yet"}
@@ -183,11 +175,6 @@ function RoleDialog({ page, role, onClose }: { page: RolesPage; role: RoleView |
       >
         <DialogHeader>
           <DialogTitle id="role-title">{role ? (editable ? `Edit ${role.name}` : role.name) : "Add a role"}</DialogTitle>
-          <DialogDescription>
-            {role?.builtin
-              ? "A built-in role. You can rename it and change what it can do; its reach stays the same."
-              : "A role of your own: name it after the job, pick how far it reaches and what it can do."}
-          </DialogDescription>
         </DialogHeader>
         <DialogBody className="grid gap-group">
           <div className="grid gap-stack sm:grid-cols-2">
@@ -256,13 +243,13 @@ function RoleDialog({ page, role, onClose }: { page: RolesPage; role: RoleView |
             {GROUPS.map((g) => (
               <fieldset key={g} className="grid gap-stack">
                 <legend className="mb-1 text-sm font-medium">{g}</legend>
-                <ul className="divide-y rounded-control border">
+                <ul className="divide-y">
                   {PERMISSIONS.filter((p) => PERMISSION_INFO[p].group === g).map((p) => {
                     const on = form.permissions.includes(p);
                     const lock = lockReason(p, form, role, page);
                     const id = `perm-${p}`;
                     return (
-                      <li key={p} className="flex items-start gap-stack px-3 py-2.5">
+                      <li key={p} className="flex items-start gap-stack py-2.5">
                         <Checkbox id={id} className="mt-0.5" checked={on} disabled={!!lock} onChange={(e) => toggle(p, e.target.checked)} aria-describedby={`${id}-help`} />
                         <label htmlFor={id} className={cn("grid min-w-0 flex-1 gap-0.5 text-sm", lock ? "cursor-default" : "cursor-pointer")}>
                           <span className="flex items-center gap-1 font-medium">

@@ -33,7 +33,6 @@ export function NewMessageDialog({ open, onOpenChange }: { open: boolean; onOpen
     <Dialog open={open} onOpenChange={onOpenChange} aria-labelledby={titleId}>
       <DialogHeader>
         <DialogTitle id={titleId}>{t("New message")}</DialogTitle>
-        <DialogDescription>{t("Send a direct message to a scribe or manager.")}</DialogDescription>
       </DialogHeader>
       <div className="relative">
         <Search className="text-muted-foreground pointer-events-none absolute top-2.5 left-2.5 size-4" aria-hidden />
@@ -110,15 +109,12 @@ export function ShareShiftDialog({
     <Dialog open={open} onOpenChange={onOpenChange} aria-labelledby={titleId}>
       <DialogHeader>
         <DialogTitle id={titleId}>{t("Share a shift")}</DialogTitle>
-        <DialogDescription>{t("Post a shift as a card anyone here can pick up in one tap.")}</DialogDescription>
       </DialogHeader>
       <div className="-mx-2 max-h-96 overflow-y-auto">
         {shifts.isPending && <Skeleton className="mx-2 h-10" />}
         {shifts.isError && <QueryError onRetry={() => shifts.refetch()} />}
         {shifts.data?.length === 0 && (
-          <EmptyState icon={CalendarPlus} title={t("No shifts to share")}>
-            {t("Open shifts in the next 60 days, and shifts you posted for pickup, show up here.")}
-          </EmptyState>
+          <EmptyState icon={CalendarPlus} title={t("No shifts to share")} />
         )}
         <ul>
           {shifts.data?.map((s) => (
@@ -131,8 +127,8 @@ export function ShareShiftDialog({
               >
                 <span className="text-sm font-medium tabular-nums">{fmtShiftWhen(locale, s)}</span>
                 <span className="text-muted-foreground text-xs">
-                  {s.providerName} · {s.siteName}
-                  {s.posted ? ` · ${t("Your posted shift")}` : ""}
+                  {s.providerName}, {s.siteName}
+                  {s.posted ? `, ${t("Your posted shift")}` : ""}
                 </span>
               </button>
             </li>
@@ -188,7 +184,6 @@ export function ChannelDialog({ open, onOpenChange, channel }: { open: boolean; 
       <form onSubmit={submit} className="grid gap-group">
         <DialogHeader>
           <DialogTitle id={titleId}>{channel ? t("Channel settings") : t("Add channel")}</DialogTitle>
-          <DialogDescription>{t("For a topic, like Tech support or Group events, so the home chats stay about shifts.")}</DialogDescription>
         </DialogHeader>
         <NoPatientInfo value={`${name} ${description}`} />
         <div className="grid gap-inner">
@@ -216,7 +211,6 @@ export function ChannelDialog({ open, onOpenChange, channel }: { open: boolean; 
         <div className="flex items-start justify-between gap-group">
           <div>
             <Label htmlFor="chat-ch-mo">{t("Only managers post")}</Label>
-            <p className="text-muted-foreground text-xs">{t("Scribes can read but not write. Good for event news.")}</p>
           </div>
           <Switch id="chat-ch-mo" checked={managersOnly} onCheckedChange={setManagersOnly} />
         </div>
