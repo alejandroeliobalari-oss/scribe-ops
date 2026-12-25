@@ -4,7 +4,7 @@
  */
 import { useState } from "react";
 import { Link } from "react-router";
-import { AlertTriangle, BadgeCheck, LogOut } from "lucide-react";
+import { UserPlus, AlertTriangle, BadgeCheck, LogOut } from "lucide-react";
 import {
   ONBOARDING_STAGES,
   ONBOARDING_STAGE_LABELS,
@@ -49,7 +49,7 @@ export function PeoplePage() {
   const dueCount = req.data?.due.filter((d) => d.state !== "missing").length ?? 0;
   return (
     <div className="space-y-4">
-      <PageHeader title="Onboarding and people" description="Move new scribes from offer to solo, and keep track of who is leaving, expiring badges and trainings, hiring, chart quality and coaching." />
+      <PageHeader title="Onboarding and people" />
       <PageTabs
         label="People sections"
         value={tab}
@@ -115,12 +115,9 @@ function Board() {
     );
   if (!q.data?.length)
     return (
-      <div className="space-y-3">
-        <p className="text-sm">
-          Nobody is onboarding. Open a scribe and set their onboarding stage under People to put them on this board.
-        </p>
-        <BoardColumns cards={[]} />
-      </div>
+      <Card>
+        <EmptyState icon={UserPlus} title="Nobody is onboarding" />
+      </Card>
     );
   return <BoardColumns cards={q.data} />;
 }
@@ -163,7 +160,6 @@ function BoardColumns({ cards }: { cards: OnboardingCard[] }) {
             {inStage.map((c) => (
               <BoardCard key={c.scribeId} c={c} />
             ))}
-            {!inStage.length && <p className="text-muted-foreground px-1 text-xs">Drag a card here</p>}
           </section>
         );
       })}
@@ -198,8 +194,8 @@ function BoardCard({ c }: { c: OnboardingCard }) {
         </div>
         <div className="text-muted-foreground text-xs">
           {c.startDate ? `Starts ${formatDay(c.startDate)}` : ""}
-          {c.soloFrom ? ` · Solo ${formatDay(c.soloFrom)}` : ""}
-          {!c.stalled && c.daysInStage != null ? ` · ${c.daysInStage} d in stage` : ""}
+          {c.soloFrom ? `, Solo ${formatDay(c.soloFrom)}` : ""}
+          {!c.stalled && c.daysInStage != null ? `, ${c.daysInStage} d in stage` : ""}
         </div>
         <NativeSelect
           aria-label={`Stage for ${c.name}`}
@@ -231,13 +227,9 @@ function RequirementsDue() {
   const due = q.data?.due ?? [];
   return (
     <div className="space-y-3">
-      <p className="text-sm">
-        Tracking {q.data?.types.map((t) => t.name).join(", ")}. Set dates on each scribe's profile, or approve the ones scribes add in Approvals; change the list in
-        Settings. Scribes are reminded before anything expires.
-      </p>
       {!due.length ? (
         <Card>
-          <EmptyState icon={BadgeCheck} title="No credentials due">Badges, trainings and documents show up here before they expire.</EmptyState>
+          <EmptyState icon={BadgeCheck} title="No credentials due" />
         </Card>
       ) : (
         <Card className="py-0">
@@ -284,9 +276,7 @@ function Offboarding() {
   if (!q.data?.length)
     return (
       <Card>
-        <EmptyState icon={LogOut} title="No departures">
-          A checklist starts here when a scribe's last day available is confirmed.
-        </EmptyState>
+        <EmptyState icon={LogOut} title="No departures" />
       </Card>
     );
   return (
@@ -311,7 +301,7 @@ function Offboarding() {
                   {i.doneAt && (
                     <span className="text-muted-foreground text-xs">
                       {formatDay(i.doneAt.slice(0, 10))}
-                      {i.doneByName ? ` · ${i.doneByName}` : ""}
+                      {i.doneByName ? `, ${i.doneByName}` : ""}
                     </span>
                   )}
                 </li>
@@ -358,10 +348,9 @@ function Retention() {
     );
   return (
     <div className="space-y-3">
-      <p className="text-sm">Hours dropping and more dropped shifts, time off or call-outs often come before a resignation. A check-in now can help.</p>
       {!q.data?.length ? (
         <Card>
-          <EmptyState icon={BadgeCheck} title="No scribes to check in with">Scribes whose hours drop or who drop more shifts show up here.</EmptyState>
+          <EmptyState icon={BadgeCheck} title="No scribes to check in with" />
         </Card>
       ) : (
         <div className="space-y-2">

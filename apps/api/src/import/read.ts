@@ -144,7 +144,7 @@ export function readShifts(rows: string[][], mapping: ImportMapping): ReadResult
     const row = i + 2;
     const provider = get(cells, "provider");
     const employee = get(cells, "employee");
-    const label = [provider, get(cells, "date"), get(cells, "start")].filter(Boolean).join(" · ") || `Row ${row}`;
+    const label = [provider, get(cells, "date"), get(cells, "start")].filter(Boolean).join(", ") || `Row ${row}`;
     if (!provider) return out.problems.push({ row, label, detail: "No provider" });
     const start = parseDateTime(get(cells, "start"));
     const end = parseDateTime(get(cells, "end"));

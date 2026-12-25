@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { InfoTip } from "@/components/ui/info-tip";
 import { cn } from "@/lib/utils";
 
 const at = (d: string) => new Date(`${d}T12:00:00Z`);
@@ -16,6 +17,7 @@ export function RangeCalendar({
   min,
   marked,
   onChange,
+  info,
 }: {
   start: string;
   end: string;
@@ -23,6 +25,8 @@ export function RangeCalendar({
   /** Days with one of my shifts. */
   marked: Set<string>;
   onChange: (range: { start: string; end: string }) => void;
+  /** The rules, in a tip beside the hint. */
+  info?: React.ReactNode;
 }) {
   const first = start || min;
   const [month, setMonth] = useState(() => ({ y: at(first).getUTCFullYear(), m: at(first).getUTCMonth() }));
@@ -85,9 +89,10 @@ export function RangeCalendar({
           );
         })}
       </div>
-      <p className="text-muted-foreground text-xs">
-        {hint} A dot marks a day you work. {start && <span className="sr-only">{`Picked ${start}${end ? ` to ${end}` : ""}.`}</span>}
-      </p>
+      <div className="text-muted-foreground flex items-center gap-1 text-xs">
+        {hint}
+        {info && <InfoTip>{info}</InfoTip>} {start && <span className="sr-only">{`Picked ${start}${end ? ` to ${end}` : ""}.`}</span>}
+      </div>
     </div>
   );
 }

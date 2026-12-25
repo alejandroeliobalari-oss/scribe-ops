@@ -15,13 +15,13 @@ test("set the on-call rota, repeat it, and name a backup @phone", async ({ page 
   await signIn(page, ADMIN);
   await page.goto("/coverage#on-call");
   await expect(page.getByRole("heading", { name: "On-call rota" })).toBeVisible();
-  // Per division: untick "same person for all".
-  const same = page.getByLabel(/Same person for all \d divisions/);
+  // Per division: untick "same person for every division".
+  const same = page.getByLabel(/Same person for every division/);
   if (await same.isChecked()) await same.uncheck();
   await page.getByLabel(`North, ${orgWeekday()}`).selectOption({ label: "Demo Chief Scribe" });
   await expect(page.getByText(`Demo Chief Scribe is on call ${orgWeekday()}.`)).toBeVisible();
   await page.getByRole("button", { name: "Repeat this week" }).click();
-  const repeat = page.getByRole("dialog", { name: "Repeat this week" });
+  const repeat = page.getByRole("dialog", { name: /^Repeat the week of/ });
   await repeat.getByRole("button", { name: "Repeat" }).click();
   await expect(page.getByText(/Copied to the next 4 weeks\.|Nothing to copy/)).toBeVisible();
 
@@ -98,7 +98,7 @@ test("a scribe confirms their coming shifts @phone", async ({ page }) => {
   await expect(card).toBeVisible();
   await expectAccessible(page);
   await shot(page, "portal-confirm");
-  await card.getByRole("button", { name: /^Confirm all \d+$/ }).click();
+  await card.getByRole("button", { name: /^Confirm (shift|all \d+)$/ }).click();
   await expect(page.getByText(/Confirmed \d+ shifts?\. Thanks!/)).toBeVisible();
   await expect(card).toHaveCount(0);
   await expect(page.getByText("Confirmed", { exact: true }).first()).toBeVisible();

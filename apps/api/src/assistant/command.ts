@@ -81,7 +81,7 @@ const JSON_SCHEMA = {
 
 export function buildCommandPrompt(ctx: CommandContext, text: string): { system: string; user: string } {
   const scribes = ctx.scribes.map((s) => `- ${s.id}: ${s.name}`).join("\n") || "(none)";
-  const shifts = ctx.shifts.map((s) => `- ${s.id}: ${s.label} · ${s.scribeName ?? "OPEN"}`).join("\n") || "(none)";
+  const shifts = ctx.shifts.map((s) => `- ${s.id}: ${s.label}, ${s.scribeName ?? "OPEN"}`).join("\n") || "(none)";
   const system = `You turn a scheduling manager's instruction into proposed shift changes, as JSON. A person reviews every change before it happens.
 Kinds:
 - reassign: give the listed shifts to another scribe. Set shiftIds and toScribeId.
@@ -94,7 +94,7 @@ Rules:
 - confidence: 0-100.
 Scribes:
 ${scribes}
-Upcoming shifts (id: day, time · site · provider · current scribe):
+Upcoming shifts (id: day, time, site, provider, current scribe):
 ${shifts}`;
   return { system, user: text };
 }

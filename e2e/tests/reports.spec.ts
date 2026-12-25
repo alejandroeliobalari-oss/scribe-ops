@@ -11,7 +11,7 @@ test("Metrics shows reports and the forecast; Settings previews the Monday brief
   await page.getByRole("tab", { name: "Divisions" }).click();
   await expect(page.getByRole("heading", { name: /^Divisions side by side/ })).toBeVisible();
   await page.getByRole("tab", { name: "Automation" }).click();
-  await expect(page.getByText("Hours saved versus Humanity").first()).toBeVisible();
+  await expect(page.getByText("Hours saved").first()).toBeVisible();
   await page.waitForLoadState("networkidle");
   await expectAccessible(page);
 

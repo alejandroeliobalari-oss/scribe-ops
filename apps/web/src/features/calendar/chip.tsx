@@ -174,16 +174,15 @@ export function ShiftChip({ shift, actions, compact, row }: { shift: ShiftView; 
         onBlur={hover.close}
         onKeyDown={(e) => e.key === "Escape" && hover.close()}
         className={cn(
-          "@container bg-card hover:border-foreground/25 relative w-full min-w-0 rounded-control border border-l-[3px] text-left text-xs transition-[colors,opacity] select-none [-webkit-touch-callout:none]",
+          "@container bg-card hover:border-foreground/25 relative w-full min-w-0 rounded-control border text-left text-xs transition-[colors,opacity] select-none [-webkit-touch-callout:none]",
           dense ? "px-1.5 py-0.5" : "px-2 py-1",
           !cancelled && !actions.selecting && "cursor-grab active:cursor-grabbing",
-          "border-l-status-assigned-foreground/70",
-          open && "border-status-open-foreground/40 border-l-status-open-foreground bg-status-open",
-          cancelled && "bg-muted/60 border-l-muted-foreground/40 border-dashed text-muted-foreground",
+          open && "border-status-open-foreground/40 bg-status-open",
+          cancelled && "bg-muted/60 border-dashed text-muted-foreground",
           shift.draft && !cancelled && cn(DRAFT_HATCH, "border-dashed border-status-draft-foreground/60"),
-          posted && "border-info/50 border-l-info bg-info/5",
+          posted && "border-info/50 bg-info/5",
           // Dimmed with muted colors, not opacity: half-faded text fails contrast (axe, WCAG 1.4.3).
-          ended && !isSelected && !highlighted && "bg-muted/60 border-l-muted-foreground/40 text-muted-foreground [&_*]:text-muted-foreground",
+          ended && !isSelected && !highlighted && "bg-muted/60 text-muted-foreground [&_*]:text-muted-foreground",
           isSelected && "selected border-brand",
           highlighted && !isSelected && "ring-warning ring-2 ring-offset-1 ring-offset-background z-sticky",
           picked && "ring-brand ring-2 ring-offset-1 ring-offset-background z-sticky",
@@ -196,11 +195,8 @@ export function ShiftChip({ shift, actions, compact, row }: { shift: ShiftView; 
         )}
         {dense ? (
           <span className={cn("flex min-w-0 items-center gap-inner tabular-nums", cancelled && "line-through")}>
-            <span className="font-medium whitespace-nowrap">{shortRange(shift)}</span>
+            <span className="shrink-[2] truncate font-medium">{shortRange(shift)}</span>
             <span className="truncate">{compact === "site" ? siteCode(shift.siteName) : lastName(shift.providerName)}</span>
-            <span className="text-muted-foreground" aria-hidden>
-              ·
-            </span>
             <span className={cn("truncate", open && "text-status-open-foreground font-medium")}>{who}</span>
             {shift.draft && !cancelled && <span className="text-status-draft-foreground ml-auto shrink-0 font-semibold">D</span>}
           </span>
@@ -208,7 +204,7 @@ export function ShiftChip({ shift, actions, compact, row }: { shift: ShiftView; 
           <>
             {/* Critique R7: in a narrow column the provider drops under the time instead of being cut to "P.". */}
             <span className={cn("flex min-w-0 flex-wrap items-center gap-x-inner font-medium tabular-nums", cancelled && "line-through")}>
-              <span className="whitespace-nowrap">{shortRange(shift)}</span>
+              <span className="min-w-0 @min-[9rem]:whitespace-nowrap">{shortRange(shift)}</span>
               {compact !== "site" && <span className="min-w-0 truncate font-normal">{both(lastName(shift.providerName), shift.providerName)}</span>}
               {perkIcons}
             </span>
@@ -229,7 +225,7 @@ export function ShiftChip({ shift, actions, compact, row }: { shift: ShiftView; 
       </button>
       <div ref={hover.card} id={`${shift.id}-card`} role="tooltip" popover="manual" className="bg-popover text-popover-foreground shadow-raised inset-auto m-0 w-64 rounded-md border p-3 text-xs">
         <p className="font-semibold tabular-nums">
-          {formatRange(shift)} · {shift.siteName}
+          {formatRange(shift)}, {shift.siteName}
         </p>
         <p className="mt-1">
           {shift.providerName}
@@ -237,7 +233,7 @@ export function ShiftChip({ shift, actions, compact, row }: { shift: ShiftView; 
         </p>
         <p className="mt-0.5">
           {open ? "Open, no scribe yet" : cancelled ? "Cancelled" : shift.scribeName}
-          {!open && !cancelled && extra?.scribePhone ? <span className="text-muted-foreground tabular-nums"> · {extra.scribePhone}</span> : null}
+          {!open && !cancelled && extra?.scribePhone ? <span className="text-muted-foreground tabular-nums">, {extra.scribePhone}</span> : null}
         </p>
         {shift.notes && <p className="text-muted-foreground mt-1.5 line-clamp-3 border-t pt-1.5">{shift.notes}</p>}
         {shift.draft && <p className="text-status-draft-foreground mt-1.5 font-medium">Draft: scribes don't see it yet</p>}

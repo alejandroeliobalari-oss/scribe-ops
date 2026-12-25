@@ -6,7 +6,7 @@
  */
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { Bell, ChevronRight, Download, Keyboard, LayoutGrid, LogOut, Mail, Map as MapIcon, MessageSquareWarning, Monitor, Moon, Sun, UserRound } from "lucide-react";
+import { Bell, ChevronRight, Download, Keyboard, LayoutGrid, LogOut, Map as MapIcon, MessageSquareWarning, Monitor, Moon, Sun, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -26,6 +26,7 @@ import { RecentRecords } from "@/features/ease/records";
 import { SwitchUserList } from "@/features/admin-tools/user-type-switcher";
 import { openShell } from "./shell-events";
 import { updateNavPrefs, useNavPrefs, type StartPageChoice } from "./nav-prefs";
+import { GoogleMark } from "@/components/ui/brand-marks";
 
 export const initials = (name: string) =>
   name
@@ -121,7 +122,7 @@ export function AccountMenu({ open, onOpenChange }: { open: boolean; onOpenChang
             </DialogTitle>
             <DialogDescription className="break-words">
               {me.roleName ?? words.role(me.role)}
-              {me.company ? ` at ${me.company.name}` : ""} · {me.email}
+              {me.company ? ` at ${me.company.name}` : ""}, {me.email}
             </DialogDescription>
           </div>
         </div>
@@ -189,7 +190,7 @@ export function AccountMenu({ open, onOpenChange }: { open: boolean; onOpenChang
             onClick={() => onOpenChange(false)}
             className="hover:bg-accent flex min-h-10 w-full items-center gap-stack rounded-control px-2 text-sm pointer-coarse:min-h-touch"
           >
-            <Mail className="text-muted-foreground size-4 shrink-0" aria-hidden />
+            <GoogleMark />
             <span className="flex-1">{google.data?.google ? "Reconnect Google" : "Connect Google for email and calendar"}</span>
             <span className="bg-warning size-2 rounded-pill" aria-hidden />
             <ChevronRight className="text-muted-foreground size-4" aria-hidden />

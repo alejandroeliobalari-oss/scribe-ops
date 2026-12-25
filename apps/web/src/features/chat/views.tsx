@@ -55,9 +55,7 @@ export function ThreadsView({ back }: { back: boolean }) {
       {q.isPending && <Loading />}
       {q.isError && <QueryError message={t("Couldn't load threads.")} onRetry={() => q.refetch()} />}
       {q.data?.threads.length === 0 && (
-        <EmptyState icon={MessagesSquare} title={t("No threads yet")} className="py-16">
-          {t("Threads you start, reply in or are mentioned in show up here.")}
-        </EmptyState>
+        <EmptyState icon={MessagesSquare} title={t("No threads yet")} className="py-16" />
       )}
       <ul className="divide-y">
         {q.data?.threads.map((x) => (
@@ -91,7 +89,7 @@ function ThreadRow({ x }: { x: ChatThreadView }) {
           </span>
         </span>
         {x.latest.length > 0 && (
-          <span className="border-border mt-2 ml-3 block space-y-1 border-l-2 pl-3">
+          <span className="mt-2 ml-3 block space-y-1">
             {x.latest.map((r) => (
               <span key={r.id} className="block truncate text-xs">
                 <span className="font-semibold">{r.authorName}</span> <span className="text-muted-foreground">{words(r.body, !!r.removedBy)}</span>
@@ -101,7 +99,7 @@ function ThreadRow({ x }: { x: ChatThreadView }) {
         )}
         <span className="text-link mt-1.5 block text-xs font-semibold">
           {x.root.replyCount === 1 ? t("1 reply") : t("{n} replies", { n: x.root.replyCount })}
-          {x.root.lastReplyAt && <span className="text-muted-foreground font-normal"> · {t("Last reply {time}", { time: timeOf(locale, x.root.lastReplyAt) })}</span>}
+          {x.root.lastReplyAt && <span className="text-muted-foreground font-normal">, {t("Last reply {time}", { time: timeOf(locale, x.root.lastReplyAt) })}</span>}
         </span>
       </Link>
     </li>
@@ -116,9 +114,7 @@ export function MentionsView({ back }: { back: boolean }) {
       {q.isPending && <Loading />}
       {q.isError && <QueryError message={t("Couldn't load mentions.")} onRetry={() => q.refetch()} />}
       {q.data?.length === 0 && (
-        <EmptyState icon={AtSign} title={t("No mentions yet")} className="py-16">
-          {t("When someone @mentions you in chat, it shows up here.")}
-        </EmptyState>
+        <EmptyState icon={AtSign} title={t("No mentions yet")} className="py-16" />
       )}
       <ul className="divide-y">
         {q.data?.map((x) => (

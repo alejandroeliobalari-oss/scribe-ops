@@ -13,7 +13,7 @@ import { and, desc, eq, gte, isNull } from "drizzle-orm";
 import { isYes, SMS_OFFER_HOURS, smsReplyText } from "@scribe-ops/shared";
 import { db, newId, nowIso, schema } from "../db/client";
 import type { Bindings } from "../env";
-import { shiftLabel } from "../activity/record";
+import { shiftSubject } from "../activity/record";
 import { inActiveCompany } from "../company/active";
 import { offerFrom, smsFromNumber } from "../company/numbers";
 import { getMessagingSettings } from "../notifications/settings";
@@ -58,7 +58,7 @@ export async function handleReply(
     .orderBy(desc(o.sentAt))
     .get();
   if (!offer) return { outcome: "no_offer", reply: smsReplyText("no_offer", null), orgId: null };
-  const label = ((await shiftLabel(d, offer.orgId, offer.shiftId)) ?? "").replace(/ · [^·]+$/, "") || null;
+  const label = ((await shiftSubject(d, offer.orgId, offer.shiftId)) ?? "") || null;
   const res = await takeShift(env, { orgId: offer.orgId, userId: offer.userId, name: offer.name, exec }, offer.scribeId, offer.shiftId);
   let outcome: Parameters<typeof smsReplyText>[0];
   let reason: string | undefined;

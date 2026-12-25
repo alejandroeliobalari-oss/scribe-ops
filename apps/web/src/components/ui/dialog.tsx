@@ -2,6 +2,7 @@ import * as React from "react";
 import { XIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { dangerButton, dialogDescription, dialogShell, dialogTitle, ghostButton, secondaryButton, typeLabel } from "./pro";
+import { InfoTip } from "@/components/ui/info-tip";
 
 /**
  * Dialog with the shadcn/ui look, built on the native <dialog> element
@@ -181,10 +182,10 @@ function Dialog({ open, onOpenChange, dirty, fullScreenOnPhone, className, child
       className={cn(
         // React Bits Pro App UI dialog (docs/adr/0054): white body, grey footer band, hairline edge.
         dialogShell,
-        "group/dialog overflow-y-auto z-dialog w-full max-w-full overscroll-contain p-0",
+        "overflow-y-auto z-dialog w-full max-w-full overscroll-contain p-0",
         "bg-white dark:bg-neutral-900",
         fullScreenOnPhone
-          ? "m-0 h-dvh max-h-dvh rounded-none sm:m-auto sm:h-auto sm:max-h-[85svh] sm:max-w-lg sm:rounded-lg"
+          ? "m-0 h-dvh max-h-dvh rounded-none sm:m-auto sm:h-fit sm:max-h-[85svh] sm:max-w-lg sm:rounded-lg"
           : "rounded-sheet mx-auto mt-auto mb-0 max-h-[92svh] rounded-b-none sm:m-auto sm:max-h-[85svh] sm:max-w-lg sm:rounded-lg",
         "backdrop:bg-neutral-900/25 dark:backdrop:bg-neutral-950/60 open:animate-in open:fade-in-0 open:slide-in-from-bottom-4 sm:open:slide-in-from-bottom-0 sm:open:zoom-in-95",
         "data-[state=closed]:pointer-events-none data-[state=closed]:fixed data-[state=closed]:inset-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-bottom-4 sm:data-[state=closed]:slide-out-to-bottom-0 sm:data-[state=closed]:zoom-out-95 data-[state=closed]:backdrop:opacity-0",
@@ -252,8 +253,6 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return <div data-slot="dialog-header" className={cn("bg-white dark:bg-neutral-900 sticky top-5 z-[9] -mx-5 -mt-3 -mb-2 flex flex-col gap-1.5 px-5 pr-12 pb-2 text-left sm:top-4 sm:-mx-6 sm:-mt-2 sm:px-6 sm:pr-12", className)} {...props} />;
 }
 
-const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
-
 /** The action row. Pinned to the bottom of the dialog while the fields scroll (CMP2). */
 function DialogFooter({ className, children, ...props }: React.ComponentProps<"div">) {
   return (
@@ -266,16 +265,21 @@ function DialogFooter({ className, children, ...props }: React.ComponentProps<"d
       )}
       {...props}
     >
-      {/* FRM19: the save shortcut, for mouse and keyboard users only. */}
-      <span aria-hidden className="text-muted-foreground hidden text-xs pointer-fine:sm:mr-auto pointer-fine:sm:group-has-[input,textarea,select]/dialog:inline">
-        {isMac ? "⌘" : "Ctrl"} Enter to save
-      </span>
       {children}
     </div>
   );
 }
-function DialogTitle({ className, ...props }: React.ComponentProps<"h2">) {
-  return <h2 data-slot="dialog-title" className={cn(dialogTitle, className)} {...props} />;
+
+/** `info` is a tip beside the title, for help people can act without. */
+function DialogTitle({ className, info, ...props }: React.ComponentProps<"h2"> & { info?: React.ReactNode }) {
+  const title = <h2 data-slot="dialog-title" className={cn(dialogTitle, className)} {...props} />;
+  if (!info) return title;
+  return (
+    <div className="flex items-center gap-1">
+      {title}
+      <InfoTip>{info}</InfoTip>
+    </div>
+  );
 }
 function DialogDescription({ className, ...props }: React.ComponentProps<"p">) {
   return <p data-slot="dialog-description" className={cn(dialogDescription, className)} {...props} />;

@@ -4,13 +4,12 @@
  * edit-in-place cells (PPL5) and saved views kept on this device (PPL8).
  */
 import * as React from "react";
-import { Bookmark, Check, MessageSquare, Pencil, Phone, Plus, X } from "lucide-react";
+import { Check, MessageSquare, Pencil, Phone, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Menu, MenuItem } from "@/components/ui/menu";
-import { Tag } from "@/components/ui/status-badge";
 import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
@@ -40,13 +39,11 @@ export function SiteChips({ names, max = 2, empty = "None" }: { names: string[];
   const shown = names.slice(0, max);
   const rest = names.slice(max);
   return (
-    <span className="flex flex-wrap gap-1">
-      {shown.map((n) => (
-        <Tag key={n}>{n}</Tag>
-      ))}
+    <span className="text-xs">
+      {shown.join(", ")}{rest.length > 0 && ", "}
       {rest.length > 0 && (
         <Tooltip content={rest.join(", ")}>
-          <span tabIndex={0} className="text-muted-foreground inline-flex rounded-md border px-1.5 py-0.5 text-xs" aria-label={`and ${rest.join(", ")}`}>
+          <span tabIndex={0} className="text-muted-foreground" aria-label={`and ${rest.join(", ")}`}>
             +{rest.length}
           </span>
         </Tooltip>
@@ -246,8 +243,7 @@ export function SavedViewsBar<F>({
   const same = (a: F, b: F) => JSON.stringify(a) === JSON.stringify(b);
   const mine = views.filter((v) => !v.builtIn);
   return (
-    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Saved views">
-      <Bookmark className="text-muted-foreground size-4" aria-hidden />
+    <div className="contents" role="group" aria-label="Saved views">
       {views.map((v) => (
         <FilterChip key={v.id} on={same(v.filters, current)} onToggle={() => onApply(v.filters)}>
           {v.name}
@@ -284,7 +280,6 @@ export function SavedViewsBar<F>({
             <div className="grid gap-inner">
               <Label htmlFor="view-name">Name</Label>
               <Input id="view-name" autoFocus maxLength={40} placeholder="e.g. Leaving soon in North" value={name} onChange={(e) => setName(e.target.value)} />
-              <p className="text-muted-foreground text-xs">Saved on this device.</p>
             </div>
           </DialogBody>
           <DialogFooter>

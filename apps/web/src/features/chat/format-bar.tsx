@@ -11,7 +11,7 @@ import { useId, useState } from "react";
 import { Bold, Code, Italic, Link2, List, ListOrdered, Strikethrough } from "lucide-react";
 import type { ChatMark } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -112,7 +112,6 @@ export function LinkDialog({
       >
         <DialogHeader>
           <DialogTitle id={titleId}>{t("Add link")}</DialogTitle>
-          <DialogDescription>{t("Only web links (https) work in chat.")}</DialogDescription>
         </DialogHeader>
         <div className="grid gap-inner">
           <Label htmlFor="chat-link-words">{t("Text")}</Label>

@@ -143,7 +143,7 @@ export async function computeAnswer(d: DB, v: Viewer, plan: AskPlan, vocab: AskV
   const shiftRow = (r: { id: string; startsAt: string; provider: string; site: string; tz: string | null; scribe: string | null }, title: string): TodayRow => ({
     id: r.id,
     title,
-    detail: `${shiftWhen(r.startsAt, r.tz ?? zone)} · ${r.site}`,
+    detail: `${shiftWhen(r.startsAt, r.tz ?? zone)}, ${r.site}`,
     link: `/?view=day&date=${dateIn(new Date(r.startsAt), zone)}&shift=${r.id}`,
   });
 
@@ -163,7 +163,7 @@ export async function computeAnswer(d: DB, v: Viewer, plan: AskPlan, vocab: AskV
         : rows.length
           ? `${plural(people.size, "scribe")} working ${plural(rows.length, "shift")} ${when}${where ? ` ${where}` : ""}.`
           : `Nobody is scheduled ${when}${where ? ` ${where}` : ""}.`;
-      return { total: rows.length, rows: rows.map((r) => shiftRow(r, scribe ? r.provider : `${r.scribe} · ${r.provider}`)), facts };
+      return { total: rows.length, rows: rows.map((r) => shiftRow(r, scribe ? r.provider : `${r.scribe}, ${r.provider}`)), facts };
     }
     case "call_outs": {
       const co = schema.callOuts;
@@ -180,7 +180,7 @@ export async function computeAnswer(d: DB, v: Viewer, plan: AskPlan, vocab: AskV
       const who = scribe ?? `${plural(new Set(rows.map((r) => r.scribe)).size, "scribe")}`;
       return {
         total: rows.length,
-        rows: rows.map((r) => ({ id: r.id, title: r.scribe, detail: `${r.date} · ${r.provider} · ${r.site}`, link: "/coverage" })),
+        rows: rows.map((r) => ({ id: r.id, title: r.scribe, detail: `${r.date}, ${r.provider}, ${r.site}`, link: "/coverage" })),
         facts: rows.length ? `${plural(rows.length, "call-out")} ${when}${where ? ` ${where}` : ""}, by ${who}.` : `No call-outs ${when}${where ? ` ${where}` : ""}${scribe ? ` by ${scribe}` : ""}.`,
       };
     }
@@ -195,7 +195,7 @@ export async function computeAnswer(d: DB, v: Viewer, plan: AskPlan, vocab: AskV
         .limit(300);
       return {
         total: rows.length,
-        rows: rows.map((r) => ({ id: r.id, title: r.scribe, detail: `${r.start === r.end ? r.start : `${r.start} to ${r.end}`}${r.startTime ? " (part of the day)" : ""}${r.status === "approved" ? "" : r.status === "pending_leave" ? " · leave pending" : " · finding coverage"}`, link: "/time-off" })),
+        rows: rows.map((r) => ({ id: r.id, title: r.scribe, detail: `${r.start === r.end ? r.start : `${r.start} to ${r.end}`}${r.startTime ? " (part of the day)" : ""}${r.status === "approved" ? "" : r.status === "pending_leave" ? ", leave pending" : ", finding coverage"}`, link: "/time-off" })),
         facts: rows.length ? `${plural(new Set(rows.map((r) => r.scribe)).size, "scribe")} off ${when}.` : `${scribe ?? "Nobody"} ${scribe ? "isn't" : "is"} off ${when}.`,
       };
     }
@@ -215,7 +215,7 @@ export async function computeAnswer(d: DB, v: Viewer, plan: AskPlan, vocab: AskV
       });
       return {
         total: mine.length,
-        rows: mine.map((m) => ({ id: m.shiftId, title: m.scribeName, detail: `${byId.get(m.shiftId)!.provider} · started ${shiftWhen(m.startsAt, zone)}`, link: `/?shift=${m.shiftId}` })),
+        rows: mine.map((m) => ({ id: m.shiftId, title: m.scribeName, detail: `${byId.get(m.shiftId)!.provider}, started ${shiftWhen(m.startsAt, zone)}`, link: `/?shift=${m.shiftId}` })),
         facts: mine.length ? `${plural(mine.length, "scribe")} hasn't clocked in to a shift that started.` : "Everyone whose shift has started has clocked in.",
       };
     }
@@ -233,7 +233,7 @@ export async function computeAnswer(d: DB, v: Viewer, plan: AskPlan, vocab: AskV
         .limit(300);
       return {
         total: rows.length,
-        rows: rows.map((r) => ({ id: r.id, title: r.scribe, detail: `${r.minutes ? `${r.minutes} min late · ` : ""}${shiftWhen(r.startsAt, r.tz ?? zone)} · ${r.provider}`, link: "/attendance" })),
+        rows: rows.map((r) => ({ id: r.id, title: r.scribe, detail: `${r.minutes ? `${r.minutes} min late, ` : ""}${shiftWhen(r.startsAt, r.tz ?? zone)}, ${r.provider}`, link: "/attendance" })),
         facts: rows.length ? `${plural(rows.length, "late arrival")} ${when}${where ? ` ${where}` : ""}${scribe ? ` for ${scribe}` : ""}.` : `No late arrivals ${when}${where ? ` ${where}` : ""}${scribe ? ` for ${scribe}` : ""}.`,
       };
     }
@@ -345,7 +345,7 @@ export async function ask(d: DB, ai: AiRunner | undefined, v: Viewer, question: 
   const nameOf = (list: { id: string; name: string }[], id: string | null) => (id ? list.find((x) => x.id === id)?.name : undefined);
   const heading = [ASK_INTENT_LABELS[plan.intent], plan.intent === "not_clocked_in" || plan.intent === "approvals" ? null : ASK_RANGE_LABELS[plan.range], nameOf(vocab.scribes, plan.scribeId), nameOf(vocab.providers, plan.providerId), nameOf(vocab.sites, plan.siteId)]
     .filter(Boolean)
-    .join(" · ");
+    .join(", ");
   return { question, plan, heading, answer, facts: computed.facts, rows: computed.rows.slice(0, SHOW), more: Math.max(0, computed.rows.length - SHOW), byAi };
 }
 

@@ -5,7 +5,7 @@ import { Tooltip } from "@/components/ui/tooltip";
  * FIR4: a Roster word with its glossary definition on hover, focus or tap-and-hold, dotted
  * underline so people know it explains itself. The definitions load on first use.
  *
- *   <Term>LDA</Term> · <Term name="Fair First Claim">fair first claim</Term>
+ *   <Term>LDA</Term>, <Term name="Fair First Claim">fair first claim</Term>
  */
 let cache: ((t: string) => string | undefined) | null = null;
 

@@ -59,7 +59,6 @@ export function ProviderSchedulePage({ token }: { token: string }) {
             <CardTitle className="text-lg">
               <h1>{q.data.providerName}: your scribes</h1>
             </CardTitle>
-            <CardDescription>Today and the next two weeks, from {q.data.orgName}. This page updates when the schedule changes.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <Today shifts={q.data.shifts} />
@@ -116,7 +115,7 @@ function Today({ shifts }: { shifts: PublicProviderSchedule["shifts"] }) {
                     {s.scribeName ? `Your scribe today: ${s.scribeName}, ${tf.format(new Date(s.startsAt))}` : `Being arranged for ${tf.format(new Date(s.startsAt))}`}
                   </p>
                   <p className="text-muted-foreground text-xs">
-                    {tf.format(new Date(s.startsAt))} – {tf.format(new Date(s.endsAt))} · {s.siteName}
+                    {tf.format(new Date(s.startsAt))} – {tf.format(new Date(s.endsAt))}, {s.siteName}
                   </p>
                 </div>
               </li>
@@ -151,7 +150,7 @@ function RateScribes({ token }: { token: string }) {
         <CardTitle className="text-lg">
           <h2>How did your scribes do this week?</h2>
         </CardTitle>
-        <CardDescription>One tap each. Only the scribe team sees it.</CardDescription>
+        <CardDescription>Only the scribe team sees it.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
         {q.data.map((s) => {
@@ -160,7 +159,7 @@ function RateScribes({ token }: { token: string }) {
           return (
             <fieldset key={s.ref} className="space-y-2">
               <legend className="text-sm font-medium">
-                {s.firstName} <span className="text-muted-foreground font-normal">· {s.shifts} shift{s.shifts === 1 ? "" : "s"}</span>
+                {s.firstName} <span className="text-muted-foreground font-normal">{s.shifts} shift{s.shifts === 1 ? "" : "s"}</span>
               </legend>
               <div className="flex items-center gap-inner">
                 {[1, 2, 3, 4, 5].map((n) => (

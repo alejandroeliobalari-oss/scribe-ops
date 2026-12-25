@@ -28,7 +28,7 @@ import {
 import { QueryError } from "@/components/empty-state";
 import { useToast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { OptionTiles } from "@/components/ui/option-tiles";
 import { itemTitle, rowsRuled } from "@/components/ui/pro";
 import { Progress } from "@/components/ui/progress";
@@ -96,9 +96,6 @@ export function SetupCard() {
               <CheckCircle2 className="text-success size-5 shrink-0" aria-hidden /> Your company is set up
             </h2>
           </CardTitle>
-          <CardDescription>
-            Next, add your {words.provider.many} and put your first shift on the calendar.
-          </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-inner">
           <Button loading={finish.isPending} onClick={() => close(() => navigate("/"))}>
@@ -127,7 +124,6 @@ export function SetupCard() {
             Skip the rest
           </Button>
         </div>
-        <CardDescription>Do these in any order. Your progress is saved, so you can stop and come back.</CardDescription>
         <Progress value={v.done} max={v.total} label={setupProgressText(v)} className="mt-2" />
       </CardHeader>
       <CardContent className="px-0 pb-0">
@@ -191,7 +187,7 @@ function StepBody({ id, state }: { id: SetupStepId; state: SetupStepState }) {
   );
   return (
     <>
-      <p className="text-muted-foreground max-w-[70ch] text-sm">{info.blurb(words)}</p>
+      <p className="text-muted-foreground text-sm">{info.blurb(words)}</p>
       {!can && <p className="text-sm">Your role can't do this step. Ask a manager who can, or skip it for now.</p>}
       {asks && id === "who" && <WhoQuestion>{skip}</WhoQuestion>}
       {asks && id === "kit" && <KitQuestion>{skip}</KitQuestion>}

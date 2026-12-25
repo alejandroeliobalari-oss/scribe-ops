@@ -44,7 +44,7 @@ export function PersonalLinks({ activeId }: { activeId?: string }) {
   const row = (to: string, active: boolean, Icon: typeof Bookmark, label: string, count: number, unread?: string) => (
     <NavLink
       to={to}
-      className={cn("selectable hover:bg-accent/60 flex items-center gap-stack px-4 py-2 text-sm focus-visible:bg-accent", active && "bg-accent font-medium", unread && "font-semibold")}
+      className={cn("selectable hover:bg-accent/60 flex items-center gap-stack px-4 py-2 text-sm focus-visible:bg-accent", active && "bg-accent", unread && "font-semibold")}
       aria-current={active ? "page" : undefined}
       data-selected={active || undefined}
     >
@@ -126,9 +126,7 @@ function SavedList() {
   if (saved.isError) return <QueryError message={t("Couldn't load saved messages.")} onRetry={() => saved.refetch()} />;
   if (!saved.data.length) {
     return (
-      <EmptyState icon={Bookmark} title={t("Nothing saved yet")} className="py-16">
-        {t("Hover over a message and pick Save for later, or tap ⋯ on a phone. Only you see what you save.")}
-      </EmptyState>
+      <EmptyState icon={Bookmark} title={t("Nothing saved yet")} className="py-16" />
     );
   }
   return (
@@ -204,9 +202,7 @@ function DraftList() {
   if (channels.isPending) return <Loading />;
   if (!list.length) {
     return (
-      <EmptyState icon={SquarePen} title={t("No drafts")} className="py-16">
-        {t("Start writing in any chat and it waits here until you send it, on your phone and computer.")}
-      </EmptyState>
+      <EmptyState icon={SquarePen} title={t("No drafts")} className="py-16" />
     );
   }
   return (
@@ -247,9 +243,7 @@ function SentList() {
   const items = sent.data.pages.flatMap((p) => p.items);
   if (!items.length) {
     return (
-      <EmptyState icon={SendHorizontal} title={t("Nothing sent yet")} className="py-16">
-        {t("Messages you send show up here, newest first.")}
-      </EmptyState>
+      <EmptyState icon={SendHorizontal} title={t("Nothing sent yet")} className="py-16" />
     );
   }
   return (

@@ -29,7 +29,7 @@ function Block({ title, rows, empty }: { title: string; rows: { id: string; titl
           {rows.slice(0, 8).map((r) => (
             <li key={r.id}>
               <span className="font-medium">{r.title}</span>
-              {r.detail && <span className="text-muted-foreground"> · {r.detail}</span>}
+              {r.detail && <span className="text-muted-foreground">, {r.detail}</span>}
             </li>
           ))}
           {rows.length > 8 && <li className="text-muted-foreground">And {rows.length - 8} more</li>}
@@ -60,7 +60,7 @@ export function WallDisplay({ today: t, sentence, zoneNote, onExit }: { today: T
       <header className="flex flex-wrap items-start justify-between gap-group">
         <div>
           <p className="text-muted-foreground text-xl">
-            {t?.dateLabel ?? ""} · <span className="tabular-nums">{time}</span>
+            {t?.dateLabel ?? ""}, <span className="tabular-nums">{time}</span>
           </p>
           <h1 className="font-title text-4xl font-semibold text-balance">{sentence ?? "Loading…"}</h1>
           {zoneNote && <p className="text-muted-foreground mt-1 text-base">{zoneNote}</p>}

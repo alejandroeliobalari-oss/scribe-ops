@@ -8,7 +8,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
-import { CheckCircle2, ChevronDown, Clock, LogIn, LogOut, MapPin, Undo2 } from "lucide-react";
+import { CheckCircle2, Clock, LogIn, LogOut, MapPin, Undo2 } from "lucide-react";
 import type { ClockInput, PortalClockShift } from "@scribe-ops/shared";
 import { useToast } from "@/components/toast";
 import { Badge } from "@/components/ui/badge";
@@ -114,7 +114,7 @@ export function ClockHero({ s }: { s: PortalClockShift }) {
             ? "This is earlier than usual, so your Chief Scribe will see it flagged as early."
             : s.siteHasLocation
               ? "Your location is checked once when you tap."
-              : `${s.siteName} · until ${time(s.endsAt)}`}
+              : `${s.siteName}, until ${time(s.endsAt)}`}
       </p>
       {confirm && <ClockedIn s={s} at={confirm} onClose={() => setConfirm(null)} />}
     </div>
@@ -141,7 +141,7 @@ function ClockedIn({ s, at, onClose }: { s: PortalClockShift; at: { time: string
           Clocked in at {fmtTime(locale, at.time, s.timezone)}
         </DialogTitle>
         <DialogDescription>
-          {s.siteName} · {s.providerName}
+          {s.siteName}, {s.providerName}
         </DialogDescription>
       </DialogHeader>
       {at.note && <p className="text-center text-sm">{at.note}</p>}
@@ -238,13 +238,13 @@ function ShiftClock({ s }: { s: PortalClockShift }) {
     <div className="flex flex-wrap items-center justify-between gap-stack">
       <div className="min-w-0 text-sm">
         <div className="font-medium tabular-nums">
-          {time(s.startsAt)} – {time(s.endsAt)} · {s.providerName}
+          {time(s.startsAt)} – {time(s.endsAt)}, {s.providerName}
         </div>
         <div className="text-muted-foreground text-xs">
           {s.siteName}
-          {s.timeCodeName ? ` · ${s.timeCodeName}` : ""}
-          {s.clockInAt ? ` · ${t("In at {time}", { time: time(s.clockInAt) })}` : ""}
-          {s.clockOutAt ? ` · ${t("Out at {time}", { time: time(s.clockOutAt) })}` : ""}
+          {s.timeCodeName ? `, ${s.timeCodeName}` : ""}
+          {s.clockInAt ? `, ${t("In at {time}", { time: time(s.clockInAt) })}` : ""}
+          {s.clockOutAt ? `, ${t("Out at {time}", { time: time(s.clockOutAt) })}` : ""}
         </div>
         {s.earlyFlag && (
           <div className="text-warning-foreground text-xs">{t("This is earlier than usual, so your Chief Scribe will see it flagged as early.")}</div>

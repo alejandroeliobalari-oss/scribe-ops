@@ -50,7 +50,7 @@ import { emitLive } from "../live/hub";
 import { newToken } from "../auth/session";
 import { dateIn} from "../assistant/util";
 import { setActivity } from "../activity/middleware";
-import { shiftLabel } from "../activity/record";
+import { shiftSubject } from "../activity/record";
 import { getScheduleSettings } from "../shifts/warnings";
 import { leaveSteps, previewTimeOff } from "../time-off/service";
 import { portalDirectory, portalOnFile } from "../scribe-profiles/service";
@@ -416,7 +416,7 @@ export const portalExtraRoutes = new Hono<AppEnv>()
       .limit(30);
     const out: KudosView[] = [];
     for (const r of rows) {
-      const label = r.shiftId ? ((await shiftLabel(d, c.var.user.orgId, r.shiftId)) ?? "").replace(/ · [^·]+$/, "") || null : null;
+      const label = r.shiftId ? ((await shiftSubject(d, c.var.user.orgId, r.shiftId)) ?? "") || null : null;
       out.push({ id: r.id, fromName: r.fromName, message: r.message, shiftLabel: label, createdAt: r.createdAt, peer: !!r.fromScribeId });
     }
     return c.json(out);

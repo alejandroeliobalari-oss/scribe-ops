@@ -16,7 +16,7 @@ import { liveKey } from "@/lib/live";
 import { NoPatientInfo } from "@/components/no-patient-info";
 import { useToast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -55,7 +55,6 @@ export function AttendancePolicyCard() {
     <Card>
       <CardHeader>
         <CardTitle>Early clock-ins, clock-outs and points</CardTitle>
-        <CardDescription>The early window is "Can clock in early by" above. Attendance points are optional and only managers see them.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="space-y-1">
@@ -67,7 +66,6 @@ export function AttendancePolicyCard() {
               </option>
             ))}
           </NativeSelect>
-          <p className="text-muted-foreground text-xs">Flagged clock-ins show as Early on Attendance. Hours still count from the clock-in, so check them before payroll.</p>
         </div>
         <Num id="pol-nudge" label="Ask a scribe still clocked in after the shift ends" value={p.clockOutNudgeMinutes} onChange={(n) => set({ clockOutNudgeMinutes: n })} suffix="minutes after" />
         <div className="space-y-3 rounded-card border p-3">
@@ -84,7 +82,7 @@ export function AttendancePolicyCard() {
               <Num id="pol-alert" label="Tell senior managers at" value={p.pointsAlertAt} onChange={(n) => set({ pointsAlertAt: n })} suffix="points (0 = never)" step={0.5} />
             </div>
           )}
-          <p className="text-muted-foreground text-xs">Excused absences don't count. Set a kind to 0 points to leave it out.</p>
+          <p className="text-muted-foreground text-xs">Set a kind to 0 points to leave it out.</p>
         </div>
         <Button onClick={() => save.mutate(p, { onSuccess: () => toast("Attendance rules saved."), onError: (e) => toast(errText(e)) })} loading={save.isPending}>
           Save
@@ -109,10 +107,7 @@ export function PayHolidaysCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Pay holidays</CardTitle>
-        <CardDescription>
-          Hours worked on these days are flagged as holiday hours on the timesheet and its export. Scribes are also reminded to ask early for time off around them.
-        </CardDescription>
+        <CardTitle info="Hours worked on these days are flagged as holiday hours on the timesheet and its export. Scribes are also reminded to ask early for time off around them.">Pay holidays</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex flex-wrap items-center gap-stack">
@@ -133,11 +128,11 @@ export function PayHolidaysCard() {
           </Button>
         </div>
         {list.length ? (
-          <ul className="divide-y rounded-card border">
+          <ul className="divide-y">
             {list.map((h) => (
-              <li key={h.id} className="flex items-center justify-between gap-stack px-3 py-row text-sm">
+              <li key={h.id} className="flex items-center justify-between gap-stack py-row text-sm">
                 <span>
-                  <span className="tabular-nums">{formatDay(h.date)}</span> · {h.name}
+                  <span className="tabular-nums">{formatDay(h.date)}</span>, {h.name}
                 </span>
                 <Button size="icon" variant="ghost" aria-label={`Remove ${h.name}`} onClick={() => remove.mutate(h.id, { onError: (e) => toast(errText(e)) })}>
                   <Trash2 />
@@ -186,10 +181,7 @@ export function TimeOffPlanningCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Reminders and leaves of absence</CardTitle>
-        <CardDescription>
-          Before each pay holiday and blackout date, scribes are reminded while asking still counts as Advance notice. Requests of 30 days or more are leaves: scribes see the Workday steps below.
-        </CardDescription>
+        <CardTitle info="Before each pay holiday and blackout date, scribes are reminded while asking still counts as Advance notice. Requests of 30 days or more are leaves: scribes see the Workday steps below.">Reminders and leaves of absence</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <Num id="plan-days" label="Remind scribes this long before the Advance deadline" value={p.advanceReminderDays} onChange={(n) => setP({ ...p, advanceReminderDays: n })} suffix="days (0 = off)" />
@@ -238,11 +230,7 @@ export function TimeCardRemindersCard() {
   return (
     <Card id="time-card-reminders" className="scroll-mt-6">
       <CardHeader>
-        <CardTitle>Time card reminders</CardTitle>
-        <CardDescription>
-          Scribes who worked this pay period get a notification to send any corrections before 11:59 pm on its last day. The pay period itself is set in
-          Settings, under Time off rules.
-        </CardDescription>
+        <CardTitle info="Scribes who worked this pay period get a notification to send any corrections before 11:59 pm on its last day. The pay period itself is set in Settings, under Time off rules.">Time card reminders</CardTitle>
       </CardHeader>
       <CardContent>
         <form

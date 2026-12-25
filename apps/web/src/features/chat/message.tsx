@@ -174,18 +174,18 @@ export function Message({
             >
               <MessageSquareReply className="size-3.5" aria-hidden />
               {m.replyCount === 1 ? t("1 reply") : t("{n} replies", { n: m.replyCount })}
-              {m.lastReplyAt && <span className="text-muted-foreground font-normal">· {t("Last reply {time}", { time: timeOf(locale, m.lastReplyAt) })}</span>}
+              {m.lastReplyAt && <span className="text-muted-foreground font-normal">{t("Last reply {time}", { time: timeOf(locale, m.lastReplyAt) })}</span>}
             </button>
           )}
           <p className={cn("text-muted-foreground mt-0.5 flex items-center gap-inner px-1 text-xs", mine && "justify-end")}>
             {m.saved && (
               <>
-                <BookmarkCheck className="text-link size-3" aria-hidden /> <span>{t("Saved")}</span> ·
+                <BookmarkCheck className="text-link size-3" aria-hidden /> <span>{t("Saved")}</span>,
               </>
             )}
             {m.pinnedAt && (
               <>
-                <Pin className="size-3" aria-hidden /> <span>{t("Pinned")}</span> ·
+                <Pin className="size-3" aria-hidden /> <span>{t("Pinned")}</span>,
               </>
             )}
             {pending ? (
@@ -201,7 +201,7 @@ export function Message({
             ) : (
               <>
                 <time dateTime={m.createdAt}>{timeOf(locale, m.createdAt)}</time>
-                {m.editedAt && !removed && <span title={t("Edited {time}", { time: timeOf(locale, m.editedAt) })}>· {t("edited")}</span>}
+                {m.editedAt && !removed && <span title={t("Edited {time}", { time: timeOf(locale, m.editedAt) })}>{t("edited")}</span>}
               </>
             )}
           </p>

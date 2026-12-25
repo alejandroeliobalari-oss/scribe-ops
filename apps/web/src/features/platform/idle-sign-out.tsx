@@ -75,7 +75,7 @@ export function IdleSignOut() {
       <DialogHeader>
         <DialogTitle id="idle-title">Still there?</DialogTitle>
         <DialogDescription>
-          For privacy on shared computers, Roster signs you out in{" "}
+          Roster signs you out in{" "}
           <span className="font-medium tabular-nums">
             {left !== null ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : ""}
           </span>

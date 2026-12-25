@@ -7,7 +7,6 @@
  * pay period closes and how many came in last period (FLO3).
  */
 import { useState } from "react";
-import { Link } from "react-router";
 import { AlarmClock, Check, Clock, X } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -17,7 +16,6 @@ import {
   type PayPeriodCutoff,
   type TimeCardCorrectionView,
   type TimeCardSettings, dateFormat } from "@scribe-ops/shared";
-import { addDays } from "@scribe-ops/shared";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { NoPatientInfo } from "@/components/no-patient-info";
 import { PageHeader } from "@/components/placeholder-page";
@@ -31,7 +29,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { formatDay } from "@/features/calendar/lib";
 import { get, post } from "@/lib/api";
-import { useCan } from "@/lib/auth";
 import { liveKey } from "@/lib/live";
 import { patientInfoMessage } from "@/lib/patient-info";
 
@@ -47,22 +44,11 @@ export function TimeCardsPage() {
   const waiting = useQuery({ queryKey: liveKey("time_card", "list", "pending"), queryFn: () => get<TimeCardCorrectionView[]>("/api/time-cards?status=pending") });
   const settings = useQuery({ queryKey: liveKey("time_card", "settings"), queryFn: () => get<TimeCardSettings & { period: PayPeriodCutoff }>("/api/time-cards/settings") });
   const period = settings.data?.period;
-  const canSettings = useCan("settings");
   return (
     <div className="space-y-4">
       <PageHeader
         title="Time card corrections"
-        description={
-          <>
-            Approve or deny the clock-in and clock-out fixes scribes send from the portal.
-            {period && (
-              <>
-                {" "}
-                This pay period ({day(period.start)} to {day(period.end)}) closes {day(period.end)} at 11:59 PM.
-              </>
-            )}
-          </>
-        }
+        detail={period && `This pay period closes ${day(period.end)} at 11:59 PM.`}
       />
       <ToggleGroup variant="pills" aria-label="Show">
         {(
@@ -81,14 +67,12 @@ export function TimeCardsPage() {
       {q.isPending ? (
         <Skeleton className="h-40" />
       ) : q.isError ? (
-        <Card className="max-w-row py-0">
+        <Card className="py-0">
           <QueryError message="Couldn't load time card corrections." onRetry={() => q.refetch()} />
         </Card>
       ) : !q.data.length ? (
         <Card>
-          <EmptyState icon={Clock} title={filter === "pending" ? "No corrections waiting" : "No corrections yet"}>
-            {filter === "pending" && period ? <LastPeriod period={period} /> : "Scribes are reminded before each pay period closes."}
-          </EmptyState>
+          <EmptyState icon={Clock} title={filter === "pending" ? "No corrections waiting" : "No corrections yet"} />
         </Card>
       ) : (
         <div className="space-y-2">
@@ -97,32 +81,11 @@ export function TimeCardsPage() {
           ))}
         </div>
       )}
-      {canSettings && (
-        <p className="text-muted-foreground text-sm">
-          When scribes are reminded is set in{" "}
-          <Link to="/settings?page=time-off#time-card-reminders" className="text-link underline underline-offset-2">
-            Settings, Time card reminders
-          </Link>
-          .
-        </p>
-      )}
     </div>
   );
 }
 
 /** FLO3: "This pay period closes Dec 20 at 11:59 PM. 4 corrections came in last period." */
-function LastPeriod({ period }: { period: PayPeriodCutoff }) {
-  const all = useQuery({ queryKey: liveKey("time_card", "list", "all"), queryFn: () => get<TimeCardCorrectionView[]>("/api/time-cards?status=all") });
-  const lastEnd = addDays(period.start, -1);
-  const last = (all.data ?? []).filter((c) => c.periodEnd === lastEnd).length;
-  return (
-    <>
-      This pay period closes {day(period.end)} at 11:59 PM. Scribes are reminded before then.
-      {all.data && ` ${last === 0 ? "No corrections" : last === 1 ? "1 correction" : `${last} corrections`} came in last period.`}
-    </>
-  );
-}
-
 function CorrectionRow({ c }: { c: TimeCardCorrectionView }) {
   const qc = useQueryClient();
   const toast = useToast();
@@ -136,12 +99,12 @@ function CorrectionRow({ c }: { c: TimeCardCorrectionView }) {
   });
   const scheduled = c.scheduledStart === c.clockIn && c.scheduledEnd === c.clockOut;
   return (
-    <Card className="max-w-row py-0">
+    <Card className="py-0">
       <CardContent className="space-y-2 px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-stack">
           <div className="min-w-0">
             <span className="font-medium">{c.scribeName}</span>
-            <span className="text-muted-foreground"> · {day(c.workDate)} · {c.providerName ?? "Provider"}{c.siteName ? `, ${c.siteName}` : ""}</span>
+            <span className="text-muted-foreground">, {day(c.workDate)}, {c.providerName ?? "Provider"}{c.siteName ? `, ${c.siteName}` : ""}</span>
           </div>
           <div className="flex gap-inner">
             {c.late && (

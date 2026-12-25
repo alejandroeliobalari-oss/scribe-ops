@@ -8,7 +8,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ClipboardCheck, Eye, EyeOff, Heart } from "lucide-react";
+import { ClipboardCheck, Eye, EyeOff } from "lucide-react";
 import {
   CHECK_OUT_ISSUES,
   CHECK_OUT_ISSUE_LABEL,
@@ -24,7 +24,7 @@ import { EmptyState, QueryError } from "@/components/empty-state";
 import { useToast } from "@/components/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DateField } from "@/components/ui/date-field";
 import { Field } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -36,6 +36,7 @@ import { ChartCard } from "@/features/reports/chart-kit";
 import { shiftDays } from "@/features/reports/range-bar";
 import { get, post } from "@/lib/api";
 import { liveKey } from "@/lib/live";
+import { urlParam, useSyncUrl } from "@/lib/url-state";
 
 const base = "/api/scribe-insights";
 
@@ -52,9 +53,8 @@ export function MoreHoursCard() {
       <SectionHeader
         id="more-hours-title"
         title="Scribes who want more hours"
-        description="They asked in the portal. Smart assign lists them first, with a Wants more hours badge."
       />
-      <Card className="max-w-row py-0">
+      <Card className="py-0">
         <CardContent className="divide-y px-0">
           {q.data.map((s) => (
             <div key={s.scribeId} className="flex flex-wrap items-center justify-between gap-stack px-4 py-2.5">
@@ -79,7 +79,8 @@ export function MoreHoursCard() {
 // SCR3 Check-out issues report
 
 export function CheckOutIssues() {
-  const [range, setRange] = useState({ from: shiftDays(todayLocal(), -29), to: todayLocal() });
+  const [range, setRange] = useState(() => ({ from: urlParam("from") ?? shiftDays(todayLocal(), -29), to: urlParam("to") ?? todayLocal() }));
+  useSyncUrl(range);
   const q = useQuery({
     queryKey: liveKey("shift", "check-out-issues", range.from, range.to),
     enabled: !!range.from && !!range.to && range.from <= range.to,
@@ -108,16 +109,13 @@ export function CheckOutIssues() {
         <Field label="To">
           <DateField value={range.to} min={range.from} onValueChange={(to: string) => setRange((x) => ({ ...x, to }))} />
         </Field>
-        <p className="text-muted-foreground max-w-prose text-sm">After each shift the portal asks scribes how it went. Problems they flag go to the shift's chief and show here.</p>
       </div>
       {q.isError ? (
         <QueryError onRetry={() => void q.refetch()} />
       ) : !r ? (
         <Skeleton className="h-40 w-full" />
       ) : r.total === 0 ? (
-        <EmptyState icon={ClipboardCheck} title="No check-outs in this range">
-          When scribes answer "How did your shift go?" in the portal, the answers are counted here.
-        </EmptyState>
+        <EmptyState icon={ClipboardCheck} title="No check-outs in this range" />
       ) : (
         <>
           <div className="grid grid-cols-2 gap-stack sm:grid-cols-3 lg:grid-cols-6">
@@ -128,7 +126,7 @@ export function CheckOutIssues() {
             ))}
           </div>
           {r.rows.length > 0 && (
-            <ChartCard title="Every problem flagged" description="Newest shift first." table={listTable} flush>
+            <ChartCard title="Every problem flagged" table={listTable} flush>
               <Table scrollLabel="Check-out problems">
                 <TableHeader>
                   <TableRow>
@@ -189,9 +187,8 @@ export function ShoutOutsSection({ scribeId }: { scribeId: string }) {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-inner">
-          <Heart className="size-4" aria-hidden /> Thank-yous
+          Thank-yous
         </CardTitle>
-        <CardDescription>From managers and colleagues. Hide one that shouldn't be there; the scribe stops seeing it.</CardDescription>
       </CardHeader>
       <CardContent>
         {q.isPending ? (
@@ -208,9 +205,9 @@ export function ShoutOutsSection({ scribeId }: { scribeId: string }) {
                   <p className="[overflow-wrap:anywhere]">“{k.message}”</p>
                   <p className="text-muted-foreground text-xs">
                     {k.fromName}
-                    {k.peer ? " (colleague)" : ""} · {formatDate(k.createdAt.slice(0, 10))}
-                    {k.shiftLabel && ` · ${k.shiftLabel}`}
-                    {k.hidden && " · Hidden"}
+                    {k.peer ? " (colleague)" : ""}, {formatDate(k.createdAt.slice(0, 10))}
+                    {k.shiftLabel && `, ${k.shiftLabel}`}
+                    {k.hidden && ", Hidden"}
                   </p>
                 </div>
                 <Button

@@ -47,16 +47,12 @@ export function TableImport() {
     <div className="space-y-4">
       <Card>
         <CardHeader>
-          <CardTitle>Import scribes and shifts</CardTitle>
-          <CardDescription>
-            From a CSV file, an Excel workbook or a Google Sheet. Import scribes first, then shifts. A scribe list can bring credential dates too (badges,
-            trainings, screenings). You see everything that would change before anything does, and details already in Roster are never overwritten.
-          </CardDescription>
+          <CardTitle info="From a CSV file, an Excel workbook or a Google Sheet. Import scribes first, then shifts. A scribe list can bring credential dates too (badges, trainings, screenings). You see everything that would change before anything does, and details already in Roster are never overwritten.">Import scribes and shifts</CardTitle>
         </CardHeader>
         <CardContent>
           <ToggleGroup aria-label="What to import">
-            <ToggleGroupItem pressed={kind === "employees"} onClick={() => setKind("employees")}>1. Scribes</ToggleGroupItem>
-            <ToggleGroupItem pressed={kind === "shifts"} onClick={() => setKind("shifts")}>2. Shifts</ToggleGroupItem>
+            <ToggleGroupItem pressed={kind === "employees"} onClick={() => setKind("employees")}>Scribes</ToggleGroupItem>
+            <ToggleGroupItem pressed={kind === "shifts"} onClick={() => setKind("shifts")}>Shifts</ToggleGroupItem>
           </ToggleGroup>
         </CardContent>
       </Card>
@@ -143,7 +139,7 @@ function ImportFlow({ kind }: { kind: ImportKind }) {
             <CardTitle className="text-base">Match the columns</CardTitle>
             <CardDescription>
               {csv.table.name}
-              {csv.table.tab && csv.table.tabs.length > 1 ? ` · ${csv.table.tab}` : ""} · {Math.max(0, csv.table.rows.length - 1)} rows.{" "}
+              {csv.table.tab && csv.table.tabs.length > 1 ? `, ${csv.table.tab}` : ""}, {Math.max(0, csv.table.rows.length - 1)} rows.{" "}
               <button type="button" className="text-link underline-offset-4 hover:underline" onClick={() => (csv.reset(), setPlan(null))}>
                 Choose another file
               </button>
@@ -236,7 +232,6 @@ function PlanView({ plan, children }: { plan: ImportPlan; children: React.ReactN
           <div className="text-sm">
             {plan.newSites.length > 0 && <p><span className="font-medium">New sites:</span> {plan.newSites.join(", ")}</p>}
             {plan.newProviders.length > 0 && <p><span className="font-medium">New providers:</span> {plan.newProviders.join(", ")}</p>}
-            <p className="text-muted-foreground mt-1">If a name here is really someone Roster already has, rename them in Roster to match, then preview again.</p>
           </div>
         )}
         <div className="flex items-center gap-stack">

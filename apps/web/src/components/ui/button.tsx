@@ -15,7 +15,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         // A disabled primary button turns grey so it reads as unavailable, not as a lighter blue (round 2 LOO3).
-        default: cn(primaryButton, "[&:disabled:not([aria-busy=true])]:bg-none [&:disabled:not([aria-busy=true])]:bg-muted [&:disabled:not([aria-busy=true])]:text-muted-foreground [&:disabled:not([aria-busy=true])]:opacity-100"),
+        default: cn(primaryButton, "[&:disabled:not([aria-busy=true])]:bg-muted [&:disabled:not([aria-busy=true])]:text-muted-foreground [&:disabled:not([aria-busy=true])]:opacity-100"),
         destructive: dangerButton,
         outline: secondaryButton,
         secondary: cn(ghostButton, "bg-neutral-900/5 dark:bg-neutral-100/5"),

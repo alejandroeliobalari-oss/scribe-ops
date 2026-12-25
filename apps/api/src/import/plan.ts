@@ -187,7 +187,7 @@ export async function planImport(d: DB, orgId: string, raw: RawInput, today: str
         row: r.row,
         action: "create",
         label: r.name,
-        detail: [r.email, where.length ? `trained at ${where.join(", ")}` : null, unknownSites.length ? `unknown sites left out: ${unknownSites.join(", ")}` : null, ...credNote(creds)].filter(Boolean).join(" · "),
+        detail: [r.email, where.length ? `trained at ${where.join(", ")}` : null, unknownSites.length ? `unknown sites left out: ${unknownSites.join(", ")}` : null, ...credNote(creds)].filter(Boolean).join(", "),
       });
     }
     return { plan: finish("employees", input.dryRun, rows, newSites, []), writes };
@@ -219,7 +219,7 @@ export async function planImport(d: DB, orgId: string, raw: RawInput, today: str
   const now = nowIso();
 
   for (const r of read.rows) {
-    const label = [r.provider, r.site, `${r.date} ${r.start}-${r.end}`, r.employee ?? "Open"].filter(Boolean).join(" · ");
+    const label = [r.provider, r.site, `${r.date} ${r.start}-${r.end}`, r.employee ?? "Open"].filter(Boolean).join(", ");
     if (r.date < from) {
       rows.push({ row: r.row, action: "skip", label, detail: `Before ${from}` });
       continue;

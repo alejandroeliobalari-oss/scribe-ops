@@ -45,7 +45,7 @@ test("reply in a thread, react, edit, and find it in Threads @phone", async ({ p
   await page.getByLabel("Edit message").fill(`${question} 7 am start`);
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(conversation(page).getByText(`${question} 7 am start`)).toBeVisible();
-  await expect(conversation(page).getByText("· edited").last()).toBeVisible();
+  await expect(conversation(page).getByText("edited").last()).toBeVisible();
 
   // The scribe reacts and answers in a thread.
   await switchTo(page, SCRIBE);

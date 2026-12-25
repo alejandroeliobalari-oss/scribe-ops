@@ -5,11 +5,12 @@
  *   <ExportButton table={() => ({ title, columns, rows })} />  what the page shows
  */
 import { useId, useState } from "react";
-import { Download, ExternalLink, FileSpreadsheet } from "lucide-react";
+import { Download, ExternalLink } from "lucide-react";
 import { EXPORT_DATASET_LABELS, type ExportDataset, type ExportParams, type ExportTable } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { datasetToSheets, downloadDataset, downloadTable, exportErrorMessage, tableToSheets } from "@/lib/export";
+import { GoogleSheetsMark } from "@/components/ui/brand-marks";
 
 type Source = { dataset: ExportDataset; params?: ExportParams; table?: never } | { table: () => ExportTable; dataset?: never; params?: never };
 type Props = { label?: string; size?: "sm" | "default" } & Source;
@@ -67,7 +68,6 @@ export function useExportDialog(props: Source) {
       <Dialog open={open} onOpenChange={setOpen} aria-labelledby={titleId}>
         <DialogHeader>
           <DialogTitle id={titleId}>Export {title.toLowerCase()}</DialogTitle>
-          <DialogDescription>Save a CSV for Excel, or open it as a new Google Sheet in your connected Google account.</DialogDescription>
         </DialogHeader>
         {error && <p role="alert" className="text-destructive text-sm">{error}</p>}
         {sheetUrl && (
@@ -80,7 +80,7 @@ export function useExportDialog(props: Source) {
         )}
         <DialogFooter className="flex flex-col-reverse gap-stack sm:flex-row sm:justify-end">
           <Button variant="outline" onClick={() => run("sheets")} disabled={!!busy} aria-busy={busy === "sheets"}>
-            <FileSpreadsheet /> {busy === "sheets" ? "Creating sheet…" : "Open in Google Sheets"}
+            <GoogleSheetsMark /> {busy === "sheets" ? "Creating sheet…" : "Open in Google Sheets"}
           </Button>
           <Button onClick={() => run("csv")} disabled={!!busy} aria-busy={busy === "csv"}>
             <Download /> {busy === "csv" ? "Preparing…" : "Download CSV"}

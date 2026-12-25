@@ -8,9 +8,9 @@ const ctx: CommandContext = {
     { id: "scr_jordan", name: "Jordan Lee" },
   ],
   shifts: [
-    { id: "shf_1", label: "Tue Jan 5, 08:00-17:00 · North Clinic · Dr. Avery Lin", scribeId: "scr_sam", scribeName: "Sam Rivera" },
-    { id: "shf_2", label: "Tue Jan 12, 08:00-17:00 · North Clinic · Dr. Avery Lin", scribeId: "scr_sam", scribeName: "Sam Rivera" },
-    { id: "shf_3", label: "Wed Jan 6, 08:00-17:00 · North Clinic · Dr. Avery Lin", scribeId: "scr_jordan", scribeName: "Jordan Lee" },
+    { id: "shf_1", label: "Tue Jan 5, 08:00-17:00, North Clinic, Dr. Avery Lin", scribeId: "scr_sam", scribeName: "Sam Rivera" },
+    { id: "shf_2", label: "Tue Jan 12, 08:00-17:00, North Clinic, Dr. Avery Lin", scribeId: "scr_sam", scribeName: "Sam Rivera" },
+    { id: "shf_3", label: "Wed Jan 6, 08:00-17:00, North Clinic, Dr. Avery Lin", scribeId: "scr_jordan", scribeName: "Jordan Lee" },
   ],
 };
 

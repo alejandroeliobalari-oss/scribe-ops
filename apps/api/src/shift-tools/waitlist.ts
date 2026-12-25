@@ -9,7 +9,7 @@ import { heldFrom } from "@scribe-ops/shared";
 import { db, newId, nowIso, schema } from "../db/client";
 import type { Bindings } from "../env";
 import { notify } from "../notifications/notify";
-import { shiftLabel } from "../activity/record";
+import { shiftSubject } from "../activity/record";
 import { getCoverageSettings } from "../coverage/settings";
 
 const w = schema.pickupWaitlist;
@@ -80,13 +80,13 @@ export async function offerWaitlist(env: Bindings, orgId: string, shiftId: strin
   const minutes = (await getCoverageSettings(d, orgId)).waitlistHoldMinutes ?? 60;
   const until = new Date(Date.now() + minutes * 60_000).toISOString();
   await d.update(w).set({ status: "offered", offeredAt: nowIso(), offerUntil: until }).where(inArray(w.id, offered.map((r) => r.id)));
-  const label = ((await shiftLabel(d, orgId, shiftId)) ?? "").replace(/ · [^·]+$/, "");
+  const label = ((await shiftSubject(d, orgId, shiftId)) ?? "");
   await notify(env, {
     orgId,
     to: { scribeIds: offered.map((r) => r.scribeId) },
     kind: "waitlist_offer",
     title: "A shift you asked for is open again: you're first in line",
-    body: `${label} · yours to take for the next ${minutes} minutes`,
+    body: `${label}, yours to take for the next ${minutes} minutes`,
     link: "/open-shifts",
     dedupeKey: `waitlist:${shiftId}:${until}`,
     urgent: true,

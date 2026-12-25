@@ -79,7 +79,7 @@ export function closureCovers(c: ClosureLike, s: { date: string; siteId: string;
   );
 }
 
-/** "Thanksgiving · Thu Nov 26" / "Dr. Lee out · Dec 21 – Jan 2" style label for lists. */
+/** "Thanksgiving, Thu Nov 26" / "Dr. Lee out, Dec 21 – Jan 2" style label for lists. */
 export function describeClosure(c: Pick<ClosureView, "kind" | "name" | "siteName" | "providerName"> & { noticeAt?: string | null }): string {
   if (c.kind === "provider_out") return `${c.providerName ?? "Provider"} ${c.noticeAt ? "cancelled clinic" : "out"}: ${c.name}`;
   if (c.kind === "site_closure") return `${c.siteName ?? "Site"} closed: ${c.name}`;

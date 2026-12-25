@@ -199,7 +199,7 @@ export async function buildToday(d: DB, viewer: Viewer, now: Date, divisionId?: 
       .filter((m) => seesProvider(v, byId.get(m.shiftId)?.providerId))
       .map((m) => {
         const i = byId.get(m.shiftId)!;
-        return { id: m.shiftId, title: m.scribeName, detail: `${i.provider} · started ${time(m.startsAt, i.tz ?? zone)}`, link: `/?shift=${m.shiftId}` };
+        return { id: m.shiftId, title: m.scribeName, detail: `${i.provider}, started ${time(m.startsAt, i.tz ?? zone)}`, link: `/?shift=${m.shiftId}` };
       });
   }
   const dateLabel = dateFormat("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" }).format(new Date(`${today}T12:00:00Z`));
@@ -212,16 +212,16 @@ export async function buildToday(d: DB, viewer: Viewer, now: Date, divisionId?: 
     callOuts: outs.map((r) => ({
       id: r.id,
       title: r.scribe,
-      detail: `${r.provider} · ${r.startTime ? `${r.startTime}-${r.endTime}` : time(r.startsAt, r.tz ?? zone)}${r.status === "awaiting_chief" ? " · waiting for approval" : ""}`,
+      detail: `${r.provider}, ${r.startTime ? `${r.startTime}-${r.endTime}` : time(r.startsAt, r.tz ?? zone)}${r.status === "awaiting_chief" ? ", waiting for approval" : ""}`,
       link: "/coverage",
     })),
     notClockedIn,
-    openSoon: open.map((r) => ({ id: r.id, title: r.provider, detail: `${shiftWhen(r.startsAt, r.tz ?? zone)} · ${r.site}`, link: `/?view=day&date=${dateIn(new Date(r.startsAt), zone)}&shift=${r.id}` })),
+    openSoon: open.map((r) => ({ id: r.id, title: r.provider, detail: `${shiftWhen(r.startsAt, r.tz ?? zone)}, ${r.site}`, link: `/?view=day&date=${dateIn(new Date(r.startsAt), zone)}&shift=${r.id}` })),
     approvals,
     stale: stale.slice(0, 20),
     dayNotes: notes.map((n) => ({
       id: n.id,
-      title: n.kind === "log" ? `Ops log${n.division ? ` · ${n.division}` : ""}` : n.division ? `Note · ${n.division}` : "Note",
+      title: n.kind === "log" ? (n.division ? `${n.division} ops log` : "Ops log") : n.division ? `${n.division} note` : "Note",
       detail: `${n.body} (${n.author})`,
       link: `/?view=day&date=${today}`,
     })),

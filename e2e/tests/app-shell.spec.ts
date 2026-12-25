@@ -69,7 +69,7 @@ test("sidebar, account menu, theme, command bar and Not found", async ({ page })
   await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
   await page.waitForTimeout(400);
   await expectAccessible(page);
-  await page.getByRole("button", { name: "Got it" }).click();
+  await page.getByRole("button", { name: "Close" }).click();
 
   // PUB3: an unknown address says so.
   await page.goto("/no-such-page");

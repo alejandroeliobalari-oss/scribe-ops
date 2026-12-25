@@ -173,7 +173,7 @@ export interface PointOccurrence {
   kind: PointKind;
   /** Site-local date. */
   date: string;
-  /** What it was about, e.g. "Dr. Lin · North Clinic". */
+  /** What it was about, e.g. "Dr. Lin, North Clinic". */
   label: string;
 }
 export interface PointLine extends PointOccurrence {

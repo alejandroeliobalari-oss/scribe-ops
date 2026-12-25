@@ -14,7 +14,7 @@
  */
 import * as React from "react";
 import { Link } from "react-router";
-import { ArrowRight, BookA, Check, RotateCcw } from "lucide-react";
+import { ArrowRight, Check, RotateCcw } from "lucide-react";
 import {
   MEDICAL_SCRIBE_WORDS,
   OWN_WORD_INFO,
@@ -33,8 +33,9 @@ import { useToast } from "@/components/toast";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { InfoTip } from "@/components/ui/info-tip";
 import { Input } from "@/components/ui/input";
 import { OptionTiles } from "@/components/ui/option-tiles";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -74,10 +75,7 @@ function KitCard({ words }: { words: Words }) {
   return (
     <Card id="settings-starter-kit">
       <CardHeader>
-        <CardTitle>Starter kit</CardTitle>
-        <CardDescription>
-          The words and lists for a kind of work. Applying one renames things and adds its credentials, a training path and shift rules as drafts. Nothing is deleted.
-        </CardDescription>
+        <CardTitle info="The words and lists for a kind of work. Applying one renames things and adds its credentials, a training path and shift rules as drafts. Nothing is deleted.">Starter kit</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <OptionTiles
@@ -120,7 +118,6 @@ export function KitDialog({ kit, onClose, onApplied, choosing = false }: { kit: 
     <Dialog open onOpenChange={(o) => !o && onClose()} aria-labelledby="kit-title" className="sm:max-w-xl">
       <DialogHeader>
         <DialogTitle id="kit-title">Use {info.name}?</DialogTitle>
-        <DialogDescription>Here's everything that changes. Drafts wait for you to publish them.</DialogDescription>
       </DialogHeader>
       <DialogBody className="space-y-4">
         {preview.isPending && <Skeleton className="h-40" />}
@@ -137,9 +134,9 @@ export function KitDialog({ kit, onClose, onApplied, choosing = false }: { kit: 
                 <h3 id="kit-words" className="text-sm font-semibold">
                   Words, changed at once
                 </h3>
-                <ul className="divide-y rounded-control border text-sm">
+                <ul className="divide-y text-sm">
                   {p.words.map((w) => (
-                    <li key={`${w.label}-${w.from}`} className="grid grid-cols-[minmax(0,8rem)_1fr] gap-stack px-3 py-2 sm:grid-cols-[10rem_1fr]">
+                    <li key={`${w.label}-${w.from}`} className="grid grid-cols-[minmax(0,8rem)_1fr] gap-stack py-2 sm:grid-cols-[10rem_1fr]">
                       <span className="text-muted-foreground">{w.label}</span>
                       <span className="flex flex-wrap items-center gap-inner">
                         <span className="text-muted-foreground line-through">{w.from}</span>
@@ -243,16 +240,14 @@ function WordsCard({ words }: { words: Words }) {
       const guessed = before.many === guessPlural(before.one);
       return { ...d, [k]: form === "one" ? { one: v, many: guessed ? guessPlural(v) : before.many } : { ...before, many: v } };
     });
-  const preview = `${cap(draft.worker.many.trim() || words.worker.many)} · ${cap(draft.place.many.trim() || words.place.many)} · ${cap(draft.provider.many.trim() || words.provider.many)} · ${cap(draft.worker.one.trim() || words.worker.one)} portal`;
+  const preview = `${cap(draft.worker.many.trim() || words.worker.many)}, ${cap(draft.place.many.trim() || words.place.many)}, ${cap(draft.provider.many.trim() || words.provider.many)}, ${cap(draft.worker.one.trim() || words.worker.one)} portal`;
 
   return (
     <Card id="settings-words">
       <CardHeader>
         <CardTitle className="flex items-center gap-inner">
-          <BookA className="text-muted-foreground size-4" aria-hidden />
           Your words
         </CardTitle>
-        <CardDescription>What Roster calls things in menus, page titles and role labels. Write them as they read mid-sentence.</CardDescription>
       </CardHeader>
       <CardContent>
         <form
@@ -287,17 +282,15 @@ function WordsCard({ words }: { words: Words }) {
                   return (
                     <tr key={k} className="align-top">
                       <th scope="row" className="py-3 pr-3 text-left font-normal">
-                        <span className="block font-medium">{OWN_WORD_INFO[k].label}</span>
-                        <span className="text-muted-foreground block text-xs">{OWN_WORD_INFO[k].hint}</span>
-                        {isDefault ? (
-                          <span className="text-muted-foreground text-xs">Default</span>
-                        ) : (
-                          canEdit && (
+                        <span className="flex items-center gap-1 font-medium">
+                          {OWN_WORD_INFO[k].label}
+                          <InfoTip>{OWN_WORD_INFO[k].hint}</InfoTip>
+                        </span>
+                        {!isDefault && canEdit && (
                             <button type="button" onClick={() => setDraft((d) => ({ ...d, [k]: def }))} className="text-link inline-flex items-center gap-0.5 text-xs font-medium underline-offset-4 hover:underline">
                               <RotateCcw className="size-3" aria-hidden />
                               Back to “{def.one}”
                             </button>
-                          )
                         )}
                       </th>
                       <td className="px-2 py-3">
@@ -309,15 +302,14 @@ function WordsCard({ words }: { words: Words }) {
                     </tr>
                   );
                 })}
-                <LinkedRow label="Levels" hint="Your structure's top and lowest levels." value={`${cap(words.client.one)}, ${cap(words.division.one)}`} to="/settings?page=structure" where="Structure" />
-                <LinkedRow label="Manager roles" hint="The built-in roles' names." value={`${words.roles.account_manager}, ${words.roles.senior_chief}, ${words.roles.chief_scribe}`} to="/settings?page=roles" where="Roles" />
+                <LinkedRow label="Levels" value={`${cap(words.client.one)}, ${cap(words.division.one)}`} to="/settings?page=structure" where="Structure" />
+                <LinkedRow label="Manager roles" value={`${words.roles.account_manager}, ${words.roles.senior_chief}, ${words.roles.chief_scribe}`} to="/settings?page=roles" where="Roles" />
               </tbody>
             </table>
           </div>
           <p className="text-muted-foreground text-sm" aria-live="polite">
             <span className="font-medium">In the menu:</span> {preview}
           </p>
-          <p className="text-muted-foreground text-xs">Menus, page titles, role labels and the portal use your words now. Longer sentences inside pages still say “scribe” for now.</p>
           {blank && <p className="text-destructive text-sm">Every word needs both forms.</p>}
           {save.isError && <p className="text-destructive text-sm">{errorText(save.error)}</p>}
           {canEdit && (
@@ -331,12 +323,11 @@ function WordsCard({ words }: { words: Words }) {
   );
 }
 
-function LinkedRow({ label, hint, value, to, where }: { label: string; hint: string; value: string; to: string; where: string }) {
+function LinkedRow({ label, value, to, where }: { label: string; value: string; to: string; where: string }) {
   return (
     <tr className="align-top">
       <th scope="row" className="py-3 pr-3 text-left font-normal">
         <span className="block font-medium">{label}</span>
-        <span className="text-muted-foreground block text-xs">{hint}</span>
       </th>
       <td colSpan={2} className={cn("px-2 py-3")}>
         <span className="block">{value}</span>

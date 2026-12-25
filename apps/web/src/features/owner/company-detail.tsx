@@ -64,7 +64,7 @@ function Company({ c }: { c: OwnerCompanyDetail }) {
     <>
       <PageHeader
         title={c.name}
-        description={
+        detail={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <CompanyBadge status={c.status} />
             {c.url ? (
@@ -231,7 +231,7 @@ function SupportCard({ c }: { c: OwnerCompanyDetail }) {
       />
       {s?.reason && (
         <CardContent>
-          <blockquote className="border-l-2 pl-3 text-sm">{s.reason}</blockquote>
+          <blockquote className="text-sm">{s.reason}</blockquote>
         </CardContent>
       )}
     </Card>

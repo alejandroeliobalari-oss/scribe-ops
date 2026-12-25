@@ -24,12 +24,9 @@ export function ScribesView() {
     <div className="space-y-4" data-testid="provider-scribes">
       <div>
         <h1 className="sr-only">My scribes</h1>
-        <p className="text-muted-foreground text-sm">Your regular scribes, and anyone scheduled with you in the next two weeks.</p>
       </div>
       {q.data.length === 0 ? (
-        <EmptyState icon={Users} title="No scribes yet">
-          When a scribe is scheduled with you, they show here.
-        </EmptyState>
+        <EmptyState icon={Users} title="No scribes yet" />
       ) : (
         <ul className="grid gap-stack sm:grid-cols-2">
           {q.data.map((s) => (
@@ -42,7 +39,7 @@ export function ScribesView() {
                     <p className="text-muted-foreground">
                       {s.providers
                         .map((p) => `${p.regular ? "Regular" : "Covers"}${many ? ` for ${p.name}` : ""}${p.shifts ? `, ${p.shifts} ${p.shifts === 1 ? "shift" : "shifts"} in 90 days` : ""}`)
-                        .join(" · ") || "Scheduled with you"}
+                        .join(", ") || "Scheduled with you"}
                     </p>
                     {s.nextShift && <p className="text-muted-foreground">Next with you: {formatDate(ymd(s.nextShift))}</p>}
                     <a className="text-link flex min-h-6 items-center gap-1 break-all py-0.5" href={`mailto:${s.workEmail}`}>

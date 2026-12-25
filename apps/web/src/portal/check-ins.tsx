@@ -3,7 +3,7 @@
  * exit survey once a Last Day Available is confirmed (POR8). Both docs/adr/0027.
  */
 import { useEffect, useState } from "react";
-import { HeartHandshake, Smile } from "lucide-react";
+import { HeartHandshake } from "lucide-react";
 import { EXIT_REASON_LABELS, EXIT_REASONS, PULSE_LABELS, PULSE_SCALE, type ExitReason } from "@scribe-ops/shared";
 import { NoPatientInfo } from "@/components/no-patient-info";
 import { useToast } from "@/components/toast";
@@ -56,9 +56,6 @@ export function PulseCard() {
   return (
     <Card className="py-0">
       <CardContent className="space-y-2 px-4 py-3">
-        <div className="flex items-center gap-inner text-xs font-semibold">
-          <Smile className="text-link size-3.5" aria-hidden /> Monthly check-in
-        </div>
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium">{q.data.question}</legend>
           <div className="grid grid-cols-5 gap-inner">
@@ -104,7 +101,6 @@ export function ExitSurveyCard() {
           <div className="flex items-center gap-inner text-xs font-semibold">
             <HeartHandshake className="text-link size-3.5" aria-hidden /> Before you go
           </div>
-          <p className="text-sm">Three quick questions about your time here. Leadership reads the answers to make the job better.</p>
         </div>
         <form
           className="space-y-3"

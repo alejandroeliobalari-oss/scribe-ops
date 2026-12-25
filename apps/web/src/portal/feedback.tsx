@@ -53,7 +53,7 @@ export function FeedbackDialog({ open, onOpenChange }: { open: boolean; onOpenCh
       <Dialog open={open} onOpenChange={(o) => (o ? onOpenChange(true) : close())} aria-labelledby="feedback-title">
         <DialogHeader>
           <DialogTitle id="feedback-title">Send feedback</DialogTitle>
-          <DialogDescription>An idea, a problem or a question about Roster. Your managers get it, with the page you're on.</DialogDescription>
+          <DialogDescription>Your managers get it, with the page you're on.</DialogDescription>
         </DialogHeader>
         <form
           className="space-y-3"

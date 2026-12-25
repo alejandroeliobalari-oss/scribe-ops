@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useMutation } from "@tanstack/react-query";
-import { AlarmClock, Check, Copy, Languages, MessageCircle } from "lucide-react";
+import { AlarmClock, Check, Copy, Languages } from "lucide-react";
 import { nextSevenAm } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/toast";
 import { post } from "@/lib/api";
 import { shareAnnouncement } from "@/features/open-shifts/share";
+import { WhatsAppMark } from "@/components/ui/brand-marks";
 
 /** "2027-01-05T07:00" in local time, for a datetime-local input. */
 function localInput(d: Date): string {
@@ -68,10 +69,10 @@ export function AnnouncementExtras({ text, shiftIds }: { text: string; shiftIds:
       {spanish !== null && (
         <div className="space-y-2">
           <p className="text-muted-foreground text-xs">Spanish (AI translation; have a Spanish speaker check it before relying on it)</p>
-          <Textarea aria-label="Spanish announcement" value={spanish} onChange={(e) => setSpanish(e.target.value)} className="min-h-32 text-sm" lang="es" />
+          <Textarea aria-label="WhatsApp message in Spanish" value={spanish} onChange={(e) => setSpanish(e.target.value)} className="min-h-32 text-sm" lang="es" />
           <div className="flex flex-wrap gap-stack">
             <Button size="sm" onClick={() => shareAnnouncement(spanish)}>
-              <MessageCircle /> Open WhatsApp
+              <WhatsAppMark className="fill-current" /> Open WhatsApp
             </Button>
             <Button
               size="sm"

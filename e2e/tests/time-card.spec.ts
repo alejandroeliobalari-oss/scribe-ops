@@ -5,7 +5,7 @@ test("a scribe sends a time card correction from the portal @phone", async ({ pa
   await signIn(page, SCRIBE);
   await page.getByRole("link", { name: "Requests", exact: true }).click();
   await page.getByRole("link", { name: "Time card", exact: true }).click();
-  await expect(page.getByText(/corrections are due/i)).toBeVisible();
+  await expect(page.getByText(/^Corrections are due .* at/)).toBeVisible();
   await expectAccessible(page);
   // Recent shifts are rows with their clocked times (PRT10): tap one to correct it.
   await page.getByRole("group", { name: "Shift" }).getByRole("radio").first().check();

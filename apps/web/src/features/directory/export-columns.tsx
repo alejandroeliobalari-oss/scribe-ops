@@ -4,12 +4,13 @@
  * remembered on this device per page.
  */
 import * as React from "react";
-import { Download, ExternalLink, FileSpreadsheet } from "lucide-react";
+import { Download, ExternalLink } from "lucide-react";
 import type { ExportCell } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { downloadTable, exportErrorMessage, tableToSheets } from "@/lib/export";
+import { GoogleSheetsMark } from "@/components/ui/brand-marks";
 
 export interface ExportColumn<T> {
   id: string;
@@ -73,9 +74,7 @@ export function ExportColumnsButton<T>({ page, title, rows, columns }: { page: s
       <Dialog open={open} onOpenChange={setOpen} dirty={false} aria-labelledby={`${page}-export-title`}>
         <DialogHeader>
           <DialogTitle id={`${page}-export-title`}>Export {title.toLowerCase()}</DialogTitle>
-          <DialogDescription>
-            {rows.length} {rows.length === 1 ? "row" : "rows"}, as the list shows them now. Choose the columns, then save a CSV or open a Google Sheet.
-          </DialogDescription>
+          <DialogDescription>{rows.length} {rows.length === 1 ? "row" : "rows"}</DialogDescription>
         </DialogHeader>
         <DialogBody>
           <fieldset className="grid gap-inner sm:grid-cols-2">
@@ -111,7 +110,7 @@ export function ExportColumnsButton<T>({ page, title, rows, columns }: { page: s
         </DialogBody>
         <DialogFooter>
           <Button variant="outline" onClick={() => run("sheets")} disabled={!!busy || !cols.length} aria-busy={busy === "sheets"}>
-            <FileSpreadsheet /> {busy === "sheets" ? "Creating sheet…" : "Open in Google Sheets"}
+            <GoogleSheetsMark /> {busy === "sheets" ? "Creating sheet…" : "Open in Google Sheets"}
           </Button>
           <Button onClick={() => run("csv")} disabled={!!busy || !cols.length} aria-busy={busy === "csv"}>
             <Download /> {busy === "csv" ? "Preparing…" : "Download CSV"}

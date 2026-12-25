@@ -38,7 +38,7 @@ export const SuggestionView = z.object({
   gmailMessageId: z.string().nullable(),
   scribeName: z.string().nullable(),
   providerName: z.string().nullable(),
-  /** e.g. "Tue Jan 5, 13:00 · Central Hospital ED · Dr. Jordan Patel" for shift kinds. */
+  /** e.g. "Tue Jan 5, 13:00, Central Hospital ED, Dr. Jordan Patel" for shift kinds. */
   shiftLabel: z.string().nullable(),
   decidedAt: z.string().nullable(),
   createdAt: z.string(),

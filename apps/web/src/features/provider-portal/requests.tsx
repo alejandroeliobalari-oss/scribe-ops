@@ -58,7 +58,7 @@ export function RequestsView() {
       <div className="flex flex-wrap items-end justify-between gap-stack">
         <div>
           <h1 className="sr-only">Requests</h1>
-          <p className="text-muted-foreground text-sm">Your Chief Scribe gets each request straight away and answers here, usually within two business days.</p>
+          <p className="text-muted-foreground text-sm">Answers usually take two business days.</p>
         </div>
         {!adding && (
           <Button onClick={() => setAdding(true)}>
@@ -73,9 +73,7 @@ export function RequestsView() {
         <QueryError className="rounded-card border" message="Couldn't load your requests." onRetry={() => q.refetch()} />
       ) : q.data.length === 0 ? (
         !adding && (
-          <EmptyState icon={Inbox} title="No requests yet">
-            Ask for extra coverage, tell us you're off, or ask for a change.
-          </EmptyState>
+          <EmptyState icon={Inbox} title="No requests yet" />
         )
       ) : (
         <ul className="space-y-2" aria-label="Your requests">
@@ -98,13 +96,13 @@ export function RequestCard({ r, showProvider }: { r: ProviderRequestView; showP
           <div className="flex flex-wrap items-start justify-between gap-inner">
             <span className="font-medium">
               {providerItemLabel(r.kind)}
-              {many ? ` · ${r.providerName}` : ""}
-              {r.scribeName ? ` · ${r.scribeName}` : ""}
+              {many ? `, ${r.providerName}` : ""}
+              {r.scribeName ? `, ${r.scribeName}` : ""}
             </span>
             {r.kind === "compliment" ? <StatusBadge status="done">Sent to the scribe</StatusBadge> : <StatusBadge status={REQUEST_BADGE[r.status]}>{PROVIDER_REQUEST_STATUS_LABELS[r.status]}</StatusBadge>}
           </div>
           <p className="text-muted-foreground">
-            {r.fromDate ? `${formatDate(r.fromDate)}${r.toDate && r.toDate !== r.fromDate ? ` to ${formatDate(r.toDate)}` : ""} · ` : ""}
+            {r.fromDate ? `${formatDate(r.fromDate)}${r.toDate && r.toDate !== r.fromDate ? ` to ${formatDate(r.toDate)}` : ""}, ` : ""}
             sent {formatRelative(r.createdAt)} by {r.createdByName}
           </p>
           {r.details && <p className="whitespace-pre-line">{r.details}</p>}
@@ -189,7 +187,7 @@ function RequestForm({ onDone }: { onDone: () => void }) {
           )}
           <div className="space-y-2 sm:col-span-2">
             <NoPatientInfo value={details} />
-            <Field label="Details" optional={dated} hint="Clinic hours, location, anything that helps. Never patient information.">
+            <Field label="Details" optional={dated}>
               <Textarea value={details} onChange={(e) => setDetails(e.target.value)} rows={3} maxLength={2000} />
             </Field>
           </div>

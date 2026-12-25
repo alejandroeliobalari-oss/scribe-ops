@@ -7,7 +7,7 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlarmClock, Archive, BellRing, Building2, Check, CheckCircle2, ChevronDown, Eye, FileText, Mail, MailWarning, Megaphone, MessagesSquare, Pencil, Plus, RotateCw, Send, Trash2, Users } from "lucide-react";
+import { AlarmClock, Archive, BellRing, Building2, Check, CheckCircle2, Eye, FileText, Mail, MailWarning, Megaphone, Pencil, Plus, RotateCw, Send, Trash2, Users } from "lucide-react";
 import {
   deliveryReason,
   type AnnouncementReminder,
@@ -45,8 +45,8 @@ import { CompanyMark } from "@/features/company/company";
 import { liveKey } from "@/lib/live";
 import { usePortalDocuments } from "@/features/scribe-portal/api";
 import { useDraft } from "@/lib/drafts";
-import { useMediaQuery } from "@/features/chat/layout";
 import { DraftRestore } from "@/components/ui/draft-restore";
+import { GoogleMark } from "@/components/ui/brand-marks";
 
 const TABS = ["notices", "send", "reminders", "delivery", "contacts"] as const;
 type Tab = (typeof TABS)[number];
@@ -69,8 +69,7 @@ export function MessagesPage() {
   const problems = (delivery.data ?? []).filter((d) => d.status !== "needs_manual").length;
   return (
     <div className="space-y-6">
-      <PageHeader title="Broadcasts" description="Send one thing to many scribes at once, and check that it arrived." />
-      <WhichOne />
+      <PageHeader title="Broadcasts" />
       <Tabs value={tab} onValueChange={(v) => setParams(v === "notices" ? {} : { tab: v }, { replace: true })}>
         <TabsList aria-label="Broadcasts">
           <TabsTrigger value="notices">Notices</TabsTrigger>
@@ -102,42 +101,6 @@ export function MessagesPage() {
 }
 
 /** CHT7: four ways to reach scribes, each in one line, so the right one is easy to pick. */
-function WhichOne() {
-  const ways = [
-    { icon: MessagesSquare, name: "Chat", text: "Talk back and forth. The Announcements channel there is for news from managers.", to: "/chat" },
-    { icon: Megaphone, name: "Notices", text: "Something every scribe must read, with a tap to say they have." },
-    { icon: Mail, name: "Email scribes", text: "One email to each scribe in a group, from your Gmail." },
-    { icon: AlarmClock, name: "Reminders", text: "A nudge to you to post an announcement later." },
-  ];
-  // Open on wide screens; one line on a phone, tap to see all four.
-  const wide = useMediaQuery("(min-width: 40rem)");
-  return (
-    <details key={String(wide)} open={wide} className="group rounded-card border">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-stack px-3 py-2.5 text-sm font-medium [&::-webkit-details-marker]:hidden">
-        Chat, notice, email or reminder: which one to use
-        <ChevronDown className="text-muted-foreground size-4 transition-transform group-open:rotate-180" aria-hidden />
-      </summary>
-      <ul aria-label="Ways to reach scribes" className="grid gap-stack border-t p-3 sm:grid-cols-2 xl:grid-cols-4">
-        {ways.map((w) => (
-          <li key={w.name} className="flex items-start gap-stack">
-            <w.icon className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden />
-            <p className="text-sm">
-              {w.to ? (
-                <Link to={w.to} className="text-link font-medium underline underline-offset-4">
-                  {w.name}
-                </Link>
-              ) : (
-                <span className="font-medium">{w.name}</span>
-              )}
-              <span className="text-muted-foreground">: {w.text}</span>
-            </p>
-          </li>
-        ))}
-      </ul>
-    </details>
-  );
-}
-
 // ---------------------------------------------------------------------------
 // Segment picker, shared by Notices and Email scribes
 
@@ -245,7 +208,6 @@ function NoticesTab() {
     <section className="space-y-4">
       <SectionHeader
         title="Notices"
-        description="Policy or schedule notices shown in the scribe portal. Ask scribes to acknowledge, and see who hasn't."
         actions={
           <Button onClick={() => setCreating(true)}>
             <Plus /> New notice
@@ -255,9 +217,7 @@ function NoticesTab() {
       {q.isError ? (
         <QueryError onRetry={() => q.refetch()} />
       ) : !active.length ? (
-        <EmptyState icon={Megaphone} title="No notices yet">
-          A notice shows at the top of each scribe's portal until they read it, and goes out as a notification too.
-        </EmptyState>
+        <EmptyState icon={Megaphone} title="No notices yet" />
       ) : (
         <ul className="divide-y rounded-card border">
           {active.map((n) => (
@@ -265,7 +225,7 @@ function NoticesTab() {
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium">{n.title}</p>
                 <p className="text-muted-foreground text-xs">
-                  {n.audience} · {n.createdBy} · {timeAgo(n.createdAt)}
+                  {n.audience}, {n.createdBy}, {timeAgo(n.createdAt)}
                 </p>
               </div>
               {n.requireAck ? (
@@ -334,7 +294,6 @@ function NewNotice({ onDone }: { onDone: () => void }) {
       <div className="space-y-4">
         <DialogHeader>
           <DialogTitle>Check your notice</DialogTitle>
-          <DialogDescription>This is how it shows at the top of each scribe's portal until they {requireAck ? "tap I've read this" : "close it"}.</DialogDescription>
         </DialogHeader>
         <SegmentReach segment={segment} />
         <PhoneFrame>
@@ -362,7 +321,6 @@ function NewNotice({ onDone }: { onDone: () => void }) {
     >
       <DialogHeader>
         <DialogTitle>New notice</DialogTitle>
-        <DialogDescription>Shows in the scribe portal and goes out as a notification.</DialogDescription>
       </DialogHeader>
       <NoPatientInfo />
       <SegmentPicker value={segment} onChange={setSegment} />
@@ -395,7 +353,6 @@ function NewNotice({ onDone }: { onDone: () => void }) {
               </option>
             ))}
           </NativeSelect>
-          <p className="text-muted-foreground text-xs">Scribes see a link to it under the notice. Add documents on the Scribe portal page.</p>
         </div>
       )}
       <label className="flex items-center gap-stack text-sm">
@@ -481,7 +438,7 @@ function AckList({ notice, onClose }: { notice: NoticeView; onClose: () => void 
       <DialogHeader>
         <DialogTitle>{notice.title}</DialogTitle>
         <DialogDescription>
-          {notice.acknowledged} of {notice.recipients} acknowledged · {notice.audience}
+          {notice.acknowledged} of {notice.recipients} acknowledged, {notice.audience}
         </DialogDescription>
       </DialogHeader>
       <Progress aria-label="Acknowledged" value={notice.acknowledged} max={notice.recipients} tone={notice.acknowledged === notice.recipients ? "success" : "default"} label="Acknowledged" showValue />
@@ -496,7 +453,7 @@ function AckList({ notice, onClose }: { notice: NoticeView; onClose: () => void 
           <ul className="text-muted-foreground text-sm">
             {(q.data?.acknowledged ?? []).map((p) => (
               <li key={p.scribeId}>
-                {p.name} · {timeAgo(p.at)}
+                {p.name}, {timeAgo(p.at)}
               </li>
             ))}
           </ul>
@@ -545,7 +502,7 @@ function SendTab() {
   const count = preview.data?.count ?? 0;
   return (
     <section className="max-w-form space-y-4">
-      <SectionHeader title="Email scribes" description="One email to each scribe in a group, from your Gmail, to their personal email. Up to 40 at a time." />
+      <SectionHeader title="Email scribes" info="Up to 40 at a time, to their personal email." />
       <NoPatientInfo />
       <SegmentPicker value={segment} onChange={setSegment} />
       <SegmentReach segment={segment} />
@@ -585,12 +542,10 @@ function RemindersTab() {
     <section className="space-y-4">
       <SectionHeader
         title="Announcement reminders"
-        description='Set one from the announcement on open shifts ("Remind me later"). At that time you get a notification; tap it and send the announcement in one tap.'
+        info='Set one from the announcement on open shifts ("Remind me later"). At that time you get a notification; tap it and send the announcement in one tap.'
       />
       {!q.data?.length ? (
-        <EmptyState icon={AlarmClock} title="No reminders set">
-          Handy for posting open shifts at 7 am without being up at 7 am.
-        </EmptyState>
+        <EmptyState icon={AlarmClock} title="No reminders set" />
       ) : (
         <ul className="divide-y rounded-card border">
           {q.data.map((r) => (
@@ -602,7 +557,7 @@ function RemindersTab() {
                 </p>
                 <p className="text-muted-foreground text-xs">
                   {r.shiftIds.length} open shift{r.shiftIds.length === 1 ? "" : "s"}
-                  {r.note ? ` · ${r.note}` : ""}
+                  {r.note ? `, ${r.note}` : ""}
                 </p>
               </div>
               <Button variant="ghost" size="icon-sm" aria-label="Cancel reminder" onClick={() => cancel.mutate(r.id)}>
@@ -636,14 +591,12 @@ function DeliveryTab({ q }: { q: ReturnType<typeof useQuery<DeliveryProblem[]>> 
     <section className="space-y-4">
       <SectionHeader
         title="Emails that didn't arrive"
-        description="Bounces (often a typo in a personal email), failed sends, and emails waiting because Google isn't connected. Last 30 days; bounces are checked hourly."
+        info="Bounces (often a typo in a personal email), failed sends, and emails waiting because Google isn't connected. Last 30 days; bounces are checked hourly."
       />
       {q.isError ? (
         <QueryError onRetry={() => q.refetch()} />
       ) : !q.data?.length ? (
-        <EmptyState icon={MailWarning} title="Every email got through">
-          Bounced and failed emails show up here so a wrong address doesn't hide for months.
-        </EmptyState>
+        <EmptyState icon={MailWarning} title="Every email got through" />
       ) : (
         <ul className="divide-y rounded-card border">
           {q.data.map((p) => {
@@ -660,7 +613,7 @@ function DeliveryTab({ q }: { q: ReturnType<typeof useQuery<DeliveryProblem[]>> 
                   </p>
                   <p className="text-sm">{why.reason}</p>
                   <p className="text-muted-foreground truncate text-xs">
-                    {p.subject} · {timeAgo(p.createdAt)}
+                    {p.subject}, {timeAgo(p.createdAt)}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-inner">
@@ -673,7 +626,9 @@ function DeliveryTab({ q }: { q: ReturnType<typeof useQuery<DeliveryProblem[]>> 
                   )}
                   {why.fix === "connect" && (
                     <Button asChild size="sm" variant="outline">
-                      <Link to="/settings?page=email">Connect Google</Link>
+                      <Link to="/settings?page=email">
+                        <GoogleMark /> Connect Google
+                      </Link>
                     </Button>
                   )}
                   <Button size="sm" variant={why.fix === "retry" ? "default" : "ghost"} onClick={() => retry.mutate(p.id)} loading={retry.isPending && retry.variables === p.id}>
@@ -704,7 +659,7 @@ function ContactsTab() {
     <section className="space-y-4">
       <SectionHeader
         title="Clinic contacts"
-        description="Clinic managers and front desks. Turn on coverage emails and they hear when a shift at their site in the next 7 days changes scribe or has none."
+        info="Clinic managers and front desks. Turn on coverage emails and they hear when a shift at their site in the next 7 days changes scribe or has none."
         actions={
           canEdit && (
             <Button onClick={() => setEditing("new")} disabled={!sites.data?.length}>
@@ -714,9 +669,7 @@ function ContactsTab() {
         }
       />
       {!q.data?.length ? (
-        <EmptyState icon={Building2} title="No clinic contacts yet">
-          Add the manager for each site so they know who's coming.
-        </EmptyState>
+        <EmptyState icon={Building2} title="No clinic contacts yet" />
       ) : (
         <ul className="divide-y rounded-card border">
           {q.data.map((c) => (
@@ -724,12 +677,12 @@ function ContactsTab() {
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium">
                   {c.name}
-                  {c.title ? <span className="text-muted-foreground font-normal"> · {c.title}</span> : null}
+                  {c.title ? <span className="text-muted-foreground font-normal">, {c.title}</span> : null}
                 </p>
                 <p className="text-muted-foreground text-xs">
                   {c.siteName}
-                  {c.email ? ` · ${c.email}` : ""}
-                  {c.phone ? ` · ${c.phone}` : ""}
+                  {c.email ? `, ${c.email}` : ""}
+                  {c.phone ? `, ${c.phone}` : ""}
                 </p>
               </div>
               {c.notifyCoverage && <Badge variant="info">Coverage emails</Badge>}

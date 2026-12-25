@@ -22,12 +22,12 @@ import { useDocumentTitle } from "@/lib/use-document-title";
 import { cn } from "@/lib/utils";
 import { Avatar } from "@/layouts/account-menu";
 import { ErrorBoundary } from "@/features/platform/error-boundary";
-import { GoogleMark } from "@/routes/login";
 import { useOwnerMe } from "./api";
 import { CompaniesPage } from "./companies";
 import { CompanyDetailPage } from "./company-detail";
 import { HealthPage, StaffLogPage } from "./health";
 import { SignUpsPage } from "./sign-ups";
+import { GoogleMark } from "@/components/ui/brand-marks";
 
 const NAV: { to: string; label: string; icon: LucideIcon }[] = [
   { to: "/owner", label: "Companies", icon: Building2 },
@@ -108,7 +108,7 @@ function Shell({ me }: { me: OwnerMe }) {
         </div>
         <nav aria-label="Main" className="flex-1 space-y-px px-2">
           {NAV.map((i) => (
-            <Link key={i.to} to={i.to} aria-current={active(i.to) ? "page" : undefined} className={cn(navItem, "gap-stack rounded-control px-2.5 lg:h-7 pointer-coarse:h-11", active(i.to) && "selected text-foreground dark:text-foreground font-medium")}>
+            <Link key={i.to} to={i.to} aria-current={active(i.to) ? "page" : undefined} className={cn(navItem, "gap-stack rounded-control px-2.5 lg:h-7 pointer-coarse:h-11", active(i.to) && "selected text-foreground dark:text-foreground")}>
               <i.icon className={cn("size-4 shrink-0", active(i.to) && "text-brand dark:text-brand")} aria-hidden />
               {i.label}
             </Link>

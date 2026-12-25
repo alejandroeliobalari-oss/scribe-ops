@@ -28,8 +28,6 @@ test("a scribe adds their TB test, and it waits for approval", async ({ page }) 
   await page.goto("/me#credentials");
   const section = page.locator("#credentials");
   await expect(section.getByText("TB test", { exact: true })).toBeVisible();
-  // Managers-only credentials say who adds them.
-  await expect(section.getByText("Your Chief Scribe adds this one").first()).toBeVisible();
   await section.getByRole("button", { name: /Add it.*TB test/ }).click();
   await section.getByLabel("Date done or issued").fill(inDays(-5));
   await expectAccessible(page);
@@ -58,7 +56,4 @@ test("an admin approves it on Approvals and it counts", async ({ page }) => {
   await expect(page.getByRole("tab", { name: /Credentials/ })).toBeVisible();
   await expectAccessible(page);
   await shot(page, "people-credentials");
-
-  await page.goto("/import");
-  await expect(page.getByText(/credential dates too/)).toBeVisible();
 });

@@ -9,11 +9,12 @@ import { Copy } from "lucide-react";
 import { WEEKDAY_NAMES, type CountRow, type ReportsSummary, type RoiSummary } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Stat, StatGrid } from "@/components/ui/stat";
+import { Stat, StatStrip } from "@/components/ui/stat";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/components/toast";
 import { useReports, useRoi } from "./api";
-import { BarList, ChartCard, InfoTip, Num, seriesColor } from "./chart-kit";
+import { BarList, ChartCard, Num, seriesColor } from "./chart-kit";
+import { InfoTip } from "@/components/ui/info-tip";
 
 const pct = (n: number | null) => (n === null ? null : `${Math.round(n * 100)}%`);
 const dollars = (cents: number) => `$${(cents / 100).toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
@@ -50,7 +51,6 @@ export function DivisionsCard({ r }: { r: ReportsSummary | undefined }) {
   return (
     <ChartCard
       title="Divisions side by side"
-      description={`Fill rate, call-outs${attendance ? ", lateness" : ""} and overtime for each division in this range.`}
       info="Fill rate is covered shifts out of all shifts that weren't cancelled. Call-outs per 100 counts call-outs for every 100 covered shifts. Overtime is hours scheduled past each scribe's weekly limit."
       flush
       table={
@@ -136,7 +136,6 @@ export function ProvidersCard({ r }: { r: ReportsSummary | undefined }) {
   return (
     <ChartCard
       title="Coverage per provider"
-      description="Share of each provider's clinics that had a scribe, lowest first."
       info="Covered shifts out of all shifts for the provider in this range. Cancelled shifts don't count."
       chart
       table={r && (() => ({ title: "Coverage per provider", columns: ["Provider", "Division", "Coverage", "Covered", "Shifts"], rows: rows.map((p) => [p.name, p.division ?? "", pct(p.rate), p.assigned, p.total]) }))}
@@ -158,11 +157,11 @@ function ProviderBars({ rows }: { rows: ReportsSummary["providers"] }) {
     <ol aria-label="Coverage per provider, lowest first" className="grid gap-stack">
       {sorted.slice(0, 10).map((p) => (
         <li key={p.id} className="grid grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-stack text-sm">
-          <span className="truncate" title={p.division ? `${p.name} · ${p.division}` : p.name}>
+          <span className="truncate" title={p.division ? `${p.name}, ${p.division}` : p.name}>
             {p.name}
           </span>
           <span className="bg-muted relative h-2.5 rounded-pill" aria-hidden>
-            <span className="absolute inset-y-0 left-0 rounded-pill" style={{ width: `${Math.max(0, Math.min(1, p.rate ?? 0)) * 100}%`, background: seriesColor(p.division ?? "none") }} />
+            <span className="absolute inset-y-0 left-0" style={{ width: `${Math.max(0, Math.min(1, p.rate ?? 0)) * 100}%`, background: seriesColor(p.division ?? "none") }} />
           </span>
           <span className="w-24 text-right tabular-nums">
             <Num value={pct(p.rate)} />{" "}
@@ -203,7 +202,6 @@ export function CallOutsCard({ r }: { r: ReportsSummary | undefined }) {
   return (
     <ChartCard
       title="Call-out patterns"
-      description={r ? `${r.callOuts.total} call-outs in this range, by weekday, scribe and site.` : "By weekday, scribe and site."}
       info="A call-out is a scribe saying they can't work a shift they were assigned, on the day or the day before."
       chart
       table={
@@ -240,7 +238,6 @@ export function SpendCard({ r }: { r: ReportsSummary | undefined }) {
   return (
     <ChartCard
       title="Overtime and incentive spend"
-      description={r ? `Hours scheduled past the ${r.weeklyHoursLimit}-hour weekly limit, and shift incentives on covered shifts, by month.` : "By month."}
       info="Overtime counts scheduled hours past each scribe's weekly limit. Incentives add up the bonus on every covered shift that had one."
       flush
       table={r && (() => ({ title: "Overtime and incentive spend", columns: ["Month", "Overtime hours", "Incentives ($)", "Incentive shifts"], rows: r.spend.map((m) => [monthLabel(m.month), m.overtimeHours, m.incentiveCents / 100, m.incentiveShifts]) }))}
@@ -283,7 +280,6 @@ export function HeadcountCard({ r }: { r: ReportsSummary | undefined }) {
   return (
     <ChartCard
       title="Headcount and turnover"
-      description="Active scribes at each month's end, with hires and departures."
       info="Active means not departed on the month's last day. Left counts scribes whose last day available fell in the month."
       flush
       table={r && (() => ({ title: "Headcount and turnover", columns: ["Month", "Active", "Hired", "Left"], rows: r.headcount.map((m) => [monthLabel(m.month), m.active, m.hires, m.departures]) }))}
@@ -341,8 +337,7 @@ export function RoiCard() {
   const roi = q.data;
   return (
     <ChartCard
-      title="Hours saved versus Humanity"
-      description="Admin time Roster's automation saved since the start."
+      title="Hours saved"
       info="Estimates: each automated email, reminder, announcement or approved suggestion counts the minutes the same task takes by hand."
       chart
       table={roi && (() => ({ title: "Hours saved by month", columns: ["Month", "Hours saved", "Automated actions"], rows: roi.months.map((m) => [monthLabel(m.month), m.hours, m.actions]) }))}
@@ -358,11 +353,11 @@ export function RoiCard() {
         <Skeleton className="h-20" />
       ) : (
         <div className="grid gap-group">
-          <StatGrid>
+          <StatStrip className="border-0 [&>*]:px-0">
             <Stat label="Total saved" value={roi.totalHours} unit="h" />
             <Stat label="Per week" value={roi.perWeek} unit="h" />
             <Stat label="Counting since" value={roi.since ?? "–"} />
-          </StatGrid>
+          </StatStrip>
           {roi.months.length > 0 && (
             <BarList
               label="Hours saved by month"

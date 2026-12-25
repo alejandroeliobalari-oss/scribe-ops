@@ -166,9 +166,7 @@ export function MessageSearch({ activeId }: { activeId?: string }) {
       </p>
       <div className="bg-card -mx-4 border-y sm:mx-0 sm:rounded-card sm:border min-[600px]:min-h-0 min-[600px]:flex-1 min-[600px]:overflow-y-auto" aria-busy={results.isFetching || undefined}>
         {!searchable(settled) ? (
-          <EmptyState icon={Search} title={t("Find a message")} size="compact" className="py-10">
-            {t("Type a word or two from the message, or a name with from:@.")}
-          </EmptyState>
+          <EmptyState icon={Search} title={t("Find a message")} size="compact" className="py-10" />
         ) : results.isError ? (
           <QueryError message={t("Couldn't search messages.")} onRetry={() => results.refetch()} />
         ) : !ready ? (
@@ -178,13 +176,9 @@ export function MessageSearch({ activeId }: { activeId?: string }) {
             <Skeleton className="h-12" />
           </div>
         ) : data.unknown === "in" ? (
-          <EmptyState icon={SearchX} title={t("No chat by that name")} size="compact" className="py-10">
-            {t("Check the name after in:#, or search all chats.")}
-          </EmptyState>
+          <EmptyState icon={SearchX} title={t("No chat by that name")} size="compact" className="py-10" />
         ) : data.hits.length === 0 ? (
-          <EmptyState icon={SearchX} title={t("No messages found")} size="compact" className="py-10">
-            {t("Try fewer words, or the start of a word.")}
-          </EmptyState>
+          <EmptyState icon={SearchX} title={t("No messages found")} size="compact" className="py-10" />
         ) : (
           <>
             <p className="sr-only" role="status">
@@ -204,7 +198,7 @@ export function MessageSearch({ activeId }: { activeId?: string }) {
                       <span className="flex items-baseline justify-between gap-stack">
                         <span className="min-w-0 truncate text-sm">
                           <span className="font-semibold">{h.authorName}</span>
-                          <span className={text3}> · {hitPlace(h)}</span>
+                          <span className={text3}>, {hitPlace(h)}</span>
                         </span>
                         <time dateTime={h.createdAt} className={cn(typeBodySm, text3, "shrink-0 tabular-nums")}>
                           {whenShort(locale, h.createdAt)}

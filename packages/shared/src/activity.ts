@@ -77,7 +77,7 @@ export const ActivityView = z.object({
   entityType: ActivityEntity,
   entityId: z.string().nullable(),
   summary: z.string(),
-  /** What it was about, e.g. "Dr. Lee · Mon Dec 18 · Sam Rivera". */
+  /** What it was about, e.g. "Dr. Lee, Mon Dec 18, Sam Rivera". */
   subject: z.string().nullable(),
   /** Names of the fields an edit changed (never their values, docs/adr/0004). */
   fields: z.array(z.string()),

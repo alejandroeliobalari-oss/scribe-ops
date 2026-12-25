@@ -1,6 +1,6 @@
 /** Scribe history summary (AI7), workstream 8, flag "scribe_summary": one paragraph for a review or reference. */
 import { useState } from "react";
-import { Copy, Sparkles } from "lucide-react";
+import { Copy, ScrollText } from "lucide-react";
 import type { ScribeSummary } from "@scribe-ops/shared";
 import { useToast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
@@ -26,13 +26,13 @@ export function ScribeSummaryButton({ scribeId, name }: { scribeId: string; name
   return (
     <>
       <Button type="button" variant="outline" size="sm" onClick={run}>
-        <Sparkles /> Summarize history
+        <ScrollText /> Summarize history
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogHeader>
           <DialogTitle>{name}: last 12 months</DialogTitle>
           <DialogDescription>
-            {state.data ? (state.data.byAi ? "Written by AI from Roster's records. Check it before you use it." : "The AI isn't available, so here are the facts as they are.") : "Writing…"}
+            {state.data ? (state.data.byAi ? "Written by AI. Check it before you use it." : "AI isn't available, so these are the plain facts.") : "Writing…"}
           </DialogDescription>
         </DialogHeader>
         {state.error && <p className="text-destructive text-sm">{state.error}</p>}

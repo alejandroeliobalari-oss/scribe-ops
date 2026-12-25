@@ -33,7 +33,7 @@ export function NewChiefDialog({ open, onOpenChange, scribeId }: { open: boolean
         <>
           <DialogHeader>
             <DialogTitle id="new-chief-title">{run.subjectName} is a Chief Scribe</DialogTitle>
-            <DialogDescription>{runOutcome(run.steps) === "done" ? "Every step worked." : "Some steps need you."}</DialogDescription>
+            {runOutcome(run.steps) !== "done" && <DialogDescription>Some steps need you.</DialogDescription>}
           </DialogHeader>
           <DialogBody>
             <RunSteps run={run} onUpdated={setRun} />
@@ -90,7 +90,6 @@ function ChiefForm({ initialScribeId, onDone, onCancel }: { initialScribeId?: st
     >
       <DialogHeader>
         <DialogTitle id="new-chief-title">Make Chief Scribe</DialogTitle>
-        <DialogDescription>Adds their manager sign-in with starter views and Task rules, and sends a welcome with first steps.</DialogDescription>
       </DialogHeader>
       <DialogBody className="grid gap-group">
         <Field label="Was a scribe here" optional hint="Their scribe record stays active and linked to the new account.">

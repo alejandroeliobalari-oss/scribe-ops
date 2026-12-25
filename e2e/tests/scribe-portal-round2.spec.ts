@@ -56,7 +56,7 @@ test("a scribe uses the round-two portal @phone", async ({ page }) => {
   await page.getByRole("link", { name: "Requests", exact: true }).click();
   await page.getByRole("link", { name: "Time card", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Pay calendar" })).toBeVisible();
-  await expect(page.getByText("Now", { exact: true })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Payday" })).toBeVisible();
   await expectAccessible(page);
   await shot(page, "portal-pay-calendar");
 

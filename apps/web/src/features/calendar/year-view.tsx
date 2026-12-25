@@ -56,7 +56,7 @@ export function YearView({ onOpenWeek }: { onOpenWeek: (weekStart: string, provi
           ))}
         </ul>
       </div>
-      <p className="text-sm">Each square is a week. Point at or hold a square for its numbers; tap it to open that week. Shifts are made 8 weeks ahead, so later weeks stay empty until then.</p>
+      <p className="text-sm">Shifts are made 8 weeks ahead, so later weeks are empty.</p>
       {q.isPending ? (
         <Skeleton className="h-64" />
       ) : q.isError ? (

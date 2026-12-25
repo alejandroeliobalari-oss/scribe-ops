@@ -18,7 +18,7 @@ import { db, newId, schema } from "../db/client";
 import { emitLive } from "../live/hub";
 import type { AppEnv } from "../env";
 import { setActivity } from "../activity/middleware";
-import { shiftLabel } from "../activity/record";
+import { shiftSubject } from "../activity/record";
 import { assertNoPatientInfo } from "../notifications/guard";
 import { notify } from "../notifications/notify";
 import { managersSeeingProvider, recordMentions } from "../manager-ai/mentions";
@@ -76,7 +76,7 @@ export const shiftCommentRoutes = new Hono<AppEnv>()
     c.executionCtx.waitUntil(emitLive(c.env, u.orgId, { entity: "shift_comment", id: shiftId, op: "create" }));
     c.executionCtx.waitUntil(
       (async () => {
-        const label = ((await shiftLabel(d, u.orgId, shiftId)) ?? "").replace(/ · [^·]+$/, "");
+        const label = ((await shiftSubject(d, u.orgId, shiftId)) ?? "");
         await notify(c.env, {
           orgId: u.orgId,
           // A Scribe's comment goes to the Shift's managers; a manager's to the Scribe on it.

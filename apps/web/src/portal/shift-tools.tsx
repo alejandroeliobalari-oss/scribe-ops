@@ -219,13 +219,12 @@ export function FollowSection() {
           <option value="all">{t("Every open shift I could pick up")}</option>
           <option value="followed">{t("Only providers and sites I follow")}</option>
         </NativeSelect>
-        <p className="text-muted-foreground text-xs">{t("You hear about the ones you follow up to 60 days ahead, sooner than usual.")}</p>
       </div>
       {follows.length > 0 && (
         <ul className="flex flex-wrap gap-inner" aria-label={t("Following")}>
           {follows.map((f) => (
             <li key={`${f.kind}:${f.targetId}`}>
-              <Badge variant="secondary" className="gap-inner pr-1">
+              <Badge variant="chip" className="gap-inner pr-1">
                 <Star /> {f.name}
                 <button
                   type="button"

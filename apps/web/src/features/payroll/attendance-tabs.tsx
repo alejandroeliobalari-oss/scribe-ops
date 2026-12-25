@@ -47,16 +47,13 @@ export function PayPeriodCloseView() {
           </span>
           <span className="text-muted-foreground">
             {" "}
-            · {closed ? "closed" : "closes"} {cutoff.toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+           , {closed ? "closed" : "closes"} {cutoff.toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
           </span>
         </div>
         <Button size="sm" variant="outline" onClick={() => setDate(addDaysIso(period.end, 1))}>
           Next period
         </Button>
       </div>
-      <p className="text-sm">
-        Before the cutoff, clear what's waiting so payroll is right. Reminders go out the morning before and the morning of the cutoff to anyone with items left.
-      </p>
       <div className="grid gap-stack md:grid-cols-2">
         {groups.map((g) => (
           <GroupCard key={g.userId ?? "senior"} g={g} periodEnd={period.end} mine={g.userId === me.userId || (g.userId === null && me.divisionIds === null)} />
@@ -72,14 +69,13 @@ export function PayPeriodCloseView() {
                   <div>
                     <div className="font-medium">{p.scribeName}</div>
                     <div className="text-muted-foreground text-xs tabular-nums">
-                      {formatDay(p.startsAt.slice(0, 10))} · {formatTime(p.startsAt, p.timezone)} to {formatTime(p.endsAt, p.timezone)} · {p.providerName}
+                      {formatDay(p.startsAt.slice(0, 10))}, {formatTime(p.startsAt, p.timezone)} to {formatTime(p.endsAt, p.timezone)}, {p.providerName}
                     </div>
                   </div>
-                  <Badge variant="warning">{p.problem === "no_clock_in" ? "No clock-in" : "No clock-out"}</Badge>
+                  <span className="text-muted-foreground text-sm">{p.problem === "no_clock_in" ? "No clock-in" : "No clock-out"}</span>
                 </li>
               ))}
             </ul>
-            <p className="text-muted-foreground mt-2 text-xs">Fix times on the Today tab (pick the day), mark a no-show or excuse it, or ask the scribe to send a time card correction.</p>
           </CardContent>
         </Card>
       )}
@@ -109,10 +105,8 @@ function GroupCard({ g, periodEnd, mine }: { g: CloseChecklistGroup; periodEnd: 
             <Badge variant="success">
               <CheckCircle2 /> Signed off
             </Badge>
-          ) : left ? (
-            <Badge variant="warning">{plural(left, "item")} left</Badge>
           ) : (
-            <Badge variant="secondary">Nothing waiting</Badge>
+            !left && <span className="text-muted-foreground text-sm">Nothing waiting</span>
           )}
         </div>
         <ul className="space-y-1 text-sm">
@@ -162,20 +156,18 @@ export function PointsView() {
   if (!enabled)
     return (
       <Card>
-        <EmptyState icon={Gauge} title="Attendance points are off">
-          Turn them on in Settings, under Attendance, and pick how many points each late arrival, no-show and call-out is worth.
-        </EmptyState>
+        <EmptyState icon={Gauge} title="Attendance points are off">Turn them on in Settings, Attendance.</EmptyState>
       </Card>
     );
   return (
     <div className="space-y-3">
       <p className="text-sm">
-        Late {policy.pointsLate} · No-show {policy.pointsNoShow} · Call-out {policy.pointsCallOut}. Points roll off after {policy.pointsRollOffMonths} months
+        Late {policy.pointsLate}, No-show {policy.pointsNoShow}, Call-out {policy.pointsCallOut}. Points roll off after {policy.pointsRollOffMonths} months
         {policy.pointsAlertAt > 0 ? `; senior managers are told at ${policy.pointsAlertAt}` : ""}. Excused absences don't count.
       </p>
       {!scribes.length ? (
         <Card>
-          <EmptyState icon={Gauge} title="No attendance points">Late arrivals, no-shows and call-outs add points here.</EmptyState>
+          <EmptyState icon={Gauge} title="No attendance points" />
         </Card>
       ) : (
         <Card className="py-0">
@@ -196,10 +188,10 @@ export function PointsView() {
                     {s.lines.map((l, i) => (
                       <li key={i} className="flex flex-wrap justify-between gap-stack">
                         <span>
-                          <span className="tabular-nums">{formatDay(l.date)}</span> · {POINT_KIND_LABELS[l.kind]} <span className="text-muted-foreground text-xs">{l.label}</span>
+                          <span className="tabular-nums">{formatDay(l.date)}</span>, {POINT_KIND_LABELS[l.kind]} <span className="text-muted-foreground text-xs">{l.label}</span>
                         </span>
                         <span className="text-muted-foreground text-xs tabular-nums">
-                          {l.points} pts · rolls off {formatDay(l.rollsOffOn)}
+                          {l.points} pts, rolls off {formatDay(l.rollsOffOn)}
                         </span>
                       </li>
                     ))}

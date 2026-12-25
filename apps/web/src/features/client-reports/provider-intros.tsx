@@ -7,7 +7,7 @@ import { INTRO_DAYS_AHEAD, type IntroState } from "@scribe-ops/shared";
 import { useToast } from "@/components/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { post } from "@/lib/api";
 import { BASE, errText, useAct, useIntros } from "./api";
@@ -32,11 +32,10 @@ export function ProviderIntrosPanel({ providerId }: { providerId: string }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Scribe intros</CardTitle>
-        <CardDescription>When a new regular scribe starts with this provider, Roster emails the provider a short intro {INTRO_DAYS_AHEAD}&nbsp;days before the first shift.</CardDescription>
+        <CardTitle info={<>When a new regular scribe starts with this provider, Roster emails the provider a short intro {INTRO_DAYS_AHEAD}&nbsp;days before the first shift.</>}>Scribe intros</CardTitle>
       </CardHeader>
       <CardContent className="space-y-2">
-        {q.data.length === 0 && <p className="text-sm">No new regular scribes coming up. Intros appear here when a regular schedule gets a scribe who hasn't worked with this provider.</p>}
+        {q.data.length === 0 && <p className="text-sm">No new regular scribes coming up.</p>}
         {q.data.map((i) => (
           <div key={i.scribe.id} className="flex flex-wrap items-center justify-between gap-stack text-sm">
             <div className="min-w-0">

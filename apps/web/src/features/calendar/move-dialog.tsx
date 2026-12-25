@@ -75,7 +75,7 @@ export function MoveDialog({ state, onClose, onDone }: { state: MoveDialogState;
       <DialogHeader>
         <DialogTitle id="move-shift-title">{copy ? "Copy shift to…" : "Move shift to…"}</DialogTitle>
         <DialogDescription>
-          {formatRange(s)} · {s.providerName} · {s.scribeName ?? "Open"}. Same times at {s.siteName}
+          {formatRange(s)}, {s.providerName}, {s.scribeName ?? "Open"}. Same times at {s.siteName}
           {copy ? ", same scribe." : "."}
         </DialogDescription>
       </DialogHeader>

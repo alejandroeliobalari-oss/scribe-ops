@@ -3,7 +3,7 @@
  * sign-in; here they connect it later, reconnect, or disconnect. Read-only: Roster keeps only
  * message ids, never email text.
  */
-import { Mail, RefreshCw, Unplug } from "lucide-react";
+import { RefreshCw, Unplug } from "lucide-react";
 import { Link } from "react-router";
 import { useConfirm } from "@/components/confirm";
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { API_URL } from "@/lib/api";
 import { formatDateTime } from "@/features/directory/shared";
 import { useRuleInbox, useTaskRuleMutations } from "./api";
+import { GmailMark } from "@/components/ui/brand-marks";
 
 const CONNECT = `${API_URL}/api/task-rules/google/connect`;
 
@@ -23,11 +24,11 @@ export function GmailStatusLine() {
   const i = inbox.data;
   return (
     <p className="text-muted-foreground flex flex-wrap items-center gap-2 text-sm">
-      <Mail className="size-4" aria-hidden />
+      <GmailMark />
       {i?.source ? (
         <>
           Email rules read <span className="text-foreground font-medium">{i.email}</span>
-          {i.error ? <Badge variant="warning">{i.error}</Badge> : i.lastCheckedAt ? <span>· checked {formatDateTime(i.lastCheckedAt)}</span> : null}
+          {i.error ? <Badge variant="warning">{i.error}</Badge> : i.lastCheckedAt ? <span>checked {formatDateTime(i.lastCheckedAt)}</span> : null}
         </>
       ) : (
         <>
@@ -49,11 +50,10 @@ export function YourGmailCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Your Gmail</CardTitle>
-        <CardDescription>
-          Your <Link className="text-primary underline underline-offset-4" to="/tasks/rules">task rules</Link> read new email here to add tasks, and Today shows your meetings
-          from its calendar. Roster only reads them and never keeps the email or meetings themselves.
-        </CardDescription>
+        <CardTitle className="flex items-center gap-inner">
+          <GmailMark /> Your Gmail
+        </CardTitle>
+        <CardDescription>Roster reads new email for your task rules and shows your meetings on Today. It never keeps either.</CardDescription>
       </CardHeader>
       <CardContent>
         {inbox.isPending ? (
@@ -97,9 +97,9 @@ export function YourGmailCard() {
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-stack">
             <p className="text-sm">Not connected. Email rules can't run until you connect.</p>
-            <Button asChild>
+            <Button variant="outline" asChild>
               <a href={CONNECT}>
-                <Mail /> Connect Gmail
+                <GmailMark /> Connect Gmail
               </a>
             </Button>
           </div>

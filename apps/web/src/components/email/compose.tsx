@@ -1,7 +1,7 @@
 /** Compose: pick a template, recipients and (optionally) a Shift, review every email, send. */
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { CheckCircle2, ExternalLink, Search, TriangleAlert } from "lucide-react";
+import { CheckCircle2, Search, TriangleAlert } from "lucide-react";
 import type { EmailRecipient, EmailRecipientRef, EmailTemplate, RenderedEmail, SendEmailInput, SendEmailResult } from "@scribe-ops/shared";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +14,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { get, post } from "@/lib/api";
 import { liveKey } from "@/lib/live";
+import { GmailMark } from "@/components/ui/brand-marks";
 
 interface ShiftOption {
   id: string;
@@ -196,7 +197,7 @@ export function ComposePanel({ templates, initialTemplateId }: { templates: Emai
           <div className="space-y-1.5">
             <Label htmlFor="compose-body">Body</Label>
             <Textarea id="compose-body" rows={12} value={body} onChange={(e) => setBody(e.target.value)} />
-            <p className="text-muted-foreground text-xs">Placeholders like {"{{provider.name}}"} are filled per recipient. Edits here don't change the template.</p>
+            <p className="text-muted-foreground text-xs">Placeholders like {"{{provider.name}}"} are filled per recipient.</p>
           </div>
           <div className="flex items-center gap-stack">
             <Button onClick={() => preview.mutate()} disabled={!subject.trim() || !body.trim() || selected.size === 0 || preview.isPending}>
@@ -247,7 +248,6 @@ export function ComposePanel({ templates, initialTemplateId }: { templates: Emai
 
 function SendResults({ result, onAgain }: { result: SendEmailResult; onAgain: () => void }) {
   const sent = result.results.filter((r) => r.status === "sent").length;
-  const manual = result.results.filter((r) => r.composeUrl);
   return (
     <div className="space-y-3">
       {result.mode === "gmail" ? (
@@ -274,7 +274,7 @@ function SendResults({ result, onAgain }: { result: SendEmailResult; onAgain: ()
               {r.composeUrl ? (
                 <Button size="sm" variant="outline" asChild>
                   <a href={r.composeUrl} target="_blank" rel="noreferrer">
-                    <ExternalLink /> Open in Gmail
+                    <GmailMark /> Open in Gmail
                   </a>
                 </Button>
               ) : (
@@ -284,7 +284,6 @@ function SendResults({ result, onAgain }: { result: SendEmailResult; onAgain: ()
           ))}
         </CardContent>
       </Card>
-      {manual.length > 0 && <p className="text-muted-foreground text-xs">These drafts also wait in Settings › Email until you mark them done.</p>}
       <Button variant="outline" onClick={onAgain}>
         Write another
       </Button>

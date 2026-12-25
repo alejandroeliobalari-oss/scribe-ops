@@ -28,7 +28,7 @@ test("open Tasks show their age and warn at 24 and 48 hours @phone", async ({ pa
   // A day and a bit later: amber, with a count above the list.
   await page.clock.setFixedTime(start + 26 * 3_600_000);
   await page.reload();
-  await expect(page.getByText(/Open 1 day \d+ h · over 24 hours/).first()).toBeVisible();
+  await expect(page.getByText(/Open 1 day \d+ h, over 24 hours/).first()).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: /open over (24|48) hours/ })).toBeVisible();
   await expectAccessible(page);
   await shot(page, "task-age-24h");
@@ -36,7 +36,7 @@ test("open Tasks show their age and warn at 24 and 48 hours @phone", async ({ pa
   // Two days later: the 48-hour warning.
   await page.clock.setFixedTime(start + 49 * 3_600_000);
   await page.reload();
-  await expect(page.getByText("Open 2 days · over 48 hours").first()).toBeVisible();
+  await expect(page.getByText("Open 2 days, over 48 hours").first()).toBeVisible();
   await shot(page, "task-age-48h");
 
   // Done: the row says how long it took.

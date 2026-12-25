@@ -114,9 +114,9 @@ async function occurrences(d: DB, orgId: string, since: string, scribeId?: strin
   };
   for (const m of marks) {
     const date = localDate(m.startsAt, m.tz || zone);
-    if (date >= since) add(m.scribeId, m.name, { kind: m.status === "late" ? "late" : "no_show", date, label: `${m.provider} · ${m.site}` });
+    if (date >= since) add(m.scribeId, m.name, { kind: m.status === "late" ? "late" : "no_show", date, label: `${m.provider}, ${m.site}` });
   }
-  for (const c of calls) add(c.scribeId, c.name, { kind: "call_out", date: c.date, label: c.provider ? `${c.provider} · ${c.site ?? ""}` : "Call-out" });
+  for (const c of calls) add(c.scribeId, c.name, { kind: "call_out", date: c.date, label: c.provider ? `${c.provider}, ${c.site ?? ""}` : "Call-out" });
   return out;
 }
 

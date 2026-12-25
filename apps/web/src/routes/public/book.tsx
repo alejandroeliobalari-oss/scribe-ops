@@ -7,7 +7,7 @@
 import { dateFormat } from "@scribe-ops/shared";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { CalendarCheck, CalendarPlus, Download, Video } from "lucide-react";
+import { CalendarCheck, Download, Video } from "lucide-react";
 import type { PublicBooking } from "@scribe-ops/shared";
 import { AddressMark } from "@/features/company/company";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError, get, post } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useDocumentTitle } from "@/lib/use-document-title";
+import { GoogleCalendarMark } from "@/components/ui/brand-marks";
 
 export function BookingPage({ token }: { token: string }) {
   const booking = useQuery({
@@ -202,7 +203,7 @@ function Booked({ startsAt, minutes, timezone, host, meetLink }: { startsAt: str
         )}
         <Button variant="outline" size="sm" asChild>
           <a href={google} target="_blank" rel="noreferrer">
-            <CalendarPlus /> Add to Google Calendar
+            <GoogleCalendarMark /> Add to Google Calendar
           </a>
         </Button>
         <Button variant="outline" size="sm" asChild>

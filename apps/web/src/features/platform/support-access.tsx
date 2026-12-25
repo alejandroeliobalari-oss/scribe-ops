@@ -37,7 +37,7 @@ export function SupportAccessCard() {
     <Card id="support-access">
       <CardHeader
         title="Support access"
-        description="Roster support can't see inside your company unless you let them. They can look at pages but not change anything, and never see messages, email, files or exports."
+        description="Support can look at pages but can't change anything, and never sees messages, email, files or exports."
       />
       <CardContent className="space-y-4">
         {list.isError ? (
@@ -94,14 +94,14 @@ export function SupportAccessCard() {
         {past.length > 0 && (
           <details className="text-sm">
             <summary className="text-link min-h-6 cursor-pointer">Earlier support access ({past.length})</summary>
-            <ul className="mt-2 divide-y rounded-control border" aria-label="Earlier support access">
+            <ul className="mt-2 divide-y" aria-label="Earlier support access">
               {past.map((g) => (
-                <li key={g.id} className="space-y-2 px-3 py-row">
+                <li key={g.id} className="space-y-2 py-row">
                   <p>
                     {when(g.createdAt)} to {when(g.endedAt ?? g.endsAt)}
                     <span className="text-muted-foreground">
                       {" "}
-                      · turned on by {g.grantedBy}
+                     , turned on by {g.grantedBy}
                       {g.endedBy && `, ended by ${g.endedBy}`}
                     </span>
                   </p>
@@ -132,7 +132,7 @@ function Views({ grant }: { grant: SupportGrantView }) {
             <span className="font-medium">{area}</span>
             <span className="text-muted-foreground">
               {" "}
-              · {[...new Set(views.map((v) => v.who))].join(", ")}, last {when(views[0]!.lastAt)}
+             , {[...new Set(views.map((v) => v.who))].join(", ")}, last {when(views[0]!.lastAt)}
             </span>
             <p className="text-muted-foreground text-xs break-words">
               {views.slice(0, 20).map((v) => `${v.path.replace("/api/", "")}${v.views > 1 ? ` (${v.views} times)` : ""}`).join(", ")}

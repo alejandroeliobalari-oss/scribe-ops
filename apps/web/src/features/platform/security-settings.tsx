@@ -44,18 +44,17 @@ export function SessionsCard() {
     <Card>
       <CardHeader>
         <CardTitle>Your devices</CardTitle>
-        <CardDescription>Where you're signed in to Roster. Sign out a shared computer you forgot to sign out of.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
-        <ul className="divide-y rounded-control border" aria-label="Signed-in devices">
+        <ul className="divide-y" aria-label="Signed-in devices">
           {list.map((s) => (
-            <li key={s.id} className="flex flex-wrap items-center justify-between gap-stack px-3 py-row">
+            <li key={s.id} className="flex flex-wrap items-center justify-between gap-stack py-row">
               <div>
                 <p className="text-sm font-medium">
                   {s.device} {s.current && <Badge variant="secondary" className="ml-1">This device</Badge>}
                 </p>
                 <p className="text-muted-foreground text-xs">
-                  {s.createdAt ? `Signed in ${when(s.createdAt)} · last used ${when(s.lastSeenAt)}` : "Signed in before Roster listed devices"}
+                  {s.createdAt ? `Signed in ${when(s.createdAt)}, last used ${when(s.lastSeenAt)}` : "Signed in before Roster listed devices"}
                 </p>
               </div>
               {!s.current && (
@@ -112,9 +111,6 @@ function SettingsForm({ initial }: { initial: SecuritySettings }) {
       <Card>
         <CardHeader>
           <CardTitle>Idle sign-out</CardTitle>
-          <CardDescription>
-            For shared clinic computers: sign people out after this long without using Roster. Saved with the button below.
-          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="flex max-w-xs items-center justify-between gap-stack">
@@ -130,8 +126,7 @@ function SettingsForm({ initial }: { initial: SecuritySettings }) {
 
       <Card>
         <CardHeader>
-          <CardTitle>Keep records for</CardTitle>
-          <CardDescription>Roster deletes older records every night. Leave a box empty to keep them forever. Preference documents are never deleted automatically.</CardDescription>
+          <CardTitle info="Roster deletes older records every night. Leave a box empty to keep them forever. Preference documents are never deleted automatically.">Keep records for</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-stack sm:grid-cols-2">
           {RETENTION_KINDS.map((k) => {
@@ -159,8 +154,7 @@ function SettingsForm({ initial }: { initial: SecuritySettings }) {
 
       <Card>
         <CardHeader>
-          <CardTitle>Error alerts</CardTitle>
-          <CardDescription>When something in Roster fails, senior managers get a notification, and an email goes to this address (at most once every 6 hours per problem).</CardDescription>
+          <CardTitle info="When something in Roster fails, senior managers get a notification, and an email goes to this address (at most once every 6 hours per problem).">Error alerts</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="max-w-sm space-y-1">
@@ -183,9 +177,9 @@ function RecentErrors() {
   return (
     <div className="mt-4 space-y-2">
       <h3 className="text-title-card font-semibold">Recent errors</h3>
-      <ul className="divide-y rounded-control border text-sm">
+      <ul className="divide-y text-sm">
         {errors.data.map((e) => (
-          <li key={e.id} className="px-3 py-row">
+          <li key={e.id} className="py-row">
             <p className="font-medium">{e.where}</p>
             <p className="text-muted-foreground break-words">{e.message}</p>
             <p className="text-muted-foreground text-xs">
@@ -248,11 +242,11 @@ function BackupsCard() {
           )}
         </div>
         {!!data?.runs.length && (
-          <ul className="divide-y rounded-control border text-sm" aria-label="Recent backups">
+          <ul className="divide-y text-sm" aria-label="Recent backups">
             {data.runs.slice(0, 5).map((r) => (
-              <li key={r.id} className="flex flex-wrap items-center justify-between gap-stack px-3 py-row">
+              <li key={r.id} className="flex flex-wrap items-center justify-between gap-stack py-row">
                 <span>
-                  {when(r.startedAt)} <span className="text-muted-foreground">· {r.trigger === "nightly" ? "nightly" : "by hand"}</span>
+                  {when(r.startedAt)} <span className="text-muted-foreground">{r.trigger === "nightly" ? "nightly" : "by hand"}</span>
                 </span>
                 <span className="text-muted-foreground">
                   {r.status === "ok" ? `${size(r.sizeBytes)}, ${r.rows ?? 0} rows` : r.status === "no_storage" ? "Skipped: no R2" : r.status === "failed" ? `Failed: ${r.error ?? ""}` : "Running"}
@@ -261,7 +255,7 @@ function BackupsCard() {
             ))}
           </ul>
         )}
-        <p className="text-muted-foreground text-xs">The download holds your team's data only, without sign-in sessions or Google keys. Restoring follows docs/runbooks/restore.md.</p>
+        <p className="text-muted-foreground text-xs">Your team's data, without sign-in sessions or Google keys.</p>
       </CardContent>
     </Card>
   );
@@ -275,7 +269,6 @@ function ActivityExportCard() {
     <Card>
       <CardHeader>
         <CardTitle>Export the activity log</CardTitle>
-        <CardDescription>A spreadsheet of who changed what, for HR or a client audit. Leave the dates empty for everything.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-wrap items-end gap-stack">
         <div className="space-y-1">

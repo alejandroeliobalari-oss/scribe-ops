@@ -8,15 +8,16 @@ import { useQuery } from "@tanstack/react-query";
 import type { DirectoryProvider, Site } from "@scribe-ops/shared";
 import { get } from "@/lib/api";
 import { liveKey } from "@/lib/live";
+import { useUrlState } from "@/lib/url-state";
 import { Link } from "react-router";
-import { ClipboardCheck, Grid3x3, Plus, UserCog } from "lucide-react";
+import { Grid3x3, Plus } from "lucide-react";
 import { MATRIX_STATE_LABELS, WEEKDAY_SHORT, matrixState, signoffComplete, type MatrixCellFacts, type MatrixState, type SignoffView } from "@scribe-ops/shared";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { NoPatientInfo } from "@/components/no-patient-info";
 import { useToast } from "@/components/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -29,6 +30,7 @@ import { useAct } from "@/features/attendance/api";
 import { errText } from "@/features/people/scribe-panel";
 import { useDivisions } from "@/features/team/team-settings";
 import { put, useMatrix, useSignoffs, useTraineeSignoffs, useTrainers } from "./api";
+import { InfoTip } from "@/components/ui/info-tip";
 
 const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 const shiftDay = (s: Pick<SignoffView, "startsAt" | "timezone">) => new Date(s.startsAt).toLocaleDateString("en-CA", { timeZone: s.timezone });
@@ -84,9 +86,8 @@ export function SignoffsCard() {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-stack">
-          <ClipboardCheck className="size-4" aria-hidden /> Sign-offs and solo dates
+          Sign-offs and solo dates
         </CardTitle>
-        <CardDescription>Trainers tick a short checklist after each training shift in their portal. Once enough are fully ticked, a Solo From date is suggested here.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {trainees.isPending ? (
@@ -105,8 +106,8 @@ export function SignoffsCard() {
                   </Link>
                   <div className="text-muted-foreground text-xs">
                     {t.complete} of {t.needed} fully signed off
-                    {t.waiting ? ` · ${t.waiting} waiting for the trainer` : ""}
-                    {t.soloFrom ? ` · Solo ${formatDay(t.soloFrom)}` : ""}
+                    {t.waiting ? `, ${t.waiting} waiting for the trainer` : ""}
+                    {t.soloFrom ? `, Solo ${formatDay(t.soloFrom)}` : ""}
                   </div>
                 </div>
                 {t.suggestedSoloFrom ? (
@@ -129,15 +130,15 @@ export function SignoffsCard() {
         {toSign.length > 0 && (
           <div className="space-y-1">
             <h3 className="text-title-card font-semibold">Waiting for sign-off ({toSign.length})</h3>
-            <ul className="divide-y rounded-control border">
+            <ul className="divide-y">
               {toSign.slice(0, 12).map((s) => (
-                <li key={s.shiftId} className="space-y-2 px-3 py-row">
+                <li key={s.shiftId} className="space-y-2 py-row">
                   <div className="flex flex-wrap items-center justify-between gap-stack text-sm">
                     <span>
                       <span className="font-medium">{s.traineeName}</span> with {s.trainerName}
                       <span className="text-muted-foreground">
                         {" "}
-                        · {formatDay(shiftDay(s))} {formatTime(s.startsAt, s.timezone)} · {s.providerName}
+                       , {formatDay(shiftDay(s))} {formatTime(s.startsAt, s.timezone)}, {s.providerName}
                       </span>
                     </span>
                     <Button size="sm" variant="outline" aria-expanded={open === s.shiftId} onClick={() => setOpen(open === s.shiftId ? null : s.shiftId)}>
@@ -159,7 +160,7 @@ export function SignoffsCard() {
                 .slice(0, 10)
                 .map((s) => (
                   <li key={s.shiftId} className="py-1.5">
-                    {s.traineeName} · {formatDay(shiftDay(s))} · {s.providerName}{" "}
+                    {s.traineeName}, {formatDay(shiftDay(s))}, {s.providerName}{" "}
                     <Badge variant={signoffComplete(s.items) ? "success" : "warning"}>
                       {s.items.filter((i) => i.checked).length} of {s.items.length}
                     </Badge>
@@ -189,7 +190,7 @@ export function TrainersCard() {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-stack">
-          <UserCog className="size-4" aria-hidden /> Trainers
+          Trainers
         </CardTitle>
         <CardAction>
           {/* PPL12: the form waits behind a button so the page leads with trainees. */}
@@ -197,7 +198,6 @@ export function TrainersCard() {
             <Plus /> Add a trainer
           </Button>
         </CardAction>
-        <CardDescription>Who can train, how many trainees at once, and on which days. Plan training warns when a trainer is full or off that day.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {trainers.isPending ? (
@@ -213,7 +213,7 @@ export function TrainersCard() {
                     {t.name}
                   </Link>
                   <div className="text-muted-foreground text-xs">
-                    {t.days.length ? WEEK_ORDER.filter((d) => t.days.includes(d)).map((d) => WEEKDAY_SHORT[d]).join(", ") : "Any day"} · {t.upcomingShifts} training shift{t.upcomingShifts === 1 ? "" : "s"} in 2 weeks
+                    {t.days.length ? WEEK_ORDER.filter((d) => t.days.includes(d)).map((d) => WEEKDAY_SHORT[d]).join(", ") : "Any day"}, {t.upcomingShifts} training shift{t.upcomingShifts === 1 ? "" : "s"} in 2 weeks
                   </div>
                 </div>
                 <Badge variant={t.full ? "attention" : "secondary"}>
@@ -255,6 +255,10 @@ export function TrainersCard() {
               <Input id="new-trainer-max" type="number" min={1} max={10} className="w-20" value={max} onChange={(e) => setMax(Number(e.target.value) || 1)} />
             </div>
           </div>
+          <div className="grid gap-inner">
+            <div className="flex items-center gap-1 text-sm font-medium">
+              Days <InfoTip>With none chosen, they can train any day.</InfoTip>
+            </div>
           <div role="group" aria-label="Days they can train" className="flex flex-wrap gap-inner">
             {WEEK_ORDER.map((d) => (
               <Button key={d} type="button" size="sm" variant={days.includes(d) ? "default" : "outline"} aria-pressed={days.includes(d)} onClick={() => setDays(days.includes(d) ? days.filter((x) => x !== d) : [...days, d])}>
@@ -262,7 +266,7 @@ export function TrainersCard() {
               </Button>
             ))}
           </div>
-          <p className="text-muted-foreground text-xs">No days picked means any day.</p>
+          </div>
           </DialogBody>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => setAdding(false)}>
@@ -323,7 +327,7 @@ function cellTitle(name: string, col: string, f: MatrixCellFacts | undefined) {
 const MATRIX_ROWS = 60;
 
 export function SkillsMatrixCard() {
-  const [kind, setKind] = useState<"sites" | "providers">("sites");
+  const [kind, setKind] = useUrlState<"sites" | "providers">("by", "sites", ["sites", "providers"]);
   const [divisionId, setDivisionId] = useState("");
   const [col, setCol] = useState("");
   const divisions = useDivisions();
@@ -350,9 +354,8 @@ export function SkillsMatrixCard() {
     <Card className="min-w-0">
       <CardHeader>
         <CardTitle className="flex items-center gap-stack">
-          <Grid3x3 className="size-4" aria-hidden /> Skills matrix
+          Skills matrix
         </CardTitle>
-        <CardDescription>Who has worked, trained or would like to work where. Find a second scribe before the only one calls out or leaves.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex flex-wrap gap-stack">
@@ -399,7 +402,7 @@ export function SkillsMatrixCard() {
         ) : q.isError ? (
           <QueryError message="Couldn't load the matrix." onRetry={() => q.refetch()} />
         ) : !q.data.rows.length || !columns.length ? (
-          <EmptyState icon={Grid3x3} title="No trainees or sites to show">Trainees and the sites they train at show up here.</EmptyState>
+          <EmptyState icon={Grid3x3} title="No trainees or sites to show" />
         ) : (
           <>
             {/* Phones: one site or provider at a time, as a list (UI audit round 2: no sideways tables). */}
@@ -415,12 +418,12 @@ export function SkillsMatrixCard() {
                   ))}
                 </NativeSelect>
               </div>
-              <ul className="divide-y rounded-control border">
+              <ul className="divide-y">
                 {q.data.rows
                   .map((r) => ({ r, st: matrixState(r.cells[picked!.id] ?? { recent: 0, upcoming: 0 }) }))
                   .sort((a, b) => ["worked", "trained", "preferred", "never", "avoid"].indexOf(a.st) - ["worked", "trained", "preferred", "never", "avoid"].indexOf(b.st))
                   .map(({ r, st }) => (
-                    <li key={r.scribeId} className="flex items-center justify-between gap-stack px-3 py-1.5 text-sm">
+                    <li key={r.scribeId} className="flex items-center justify-between gap-stack py-1.5 text-sm">
                       <span>{r.name}</span>
                       <span className="flex items-center gap-inner text-xs">
                         <Mark state={st} />

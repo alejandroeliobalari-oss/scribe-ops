@@ -3,11 +3,11 @@
  * schedule, coming up in the next 7 days, open shifts over 14 days, and a metrics snapshot for this
  * pay period against the last one. Each heading opens the page where the work happens.
  */
+import { GoogleCalendarMark } from "@/components/ui/brand-marks";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, CalendarClock, CalendarDays, Check, ExternalLink, Gauge, ListTodo, Megaphone, Video } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { ArrowRight, Check, ExternalLink, Video } from "lucide-react";
 import {
   OPEN_AHEAD_DAYS,
   dayHeading,
@@ -26,6 +26,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { InfoTip } from "@/components/ui/info-tip";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Stat, statStrip } from "@/components/ui/stat";
 import { useToast } from "@/components/toast";
@@ -34,12 +35,11 @@ import { cn } from "@/lib/utils";
 import { todayKey } from "./api";
 import { orgToday, orgZone } from "@/lib/org-zone";
 
-export function DashCard({ id, title, icon: Icon, to, action, children, className }: { id: string; title: string; icon: LucideIcon; to?: string | null; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
+export function DashCard({ id, title, to, action, children, className }: { id: string; title: string; to?: string | null; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
     <Card aria-labelledby={id} role="region" className={className}>
       <CardHeader className="pb-0">
         <CardTitle className="flex items-center gap-stack text-sm">
-          <Icon className="text-muted-foreground size-4" aria-hidden />
           <h2 id={id} className="font-semibold">
             {to ? (
               <Link to={to} className="group inline-flex items-center gap-inner hover:underline">
@@ -97,7 +97,7 @@ export function GlanceStrip({ overview, callOuts, notClockedIn, date }: { overvi
               label={t.label}
               value={t.value === null ? <Skeleton className="h-6 w-8" /> : t.value}
               to={t.to}
-              className={cn("h-full", t.warn && "bg-warning/10 shadow-[inset_0_3px_0_var(--warning)]")}
+              className={cn("h-full", t.warn && "bg-warning/10")}
             />
           </li>
         ))}
@@ -152,12 +152,11 @@ export function MyTasksCard({ overview }: { overview: TodayOverview | undefined 
   const now = new Date();
   const today = orgToday(now);
   const t = overview?.tasks;
+  if (t && !t.rows.length) return null;
   return (
-    <DashCard id="today-my-tasks" title="My tasks" icon={ListTodo} to="/tasks" action={t && t.rows.length > 0 ? <Badge variant="outline">{t.rows.length + t.more} open</Badge> : null}>
+    <DashCard id="today-my-tasks" title="My tasks" to="/tasks">
       {!t ? (
         <Lines />
-      ) : t.rows.length === 0 ? (
-        <p className="text-muted-foreground text-sm">No open tasks. Nice.</p>
       ) : (
         <>
           <ul className="divide-y text-sm" aria-label="My tasks">
@@ -187,20 +186,20 @@ export function ScheduleCard({ schedule, isError }: { schedule: TodaySchedule | 
   const items = schedule?.items ?? [];
   const note =
     schedule?.calendar === "not_connected"
-      ? { text: "Connect your Google account to see your meetings here.", button: "Connect Google Calendar" }
+      ? { text: null, button: "Connect Google Calendar" }
       : schedule?.calendar === "needs_permission"
         ? { text: `Roster needs permission to read the calendar of ${schedule.email ?? "your Google account"}.`, button: "Allow calendar access" }
         : schedule?.calendar === "error"
           ? { text: "Couldn't reach Google Calendar. Showing Roster's events only.", button: null }
           : null;
+  if (schedule && !items.length && !note) return null;
   return (
-    <DashCard id="today-schedule" title="Today's schedule" icon={CalendarClock}>
+    <DashCard id="today-schedule" title="Today's schedule">
       {!schedule && !isError ? (
         <Lines />
       ) : (
         <div className="space-y-3">
           {isError && <p className="text-muted-foreground text-sm">Couldn't load today's schedule.</p>}
-          {items.length === 0 && !isError && <p className="text-muted-foreground text-sm">{note ? "No Roster events today." : "Nothing on your calendar today."}</p>}
           {items.length > 0 && (
             <ol className="divide-y text-sm" aria-label="Today's schedule">
               {items.map((i) => {
@@ -227,7 +226,6 @@ export function ScheduleCard({ schedule, isError }: { schedule: TodaySchedule | 
                           i.title
                         )}
                         {nowOn && <Badge variant="brand">Now</Badge>}
-                        {i.source === "roster" && <Badge variant="outline">Roster</Badge>}
                       </p>
                       {i.where && <p className="text-muted-foreground text-xs break-words">{i.where}</p>}
                     </div>
@@ -237,16 +235,17 @@ export function ScheduleCard({ schedule, isError }: { schedule: TodaySchedule | 
             </ol>
           )}
           {note && (
-            <div className="bg-muted/40 flex flex-wrap items-center gap-stack rounded-control px-3 py-2 text-sm">
-              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{note.text}</span>
+            <div className="flex flex-wrap items-center gap-stack text-sm">
+              {note.text && <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{note.text}</span>}
               {note.button && (
                 <Button size="sm" variant="outline" className="h-auto max-w-full py-1.5 whitespace-normal" asChild>
-                  <a href={connect}>{note.button}</a>
+                  <a href={connect}>
+                    <GoogleCalendarMark /> {note.button}
+                  </a>
                 </Button>
               )}
             </div>
           )}
-          {schedule?.calendar === "connected" && schedule.email && <p className="text-muted-foreground text-xs break-all">From {schedule.email} and Roster.</p>}
         </div>
       )}
     </DashCard>
@@ -270,17 +269,16 @@ const KIND_LABEL: Record<ComingUpKind, string> = {
 export function ComingUpCard({ overview }: { overview: TodayOverview | undefined }) {
   const today = orgToday();
   const groups = overview ? groupComingUp(overview.comingUp) : null;
+  if (groups && !groups.length) return null;
   return (
-    <DashCard id="today-coming-up" title="Coming up, next 7 days" icon={CalendarDays}>
+    <DashCard id="today-coming-up" title="Coming up, next 7 days">
       {!groups ? (
         <Lines n={4} />
-      ) : groups.length === 0 ? (
-        <p className="text-muted-foreground text-sm">No deadlines or dates in the next 7 days.</p>
       ) : (
         <div className="space-y-3">
           {groups.map((g) => (
             <section key={g.date} aria-label={dayHeading(g.date, today)}>
-              <h3 className="text-muted-foreground mb-1 text-xs font-semibold tracking-wide uppercase">{dayHeading(g.date, today)}</h3>
+              <h3 className="text-muted-foreground mb-1 text-xs font-semibold">{dayHeading(g.date, today)}</h3>
               <ul className="divide-y text-sm">
                 {g.items.map((i) => (
                   <li key={i.key} className="flex items-start gap-stack py-1.5">
@@ -318,8 +316,9 @@ export function OpenAheadCard({ overview }: { overview: TodayOverview | undefine
   const days = overview?.openAhead;
   const max = Math.max(1, ...(days ?? []).map((d) => d.open));
   const total = (days ?? []).reduce((n, d) => n + d.open, 0);
+  if (days && !total) return null;
   return (
-    <DashCard id="today-open-ahead" title={`Open shifts, next ${OPEN_AHEAD_DAYS} days`} icon={Megaphone} to="/coverage" action={days ? <Badge variant={total ? "attention" : "outline"}>{total} open</Badge> : null}>
+    <DashCard id="today-open-ahead" title={`Open shifts, next ${OPEN_AHEAD_DAYS} days`} to="/coverage">
       {!days ? (
         <Skeleton className="h-24" />
       ) : (
@@ -356,7 +355,6 @@ export function OpenAheadCard({ overview }: { overview: TodayOverview | undefine
           </ol>
         </div>
       )}
-      {days && <p className="text-muted-foreground mt-2 text-xs">Amber: some open. Red: a third or more of the day's shifts open. Tap a day to see it on Coverage.</p>}
     </DashCard>
   );
 }
@@ -372,20 +370,28 @@ const rangeLabel = (r: { start: string; end: string }) => {
 export function MetricsSnapshot({ overview }: { overview: TodayOverview | undefined }) {
   const m = overview?.metrics;
   return (
-    <DashCard id="today-metrics" title="This pay period" icon={Gauge} to="/metrics">
-      {!m ? (
-        <div className="grid grid-cols-2 gap-stack lg:grid-cols-4">
-          {Array.from({ length: 4 }, (_, i) => (
-            <Skeleton key={i} className="h-20" />
-          ))}
-        </div>
-      ) : (
-        <>
-          <p className="text-muted-foreground mb-3 text-xs">
+    <section aria-labelledby="today-metrics" className="space-y-stack">
+      <div className="flex items-center gap-1">
+        <h2 id="today-metrics" className="text-sm font-semibold">
+          <Link to="/metrics" className="group inline-flex items-center gap-inner hover:underline">
+            This pay period
+            <ArrowRight className="text-muted-foreground size-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden />
+          </Link>
+        </h2>
+        {m && (
+          <InfoTip>
             {rangeLabel(m.period)}, compared with {rangeLabel(m.previous)}.
-          </p>
-          <ul className="grid grid-cols-2 gap-stack lg:grid-cols-4" aria-label="Metrics this pay period">
-            {m.tiles.map((t) => {
+          </InfoTip>
+        )}
+      </div>
+      <ul className={cn(statStrip, "grid-cols-2 lg:grid-cols-4")} aria-label="Metrics this pay period">
+        {!m
+          ? Array.from({ length: 4 }, (_, i) => (
+              <li key={i} className="p-4" aria-hidden>
+                <Skeleton className="h-16" />
+              </li>
+            ))
+          : m.tiles.map((t) => {
               const ch = metricChange(t);
               return (
                 <li key={t.key} className="min-w-0">
@@ -393,21 +399,12 @@ export function MetricsSnapshot({ overview }: { overview: TodayOverview | undefi
                     label={t.label}
                     value={formatMetric(t.value, t.unit)}
                     to={t.link}
-                    className="h-full"
-                    change={
-                      ch
-                        ? { value: `${ch.label} vs last period`, direction: ch.label.startsWith("+") ? "up" : "down", good: ch.good }
-                        : t.value !== null && t.previous !== null
-                          ? { value: "Same as last period", direction: "flat" }
-                          : undefined
-                    }
+                    change={ch ? { value: ch.label, direction: ch.label.startsWith("+") ? "up" : "down", good: ch.good } : undefined}
                   />
                 </li>
               );
             })}
-          </ul>
-        </>
-      )}
-    </DashCard>
+      </ul>
+    </section>
   );
 }

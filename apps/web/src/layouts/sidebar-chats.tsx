@@ -62,7 +62,7 @@ export function SidebarChats({ onNavigate }: { onNavigate?: () => void }) {
               to={`/chat/${c.id}`}
               onClick={onNavigate}
               aria-current={active ? "page" : undefined}
-              className={cn(navItem, "gap-stack rounded-control px-2.5 text-[0.8125rem] lg:h-7 pointer-coarse:h-11", unread > 0 && "text-foreground dark:text-foreground font-semibold", active && "selected text-foreground dark:text-foreground font-medium")}
+              className={cn(navItem, "gap-stack rounded-control px-2.5 text-[0.8125rem] lg:h-7 pointer-coarse:h-11", unread > 0 && "text-foreground dark:text-foreground font-semibold", active && "selected text-foreground dark:text-foreground")}
             >
               <Glyph c={c} />
               <span className="truncate">{c.name}</span>

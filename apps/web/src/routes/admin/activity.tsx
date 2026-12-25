@@ -15,7 +15,6 @@ import { DeletedCard } from "@/features/admin-tools/deleted-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -26,6 +25,7 @@ import { get } from "@/lib/api";
 import { liveKey } from "@/lib/live";
 import { LONG_LIST } from "@/lib/long-list";
 import { cn } from "@/lib/utils";
+import { useUrlState } from "@/lib/url-state";
 
 const ACTOR_LABEL: Record<ActorType, string> = { admin: "Admin", scribe: "Scribe", system: "Automatic", public: "Public page" };
 const ACTOR_VARIANT: Record<ActorType, "secondary" | "info" | "outline" | "warning"> = {
@@ -89,7 +89,7 @@ export function ActivityPage() {
   const [tab, setTab] = usePageTab(["changes", "deleted"] as const, "changes");
   return (
     <div className="space-y-6">
-      <PageHeader title="Activity" description="Look up any change: who made it, when, and what Roster did on its own." />
+      <PageHeader title="Activity" />
       <PageTabs label="Activity sections" value={tab} onValueChange={setTab} items={[{ value: "changes", label: "Changes" }, { value: "deleted", label: "Recently deleted" }]}>
         <TabsContent value="changes" className="pt-4">
           <ChangesList />
@@ -104,8 +104,8 @@ export function ActivityPage() {
 
 function ChangesList() {
   const [showSignIns, setShowSignIns] = useState(false);
-  const [entityType, setEntityType] = useState<ActivityEntity | "">("");
-  const [actorType, setActorType] = useState<ActorType | "">("");
+  const [entityType, setEntityType] = useUrlState<ActivityEntity | "">("what", "");
+  const [actorType, setActorType] = useUrlState<ActorType | "">("who", "");
   const [search, setSearch] = useState("");
   const q = useInfiniteQuery({
     queryKey: liveKey("activity", { entityType, actorType, search }),
@@ -174,9 +174,7 @@ function ChangesList() {
       ) : q.isError ? (
         <QueryError onRetry={() => q.refetch()} />
       ) : !entries.length ? (
-        <EmptyState icon={History} title="No activity yet">
-          {entityType || actorType || search ? "No changes match these filters." : showSignIns ? "Changes show up here as soon as anyone makes one." : "No changes yet besides sign-ins. Turn on Show sign-ins to see those."}
-        </EmptyState>
+        <EmptyState icon={History} title="No activity yet" />
       ) : (
         <div className="space-y-5">
           {days.map(([day, list]) => (

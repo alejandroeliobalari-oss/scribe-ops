@@ -8,7 +8,7 @@
  * follow, prefer, worked before and live near, with up to three reason chips; "Soonest" by date.
  */
 import { useMemo, useState } from "react";
-import { Car, ChevronDown, GraduationCap, Heart, Inbox, Lock, Sparkles, Zap } from "lucide-react";
+import { ChevronRight, Car, ChevronDown, GraduationCap, Heart, Inbox, Lock, Zap } from "lucide-react";
 import { byForYou, preferenceFit, type PortalPickup, type ScribePreferences } from "@scribe-ops/shared";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { EmptyState, QueryError } from "@/components/empty-state";
@@ -63,7 +63,7 @@ export function PickupPage() {
   useDocumentTitle(t("Pick up"));
   return (
     <div className="space-y-4">
-      <PageHeader title={t("Pick up shifts")} description={t("Open shifts, and shifts other scribes posted for someone to take.")} />
+      <PageHeader title={t("Pick up shifts")} />
       <PickupList />
     </div>
   );
@@ -97,7 +97,7 @@ export function PickupList({ compact }: { compact?: boolean }) {
       {!compact && all.length > 1 && (
         <ToggleGroup aria-label="Order shifts">
           <ToggleGroupItem pressed={order === "for_you"} onClick={() => setOrder("for_you")}>
-            <Sparkles aria-hidden /> For you
+            For you
           </ToggleGroupItem>
           <ToggleGroupItem pressed={order === "soonest"} onClick={() => setOrder("soonest")}>
             Soonest
@@ -162,9 +162,7 @@ export function PickupList({ compact }: { compact?: boolean }) {
             </EmptyState>
           )}
           {pickups.data && !pickups.data.blocked && open.length === 0 && (
-            <EmptyState icon={Inbox} title={shown.length < all.length ? "No shifts match these filters" : t("No shifts to pick up right now")}>
-              {shown.length < all.length ? "Clear a filter to see more." : t("New shifts show up here as soon as they open.")}
-            </EmptyState>
+            <EmptyState icon={Inbox} title={shown.length < all.length ? "No shifts match these filters" : t("No shifts to pick up right now")} />
           )}
           {list.map((s) => (
             <Row key={s.id} shift={s} actions={actions} prefs={profile.data?.preferences} compact={compact} />
@@ -222,7 +220,7 @@ function Row({ shift: s, actions, prefs, compact }: { shift: PortalPickup; actio
           )}
         </div>
         <div className="text-muted-foreground text-xs">
-          {s.providerName} · {s.siteName}
+          {s.providerName}, {s.siteName}
         </div>
         <div className="mt-1.5 flex flex-wrap gap-inner empty:hidden">
           <ShiftPerks s={s} personalFrom={s.postedBy?.name} />
@@ -260,9 +258,7 @@ function ForYouChips({ reasons }: { reasons: string[] }) {
     <ul aria-label="Why it's for you" className="contents">
       {reasons.map((r) => (
         <li key={r}>
-          <Badge variant="outline" className="border-brand/40 text-brand">
-            <Sparkles aria-hidden /> {r}
-          </Badge>
+          <Badge variant="outline">{r}</Badge>
         </li>
       ))}
     </ul>
@@ -276,7 +272,7 @@ function RequestSteps() {
     <ol aria-label="What happens next" className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs">
       {steps.map((x, i) => (
         <li key={x} className="flex items-center gap-1.5" aria-current={i === 1 ? "step" : undefined}>
-          {i > 0 && <span aria-hidden className="text-muted-foreground">→</span>}
+          {i > 0 && <ChevronRight aria-hidden className="text-muted-foreground size-3.5" />}
           <span
             className={cn(
               "rounded-pill px-2 py-0.5",

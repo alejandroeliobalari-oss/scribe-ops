@@ -4,12 +4,11 @@
  * site's own info has them. Shows new sites (no shift worked yet); "Show all sites" lists every one.
  */
 import { useState } from "react";
-import { ClipboardCheck } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { useToast } from "@/components/toast";
 import { ProgressRing } from "@/features/sites/progress-ring";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useCan } from "@/lib/auth";
 import { BASE, errText, put, useAct, useSiteChecklists } from "./api";
@@ -30,13 +29,12 @@ export function SiteChecklistCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-stack">
-          <ClipboardCheck className="size-4" aria-hidden /> New site checklist
+        <CardTitle info="Get these ready before the first shift at a new site. Senior roles get a reminder two weeks before if anything is missing." className="flex items-center gap-stack">
+          New site checklist
         </CardTitle>
-        <CardDescription>Get these ready before the first shift at a new site. Senior roles get a reminder two weeks before if anything is missing.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {shown.length === 0 && <p className="text-sm">No new sites. Every site has had its first shift.</p>}
+        {shown.length === 0 && <p className="text-sm">No new sites.</p>}
         {shown.map((s) => (
           <section key={s.siteId} aria-label={s.name} className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-stack">

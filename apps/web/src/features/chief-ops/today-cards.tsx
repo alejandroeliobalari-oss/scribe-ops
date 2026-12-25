@@ -6,7 +6,7 @@
  */
 import { Link } from "react-router";
 import { Missing } from "@/components/ui/text";
-import { MessageSquare, Moon, ShieldAlert } from "lucide-react";
+import { MessageSquare } from "lucide-react";
 import { RISK_LABEL, formatShiftTime, type RiskKind, type RiskShift } from "@scribe-ops/shared";
 import { QueryError } from "@/components/empty-state";
 import { Badge } from "@/components/ui/badge";
@@ -23,7 +23,7 @@ export function OnCallCard() {
   const d = q.data;
   if (d && !d.rows.length) return null;
   return (
-    <DashCard id="today-on-call" title={d?.offHours ? "On call now" : "On call tonight"} icon={Moon} to="/coverage#on-call">
+    <DashCard id="today-on-call" title={d?.offHours ? "On call now" : "On call tonight"} to="/coverage#on-call">
       {q.isError ? (
         <QueryError onRetry={() => q.refetch()} />
       ) : !d ? (
@@ -71,13 +71,13 @@ export function RiskChips({ risks }: { risks: RiskKind[] }) {
 }
 
 function RiskLine({ s }: { s: RiskShift }) {
-  const label = `${formatShiftTime(s.startsAt, s.timezone)} · ${s.providerName}`;
+  const label = `${formatShiftTime(s.startsAt, s.timezone)}, ${s.providerName}`;
   return (
     <li className="space-y-1 py-2">
       <div className="flex flex-wrap items-center justify-between gap-x-stack gap-y-1">
         <span className="min-w-0 tabular-nums">
           {label}
-          <span className="text-muted-foreground"> · {s.scribeName ?? "Open"}</span>
+          <span className="text-muted-foreground">, {s.scribeName ?? "Open"}</span>
         </span>
         <RiskChips risks={s.risks} />
       </div>
@@ -101,33 +101,25 @@ export function TomorrowRisksCard({ division }: { division: string | null }) {
   const q = useTomorrowRisks(division);
   const d = q.data;
   const risky = (d?.shifts ?? []).filter((s) => s.risks.length);
-  const fine = (d?.shifts.length ?? 0) - risky.length;
+  if (d && !risky.length) return null;
   return (
     <div id="tomorrow-risks" className="scroll-mt-20">
       <DashCard
         id="today-tomorrow-risks"
         title="Tomorrow's risk check"
-        icon={ShieldAlert}
         to={d ? `/?view=day&date=${d.date}` : null}
-        action={risky.length > 0 ? <Badge variant="attention">{risky.length} to check</Badge> : undefined}
       >
         {q.isError ? (
           <QueryError onRetry={() => q.refetch()} />
         ) : !d ? (
           <Skeleton className="h-16" />
-        ) : !d.shifts.length ? (
-          <p className="text-muted-foreground text-sm">No shifts tomorrow.</p>
         ) : (
           <>
-            {risky.length ? (
-              <ul className="divide-y text-sm" aria-label="Tomorrow's shifts to check">
-                {risky.slice(0, 8).map((s) => (
-                  <RiskLine key={s.id} s={s} />
-                ))}
-              </ul>
-            ) : (
-              <p className="text-sm">All {d.shifts.length} shifts tomorrow look fine.</p>
-            )}
+            <ul className="divide-y text-sm" aria-label="Tomorrow's shifts to check">
+              {risky.slice(0, 8).map((s) => (
+                <RiskLine key={s.id} s={s} />
+              ))}
+            </ul>
             {risky.length > 8 && (
               <p className="text-muted-foreground mt-1 text-xs">
                 And {risky.length - 8} more.{" "}
@@ -136,7 +128,6 @@ export function TomorrowRisksCard({ division }: { division: string | null }) {
                 </Link>
               </p>
             )}
-            {risky.length > 0 && fine > 0 && <p className="text-muted-foreground mt-1 text-xs">{fine} other shifts look fine.</p>}
           </>
         )}
       </DashCard>

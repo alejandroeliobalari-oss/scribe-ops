@@ -5,6 +5,7 @@
  * come at any hour, so texts are off until each person turns them on), quiet hours, and one table
  * with a phone, email and text switch for every kind. Urgent kinds can't be fully switched off.
  */
+import { InfoTip } from "@/components/ui/info-tip";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BellRing, Lock, Mail, MessageSquareText, Moon, Smartphone } from "lucide-react";
@@ -24,7 +25,7 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Switch } from "@/components/ui/switch";
@@ -86,11 +87,10 @@ function KindsTable({ kinds, draft, onChange, smsOn }: { kinds: NotificationKind
   const setAll = (ch: keyof ChannelOff, on: boolean) => onChange({ ...draft.off, [ch]: on ? [] : kinds.filter((k) => !(ch === "push" && isLockedKind(k))) });
   return (
     <section className="space-y-2" aria-labelledby="np-kinds">
-      <h3 id="np-kinds" className="text-title-card font-semibold">What reaches you where</h3>
-      <p className="text-muted-foreground text-xs">
-        Untick a box to keep that kind in the bell only on that channel. Texts are only ever sent for urgent ones.{" "}
-        <Lock className="inline size-3" aria-hidden /> Always on: urgent, so they can't be switched off on your phone.
-      </p>
+      <div className="flex items-center gap-1">
+        <h3 id="np-kinds" className="text-title-card font-semibold">What reaches you where</h3>
+        <InfoTip>Everything shows in the bell. Texts are only sent for urgent ones, and urgent ones are always on for your phone.</InfoTip>
+      </div>
       <Table className="text-sm">
         <TableHeader>
           <TableRow>
@@ -208,10 +208,8 @@ export function NotificationPrefsPanel({ embedded = false }: { embedded?: boolea
       {!embedded && (
         <DialogHeader>
           <DialogTitle>My notifications</DialogTitle>
-          <DialogDescription>Everything always shows under the bell. Choose where else you hear about it.</DialogDescription>
         </DialogHeader>
       )}
-      {embedded && <p className="text-sm">Everything always shows under the bell. Choose where else you hear about it.</p>}
 
       <section className="space-y-2" aria-labelledby="np-device">
         <div className="flex items-start gap-stack">
@@ -265,7 +263,7 @@ export function NotificationPrefsPanel({ embedded = false }: { embedded?: boolea
           <Moon className="text-muted-foreground mt-0.5 size-4 shrink-0" />
           <div className="min-w-0 flex-1">
             <h3 id="np-quiet" className="text-title-card font-semibold">Quiet hours</h3>
-            <p className="text-sm">Phone notifications wait until quiet hours end. Urgent ones still come through. {tzLabel(orgZone())}.</p>
+            <p className="text-sm">Urgent ones still come through. {tzLabel(orgZone())}.</p>
           </div>
           <Switch
             checked={quietOn}
@@ -292,11 +290,7 @@ export function NotificationPrefsPanel({ embedded = false }: { embedded?: boolea
           <MessageSquareText className="text-muted-foreground mt-0.5 size-4 shrink-0" />
           <div className="min-w-0 flex-1">
             <h3 id="np-sms" className="text-title-card font-semibold">Text me urgent ones</h3>
-            <p className="text-sm">
-              {me.role === "scribe"
-                ? "Call-outs and same-day open shifts, which can come early in the morning or at any time. Off unless you turn it on."
-                : "Call-outs that need your approval, and other urgent alerts. Off unless you turn it on."}
-            </p>
+            <p className="text-sm">{me.role === "scribe" ? "Call-outs and same-day open shifts, at any hour." : "Call-outs and other urgent alerts."}</p>
           </div>
           <Switch checked={draft.sms} onCheckedChange={(v) => set({ sms: v })} disabled={!view.smsAvailable} aria-labelledby="np-sms" />
         </div>
@@ -320,7 +314,7 @@ export function NotificationPrefsPanel({ embedded = false }: { embedded?: boolea
             />
             <p className="text-muted-foreground text-xs">Standard message rates may apply. Reply STOP to any text to stop them.</p>
             {me.role !== "scribe" && (
-              <p className="text-muted-foreground text-xs">Your scribes see this number when they can't make a shift, so they can text you.</p>
+              <p className="text-muted-foreground text-xs">Your scribes see this number when they can't make a shift.</p>
             )}
           </div>
         )}

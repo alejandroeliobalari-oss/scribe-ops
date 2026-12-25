@@ -17,6 +17,7 @@ import {
 } from "@scribe-ops/shared";
 import { NoPatientInfo } from "@/components/no-patient-info";
 import { useToast } from "@/components/toast";
+import { InfoTip } from "@/components/ui/info-tip";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -67,9 +68,9 @@ export function CredentialsSection() {
   if (!q.data?.credentials.length) return null;
   return (
     <section id="credentials" className="scroll-mt-32 space-y-2">
-      <div>
+      <div className="flex items-center gap-1">
         <h3 className="text-title-card font-semibold">Credentials</h3>
-        <p className="text-muted-foreground text-xs">Badges, trainings and screenings on file, and when they expire. Dates and documents only, never results.</p>
+        <InfoTip>Send dates and documents only, never results. Anything you can't add here, show to your Chief Scribe when it's done.</InfoTip>
       </div>
       <ul className="divide-y rounded-card border">
         {q.data.credentials.map((c) => (
@@ -94,23 +95,24 @@ function CredentialRow({ c, uploadsOn }: { c: PortalCredentialView; uploadsOn: b
     },
     onError: (e) => toast(credentialError(e)),
   });
-  const status = c.expiresOn ? `${c.state === "expired" ? "Expired" : "Expires"} ${day(c.expiresOn)}` : c.completedOn ? `Done ${day(c.completedOn)} · no expiry` : "Not on file";
+  const status = c.expiresOn ? `${c.state === "expired" ? "Expired" : "Expires"} ${day(c.expiresOn)}` : c.completedOn ? `Done ${day(c.completedOn)}, no expiry` : null;
   return (
     <li className="space-y-2 px-4 py-3">
       <div className="flex flex-wrap items-center gap-stack">
         <span className="min-w-0 flex-1 text-sm font-medium">{c.name}</span>
         <Badge variant={REQ_VARIANT[c.state]}>{REQUIREMENT_STATE_LABELS[c.state]}</Badge>
       </div>
-      <p className="text-muted-foreground text-xs">
-        {status}
-        {c.hasDocument ? " · document on file" : ""}
-      </p>
+      {(status || c.hasDocument) && (
+        <p className="text-muted-foreground text-xs">
+          {[status, c.hasDocument && "document on file"].filter(Boolean).join(", ")}
+        </p>
+      )}
       {c.pending && (
         <div className="bg-muted/40 flex flex-wrap items-center gap-stack rounded-control px-3 py-2 text-xs">
           <span className="flex-1">
             Waiting for approval: done {day(c.pending.completedOn)}
             {c.pending.expiresOn ? `, expires ${day(c.pending.expiresOn)}` : ""}
-            {c.pending.fileName ? ` · ${c.pending.fileName}` : ""}
+            {c.pending.fileName ? `, ${c.pending.fileName}` : ""}
           </span>
           <Button size="sm" variant="ghost" loading={withdraw.isPending} onClick={() => withdraw.mutate(c.pending!.id)}>
             Take back
@@ -128,7 +130,6 @@ function CredentialRow({ c, uploadsOn }: { c: PortalCredentialView; uploadsOn: b
           <span className="sr-only">: {c.name}</span>
         </Button>
       )}
-      {!c.workerMayAdd && c.state !== "ok" && <p className="text-muted-foreground text-xs">Your Chief Scribe adds this one. Show it to them when it's done.</p>}
       {c.workerMayAdd && open && <CredentialForm c={c} uploadsOn={uploadsOn} onDone={() => setOpen(false)} />}
     </li>
   );

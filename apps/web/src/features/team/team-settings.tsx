@@ -21,7 +21,7 @@ import { QueryError } from "@/components/empty-state";
 import { useToast } from "@/components/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -57,7 +57,6 @@ const message = (e: unknown) => {
 export function TeamSettings() {
   return (
     <section className="space-y-4">
-      <h2 id="team" className="scroll-mt-6 text-title-section font-semibold">Team</h2>
       <DivisionsCard />
       <MembersCard />
     </section>
@@ -77,12 +76,9 @@ function DivisionsCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Divisions</CardTitle>
-        <CardDescription>
-          A division is a group of providers. Each Chief Scribe sees only their divisions' providers and those providers' shifts, at any location.
+        <CardTitle info={<>A division is a group of providers. Each Chief Scribe sees only their divisions' providers and those providers' shifts, at any location.
           Set a provider's division on the Providers page.
-          {unassigned > 0 && ` ${unassigned} ${unassigned === 1 ? "provider isn't" : "providers aren't"} in a division yet, so only senior roles see them.`}
-        </CardDescription>
+          {unassigned > 0 && ` ${unassigned} ${unassigned === 1 ? "provider isn't" : "providers aren't"} in a division yet, so only senior roles see them.`}</>}>Divisions</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         <form
@@ -101,9 +97,9 @@ function DivisionsCard() {
         {divisions.isPending && <Skeleton className="h-6" />}
         {divisions.isError && <QueryError message="Couldn't load divisions." onRetry={() => divisions.refetch()} />}
         {divisions.data?.length === 0 && <p className="text-sm">No divisions yet.</p>}
-        <ul className="divide-y rounded-control border">
+        <ul className="divide-y">
           {divisions.data?.map((d) => (
-            <li key={d.id} className="flex items-center gap-stack px-3 py-row">
+            <li key={d.id} className="flex items-center gap-stack py-row">
               {editing?.id === d.id ? (
                 <form
                   className="flex flex-1 gap-stack"
@@ -121,7 +117,7 @@ function DivisionsCard() {
                   <div className="min-w-0 flex-1">
                     <div className="font-medium">{d.name}</div>
                     <div className="text-muted-foreground truncate text-xs">
-                      {d.chiefs.length ? d.chiefs.map((c) => c.name).join(", ") : "No Chief Scribe"} ·{" "}
+                      {d.chiefs.length ? d.chiefs.map((c) => c.name).join(", ") : "No Chief Scribe"},{" "}
                       {d.providerIds.length ? `${d.providerIds.length} ${d.providerIds.length === 1 ? "provider" : "providers"}` : "No providers"}
                     </div>
                   </div>
@@ -152,8 +148,7 @@ function MembersCard() {
     <Card>
       <CardHeader className="grid-cols-[1fr_auto]">
         <div className="grid gap-inner">
-          <CardTitle>Managers</CardTitle>
-          <CardDescription>People who sign in to this app. They sign in with Google using the email you add here. Scribes are invited from the Scribes page.</CardDescription>
+          <CardTitle info="People who sign in to this app. They sign in with Google using the email you add here. Scribes are invited from the Scribes page.">Managers</CardTitle>
         </div>
         {editing !== "new" && (
           <div className="flex flex-wrap gap-inner">
@@ -171,7 +166,7 @@ function MembersCard() {
         {editing === "new" && <MemberForm onDone={() => setEditing(null)} />}
         {members.isPending && <Skeleton className="h-6" />}
         {members.isError && <QueryError message="Couldn't load the team." onRetry={() => members.refetch()} />}
-        <ul className="divide-y rounded-control border">
+        <ul className="divide-y">
           {members.data?.map((m) =>
             editing === m.userId ? (
               <li key={m.userId} className="p-3">
@@ -186,15 +181,15 @@ function MembersCard() {
                     {m.userId === me.userId && <span className="text-muted-foreground text-xs">You</span>}
                     {!m.hasSignedIn && (
                       <span className="text-muted-foreground text-xs">
-                        Hasn't signed in yet{m.invitedAt ? ` · invited ${formatDate(m.invitedAt.slice(0, 10))}` : ""}
+                        Hasn't signed in yet{m.invitedAt ? `, invited ${formatDate(m.invitedAt.slice(0, 10))}` : ""}
                       </span>
                     )}
                   </div>
                   <div className="text-muted-foreground truncate text-xs">
                     {m.email}
                     {m.role === "chief_scribe" &&
-                      ` · ${m.divisionIds.length ? m.divisionIds.map((id) => divName.get(id) ?? "").filter(Boolean).join(", ") : "No divisions yet"}`}
-                    {seesAllDivisions(m.role) && " · All divisions"}
+                      `, ${m.divisionIds.length ? m.divisionIds.map((id) => divName.get(id) ?? "").filter(Boolean).join(", ") : "No divisions yet"}`}
+                    {seesAllDivisions(m.role) && ", All divisions"}
                   </div>
                 </div>
                 {/* STG8: a nudge for people who haven't signed in, as an email from you with the sign-in link. */}

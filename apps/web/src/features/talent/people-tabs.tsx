@@ -10,6 +10,7 @@ import { COACHING_STATUS_LABELS, type CohortRow, type CoachingGoalView, type Hir
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { useToast } from "@/components/toast";
 import { Badge } from "@/components/ui/badge";
+import { InfoTip } from "@/components/ui/info-tip";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -21,6 +22,7 @@ import { patch } from "@/lib/api";
 import { useAct } from "@/features/attendance/api";
 import { errText } from "@/features/people/scribe-panel";
 import { fmtScore, useCoaching, useCohorts, useHiring, useQuality } from "./api";
+import { useUrlState } from "@/lib/url-state";
 
 // ---- Hiring (PEO2) and retention by hiring month (PEO9) --------------------------
 
@@ -29,13 +31,15 @@ export function HiringTab() {
   const q = useHiring(weeks);
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-stack">
-        <p className="max-w-reading text-sm">
-          Regular schedules nobody will work (no regular scribe, or theirs is leaving), plus open shifts, less trainees going solo, turned into people. Each hire must be solo by the week they're needed, so the offer goes out
-          {q.data ? ` ${q.data.settings.trainingWeeks + q.data.settings.recruitingWeeks}\u00a0weeks before` : " earlier"}. Change the numbers in Settings &gt; People.
-        </p>
+      <div className="flex flex-wrap items-end gap-stack">
         <div className="space-y-1">
-          <Label htmlFor="hire-weeks">Look ahead</Label>
+          <div className="flex items-center gap-1">
+            <Label htmlFor="hire-weeks">Look ahead</Label>
+            <InfoTip>
+          Regular schedules nobody will work (no regular scribe, or theirs is leaving), plus open shifts, less trainees going solo, turned into people. Each hire must be solo by the week they're needed, so the offer goes out
+          {q.data ? ` ${q.data.settings.trainingWeeks + q.data.settings.recruitingWeeks}\u00a0weeks before` : " earlier"}. Change the numbers in Settings, People.
+            </InfoTip>
+          </div>
           <NativeSelect id="hire-weeks" value={weeks} onChange={(e) => setWeeks(Number(e.target.value))} className="w-36">
             {[8, 12, 16, 26].map((w) => (
               <option key={w} value={w}>
@@ -84,7 +88,7 @@ function DivisionHiring({ d }: { d: HiringDivision }) {
               <li key={p.n} className="flex flex-wrap items-baseline gap-x-stack">
                 <span className="font-medium">Hire {p.n}:</span>
                 <span>offer by {formatDay(p.offerBy)}</span>
-                <span className="text-muted-foreground">· start {formatDay(p.startBy)} · solo {formatDay(p.soloBy)}</span>
+                <span className="text-muted-foreground">start {formatDay(p.startBy)}, solo {formatDay(p.soloBy)}</span>
                 {p.late && <Badge variant="late">Late</Badge>}
               </li>
             ))}
@@ -100,7 +104,7 @@ function DivisionHiring({ d }: { d: HiringDivision }) {
             />
           ))}
         </div>
-        <p className="text-muted-foreground text-xs">Uncovered hours per week, from this week. Orange weeks need a hire.</p>
+        <p className="text-muted-foreground text-xs">Orange weeks need a hire.</p>
       </CardContent>
     </Card>
   );
@@ -145,8 +149,7 @@ function Cohorts() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Retention by hiring month</CardTitle>
-        <CardDescription>Of the scribes who started each month, how many were still here 90 and 180 days later. Uses Start date and last day available; trainer and site come from their training shifts.</CardDescription>
+        <CardTitle info="Of the scribes who started each month, how many were still here 90 and 180 days later. Uses Start date and last day available; trainer and site come from their training shifts.">Retention by hiring month</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="space-y-1">
@@ -190,7 +193,7 @@ export function TrendIcon({ trend }: { trend: "up" | "down" | "flat" | null }) {
 
 export function QualityTab() {
   const q = useQuality();
-  const [filter, setFilter] = useState<"all" | "below" | "audited">("below");
+  const [filter, setFilter] = useUrlState<"all" | "below" | "audited">("show", "below", ["all", "below", "audited"]);
   if (q.isPending) return <Skeleton className="h-40" />;
   if (q.isError)
     return (
@@ -203,12 +206,14 @@ export function QualityTab() {
   const shown = filter === "below" ? below : filter === "audited" ? rows.filter((r) => r.count || r.providerRatings) : rows;
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-end justify-between gap-stack">
-        <p className="max-w-reading text-sm">
-          Quality assurance audit (QAA) eval scores (target {fmtScore(settings.qualityTarget, settings.qualityScale)}) and providers' ratings from their schedule link. Log a QAA eval on the scribe's profile. Numbers and short notes only, never patient details.
-        </p>
+      <div className="flex flex-wrap items-end gap-stack">
         <div className="space-y-1">
-          <Label htmlFor="quality-filter">Show</Label>
+          <div className="flex items-center gap-1">
+            <Label htmlFor="quality-filter">Show</Label>
+            <InfoTip>
+          Quality assurance audit (QAA) eval scores (target {fmtScore(settings.qualityTarget, settings.qualityScale)}) and providers' ratings from their schedule link. Log a QAA eval on the scribe's profile. Numbers and short notes only, never patient details.
+            </InfoTip>
+          </div>
           <NativeSelect id="quality-filter" value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} className="w-48">
             <option value="below">Below target ({below.length})</option>
             <option value="audited">Audited or rated</option>
@@ -218,9 +223,7 @@ export function QualityTab() {
       </div>
       {!shown.length ? (
         <Card>
-          <EmptyState icon={BadgeCheck} title={filter === "below" ? "No scribes below target" : "No QAA evals yet"}>
-            Open a scribe's profile and choose Log a QAA eval.
-          </EmptyState>
+          <EmptyState icon={BadgeCheck} title={filter === "below" ? "No scribes below target" : "No QAA evals yet"} />
         </Card>
       ) : (
         <ul className="grid gap-stack md:grid-cols-2 xl:grid-cols-3">
@@ -285,8 +288,8 @@ export function CoachingRow({ g, showScribe = true }: { g: CoachingGoalView; sho
         )}
         <div className="text-sm">{g.goal}</div>
         <div className="text-muted-foreground text-xs">
-          {g.status === "open" ? `Follow up ${formatDay(g.followUpOn)}` : `${COACHING_STATUS_LABELS[g.status]}${g.closedAt ? ` ${formatDay(g.closedAt.slice(0, 10))}` : ""}`} · {g.ownerName}
-          {g.outcome ? ` · ${g.outcome}` : ""}
+          {g.status === "open" ? `Follow up ${formatDay(g.followUpOn)}` : `${COACHING_STATUS_LABELS[g.status]}${g.closedAt ? ` ${formatDay(g.closedAt.slice(0, 10))}` : ""}`}, {g.ownerName}
+          {g.outcome ? `, ${g.outcome}` : ""}
         </div>
       </div>
       <div className="flex items-center gap-inner">
@@ -327,12 +330,9 @@ export function CoachingTab() {
     );
   return (
     <div className="space-y-3">
-      <p className="text-sm">Open coaching goals, soonest follow-up first. You get a reminder on the day. Add goals on a scribe's profile.</p>
       {!q.data.length ? (
         <Card>
-          <EmptyState icon={Target} title="No open coaching goals">
-            Open a scribe's profile and add a goal with a follow-up date.
-          </EmptyState>
+          <EmptyState icon={Target} title="No open coaching goals" />
         </Card>
       ) : (
         <Card className="py-0">

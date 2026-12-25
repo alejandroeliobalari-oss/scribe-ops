@@ -29,7 +29,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, NumberField } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -79,8 +79,7 @@ function PathsCard({ paths, currentId, onPick }: { paths: TrainingPathView[]; cu
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Training paths</CardTitle>
-        <CardDescription>Each path is a list of steps a new person works through. New hires start on the default path unless you pick another.</CardDescription>
+        <CardTitle info="Each path is a list of steps a new person works through. New hires start on the default path unless you pick another.">Training paths</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <ul className="flex flex-wrap gap-inner" aria-label="Training paths">
@@ -88,13 +87,13 @@ function PathsCard({ paths, currentId, onPick }: { paths: TrainingPathView[]; cu
             <li key={p.id}>
               <button
                 type="button"
-                className={cn("rounded-control border px-3 py-1.5 text-sm pointer-coarse:min-h-touch", p.id === currentId && "selected-pill font-medium")}
+                className={cn("rounded-control border px-3 py-1.5 text-sm pointer-coarse:min-h-touch", p.id === currentId && "selected-pill")}
                 aria-pressed={p.id === currentId}
                 onClick={() => onPick(p.id)}
               >
                 {p.name}
-                {p.isDefault && <span className="text-muted-foreground"> · default</span>}
-                {p.draft && <span className="text-muted-foreground"> · draft</span>}
+                {p.isDefault && <span className="text-muted-foreground">, default</span>}
+                {p.draft && <span className="text-muted-foreground">, draft</span>}
               </button>
             </li>
           ))}
@@ -271,7 +270,7 @@ function StepsCard({ path }: { path: TrainingPathView }) {
                 variant="ghost"
                 loading={discard.isPending}
                 onClick={async () => {
-                  if (await confirm({ title: "Throw the draft away?", description: path.published ? `Steps go back to version ${path.published.number}.` : "This path has no published version yet.", confirmLabel: "Discard draft", destructive: true }))
+                  if (await confirm({ title: "Discard the draft?", description: path.published ? `Steps go back to version ${path.published.number}.` : "This path has no published version yet.", confirmLabel: "Discard draft", destructive: true }))
                     discard.mutate(path.id, { onError: (e) => toast(errorText(e)) });
                 }}
               >
@@ -321,7 +320,7 @@ function summary(s: TrainingStep, reqName: (id: string | null) => string, worker
   if (s.signoff) parts.push(`${s.signoff.needed} full sign-offs on ${s.signoff.items.length} items`);
   if (s.dueDay != null) parts.push(s.dueDay === 0 ? "due on day one" : `due ${s.dueDay} day${s.dueDay === 1 ? "" : "s"} after start`);
   if (s.who === "worker" && s.selfTick && s.kind !== "booked_shifts") parts.push("the scribe can tick it");
-  return parts.join(" · ");
+  return parts.join(", ");
 }
 
 // ---- Publish ----------------------------------------------------------------------------------
@@ -453,7 +452,6 @@ function StepDialog({
       >
         <DialogHeader>
           <DialogTitle id="step-dialog-title">{step ? "Edit step" : "Add step"}</DialogTitle>
-          <DialogDescription>Saved to the draft. Nobody sees it until you publish.</DialogDescription>
         </DialogHeader>
         <DialogBody className="grid gap-stack">
           <Field label="Step" error={errors.title}>
@@ -533,7 +531,7 @@ function StepDialog({
                   <Field label="Sign-off checklist, one item per line" error={errors.signoff}>
                     <Textarea value={items} onChange={(e) => setItems(e.target.value)} rows={4} />
                   </Field>
-                  <Field label="Full sign-offs to finish this step" hint="Also when Roster suggests a Solo From date.">
+                  <Field label="Full sign-offs to finish this step" hint="Also when Roster suggests a solo date.">
                     <NumberField value={needed} onValueChange={setNeeded} min={1} max={20} />
                   </Field>
                 </>

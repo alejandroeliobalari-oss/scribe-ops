@@ -11,7 +11,7 @@ import { Inbox } from "lucide-react";
 import { Link } from "react-router";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ExternalLink, Pencil, RefreshCw, UserMinus, X } from "lucide-react";
+import { Check, ExternalLink, Pencil, RefreshCw, X } from "lucide-react";
 import type { SuggestionPayload, SuggestionView } from "@scribe-ops/shared";
 import { describeSuggestion, KIND_LABEL } from "@/features/approvals/suggestions";
 import { PageHeader } from "@/components/placeholder-page";
@@ -25,6 +25,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError, get, post } from "@/lib/api";
 import { liveKey } from "@/lib/live";
 import { cn } from "@/lib/utils";
+import { useUrlState } from "@/lib/url-state";
 
 
 const TABS = ["pending", "approved", "rejected", "expired"] as const;
@@ -133,7 +134,7 @@ function SuggestionCard({ s }: { s: SuggestionView }) {
 }
 
 export function ReviewPage() {
-  const [tab, setTab] = useState<Tab>("pending");
+  const [tab, setTab] = useUrlState<Tab>("status", "pending", TABS);
   const list = useQuery({
     queryKey: liveKey("suggestion", "list", tab),
     queryFn: () => get<SuggestionView[]>(`/api/assistant/suggestions?status=${tab}`),
@@ -156,7 +157,6 @@ export function ReviewPage() {
     <div className="space-y-4">
       <PageHeader
         title="Suggested changes"
-        description="Approve or decline the changes the assistant drafted from email and the command bar. Nothing changes until you approve."
         actions={
           <Button
             variant="outline"
@@ -187,13 +187,6 @@ export function ReviewPage() {
         </p>
       )}
 
-      <p className="text-muted-foreground flex items-center gap-inner text-sm">
-        <UserMinus className="size-4" aria-hidden /> Leaving soon and LDA requests are on{" "}
-        <Link to="/people#leaving" className="text-link underline underline-offset-2">
-          People
-        </Link>
-        .
-      </p>
       <div className="max-w-reading">
         <div className="space-y-3">
           <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
@@ -207,12 +200,10 @@ export function ReviewPage() {
             </TabsList>
           </Tabs>
           {list.isPending && <Skeleton className="h-24" />}
-          {list.isError && <Card className="max-w-row py-0"><QueryError message="Couldn't load suggestions." onRetry={() => list.refetch()} /></Card>}
+          {list.isError && <Card className="py-0"><QueryError message="Couldn't load suggestions." onRetry={() => list.refetch()} /></Card>}
           {list.data?.length === 0 && (
             <div className="rounded-card border border-dashed">
-              <EmptyState icon={Inbox} title={tab === "pending" ? "No suggested changes waiting" : `No ${TAB_LABEL[tab].toLowerCase()} suggestions`}>
-                {tab === "pending" ? "Changes the assistant drafts from email show up here." : undefined}
-              </EmptyState>
+              <EmptyState icon={Inbox} title={tab === "pending" ? "No suggested changes waiting" : `No ${TAB_LABEL[tab].toLowerCase()} suggestions`} />
             </div>
           )}
           {list.data?.map((s) => <SuggestionCard key={s.id} s={s} />)}

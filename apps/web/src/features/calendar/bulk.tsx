@@ -58,7 +58,7 @@ export function BulkBar({
       <div className="flex flex-wrap items-center gap-inner">
         <span className="px-1 text-sm font-medium tabular-nums" aria-live="polite">
           {n} selected
-          {n === 0 && <span className="text-muted-foreground font-normal"> · Tap shifts to select them (shift-click selects a range)</span>}
+          {n === 0 && <span className="text-muted-foreground font-normal">Tap shifts to select them</span>}
         </span>
         <Button variant="ghost" size="sm" onClick={onSelectAll}>All in view</Button>
         <Button variant="ghost" size="sm" onClick={onSelectOpen}>Open only</Button>
@@ -97,7 +97,6 @@ export function BulkBar({
           <span className="text-muted-foreground text-sm">to</span>
           <Input aria-label="End" type="time" required value={end} onChange={(e) => setEnd(e.target.value)} className="w-32" />
           <Button type="submit" size="sm" loading={run.isPending}>Set times on {n}</Button>
-          <span className="text-muted-foreground text-xs">Each shift keeps its date, in its site's time zone.</span>
         </form>
       )}
       {panel === "site" && (

@@ -8,7 +8,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useMutation } from "@tanstack/react-query";
-import { ArrowRight, MessageCircleQuestion } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { rankHelp, type HelpAnswer, type HelpSource } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -49,7 +49,7 @@ export default function HelpAsk({ pathname, onNavigate }: { pathname: string; on
   return (
     <section aria-labelledby="help-ask" className="space-y-2 border-t pt-3">
       <h3 id="help-ask" className="flex items-center gap-inner text-sm font-semibold">
-        <MessageCircleQuestion className="text-muted-foreground size-4" aria-hidden /> Ask a question
+        Ask a question
       </h3>
       <form
         className="flex gap-inner"

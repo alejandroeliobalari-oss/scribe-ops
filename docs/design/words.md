@@ -7,7 +7,12 @@ Domain words come from `GLOSSARY.md`; this page says how to write them on screen
 Hard rules, checked in review:
 
 - Sentence case everywhere: page titles, buttons, tabs, menu items, column headers, dialog titles.
-- No page description starts with "This page".
+- Delete any text the person can act without. No line under a page title, card title or field explains it; what's worth keeping goes in an `InfoTip`.
+- Each fact shows once per page. A field has one label; the only line under it is an error.
+- Plain, literal words: no slogans, cute headings or "X, not Y". No jargon from the code (keys, secrets, tables).
+- Never join words with a separator character (`a · b`, `a | b`). Use a comma, a gap or two lines.
+- No small label above a heading, no "01" numbering, no all caps.
+- One term per idea on every screen.
 - Every Save button says Save. Name the thing only when a page has more than one save.
 - Every destructive confirmation names what will happen, with the count when there is one.
 - Abbreviations are spelled out the first time they appear on a page.
@@ -16,7 +21,7 @@ Hard rules, checked in review:
 ## Voice
 
 - **Talk to the person reading.** "You" is whoever is signed in. Write "Scribes in your divisions", not "Chief Scribes see scribes in their divisions", because the reader is that chief. Name another role only when the sentence is about someone else ("A Senior Chief Scribe can change this").
-- **Say what the person can do, not what the screen is.** A page description is one line on what you do there ("Fill every shift that still needs a scribe"). Rules and edge cases go in the help drawer (How this works), not under the title.
+- **Say what the person can do, not what the screen is.** Pages have no description. A rule people need goes in the title's `InfoTip`; the rest goes in the help drawer (How this works).
 - **Short and plain.** One idea a sentence. No "please", no exclamation marks, no "successfully", no "simply".
 - **Numbers as digits.** "3 shifts", not "three shifts". Counts agree with their noun ("1 shift", "2 shifts").
 
@@ -25,7 +30,25 @@ Hard rules, checked in review:
 - **Sentence case.** Capitalize the first word and proper names only: people, sites, providers, clients, months, days, Roster, Google, WhatsApp, Workday.
 - **App terms are common nouns.** Open shift, posted shift, shift request, time off, time card correction, site training, shift reminder, booking link, intro meeting, day note, weekly pattern, fill mode, call-out, standby. They take a capital only at the start of a sentence.
 - **Role names are names.** Senior Account Manager, Senior Chief Scribe and Chief Scribe keep their capitals, because they are job titles people recognize.
-- **Feature names that are names keep them.** Ask Roster, Smart assign (one capital), Roster.
+- **Feature names that are names keep them.** Ask Roster, Roster.
+
+## One term per idea
+
+| Say | Not |
+| --- | --- |
+| Time card corrections | Time cards (for the page of corrections) |
+| Intro meetings | Meetings (a client's own meetings stay "Meetings") |
+| Suggest a scribe, suggested scribes | Smart assign |
+| solo date | Solo from, Solo From |
+| business review | review pack, QBR |
+| site | location (except the phone's own location) |
+| manager | admin |
+| can't make it (the button), call-out (the record) | call out |
+| company setting | org setting |
+
+## Brands
+
+Show the service's logo beside its name on a button, title or row about it: Google, Gmail, Google Sheets, Google Calendar, WhatsApp. They live in `components/ui/brand-marks.tsx`.
 
 ## Abbreviations
 
@@ -64,11 +87,12 @@ Hover text (`title=`) doesn't count as spelling it out: people on phones never s
 
 ## Empty states
 
-One pattern everywhere: **what's empty, what will show up here, and one action** when there is one.
+One pattern everywhere: **what's empty, and one action when the person can add it**. Nothing else.
 
-> No open shifts. Shifts without a scribe show up here. [Add shift]
+> No clients yet. [Add client]
 
 - First line: "No …" plus the noun ("No tasks", "No time off requests"). Not "Nothing here", "Nothing waiting", "All clear" or "Nobody has …".
+- A section with nothing in it that the person can't add to is hidden, not shown empty.
 - When a filter is hiding things, say so: "No shifts match these filters. [Clear filters]".
 
 ## Units, times and dates
@@ -82,11 +106,11 @@ One pattern everywhere: **what's empty, what will show up here, and one action**
 
 Roster has three lists of things waiting for you. Each name says what is in it, and every notification says which one it opens:
 
-| Page | What's in it | Description |
-| --- | --- | --- |
-| **Approvals** | Requests from scribes: pickups, swaps, time off, time card corrections, call-outs, overtime | Scribes' requests waiting for your yes or no. |
-| **Suggested changes** | Changes the assistant drafted from email, WhatsApp and the command bar | Changes the assistant drafted. Nothing changes until you approve. |
-| **Profile changes** | Other chiefs' edits to scribes in your divisions | Edits other chiefs want to make to your scribes. |
+| Page | What's in it |
+| --- | --- |
+| **Approvals** | Requests from scribes: pickups, swaps, time off, time card corrections, call-outs, overtime |
+| **Suggested changes** | Changes the assistant drafted from email, WhatsApp and the command bar |
+| **Profile changes** | Other chiefs' edits to scribes in your divisions |
 
 ## Fill mode
 

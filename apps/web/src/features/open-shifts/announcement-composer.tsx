@@ -3,7 +3,7 @@
  * On phones (FIL5) it opens as a WhatsApp-style preview with one Open WhatsApp button; Edit shows the text box.
  */
 import { useEffect, useState } from "react";
-import { Check, Copy, MessageCircle, Pencil, X } from "lucide-react";
+import { Check, Copy, Pencil, X } from "lucide-react";
 import { formatAnnouncement, type OpenShiftView } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { useOpenShiftActions } from "./api";
 import { shareAnnouncement } from "./share";
 import { AnnouncementExtras } from "@/features/notifications/announcement-extras";
+import { WhatsAppMark } from "@/components/ui/brand-marks";
 
 export function AnnouncementComposer({ shifts, onClose }: { shifts: OpenShiftView[]; onClose: () => void }) {
   const draft = formatAnnouncement(shifts, { appUrl: window.location.origin });
@@ -39,12 +40,10 @@ export function AnnouncementComposer({ shifts, onClose }: { shifts: OpenShiftVie
     <Card>
       <CardHeader className="flex items-start justify-between">
         <div className="space-y-1">
-          <CardTitle>Announcement</CardTitle>
-          <CardDescription>
-            Edit if you like, then open WhatsApp and pick the scribe group. Nothing is sent until you tap send there.
-          </CardDescription>
+          <CardTitle>WhatsApp message</CardTitle>
+          <CardDescription>Nothing is sent until you tap send in WhatsApp.</CardDescription>
         </div>
-        <Button variant="ghost" size="icon" aria-label="Close announcement" onClick={onClose}>
+        <Button variant="ghost" size="icon" aria-label="Close WhatsApp message" onClick={onClose}>
           <X />
         </Button>
       </CardHeader>
@@ -57,7 +56,7 @@ export function AnnouncementComposer({ shifts, onClose }: { shifts: OpenShiftVie
         )}
         <div className={cn("space-y-1", !editing && "hidden sm:block")}>
           <Textarea
-            aria-label="Announcement text"
+            aria-label="WhatsApp message"
             value={text}
             onChange={(e) => setText(e.target.value)}
             className="min-h-48 text-sm leading-relaxed"
@@ -66,7 +65,7 @@ export function AnnouncementComposer({ shifts, onClose }: { shifts: OpenShiftVie
         </div>
         <div className="flex flex-wrap gap-stack">
           <Button onClick={send} disabled={!text.trim()} className="max-sm:w-full">
-            <MessageCircle /> Open WhatsApp
+            <WhatsAppMark className="fill-current" /> Open WhatsApp
           </Button>
           {!editing && (
             <Button variant="outline" onClick={() => setEditing(true)} className="sm:hidden">
@@ -75,7 +74,7 @@ export function AnnouncementComposer({ shifts, onClose }: { shifts: OpenShiftVie
           )}
           <Button variant="outline" onClick={copy} disabled={!text.trim()}>
             {copied ? <Check /> : <Copy />} {copied ? "Copied" : "Copy text"}
-            <span className="sr-only" aria-live="polite">{copied ? "Announcement copied" : ""}</span>
+            <span className="sr-only" aria-live="polite">{copied ? "Message copied" : ""}</span>
           </Button>
         </div>
         <AnnouncementExtras text={text} shiftIds={ids} />

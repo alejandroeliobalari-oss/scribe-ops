@@ -62,11 +62,6 @@ export function SitesPage() {
     <div className="space-y-4">
       <PageHeader
         title={w.Places}
-        description={
-          canEdit
-            ? `Keep each ${w.place}'s address, time zone and contacts up to date. Every ${w.division} shares them.`
-            : `Find the ${w.places} where shifts happen. To change one, suggest a change and the ${w.words.roles.senior_chief} gets a task.`
-        }
         actions={
           <div className="flex gap-stack">
             <ExportButton dataset="sites" />
@@ -90,7 +85,7 @@ export function SitesPage() {
           {sites.isPending && <Skeleton className="m-4 h-6" />}
           {sites.isError && <QueryError message="Couldn't load sites." onRetry={() => sites.refetch()} />}
           {sites.data?.length === 0 && (
-            <EmptyState icon={Building2} title="No sites yet" action={<SetupLink step="sites" />}>Add the first clinic or hospital with Add site. Shifts, providers and site training all hang off a site.</EmptyState>
+            <EmptyState icon={Building2} title="No sites yet" action={<SetupLink step="sites" />} />
           )}
           {sites.data?.map((s) =>
             editing === s.id ? (
@@ -116,7 +111,7 @@ export function SitesPage() {
                     {notInSheet.data?.has(s.id) && <NotInSheetBadge />}
                   </div>
                   <div className="text-muted-foreground truncate text-xs">
-                    {[s.address, tzLabel(s.timezone)].filter(Boolean).join(" · ")}
+                    {[s.address, tzLabel(s.timezone)].filter(Boolean).join(", ")}
                   </div>
                 </div>
                 <div className="flex items-center gap-group">
@@ -167,7 +162,7 @@ function AddSiteDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
           <DialogTitle>Add site</DialogTitle>
         </DialogHeader>
         <DialogBody>
-          <Field label="Site name" hint="Example: North Clinic">
+          <Field label="Site name">
             <Input autoFocus required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           </Field>
           <Field label="Address" optional>

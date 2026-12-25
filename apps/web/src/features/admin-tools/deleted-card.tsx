@@ -27,11 +27,11 @@ function DeletedInner() {
     <Card>
       <CardHeader>
         <CardTitle>Recently deleted</CardTitle>
-        <CardDescription>Shifts, providers and tasks deleted in the last {DELETED_KEEP_DAYS}&nbsp;days. Restore puts them back as they were (a provider's preference documents can't come back).</CardDescription>
+        <CardDescription>Deleted in the last {DELETED_KEEP_DAYS}&nbsp;days.</CardDescription>
       </CardHeader>
       <CardContent>
         {q.isPending ? null : rows.length === 0 ? (
-          <p className="text-sm">No deleted records lately. Anything deleted shows up here so you can bring it back.</p>
+          <p className="text-sm">No deleted records.</p>
         ) : (
           <ul className="divide-y">
             {rows.slice(0, 20).map((r) => (

@@ -5,11 +5,10 @@
  */
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { Check, CheckCircle2, ClipboardList, Heart, Printer, Sparkles } from "lucide-react";
+import { Check, ClipboardList, Heart, Printer } from "lucide-react";
 import { formatGoalValue, type CheckInPack } from "@scribe-ops/shared";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { NoPatientInfo } from "@/components/no-patient-info";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
@@ -90,7 +89,6 @@ export function PackView({ pack }: { pack: CheckInPack }) {
   const n = pack.numbers;
   const p = pack.previous;
   const waiting = pack.approvalsWaiting.reduce((s, a) => s + a.count, 0);
-  const clear: string[] = [];
   const sections: ReactNode[] = [];
   if (pack.approvalsWaiting.length)
     sections.push(
@@ -105,7 +103,6 @@ export function PackView({ pack }: { pack: CheckInPack }) {
         </ul>
       </Section>,
     );
-  else clear.push("no approvals waiting");
   if (pack.overdueTasks.length)
     sections.push(
       <Section key="overdue" title={`Overdue tasks (${pack.overdueTasks.length})`}>
@@ -121,14 +118,12 @@ export function PackView({ pack }: { pack: CheckInPack }) {
         </ul>
       </Section>,
     );
-  else clear.push("no overdue tasks");
   if (pack.goals.length)
     sections.push(
       <Section key="goals" title="Division goals">
         <GoalsList goals={pack.goals} />
       </Section>,
     );
-  else clear.push("no division goals set (add them on the Goals tab)");
   if (pack.wins.length)
     sections.push(
       <Section key="wins" title="Wins">
@@ -147,7 +142,6 @@ export function PackView({ pack }: { pack: CheckInPack }) {
         </ul>
       </Section>,
     );
-  else clear.push("no thank-yous this week");
   return (
     <article className="space-y-group" aria-labelledby="pack-title">
       <header className="flex flex-wrap items-start justify-between gap-stack">
@@ -156,7 +150,7 @@ export function PackView({ pack }: { pack: CheckInPack }) {
             {pack.chief.name}: weekly check-in
           </h2>
           <p className="text-muted-foreground text-sm">
-            {pack.divisions.map((d) => d.name).join(", ") || "No divisions"} · {formatDate(pack.from)} to {formatDate(pack.to)}
+            {pack.divisions.map((d) => d.name).join(", ") || "No divisions"}, {formatDate(pack.from)} to {formatDate(pack.to)}
           </p>
         </div>
         <Button variant="outline" className="print:hidden" onClick={() => window.print()}>
@@ -166,10 +160,10 @@ export function PackView({ pack }: { pack: CheckInPack }) {
 
       <Card>
         <CardContent className="space-y-1 pt-4">
-          <p className="max-w-[75ch] text-sm leading-relaxed">{pack.summary}</p>
+          <p className="text-sm leading-relaxed">{pack.summary}</p>
           {pack.byAi && (
             <p className="text-muted-foreground inline-flex items-center gap-1 text-xs">
-              <Sparkles className="size-3" aria-hidden /> Worded by AI from the numbers below.
+              Written by AI from the numbers below.
             </p>
           )}
         </CardContent>
@@ -179,18 +173,9 @@ export function PackView({ pack }: { pack: CheckInPack }) {
         <Stat label="Fill rate" value={formatGoalValue("fill_rate", n.fillRate)} hint={`${n.assigned} of ${n.total} shifts`} change={change(n.fillRate, p.fillRate, true, (x) => `${Math.round(x * 100)} points`)} />
         <Stat label="Time to fill" value={n.timeToFill === null ? "–" : Math.round(n.timeToFill)} unit={n.timeToFill === null ? undefined : "h"} hint="Median, open to filled" change={change(n.timeToFill, p.timeToFill, false, (x) => `${Math.round(x)} h`)} />
         <Stat label="Call-outs" value={n.callOuts} change={change(n.callOuts, p.callOuts, false, (x) => String(x))} />
-        <Stat label="Late corrections" value={pack.lateCorrections} hint="Time card corrections after the cutoff" change={change(n.lateCorrections, p.lateCorrections, false, (x) => String(x))} />
+        <Stat label="Late corrections" value={pack.lateCorrections} change={change(n.lateCorrections, p.lateCorrections, false, (x) => String(x))} />
       </div>
 
-      {/* References review D2: only sections with something in them get a card; the rest share one "All clear" line (like Today). */}
-      {clear.length > 0 && (
-        <p className="text-muted-foreground flex items-start gap-2 text-sm">
-          <CheckCircle2 className="text-success mt-0.5 size-4 shrink-0" aria-hidden />
-          <span>
-            <span className="text-foreground font-medium">All clear:</span> {clear.join(", ")}.
-          </span>
-        </p>
-      )}
       {sections.length > 0 && <div className="grid items-start gap-group md:grid-cols-2 print:grid-cols-2">{sections}</div>}
       <Topics pack={pack} />
     </article>
@@ -207,9 +192,7 @@ export function PackTab({ myUserId, isChief }: { myUserId: string; isChief: bool
   if (chiefs.isError) return <QueryError onRetry={() => chiefs.refetch()} />;
   if (chiefs.data && !chiefs.data.length)
     return (
-      <EmptyState icon={ClipboardList} title="No chiefs to check in with" size="compact">
-        Packs appear for Chief Scribes with divisions. Add them in Settings, Team.
-      </EmptyState>
+      <EmptyState icon={ClipboardList} title="No chiefs to check in with" size="compact" />
     );
   return (
     <div className="space-y-group">
@@ -227,11 +210,6 @@ export function PackTab({ myUserId, isChief }: { myUserId: string; isChief: bool
         </div>
       )}
       {q.isError ? <QueryError onRetry={() => q.refetch()} /> : !q.data ? <Skeleton className="h-72" /> : <PackView pack={q.data} />}
-      {q.data && !q.data.byAi && (
-        <Badge variant="outline" className="print:hidden">
-          Plain summary (the AI wasn't available)
-        </Badge>
-      )}
     </div>
   );
 }

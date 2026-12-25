@@ -7,7 +7,7 @@
  */
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Car, CheckCircle2, Heart, IdCard, Navigation, TrendingUp } from "lucide-react";
+import { Car, CheckCircle2, Heart, IdCard, Navigation } from "lucide-react";
 import {
   CHECK_OUT_ISSUES,
   CHECK_OUT_ISSUE_LABEL,
@@ -87,7 +87,7 @@ function CheckOut({ shift: s }: { shift: PendingCheckOut }) {
             How did your shift go?
           </h2>
           <p className="text-muted-foreground text-xs">
-            {s.providerName} · {s.siteName} · {fmtShiftWhen(locale, s)}
+            {s.providerName}, {s.siteName}, {fmtShiftWhen(locale, s)}
           </p>
         </div>
         <Button
@@ -200,10 +200,7 @@ export function MoreHoursSection() {
   return (
     <div className="space-y-3">
       <div className="flex items-start justify-between gap-stack">
-        <p className="flex min-w-0 items-start gap-inner text-sm">
-          <TrendingUp className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden />
-          {on ? "On. Your chiefs see you first when they fill open shifts." : "Off. Turn it on and your chiefs see you first when they fill open shifts."}
-        </p>
+        <p className="flex min-w-0 items-start gap-inner text-sm">Your chiefs see you first when they fill open shifts.</p>
         <Switch
           aria-label="I want more hours"
           checked={on}

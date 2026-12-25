@@ -9,6 +9,7 @@
  * (a workspace form) is the same card of labelled fields, which the kit's Field, Input and
  * Combobox already draw in Pro's style, so nothing new was needed.
  */
+import { GoogleMark } from "@/components/ui/brand-marks";
 import { useEffect, useRef, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, ArrowRight, CheckCircle2 } from "lucide-react";
@@ -23,7 +24,6 @@ import { API_URL, ApiError, get, post } from "@/lib/api";
 import { clearPersistedCache } from "@/lib/query-persist";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { zoneOptions } from "@/features/company/zone-options";
-import { GoogleMark } from "@/routes/login";
 
 const ERRORS: Record<string, string> = {
   state: "The sign-in took too long. Continue with Google again.",
@@ -98,7 +98,6 @@ function SignInStep({ onDone }: { onDone: () => void }) {
     <>
       <div className="space-y-1">
         <h1 className="text-lg font-semibold">Start Roster for your team</h1>
-        <p className="text-muted-foreground text-sm">Schedule your people, fill open shifts and keep credentials up to date, in one place for your company.</p>
       </div>
       {error && (
         <div role="alert" className="text-destructive flex gap-stack text-sm">
@@ -111,7 +110,7 @@ function SignInStep({ onDone }: { onDone: () => void }) {
           <GoogleMark /> {leaving ? "Opening Google…" : "Continue with Google"}
         </a>
       </Button>
-      <p className="text-muted-foreground text-xs">Use your work Google account. Next you'll name your company and choose its address.</p>
+      <p className="text-muted-foreground text-xs">Use your work Google account.</p>
       {import.meta.env.DEV && <DevSignIn onDone={onDone} />}
     </>
   );

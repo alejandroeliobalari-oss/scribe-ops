@@ -4,7 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Pencil, Plus, RefreshCw, Repeat, Trash2 } from "lucide-react";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { SetupLink } from "@/features/setup/setup-link";
-import { GENERATION_WEEKS, PATTERN_EXPIRY_NOTICE_DAYS, addDays, describeRepeat, type CalendarLookups, type GenerateResult, type WeeklyPatternView, dateFormat } from "@scribe-ops/shared";
+import { PATTERN_EXPIRY_NOTICE_DAYS, addDays, describeRepeat, type CalendarLookups, type GenerateResult, type WeeklyPatternView, dateFormat } from "@scribe-ops/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -79,9 +79,6 @@ export function PatternsPanel({ lookups }: { lookups: CalendarLookups }) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-stack">
-        <p className="max-w-reading text-sm">
-          Each regular schedule repeats weekly, every few weeks, or on set weeks of the month (like the 2nd Tuesday), and creates shifts {GENERATION_WEEKS} weeks ahead. Edit single shifts on the calendar.
-        </p>
         <div className="flex gap-stack">
           <Button variant="outline" onClick={() => generate.mutate()} loading={generate.isPending} title="Create any missing shifts from every regular schedule">
             <RefreshCw /> Generate shifts now
@@ -100,9 +97,7 @@ export function PatternsPanel({ lookups }: { lookups: CalendarLookups }) {
           {patterns.isPending && <Skeleton className="m-4 h-6" />}
           {patterns.isError && <QueryError message="Couldn't load regular schedules." onRetry={() => patterns.refetch()} />}
           {patterns.data?.length === 0 && (
-            <EmptyState icon={Repeat} title="No regular schedules yet" action={<SetupLink step="people" />}>
-              Add one for each provider's regular clinic day and location, and Roster creates their shifts ahead of time.
-            </EmptyState>
+            <EmptyState icon={Repeat} title="No regular schedules yet" action={<SetupLink step="people" />} />
           )}
           {/* F4: on phones each schedule is a card (provider, then days and time, then site and scribe), not a squeezed table. */}
           {!!patterns.data?.length && (
@@ -112,10 +107,10 @@ export function PatternsPanel({ lookups }: { lookups: CalendarLookups }) {
                   <div className="grid min-w-0 flex-1 gap-0.5 text-sm">
                     <span className="font-medium">{p.providerName}</span>
                     <span>
-                      {describeRepeat(p)} · <span className="whitespace-nowrap">{time12(p.startTime)} – {time12(p.endTime)}</span>
+                      {describeRepeat(p)}, <span className="whitespace-nowrap">{time12(p.startTime)} – {time12(p.endTime)}</span>
                     </span>
                     <span className="text-muted-foreground">
-                      {p.siteName} · {p.scribeName ?? <Badge variant="open">Open</Badge>}
+                      {p.siteName}, {p.scribeName ?? <Badge variant="open">Open</Badge>}
                     </span>
                     <span className="text-muted-foreground text-xs">{runs(p)}</span>
                   </div>

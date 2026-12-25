@@ -4,8 +4,9 @@ import { DEFAULT_PORTAL_SETTINGS, type PortalSettings } from "@scribe-ops/shared
 import { useToast } from "@/components/toast";
 import { SendTestButton } from "@/features/settings/kit";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { InfoTip } from "@/components/ui/info-tip";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -15,14 +16,12 @@ import { adminError, usePortalAdminActions, usePortalSettings } from "./api";
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 const hourLabel = (h: number) => `${h % 12 === 0 ? 12 : h % 12}:00 ${h < 12 ? "am" : "pm"}`;
 
-function Toggle({ id, label, hint, checked, onChange }: { id: string; label: string; hint: string; checked: boolean; onChange: (v: boolean) => void }) {
+function Toggle({ id, label, hint, checked, onChange }: { id: string; label: string; hint?: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
-    <div className="flex items-start justify-between gap-stack">
-      <Label htmlFor={id} className="block font-normal">
-        <span className="font-medium">{label}</span>
-        <span className="text-muted-foreground block text-xs">{hint}</span>
-      </Label>
-      <Switch id={id} checked={checked} onCheckedChange={onChange} />
+    <div className="flex items-center gap-1">
+      <Label htmlFor={id}>{label}</Label>
+      {hint && <InfoTip id={`${id}-hint`}>{hint}</InfoTip>}
+      <Switch id={id} className="ml-auto" aria-describedby={hint ? `${id}-hint` : undefined} checked={checked} onCheckedChange={onChange} />
     </div>
   );
 }
@@ -40,8 +39,7 @@ export function PortalSettingsCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Scribe portal</CardTitle>
-        <CardDescription>The Sunday schedule email, the monthly pulse question, the exit survey, and when payday falls.</CardDescription>
+        <CardTitle>Emails and surveys</CardTitle>
       </CardHeader>
       <CardContent>
         <form
@@ -128,7 +126,7 @@ export function PortalSettingsCard() {
               value={s.payDayOffset}
               onChange={(e) => set("payDayOffset", Math.min(21, Math.max(0, Math.round(Number(e.target.value) || 0))))}
             />
-            <p className="text-muted-foreground text-xs">For the scribes' pay calendar. 6 means the Friday after a period that ends on Saturday. Pay periods are set under Time off rules.</p>
+            <p className="text-muted-foreground text-xs">6 means the Friday after a period that ends on Saturday.</p>
           </fieldset>
           <Button type="submit" loading={saveSettings.isPending}>
             Save

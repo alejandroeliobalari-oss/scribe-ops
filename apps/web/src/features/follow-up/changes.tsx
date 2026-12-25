@@ -7,7 +7,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
-import { ChevronDown, Sparkles } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { changesLine, type ChangesView, type SeenPage } from "@scribe-ops/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -77,9 +77,8 @@ export function ChangedMark({ id, ids, className }: { id?: string | null; ids?: 
   const hit = [id, ...(ids ?? [])].some((x) => !!x && changed.has(x));
   if (!hit) return null;
   return (
-    <Badge variant="outline" className={cn("border-primary text-primary gap-1 px-1.5 py-0 text-xs", className)} title="Changed since you last looked">
-      <Sparkles className="size-3" aria-hidden />
-      <span>Changed</span>
+    <Badge variant="brand" className={cn("px-1.5 py-0", className)} title="Changed since you last looked">
+      Changed
     </Badge>
   );
 }
@@ -96,9 +95,8 @@ export function ChangesBanner({ view }: { view: ChangesView }) {
   const raw = timeAgo(view.since);
   const ago = raw.endsWith("ago") || raw === "just now" ? raw : `on ${raw}`;
   return (
-    <section aria-label="Changes since you last looked" className="border-primary/40 bg-primary/5 rounded-md border px-3 py-2 text-sm">
+    <section aria-label="Changes since you last looked" className="bg-muted/50 rounded-md px-3 py-2 text-sm">
       <div className="flex flex-wrap items-center gap-stack">
-        <Sparkles className="text-primary size-4 shrink-0" aria-hidden />
         <p className="min-w-0 flex-1">{changesLine(view.count, ago)}</p>
         <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
           {open ? "Hide" : "Show"} <ChevronDown className={cn("transition-transform", open && "rotate-180")} />
@@ -113,7 +111,7 @@ export function ChangesBanner({ view }: { view: ChangesView }) {
                 {c.subject ? `: ${c.subject}` : ""}
               </Link>
               <span className="text-muted-foreground text-xs">
-                {c.actorName} · {timeAgo(c.at)}
+                {c.actorName}, {timeAgo(c.at)}
               </span>
             </li>
           ))}

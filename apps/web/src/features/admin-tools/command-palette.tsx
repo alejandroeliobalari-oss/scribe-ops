@@ -489,7 +489,7 @@ export function CommandPalette({
                             ) : (
                               <span className="font-medium">{r.title}</span>
                             )}
-                            {r.detail && <span className="text-muted-foreground"> · {r.detail}</span>}
+                            {r.detail && <span className="text-muted-foreground">, {r.detail}</span>}
                           </li>
                         ))}
                       </ul>
@@ -511,7 +511,7 @@ export function CommandPalette({
           </ul>
           {!touch && (
             <p className="text-muted-foreground border-t pt-2 text-xs">
-              <kbd>↑</kbd> <kbd>↓</kbd> to move · <kbd>Enter</kbd> to open · <kbd>Esc</kbd> to close · <kbd>?</kbd> for all shortcuts
+              <kbd>↑</kbd> <kbd>↓</kbd> to move, <kbd>Enter</kbd> to open, <kbd>Esc</kbd> to close, <kbd>?</kbd> for all shortcuts
             </p>
           )}
         </div>

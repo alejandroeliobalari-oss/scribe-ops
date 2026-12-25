@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import type { DivisionSettingsView } from "@scribe-ops/shared";
 import { useToast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useFlag } from "@/lib/flags";
@@ -41,10 +41,7 @@ function DivisionSettingsInner() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Settings by division</CardTitle>
-        <CardDescription>
-          Leave a box empty to use the org setting. Overtime warnings use the limits of the shift's provider's division; the WhatsApp group is shown when you announce that division's open shifts.
-        </CardDescription>
+        <CardTitle info="Leave a box empty to use the company setting. Overtime warnings use the limits of the shift's provider's division; the WhatsApp group is shown when you announce that division's open shifts.">Settings by division</CardTitle>
       </CardHeader>
       <CardContent className="px-0">
         {!q.data || !org.data ? null : rows.length === 0 ? (

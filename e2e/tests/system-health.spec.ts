@@ -40,11 +40,10 @@ test("System health: fix data, put a setting back, review access and hand over @
   const limit = await page.evaluate(async () => ((await (await fetch("/api/schedule/settings")).json()) as { weeklyHoursLimit: number }).weeklyHoursLimit);
   expect(limit).toBe(40);
 
-  // Jobs and limits: Gmail is counted by Roster; Cloudflare explains how to connect.
+  // Jobs and limits: Gmail is counted by Roster.
   await page.getByRole("tab", { name: "Jobs and limits" }).click();
   await expect(page.getByRole("heading", { name: "Free-plan limits today" })).toBeVisible();
   await expect(page.getByText("Gmail emails sent")).toBeVisible();
-  await expect(page.getByText("Account Analytics: Read")).toBeVisible();
   await expectAccessible(page);
   await shot(page, "jobs-limits", p);
 
@@ -58,8 +57,8 @@ test("System health: fix data, put a setting back, review access and hand over @
 
   // Handover: preview what would move from the Chief Scribe to the Senior Chief.
   await page.getByRole("tab", { name: "Handover" }).click();
-  await page.getByLabel("From", { exact: true }).selectOption({ label: "Demo Chief Scribe · Chief Scribe" });
-  await page.getByLabel("To", { exact: true }).selectOption({ label: "Demo Senior Chief · Senior Chief Scribe" });
+  await page.getByLabel("From", { exact: true }).selectOption({ label: "Demo Chief Scribe, Chief Scribe" });
+  await page.getByLabel("To", { exact: true }).selectOption({ label: "Demo Senior Chief, Senior Chief Scribe" });
   await page.getByRole("button", { name: "Check what moves" }).click();
   await expect(page.getByText(/Divisions: North/)).toBeVisible();
   await expectAccessible(page);

@@ -1,8 +1,8 @@
 import { useEffect, useSyncExternalStore } from "react";
 
 /**
- * Sets the browser tab and installed-app window title, e.g. "Calendar · Roster". The admin shell
- * adds the number of approvals waiting in front, "(3) Approvals · Roster" (SHL13), and shows the
+ * Sets the browser tab and installed-app window title, e.g. "Calendar". The admin shell
+ * adds the number of approvals waiting in front, "(3) Approvals" (SHL13), and shows the
  * same page name in the phone header (SHL3).
  */
 let pageTitle: string | undefined;
@@ -10,7 +10,7 @@ let waiting = 0;
 const listeners = new Set<() => void>();
 
 function render() {
-  document.title = `${waiting > 0 ? `(${waiting > 99 ? "99+" : waiting}) ` : ""}${pageTitle ? `${pageTitle} · ` : ""}Roster`;
+  document.title = `${waiting > 0 ? `(${waiting > 99 ? "99+" : waiting}) ` : ""}${pageTitle || "Roster"}`;
 }
 
 export function useDocumentTitle(title: string | undefined) {

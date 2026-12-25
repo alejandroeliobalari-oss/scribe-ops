@@ -38,6 +38,8 @@ import { useCan, useMe } from "@/lib/auth";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { adminError, useExitSurveys, useHandoffNotes, usePortalAdminActions, usePortalDocuments, usePulseResults } from "@/features/scribe-portal/api";
 import { useWords } from "@/lib/words";
+import { usePageTab } from "@/components/ui/page-tabs";
+import { InfoTip } from "@/components/ui/info-tip";
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 const monthLabel = (period: string) => new Date(`${period}-15T12:00:00Z`).toLocaleDateString(undefined, { month: "long", year: "numeric", timeZone: "UTC" });
@@ -47,24 +49,24 @@ export function ScribePortalPage() {
   useDocumentTitle(`${w.Worker} portal`);
   const me = useMe();
   const senior = seesAllDivisions(me.role);
-  const [tab, setTab] = useState("documents");
+  const [tab, setTab] = usePageTab(["documents", "tips", "pulse", "exit"] as const, "documents");
   return (
     <div className="space-y-4">
-      <PageHeader title={`${w.Worker} portal`} description={`Manage what ${w.workers} see in their app: documents, the tips they leave each other about ${w.providers}, and how they're feeling.`} />
+      <PageHeader title={`${w.Worker} portal`} />
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList aria-label="Scribe portal">
           <TabsTrigger value="documents">
-            <FileText /> Documents
+            Documents
           </TabsTrigger>
           <TabsTrigger value="tips">
-            <Lightbulb /> Provider tips
+            Provider tips
           </TabsTrigger>
           <TabsTrigger value="pulse">
-            <Smile /> Pulse
+            Pulse
           </TabsTrigger>
           {senior && (
             <TabsTrigger value="exit">
-              <DoorOpen /> Exit surveys
+              Exit surveys
             </TabsTrigger>
           )}
         </TabsList>
@@ -145,9 +147,11 @@ function DocumentDialog({ doc, onClose }: { doc: PortalDocumentView | "new"; onC
         </div>
         {f.kind === "link" ? (
           <div className="space-y-1">
-            <Label htmlFor="doc-url">Link</Label>
+            <div className="flex items-center gap-1">
+              <Label htmlFor="doc-url">Link</Label>
+              <InfoTip>Scribes need access to it. Share Google files with "anyone with the link".</InfoTip>
+            </div>
             <Input id="doc-url" type="url" inputMode="url" required maxLength={1000} placeholder="https://" value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} />
-            <p className="text-muted-foreground text-xs">A Google Doc, Drive file or web page. Scribes need access to it: share it with "anyone with the link" if they don't use your Google account.</p>
           </div>
         ) : (
           <div className="space-y-1">
@@ -191,7 +195,6 @@ function DocumentsTab() {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-stack">
-        <p className="text-sm">Scribes find these under Me &gt; Documents. Link one from a notice on the Messages page.</p>
         {canEdit && (
           <Button size="sm" onClick={() => setEditing("new")}>
             <Plus /> Add a document
@@ -204,9 +207,7 @@ function DocumentsTab() {
         <QueryError onRetry={() => q.refetch()} />
       ) : !q.data.length ? (
         <Card>
-          <EmptyState icon={FileText} title="No documents yet">
-            Add the scribe handbook, policies and Workday how-tos as links or short pages.
-          </EmptyState>
+          <EmptyState icon={FileText} title="No documents yet" />
         </Card>
       ) : (
         <Card className="py-0">
@@ -221,7 +222,7 @@ function DocumentsTab() {
                     <Badge variant="secondary">{DOCUMENT_CATEGORY_LABELS[d.category]}</Badge>
                   </div>
                   <p className="text-muted-foreground truncate text-xs">
-                    {d.kind === "link" ? d.url : d.summary || `${(d.body ?? "").slice(0, 80)}…`} · updated {day(d.updatedAt)}
+                    {d.kind === "link" ? d.url : d.summary || `${(d.body ?? "").slice(0, 80)}…`}, updated {day(d.updatedAt)}
                     {d.updatedByName && ` by ${d.updatedByName}`}
                   </p>
                 </div>
@@ -267,7 +268,6 @@ function TipsTab() {
   }, [q.data, search]);
   return (
     <div className="space-y-3">
-      <p className="text-sm">Scribes write these for the next scribe with a provider; they show on the prep card. Hide one that's wrong or unkind.</p>
       <div className="flex flex-wrap items-center gap-stack">
         <Input type="search" aria-label="Search tips" placeholder="Search provider, scribe or text" className="max-w-xs" value={search} onChange={(e) => setSearch(e.target.value)} />
         <label className="flex items-center gap-stack text-sm">
@@ -280,9 +280,7 @@ function TipsTab() {
         <QueryError onRetry={() => q.refetch()} />
       ) : !rows.length ? (
         <Card>
-          <EmptyState icon={Lightbulb} title={hiddenOnly ? "No hidden tips" : "No tips yet"}>
-            Scribes add tips from their prep card and under Me in the portal.
-          </EmptyState>
+          <EmptyState icon={Lightbulb} title={hiddenOnly ? "No hidden tips" : "No tips yet"} />
         </Card>
       ) : (
         <Card className="py-0">
@@ -292,7 +290,7 @@ function TipsTab() {
                 <div className="min-w-0 flex-1 space-y-0.5">
                   <div className="flex flex-wrap items-center gap-inner text-sm">
                     <span className="font-medium">{n.providerName}</span>
-                    <span className="text-muted-foreground">· {n.authorName} · {day(n.updatedAt)}</span>
+                    <span className="text-muted-foreground">{n.authorName}, {day(n.updatedAt)}</span>
                     {n.hidden && <Badge variant="warning">Hidden{n.hiddenByName ? ` by ${n.hiddenByName}` : ""}</Badge>}
                   </div>
                   <p className="text-sm break-words whitespace-pre-line">{n.body}</p>
@@ -383,9 +381,7 @@ function PulseTab() {
   const q = usePulseResults();
   return (
     <div className="space-y-3">
-      <p className="text-sm">
-        One anonymous question a month on the scribes' schedule page. Roster keeps only totals per division, never who gave which answer. Set the question in Settings &gt; Scribe portal.
-      </p>
+      <p className="text-sm">Answers are anonymous. Roster keeps only totals per division.</p>
       {q.isPending ? (
         <Skeleton className="h-40" />
       ) : q.isError ? (
@@ -412,7 +408,6 @@ function ExitTab() {
   const s = q.data;
   return (
     <div className="space-y-3">
-      <p className="text-sm">Three questions scribes answer once their last day is confirmed. The last 12 months.</p>
       <dl className="grid grid-cols-3 gap-stack">
         {(
           [
@@ -455,7 +450,7 @@ function ExitTab() {
                 <div key={r.id} className="space-y-0.5 px-4 py-2.5 text-sm">
                   <div className="flex flex-wrap items-center gap-inner">
                     <span className="font-medium">{r.scribeName}</span>
-                    <span className="text-muted-foreground">· last day {day(`${r.lastDayAvailable}T12:00:00Z`)}</span>
+                    <span className="text-muted-foreground">last day {day(`${r.lastDayAvailable}T12:00:00Z`)}</span>
                     <Badge variant="secondary">{EXIT_REASON_LABELS[r.reason]}</Badge>
                     <Badge variant="outline">Recommend {r.recommend}/5</Badge>
                   </div>

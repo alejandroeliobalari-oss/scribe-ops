@@ -113,9 +113,7 @@ function AllChiefs({ date }: { date: string }) {
           ))}
         </div>
       ) : (
-        <EmptyState icon={Send} title="No summaries yet" size="compact">
-          Chiefs get a draft at the end of office hours and send it from here.
-        </EmptyState>
+        <EmptyState icon={Send} title="No summaries yet" size="compact" />
       )}
       {waiting.length > 0 && (
         <p className="text-muted-foreground text-sm">

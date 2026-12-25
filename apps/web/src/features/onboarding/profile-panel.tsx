@@ -4,7 +4,7 @@
  * and the Chief Scribe account of a Scribe who became one (ONB5).
  */
 import { useState } from "react";
-import { Phone, ShieldCheck, UserCog } from "lucide-react";
+import { Phone, UserCog } from "lucide-react";
 import { INVITE_STAGE_LABELS, inviteStage } from "@scribe-ops/shared";
 import { useToast } from "@/components/toast";
 import { Badge } from "@/components/ui/badge";
@@ -33,7 +33,7 @@ export function OnboardingSection({ scribeId }: { scribeId: string }) {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-stack">
-            <ShieldCheck className="size-4" aria-hidden /> Portal and details
+            Portal and details
           </CardTitle>
           <CardDescription>{invite ? INVITE_STAGE_LABELS[inviteStage(invite)] : "Inactive"}</CardDescription>
         </CardHeader>

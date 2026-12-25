@@ -6,7 +6,7 @@ import * as React from "react";
 import { CalendarRange } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
-import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -90,7 +90,6 @@ export function RangeBar({
       <Dialog open={open} onOpenChange={setOpen} aria-labelledby="range-title" className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle id="range-title">Choose dates</DialogTitle>
-          <DialogDescription>Every tab on Metrics uses these dates.</DialogDescription>
         </DialogHeader>
         <DialogBody className="grid gap-group sm:grid-cols-2">
           <Field label="From">

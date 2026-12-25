@@ -108,7 +108,7 @@ describe("feedback (POR6)", () => {
     const [task] = await all<{ source: string; title: string; details: string; scribe_id: string }>("SELECT source, title, details, scribe_id FROM tasks WHERE id = ?", res.json.id);
     expect(task).toMatchObject({ source: "feedback", scribe_id: "scr_ana" });
     expect(task!.details).toContain("Page: /open-shifts");
-    expect(task!.details).toContain("Android 14 · Chrome 131");
+    expect(task!.details).toContain("Android 14, Chrome 131");
   });
 });
 

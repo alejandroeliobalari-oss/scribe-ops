@@ -35,6 +35,7 @@ import {
   type ApprovalItem,
   type ApprovalKind,
 } from "@/features/approvals/items";
+import { useUrlState } from "@/lib/url-state";
 
 /** Seconds a swiped row waits before it is sent, so a slip can be undone. */
 const UNDO_MS = 4000;
@@ -57,7 +58,7 @@ function Approvals() {
   const { items, snoozedItems, isPending, failed, refetch } = useApprovals();
   const invalidate = useInvalidateApprovals();
   const toast = useToast();
-  const [kind, setKind] = useState<ApprovalKind | "all">("all");
+  const [kind, setKind] = useUrlState<ApprovalKind | "all">("kind", "all");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<Set<string>>(new Set());
   const [pending, setPending] = useState<Map<string, Pending>>(new Map());
@@ -231,7 +232,6 @@ function Approvals() {
     <div className="space-y-4 pb-16">
       <PageHeader
         title="Approvals"
-        description="Say yes or no to scribes' requests. Swipe right to approve and left to decline, or tick several and approve them together."
       />
       <ChangesSince />
 
@@ -243,11 +243,6 @@ function Approvals() {
           ))}
         </div>
       )}
-      {items.length > 0 && (
-        <p className="text-muted-foreground hidden text-xs pointer-fine:md:block">
-          On a keyboard: <kbd>J</kbd> and <kbd>K</kbd> move, <kbd>A</kbd> approves, <kbd>D</kbd> declines, <kbd>U</kbd> undoes.
-        </p>
-      )}
 
       {failed > 0 && <QueryError message="Some lists didn't load, so this may not be everything." onRetry={refetch} />}
 
@@ -258,11 +253,9 @@ function Approvals() {
           <Skeleton className="h-12" />
         </Card>
       ) : shown.length === 0 ? (
-        <EmptyState icon={Inbox} title="No requests waiting">
-          New pickups, swaps, time card corrections and time off show up here, and on your phone as notifications you can approve.
-        </EmptyState>
+        <EmptyState icon={Inbox} title="No requests waiting" />
       ) : (
-        <Card className="max-w-row gap-0 overflow-hidden py-0">
+        <Card className="gap-0 overflow-hidden py-0">
           <div className="text-muted-foreground flex items-center gap-stack border-b px-4 py-2 text-xs">
             <Checkbox checked={allTicked} onChange={tickAll} disabled={!selectable.length} aria-label="Tick every row without warnings" />
             <span>{allTicked ? "All ticked" : "Tick all"}{selectable.length < shown.length ? " (rows with warnings are left out)" : ""}</span>
@@ -305,7 +298,7 @@ function Approvals() {
       {snoozedItems.length > 0 && <SnoozedList rows={snoozedItems} />}
 
       {chosen.length > 0 && (
-        <div className="bg-card/95 supports-[backdrop-filter]:bg-card/85 fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-tabbar border-t px-4 py-2.5 backdrop-blur md:sticky md:bottom-4 md:max-w-row md:rounded-card md:border md:shadow-sm">
+        <div className="bg-card/95 supports-[backdrop-filter]:bg-card/85 fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-tabbar border-t px-4 py-2.5 backdrop-blur md:sticky md:bottom-4 md:md:rounded-card md:border md:shadow-sm">
           <div className="mx-auto flex max-w-page items-center justify-between gap-stack">
             <span className="text-sm">
               {chosen.length} ticked
@@ -338,7 +331,7 @@ function FilterChip({ active, onClick, label, count }: { active: boolean; onClic
       onClick={onClick}
       className={cn(
         "inline-flex h-9 shrink-0 items-center gap-inner rounded-pill border px-3 text-sm",
-        active ? "border-primary bg-primary/10 text-link font-medium" : "text-muted-foreground hover:bg-accent",
+        active ? "border-primary bg-primary/10 text-link" : "text-muted-foreground hover:bg-accent",
       )}
     >
       {label}
@@ -382,13 +375,13 @@ function Row({
           <div className="mt-0.5 text-xs">{item.outcome}</div>
           <ShiftWarnings warnings={item.warnings} className="mt-1" />
           <div className="text-muted-foreground mt-0.5 text-xs">
-            {item.kind !== "time_card" && item.kind !== "overtime" && <>Asked {timeAgo(item.createdAt)} · </>}
+            {item.kind !== "time_card" && item.kind !== "overtime" && <>Asked {timeAgo(item.createdAt)}, </>}
             <Link to={item.link} className="hover:text-foreground underline underline-offset-2">
               Open {APPROVAL_KIND_LABEL[item.kind].toLowerCase()}
             </Link>
             {item.fileUrl && (
               <>
-                {" · "}
+                {", "}
                 <a href={item.fileUrl} target="_blank" rel="noreferrer" className="hover:text-foreground underline underline-offset-2">
                   View document
                 </a>
@@ -426,13 +419,13 @@ function PendingRow({ item, approve, onUndo }: { item: ApprovalItem; approve: bo
 /** Snoozed requests (EVE9): out of the list until they come back; Wake now returns one at once. */
 function SnoozedList({ rows }: { rows: { item: ApprovalItem; snooze: SnoozeView }[] }) {
   return (
-    <details className="max-w-row">
+    <details>
       <summary className="text-muted-foreground cursor-pointer text-sm">Snoozed ({rows.length})</summary>
       <ul className="mt-2 divide-y rounded-card border" aria-label="Snoozed requests">
         {rows.map(({ item, snooze }) => (
           <li key={item.key} className="flex flex-col gap-inner px-4 py-2 sm:flex-row sm:items-center sm:justify-between">
             <span className="text-sm">
-              <span className="font-medium">{item.who}</span> {item.what} · <span className="text-muted-foreground">{item.when}</span>
+              <span className="font-medium">{item.who}</span> {item.what}, <span className="text-muted-foreground">{item.when}</span>
             </span>
             <SnoozedNote snooze={snooze} />
           </li>

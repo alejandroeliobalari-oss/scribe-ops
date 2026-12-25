@@ -13,7 +13,7 @@
  */
 import * as React from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { History, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { useConfirm } from "@/components/confirm";
 import { PageHeader } from "@/components/placeholder-page";
 import { Button } from "@/components/ui/button";
@@ -174,7 +174,7 @@ export function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Settings" description="Choose how Roster works for your organization, one section at a time, and set the things that are only about you." />
+      <PageHeader title="Settings" />
       <div className="grid items-start gap-group md:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8">
         <aside className="space-y-3 md:sticky md:top-[calc(var(--view-as-h,0px)+1rem)]">
           <SettingsSearch pages={pages} onPick={go} />
@@ -207,7 +207,7 @@ export function SettingsPage() {
                       // React Bits Pro App UI settings nav (app-shell-10), with Roster's teal mark on the current page.
                       navItem,
                       "rounded-control h-auto min-h-9 px-3 pointer-coarse:min-h-touch",
-                      p.id === current.id && "selected text-foreground dark:text-foreground font-medium",
+                      p.id === current.id && "selected text-foreground dark:text-foreground",
                       p.id === "danger" && "text-destructive dark:text-destructive hover:text-destructive",
                     )}
                   >
@@ -229,12 +229,11 @@ export function SettingsPage() {
             // STG2: boxes sized to what they hold.
             "[&_input[type=number]]:max-w-28 [&_input[type=time]]:max-w-36 [&_input[type=date]]:max-w-44",
             // STG5: group headings inside cards read as headings, not as field labels.
-            "[&_[data-slot=card-content]_legend]:text-title-card [&_[data-slot=card-content]_legend]:font-semibold [&_[data-slot=card-content]_fieldset+fieldset]:border-t [&_[data-slot=card-content]_fieldset+fieldset]:pt-4",
+            "[&_[data-slot=card-content]_legend]:text-title-card [&_[data-slot=card-content]_legend]:font-semibold [&_[data-slot=card-content]_fieldset+fieldset]:pt-3",
           )}
         >
           <div>
             <h2 className="text-title-section font-semibold">{current.label}</h2>
-            <p className="text-muted-foreground max-w-reading text-sm">{current.description}</p>
           </div>
           {current.render()}
           {current.areas && permissions.includes("settings") && <RecentChanges areas={current.areas} />}
@@ -449,14 +448,12 @@ function SaveBar({ unsaved }: { unsaved: ReturnType<typeof useUnsaved> }) {
 function RecentChanges({ areas }: { areas: string[] }) {
   const q = useSettingsHistory();
   const rows = (q.data ?? []).filter((c) => areas.includes(c.area)).slice(0, 3);
+  if (!rows.length) return null;
   return (
-    <section aria-labelledby="recent-changes" className="border-t pt-4">
+    <section aria-labelledby="recent-changes">
       <h3 id="recent-changes" className="text-muted-foreground flex items-center gap-inner text-sm font-semibold">
-        <History className="size-4" aria-hidden /> Recent changes here
+       Recent changes
       </h3>
-      {q.isPending ? null : rows.length === 0 ? (
-        <p className="text-muted-foreground text-sm">No changes recorded yet.</p>
-      ) : (
         <ul className="text-muted-foreground mt-1 space-y-0.5 text-sm">
           {rows.map((c) => (
             <li key={c.id}>
@@ -465,9 +462,8 @@ function RecentChanges({ areas }: { areas: string[] }) {
             </li>
           ))}
         </ul>
-      )}
       <Link to="/system#history" className="text-link text-sm underline-offset-4 hover:underline">
-        See all changes and put one back
+        See all changes
       </Link>
     </section>
   );

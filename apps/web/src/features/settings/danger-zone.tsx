@@ -40,11 +40,10 @@ export function DangerZone() {
         <h2 id="danger-h" className="text-title-section text-destructive font-semibold">
           Danger zone
         </h2>
-        <p className="text-sm">These can't be undone from here. Each one asks first.</p>
       </div>
 
       <div className="grid max-w-form justify-items-start gap-stack">
-        <Field className="w-full" label="Delete a division" hint="Its providers stay but leave the division, so only senior roles see them until you move them. Its Chief Scribes lose access to them.">
+        <Field className="w-full" label="Delete a division" note="Its providers stay but leave the division, so only senior roles see them until you move them. Its Chief Scribes lose access to them.">
           <NativeSelect value={divisionId} onChange={(e) => setDivisionId(e.target.value)} className="w-full">
             <NativeSelectOption value="">Choose a division</NativeSelectOption>
             {divisions.data?.map((d) => (
@@ -70,7 +69,7 @@ export function DangerZone() {
       </div>
 
       <div className="grid max-w-form justify-items-start gap-stack">
-        <Field className="w-full" label="Remove a manager's access" hint="They're signed out and can't sign in again unless you add them back. Their history stays.">
+        <Field className="w-full" label="Remove a manager's access" note="They're signed out and can't sign in again unless you add them back. Their history stays.">
           <NativeSelect value={userId} onChange={(e) => setUserId(e.target.value)} className="w-full">
             <NativeSelectOption value="">Choose a manager</NativeSelectOption>
             {removable.map((m) => (

@@ -30,11 +30,11 @@ export function ShiftCard({ shift: s, scribe }: { shift: ChatShiftCard; scribe: 
       <div className="flex items-center gap-inner text-xs font-medium">
         <Megaphone className={cn("size-3.5", live ? "text-link" : "text-muted-foreground")} aria-hidden />
         <span className={live ? "text-link" : "text-muted-foreground"}>{t(STATE_LABEL[s.state])}</span>
-        {s.postedByName && live && <span className="text-muted-foreground">· {t("by {name}", { name: s.postedByName })}</span>}
+        {s.postedByName && live && <span className="text-muted-foreground">{t("by {name}", { name: s.postedByName })}</span>}
       </div>
       <p className="mt-1 text-sm font-semibold tabular-nums">{fmtShiftWhen(locale, s)}</p>
       <p className="text-muted-foreground text-xs">
-        {s.providerName} · {s.siteName}
+        {s.providerName}, {s.siteName}
       </p>
       {(s.incentiveCents || s.precharted) && live ? (
         <div className="mt-2 flex flex-wrap gap-inner">

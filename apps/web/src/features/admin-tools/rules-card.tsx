@@ -4,7 +4,7 @@ import { Plus, Trash2, Zap } from "lucide-react";
 import { RULE_ACTIONS, RULE_ACTION_LABELS, RULE_TEMPLATES, RULE_TRIGGERS, RULE_TRIGGER_LABELS, type AutomationRuleView, type RuleAction, type RuleTrigger } from "@scribe-ops/shared";
 import { useToast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
@@ -57,7 +57,7 @@ function AddRule() {
             <NativeSelectOption value="">Choose a manager</NativeSelectOption>
             {(managers.data ?? []).map((m) => (
               <NativeSelectOption key={m.userId} value={m.userId}>
-                {m.name} · {m.roleLabel}
+                {m.name}, {m.roleLabel}
               </NativeSelectOption>
             ))}
           </NativeSelect>
@@ -80,13 +80,10 @@ function Templates({ rules }: { rules: AutomationRuleView[] }) {
       <h3 id="rule-templates" className="text-title-card font-semibold">
         Ready-made rules
       </h3>
-      <ul className="grid gap-stack sm:grid-cols-2" aria-label="Ready-made templates">
+      <ul className="grid gap-x-group sm:grid-cols-2" aria-label="Ready-made templates">
         {left.map((t) => (
-          <li key={t.id} className="flex items-start gap-stack rounded-control border px-3 py-row">
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium">{t.title}</p>
-              <p className="text-muted-foreground text-xs">{t.why}</p>
-            </div>
+          <li key={t.id} className="flex items-center gap-stack py-1">
+            <p className="min-w-0 flex-1 text-sm">{t.title}</p>
             <Button
               type="button"
               size="sm"
@@ -112,19 +109,15 @@ export function RulesCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Automation rules</CardTitle>
-        <CardDescription>
-          Simple rules that run on their own every few minutes. They only send a notification or add a task; they never change the schedule. Chief Scribe means the
-          chiefs of the divisions the scribe works in, or senior managers when there are none.
-        </CardDescription>
+        <CardTitle info="Simple rules that run on their own every few minutes. They only send a notification or add a task; they never change the schedule. Chief Scribe means the chiefs of the divisions the scribe works in, or senior managers when there are none.">Automation rules</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         {rules.data && <Templates rules={rules.data} />}
         <AddRule />
         {rules.data && rules.data.length > 0 && (
-          <ul className="divide-y rounded-control border" aria-label="Rules">
+          <ul className="divide-y" aria-label="Rules">
             {rules.data.map((r) => (
-              <li key={r.id} className="flex flex-wrap items-center gap-stack px-3 py-row">
+              <li key={r.id} className="flex flex-wrap items-center gap-stack py-row">
                 <Switch checked={r.enabled} onCheckedChange={(enabled) => toggle.mutate({ id: r.id, enabled })} aria-label={`${r.enabled ? "Turn off" : "Turn on"}: ${r.sentence}`} />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium">{r.sentence}</p>

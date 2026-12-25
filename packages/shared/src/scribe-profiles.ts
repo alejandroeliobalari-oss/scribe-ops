@@ -81,7 +81,7 @@ export const SCRIBE_CHANGE_LABELS: Record<ScribeChangeField, string> = {
   startDate: "Start date",
   lastDayAvailable: "Last day available",
   active: "Active",
-  soloFrom: "Solo from",
+  soloFrom: "Solo date",
   onProbation: "On probation",
   languages: "Other languages",
   gender: "Gender",

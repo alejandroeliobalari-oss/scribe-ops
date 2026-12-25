@@ -6,8 +6,6 @@
  * which pages each role opens.
  */
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
-import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/placeholder-page";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCan } from "@/lib/auth";
@@ -46,8 +44,6 @@ export function SystemPage() {
     <div className="space-y-6">
       <PageHeader
         title="System health"
-        description="Fix missing data, check background jobs and free-plan limits, see who changed which setting, and review manager access."
-        actions={<Button variant="outline" size="sm" asChild><Link to="/system/components">Component gallery</Link></Button>}
       />
       <Tabs value={tab} onValueChange={pick}>
         <TabsList className="w-full justify-start sm:w-fit" aria-label="System health sections">

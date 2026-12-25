@@ -16,8 +16,6 @@ test("Coverage has its sections as tabs with counts, Planning included @phone", 
   await page.goto("/coverage");
   const tabs = page.getByRole("tablist", { name: "Coverage sections" });
   for (const name of [/^Gaps/, /^Draft a week/, /^Pairings/, /^Planning/]) await expect(tabs.getByRole("tab", { name })).toBeVisible();
-  // The counts sit in a sentence and as filters, not floating chips (CVG3, FIL10).
-  await expect(page.getByText(/need(s)? a scribe in the next 2 weeks/)).toBeVisible();
   await expect(page.getByRole("group", { name: "Show" }).getByRole("button", { name: /^All/ })).toBeVisible();
   // Every row's dropdowns are labelled and the best match says why (FIL3).
   await expect(page.getByText(/^Why \w+:/).first()).toBeVisible();
@@ -65,7 +63,7 @@ test("assigning from Coverage shows Assigned with Undo, and batch assign reviews
   await expect(ticks.first()).toBeVisible();
   await ticks.nth(0).check();
   if ((await ticks.count()) > 1) await ticks.nth(1).check();
-  await page.getByRole("button", { name: /^Review \d+ suggested/ }).click();
+  await page.getByRole("button", { name: "Review suggested scribes" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("heading", { name: /^Assign \d+ shifts?\?/ })).toBeVisible();
   await page.waitForTimeout(400);
@@ -79,9 +77,8 @@ test("Open Shifts stacks actions under the shift and labels its dropdowns @phone
   await page.goto("/coverage#open-shifts");
   await expect(page.getByLabel("Assign to").first()).toBeVisible();
   await expect(page.getByLabel("Fill mode").first()).toBeVisible();
-  await expect(page.getByText("Tick shifts to announce them")).toBeVisible();
   // PHO1: the shift's date stays on one line on a phone.
-  const when = page.locator(".font-medium", { hasText: /·/ }).first();
+  const when = page.locator(".font-medium", { hasText: /[AP]M – / }).first();
   const box = await when.boundingBox();
   expect(box!.height).toBeLessThan(80);
   await expectAccessible(page);
@@ -142,7 +139,6 @@ test("Time cards has no reminder settings and passes axe @phone", async ({ page 
   await signIn(page, ADMIN);
   await page.goto("/time-cards");
   await expect(page.getByRole("heading", { name: "Time card corrections" })).toBeVisible();
-  await expect(page.getByText("Time card reminders", { exact: false }).first()).toBeVisible();
   await expect(page.getByRole("checkbox")).toHaveCount(0);
   await expectAccessible(page);
   await shot(page, "time-cards");
@@ -151,7 +147,6 @@ test("Time cards has no reminder settings and passes axe @phone", async ({ page 
 test("Review holds only suggestions and Tasks rows act in place", async ({ page }) => {
   await signIn(page, ADMIN);
   await page.goto("/review");
-  await expect(page.getByRole("link", { name: "People" }).last()).toHaveAttribute("href", "/people#leaving");
   await expect(page.getByText("LDA Requests due")).toHaveCount(0);
   await expectAccessible(page);
   await shot(page, "review");

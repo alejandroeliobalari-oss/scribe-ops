@@ -25,12 +25,19 @@ export function Tooltip({
   content,
   children,
   side = "top",
+  id: idProp,
+  tap = false,
 }: {
   content: React.ReactNode;
   children: React.ReactElement<React.HTMLAttributes<HTMLElement> & { ref?: React.Ref<HTMLElement> }>;
   side?: "top" | "bottom";
+  /** Id of the bubble, so another element (a field) can be described by it. */
+  id?: string;
+  /** The trigger exists only to show the tip: a click or tap opens it, and it stays until you look away. */
+  tap?: boolean;
 }) {
-  const id = React.useId();
+  const auto = React.useId();
+  const id = idProp ?? auto;
   const tip = React.useRef<HTMLSpanElement>(null);
   const anchor = React.useRef<HTMLElement | null>(null);
   const timer = React.useRef(0);
@@ -50,6 +57,15 @@ export function Tooltip({
     hidePopover(tip.current);
   }, []);
   React.useEffect(() => close, [close]);
+  // A tapped tip has no pointer to leave it, so the next press anywhere else closes it.
+  React.useEffect(() => {
+    if (!tap) return;
+    const away = (e: PointerEvent) => {
+      if (tip.current?.matches(":popover-open") && !anchor.current?.contains(e.target as Node)) close();
+    };
+    document.addEventListener("pointerdown", away, true);
+    return () => document.removeEventListener("pointerdown", away, true);
+  }, [tap, close]);
   const child = React.Children.only(children);
   const p = child.props;
   const trigger = React.cloneElement(child, {
@@ -63,16 +79,22 @@ export function Tooltip({
     },
     onPointerLeave: (e: React.PointerEvent<HTMLElement>) => {
       p.onPointerLeave?.(e);
-      close();
+      if (!tap || e.pointerType === "mouse") close();
     },
     onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
       p.onPointerDown?.(e);
+      if (tap) return;
       if (e.pointerType !== "mouse") open(HOLD_MS);
       else close();
     },
     onPointerUp: (e: React.PointerEvent<HTMLElement>) => {
       p.onPointerUp?.(e);
+      if (tap) return;
       if (e.pointerType !== "mouse") window.setTimeout(close, 1500);
+    },
+    onClick: (e: React.MouseEvent<HTMLElement>) => {
+      p.onClick?.(e);
+      if (tap) open(0);
     },
     onFocus: (e: React.FocusEvent<HTMLElement>) => {
       p.onFocus?.(e);

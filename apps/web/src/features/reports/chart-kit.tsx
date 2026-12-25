@@ -5,19 +5,18 @@
  * - DAT5: zeros are dimmed and "no data" is one mark (–) everywhere.
  * - DAT6: an info icon on every number that says how it's worked out.
  * - DAT7: bar lists sorted, scaled, top ten first with Show all, and an optional limit line.
- * - DAT8: every chart has a visible "View as table" switch; values show on hover and on tap.
+ * - DAT8: every chart has "View as table" in its ⋯ menu; values show on hover and on tap.
  * - DAT9: export sits on each card's ⋯ menu, named after the card.
  * - DAT3: with fewer than three points a chart is a sentence instead.
  */
 import * as React from "react";
-import { Download, Info } from "lucide-react";
+import { BarChart3, Download, Table2 } from "lucide-react";
 import type { ExportTable } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { InfoTip } from "@/components/ui/info-tip";
 import { Menu, MenuItem } from "@/components/ui/menu";
-import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tooltip } from "@/components/ui/tooltip";
 import { useExportDialog } from "@/features/export/export-button";
 import { cn } from "@/lib/utils";
 
@@ -54,24 +53,6 @@ export function seriesColor(id: string): string {
 
 // ---- Numbers (DAT5, DAT6) ---------------------------------------------------------------
 
-/** "How it's worked out" on a tile, column or card. Opens on hover, focus and tap-and-hold. */
-export function InfoTip({ children, label = "How this is worked out", className }: { children: React.ReactNode; label?: string; className?: string }) {
-  return (
-    <Tooltip content={children}>
-      <button
-        type="button"
-        aria-label={label}
-        className={cn(
-          "text-muted-foreground hover:text-foreground relative inline-flex size-5 shrink-0 items-center justify-center rounded-full align-middle after:absolute after:-inset-3 after:content-[''] pointer-coarse:after:-inset-3",
-          className,
-        )}
-      >
-        <Info className="size-3.5" aria-hidden />
-      </button>
-    </Tooltip>
-  );
-}
-
 /** A number in a table: zeros dimmed, missing values one quiet mark. */
 export function Num({ value, unit, className }: { value: number | string | null | undefined; unit?: string; className?: string }) {
   if (value === null || value === undefined || value === "" || value === "—" || value === "–")
@@ -93,8 +74,8 @@ export function Num({ value, unit, className }: { value: number | string | null 
 // ---- Cards (DAT8, DAT9) --------------------------------------------------------------
 
 /**
- * A metrics card: title with an info tip, an optional "View as table" switch for charts, and a
- * ⋯ menu with Export. `table` is what Export saves and what View as table shows.
+ * A metrics card: title with an info tip, and a ⋯ menu with View as table (charts)
+ * and Export. `table` is what Export saves and what View as table shows.
  */
 export function ChartCard({
   title,
@@ -113,7 +94,7 @@ export function ChartCard({
   info?: React.ReactNode;
   /** The card's numbers. Omit when there is nothing to export yet. */
   table?: (() => ExportTable) | null;
-  /** True when the body is a chart: shows the View as table switch. */
+  /** True when the body is a chart: adds View as table to the menu. */
   chart?: boolean;
   /** Body touches the card edges (tables). */
   flush?: boolean;
@@ -123,7 +104,6 @@ export function ChartCard({
   children: React.ReactNode;
 }) {
   const [asTable, setAsTable] = React.useState(false);
-  const switchId = React.useId();
   const ex = useExportDialog({ table: table ?? (() => ({ title, columns: [], rows: [] })) });
   return (
     <Card id={id} className={cn("min-w-0 scroll-mt-28", flush && "pb-0", className)}>
@@ -137,14 +117,13 @@ export function ChartCard({
         </div>
         <div className="flex shrink-0 items-center gap-stack">
           {actions}
-          {chart && table && (
-            <label htmlFor={switchId} data-print="hide" className="text-muted-foreground flex items-center gap-inner text-xs font-medium">
-              <Switch id={switchId} checked={asTable} onCheckedChange={setAsTable} />
-              View as table
-            </label>
-          )}
           {table && (
             <Menu label={`More for ${title}`}>
+              {chart && (
+                <MenuItem icon={asTable ? BarChart3 : Table2} onSelect={() => setAsTable(!asTable)}>
+                  {asTable ? "View as chart" : "View as table"}
+                </MenuItem>
+              )}
               <MenuItem icon={Download} onSelect={ex.open}>
                 Export {title.toLowerCase()}…
               </MenuItem>
@@ -195,8 +174,6 @@ export interface BarRow {
   value: number;
   /** Text after the value, e.g. "12 shifts". */
   detail?: string;
-  /** Colors the bar by its series (COL6); defaults to the main chart color. */
-  colorKey?: string;
 }
 
 /**
@@ -238,8 +215,8 @@ export function BarList({
               <span className="truncate" title={r.name}>
                 {r.name}
               </span>
-              <span className="bg-muted relative h-2.5 rounded-pill" aria-hidden>
-                <span className="absolute inset-y-0 left-0 rounded-pill" style={{ width: pct(r.value), background: r.colorKey ? seriesColor(r.colorKey) : CHART_MAIN }} />
+              <span className="bg-muted relative h-2.5" aria-hidden>
+                <span className="absolute inset-y-0 left-0" style={{ width: pct(r.value), background: CHART_MAIN }} />
                 {mark && <span className="absolute -inset-y-1 w-0 border-l-2 border-dashed" style={{ left: pct(mark.value), borderColor: CHART_MARK }} />}
               </span>
               <span className="w-20 text-right tabular-nums">

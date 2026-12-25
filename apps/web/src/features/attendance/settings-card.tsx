@@ -16,7 +16,7 @@ import {
 import { useToast } from "@/components/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -37,9 +37,6 @@ export function AttendanceSettingsSection() {
   if (!attendance && !people) return null;
   return (
     <section className="space-y-4">
-      <h2 id="attendance" className="scroll-mt-6 text-title-section font-semibold">
-        Attendance and people
-      </h2>
       {attendance && <ClockRules />}
       {attendance && <AttendancePolicyCard />}
       {attendance && <PayHolidaysCard />}
@@ -75,8 +72,7 @@ function ClockRules() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Clock in and out</CardTitle>
-        <CardDescription>Precharting shifts and clock-in types without a location check can be clocked from anywhere. Only the distance from the site is kept, never where the phone was.</CardDescription>
+        <CardTitle info="Precharting shifts and clock-in types without a location check can be clocked from anywhere. Only the distance from the site is kept, never where the phone was.">Clock in and out</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="space-y-1">
@@ -122,11 +118,8 @@ function TimeCodes() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Clock-in types</CardTitle>
-        <CardDescription>
-          "With a shift" types are picked for scheduled shifts (the training one for training shifts). "Any time" types are for staff meetings, compliance training and the like. The Workday code
-          goes into the payroll export.
-        </CardDescription>
+        <CardTitle info={<>"With a shift" types are picked for scheduled shifts (the training one for training shifts). "Any time" types are for staff meetings, compliance training and the like. The Workday code
+          goes into the payroll export.</>}>Clock-in types</CardTitle>
       </CardHeader>
       <CardContent className="space-y-2">
         {(q.data ?? []).map((c) => (
@@ -222,8 +215,7 @@ function SiteLocations() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Site locations</CardTitle>
-        <CardDescription>Clock-in compares the phone to these. Stand at the site's entrance and tap "Use where I am", or type the coordinates from a map. Sites without one are never flagged.</CardDescription>
+        <CardTitle info={<>Clock-in compares the phone to these. Stand at the site's entrance and tap "Use where I am", or type the coordinates from a map. Sites without one are never flagged.</>}>Site locations</CardTitle>
       </CardHeader>
       <CardContent className="space-y-2">
         {(sites.data ?? []).map((s) => (
@@ -272,12 +264,7 @@ function RequirementTypes() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle id="credentials">Credentials</CardTitle>
-        <CardDescription>
-          Badges, trainings, screenings and licences scribes keep current: when each expires, how many days ahead Roster warns, and whether scribes add it
-          themselves. A scribe's own entry counts only after a manager approves it. Roster stores names, dates and the document only, never results or
-          health details.
-        </CardDescription>
+        <CardTitle info="Badges, trainings, screenings and licences scribes keep current: when each expires, how many days ahead Roster warns, and whether scribes add it themselves. A scribe's own entry counts only after a manager approves it. Roster stores names, dates and the document only, never results or health details." id="credentials">Credentials</CardTitle>
       </CardHeader>
       <CardContent className="space-y-2">
         {(q.data?.types ?? []).map((t) => (

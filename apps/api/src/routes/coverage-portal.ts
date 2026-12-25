@@ -26,7 +26,7 @@ import { emitLive } from "../live/hub";
 import { notify } from "../notifications/notify";
 import { approvalActions } from "../notifications/actions";
 import { setActivity } from "../activity/middleware";
-import { shiftLabel } from "../activity/record";
+import { shiftSubject } from "../activity/record";
 import { addDays, dateIn } from "../assistant/util";
 import type { AppEnv } from "../env";
 import { getCoverageSettings } from "../coverage/settings";
@@ -44,7 +44,7 @@ const live = (c: C, entity: "shift" | "coverage" | "time_off", id: string, op: "
 const err = (c: C, status: 400 | 403 | 404 | 409, error: string, message?: string) => c.json({ error, ...(message ? { message } : {}) }, status);
 const me = (c: C) => c.var.user.scribeId;
 
-const label = async (c: C, shiftId: string) => ((await shiftLabel(db(c.env.DB), c.var.user.orgId, shiftId)) ?? "").replace(/ · [^·]+$/, "");
+const label = async (c: C, shiftId: string) => ((await shiftSubject(db(c.env.DB), c.var.user.orgId, shiftId)) ?? "");
 
 export const coveragePortalRoutes = new Hono<AppEnv>()
   .use("*", requireUser("scribe"))

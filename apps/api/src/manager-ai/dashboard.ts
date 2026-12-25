@@ -181,7 +181,7 @@ export async function comingUp(d: DB, v: Viewer, sees: ScribeFilter, now: Date, 
   for (const o of offs) {
     if (!sees(o.scribeId)) continue;
     const span = o.endDate > o.startDate ? `Off through ${dayLabel(o.endDate)}` : "Off for the day";
-    const status = o.status === "finding_coverage" ? " · finding coverage" : o.status === "pending_leave" ? " · leave pending" : "";
+    const status = o.status === "finding_coverage" ? ", finding coverage" : o.status === "pending_leave" ? ", leave pending" : "";
     items.push({ key: `off:${o.id}`, date: o.startDate, kind: "time_off", title: `${o.scribe} is off`, detail: `${span}${status}`, link: "/time-off" });
   }
   return items.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 60);

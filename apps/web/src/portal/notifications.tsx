@@ -19,7 +19,7 @@ export function PortalNotificationsPage() {
           <ArrowLeft /> Me
         </Link>
       </Button>
-      <PageHeader title="My notifications" description="How Roster reaches you, when it stays quiet, and a switch for every kind of notification." />
+      <PageHeader title="My notifications" />
       <Card>
         <CardContent className="pt-6">
           <NotificationPrefsPanel embedded />

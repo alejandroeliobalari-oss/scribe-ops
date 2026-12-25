@@ -43,17 +43,12 @@ export function FeatureUsageSection() {
   const fromLabel = new Date(`${v.from}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
   if (!v.rows.length) {
     return (
-      <EmptyState icon={BarChart3} title="No page views yet">
-        Roster starts counting which pages people open from today. Check back in a few days.
-      </EmptyState>
+      <EmptyState icon={BarChart3} title="No page views yet">Counting starts today.</EmptyState>
     );
   }
   return (
     <div className="space-y-6">
-      <p className="text-sm">
-        Since {fromLabel}: how many people in each role opened each page, out of everyone in that role who used Roster. Counted inside Roster only, once per person per page
-        per day. Nothing is sent anywhere else.
-      </p>
+      <p className="text-sm">Since {fromLabel}</p>
       {SECTIONS.map((sec) => {
         const cell = (page: string, role: string) => v.rows.find((r) => r.area === sec.area && r.page === page && r.role === role);
         const used = (page: string) => sec.roles.some((r) => cell(page, r));
@@ -67,7 +62,7 @@ export function FeatureUsageSection() {
               </h3>
               {unused > 0 && <span className="text-muted-foreground text-xs">{unused} not opened in 30 days</span>}
             </div>
-            <Card className="max-w-row overflow-x-auto py-0">
+            <Card className="overflow-x-auto py-0">
               <Table className="text-sm">
                 <TableHeader>
                   <TableRow>

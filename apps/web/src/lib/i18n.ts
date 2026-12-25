@@ -107,8 +107,8 @@ export function fmtTime(locale: Locale, iso: string, timeZone: string): string {
 
 if (typeof document !== "undefined") document.documentElement.lang = current;
 
-/** "Mon, Jan 4 · 8:00 AM – 4:00 PM" in the Site's timezone, in the current language. */
+/** "Mon, Jan 4, 8:00 AM – 4:00 PM" in the Site's timezone, in the current language. */
 export function fmtShiftWhen(locale: Locale, s: { startsAt: string; endsAt: string; siteTimezone: string }): string {
   const day = dateFormat(intlLocale(locale), { weekday: "short", month: "short", day: "numeric", timeZone: s.siteTimezone }).format(new Date(s.startsAt));
-  return `${day} · ${fmtTime(locale, s.startsAt, s.siteTimezone)} – ${fmtTime(locale, s.endsAt, s.siteTimezone)}`;
+  return `${day}, ${fmtTime(locale, s.startsAt, s.siteTimezone)} – ${fmtTime(locale, s.endsAt, s.siteTimezone)}`;
 }

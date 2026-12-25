@@ -81,13 +81,6 @@ const VIEWS: { value: View; label: string; key: string }[] = [
 ];
 
 /** CLV3: the description says what this view is for. */
-const DESCRIPTION: Record<View, string> = {
-  day: "Check every shift on this day, by site. Drag a shift to another site to move it.",
-  week: "Drag a shift to another day, or open it to change its scribe, times or notes.",
-  month: "See shifts and open shifts for each day of the month. Choose a day to open it.",
-  timeline: "Spot gaps with one row per provider or scribe across the week. Drag a shift to another day or row.",
-  year: "See how well each provider's weeks were covered. Choose a square to open that week.",
-};
 
 const PANEL_KEY = "roster.calendar.openShiftsPanel";
 const SCOPE_KEY = "roster.calendar.openShiftsScope";
@@ -153,7 +146,6 @@ function RegularSchedulesPage() {
     <div className="space-y-4">
       <PageHeader
         title="Regular schedules"
-        description="Set up shifts that repeat every week, every few weeks or on a set day of the month. Roster adds their shifts 8 weeks ahead."
         actions={
           <Button variant="outline" onClick={() => setParams(new URLSearchParams(), { replace: true })}>
             <ArrowLeft /> Calendar
@@ -560,7 +552,7 @@ function Calendar() {
   if (!lookups.data) {
     return (
       <div className="space-y-4">
-        <PageHeader title="Calendar" description={DESCRIPTION[view]} />
+        <PageHeader title="Calendar" />
         <Skeleton className="h-64" />
       </div>
     );
@@ -676,12 +668,7 @@ function Calendar() {
     <div className="space-y-4" data-wide="" data-shortcuts-owner="calendar">
       <PageHeader
         title="Calendar"
-        description={
-          <>
-            {DESCRIPTION[view]}
-            {zoneNote && <span className="text-muted-foreground block text-xs">{zoneNote}</span>}
-          </>
-        }
+        detail={zoneNote}
         actions={
           <Button className="max-md:hidden" onClick={() => setDialog({ mode: "create", date })}>
             <Plus /> Add shift
@@ -832,7 +819,6 @@ function Calendar() {
               title={panel ? "Hide the open shifts list" : "Show open shifts beside the calendar"}
             >
               <PanelRight /> Open shifts
-              {openShifts.data && openShifts.data.length > 0 && <span className="bg-status-open text-status-open-foreground rounded-control px-1 text-xs tabular-nums">{openShifts.data.length}</span>}
             </Button>
             <Menu label="More calendar actions" placement="bottom-end">
               <MenuItem icon={MousePointerClick} shortcut="S" onSelect={() => (selecting ? stopSelecting() : setSelecting(true))}>
@@ -899,18 +885,14 @@ function Calendar() {
             <span>Loading shifts…</span>
           ) : (
             <>
-              <span>
-                {active.length} {active.length === 1 ? "shift" : "shifts"}
-              </span>
-              <button
+              {(open > 0 || filters.scribeId === "open") && <button
                 type="button"
                 aria-pressed={filters.scribeId === "open"}
                 onClick={() => update({ scribe: filters.scribeId === "open" ? undefined : "open" })}
                 className={cn("rounded-pill border px-2.5 py-0.5 font-medium pointer-coarse:py-2", open > 0 ? "bg-status-open text-status-open-foreground border-transparent" : "text-muted-foreground", filters.scribeId === "open" && "selected border-brand")}
               >
                 {open} open
-              </button>
-              <span>{Math.round(totalHours)} scribe hours</span>
+              </button>}
               {drafts > 0 && <span className="text-status-draft-foreground">{drafts} draft</span>}
               {clashPairs > 0 && (
                 <button
@@ -926,7 +908,7 @@ function Calendar() {
               {oneScribe && (
                 // CAL9: one scribe's week, and how much room before overtime.
                 <span className="text-muted-foreground">
-                  · {oneScribe.name}: {Math.round(totalHours * 10) / 10} h this {view === "month" ? "month" : "week"}
+                  {oneScribe.name}: {Math.round(totalHours * 10) / 10} h this {view === "month" ? "month" : "week"}
                   {weekly && (totalHours >= 40 ? `, ${Math.round((totalHours - 40) * 10) / 10} h over 40` : `, ${Math.round((40 - totalHours) * 10) / 10} h before overtime`)}
                 </span>
               )}
@@ -975,7 +957,7 @@ function Calendar() {
         {menuShift && (
           <>
             <MenuLabel>
-              {shortRange(menuShift)} · {lastName(menuShift.providerName)} · {menuShift.scribeName ?? "Open"}
+              {shortRange(menuShift)}, {lastName(menuShift.providerName)}, {menuShift.scribeName ?? "Open"}
             </MenuLabel>
             <MenuItem icon={UserRound} onSelect={() => setDialog({ mode: "edit", shift: menuShift })}>
               {menuShift.scribeId ? "Change scribe…" : "Assign…"}

@@ -17,6 +17,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { leadershipError, useBoard, useLeadershipActions } from "./api";
+import { useUrlState } from "@/lib/url-state";
 
 type Slot = "regular" | "backup";
 type Pick = { provider: BoardProvider; slot: Slot; scribeId?: string };
@@ -50,11 +51,11 @@ function PickDialog({ pick, board, onClose }: { pick: Pick; board: RegularScribe
         <DialogTitle id="board-pick-title">
           {slot === "regular" ? "Regular scribe" : "Backup scribe"} for {provider.name}
         </DialogTitle>
-        <DialogDescription>
-          {slot === "regular"
-            ? `Changes all ${provider.patterns} of ${provider.name}'s regular schedules. Future shifts move to the new scribe and both scribes get the usual schedule change notice.`
-            : "The backup is who you ask first when the regular is out. Nothing on the schedule changes."}
-        </DialogDescription>
+        {slot === "regular" && (
+          <DialogDescription>
+            Future shifts on {provider.patterns === 1 ? "1 regular schedule" : `${provider.patterns} regular schedules`} move to the new scribe. Both scribes are told.
+          </DialogDescription>
+        )}
       </DialogHeader>
       <form
         onSubmit={(e) => {
@@ -137,7 +138,7 @@ function SlotCell({ provider, slot, onPick, dragging }: { provider: BoardProvide
 
 export function BoardTab() {
   const q = useBoard();
-  const [division, setDivision] = useState("");
+  const [division, setDivision] = useUrlState<string>("division", "");
   const [search, setSearch] = useState("");
   const [onlyFlagged, setOnlyFlagged] = useState(false);
   const [pick, setPick] = useState<Pick | null>(null);
@@ -152,16 +153,11 @@ export function BoardTab() {
   if (!b) return <Skeleton className="h-72" />;
   if (!b.providers.length)
     return (
-      <EmptyState icon={Users} title="No providers yet" size="compact">
-        Providers in your divisions show here with their regular scribe and backup.
-      </EmptyState>
+      <EmptyState icon={Users} title="No providers yet" size="compact" />
     );
   const flagged = b.providers.filter((p) => p.flags.length).length;
   return (
     <div className="space-y-stack">
-      <p className="text-muted-foreground max-w-[75ch] text-sm">
-        Each provider's regular scribe (from their regular schedules) and backup. On a computer, drag a scribe onto a provider. Anywhere, tap Change.
-      </p>
       <div className="flex flex-wrap items-end gap-stack">
         {b.divisions.length > 1 && (
           <Field label="Division" className="w-48">
@@ -188,16 +184,12 @@ export function BoardTab() {
                 <div className="truncate font-medium">{p.name}</div>
                 <div className="text-muted-foreground truncate text-xs">
                   {p.divisionName}
-                  {p.trained.length > 0 && ` · Knows them: ${p.trained.map((t) => t.name).join(", ")}`}
+                  {p.trained.length > 0 && `, Knows them: ${p.trained.map((t) => t.name).join(", ")}`}
                 </div>
-                {p.flags.length > 0 && (
-                  <div className="mt-1 flex flex-wrap gap-1">
-                    {p.flags.map((f) => (
-                      <Badge key={f} variant="attention">
-                        {BOARD_FLAG_LABEL[f]}
-                      </Badge>
-                    ))}
-                  </div>
+                {p.flags.includes("one_trained") && (
+                  <Badge variant="attention" className="mt-1">
+                    {BOARD_FLAG_LABEL.one_trained}
+                  </Badge>
                 )}
               </div>
               <SlotCell provider={p} slot="regular" onPick={setPick} dragging={dragging} />
@@ -209,7 +201,6 @@ export function BoardTab() {
         {/* Drag source: only useful with a mouse, so it's hidden on touch screens. */}
         <aside className="bg-card hidden rounded-card border p-3 pointer-fine:lg:block" aria-label="Scribes to drag">
           <h3 className="mb-1 text-sm font-medium">Scribes</h3>
-          <p className="text-muted-foreground mb-2 text-xs">Drag one onto a Regular or Backup spot.</p>
           <ul className="max-h-[60vh] space-y-1 overflow-y-auto">
             {scribes.map((s) => (
               <li

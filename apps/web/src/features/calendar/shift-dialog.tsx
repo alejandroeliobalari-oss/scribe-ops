@@ -1,7 +1,7 @@
 /** Create or edit one Shift. Owned by workstream: Shift calendar and weekly patterns. */
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { BookmarkPlus, CalendarOff, ChevronRight, Repeat, Scissors, X } from "lucide-react";
+import { BookmarkPlus, CalendarOff, ChevronRight, Scissors, X } from "lucide-react";
 import { CANCEL_REASON_LABELS, describeNotice, localDate, localTime, noticeOf, zonedTimeToUtc, type CancelReason } from "@scribe-ops/shared";
 import { FILL_MODE_HINT, FILL_MODE_LABEL, GENDER_PREFERENCE_LABEL, snapshotOf, type CalendarLookups, type ShiftPatch, type ShiftPresetView, type ShiftView, type ShiftWarning, type UndoInput } from "@scribe-ops/shared";
 import { Badge } from "@/components/ui/badge";
@@ -248,18 +248,11 @@ export function ShiftDialog({
           {shift && <StatusBadge status={shift.status} />}
           {shift?.draft && <Badge variant="draft">Draft</Badge>}
         </DialogTitle>
-        <DialogDescription>
-          {shift ? `${shift.providerName} · ${formatDay(form.date, { weekday: "long", month: "long", day: "numeric" })}` : "A one-off shift, not from a regular schedule."}
-        </DialogDescription>
+        <DialogDescription>{shift && `${shift.providerName}, ${formatDay(form.date, { weekday: "long", month: "long", day: "numeric" })}`}</DialogDescription>
       </DialogHeader>
 
       {shift?.patternId && (
-        <p className="text-muted-foreground flex items-center gap-inner text-xs">
-          <Repeat className="size-3.5" />
-          {shift.isException
-            ? "Edited from its regular schedule. Schedule changes no longer touch it."
-            : "From a regular schedule. Saving here makes this one shift an exception."}
-        </p>
+        <p className="text-muted-foreground flex items-center gap-inner text-xs">{shift.isException ? "Edited from its regular schedule. Schedule changes no longer touch it." : "From a regular schedule. Saving here changes only this shift."}</p>
       )}
 
       {!shift && draft.saved && (
@@ -382,7 +375,7 @@ export function ShiftDialog({
           <summary className="hover:bg-accent flex cursor-pointer list-none items-center gap-inner rounded-control px-3 py-2 text-sm font-medium pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden">
             <ChevronRight className="size-4 transition-transform group-open:rotate-90" aria-hidden />
             More options
-            {moreSet.length > 0 && <span className="text-muted-foreground min-w-0 truncate font-normal">· {moreSet.join(", ")}</span>}
+            {moreSet.length > 0 && <span className="text-muted-foreground min-w-0 truncate font-normal">{moreSet.join(", ")}</span>}
           </summary>
           <div className="grid gap-stack border-t p-3">
             {!form.scribeId && (
@@ -406,14 +399,12 @@ export function ShiftDialog({
               <Checkbox className="mt-0.5" checked={form.precharted} onChange={(e) => set({ precharted: e.target.checked })} />
               <span>
                 Precharted
-                <span className="text-muted-foreground block text-xs">Charts are prepared ahead. Scribes see this when picking up.</span>
               </span>
             </label>
             <label className="flex items-start gap-stack text-sm">
               <Checkbox className="mt-0.5" checked={form.remote} onChange={(e) => set({ remote: e.target.checked })} />
               <span>
                 Virtual (remote) shift
-                <span className="text-muted-foreground block text-xs">Worked from home for this provider. No travel time between sites and no clock-in location check.</span>
               </span>
             </label>
 
@@ -435,10 +426,9 @@ export function ShiftDialog({
                 </NativeSelect>
               </Field>
             </div>
-            <p className="text-muted-foreground -mt-1 text-xs">Information for scribes only. Blank uses the provider's setting.</p>
 
             <NoPatientInfo value={form.notes} />
-            <KitField label="Notes" optional id="sf-notes" hint="Only admins see these notes.">
+            <KitField label="Notes" optional id="sf-notes" hint="Only managers see these notes.">
               <Textarea value={form.notes} onChange={(e) => set({ notes: e.target.value })} />
             </KitField>
           </div>
@@ -589,7 +579,6 @@ function CancelStep({
               <Badge variant={notice.kind === "same_day" ? "late" : notice.kind === "prior_day" ? "attention" : "secondary"}>{describeNotice(notice)}</Badge>
             </p>
           )}
-          <p className="text-muted-foreground text-xs">Counts in Reports, Provider cancellations. Times are the site's time zone.</p>
         </>
       )}
       {!alreadyCancelled && shift.scribeName && <p className="text-muted-foreground text-xs">{shift.scribeName} is told the shift is cancelled.</p>}

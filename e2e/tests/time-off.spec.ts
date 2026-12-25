@@ -8,7 +8,7 @@ test("a scribe asks for time off far ahead and it is approved at once @phone", a
   await page.getByLabel("First day off").fill(inDays(75));
   await page.getByLabel(/last day off/i).fill(inDays(77));
   await page.getByRole("button", { name: /request time off/i }).click();
-  await expect(page.getByText(/approved/i).first()).toBeVisible();
+  await expect(page.getByText(/^Approved/).first()).toBeVisible();
 });
 
 test("the patient-info guard refuses a birth date in the reason", async ({ page }) => {

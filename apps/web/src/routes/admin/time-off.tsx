@@ -25,6 +25,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { formatDay } from "@/features/calendar/lib";
 import { get, post } from "@/lib/api";
 import { liveKey } from "@/lib/live";
+import { useUrlState } from "@/lib/url-state";
 
 const day = (d: string) => formatDay(d, { weekday: "short", month: "short", day: "numeric" });
 const range = (a: string, b: string) => (a === b ? day(a) : `${day(a)} to ${day(b)}`);
@@ -44,7 +45,7 @@ const needsCoverage = (r: TimeOffView) =>
 const matches = (f: Filter, r: TimeOffView) => (f === "open" ? needsCoverage(r) : f === "call_outs" ? r.notice === "call_out" : f === "leaves" ? r.notice === "leave" : true);
 
 export function TimeOffPage() {
-  const [filter, setFilter] = useState<Filter>("open");
+  const [filter, setFilter] = useUrlState<Filter>("show", "open", FILTERS.map(([v]) => v));
   const q = useQuery({
     queryKey: liveKey("time_off", filter === "all" ? "all" : "upcoming"),
     queryFn: () => get<TimeOffView[]>(`/api/time-off${filter === "all" ? "?all=1" : ""}`),
@@ -56,7 +57,7 @@ export function TimeOffPage() {
   const reports = useCan("settings");
   return (
     <div className="space-y-4">
-      <PageHeader title="Time off" description="Find cover for scribes' time off, record leave answers from Workday, and set blackout dates." />
+      <PageHeader title="Time off" />
       <ToggleGroup variant="pills" aria-label="Show">
         {FILTERS.map(([v, label]) => {
           const n = count(v);
@@ -71,14 +72,12 @@ export function TimeOffPage() {
       {q.isPending ? (
         <Skeleton className="h-32" />
       ) : q.isError ? (
-        <Card className="max-w-row py-0">
+        <Card className="py-0">
           <QueryError message="Couldn't load time off requests." onRetry={() => q.refetch()} />
         </Card>
       ) : !rows.length ? (
         <Card>
-          <EmptyState icon={CalendarX} title={filter === "open" ? "No time off needs coverage" : "No time off requests"}>
-            Scribes ask for time off in their portal.
-          </EmptyState>
+          <EmptyState icon={CalendarX} title={filter === "open" ? "No time off needs coverage" : "No time off requests"} />
         </Card>
       ) : (
         <div className="space-y-3">
@@ -111,12 +110,12 @@ function Request({ r }: { r: TimeOffView }) {
   const hours = describeTimes(r.startTime, r.endTime);
   const [showImpact, setShowImpact] = useState(false);
   return (
-    <Card className="max-w-row py-0">
+    <Card className="py-0">
       <CardContent className="space-y-2 px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-stack">
           <div>
             <div className="font-medium">
-              {r.scribeName} · {range(r.startDate, r.endDate)}
+              {r.scribeName}, {range(r.startDate, r.endDate)}
               {hours && <span className="text-muted-foreground ml-1.5 text-sm font-normal">{hours}</span>}
             </div>
             {r.reason && <div className="text-muted-foreground text-sm">“{r.reason}”</div>}
@@ -134,13 +133,13 @@ function Request({ r }: { r: TimeOffView }) {
           </div>
         </div>
         {r.shifts.length > 0 && (
-          <ul className="divide-y rounded-control border text-sm">
+          <ul className="divide-y text-sm">
             {r.shifts.map((s) => (
-              <li key={s.id} className="flex flex-wrap items-center justify-between gap-stack px-3 py-row">
+              <li key={s.id} className="flex flex-wrap items-center justify-between gap-stack py-row">
                 <span>
                   <span className="tabular-nums">{formatShiftWhen(s)}</span>
                   <span className="text-muted-foreground ml-2 text-xs">
-                    {s.providerName} · {s.siteName}
+                    {s.providerName}, {s.siteName}
                   </span>
                 </span>
                 {s.coveredBy ? (

@@ -1,9 +1,9 @@
 import { useDensity, type Density } from "@/lib/density";
 import { cn } from "@/lib/utils";
 
-const OPTIONS: { value: Density; label: string; hint: string }[] = [
-  { value: "compact", label: "Compact", hint: "More rows on screen, for a mouse" },
-  { value: "comfortable", label: "Comfortable", hint: "Roomier rows, easier to tap" },
+const OPTIONS: { value: Density; label: string }[] = [
+  { value: "compact", label: "Compact" },
+  { value: "comfortable", label: "Comfortable" },
 ];
 
 /** Picks this person's row spacing on this device (TYP10). */
@@ -24,7 +24,6 @@ export function DensityToggle({ className }: { className?: string }) {
             <input type="radio" name="density" value={o.value} checked={density === o.value} onChange={() => setDensity(o.value)} className="accent-primary mt-0.5 size-4" />
             <span>
               <span className="block text-sm font-medium">{o.label}</span>
-              <span className="text-muted-foreground block text-xs">{o.hint}</span>
             </span>
           </label>
         ))}

@@ -3,6 +3,8 @@
  * review it before scribes rely on it. Keys are the English text passed to t().
  */
 export const ES: Record<string, string> = {
+  "If something is wrong, tell your Chief Scribe.": "Si algo está mal, avisa a tu Chief Scribe.",
+  "Anyone with the link can see your shifts.": "Cualquiera con el enlace puede ver tus turnos.",
   // Trainer sign-off (workstream 5 round two)
   "Signed off. Thank you.": "Firmado. ¡Gracias!",
   "Tick what they did on their own": "Marca lo que hizo por su cuenta",
@@ -397,7 +399,7 @@ export const ES: Record<string, string> = {
   "Senior Chief Scribe": "Escriba jefe sénior",
   "Employee ID": "Número de empleado",
   "Start date": "Fecha de inicio",
-  "Solo from": "Solo desde",
+  "Solo date": "Solo desde",
   "Last day": "Último día",
   "Trained at": "Capacitado en",
   "Other languages": "Otros idiomas",

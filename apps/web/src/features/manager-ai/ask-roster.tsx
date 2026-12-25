@@ -4,10 +4,9 @@
  */
 import { useRef, useState } from "react";
 import { Link } from "react-router";
-import { Lightbulb, MessageCircleQuestion, Sparkles, X } from "lucide-react";
-import { ASK_EXAMPLES, ASK_MAX } from "@scribe-ops/shared";
+import { MessageCircleQuestion, X } from "lucide-react";
+import { ASK_MAX } from "@scribe-ops/shared";
 import { Button } from "@/components/ui/button";
-import { Menu, MenuItem } from "@/components/ui/menu";
 import { Input } from "@/components/ui/input";
 import { JobProgress } from "@/components/ui/job-progress";
 import { patientInfoMessage } from "@/lib/patient-info";
@@ -55,19 +54,6 @@ export function AskRoster() {
         <Button type="submit" variant="outline" loading={asked.isPending} disabled={question.trim().length < 3}>
           Ask
         </Button>
-        <Menu label="Example questions" trigger={<><Lightbulb className="size-4" aria-hidden /><span className="max-sm:sr-only">Examples</span></>}>
-          {ASK_EXAMPLES.map((q) => (
-            <MenuItem
-              key={q}
-              onSelect={() => {
-                setQuestion(q);
-                run(q);
-              }}
-            >
-              {q}
-            </MenuItem>
-          ))}
-        </Menu>
       </form>
       {asked.isPending && <JobProgress label="Asking Roster" steps={["Send your question", "Look it up in Roster's numbers", "Show the answer"]} current={1} onCancel={cancel} />}
       {asked.isError && <p role="alert" className="text-destructive text-sm">{patientInfoMessage(asked.error) ?? "Couldn't answer that. Try again."}</p>}
@@ -80,13 +66,13 @@ export function AskRoster() {
           <p className="text-sm font-medium">{a.answer}</p>
           {a.byAi && (
             <p className="text-muted-foreground flex items-center gap-inner text-xs">
-              <Sparkles className="size-3" aria-hidden /> Worded by AI from Roster's numbers: {a.facts}
+              Written by AI from Roster's numbers: {a.facts}
             </p>
           )}
           {a.rows.length > 0 && (
-            <ul className="divide-y rounded-control border text-sm" aria-label="Answer details">
+            <ul className="divide-y text-sm" aria-label="Answer details">
               {a.rows.map((r) => (
-                <li key={r.id} className="flex flex-wrap items-baseline justify-between gap-x-stack px-3 py-1.5">
+                <li key={r.id} className="flex flex-wrap items-baseline justify-between gap-x-stack py-1.5">
                   {r.link ? (
                     <Link to={r.link} className="font-medium hover:underline">
                       {r.title}

@@ -58,10 +58,10 @@ function shiftRows(lines: string[]): string {
   const rows = lines
     .map((line, i) => {
       const [day, time, ...rest] = line.split(/\s*·\s*/);
-      const who = rest.join(" · ");
+      const who = rest.join(", ");
       const open = /not yet assigned|^open$/i.test(rest.at(-1) ?? "");
       return `<tr><td style="padding:10px 14px;${i ? `border-top:1px solid ${C.border};` : ""}font:14px/20px ${FONT};color:${C.text}">
-<div style="font-weight:600">${escapeHtml(`${day} · ${time}`)}</div>
+<div style="font-weight:600">${escapeHtml(`${day}, ${time}`)}</div>
 <div style="color:${open ? "#9a5b00" : C.muted}">${escapeHtml(who)}</div>
 </td></tr>`;
     })

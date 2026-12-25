@@ -69,7 +69,7 @@ export function TimeOffPage() {
   const schedule = useMySchedule();
   return (
     <div className="space-y-4">
-      <PageHeader title={t("Time off")} description={t("For time off under {n} days. Longer than that is a leave of absence: request it in Workday.", { n: TIME_OFF_MAX_DAYS })} />
+      <PageHeader title={t("Time off")} />
       {!me.scribeId ? (
         <Card>
           <EmptyState icon={CalendarX} title={t("Your account isn't linked to a scribe profile yet")}>
@@ -221,14 +221,13 @@ function RequestForm({ schedule }: { schedule: PortalShift[] }) {
               setStart(r.start);
               setEnd(r.end);
             }}
+            info={
+              <>
+                With {months} months' notice (from {day(locale, addMonths(today, months))}) it's approved at once. Sooner, you find coverage. Today and tomorrow
+                count as a call-out. A dot marks a day you work. For {TIME_OFF_MAX_DAYS} days or more, request a leave of absence in Workday.
+              </>
+            }
           />
-          {/* POR10: the rule, before anything is picked. */}
-          {!start && (
-            <p className="text-muted-foreground text-xs">
-              With {months} months' notice (from {day(locale, addMonths(today, months))}) it's approved at once. Sooner, you find coverage. Today and tomorrow
-              count as a call-out.
-            </p>
-          )}
           <div className="grid gap-stack sm:grid-cols-2">
             <div className="space-y-1">
               <Label htmlFor="to-start">{t("First day off")}</Label>
@@ -338,7 +337,7 @@ function RequestForm({ schedule }: { schedule: PortalShift[] }) {
                   <div>
                     <div className="text-sm font-medium tabular-nums">{fmtShiftWhen(locale, s)}</div>
                     <div className="text-muted-foreground text-xs">
-                      {s.providerName} · {s.siteName}
+                      {s.providerName}, {s.siteName}
                     </div>
                     <div className="mt-1.5 flex flex-wrap gap-inner">
                       <ShiftPerks s={{ ...s, personalIncentiveCents: null }} />

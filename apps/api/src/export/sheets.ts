@@ -31,7 +31,7 @@ export async function exportToSheets(env: Bindings, orgId: string, table: Export
     const res = await googleFetch(env, orgId, BASE, {
       method: "POST",
       body: JSON.stringify({
-        properties: { title: `Roster · ${table.title}` },
+        properties: { title: `Roster, ${table.title}` },
         sheets: [{ properties: { title: TAB, gridProperties: { frozenRowCount: 1 } } }],
       }),
     });

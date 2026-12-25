@@ -1,11 +1,12 @@
 import * as React from "react";
 import { AlertCircle, Minus, Plus, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { InfoTip } from "@/components/ui/info-tip";
 import { formatPhone, tidyEmail, tidyName } from "@/lib/format-input";
 import { markEdited } from "@/components/ui/dialog";
 
 /**
- * One way to lay out a form field: label, the control, a hint, and an error under it.
+ * One way to lay out a form field: label, the control, and an error under it.
  *
  *   <Field label="Re-announce after" hint="Example: 24 for once a day." error={errors.hours}>
  *     {(p) => <NumberField {...p} unit="h" min={1} value={hours} onValueChange={setHours} />}
@@ -14,7 +15,8 @@ import { markEdited } from "@/components/ui/dialog";
  * - FRM5: mark only optional fields, always the same way ("Optional" after the label).
  * - FRM6: the error sits under the field, the control gets aria-invalid and aria-describedby, and
  *   `focusFirstError(form)` moves focus to the first problem after a failed save.
- * - FRM9: examples go in `hint` under the field, not in a placeholder that vanishes as you type.
+ * - `hint` is a tip beside the label. `note` shows under the field: only for a consequence, a privacy
+ *   notice or a control (Reset), never for help people can act without.
  * The child can be a render function (gets id, aria-describedby, aria-invalid) or one element, which
  * gets the same props cloned in.
  */
@@ -27,6 +29,7 @@ export interface FieldControlProps {
 export function Field({
   label,
   hint,
+  note,
   error,
   optional,
   id: idProp,
@@ -36,6 +39,7 @@ export function Field({
 }: {
   label: React.ReactNode;
   hint?: React.ReactNode;
+  note?: React.ReactNode;
   error?: React.ReactNode;
   optional?: boolean;
   id?: string;
@@ -46,10 +50,11 @@ export function Field({
   const auto = React.useId();
   const id = idProp ?? auto;
   const hintId = hint ? `${id}-hint` : undefined;
+  const noteId = note ? `${id}-note` : undefined;
   const errorId = error ? `${id}-error` : undefined;
   const control: FieldControlProps = {
     id,
-    "aria-describedby": [errorId, hintId].filter(Boolean).join(" ") || undefined,
+    "aria-describedby": [errorId, noteId, hintId].filter(Boolean).join(" ") || undefined,
     ...(error ? { "aria-invalid": true as const } : {}),
   };
   const content =
@@ -63,10 +68,13 @@ export function Field({
         });
   return (
     <div data-slot="field" data-invalid={error ? true : undefined} className={cn("grid gap-1.5", className)}>
-      <label htmlFor={id} className={cn("flex items-baseline gap-2 text-sm font-medium", labelClassName)}>
-        {label}
-        {optional && <span className="text-muted-foreground text-xs font-normal">Optional</span>}
-      </label>
+      <div className={cn("flex items-center gap-1", labelClassName)}>
+        <label htmlFor={id} className="flex items-baseline gap-2 text-sm font-medium">
+          {label}
+          {optional && <span className="text-muted-foreground text-xs font-normal">Optional</span>}
+        </label>
+        {hint && <InfoTip id={hintId}>{hint}</InfoTip>}
+      </div>
       {content}
       {error && (
         <p id={errorId} className="text-destructive flex items-start gap-1.5 text-sm leading-normal">
@@ -74,10 +82,10 @@ export function Field({
           <span>{error}</span>
         </p>
       )}
-      {hint && (
-        <p id={hintId} className="text-muted-foreground max-w-[70ch] text-xs leading-normal">
-          {hint}
-        </p>
+      {note && (
+        <div id={noteId} className="text-muted-foreground text-xs leading-normal empty:hidden">
+          {note}
+        </div>
       )}
     </div>
   );

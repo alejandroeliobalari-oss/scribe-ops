@@ -9,10 +9,10 @@ const ctx: WhatsAppContext = {
     { id: "scr_sal", name: "Sal Moreno" },
     { id: "scr_jo", name: "Jo Kim" },
   ],
-  openShifts: [{ id: "shf_open", label: "Fri Jan 8, 07:00-19:00 · Central Hospital ED · Dr. Jordan Patel", date: "2027-01-08" }],
+  openShifts: [{ id: "shf_open", label: "Fri Jan 8, 07:00-19:00, Central Hospital ED, Dr. Jordan Patel", date: "2027-01-08" }],
   assignedShifts: [
-    { id: "shf_sam", label: "Tue Jan 5, 13:00-22:00 · North Clinic · Dr. Avery Lin", date: "2027-01-05", scribeId: "scr_sam" },
-    { id: "shf_jo", label: "Wed Jan 6, 08:00-16:00 · North Clinic · Dr. Avery Lin", date: "2027-01-06", scribeId: "scr_jo" },
+    { id: "shf_sam", label: "Tue Jan 5, 13:00-22:00, North Clinic, Dr. Avery Lin", date: "2027-01-05", scribeId: "scr_sam" },
+    { id: "shf_jo", label: "Wed Jan 6, 08:00-16:00, North Clinic, Dr. Avery Lin", date: "2027-01-06", scribeId: "scr_jo" },
   ],
 };
 const fakeAi = (response: unknown): AiRunner & { calls: Record<string, unknown>[] } => {
@@ -36,7 +36,7 @@ describe("readShiftRequests", () => {
     const [t, ...rest] = await readShiftRequests(ai, "[1/4/27, 9:02 AM] Sam Rivera: I can pick up Friday at Central!", ctx);
     expect(rest).toHaveLength(0);
     expect(t).toMatchObject({ kind: "pick_up", scribeId: "scr_sam", shiftId: "shf_open", dueDate: "2027-01-08" });
-    expect(t!.title).toBe("Sam Rivera wants to pick up Fri Jan 8, 07:00-19:00 · Central Hospital ED · Dr. Jordan Patel");
+    expect(t!.title).toBe("Sam Rivera wants to pick up Fri Jan 8, 07:00-19:00, Central Hospital ED, Dr. Jordan Patel");
     expect(t!.details).toContain("Assign it from Open Shifts");
   });
 

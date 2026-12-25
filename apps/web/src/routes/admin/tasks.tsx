@@ -14,7 +14,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { MENTION_HINT, useMentionPicker } from "@/features/manager-ai/mention-picker";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { ArrowUpNarrowWide, CalendarClock, Check, CheckSquare, ExternalLink, Hand, Hourglass, Mail, Pencil, Plus, UserRoundCheck, MessageCircle, MessageSquarePlus, MessagesSquare, MessageSquareText, RotateCcw, Sparkles, Stethoscope, ThumbsUp, Trash2, X, Zap } from "lucide-react";
+import { ArrowUpNarrowWide, CalendarClock, Check, CheckSquare, ExternalLink, Hand, Hourglass, Mail, Pencil, Plus, UserRoundCheck, MessageSquarePlus, MessagesSquare, MessageSquareText, RotateCcw, Stethoscope, ThumbsUp, Trash2, X, Zap } from "lucide-react";
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { useConfirm } from "@/components/confirm";
 import { useToast } from "@/components/toast";
@@ -35,12 +35,14 @@ import { useLeaving } from "@/lib/leaving";
 import { cn } from "@/lib/utils";
 import { WhatsAppImport } from "@/features/whatsapp/whatsapp-import";
 import { ReplyDraftButton } from "@/features/notifications/reply-draft";
-import { useCan, useMe } from "@/lib/auth";
+import { useMe } from "@/lib/auth";
 import { useMentionable } from "@/features/manager-ai/api";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { ChangedMark, ChangedProvider, ChangesSince } from "@/features/follow-up/changes";
 import { SnoozeButton, SnoozedNote, useSnoozedKeys } from "@/features/follow-up/snooze";
 import { orgToday, orgZone } from "@/lib/org-zone";
+import { useUrlState } from "@/lib/url-state";
+import { WhatsAppMark } from "@/components/ui/brand-marks";
 
 const TABS = ["open", "snoozed", "done", "dismissed"] as const;
 type Tab = (typeof TABS)[number];
@@ -64,10 +66,10 @@ function useNow(everyMs = 30_000) {
   return now;
 }
 
-/** "Open 5 h", then amber "Open 1 day 3 h · over 24 hours" and red "Open 2 days · over 48 hours". */
+/** "Open 5 h", then amber "Open 1 day 3 h, over 24 hours" and red "Open 2 days, over 48 hours". */
 export function ageChip(t: Pick<TaskView, "createdAt" | "dueDate">, now: number, today = todayIso()) {
   const age = taskAge(t.createdAt, new Date(now), t.dueDate, today);
-  const warn = age.level === 2 ? ` · over ${TASK_LATE_HOURS} hours` : age.level === 1 ? ` · over ${TASK_WARN_HOURS} hours` : "";
+  const warn = age.level === 2 ? `, over ${TASK_LATE_HOURS} hours` : age.level === 1 ? `, over ${TASK_WARN_HOURS} hours` : "";
   const variant = age.level === 2 ? ("callout" as const) : age.level === 1 ? ("attention" as const) : ("outline" as const);
   return { level: age.level, label: `${age.label}${warn}`, variant };
 }
@@ -188,7 +190,7 @@ function EditTask({ t, onDone }: { t: TaskView; onDone: () => void }) {
 function SourceTag({ t }: { t: TaskView }) {
   const [Icon, text] =
     t.source === "email" ? [Mail, "From email"]
-    : t.source === "whatsapp" ? [MessageCircle, "From WhatsApp"]
+    : t.source === "whatsapp" ? [WhatsAppMark, "From WhatsApp"]
     : t.source === "change_request" ? [MessageSquarePlus, `Change request${t.createdByName ? ` from ${t.createdByName}` : ""}`]
     : t.source === "feedback" ? [MessagesSquare, `Feedback${t.scribeName ? ` from ${t.scribeName}` : " from a scribe"}`]
     : t.source === "rule" ? [Zap, "From your rule"]
@@ -304,7 +306,7 @@ function TaskRow({ t, now }: { t: TaskView; now: number }) {
     : `Assigned to ${t.assignedToName ?? "a chief"}`;
   const age = t.status === "open" ? ageChip(t, now) : null;
   const took = t.status === "done" && t.completedAt ? durationLabel(Date.parse(t.completedAt) - Date.parse(t.createdAt)) : null;
-  const links = [t.providerName, t.scribeName].filter(Boolean).join(" · ");
+  const links = [t.providerName, t.scribeName].filter(Boolean).join(", ");
   const busy = update.isPending || keep.isPending;
   const snoozed = useSnoozedKeys().get(`task:${t.id}`);
 
@@ -329,12 +331,12 @@ function TaskRow({ t, now }: { t: TaskView; now: number }) {
         <div className="mt-1 flex flex-wrap items-center gap-inner">
           <SourceTag t={t} />
           {review && (
-            <Badge variant="brand" title="AI made this task. Keep it or dismiss it.">
-              <Sparkles aria-hidden /> AI: keep or dismiss
+            <Badge variant="attention" title="AI created this task. Keep it or dismiss it.">
+              AI: keep or dismiss
             </Badge>
           )}
           {assigned && (
-            <Badge variant="brand">
+            <Badge variant="secondary">
               <UserRoundCheck aria-hidden /> {assigned}
             </Badge>
           )}
@@ -410,8 +412,7 @@ export function TasksPage() {
 }
 
 function Tasks() {
-  const canReview = useCan("edit_directory");
-  const [tab, setTab] = useState<Tab>("open");
+  const [tab, setTab] = useUrlState<Tab>("status", "open", TABS);
   const [whatsapp, setWhatsapp] = useState(false);
   const tasks = useQuery({ queryKey: liveKey("task", statusOf(tab)), queryFn: () => get<TaskView[]>(`/api/tasks?status=${statusOf(tab)}`) });
   const snoozed = useSnoozedKeys();
@@ -423,7 +424,7 @@ function Tasks() {
   const [oldestFirst, setOldestFirst] = useState(false);
   const me = useMe();
   const senior = me.permissions.includes("assign_tasks");
-  const [show, setShow] = useState<"all" | "mine" | "assigned" | "ai">("all");
+  const [show, setShow] = useUrlState<"all" | "mine" | "assigned" | "ai">("show", "all", ["all", "mine", "assigned", "ai"]);
   const sorted = useMemo(() => {
     let list = tasks.data;
     if (list && tab === "open") list = list.filter((t) => !snoozed.has(`task:${t.id}`));
@@ -446,11 +447,6 @@ function Tasks() {
     <div className="space-y-4">
       <PageHeader
         title="Tasks"
-        description={
-          canReview
-            ? "Work through your to-dos. Each task says what created it."
-            : "Work through your to-dos for your divisions, including the change requests you've sent."
-        }
         actions={
           <>
             <Button variant="outline" asChild>
@@ -459,7 +455,7 @@ function Tasks() {
               </Link>
             </Button>
             <Button variant={whatsapp ? "secondary" : "outline"} aria-expanded={whatsapp} onClick={() => setWhatsapp((v) => !v)}>
-              <MessageCircle /> Add from WhatsApp
+              <WhatsAppMark /> Add from WhatsApp
             </Button>
           </>
         }
@@ -493,7 +489,7 @@ function Tasks() {
           )}
           {toReview > 0 && show !== "ai" && (
             <Button size="sm" variant="ghost" onClick={() => setShow("ai")}>
-              <Sparkles /> {toReview} AI task{toReview === 1 ? "" : "s"} to review
+              {toReview} AI task{toReview === 1 ? "" : "s"} to review
             </Button>
           )}
           <Button size="sm" variant={oldestFirst ? "secondary" : "ghost"} aria-pressed={oldestFirst} onClick={() => setOldestFirst((v) => !v)}>
@@ -510,14 +506,12 @@ function Tasks() {
           </div>
         </div>
       )}
-      <Card className="max-w-row py-0" role="tabpanel" aria-label={TAB_LABEL[tab]}>
+      <Card className="py-0" role="tabpanel" aria-label={TAB_LABEL[tab]}>
         <CardContent className="divide-y px-0">
           {tasks.isPending && <Skeleton className="m-4 h-6" />}
           {tasks.isError && <QueryError message="Couldn't load tasks." onRetry={() => tasks.refetch()} />}
           {sorted?.length === 0 && (
-            <EmptyState icon={CheckSquare} title={tab === "open" ? "No open tasks" : `No ${TAB_LABEL[tab].toLowerCase()} tasks`}>
-              {tab === "open" ? "Add one below, or approve a task the assistant found in Suggested changes." : tab === "snoozed" ? "Snooze a task to hide it from your list until later. It comes back with a notification." : undefined}
-            </EmptyState>
+            <EmptyState icon={CheckSquare} title={tab === "open" ? "No open tasks" : `No ${TAB_LABEL[tab].toLowerCase()} tasks`} />
           )}
           {rows.slice(0, reveal.shown).map(({ item: t, leaving }) => (
             <div key={t.id} className={cn(leaving && "collapse-out")} aria-hidden={leaving || undefined} inert={leaving || undefined}>

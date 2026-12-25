@@ -29,7 +29,7 @@ import { emitLive } from "../live/hub";
 import { publish } from "../events/bus";
 import { notify } from "../notifications/notify";
 import { setActivity } from "../activity/middleware";
-import { shiftLabel } from "../activity/record";
+import { shiftSubject } from "../activity/record";
 import type { AppEnv } from "../env";
 import { buildBoard } from "../coverage/board";
 import { loadRanker, loadTarget, PAIRING_DAYS } from "../coverage/facts";
@@ -236,7 +236,7 @@ function tellScribes(c: C, scribeIds: string[], title: string, shiftId: string, 
   const { orgId } = c.var.user;
   c.executionCtx.waitUntil(
     (async () => {
-      const body = ((await shiftLabel(db(c.env.DB), orgId, shiftId)) ?? "").replace(/ · [^·]+$/, "");
+      const body = ((await shiftSubject(db(c.env.DB), orgId, shiftId)) ?? "");
       await notify(c.env, { orgId, to: { scribeIds }, kind: "swap", title, body, link: "/", dedupeKey });
     })(),
   );

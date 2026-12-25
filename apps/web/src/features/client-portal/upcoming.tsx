@@ -6,9 +6,8 @@
 import { CalendarDays } from "lucide-react";
 import { UPCOMING_LABELS, type ClientUpcoming, type UpcomingStatus } from "@scribe-ops/shared";
 import { EmptyState, QueryError } from "@/components/empty-state";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Stat } from "@/components/ui/stat";
 import { StatusBadge, type Status } from "@/components/ui/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatDate, formatDateRange } from "@/lib/format";
@@ -34,19 +33,10 @@ export function UpcomingView({ clientId }: { clientId?: string }) {
     <div className="space-y-4" data-testid="client-upcoming">
       <div>
         <h2 className="text-lg font-semibold">Next two weeks</h2>
-        <p className="text-muted-foreground text-sm">
-          {formatDateRange(u.from, u.to)}. Each clinic day for your providers: covered, being filled (we're finding a scribe), or clinic closed.
-        </p>
-      </div>
-      <div className="grid grid-cols-3 gap-stack">
-        <Stat label="Covered" value={u.totals.covered} hint="clinic days" />
-        <Stat label="Being filled" value={u.totals.filling} hint="clinic days" />
-        <Stat label="Clinic closed" value={u.totals.closed} hint="clinic days" />
+        <p className="text-muted-foreground text-sm">{formatDateRange(u.from, u.to)}</p>
       </div>
       {u.providers.length === 0 ? (
-        <EmptyState icon={CalendarDays} title="No clinics in the next two weeks">
-          When your providers have scribe shifts coming up, they show here.
-        </EmptyState>
+        <EmptyState icon={CalendarDays} title="No clinics in the next two weeks" />
       ) : (
         <>
           <Grid u={u} />
@@ -94,9 +84,7 @@ function Grid({ u }: { u: ClientUpcoming }) {
                         <span aria-hidden>{SHORT[c.status]}</span>
                       </StatusBadge>
                     ) : (
-                      <span className="text-muted-foreground" aria-label={`${formatDate(d)}: no clinic`}>
-                        ·
-                      </span>
+                      <span className="sr-only">{`${formatDate(d)}: no clinic`}</span>
                     )}
                   </TableCell>
                 );
@@ -121,9 +109,6 @@ function DayList({ u }: { u: ClientUpcoming }) {
             <CardTitle className="text-base">
               <h3>{formatDate(d)}</h3>
             </CardTitle>
-            <CardDescription>
-              {rows.filter((r) => r.c.status === "filling").length ? `${rows.filter((r) => r.c.status === "filling").length} being filled` : "Nothing being filled"}
-            </CardDescription>
           </CardHeader>
           <CardContent>
             <ul className="divide-y">

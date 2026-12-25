@@ -54,7 +54,7 @@ export function DocumentList({ documents, canDelete }: { documents: PreferenceDo
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-medium">{d.fileName}</div>
             <div className="text-muted-foreground text-xs">
-              {formatBytes(d.sizeBytes)} · {formatDate(d.createdAt)}
+              {formatBytes(d.sizeBytes)}, {formatDate(d.createdAt)}
             </div>
           </div>
           <Button

@@ -146,7 +146,7 @@ export const adminToolRoutes = new Hono<AppEnv>()
     ]);
     const rank = (name: string) => matchRank(name, q) ?? 4;
     const hits: (SearchHit & { rank: number })[] = [
-      ...sc.map((s) => ({ kind: "scribe" as const, id: s.id, title: s.name, detail: `${s.email}${s.active ? "" : " · inactive"}`, href: `/scribes?id=${s.id}`, rank: rank(s.name) })),
+      ...sc.map((s) => ({ kind: "scribe" as const, id: s.id, title: s.name, detail: `${s.email}${s.active ? "" : ", inactive"}`, href: `/scribes?id=${s.id}`, rank: rank(s.name) })),
       ...pr.map((p) => ({ kind: "provider" as const, id: p.id, title: p.name, detail: p.specialty, href: `/providers?id=${p.id}`, rank: rank(p.name) })),
       ...si.map((s) => ({ kind: "site" as const, id: s.id, title: s.name, detail: s.address, href: "/sites", rank: rank(s.name) })),
       ...ts
@@ -216,7 +216,7 @@ export const adminToolRoutes = new Hono<AppEnv>()
       .where(and(eq(users.id, c.req.param("userId")), eq(users.orgId, c.var.user.orgId), isNull(users.removedAt)))
       .get();
     if (!target) return c.json({ error: "not_found" }, 404);
-    setActivity(c, { summary: `Started acting as ${target.name} in Roster`, subject: `${target.name} · ${ROLE_LABELS[target.role]}` });
+    setActivity(c, { summary: `Started acting as ${target.name} in Roster`, subject: `${target.name}, ${ROLE_LABELS[target.role]}` });
     return c.json({ ok: true });
   })
 

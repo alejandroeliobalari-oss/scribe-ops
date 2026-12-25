@@ -9,8 +9,7 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router";
 import { CALENDAR_SHORTCUTS } from "@scribe-ops/shared";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle, isDialogOpen } from "@/components/ui/dialog";
+import { Dialog, DialogHeader, DialogTitle, isDialogOpen } from "@/components/ui/dialog";
 import { useWords } from "@/lib/words";
 
 export const GO_TO: { key: string; to: string; label: string }[] = [
@@ -102,7 +101,6 @@ export function ShortcutsSheet({ open, onOpenChange }: { open: boolean; onOpenCh
     <Dialog open={open} onOpenChange={onOpenChange} dirty={false} aria-labelledby="keys-title" className="sm:max-w-lg">
       <DialogHeader>
         <DialogTitle id="keys-title">Keyboard shortcuts</DialogTitle>
-        <DialogDescription>They work anywhere except while you're typing in a box.</DialogDescription>
       </DialogHeader>
       <section aria-labelledby="keys-general" className="space-y-2">
         <h3 id="keys-general" className="text-muted-foreground text-xs font-semibold">
@@ -122,9 +120,6 @@ export function ShortcutsSheet({ open, onOpenChange }: { open: boolean; onOpenCh
         </h3>
         <List rows={CALENDAR_SHORTCUTS} />
       </section>
-      <DialogFooter>
-        <Button onClick={() => onOpenChange(false)}>Got it</Button>
-      </DialogFooter>
     </Dialog>
   );
 }

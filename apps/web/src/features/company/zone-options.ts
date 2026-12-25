@@ -7,5 +7,5 @@ export function zoneOptions(current: string): ComboOption[] {
   const all = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [];
   const rest = all.filter((z) => !us.includes(z));
   const list = [...new Set([...us, current, ...rest])];
-  return list.map((z) => ({ value: z, label: tzLabel(z), detail: US_TIMEZONES[z] ? `${z} · ${zoneAbbreviation(z)}` : zoneAbbreviation(z) }));
+  return list.map((z) => ({ value: z, label: tzLabel(z), detail: US_TIMEZONES[z] ? `${z}, ${zoneAbbreviation(z)}` : zoneAbbreviation(z) }));
 }

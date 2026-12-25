@@ -1,6 +1,6 @@
 /** Explain this shift (AI6, docs/adr/0031): what happened to a Shift, in the admin shift dialog. Collapsed until asked. */
 import { useState } from "react";
-import { History, Sparkles } from "lucide-react";
+import { History } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useShiftStory } from "./api";
@@ -37,13 +37,13 @@ export function ExplainShift({ shiftId }: { shiftId: string }) {
           <p className="text-sm">{story.data!.summary}</p>
           {story.data!.byAi && (
             <p className="text-muted-foreground flex items-center gap-inner text-xs">
-              <Sparkles className="size-3" aria-hidden /> Worded by AI from the events below.
+              Written by AI from the events below.
             </p>
           )}
           <ol className="text-muted-foreground space-y-0.5 border-l pl-3 text-xs" aria-label="Events">
             {shown.map((e, i) => (
               <li key={i}>
-                <span className="tabular-nums">{when(e.at)}</span> · {e.who} {e.what}
+                <span className="tabular-nums">{when(e.at)}</span>, {e.who} {e.what}
               </li>
             ))}
           </ol>

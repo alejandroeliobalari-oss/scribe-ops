@@ -1,5 +1,6 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import { InfoTip } from "@/components/ui/info-tip";
 import { text2, typeBodySm, typeHeadingXs } from "./pro";
 
 /** Cards are flat: a hairline, no shadow (TOK3). */
@@ -8,13 +9,14 @@ function Card({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 /**
- * CMP13: one card header. Pass title, description and an action slot, or compose
+ * CMP13: one card header. Pass title, info (a tip beside it) and an action slot, or compose
  * CardTitle / CardDescription / CardAction as children. The action sits top right and drops
  * under the title when the card is narrow.
  */
 function CardHeader({
   className,
   title,
+  info,
   description,
   action,
   level,
@@ -22,6 +24,7 @@ function CardHeader({
   ...props
 }: Omit<React.ComponentProps<"div">, "title"> & {
   title?: React.ReactNode;
+  info?: React.ReactNode;
   description?: React.ReactNode;
   action?: React.ReactNode;
   level?: HeadingLevel;
@@ -35,7 +38,7 @@ function CardHeader({
       )}
       {...props}
     >
-      {title != null && <CardTitle level={level}>{title}</CardTitle>}
+      {title != null && <CardTitle level={level} info={info}>{title}</CardTitle>}
       {description != null && <CardDescription>{description}</CardDescription>}
       {action != null && <CardAction>{action}</CardAction>}
       {children}
@@ -48,10 +51,17 @@ type HeadingLevel = 2 | 3 | 4;
  * ACC8: card titles are real headings, so a screen reader can jump between cards. Level 2 by
  * default (cards sit under the page's h1); pass level={3} for a card inside a section with its own h2.
  */
-function CardTitle({ className, level = 2, ...props }: React.ComponentProps<"h2"> & { level?: HeadingLevel }) {
+function CardTitle({ className, level = 2, info, ...props }: React.ComponentProps<"h2"> & { level?: HeadingLevel; info?: React.ReactNode }) {
   // Older cards put their own heading inside the title; don't nest a second one around it.
   const H = (hasHeading(props.children) ? "div" : `h${level}`) as "h2";
-  return <H data-slot="card-title" className={cn(typeHeadingXs, "col-start-1", className)} {...props} />;
+  if (!info) return <H data-slot="card-title" className={cn(typeHeadingXs, "col-start-1", className)} {...props} />;
+  // The tip sits beside the heading, not in it, so the heading's name stays the title alone.
+  return (
+    <div className="col-start-1 flex items-center gap-1">
+      <H data-slot="card-title" className={cn(typeHeadingXs, className)} {...props} />
+      <InfoTip>{info}</InfoTip>
+    </div>
+  );
 }
 function hasHeading(node: React.ReactNode, depth = 0): boolean {
   if (depth > 3) return false;
@@ -62,8 +72,9 @@ function hasHeading(node: React.ReactNode, depth = 0): boolean {
   );
 }
 
+/** Live facts about the card (a date, a count to act on). Help goes in `info`. */
 function CardDescription({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="card-description" className={cn(typeBodySm, text2, "col-start-1 max-w-[70ch]", className)} {...props} />;
+  return <div data-slot="card-description" className={cn(typeBodySm, text2, "col-start-1 empty:hidden", className)} {...props} />;
 }
 /** Buttons or a menu in the header's top-right corner. */
 function CardAction({ className, ...props }: React.ComponentProps<"div">) {

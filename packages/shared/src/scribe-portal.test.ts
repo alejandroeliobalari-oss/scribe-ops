@@ -108,8 +108,8 @@ describe("inputs", () => {
 
 describe("feedback (POR6)", () => {
   it("names the device in plain words", () => {
-    expect(describeDevice("Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")).toBe("Android 14 · Chrome 131");
-    expect(describeDevice("Mozilla/5.0 (iPhone; CPU iPhone OS 17_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.2 Mobile/15E148 Safari/604.1")).toBe("iOS 17 · Safari 17");
+    expect(describeDevice("Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")).toBe("Android 14, Chrome 131");
+    expect(describeDevice("Mozilla/5.0 (iPhone; CPU iPhone OS 17_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.2 Mobile/15E148 Safari/604.1")).toBe("iOS 17, Safari 17");
   });
   it("makes a Task with the page and device", () => {
     const t = feedbackTaskText("Sam Rivera", {
@@ -120,6 +120,6 @@ describe("feedback (POR6)", () => {
     });
     expect(t.title).toBe("Portal feedback (something's wrong) from Sam Rivera: The pick up button spins forever");
     expect(t.details).toContain("Page: /open-shifts");
-    expect(t.details).toContain("Android 14 · Chrome 131, screen 390x844, language es-US, installed app");
+    expect(t.details).toContain("Android 14, Chrome 131, screen 390x844, language es-US, installed app");
   });
 });

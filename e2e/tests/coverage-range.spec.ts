@@ -5,15 +5,13 @@ import { ADMIN, expectAccessible, signIn } from "./helpers";
 test("Coverage defaults to the next 2 weeks and lets the manager pick another range, past included", async ({ page }) => {
   await signIn(page, ADMIN);
   await page.goto("/coverage");
-  const range = page.getByLabel("Show coverage for");
+  const range = page.getByLabel("Dates", { exact: true });
   await expect(range).toHaveValue("14");
-  await expect(page.getByText(/in the next 2 weeks/).first()).toBeVisible();
   await page.waitForLoadState("networkidle");
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/coverage-default.png`, fullPage: true });
 
   await range.selectOption("56");
   await expect(page).toHaveURL(/days=56/);
-  await expect(page.getByText(/in the next 8 weeks/).first()).toBeVisible();
 
   // A shift five days ago that nobody covered, for the look back below.
   const made = await page.evaluate(async () => {
@@ -43,7 +41,7 @@ test("Coverage defaults to the next 2 weeks and lets the manager pick another ra
   await from.fill(start);
   await to.fill(end);
   await expect(page).toHaveURL(new RegExp(`from=${start}&to=${end}`));
-  await expect(page.getByText(/went unfilled/).first()).toBeVisible();
+  await expect(page.getByText(/went unfilled/i).first()).toBeVisible();
   await expect(page.getByText("Went unfilled", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Announce" })).toHaveCount(0);
   await page.waitForLoadState("networkidle");
@@ -55,7 +53,7 @@ test("Coverage defaults to the next 2 weeks and lets the manager pick another ra
 
   // A link keeps the range; the default leaves the URL clean.
   await page.reload();
-  await expect(page.getByLabel("Show coverage for")).toHaveValue("custom");
-  await page.getByLabel("Show coverage for").selectOption("14");
+  await expect(page.getByLabel("Dates", { exact: true })).toHaveValue("custom");
+  await page.getByLabel("Dates", { exact: true }).selectOption("14");
   await expect(page).not.toHaveURL(/days=/);
 });

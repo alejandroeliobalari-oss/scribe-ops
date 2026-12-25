@@ -101,7 +101,7 @@ export function SendChangeRequestDialog({
       >
         <DialogHeader>
           <DialogTitle id="scq-title">Ask to change {scribeName}</DialogTitle>
-          <DialogDescription>{scribeName} is in another division. {approvers} approves or declines it; nothing changes until then.</DialogDescription>
+          <DialogDescription>{approvers} approves it before anything changes.</DialogDescription>
         </DialogHeader>
         <ChangeLines lines={lines} />
         <div className="grid gap-inner">
@@ -162,7 +162,7 @@ export function ChangeRequestCard({ request: r, showScribe = true }: { request: 
               <Badge variant={s.variant}>{s.label}</Badge>
             </div>
             <p className="text-muted-foreground text-xs">
-              {r.mine ? "You asked" : `${r.requestedBy.name} asked`} · {formatDateTime(r.createdAt)}
+              {r.mine ? "You asked" : `${r.requestedBy.name} asked`}, {formatDateTime(r.createdAt)}
             </p>
           </div>
           {r.canDecide && !declining && (
@@ -190,7 +190,7 @@ export function ChangeRequestCard({ request: r, showScribe = true }: { request: 
         {r.decidedBy && r.status !== "withdrawn" && (
           <p className="text-muted-foreground text-xs">
             {r.status === "approved" ? "Approved" : "Declined"} by {r.decidedBy.name}
-            {r.decidedAt ? ` · ${formatDateTime(r.decidedAt)}` : ""}
+            {r.decidedAt ? `, ${formatDateTime(r.decidedAt)}` : ""}
             {r.decisionNote ? `: “${r.decisionNote}”` : ""}
           </p>
         )}

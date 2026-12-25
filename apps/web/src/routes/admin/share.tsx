@@ -13,7 +13,7 @@ export function SharePage() {
   const text = [params.get("title"), params.get("text")].filter(Boolean).join("\n");
   return (
     <div className="space-y-4">
-      <PageHeader title="Shared message" description="Check the text, then let Roster find the shift requests in it." />
+      <PageHeader title="Shared message" />
       <WhatsAppImport initialText={text} onDone={(r) => r.created.length > 0 && navigate("/tasks")} />
     </div>
   );

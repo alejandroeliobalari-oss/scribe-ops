@@ -18,8 +18,9 @@ import {
 import { EmptyState, QueryError } from "@/components/empty-state";
 import { useConfirm } from "@/components/confirm";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
+import { InfoTip } from "@/components/ui/info-tip";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -49,7 +50,7 @@ export function GoalRow({ g, onEdit, onDelete }: { g: GoalProgress; onEdit?: () 
     <li className="flex flex-wrap items-center justify-between gap-x-stack gap-y-1 py-2 text-sm">
       <span className="min-w-0">
         <span className="font-medium">{GOAL_METRIC_LABEL[g.metric]}</span>
-        <span className="text-muted-foreground"> · {g.divisionName}</span>
+        <span className="text-muted-foreground">, {g.divisionName}</span>
         <span className="text-muted-foreground block text-xs tabular-nums">
           {formatGoalValue(g.metric, g.actual)} {periodWord(g.period)}, goal {g.metric === "fill_rate" ? "at least" : "at most"} {formatGoalValue(g.metric, g.target)}
         </span>
@@ -99,7 +100,6 @@ function GoalDialog({ initial, divisions, onClose }: { initial: Draft; divisions
     <Dialog open onOpenChange={(o) => !o && onClose()} className="sm:max-w-md" aria-labelledby="goal-title">
       <DialogHeader>
         <DialogTitle id="goal-title">Division goal</DialogTitle>
-        <DialogDescription>Progress shows on Today, Metrics and in the weekly check-in pack.</DialogDescription>
       </DialogHeader>
       <form
         onSubmit={(e) => {
@@ -165,9 +165,10 @@ export function GoalsTab({ divisions, canAdd }: { divisions: { id: string; name:
   return (
     <div className="space-y-stack">
       <div className="flex flex-wrap items-center justify-between gap-stack">
-        <p className="text-muted-foreground max-w-[70ch] text-sm">
-          Set a target per division on fill rate, time to fill, late time card corrections or call-outs. Each square is one past week: green on track, blue close, amber behind.
-        </p>
+        <h2 className="text-title-section flex items-center gap-1 font-semibold">
+          Goals
+          <InfoTip>Each square is a past week: green on track, blue close, amber behind.</InfoTip>
+        </h2>
         {canAdd && divisions.length > 0 && (
           <Button onClick={add}>
             <Plus /> Add goal
@@ -179,9 +180,7 @@ export function GoalsTab({ divisions, canAdd }: { divisions: { id: string; name:
       ) : q.isPending ? (
         <Skeleton className="h-24" />
       ) : !goals.length ? (
-        <EmptyState icon={Target} title="No goals yet" size="compact">
-          Pick a division and a number to aim for. Progress shows here, on Today, on Metrics and in the weekly check-in pack.
-        </EmptyState>
+        <EmptyState icon={Target} title="No goals yet" size="compact" />
       ) : (
         <ul className="bg-card divide-y rounded-card border px-4" aria-label="Division goals">
           {goals.map((g) => (

@@ -120,7 +120,7 @@ export const providerPortalRoutes = new Hono<AppEnv>()
     const u = c.var.user;
     try {
       const res = await addLogin(c.env, u.orgId, input, u.userId);
-      setActivity(c, { entityType: "settings", entityId: res.userId, summary: `Gave ${input.name} a provider portal login for ${provider.name}`, subject: `${input.name} · Provider team` });
+      setActivity(c, { entityType: "settings", entityId: res.userId, summary: `Gave ${input.name} a provider portal login for ${provider.name}`, subject: `${input.name}, Provider team` });
       c.executionCtx.waitUntil(emitLive(c.env, u.orgId, { entity: "team", id: res.userId, op: res.created ? "create" : "update" }));
       return c.json((await loginsFor(db(c.env.DB), u.orgId, id)).find((l) => l.userId === res.userId), res.created ? 201 : 200);
     } catch (e) {

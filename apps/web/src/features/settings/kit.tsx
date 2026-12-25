@@ -5,7 +5,7 @@
  * - Effect (SET4): a one-line example of what a number does.
  * - HourSelect (SET5): an hour as "7:00 AM", not a number box.
  * - Needs (SET6): why a field is unavailable, said inline with a link to fix it.
- * - DefaultNote (SET7): "Default: 24", or "Changed" with a Reset link.
+ * - DefaultNote (SET7): nothing at the default, or "Changed from 24" with a Reset link.
  * - SendTestButton (STG9): send yourself the notification or email so you see what scribes get.
  */
 import * as React from "react";
@@ -15,6 +15,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useToast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { InfoTip } from "@/components/ui/info-tip";
 import { Switch } from "@/components/ui/switch";
 import { post } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -39,12 +40,12 @@ export function SettingSwitch({
 }) {
   const id = React.useId();
   return (
-    <div className="flex items-start justify-between gap-stack text-sm">
+    <div className="flex items-center gap-1 text-sm">
       <label htmlFor={id} className="min-w-0">
         {label}
-        {hint && <span className="text-muted-foreground block text-xs">{hint}</span>}
       </label>
-      <Switch id={id} checked={checked} onCheckedChange={onCheckedChange} disabled={disabled} />
+      {hint && <InfoTip id={`${id}-hint`}>{hint}</InfoTip>}
+      <Switch id={id} className="ml-auto" aria-describedby={hint ? `${id}-hint` : undefined} checked={checked} onCheckedChange={onCheckedChange} disabled={disabled} />
     </div>
   );
 }
@@ -52,7 +53,7 @@ export function SettingSwitch({
 /** STG4: children show only while `on`, indented under the switch they depend on. */
 export function DependsOn({ on, children, className }: { on: boolean; children: React.ReactNode; className?: string }) {
   if (!on) return null;
-  return <div className={cn("border-muted ml-1 space-y-3 border-l-2 pl-4", className)}>{children}</div>;
+  return <div className={cn("space-y-3 pl-5", className)}>{children}</div>;
 }
 
 /** SET4: what the number above does, as an example. */
@@ -94,7 +95,7 @@ export function Needs({ children, to, action }: { children: React.ReactNode; to?
 
 /** SET7: shows the default, or that it changed with a way back. */
 export function DefaultNote<T>({ value, def, onReset, format = (v: T) => String(v) }: { value: T; def: T; onReset: () => void; format?: (v: T) => string }) {
-  if (value === def) return <span className="text-muted-foreground text-xs">Default</span>;
+  if (value === def) return null;
   return (
     <span className="text-muted-foreground inline-flex flex-wrap items-center gap-x-1 text-xs">
       Changed from {format(def)}.

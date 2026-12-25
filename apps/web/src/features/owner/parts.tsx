@@ -87,7 +87,7 @@ export function ErrorList({ errors, empty }: { errors: OwnerErrorView[]; empty: 
                     <Link to={`/owner/companies/${e.company.id}`} className="text-link hover:underline">
                       {e.company.name}
                     </Link>
-                    {" · "}
+                    {", "}
                   </>
                 )}
                 {e.count === 1 ? "Once" : `${e.count.toLocaleString()} times`}, last {ago(e.lastAt)}

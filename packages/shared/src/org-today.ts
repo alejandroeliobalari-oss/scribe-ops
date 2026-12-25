@@ -33,10 +33,10 @@ export function zoneAbbreviation(timeZone: string, at: Date = new Date()): strin
 
 /**
  * When the device's zone differs from the company's: a note for the page, e.g.
- * "Dates and 'today' follow Pacific time (PST)." Null when they're the same.
+ * "Dates follow Pacific time (PST)." Null when they're the same.
  */
 export function orgZoneNote(deviceZone: string, orgZone: string, at: Date = new Date()): string | null {
   const org = zoneAbbreviation(orgZone, at);
   if (deviceZone === orgZone || zoneAbbreviation(deviceZone, at) === org) return null;
-  return `Dates and "today" follow ${tzLabel(orgZone)} (${org}), not this device's time zone.`;
+  return `Dates follow ${tzLabel(orgZone)} (${org}).`;
 }

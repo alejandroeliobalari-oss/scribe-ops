@@ -54,7 +54,6 @@ export function FeedbackView() {
     <div className="space-y-4">
       <div>
         <h1 className="sr-only">Feedback</h1>
-        <p className="text-muted-foreground text-sm">Tell us when something isn't right, or when a scribe did great work. You'll see what you sent under Requests.</p>
       </div>
       <Card>
         <CardContent className="pt-4">
@@ -107,7 +106,7 @@ export function FeedbackView() {
             )}
             <div className="space-y-2 sm:col-span-2">
               <NoPatientInfo value={message} />
-              <Field label={kind === "concern" ? "What happened?" : "Your message to the scribe"} hint="Never patient information.">
+              <Field label={kind === "concern" ? "What happened?" : "Your message to the scribe"}>
                 <Textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={4} maxLength={2000} />
               </Field>
             </div>

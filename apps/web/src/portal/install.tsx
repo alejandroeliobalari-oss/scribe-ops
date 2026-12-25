@@ -61,7 +61,7 @@ export function InstallPage() {
           <ArrowLeft /> {t("Back")}
         </Link>
       </Button>
-      <PageHeader title={t("Put Roster on your phone")} description={t("Then it's one tap away, and your schedule opens even without signal.")} />
+      <PageHeader title={t("Put Roster on your phone")} />
       {installed() ? (
         <Card>
           <CardContent className="flex items-center gap-stack text-sm">
@@ -73,7 +73,7 @@ export function InstallPage() {
           <div className="flex gap-inner" role="group" aria-label={t("Phone")}>
             {(["ios", "android"] as const).map((p) => (
               <Button key={p} size="sm" variant={platform === p || (p === "android" && platform === "other") ? "default" : "outline"} aria-pressed={platform === p} onClick={() => setPlatform(p)}>
-                {p === "ios" ? "iPhone / iPad" : "Android"}
+                {p === "ios" ? "iPhone or iPad" : "Android"}
               </Button>
             ))}
           </div>
@@ -84,7 +84,7 @@ export function InstallPage() {
             <CardContent className="divide-y px-0">
               {steps.map((s, i) => (
                 <div key={i} className="flex gap-stack px-4 py-3">
-                  <span className="bg-primary/10 text-link flex size-7 shrink-0 items-center justify-center rounded-pill text-sm font-semibold">{i + 1}</span>
+                  <span className="text-muted-foreground w-4 shrink-0 text-sm tabular-nums">{i + 1}.</span>
                   <p className="text-sm">
                     <s.icon className="text-muted-foreground mr-1.5 inline size-4 align-text-bottom" aria-hidden />
                     {s.text}

@@ -114,7 +114,6 @@ function MonthlyEmailSwitch({ on }: { on: boolean }) {
         <span id="monthly-email-label" className="font-medium">
           Monthly summary email
         </span>
-        <span className="text-muted-foreground block">On the 2nd of each month, last month's numbers and highlights from your account manager.</span>
       </span>
       <Switch checked={on} onCheckedChange={(v) => void change(v)} disabled={busy} aria-labelledby="monthly-email-label" />
     </div>

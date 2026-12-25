@@ -45,13 +45,13 @@ export function LibraryPage() {
   const q = useLibrary();
   return (
     <div className="space-y-4">
-      <PageHeader title="Documents" description="The handbook, policies and how-tos for Workday and the job." />
+      <PageHeader title="Documents" />
       {q.isPending ? (
         <Skeleton className="h-40" />
       ) : q.isError ? (
         <QueryError onRetry={() => q.refetch()} />
       ) : !q.data.length ? (
-        <EmptyState icon={FileText} title="No documents yet">The handbook, policies and how-tos your managers add show up here.</EmptyState>
+        <EmptyState icon={FileText} title="No documents yet" />
       ) : (
         DOCUMENT_CATEGORIES.filter((c) => q.data.some((d) => d.category === c)).map((c) => (
           <section key={c} className="space-y-2">

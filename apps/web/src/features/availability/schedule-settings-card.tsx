@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useToast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, NumberField } from "@/components/ui/field";
 import { DEFAULT_SCHEDULE_SETTINGS } from "@scribe-ops/shared";
 import { DefaultNote } from "@/features/settings/kit";
@@ -25,9 +25,6 @@ export function ScheduleSettingsCard() {
     <Card>
       <CardHeader>
         <CardTitle>Overtime warnings</CardTitle>
-        <CardDescription>
-          Roster warns you when a shift would put a scribe over these limits, and refuses pickups that overlap a scribe's other shifts.
-        </CardDescription>
       </CardHeader>
       <CardContent>
         <form

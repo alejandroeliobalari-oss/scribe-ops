@@ -16,7 +16,7 @@ export type RecordKind = "scribe" | "provider" | "shift" | "client";
 export interface RecordRef {
   kind: RecordKind;
   id: string;
-  /** "Sam Rivera", "Dr. Lee", "Mon, Dec 22 8:00 AM · Northside". */
+  /** "Sam Rivera", "Dr. Lee", "Mon, Dec 22 8:00 AM, Northside". */
   title: string;
   /** Where it opens, e.g. "/scribes/scr_1" or "/providers?id=prv_1". */
   to: string;
