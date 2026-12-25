@@ -45,6 +45,7 @@ jobs:
   e2e:
     needs: pro
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       # Let the other parts finish, so one push shows every failure.
       fail-fast: false
@@ -63,7 +64,9 @@ jobs:
         uses: ./.github/actions/react-bits-pro
         with:
           licence-key: ${{ secrets.REACTBITS_LICENSE_KEY }}
-      - run: pnpm --filter @scribe-ops/e2e exec playwright install --with-deps chromium
+      # The runner image already has the system libraries Chromium needs, so no --with-deps: its apt
+      # step takes 15 seconds a machine and sometimes hangs.
+      - run: pnpm --filter @scribe-ops/e2e exec playwright install --only-shell chromium
       # A failure to list the files stops the step here, so a part can never pass by running nothing.
       - run: |
           files=$(node shard.mjs ${{ matrix.shard }}/${{ strategy.job-total }})
