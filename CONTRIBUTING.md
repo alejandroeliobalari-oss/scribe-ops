@@ -61,4 +61,5 @@ new route is covered automatically; keep it green by filtering every query on `o
 
 ## Checks
 
-`pnpm typecheck && pnpm test` must pass. Open a draft PR per workstream into `main`.
+`pnpm typecheck && pnpm test` must pass. API tests get their database from `testD1()`: Node's built-in SQLite, the same engine as D1
+and much quicker. `ROSTER_TEST_D1=workerd pnpm --filter @scribe-ops/api test` runs them on local D1 itself, as the nightly Real D1 workflow does. Open a draft PR per workstream into `main`.
