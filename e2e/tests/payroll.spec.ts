@@ -24,6 +24,8 @@ test("a scribe asks for part of a day off and sends a leave notice @phone", asyn
   await page.getByLabel(/kind of time off/i).selectOption({ label: "Appointment" });
   await expect(page.getByText(/other scribes never see it/i)).toBeVisible();
   await page.waitForLoadState("networkidle");
+  // Axe counts a tab half-hidden under the sticky portal header as too small to tap; check the page from the top.
+  await page.evaluate(() => window.scrollTo(0, 0));
   await expectAccessible(page);
   await shot(page, "portal-partial-day");
   await page.getByRole("button", { name: /request time off/i }).click();
