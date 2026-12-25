@@ -4,11 +4,13 @@ import { readChatSocket, readLiveEvent, type ChatSocketSend, type LiveEntity, ty
 import { API_URL } from "./api";
 import { flashShiftSoon } from "./live-flash";
 import { catchUpChat, handleChatSocket } from "./chat-live";
+import { createLiveRefresh } from "./live-refresh";
 
 /**
  * Query keys start with the LiveEntity name, e.g. ["shift", { week }].
  * When the server broadcasts a change to an entity, every query under that
- * key is invalidated and refetched, so all open screens and devices stay in sync.
+ * key is invalidated and refetched, so all open screens and devices stay in sync
+ * (hidden tabs catch up when they're looked at again: lib/live-refresh.ts).
  */
 export function liveKey(entity: LiveEntity, ...rest: unknown[]) {
   return [entity, ...rest] as const;
@@ -49,6 +51,7 @@ export function useLiveSync(enabled: boolean, myUserId?: string) {
   const qc = useQueryClient();
   useEffect(() => {
     if (!enabled) return;
+    const refresh = createLiveRefresh(qc);
     let ws: WebSocket | null = null;
     let retry = 0;
     let stopped = false;
@@ -88,12 +91,11 @@ export function useLiveSync(enabled: boolean, myUserId?: string) {
         const ev: LiveEvent | null = readLiveEvent(data);
         if (!ev) return;
         if (ev.entity === "chat") return chatEvent(qc, ev);
-        const refetched = qc.invalidateQueries({ queryKey: [ev.entity] });
         // MOT5: someone else changed a shift: flash it, with their initials, once it's redrawn.
         if (ev.entity === "shift" && ev.op !== "delete" && ev.by && ev.by.id !== myUserId) {
           const { id, by } = ev;
-          void refetched.then(() => flashShiftSoon(id, by.initials));
-        } else void refetched;
+          refresh.changed("shift", () => flashShiftSoon(id, by.initials));
+        } else refresh.changed(ev.entity);
         // A new direct message to me shows up as a notification first (features/chat).
         if (ev.entity === "notification") void qc.invalidateQueries({ queryKey: ["chat", "channels"] });
         // Feature flags and the company's words (docs/adr/0066; role renames come as "team") are resolved into /api/me.
@@ -127,6 +129,7 @@ export function useLiveSync(enabled: boolean, myUserId?: string) {
     connect();
     return () => {
       stopped = true;
+      refresh.stop();
       clearTimeout(timer);
       window.removeEventListener("online", now);
       window.removeEventListener("roster:reconnect", now);
