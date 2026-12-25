@@ -10,6 +10,9 @@
  *   REACTBITS_LICENSE_KEY=... pnpm --filter @scribe-ops/web fetch:pro
  *   pnpm --filter @scribe-ops/web fetch:pro --update   # accept upstream changes, rewrite pro.lock.json
  *
+ * Every `pnpm install` runs this, so it does nothing when src/pro/ already holds what a download
+ * would write (src/pro/.stamp.json). --update always downloads.
+ *
  * The key comes from the environment or apps/web/.env.local (git-ignored by *.local).
  * Without a key and with items listed, the script stops with a message; with no items it only
  * writes the empty theme file, so the app still builds.
@@ -28,6 +31,8 @@ const WEB = path.resolve(import.meta.dirname, "..");
 const OUT = path.join(WEB, "src", "pro");
 const MANIFEST = path.join(WEB, "pro.json");
 const LOCK = path.join(WEB, "pro.lock.json");
+const BRIDGE = path.join(WEB, "src", "components", "ui", "pro.ts");
+const STAMP = path.join(OUT, ".stamp.json");
 // Same addresses `npx react-bits-pro init` writes into components.json.
 const REGISTRY = "https://pro.reactbits.dev/api/r";
 // Plain shadcn primitives a Pro item depends on (public, MIT). Same style as components.json.
@@ -102,7 +107,24 @@ function targetFor(file) {
 
 const sha = (s) => createHash("sha256").update(s).digest("hex").slice(0, 16);
 
+/** Everything in this repository that decides what the download writes. */
+const inputsHash = () => sha([MANIFEST, LOCK, BRIDGE, import.meta.filename].map((f) => (existsSync(f) ? sha(readFileSync(f, "utf8")) : "")).join());
+
+/** True when src/pro/ was written from the same inputs and none of its files were changed or lost since. */
+function upToDate() {
+  try {
+    const stamp = JSON.parse(readFileSync(STAMP, "utf8"));
+    return stamp.inputs === inputsHash() && Object.entries(stamp.files).every(([rel, h]) => sha(readFileSync(path.join(OUT, rel), "utf8")) === h);
+  } catch {
+    return false; // no stamp, or a file is gone
+  }
+}
+
 async function main() {
+  if (!UPDATE && upToDate()) {
+    console.log("React Bits Pro: src/pro/ is up to date, nothing to download.");
+    return;
+  }
   const manifest = JSON.parse(readFileSync(MANIFEST, "utf8"));
   const items = manifest.items ?? [];
   const styleBlocks = manifest.styles ?? [];
@@ -178,14 +200,15 @@ async function main() {
     mkdirSync(path.dirname(out), { recursive: true });
     writeFileSync(out, content);
   }
-  writeFileSync(path.join(OUT, "theme.css"), themeCss(css, extraCss));
+  const theme = themeCss(css, extraCss);
+  writeFileSync(path.join(OUT, "theme.css"), theme);
   if (conflicts.length) {
     throw new Error(`React Bits Pro App UI blocks disagree on these style names:\n  ${conflicts.join("\n  ")}`);
   }
   if (styleBlocks.length) {
     // Only the names the kit reads (src/components/ui/pro.ts), so Tailwind builds CSS for those
     // alone and the start-up CSS stays in budget.
-    const bridge = readFileSync(path.join(WEB, "src", "components", "ui", "pro.ts"), "utf8");
+    const bridge = readFileSync(BRIDGE, "utf8");
     const used = new Set([...bridge.matchAll(/(?<![\w-])pro\.([A-Za-z_$][\w$]*)/g)].map((m) => m[1]));
     const missing = [...used].filter((n) => !styles[n]);
     if (missing.length) throw new Error(`src/components/ui/pro.ts reads App UI styles no listed block has: ${missing.join(", ")}`);
@@ -215,6 +238,8 @@ async function main() {
       );
     }
   }
+  // Last, so a download that failed any check above is never taken as good.
+  writeFileSync(STAMP, JSON.stringify({ inputs: inputsHash(), files: { ...hashes, "theme.css": sha(theme) } }));
   console.log(`React Bits Pro: ${Object.keys(files).length} files in src/pro/.`);
 }
 
