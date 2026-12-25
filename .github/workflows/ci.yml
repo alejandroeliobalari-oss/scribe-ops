@@ -30,8 +30,15 @@ jobs:
       # Start-up download budget (docs/performance.md).
       - run: pnpm --filter @scribe-ops/web check:size
   # Key flows in a real browser, with an accessibility check on each page (docs/adr/0016).
+  # Split across machines, each with its own seeded database: a spec file may rely on the tests above it
+  # in the same file, never on another file. To run one part locally: pnpm e2e --shard=2/6
   e2e:
     runs-on: ubuntu-latest
+    strategy:
+      # Let the other parts finish, so one push shows every failure.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -46,13 +53,13 @@ jobs:
         env:
           REACTBITS_LICENSE_KEY: ${{ secrets.REACTBITS_LICENSE_KEY }}
       - run: pnpm --filter @scribe-ops/e2e exec playwright install --with-deps chromium
-      - run: pnpm --filter @scribe-ops/e2e exec playwright test --trace off
+      - run: pnpm --filter @scribe-ops/e2e exec playwright test --trace off --shard=${{ matrix.shard }}/${{ strategy.job-total }}
         env:
           CI: "1"
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: e2e-report
+          name: e2e-report-${{ matrix.shard }}
           path: e2e/playwright-report
           retention-days: 7
 
